@@ -17,6 +17,7 @@
 // Plan: app repo docs/pages_in_home_assistant_step3.md.
 
 import type { HassEntityState } from "../ha-api.js";
+import { type PageKind, PHONE_COLUMNS, drawnAs, pageColumns, withKindColumns } from "../page-kind.js";
 import type { SettingDevice } from "../watch-settings.js";
 import liveTilesTable from "./live-tiles.json";
 import tileApp from "./tile-app.json";
@@ -878,21 +879,22 @@ export function watchScreenPage(page: WatchPage, screen: WatchScreen): WatchPage
  * older page (`library.stamp_page`): in the screen's order when the page had
  * `screens`. A page that is one already comes back itself.
  */
-export function pageAsKind(page: WatchPage, kind: WatchScreen): WatchPage {
-  const drawn = watchScreenPage(page, kind);
+export function pageAsKind(page: WatchPage, kind: PageKind): WatchPage {
+  const screen = drawnAs(kind);
+  const drawn = withKindColumns(watchScreenPage(page, screen), kind);
   if (!Array.isArray(drawn.items)) return drawn;
-  const items = drawn.items.filter((raw) => !isJsonObject(raw) || tileDrawsOn(raw as WatchPageTile, kind));
-  if (drawn !== page) {
+  const items = drawn.items.filter((raw) => !isJsonObject(raw) || tileDrawsOn(raw as WatchPageTile, screen));
+  if (hasWatchPageScreens(page)) {
     const at = (raw: unknown) => (isJsonObject(raw) ? tileGeometry(raw as WatchPageTile) : { row: 0, col: 0 });
     items.sort((a, b) => at(a).row - at(b).row || at(a).col - at(b).col);
     return { ...drawn, items };
   }
-  return items.length === drawn.items.length ? page : { ...drawn, items };
+  return items.length === drawn.items.length ? drawn : { ...drawn, items };
 }
 
 /** A pages document with every page as a page of one kind (`pageAsKind`):
  * the document itself when they all are already. */
-export function pagesAsKind(document: WatchPagesDocument, kind: WatchScreen): WatchPagesDocument {
+export function pagesAsKind(document: WatchPagesDocument, kind: PageKind): WatchPagesDocument {
   const pages = watchPagesOf(document);
   const next = pages.map((p) => pageAsKind(p, kind));
   return next.every((p, i) => p === pages[i]) ? document : { ...document, pages: next };
@@ -938,9 +940,10 @@ export interface WatchPageLayout {
 }
 
 /** Whether a page holds a header (`divider.` tile), which the watch pulls the
- * rows below up for, so the flat editing grid and the watch differ. */
+ * rows below up for, so the flat editing grid and the watch differ. Never on
+ * an iPad page, whose headers pull nothing up. */
 export function watchPageHasHeader(page: WatchPage): boolean {
-  return watchPageTiles(page).some((t) => tileKind(tileEntityId(t)) === "divider");
+  return pageColumns(page) === PHONE_COLUMNS && watchPageTiles(page).some((t) => tileKind(tileEntityId(t)) === "divider");
 }
 
 export interface WatchPageLayoutOptions {
@@ -953,13 +956,13 @@ export interface WatchPageLayoutOptions {
  * Every tile of a page placed in points on a screen of `screen` points, by
  * the watch's own arithmetic (`GridLayout` in the app's `InteractiveGrid`).
  *
- * The screen's width is cut into 12 square units with 2 points between them
- * and no margin at the edges. A tile spans whole units and the gaps inside
- * it. Header rows are pulled up: everything below the first header moves up
+ * The screen's width is cut into 12 square units (as many as an iPad page has
+ * columns) with 2 points between them and no margin at the edges. A tile spans
+ * whole units and the gaps inside it. Header rows are pulled up: everything below the first header moves up
  * by 0.6 of a unit and by 0.4 more for each later one, and a header moves up
  * with the headers at its own row too. A tile that hides itself when off is
  * drawn where it is stored; the watch closes such gaps, the editor does not.
- * With `flat`, nothing is pulled up.
+ * With `flat`, and on an iPad page, nothing is pulled up.
  */
 export function watchPageLayout(
   page: WatchPage,
@@ -967,12 +970,13 @@ export function watchPageLayout(
   options?: WatchPageLayoutOptions,
 ): WatchPageLayout {
   const spacing = WATCH_GRID_SPACING;
-  const unit = (screen.width - (WATCH_GRID_COLUMNS - 1) * spacing) / WATCH_GRID_COLUMNS;
+  const columns = pageColumns(page);
+  const unit = (screen.width - (columns - 1) * spacing) / columns;
   const step = unit + spacing;
   const items = watchPageTiles(page);
   const geometry = items.map(tileGeometry);
   const isDivider = items.map((t) => tileKind(tileEntityId(t)) === "divider");
-  const headerRows = options?.flat === true
+  const headerRows = options?.flat === true || columns !== PHONE_COLUMNS
     ? []
     : [...new Set(geometry.filter((_, i) => isDivider[i]).map((g) => g.row))].sort((a, b) => a - b);
   const shift = (count: number) => (count === 0 ? 0 : unit * 0.6 + (count - 1) * unit * 0.4);

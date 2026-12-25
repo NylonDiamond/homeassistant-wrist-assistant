@@ -1300,15 +1300,15 @@ describe("the ··· menu", () => {
     el.topMenuOpen = true;
     const word = (devices: { kind: string }[]) => {
       Object.defineProperty(el, "linkDevices", { configurable: true, value: devices });
-      return el.copyTileWord;
+      return el.copyTileWays;
     };
-    expect(word([{ kind: "watch" }, { kind: "iphone" }])).toBe("Copy to iPhone");
-    expect(word([{ kind: "watch" }, { kind: "watch" }])).toBeUndefined();
+    expect(word([{ kind: "watch" }, { kind: "iphone" }])).toEqual([{ kind: "iphone", word: "Copy to iPhone" }]);
+    expect(word([{ kind: "watch" }, { kind: "watch" }])).toEqual([]);
     delete el.linkDevices;
     // A page the library does not list yet has nothing to copy from.
-    expect(el.copyPageWord).toBeUndefined();
+    expect(el.copyPageWays).toEqual([]);
     expect(whole()).not.toContain("pe-bar-copy");
-    Object.defineProperty(el, "copyPageWord", { configurable: true, value: "Copy to my iPhone" });
+    Object.defineProperty(el, "copyPageWays", { configurable: true, value: [{ kind: "iphone", word: "Copy to my iPhone" }] });
     const text = whole();
     expect(text).toMatch(/class="tb-btn pe-bar-copy"[\s\S]*?<span>Copy to my iPhone<\/span>/);
     expect(menuOf(text)).toMatch(/class="row pe-menu-over"[^>]*>Copy to my iPhone…</);

@@ -17,8 +17,6 @@ import type { WatchRect } from "./edit.js";
 import { fitRowTop, type FitRows } from "./fit-rows.js";
 import { WATCH_GRID_COLUMNS, WATCH_GRID_SIDE_INSET, WATCH_GRID_SPACING } from "./model.js";
 
-const COLUMNS = WATCH_GRID_COLUMNS;
-
 /** A press turns into a drag after this much travel, in pixels, so a click
  * that wobbles a little is still a click. */
 export const STAGE_DRAG_THRESHOLD = 4;
@@ -41,6 +39,8 @@ export interface StageGrid {
   top: number;
   /** From the left of the screen to column 0: the side safe area. */
   left: number;
+  /** How many columns the page has: 12, an iPad page more (`pageColumns`). */
+  columns: number;
   /** A Fit to screen page's rows, in points, whose heights replace `unit` down
    * the grid (`fit-rows.ts`). */
   fit?: FitRows;
@@ -80,12 +80,13 @@ function rowAtPx(grid: StageGrid, y: number, floor: boolean): number {
 /** The grid of a screen `screenWidth` points wide whose rows start `topInset`
  * points down, drawn at `scale` pixels per point: the 12 columns share the
  * screen less `sideInset` points on each side (the watch's side safe area,
- * none in an iPhone's pages area), and start that far in. */
-export function stageGrid(screenWidth: number, topInset: number, scale: number, sideInset = WATCH_GRID_SIDE_INSET): StageGrid {
+ * none in an iPhone's pages area), and start that far in. An iPad page has
+ * more `columns`. */
+export function stageGrid(screenWidth: number, topInset: number, scale: number, sideInset = WATCH_GRID_SIDE_INSET, columns: number = WATCH_GRID_COLUMNS): StageGrid {
   const spacing = WATCH_GRID_SPACING * scale;
   const usable = Math.max(1, screenWidth - sideInset * 2);
-  const unit = ((usable - (COLUMNS - 1) * WATCH_GRID_SPACING) / COLUMNS) * scale;
-  return { scale, unit, spacing, step: unit + spacing, top: topInset * scale, left: sideInset * scale };
+  const unit = ((usable - (columns - 1) * WATCH_GRID_SPACING) / columns) * scale;
+  return { scale, unit, spacing, step: unit + spacing, top: topInset * scale, left: sideInset * scale, columns };
 }
 
 /** Where a rectangle of cells sits, in pixels from the screen's top left. */
@@ -210,7 +211,7 @@ export function cellsPath(grid: StageGrid, rows: number, radius: number): string
     const r = Math.max(0, Math.min(radius, u / 2, tall / 2));
     const wide = u - 2 * r;
     const down = tall - 2 * r;
-    for (let col = 0; col < COLUMNS; col++) {
+    for (let col = 0; col < grid.columns; col++) {
       const x = grid.left + col * grid.step;
       parts.push(
         r === 0

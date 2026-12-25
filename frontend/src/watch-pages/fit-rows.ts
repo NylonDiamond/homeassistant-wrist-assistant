@@ -6,6 +6,7 @@
 // the two together; each has a test of the same remote page.
 
 import { tileEntityId, tileGeometry, tileKind, watchPageTiles, WATCH_GRID_SPACING, type WatchPage, type WatchPageLayout, type WatchPageTile, type WatchScreen } from "./model.js";
+import { type PageKind, PHONE_COLUMNS, drawnAs, pageColumns } from "../page-kind.js";
 import { normalizeTileArrange } from "./one-look/arrange.js";
 
 /** An empty row never goes under this share of a normal row. */
@@ -22,13 +23,13 @@ export const WATCH_FIT_BOTTOM_ROOM = 6;
 
 /** Whether a page is set to fit `screen`: each has its own key, as a page can
  * fit one and not the other. */
-export function fitsOnScreen(page: WatchPage, screen: WatchScreen): boolean {
-  return (screen === "iphone" ? page.fitToScreen : page.watchFitToScreen) === true;
+export function fitsOnScreen(page: WatchPage, screen: PageKind): boolean {
+  return (drawnAs(screen) === "iphone" ? page.fitToScreen : page.watchFitToScreen) === true;
 }
 
 /** The smallest cell a tile may have on `screen`. */
-export function fitSmallestTile(screen: WatchScreen): number {
-  return screen === "iphone" ? FIT_SMALLEST_TILE_HEIGHT : FIT_SMALLEST_WATCH_TILE_HEIGHT;
+export function fitSmallestTile(screen: PageKind): number {
+  return drawnAs(screen) === "iphone" ? FIT_SMALLEST_TILE_HEIGHT : FIT_SMALLEST_WATCH_TILE_HEIGHT;
 }
 
 /** A row with a header pulls the rows below it up by these shares of a row,
@@ -111,7 +112,8 @@ export function fitRowsOf(
 export function fitPageRows(page: WatchPage, natural: number, height: number, smallestTile = FIT_SMALLEST_TILE_HEIGHT): FitRows | undefined {
   const tiles = watchPageTiles(page).map((tile) => ({ g: tileGeometry(tile), kind: tileKind(tileEntityId(tile)) }));
   const spans = tiles.filter((t) => t.kind !== "spacer" && t.kind !== "divider").map((t) => t.g.rowSpan);
-  const headerCount = new Set(tiles.filter((t) => t.kind === "divider").map((t) => t.g.row)).size;
+  // A header pulls nothing up on an iPad page.
+  const headerCount = pageColumns(page) !== PHONE_COLUMNS ? 0 : new Set(tiles.filter((t) => t.kind === "divider").map((t) => t.g.row)).size;
   return fitRowsOf(fitRowKinds(page), spans.length === 0 ? undefined : Math.min(...spans), headerCount, natural, height, WATCH_GRID_SPACING, smallestTile);
 }
 
@@ -188,7 +190,7 @@ export function fitState(page: WatchPage, natural: number, height: number, small
   }
   // No fit is either no need or too many rows.
   const dividers = watchPageTiles(page).filter((tile) => tileKind(tileEntityId(tile)) === "divider");
-  const headerCount = new Set(dividers.map((tile) => tileGeometry(tile).row)).size;
+  const headerCount = pageColumns(page) !== PHONE_COLUMNS ? 0 : new Set(dividers.map((tile) => tileGeometry(tile).row)).size;
   const rowCount = fitRowKinds(page).length;
   const whole = rowCount * natural + Math.max(0, rowCount - 1) * WATCH_GRID_SPACING - headerPull(headerCount, natural);
   return whole <= height ? { kind: "fits" } : { kind: "scrolls" };

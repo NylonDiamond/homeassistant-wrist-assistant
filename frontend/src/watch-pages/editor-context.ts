@@ -31,10 +31,11 @@ import {
   watchCatalogWithStatusPages,
   watchStatusPagesFromRecord,
 } from "./catalog.js";
+import { type PageKind } from "../page-kind.js";
 import { type WatchHttpLibrary, readWatchHttpLibrary, watchCatalogWithHttpLibrary, watchHttpLibraryReadMeansNone } from "./http-library.js";
 import { voiceDocumentOfRecord, watchVoiceFallbacks } from "../watch-voice/defaults.js";
 import { takeWatchPagesRecord } from "./kept.js";
-import { type WatchPagesDocument, type WatchScreen, asWatchPagesDocument, isJsonObject, pagesAsKind } from "./model.js";
+import { type WatchPagesDocument, asWatchPagesDocument, isJsonObject, pagesAsKind } from "./model.js";
 import { watchCameraRefreshDefaults } from "./special-model.js";
 import type { WaPageEditor } from "./page-editor.js";
 
@@ -366,7 +367,7 @@ export class EditorContext {
   }
 
   /** Put a record on screen, merging it into the kept draft. */
-  private show(record: WatchConfigRecord & { device_kind?: WatchScreen; editable?: boolean }): void {
+  private show(record: WatchConfigRecord & { device_kind?: PageKind; editable?: boolean }): void {
     const key = this.host.recordKey;
     this.host.record = record;
     // The page can come before the library does: it says its kind too.

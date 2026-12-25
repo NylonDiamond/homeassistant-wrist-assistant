@@ -13,12 +13,14 @@
 // `copy-to-kind-dialog.ts` draws both dialogs and is what a host opens.
 
 import { type DeviceKind, type LibraryObject, libraryErrorCode, libraryErrorText } from "../library/client.js";
-import { type Library, type LibraryItem, pageForKind, pagesOfKind, sameId } from "../library/model.js";
+import { type Library, type LibraryItem, itemFitsKind, pageForKind, pagesOfKind, sameId } from "../library/model.js";
 import type { LibraryStore } from "../library/store.js";
-import { type LinkDevice, joinWords, kindWord } from "./devices.js";
+import { ALL_PAGE_KINDS, drawnAs, holdsKind, isPadPage, ownPageKind, withArticle, withKindColumns } from "../page-kind.js";
+import { type LinkDevice, joinWords, kindWord, kindWords } from "./devices.js";
 import { placeNewWatchTile, sameWatchId, withNewTileIds } from "./edit.js";
 import { type WatchPage, type WatchPageTile, isJsonObject, tileDrawsOn, tileEntityId, tileGeometry, tileKind, tileKindLabel, tileLabel, tileTarget, watchPageId, watchPageTiles } from "./model.js";
 import { liveTileFaces, liveWithoutPages } from "./live-tiles.js";
+import { pageFilledForPad, pageFromPad } from "./pad-copy.js";
 import { moveNewSize, moveTileWorks } from "./page-moves.js";
 import { keepTileLook, resolveTileStyles } from "./page-styles.js";
 import type { WatchPagesNote } from "./save-note.js";
@@ -27,12 +29,22 @@ import { watchOnceTile } from "./tile-new.js";
 
 const COLUMNS = 12;
 
-/** The other kind of device. */
-export function otherKind(kind: DeviceKind): DeviceKind {
-  return kind === "watch" ? "iphone" : "watch";
+/** The kinds a page of `kind` can be copied for in this home: those it has a
+ * device of, besides the page's own. None in a home that has no device for the
+ * page itself, which is how the choice always was. An iPad holds iPhone pages
+ * as they are, but only an iPhone makes them worth a copy. */
+export function copyTargets(kind: DeviceKind, devices: readonly LinkDevice[]): DeviceKind[] {
+  if (!devices.some((d) => holdsKind(d, kind))) return [];
+  return ALL_PAGE_KINDS.filter((k) => k !== kind && devices.some((d) => ownPageKind(d) === k));
 }
 
-/** The button and the menu line: "Copy to my watch", "Copy to my iPhone". */
+/** The kinds of which the library has pages, but for `kind`: what a list with
+ * none of its own can start from. */
+export function copyFromKinds(library: Library, kind: DeviceKind): DeviceKind[] {
+  return ALL_PAGE_KINDS.filter((k) => k !== kind && library.pages.some((p) => itemFitsKind(p, k)));
+}
+
+/** The button and the menu line: "Copy to my watch", "Copy to my iPad". */
 export function copyToKindLabel(kind: DeviceKind, devices: readonly LinkDevice[]): string {
   return `Copy to my ${kindWord(kind, devices)}`;
 }
@@ -40,8 +52,9 @@ export function copyToKindLabel(kind: DeviceKind, devices: readonly LinkDevice[]
 // ── what is left out ─────────────────────────────────────────────────────
 
 /** Why a tile is not in the copy: the kind draws no such tile, or it has not
- * the page the tile opens. */
-export type LeftOutWhy = "tile" | "page";
+ * the page the tile opens. On an iPad page made of several (`pad-join.ts`) also:
+ * it opens one of those, or another of them has it and a page holds one. */
+export type LeftOutWhy = "tile" | "page" | "joined" | "twice";
 
 export interface LeftOutTile {
   name: string;
@@ -50,7 +63,9 @@ export interface LeftOutTile {
 
 /** Home Assistant's `left_out`, whose reason is a sentence. */
 export function leftOutFrom(reply: readonly { name: string; reason: string }[]): LeftOutTile[] {
-  return reply.map(({ name, reason }) => ({ name, why: /\bpage\b/.test(reason) ? "page" : "tile" }));
+  const why = (reason: string): LeftOutWhy =>
+    (/ on this one$/.test(reason) ? "joined" : / on this page already$/.test(reason) ? "twice" : /\bpage\b/.test(reason) ? "page" : "tile");
+  return reply.map(({ name, reason }) => ({ name, why: why(reason) }));
 }
 
 /** The tiles left out, in a line for each reason: "Left out: Map and Chart.
@@ -64,6 +79,8 @@ export function leftOutLines(leftOut: readonly LeftOutTile[], kind: DeviceKind, 
   return [
     ...line("tile", `The ${word} cannot show it.`, `The ${word} cannot show them.`),
     ...line("page", `The ${word} does not have the page it opens.`, `The ${word} does not have the pages they open.`),
+    ...line("joined", "The page it opens is on the new one.", "The pages they open are on the new one."),
+    ...line("twice", "The new page has it once.", "The new page has them once."),
   ];
 }
 
@@ -82,7 +99,7 @@ function sizeWorks(drawn: WatchPageTile, kind: DeviceKind, cols: number, rows: n
   const control = typeof drawn.tileControl === "string" ? drawn.tileControl : undefined;
   // A live tile needs what its face needs on that kind of device.
   const faces = liveTileFaces(drawn);
-  const works = (live?: string) => moveTileWorks({ ...(control === undefined ? {} : { control }), ...(live === undefined ? {} : { live }) }, kind, cols, rows);
+  const works = (live?: string) => moveTileWorks({ ...(control === undefined ? {} : { control }), ...(live === undefined ? {} : { live }) }, drawnAs(kind), cols, rows);
   return faces.length === 0 ? works() : faces.every((face) => works(face.id));
 }
 
@@ -98,7 +115,7 @@ export function copiedTileSize(drawn: WatchPageTile, colSpan: number, rowSpan: n
   // Five rows and the full width hold every control but a live tile's face,
   // which has the tallest of its least sizes. Of two equal ones the narrower
   // wins: it pushes nothing at its side down.
-  const tallest = faces.length === 0 ? 5 : Math.max(...faces.flatMap((face) => face.size[kind].least.map(([, r]) => r)));
+  const tallest = faces.length === 0 ? 5 : Math.max(...faces.flatMap((face) => face.size[drawnAs(kind)].least.map(([, r]) => r)));
   let best: { colSpan: number; rowSpan: number } | undefined;
   for (let c = cols; c <= COLUMNS; c++) {
     for (let r = rows; r <= Math.max(rows, tallest); r++) {
@@ -146,7 +163,7 @@ const endOf = (place: Place): number => place.row + place.rowSpan;
  * unless a tile of it grew or is left out (`placeBand`). The integration has
  * the same rule (`_laid_out` in `library.py`), and both run the cases of
  * `test/fixtures-pages/copy`. */
-function laidOut(tiles: readonly WatchPageTile[], page: WatchPage, kind: DeviceKind): WatchPageTile[] {
+export function laidOut(tiles: readonly WatchPageTile[], page: WatchPage, kind: DeviceKind): WatchPageTile[] {
   const copied = tiles.map((tile) => copiedTile(tile, page, kind)).sort((a, b) => a.was.row - b.was.row || a.was.col - b.was.col);
   const before = watchPageTiles(page).map((tile): Place => ({ ...tileGeometry(tile) }));
   const live = tiles.some((tile) => liveTileFaces(resolveTileStyles(tile, page)).length > 0);
@@ -271,7 +288,7 @@ export interface OtherKindOptions {
 
 /** Why `kind` cannot have a tile of a page `ownId`, or undefined. */
 function leftOutWhy(tile: WatchPageTile, kind: DeviceKind, options: OtherKindOptions, ownId?: string): LeftOutWhy | undefined {
-  if (!tileDrawsOn(tile, kind)) return "tile";
+  if (!tileDrawsOn(tile, drawnAs(kind))) return "tile";
   const entityId = tileEntityId(tile);
   const opens = tileKind(entityId) === "page" || tileKind(entityId) === "show_page" ? tileTarget(entityId) : undefined;
   if (opens === undefined || (ownId !== undefined && sameId(opens, ownId))) return undefined;
@@ -285,24 +302,33 @@ function withoutLostPages(tile: WatchPageTile, options: OtherKindOptions, ownId?
 }
 
 /** A tile in the lines: its name, else what kind of tile it is. */
-function nameOfTile(tile: WatchPageTile, options: OtherKindOptions): string {
+export function nameOfTile(tile: WatchPageTile, options: OtherKindOptions): string {
   const name = (options.nameOf ?? ((t: WatchPageTile) => tileLabel(t)))(tile).trim();
   return name === "" ? tileKindLabel(tileKind(tileEntityId(tile))) : name;
 }
 
-/** A page as `kind` gets it when it is copied there: without what that kind
- * cannot draw or open, at sizes that work there. Its ids are still the
- * page's own. */
-export function pageForOtherKind(page: WatchPage, kind: DeviceKind, options: OtherKindOptions = {}): { page: WatchPage; leftOut: LeftOutTile[] } {
-  if (!Array.isArray(page.items)) return { page, leftOut: [] };
+/** The tiles of a page a copy for `kind` takes along, and what stays behind. */
+export function copiedTilesOf(page: WatchPage, kind: DeviceKind, options: OtherKindOptions = {}): { tiles: WatchPageTile[]; leftOut: LeftOutTile[] } {
   const leftOut: LeftOutTile[] = [];
-  const stay: WatchPageTile[] = [];
+  const tiles: WatchPageTile[] = [];
   for (const tile of watchPageTiles(page)) {
     const why = leftOutWhy(tile, kind, options, watchPageId(page));
-    if (why === undefined) stay.push(withoutLostPages(tile, options, watchPageId(page)));
+    if (why === undefined) tiles.push(withoutLostPages(tile, options, watchPageId(page)));
     else leftOut.push({ name: nameOfTile(tile, options), why });
   }
-  return { page: { ...page, items: laidOut(stay, page, kind) }, leftOut };
+  return { tiles, leftOut };
+}
+
+/** A page as `kind` gets it when it is copied there: without what that kind
+ * cannot draw or open, at sizes that work there. For an iPad it fills the
+ * screen, and an iPad's page gets its lanes under each other. Its ids are
+ * still the page's own. */
+export function pageForOtherKind(page: WatchPage, kind: DeviceKind, options: OtherKindOptions = {}): { page: WatchPage; leftOut: LeftOutTile[] } {
+  if (!Array.isArray(page.items)) return { page: withKindColumns(page, kind), leftOut: [] };
+  const from = isPadPage(page) ? pageFromPad(page) : page;
+  const { tiles, leftOut } = copiedTilesOf(from, kind, options);
+  const made: WatchPage = { ...from, items: laidOut(tiles, from, kind) };
+  return { page: kind === "ipad" ? pageFilledForPad(made) : made, leftOut };
 }
 
 // ── the dialog's form: a page ────────────────────────────────────────────
@@ -316,6 +342,9 @@ export interface CopyPageForm {
   kind: DeviceKind;
   /** The devices ticked for the copy. */
   owners: readonly string[];
+  /** For an iPad: the pages it stands beside on the new one, by the library's
+   * id. Undefined when the page fills the screen by itself. */
+  beside?: readonly string[];
   busy: boolean;
   note?: WatchPagesNote;
   done?: CopyKindDone;
@@ -332,7 +361,7 @@ export interface CopyKindDone {
 /** The devices a copy for `kind` can go on: `locked` ones wait for their
  * iPhone's move. */
 export function copyKindDevices(kind: DeviceKind, devices: readonly LinkDevice[], locked?: (ownerId: string) => boolean): LinkDevice[] {
-  return devices.filter((d) => d.kind === kind && locked?.(d.ownerId) !== true);
+  return devices.filter((d) => holdsKind(d, kind) && locked?.(d.ownerId) !== true);
 }
 
 /** A new form: the first device of the kind ticked, as most homes have one. */
@@ -345,9 +374,17 @@ export function tickCopyPageForm(form: CopyPageForm, on: readonly LinkDevice[], 
   return { ...rest, owners: on.filter((d) => (sameId(d.ownerId, ownerId) ? tick : form.owners.some((o) => sameId(o, d.ownerId)))).map((d) => d.ownerId) };
 }
 
+/** The form with the page beside others (`beside`, none picked yet), or filling
+ * the screen by itself. */
+export function setCopyBeside(form: CopyPageForm, beside: readonly string[] | undefined): CopyPageForm {
+  const { note: _note, beside: _beside, ...rest } = form;
+  return { ...rest, ...(beside === undefined ? {} : { beside }) };
+}
+
 /** Why the copy cannot be made now, or undefined. A page no device has is an
  * administrator's. */
 export function copyPageRefusal(form: CopyPageForm, on: readonly LinkDevice[], admin: boolean): string | undefined {
+  if (form.beside?.length === 0) return "Pick a page to put beside it.";
   if (form.owners.length > 0 || admin) return undefined;
   return on.length === 0 ? "Only a Home Assistant administrator can make a page no device has." : "Tick a device for the copy.";
 }
@@ -356,17 +393,20 @@ export function copyPageRefusal(form: CopyPageForm, on: readonly LinkDevice[], a
 export async function runCopyPage(store: LibraryStore, form: CopyPageForm, devices: readonly LinkDevice[], admin: boolean): Promise<CopyPageForm> {
   const refusal = copyPageRefusal(form, copyKindDevices(form.kind, devices), admin);
   if (refusal !== undefined) return { ...form, busy: false, note: { kind: "warn", text: refusal } };
-  const made = await store.copyToKind(form.itemId, form.kind, { ownerIds: form.owners });
+  const made = await store.copyToKind(form.itemId, form.kind, { ownerIds: form.owners, ...(form.beside === undefined ? {} : { withItemIds: form.beside }) });
   if (!made.ok) return { ...form, busy: false, note: { kind: "err", text: `Not copied. ${made.text}` } };
   const { note: _note, ...rest } = form;
   const names = devices.filter((d) => form.owners.some((o) => sameId(o, d.ownerId))).map((d) => d.name);
   const word = kindWord(form.kind, devices);
+  const where = names.length === 0 ? ", on no device yet" : `, on ${joinWords(names)}`;
   return {
     ...rest,
     busy: false,
     done: {
       itemId: made.reply.id,
-      said: `${form.name} is now ${word === "iPhone" ? "an" : "a"} ${word} page too${names.length === 0 ? ", on no device yet" : `, on ${joinWords(names)}`}.`,
+      said: form.beside === undefined
+        ? `${form.name} is now ${withArticle(word)} page too${where}.`
+        : `${form.name} and ${form.beside.length === 1 ? "the other page" : "the two others"} are side by side on a new ${word} page${where}.`,
       leftOut: leftOutLines(leftOutFrom(made.reply.left_out ?? []), form.kind, devices),
     },
   };
@@ -424,7 +464,7 @@ function liveTrait(tile: WatchPageTile): { live?: string } {
 function sizeThere(drawn: WatchPageTile, kind: DeviceKind): { colSpan: number; rowSpan: number } {
   const g = tileGeometry(drawn);
   const name = tileKind(tileEntityId(drawn));
-  return ANY_SIZE.has(name) ? { colSpan: g.colSpan, rowSpan: g.rowSpan } : moveNewSize({ id: "", kind: name, control: watchTileControl(drawn), ...liveTrait(drawn) }, kind);
+  return ANY_SIZE.has(name) ? { colSpan: g.colSpan, rowSpan: g.rowSpan } : moveNewSize({ id: "", kind: name, control: watchTileControl(drawn), ...liveTrait(drawn) }, drawnAs(kind));
 }
 
 /** A page the tiles can go to, as the dialog lists it. */
@@ -443,7 +483,8 @@ export function shownOnText(owners: readonly string[], devices: readonly LinkDev
   const on = devices.filter((d) => owners.some((o) => sameId(o, d.ownerId)));
   if (on.length === 0) return "Not shown yet";
   if (on.length === 1) return on[0]!.name;
-  const word = on.every((d) => d.kind === "watch") ? "watches" : on.every((d) => d.kind === "iphone") ? `${kindWord("iphone", on)}s` : "devices";
+  const kind = ownPageKind(on[0]!);
+  const word = on.every((d) => ownPageKind(d) === kind) ? kindWords(kind, on) : "devices";
   return `On ${on.length} ${word}`;
 }
 

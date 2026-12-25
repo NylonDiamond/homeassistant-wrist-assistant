@@ -63,6 +63,7 @@
 
 import { css, html, svg, type TemplateResult, nothing, unsafeCSS } from "lit";
 
+import { padPagesLayout, renderPadStatus } from "./pad-frame.js";
 import type { IconProvider } from "./renderer.js";
 import { renderWatchFrame } from "./watch-frame.js";
 import { pageTitleModeFallback } from "./watch-settings.js";
@@ -84,6 +85,9 @@ export interface PhoneModel {
    * across centred `top` below the screen's top edge. Set only on the
    * Android models, which the frame draws as an Android phone. */
   punch?: { size: number; top: number };
+  /** An iPad (`padModel`, pad-frame.ts): no island, no home bar, and a bar with
+   * the pages' names in place of the dots. */
+  pad?: true;
 }
 
 const ISLAND = { width: 126, height: 37, top: 11 };
@@ -319,6 +323,7 @@ export function phonePagesLayout(
   model: PhoneModel = DEFAULT_PHONE,
   options?: { switcher?: boolean; look?: PhonePageLook; dots?: PhonePagesDotsPlace; titleRow?: boolean; light?: boolean },
 ): PhonePagesLayout {
+  if (model.pad === true) return padPagesLayout(model, options?.light === true);
   const { width, height } = model.screen;
   const iphone = options?.look === "iphone";
   const column = Math.min(width, PHONE_PAGES_MAX_COLUMN);
@@ -549,8 +554,11 @@ export function renderPhoneFrame(
   const { model } = layout;
   const ios = phoneDrawsIphoneLook(layout);
   const px = (pt: number) => `${r2(pt * s)}px`;
-  const bezel = Math.round(model.screen.width * s * PHONE_BEZEL_RATIO);
-  const rim = Math.max(2, Math.round(model.screen.width * s * PHONE_RIM_RATIO));
+  const pad = model.pad === true;
+  // An iPad's border is as wide whichever way it is held.
+  const side = Math.min(model.screen.width, model.screen.height);
+  const bezel = Math.round(side * s * PHONE_BEZEL_RATIO);
+  const rim = Math.max(2, Math.round(side * s * PHONE_RIM_RATIO));
   const radius = r2(model.radius * s);
   // The buttons sit by the phone's own height, however far a page that
   // scrolls on makes the drawing run.
@@ -561,12 +569,12 @@ export function renderPhoneFrame(
     : html`<div class="wa-phone-switcher" aria-hidden="true" style=${`height:${px(layout.switcher.height)};margin:0 ${px(layout.switcher.x)} ${px(PHONE_SWITCHER_GAP)}`}></div>`;
   const title = ios ? (options?.title ?? "").trim() : "";
   const android = isAndroidPhoneModel(model);
-  return html`<div class="wa-phone${ios ? " ios" : ""}${ios && options?.ink === true ? " ink" : ""}${ios && options?.bright === true ? " bright" : ios && options?.darkPage === true ? " dark-page" : ""}${android ? " android" : ""}" aria-label=${options?.label ?? (android ? "Android phone" : "iPhone")}
+  return html`<div class="wa-phone${ios ? " ios" : ""}${ios && options?.ink === true ? " ink" : ""}${ios && options?.bright === true ? " bright" : ios && options?.darkPage === true ? " dark-page" : ""}${android ? " android" : ""}${pad ? " pad" : ""}" aria-label=${options?.label ?? (android ? "Android phone" : pad ? "iPad" : "iPhone")}
     style=${`--pf-s:${s};--pf-bezel:${bezel}px;--pf-rim:${rim}px;--pf-radius:${radius}px;--wf-radius:0px;--pf-left-top:${at(0.17)};--pf-left-h:${at(0.22)};--pf-right-top:${at(0.26)};--pf-right-h:${at(0.1)}`}>
     <div class="wa-phone-screen" style=${`width:${px(model.screen.width)};min-height:${px(model.screen.height)}`}>
       ${options?.backdrop === undefined ? nothing
         : html`<div class="wa-phone-backdrop" aria-hidden="true" style=${`background:${options.backdrop.background}`}>${options.backdrop.layers}</div>`}
-      ${statusBar(model, s, options?.icons, ios)}
+      ${pad ? renderPadStatus(model, s) : statusBar(model, s, options?.icons, ios)}
       ${switcher}
       ${topRow(layout, s, ios, options?.grid === true, title)}
       <div class="wa-phone-gap" style=${`height:${px(PHONE_PAGES_TOP_BAR)}`}></div>
@@ -576,7 +584,7 @@ export function renderPhoneFrame(
       </div>
       <div class="wa-phone-dots-bar" style=${`height:${px(layout.bottomBar.height)}`}>${dots?.top === false ? dots.row : nothing}</div>
       <div class="wa-phone-foot" style=${`height:${px(model.safeBottom)}`}>
-        ${model.safeBottom > 0 ? html`<span class="wa-phone-home" style=${android ? `width:${px(108)};height:${px(4)};bottom:${px(8)}` : `width:${px(134)};height:${px(5)};bottom:${px(8)}`}></span>` : nothing}
+        ${model.safeBottom > 0 && !pad ? html`<span class="wa-phone-home" style=${android ? `width:${px(108)};height:${px(4)};bottom:${px(8)}` : `width:${px(134)};height:${px(5)};bottom:${px(8)}`}></span>` : nothing}
       </div>
     </div>
   </div>`;
@@ -735,6 +743,7 @@ export const phoneFrameStyles = css`
   }
   .wa-phone.ios .wa-phone-screen { background: ${unsafeCSS(PHONE_GROUPED_BACKGROUND)}; color: ${unsafeCSS(PHONE_LABEL_INK)}; }
   .wa-phone.ios .wa-phone-glass,
+  .wa-pad-bar,
   .wa-phone-dock {
     background: var(--wa-phone-glass, rgba(255, 255, 255, 0.74));
     box-shadow:
@@ -762,4 +771,15 @@ export const phoneFrameStyles = css`
   .wa-phone-dock { display: inline-flex; align-items: center; box-sizing: border-box; border-radius: 999px; }
   .wa-phone-dock-dot { flex: none; border-radius: 999px; background: var(--wa-phone-dock-dot, rgba(20, 22, 26, 0.22)); }
   .wa-phone-dock-dot.on { background: ${unsafeCSS(PHONE_LABEL_INK)}; }
+  /* An iPad: no buttons at its sides, and its pages' names in the dock's glass,
+     faint at an end where more of them lie. */
+  .wa-phone.pad::before, .wa-phone.pad::after { display: none; }
+  .wa-pad-bar { display: inline-flex; align-items: center; box-sizing: border-box; border-radius: 999px; }
+  .wa-pad-bar.cut-start { mask-image: linear-gradient(to right, transparent, #000 12%); }
+  .wa-pad-bar.cut-end { mask-image: linear-gradient(to left, transparent, #000 12%); }
+  .wa-pad-bar.cut-start.cut-end { mask-image: linear-gradient(to right, transparent, #000 12% 88%, transparent); }
+  .wa-pad-name { display: inline-flex; align-items: center; box-sizing: border-box; border-radius: 999px; font-weight: 500; line-height: 1.2; opacity: 0.66; }
+  .wa-pad-name > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .wa-pad-name.on { font-weight: 600; opacity: 1; background: color-mix(in srgb, currentColor 13%, transparent); }
+  .wa-pad-name svg { display: block; flex: none; }
 `;

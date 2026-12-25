@@ -7,6 +7,7 @@ import { laterToast, resetLaterForTest, runLaterAction } from "../src/delete-lat
 import { resetDeviceTabsForTest } from "../src/library/device-tabs.js";
 import "../src/watch-pages/all-pages.js";
 import { resetPagesListForTest } from "../src/watch-pages/all-pages.js";
+import { noteIpadPages } from "../src/page-kind.js";
 import type { JsonObject } from "../src/watch-pages/model.js";
 import { type NewPageForm, resetNewPageDevicesForTest } from "../src/watch-pages/new-page-sheet.js";
 import { pageShareText } from "../src/watch-pages/page-share.js";
@@ -42,6 +43,7 @@ afterEach(() => {
   resetPagesListForTest();
   resetNewPageDevicesForTest();
   resetLaterForTest();
+  noteIpadPages(undefined);
 });
 
 describe("the pages list, one kind at a time", () => {
@@ -78,6 +80,25 @@ describe("the pages list, one kind at a time", () => {
     text = t.whole();
     expect(text).toContain("Jesse Apple Watch");
     expect(text).not.toContain("iPhone 15 Pro");
+  });
+
+  it("marks a card with its kind only where the list has more than one", async () => {
+    noteIpadPages(["ipad_pages"]);
+    const pad = { ...OWNERS.find((o) => o.device_kind === "iphone")!, owner_watch_id: "pad", device_name: "Jesse's iPad", form: "ipad" };
+    const lib = kindSummary();
+    lib.pages[PAGE1_PHONE]!.owners.push("pad");
+    lib.picks.pad = { pages: [{ id: PAGE1_PHONE }] } as never;
+    const marks = async (owners: typeof OWNERS, focus?: string) => {
+      const t = tab(true, owners, lib);
+      await t.ready();
+      t.call("setView", "cards");
+      t.el.focusOwner = focus;
+      return [...t.whole().matchAll(/data-card-kind=(\w+)/g)].map((m) => m[1]);
+    };
+    expect(await marks(OWNERS)).toEqual([]);
+    expect(await marks([...OWNERS, pad])).toEqual([]);
+    expect(await marks([...OWNERS, pad], PHONE)).toEqual([]);
+    expect(await marks([...OWNERS, pad], "pad")).toContain("iphone");
   });
 
   it("follows a focused device's kind, and leaves that device when the other kind is picked", async () => {
@@ -178,6 +199,30 @@ describe("New page for the iPhone, the watch or both", () => {
     runLaterAction();
     expect(t.opened).toEqual([phone!.id, watch!.id]);
     expect(laterToast()).toBeUndefined();
+  });
+
+  it("makes three with an iPad in the home, names them all, and after a refusal makes every one that is left", async () => {
+    noteIpadPages(["ipad_pages"]);
+    const pad = { ...OWNERS.find((o) => o.device_kind === "iphone")!, owner_watch_id: "pad", device_name: "Jesse's iPad", form: "ipad" };
+    const t = tab(true, [...OWNERS, pad]);
+    await t.ready();
+    t.call("toggleNew");
+    t.set({ name: "Garage", forKind: "both", owners: [PHONE, CHEN, "pad"] });
+    const store = (t.el.lib as { store: { createItem: (...a: unknown[]) => Promise<unknown> } }).store;
+    const real = store.createItem.bind(store);
+    store.createItem = (...a) => (a[2] === "ipad" ? Promise.resolve({ ok: false, text: "Home Assistant is busy." }) : real(...a));
+    await t.call("makePage");
+    expect(t.form().note?.text).toBe("The iPhone's page is made. The iPad's is not: Home Assistant is busy.");
+    expect(t.whole()).toContain("Make both pages");
+    store.createItem = real;
+    await t.call("makePage");
+    expect(t.sentOf("library/item/create").map((m) => m.device_kind)).toEqual(["iphone", "ipad", "watch"]);
+    expect(t.sentOf("library/pick").map((m) => m.owner_id)).toEqual([PHONE, "pad", CHEN]);
+
+    t.call("toggleNew");
+    t.set({ name: "Attic", forKind: "both", owners: [] });
+    await t.call("makePage");
+    expect(laterToast()).toMatchObject({ text: "Your iPad and watch pages are ready too.", action: "Open the iPad page" });
   });
 
   it("asks Home Assistant to lay a room out for each kind on its own", async () => {

@@ -34,7 +34,7 @@
 
 import { css, html, nothing, type TemplateResult } from "lit";
 import { deviceColor, deviceColors } from "./device-colors.js";
-import { type DevicePlatform, nounFor, platformOf, generalCopy } from "./device-platform.js";
+import { type DevicePlatform, nounFor, generalCopy } from "./device-platform.js";
 import type { OwnerSummary } from "./ha-api.js";
 import { homeMiniArt } from "./home-art.js";
 import { HOME_LIBRARY_TITLE, homeLibraryScreens } from "./home.js";
@@ -51,7 +51,7 @@ import { type UiIconName, uiIcon } from "./ui-icons.js";
 import { ALL_PAGES_PATH, type ListOwnScreen, listFocusPath } from "./watch-pages/all-pages-hook.js";
 import type { PanelRoute } from "./watch-pages/hook.js";
 import { settingsWatches, watchName } from "./watch-settings.js";
-import { MIN_IPHONE_VERSION_FOR_PAGES, versionForCopy } from "./version.js";
+import { MIN_IPHONE_VERSION_FOR_PAGES, deviceNoun, versionForCopy } from "./version.js";
 
 /** Which app's row: the Watch app's, or the iPhone app's. */
 export type RowKind = "watch" | "iphone";
@@ -374,7 +374,7 @@ export function renderWatchRow(input: WatchRowInput): TemplateResult {
     : slot === "none" ? (kind === "iphone" ? [] : [watchRowSettingsLink(input.route, input.watch, kind)])
       : watchRowLinks(input.route, input.watch, kind);
   const board = !shared && (slot === "one" || slot === "many") ? watchRowBoardPath(input.watch) : undefined;
-  const word = nounFor(kind, platformOf(input.owners.find((o) => o.owner_watch_id === input.watch) ?? { device_kind: kind }));
+  const word = deviceNoun(input.owners.find((o) => o.owner_watch_id === input.watch) ?? { device_kind: kind });
   const link = (l: WatchRowLink) => {
     const look = WATCH_SCREEN_LOOK[l.screen.id];
     const tip = watchRowLinkTitle(l.screen) === undefined ? undefined : `wa-wr-tip-${l.screen.id}`;
@@ -587,7 +587,7 @@ function renderWatchSlot(input: WatchRowInput, slot: WatchRowSlot, choices: read
   }
   if (slot === "none") return renderPairButton(input, kind);
   const current = choices.find((c) => c.on) ?? choices.find((c) => c.kind === kind)!;
-  const currentNoun = nounFor(kind, platformOf(input.owners.find((o) => o.owner_watch_id === current.id) ?? { device_kind: kind }));
+  const currentNoun = deviceNoun(input.owners.find((o) => o.owner_watch_id === current.id) ?? { device_kind: kind });
   if (slot === "one") {
     return html`<span class="wa-wr-watch" title=${`The ${currentNoun} you are setting up`}>${chipArt(input, current.id, kind)}${chipWords(input, current)}</span>`;
   }

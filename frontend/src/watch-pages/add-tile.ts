@@ -101,7 +101,7 @@ import {
   watchLibraryLister,
   watchNoPhoneLibraryText,
 } from "./catalog.js";
-import { type AddTileHost, hostDevice, hostDeviceNoun, watchLinkDocument } from "./editor-host.js";
+import { type AddTileHost, hostDevice, hostDeviceNoun, phoneWordsFor, watchLinkDocument } from "./editor-host.js";
 import { type LiveCar, liveAsksRoom, liveOffers } from "./live-home.js";
 import { type LiveFace, isLiveEntityId, isLiveTile, readLive } from "./live-tiles.js";
 import { type HomeMapFloor, homeMapFloorName } from "../home-map/model.js";
@@ -752,8 +752,9 @@ function otherTiles(host: AddTileViewHost, view: AddTileView): { found: FoundKin
         // The whole page becomes the map, so a page with tiles asks first.
         // A page that cannot be one (system, smart) has no card.
         const words = { label: WATCH_MAP_PAGE_WORDS.addLabel, hint: WATCH_MAP_PAGE_WORDS.addHint };
-        // A page is for one kind of device, and only an iPhone draws a map page.
-        if (hostDevice(host) !== "iphone" || floors.length === 0 || !canMapPage || !found(words)) return undefined;
+        // A page is for one kind of device, and only an iPhone draws a map page:
+        // on an iPad page the map is a tile, as large as the page if wanted.
+        if (hostDevice(host) !== "iphone" || host.form === "ipad" || floors.length === 0 || !canMapPage || !found(words)) return undefined;
         const icon = WATCH_TILE_APP.homeMap.add.icon;
         if (floors.length === 1) return { key, words, icon, options: { does: () => pickMapPage(host, view, floors[0]!), pill: betaPill("ALPHA") } };
         return {
@@ -794,7 +795,7 @@ function otherTiles(host: AddTileViewHost, view: AddTileView): { found: FoundKin
     })}${key === "mapPage" && view.mapAsk !== undefined ? renderMapPageAsk(host, view, view.mapAsk) : nothing}${s.options.expanded === true ? s.list?.() : nothing}`;
   };
 
-  const phoneTitle = watchPhoneGroupTitle();
+  const phoneTitle = phoneWordsFor(host, watchPhoneGroupTitle());
   const groups = WATCH_ADD_GROUPS.map((g) => {
     const title = WATCH_ADD_GROUP_TITLES[g.key];
     return { key: g.key, title, cards: g.cards.flatMap((c) => spec(c, title) ?? []) };
@@ -862,7 +863,7 @@ function otherTiles(host: AddTileViewHost, view: AddTileView): { found: FoundKin
         ${phoneCards.length === 0 ? nothing : html`<div class="at-group at-phone" role="group" aria-label=${phoneTitle}>
           <div class="at-sub at-phone-h">${uiIcon("phone")}<span>${phoneTitle}</span></div>
           ${phoneCards.map((c) => cardOf(c, false, next && c === likely))}
-          <div class="at-muted">${watchPhoneLandsText()}</div>
+          <div class="at-muted">${phoneWordsFor(host, watchPhoneLandsText())}</div>
         </div>`}
       </div>
     </section>`;

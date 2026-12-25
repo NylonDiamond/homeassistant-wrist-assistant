@@ -18,6 +18,7 @@
 //
 // Plan: app repo docs/pages_in_home_assistant_step3.md, "3b build contract".
 
+import { pageColumns } from "../page-kind.js";
 import pageKeys from "./page-keys.json";
 import {
   type JsonObject,
@@ -34,8 +35,6 @@ import {
   tileKind,
   watchPagesOf,
 } from "./model.js";
-
-const COLUMNS = WATCH_GRID_COLUMNS;
 
 /** No edit puts a tile's bottom past this row, and the editor draws no more
  * rows than this: the phone's editor stops here too (`maxRenderableRows`),
@@ -236,12 +235,18 @@ export interface WatchRect {
 /**
  * Where the editor takes a tile to be: `tileGeometry`, then clamped the way
  * the phone clamps every tile when it loads a document (`colSpan` 1 to 12,
- * `gridCol` 0 to `12 - colSpan`, `rowSpan` and `gridRow` from 1 and 0).
+ * `gridCol` 0 to `12 - colSpan`, `rowSpan` and `gridRow` from 1 and 0). The
+ * tile of an iPad page is read with that page's columns (`tileRectIn`).
  */
 export function watchTileRect(tile: WatchPageTile): WatchRect {
+  return tileRectIn(tile, WATCH_GRID_COLUMNS);
+}
+
+/** `watchTileRect` on a page of `columns` (`pageColumns`). */
+export function tileRectIn(tile: WatchPageTile, columns: number): WatchRect {
   const g = tileGeometry(tile);
-  const colSpan = Math.min(COLUMNS, g.colSpan);
-  return { col: Math.min(g.col, COLUMNS - colSpan), row: g.row, colSpan, rowSpan: g.rowSpan };
+  const colSpan = Math.min(columns, g.colSpan);
+  return { col: Math.min(g.col, columns - colSpan), row: g.row, colSpan, rowSpan: g.rowSpan };
 }
 
 function overlaps(a: WatchRect, b: WatchRect): boolean {
@@ -276,10 +281,11 @@ function workTilesOf(page: WatchPage): WatchPageTile[] {
 
 function openWork(page: WatchPage): Work {
   const items = Array.isArray(page.items) ? page.items : [];
+  const columns = pageColumns(page);
   const tiles: WorkTile[] = [];
   items.forEach((raw, index) => {
     if (!isJsonObject(raw)) return;
-    const read = watchTileRect(raw);
+    const read = tileRectIn(raw, columns);
     tiles.push({
       ...read,
       read,
@@ -713,7 +719,7 @@ export function leaveWatchTileGroup(
  * a page with a tile stored far down costs no more than any other.
  */
 export function firstFreeWatchCell(page: WatchPage, colSpan: number, rowSpan: number): WatchCell {
-  return firstFreeCellAmong(openWork(page).tiles, colSpan, rowSpan);
+  return firstFreeCellAmong(openWork(page).tiles, colSpan, rowSpan, undefined, pageColumns(page));
 }
 
 /**
@@ -730,18 +736,18 @@ export function lastFreeWatchCell(page: WatchPage, colSpan: number, rowSpan: num
     if (last === undefined || t.row > last.row || (t.row === last.row && t.col > last.col)) last = t;
   }
   if (last === undefined) return { row: 0, col: 0 };
-  return firstFreeCellAmong(tiles, colSpan, rowSpan, { row: last.row, col: last.col + last.colSpan });
+  return firstFreeCellAmong(tiles, colSpan, rowSpan, { row: last.row, col: last.col + last.colSpan }, pageColumns(page));
 }
 
-function firstFreeCellAmong(tiles: readonly WatchRect[], colSpan: number, rowSpan: number, after?: WatchCell): WatchCell {
-  const cs = Math.max(1, Math.min(COLUMNS, Number.isFinite(colSpan) ? Math.trunc(colSpan) : 1));
+function firstFreeCellAmong(tiles: readonly WatchRect[], colSpan: number, rowSpan: number, after?: WatchCell, columns: number = WATCH_GRID_COLUMNS): WatchCell {
+  const cs = Math.max(1, Math.min(columns, Number.isFinite(colSpan) ? Math.trunc(colSpan) : 1));
   const rs = Math.max(1, Number.isFinite(rowSpan) ? Math.trunc(rowSpan) : 1);
   // After a tile, its own row (right of it) and the one under it are tried
   // too, as `packInOrder` tries them.
   const top = after?.row ?? 0;
   const ends = tiles.map((t) => t.row + t.rowSpan).filter((r) => r >= top);
   for (const row of cuts(after === undefined ? [0, ...ends] : [top, top + 1, ...ends])) {
-    for (let col = after !== undefined && row === top ? after.col : 0; col + cs <= COLUMNS; col++) {
+    for (let col = after !== undefined && row === top ? after.col : 0; col + cs <= columns; col++) {
       const rect = { row, col, rowSpan: rs, colSpan: cs };
       if (!tiles.some((t) => overlaps(rect, t))) return { row, col };
     }
@@ -838,7 +844,7 @@ export function placeNewWatchTile(page: WatchPage, tile: WatchPageTile, last = f
   const place = last ? lastFreeWatchCell : firstFreeWatchCell;
   const items = Array.isArray(page.items) ? page.items : [];
   const whole = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.max(1, Math.trunc(v)) : 1);
-  const cell = place(page, Math.min(COLUMNS, whole(tile.colSpan)), whole(tile.rowSpan));
+  const cell = place(page, Math.min(pageColumns(page), whole(tile.colSpan)), whole(tile.rowSpan));
   return { ...page, items: [...items, { ...tile, gridCol: cell.col, gridRow: cell.row }] };
 }
 

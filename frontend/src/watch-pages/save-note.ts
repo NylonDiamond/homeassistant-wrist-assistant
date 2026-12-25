@@ -3,7 +3,8 @@
 // without a browser.
 
 import type { WatchConfigLinkFailure, WatchConfigTemplateBudget } from "../ha-api.js";
-import { type SettingDevice, deviceNoun } from "../watch-settings.js";
+import { deviceNoun } from "../watch-settings.js";
+import { type PageKind } from "../page-kind.js";
 import type { AutosaveState } from "./autosave.js";
 import type { WatchPagesSaveResult } from "./draft.js";
 import { type WatchPagesClash, type WatchPagesKeptTile, WATCH_PAGES_PLACE_KEYS } from "./merge.js";
@@ -107,16 +108,20 @@ export function withLinkFailures(
   return { kind: note?.kind === "err" ? "err" : "warn", text: `${note === undefined ? "Saved." : note.text} ${text}` };
 }
 
+function pageNoun(kind: PageKind): string {
+  return kind === "ipad" ? "iPad" : deviceNoun(kind);
+}
+
 /** A page somebody else has too, for a person who is no administrator. */
-export function sharedPageText(device: SettingDevice): string {
-  return `Other people have this page too, so only an administrator can change it. Make a copy for your own ${deviceNoun(device)}.`;
+export function sharedPageText(device: PageKind): string {
+  return `Other people have this page too, so only an administrator can change it. Make a copy for your own ${pageNoun(device)}.`;
 }
 
 /** The note after a save, or none: a plain save that went through says
  * nothing, since the toolbar's "Saved just now" already does. A note is
  * there only when it tells something more. `device` is the device whose
  * pages these are. */
-export function watchPagesSaveNote(result: WatchPagesSaveResult, device: SettingDevice = "watch"): WatchPagesNote | undefined {
+export function watchPagesSaveNote(result: WatchPagesSaveResult, device: PageKind = "watch"): WatchPagesNote | undefined {
   if (result.ok) {
     if (result.alreadySaved === true) {
       return { kind: "ok", text: "Nothing left to save. The same changes were already saved somewhere else." };
@@ -137,7 +142,7 @@ export function watchPagesSaveNote(result: WatchPagesSaveResult, device: Setting
     case "no_record":
       return {
         kind: "warn",
-        text: `Not saved. Home Assistant no longer holds pages for this ${deviceNoun(device)}.`,
+        text: `Not saved. Home Assistant no longer holds pages for this ${pageNoun(device)}.`,
       };
     case "invalid": {
       const problems = result.problems ?? [];

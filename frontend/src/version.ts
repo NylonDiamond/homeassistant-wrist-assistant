@@ -282,6 +282,8 @@ export interface DeviceOwnerLike {
   /** What the device runs (`device-platform.ts`). Absent on an Apple app's
    * row from an older integration, which reads as the kind's Apple one. */
   platform?: string | null;
+  /** `ipad` on an iPad (`page-kind.ts`). */
+  form?: string | null;
   /** The owner's id. Read only to recognise the Library, which an older
    * integration's reply would name without knowing the kind. */
   owner_watch_id?: string;
@@ -327,7 +329,7 @@ export function phoneShowsPages(owner: DeviceOwnerLike | null | undefined): bool
 export function deviceNoun(owner: DeviceOwnerLike | null | undefined): string {
   const kind = deviceKindOf(owner);
   if (kind === "library") return "Not on a device list";
-  return platformNoun(platformOf(owner));
+  return kind === "iphone" && owner?.form === "ipad" ? "iPad" : platformNoun(platformOf(owner));
 }
 
 export type Version = [number, number, number];

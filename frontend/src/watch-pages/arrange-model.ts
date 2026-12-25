@@ -10,6 +10,8 @@ import type { IconProvider } from "../renderer.js";
 import { REFERENCE_CASE } from "../renderer.js";
 import { phoneModelForScreenSize, phonePageLookOf, phonePagesLayout, phonePagesScreen, phoneTopRowTakesRoom } from "../phone-frame.js";
 import type { SettingDevice } from "../watch-settings.js";
+import { isPadPage } from "../page-kind.js";
+import { padModel } from "../pad-frame.js";
 import type { WatchCatalog } from "./catalog.js";
 import { sameWatchId } from "./edit.js";
 import { isLiveTile } from "./live-tiles.js";
@@ -78,7 +80,7 @@ export interface ArrangeFrame {
  */
 export function arrangeFrame(source: ArrangeFrameSource, tile: WatchPageTile): ArrangeFrame | undefined {
   const phone = source.device === "iphone"
-    ? phonePagesLayout(phoneModelForScreenSize(undefined), { look: phonePageLookOf(source.behavior), light: source.light === true, titleRow: phoneTopRowTakesRoom(source.behavior, phonePageShowsTitle(source.page)) })
+    ? phonePagesLayout(isPadPage(source.page) ? padModel() : phoneModelForScreenSize(undefined), { look: phonePageLookOf(source.behavior), light: source.light === true, titleRow: phoneTopRowTakesRoom(source.behavior, phonePageShowsTitle(source.page)) })
     : undefined;
   const screen = phone === undefined ? REFERENCE_CASE.screen : phonePagesScreen(phone);
   // The device's own screen of the page: the tile's cell there, or none when

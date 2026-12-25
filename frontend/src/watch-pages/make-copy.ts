@@ -19,6 +19,7 @@ import { live } from "lit/directives/live.js";
 import type { LibraryForkReply } from "../library/client.js";
 import { sameId } from "../library/model.js";
 import type { LibraryStore } from "../library/store.js";
+import { type PageKind, kindIcon, ownPageKind } from "../page-kind.js";
 import { uiIcon } from "../ui-icons.js";
 import { type LinkDevice, joinWords } from "./devices.js";
 import type { WatchPagesNote } from "./save-note.js";
@@ -147,11 +148,11 @@ export interface CopyDialogHandlers {
 }
 
 function deviceTicks(form: CopyForm, holders: readonly LinkDevice[], h: CopyDialogHandlers): TemplateResult {
-  const group = (kind: LinkDevice["kind"], title: string) => {
-    const list = holders.filter((d) => d.kind === kind);
+  const group = (kind: PageKind, title: string) => {
+    const list = holders.filter((d) => ownPageKind(d) === kind);
     if (list.length === 0) return nothing;
     return html`<div class="lib-copy-group" role="group" aria-label=${title}>
-      <span class="lib-copy-kind">${uiIcon(kind === "iphone" ? "phone" : "watch")}<span>${title}</span></span>
+      <span class="lib-copy-kind">${uiIcon(kindIcon(kind))}<span>${title}</span></span>
       ${list.map((d) => {
         const on = form.owners.some((o) => sameId(o, d.ownerId));
         return html`<label class="lib-copy-dev">
@@ -162,7 +163,7 @@ function deviceTicks(form: CopyForm, holders: readonly LinkDevice[], h: CopyDial
       })}
     </div>`;
   };
-  return html`${group("watch", "Watches")}${group("iphone", generalCopy("iPhones", "Phones"))}`;
+  return html`${group("watch", "Watches")}${group("iphone", generalCopy("iPhones", "Phones"))}${group("ipad", "iPads")}`;
 }
 
 /** The dialog: the devices, the copy's name and the warning, or once made

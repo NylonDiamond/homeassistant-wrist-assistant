@@ -12,8 +12,11 @@
 // each tile's own values, not the styles', since that table is the server's.
 
 import type { DeviceKind } from "../src/library/client.js";
+import { PAD_COLUMNS, type PageDeviceLike, drawnAs, holdsKind, pageColumns, pageKindFrom, withKindColumns } from "../src/page-kind.js";
 import { WATCH_PAGES_LIST_UNITS } from "../src/watch-pages/merge.js";
-import { type WatchPageTile, tileDrawsOn, tileKind, tileLabel, tileTarget } from "../src/watch-pages/model.js";
+import { pageForOtherKind } from "../src/watch-pages/copy-to-kind.js";
+import { type WatchPage, type WatchPageTile, tileDrawsOn, tileKind, tileLabel, tileTarget } from "../src/watch-pages/model.js";
+import { joinedPadPage } from "../src/watch-pages/pad-join.js";
 
 export type Json = Record<string, unknown>;
 
@@ -55,12 +58,11 @@ const up = (id: unknown): string => String(id).toUpperCase();
 const same = (a: unknown, b: unknown): boolean => sortedJson(a ?? null) === sortedJson(b ?? null);
 const tilesOf = (page: Json): Json[] => (Array.isArray(page.items) ? (page.items.filter(isObject) as Json[]) : []);
 
-const KIND_WORDS: Record<DeviceKind, string> = { watch: "watch", iphone: "iPhone" };
+const KIND_WORDS: Record<DeviceKind, string> = { watch: "watch", iphone: "iPhone", ipad: "iPad" };
 const PAGE_TILE_KINDS = ["page", "show_page"];
-const GRID_COLUMNS = 12;
 const PLACE_KEYS = ["gridCol", "gridRow", "colSpan", "rowSpan"] as const;
 /** What an edit may never set on a page. */
-const FIXED_PAGE_KEYS = ["id", "items", "screens", "styles", "isSystemPage"];
+const FIXED_PAGE_KEYS = ["id", "columns", "items", "screens", "styles", "isSystemPage"];
 
 export interface HarnessPage {
   /** The library's own key: what the panel's commands and addresses name. */
@@ -131,7 +133,7 @@ export class HarnessLibrary {
 
   constructor(
     /** The kind of a paired device, undefined for one that is not paired. */
-    private readonly kindOf: (owner: string) => DeviceKind | undefined,
+    private readonly deviceOf: (owner: string) => PageDeviceLike | undefined,
     private readonly newId: () => string,
   ) {}
 
@@ -164,8 +166,8 @@ export class HarnessLibrary {
     return found ?? fail("not_found", `the library has no page ${String(itemId)}`);
   }
 
-  private kind(owner: string): DeviceKind {
-    return this.kindOf(owner) ?? fail("unknown_device", `${owner} is not paired`);
+  private holds(owner: string, kind: DeviceKind): boolean {
+    return holdsKind(this.deviceOf(owner) ?? fail("unknown_device", `${owner} is not paired`), kind);
   }
 
   private put(page: Json, deviceKind: DeviceKind): HarnessPage {
@@ -203,7 +205,7 @@ export class HarnessLibrary {
    * page it knows is that page of its kind, another a new one. Answers the
    * other devices whose record changes with it. */
   absorb(owner: string, document: Json): string[] {
-    const kind = this.kindOf(owner) ?? "watch";
+    const device = this.deviceOf(owner)?.kind ?? "watch";
     const others = new Set<string>();
     const picks: Pick[] = [];
     for (const page of pagesOf(document)) {
@@ -212,6 +214,7 @@ export class HarnessLibrary {
         continue;
       }
       const { isHidden, ...item } = page;
+      const kind = pageColumns(page) === PAD_COLUMNS ? "ipad" : device;
       let held = this.find(kind, page.id);
       if (held === undefined) held = this.put(page, kind);
       else if (!same(this.stamped(held.page), item)) {
@@ -285,11 +288,10 @@ export class HarnessLibrary {
 
   pick(owner: string, itemId: unknown, on: boolean): string[] {
     const p = this.held(itemId);
-    const kind = this.kind(owner);
     const picks = this.picks.get(owner) ?? [];
     const has = picks.some((pick) => pick.itemId === p.itemId);
     if (on === has) return [];
-    if (on && kind !== p.deviceKind) fail("wrong_kind", `page ${p.itemId} is for the ${KIND_WORDS[p.deviceKind]}`);
+    if (on && !this.holds(owner, p.deviceKind)) fail("wrong_kind", `page ${p.itemId} is for the ${KIND_WORDS[p.deviceKind]}`);
     this.picks.set(owner, on ? [...picks, { itemId: p.itemId, isHidden: false }] : picks.filter((pick) => pick.itemId !== p.itemId));
     return [owner];
   }
@@ -311,28 +313,45 @@ export class HarnessLibrary {
   }
 
   /** `library/copy_to_kind`: a page of the other kind, made once. */
-  copyToKind(itemId: unknown, deviceKind: unknown, name: string | undefined, owners: readonly string[]): Written<{ id: string; page_id: string; revision: number; left_out: { name: string; reason: string }[] }> {
+  copyToKind(itemId: unknown, deviceKind: unknown, name: string | undefined, owners: readonly string[], withIds?: readonly string[]): Written<{ id: string; page_id: string; revision: number; left_out: { name: string; reason: string }[] }> {
     const kind = checkedKind(deviceKind);
     const from = this.held(itemId);
     if (from.deviceKind === kind) fail("wrong_kind", `page ${from.itemId} is for the ${KIND_WORDS[kind]} already`);
     if (name !== undefined && name.trim() === "") fail("invalid", "name must not be empty");
-    for (const owner of owners) if (this.kind(owner) !== kind) fail("wrong_kind", `${owner} is not a device of that kind`);
+    for (const owner of owners) if (!this.holds(owner, kind)) fail("wrong_kind", `${owner} is not a device of that kind`);
+    if (withIds !== undefined) return this.joined([from, ...withIds.map((id) => this.held(id))], kind, name, owners);
     const left: { name: string; reason: string }[] = [];
     const tiles = tilesOf(from.page).filter((tile) => {
       const target = opensPage(tile);
-      const reason = !tileDrawsOn(tile, kind) ? `The ${KIND_WORDS[kind]} cannot show this tile`
+      const reason = !tileDrawsOn(tile, drawnAs(kind)) ? `The ${KIND_WORDS[kind]} cannot show this tile`
         : target !== undefined && target !== up(from.pageId) && this.find(kind, target) === undefined ? `The ${KIND_WORDS[kind]} does not have the page it opens`
           : undefined;
       if (reason !== undefined) left.push({ name: tileLabel(tile as WatchPageTile), reason });
       return reason === undefined;
     });
     const pageId = this.newId();
-    const page = this.copied(from, pageId, tiles);
-    if (Array.isArray(page.items)) page.items = closeRows(settled(page.items as Json[], new Set()));
+    let page = this.copied(from, pageId, tiles);
+    // An iPad's page fills its screen, and one of its own gets 12 columns.
+    if (kind === "ipad" || from.deviceKind === "ipad") page = pageForOtherKind(page as unknown as WatchPage, kind).page as unknown as Json;
+    else if (Array.isArray(page.items)) page.items = closeRows(settled(page.items as Json[], new Set(), pageColumns(page)));
     if (name !== undefined) page.name = name.trim();
-    const made = this.put(page, kind);
+    const made = this.put(withKindColumns(page, kind), kind);
     for (const owner of owners) this.pick(owner, made.itemId, true);
     return { reply: { id: made.itemId, page_id: made.pageId, revision: made.revision, left_out: left }, owners: [...owners] };
+  }
+
+  /** `join_pages`: two or three pages as the columns of one iPad page. */
+  private joined(from: readonly HarnessPage[], kind: DeviceKind, name: string | undefined, owners: readonly string[]): ReturnType<HarnessLibrary["copyToKind"]> {
+    if (kind !== "ipad" || from.length < 2 || from.length > 3 || new Set(from.map((p) => p.itemId)).size < from.length) fail("invalid", "an iPad page is made of two or three different pages");
+    for (const one of from) {
+      if (one.deviceKind === "ipad") fail("wrong_kind", `${String(one.page.name)} is an iPad page already`);
+      if (isObject(one.page.dynamicConfig)) fail("invalid", `${String(one.page.name)} makes its own tiles, so it cannot be joined`);
+    }
+    const { page, leftOut } = joinedPadPage(from.map((one) => clone(one.page) as unknown as WatchPage), { hasPage: (id) => this.find("ipad", up(id)) !== undefined });
+    const reasons = { tile: "The iPad cannot show this tile", page: "The iPad does not have the page it opens", joined: "The page it opens is on this one", twice: "It is on this page already" };
+    const made = this.put({ ...(page as unknown as Json), id: this.newId(), ...(name === undefined ? {} : { name: name.trim() }) }, kind);
+    for (const owner of owners) this.pick(owner, made.itemId, true);
+    return { reply: { id: made.itemId, page_id: made.pageId, revision: made.revision, left_out: leftOut.map((t) => ({ name: t.name, reason: reasons[t.why] })) }, owners: [...owners] };
   }
 
   /** `library/fork_page` ("Make a copy"): the same kind, in the original's
@@ -415,7 +434,7 @@ export class HarnessLibrary {
       if (then !== undefined && !same(then, tilesOf(p.page).find((t) => up(t.id) === up(id)))) kept.push(String(id));
       else items.splice(at, 1);
     }
-    if (Array.isArray(page.items) || items.length > 0) page.items = settled(items, mine);
+    if (Array.isArray(page.items) || items.length > 0) page.items = settled(items, mine, pageColumns(page));
 
     this.edits.add(editId);
     if (same(page, p.page)) return answer([]);
@@ -483,8 +502,7 @@ export class HarnessLibrary {
 }
 
 function checkedKind(kind: unknown): DeviceKind {
-  if (kind !== "watch" && kind !== "iphone") fail("invalid", "device_kind must be one of watch, iphone");
-  return kind;
+  return pageKindFrom(kind) ?? fail("invalid", "device_kind must be one of watch, iphone, ipad");
 }
 
 /** The page a Go to page or Peek page tile opens, in upper case. */
@@ -608,13 +626,13 @@ const inOrder = (a: Json, b: Json): number => cell(a, "gridRow") - cell(b, "grid
 
 /** The tiles with none on another: those of `mine` stay where they are, the
  * others go down until they are free. The list keeps its order. */
-function settled(tiles: Json[], mine: ReadonlySet<string>): Json[] {
+function settled(tiles: Json[], mine: ReadonlySet<string>, columns: number): Json[] {
   if (tiles.some((tile) => typeof tile.gridCol !== "number" || typeof tile.gridRow !== "number")) return tiles;
   const placed: Json[] = [];
   const stays = (tile: Json) => mine.has(up(tile.id));
   const out = new Map<Json, Json>();
   for (const tile of [...tiles.filter(stays).sort(inOrder), ...tiles.filter((t) => !stays(t)).sort(inOrder)]) {
-    let at = { ...tile, gridCol: Math.max(0, Math.min(cell(tile, "gridCol"), GRID_COLUMNS - cell(tile, "colSpan"))) } as Json;
+    let at = { ...tile, gridCol: Math.max(0, Math.min(cell(tile, "gridCol"), columns - cell(tile, "colSpan"))) } as Json;
     for (let under = placed.filter((p) => overlap(p, at)); under.length > 0; under = placed.filter((p) => overlap(p, at))) {
       at = { ...at, gridRow: Math.min(...under.map((p) => cell(p, "gridRow") + cell(p, "rowSpan"))) };
     }

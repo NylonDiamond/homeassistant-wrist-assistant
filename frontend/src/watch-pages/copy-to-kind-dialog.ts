@@ -13,16 +13,18 @@
 
 import { type ReactiveController, type ReactiveControllerHost, type TemplateResult, css, html, nothing } from "lit";
 import type { DeviceKind } from "../library/client.js";
-import { type Library, type LibraryItem, pageKindOf, sameId } from "../library/model.js";
+import { type Library, type LibraryItem, libraryItem, pageKindOf, sameId } from "../library/model.js";
 import type { LibraryStore } from "../library/store.js";
 import { deviceCheckChips, renderTickChip } from "../library/ticks.js";
+import { kindIcon, withArticle } from "../page-kind.js";
 import { uiIcon } from "../ui-icons.js";
 import {
   type CopyKindDone, type CopyPageForm, type OtherKindOptions, copiedTilesText, copyKindDevices, copyPageRefusal, copyTilesToKind, kindHasPage,
-  leftOutLines, newCopyPageForm, otherKind, pageForOtherKind, pickedTiles, runCopyPage, tickCopyPageForm, tileTargets, tilesWord,
+  copyTargets, leftOutLines, newCopyPageForm, pageForOtherKind, pickedTiles, runCopyPage, setCopyBeside, tickCopyPageForm, tileTargets, tilesWord,
 } from "./copy-to-kind.js";
 import { type LinkDevice, kindWord } from "./devices.js";
 import type { WatchPage } from "./model.js";
+import { MOST_JOINED, joinChoices, joinedPadPage } from "./pad-join.js";
 import type { WatchPagesNote } from "./save-note.js";
 
 /** What the dialogs read from their host, at each drawing. */
@@ -54,16 +56,17 @@ interface CopyTilesForm {
   done?: CopyKindDone;
 }
 
-export const COPY_TO_KIND_DIALOG = "dialog.lib-copy-kind";
+/** How wide an iPad page is drawn, as an iPhone's of the same height is. */
+const PAD_PICTURE = 210;
 
-/** "a watch", "an iPhone", "a phone". */
-function aKind(word: string): string {
-  return `${word === "iPhone" ? "an" : "a"} ${word}`;
-}
+export const COPY_TO_KIND_DIALOG = "dialog.lib-copy-kind";
 
 export class CopyToKindDialogs implements ReactiveController {
   private form: CopyPageForm | CopyTilesForm | undefined;
-  /** The page's copy as the dialog draws it, made once when it opens. */
+  /** The page that is copied. */
+  private from: LibraryItem | undefined;
+  /** The page's copy as the dialog draws it, made when it opens and when what
+   * stands beside it changes. */
   private seen: { page: WatchPage; leftOut: string[] } | undefined;
 
   constructor(private readonly host: ReactiveControllerHost & { renderRoot?: unknown }, private readonly input: () => CopyToKindInput) {
@@ -86,20 +89,40 @@ export class CopyToKindDialogs implements ReactiveController {
     return this.form !== undefined;
   }
 
-  /** Copy a page of the library to the other kind of device. */
-  openPage(entry: LibraryItem): void {
+  /** Copy a page of the library for another kind of device: `kind`, or the
+   * only one there is. */
+  openPage(entry: LibraryItem, kind = copyTargets(pageKindOf(entry, this.input().devices), this.input().devices)[0]): void {
+    if (kind === undefined) return;
     const input = this.input();
-    const kind = otherKind(pageKindOf(entry, input.devices));
     this.form = newCopyPageForm(entry, kind, copyKindDevices(kind, input.devices, input.locked));
-    const made = pageForOtherKind(entry.item as WatchPage, kind, this.options(input, kind));
-    this.seen = { page: made.page, leftOut: leftOutLines(made.leftOut, kind, input.devices) };
+    this.from = entry;
+    this.look(this.form, input);
     this.host.requestUpdate();
   }
 
-  /** Copy tiles of `page`, a page for `from`, to a page of the other kind. */
-  openTiles(page: WatchPage, from: DeviceKind, tileIds: readonly string[]): void {
-    if (tileIds.length === 0) return;
-    this.form = { what: "tiles", page, tileIds: [...tileIds], kind: otherKind(from), busy: false };
+  /** Make the picture of what the form would make. */
+  private look(form: CopyPageForm, input: CopyToKindInput): void {
+    const page = this.from?.item as WatchPage | undefined;
+    if (page === undefined) return;
+    const beside = (form.beside ?? []).flatMap((id): WatchPage[] => {
+      const item = input.library === undefined ? undefined : libraryItem(input.library, "pages", id)?.item;
+      return item === undefined ? [] : [item as WatchPage];
+    });
+    const options = this.options(input, form.kind);
+    const made = beside.length === 0 ? pageForOtherKind(page, form.kind, options) : joinedPadPage([page, ...beside], options);
+    this.seen = { page: made.page, leftOut: leftOutLines(made.leftOut, form.kind, input.devices) };
+  }
+
+  private setBeside(form: CopyPageForm, beside: readonly string[] | undefined): void {
+    const next = setCopyBeside(form, beside);
+    this.look(next, this.input());
+    this.set(next);
+  }
+
+  /** Copy tiles of `page`, a page for `from`, to a page of another kind. */
+  openTiles(page: WatchPage, from: DeviceKind, tileIds: readonly string[], kind = copyTargets(from, this.input().devices)[0]): void {
+    if (tileIds.length === 0 || kind === undefined) return;
+    this.form = { what: "tiles", page, tileIds: [...tileIds], kind, busy: false };
     this.seen = undefined;
     this.host.requestUpdate();
   }
@@ -116,7 +139,7 @@ export class CopyToKindDialogs implements ReactiveController {
     if (form === undefined) return nothing;
     const input = this.input();
     const title = form.what === "page"
-      ? `Copy ${form.name} to ${aKind(kindWord(form.kind, input.devices))}`
+      ? `Copy ${form.name} to ${withArticle(kindWord(form.kind, input.devices))}`
       : `Copy ${this.tilesName(form, input)} to which ${kindWord(form.kind, input.devices)} page?`;
     return html`<dialog class="new-dialog lib-new lib-copy-kind" aria-label=${title} @close=${() => this.shut()}
       @cancel=${(e: Event) => { e.preventDefault(); this.close(); }}>
@@ -135,12 +158,19 @@ export class CopyToKindDialogs implements ReactiveController {
     const word = kindWord(form.kind, input.devices);
     const refusal = copyPageRefusal(form, on, input.admin);
     const watch = form.kind === "watch";
-    const picture = this.seen === undefined ? undefined : input.picture?.(this.seen.page, form.kind, watch ? 132 : 112);
-    return html`<div class="new-body ck-page">
+    const pad = form.kind === "ipad";
+    // An iPhone is the bigger screen for a watch's page and the smaller one for an iPad's.
+    const fromPad = input.library?.pages.some((p) => sameId(p.id, form.itemId) && p.deviceKind === "ipad") === true;
+    const picture = this.seen === undefined ? undefined : input.picture?.(this.seen.page, form.kind, watch ? 132 : pad ? PAD_PICTURE : 112);
+    return html`<div class="new-body ck-page ${pad ? "pad" : ""}">
         ${picture === undefined ? nothing : html`<div class="ck-pic ${watch ? "watch" : ""}">${picture}</div>`}
         <div class="ck-words">
-          <p>You get a new ${word} page with the same tiles, arranged for the ${watch ? "small" : "bigger"} screen.</p>
-          <p>After that they are two pages. A change to one never touches the other.</p>
+          ${pad ? this.renderBeside(form, input) : nothing}
+          ${form.beside === undefined
+            ? html`<p>You get a new ${word} page with the same tiles, arranged for the ${watch ? "small" : fromPad ? "smaller" : "bigger"} screen.</p>
+              <p>After that they are two pages. A change to one never touches the other.</p>`
+            : html`<p>You get a new ${word} page with ${form.beside.length > 1 ? "the three pages" : "both pages"} side by side, each under its name.</p>
+              <p>After that it is a page of its own. A change to it never touches the others.</p>`}
           ${(this.seen?.leftOut ?? []).map((line) => html`<p class="ck-left">${line}</p>`)}
           ${on.length === 0
             ? html`<p class="ck-left">Your home has no ${word} that can take it yet. The copy waits in your pages.</p>`
@@ -157,6 +187,27 @@ export class CopyToKindDialogs implements ReactiveController {
         <button type="button" class="lib-new-btn primary ck-make" ?disabled=${form.busy || refusal !== undefined || input.store === undefined}
           title=${refusal ?? "Make the copy"} @click=${() => void this.makePage(form)}>${form.busy ? "Copying…" : "Make the copy"}</button>
       </div>`;
+  }
+
+  /** For an iPad: the page over the whole screen, or beside one or two more. */
+  private renderBeside(form: CopyPageForm, input: CopyToKindInput): TemplateResult | typeof nothing {
+    const choices = input.library === undefined ? [] : joinChoices(input.library, form.itemId, input.devices);
+    if (choices.length === 0) return nothing;
+    const beside = form.beside;
+    const way = (on: boolean, title: string, to: readonly string[] | undefined) => html`<button type="button" role="radio" class=${on ? "on" : ""}
+      aria-checked=${on ? "true" : "false"} ?disabled=${form.busy} @click=${() => { if (!on) this.setBeside(form, to); }}>${title}</button>`;
+    const full = (beside?.length ?? 0) >= MOST_JOINED - 1;
+    const chips = deviceCheckChips(choices.map((p) => {
+      const on = beside?.some((id) => sameId(id, p.id)) === true;
+      return {
+        ownerId: p.id, name: p.name, kind: "iphone", color: undefined, on, busy: form.busy, title: on ? `Take ${p.name} away` : `Put ${p.name} beside it`,
+        ...(full && !on ? { stuck: "Three pages fill the screen." } : {}),
+      };
+    }));
+    return html`<div class="ck-ways" role="radiogroup" aria-label="How it fills the iPad">
+        ${way(beside === undefined, "Fill the screen", undefined)}${way(beside !== undefined, "Beside other pages", [])}</div>
+      ${beside === undefined ? nothing : html`<div class="ck-devs ck-beside" role="group" aria-label="Beside it">${chips.map((chip) =>
+        renderTickChip(chip, (id, tick) => this.setBeside(form, tick ? [...beside, id] : beside.filter((b) => !sameId(b, id)))))}</div>`}`;
   }
 
   private async makePage(form: CopyPageForm): Promise<void> {
@@ -181,7 +232,7 @@ export class CopyToKindDialogs implements ReactiveController {
         ${none ? nothing : targets.length === 0
           ? html`<p class="ck-left">Your home has no ${word} page these can go on yet. Make one with New page, or copy the whole page.</p>`
           : html`<div class="ck-list">${targets.map((t) => html`<button type="button" class="ck-to" ?disabled=${t.off || form.busy} @click=${() => void this.makeTiles(form, t.itemId)}>
-              ${uiIcon(form.kind === "watch" ? "watch" : "phone")}<span>${t.name}</span><small>${t.where}</small></button>`)}</div>`}
+              ${uiIcon(kindIcon(form.kind))}<span>${t.name}</span><small>${t.where}</small></button>`)}</div>`}
         ${form.note === undefined ? nothing : html`<p class="lt-line ${form.note.kind}" role="alert">${form.note.text}</p>`}
       </div>`;
   }
@@ -246,6 +297,19 @@ export const copyToKindStyles = css`
   .lib-copy-kind p { margin: 0; font-size: 13.5px; font-weight: 400; line-height: 1.45; }
   .lib-copy-kind p.ck-left { color: var(--wa-muted); font-size: 12.5px; }
   .lib-new .new-body.ck-page { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 18px; }
+  /* An iPad's picture is as wide as the dialog, so the words are under it. */
+  .lib-new .new-body.ck-page.pad { grid-template-columns: minmax(0, 1fr); }
+  .ck-page.pad .ck-pic { justify-content: center; }
+  .ck-ways { display: flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--wa-field); box-shadow: inset 0 0 0 1px var(--wa-line-strong); }
+  .ck-ways button {
+    flex: 1; min-height: 32px; padding: 4px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--wa-muted);
+    font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+  }
+  .ck-ways button:hover:not(:disabled) { color: var(--wa-ink); }
+  .ck-ways button.on { background: var(--wa-card); color: var(--wa-ink); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .22), inset 0 0 0 1px var(--wa-line); }
+  .ck-ways button:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .ck-ways button:disabled { cursor: default; }
+  .ck-beside { max-height: 132px; overflow-y: auto; padding: 1px; }
   .ck-words { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .ck-devs { display: flex; flex-wrap: wrap; gap: 8px; }
   /* A watch is drawn in its case, an iPhone's page as the screen it is. */

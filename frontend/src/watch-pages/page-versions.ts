@@ -83,8 +83,8 @@ interface Open {
 export const PAGE_VERSIONS_DIALOG = "dialog.lib-versions";
 
 /** A card's picture, and the large one: width and the tallest, in CSS px. */
-const CARD: Record<DeviceKind, readonly [number, number]> = { watch: [112, 136], iphone: [84, 176] };
-const LARGE: Record<DeviceKind, readonly [number, number]> = { watch: [220, 268], iphone: [188, 380] };
+const CARD: Record<DeviceKind, readonly [number, number]> = { watch: [112, 136], iphone: [84, 176], ipad: [172, 124] };
+const LARGE: Record<DeviceKind, readonly [number, number]> = { watch: [220, 268], iphone: [188, 380], ipad: [440, 310] };
 /** How many cards stand in while the list is read. */
 const WAITING = 3;
 

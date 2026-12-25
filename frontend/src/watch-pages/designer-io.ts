@@ -24,6 +24,7 @@ import type { HassLike } from "../ha-api.js";
 import { fetchLibraryRecord, libraryDraftKey, libraryItemIO, type LibraryItemRef } from "../library/item-mode.js";
 import { libraryItem } from "../library/model.js";
 import { libraryStore } from "../library/store.js";
+import { drawnAs } from "../page-kind.js";
 import { watchSaveSpeakerWarning } from "./app-model.js";
 import { DESIGNER_KEY, designerConfigOf, findDesignerTile, withDesignerDesign } from "./designer-tile.js";
 import { WatchPagesDraft, type WatchPagesSaveResult, saveWatchPagesDraft } from "./draft.js";
@@ -95,7 +96,7 @@ export function resizeNewDesignerTile(itemId: string, tileId: string, size: Desi
   // rows its tiles use.
   const library = hass === undefined ? undefined : libraryStore(hass).library;
   const kind = library === undefined ? undefined : libraryItem(library, "pages", itemId)?.deviceKind;
-  const room = keptPageRoom(kept) ?? { device: kind ?? "watch", rows: watchPageExtent(page) };
+  const room = keptPageRoom(kept) ?? { device: drawnAs(kind ?? "watch"), rows: watchPageExtent(page) };
   const moved = withTileSizes(kept.document, pageIdIn(kept.document, itemId), movePageOf(page, room.device, room.rows, hass?.states), [{ id: tileId, cols: size.colSpan, rows: size.rowSpan }]);
   return moved.document !== undefined && moved.full === undefined && kept.apply(moved.document);
 }

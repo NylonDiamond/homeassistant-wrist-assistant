@@ -11,6 +11,7 @@
 // `linkBadgeStyles`.
 
 import { css, html, nothing, type TemplateResult } from "lit";
+import { deviceIcon } from "../page-kind.js";
 import { uiIcon } from "../ui-icons.js";
 import type { LinkDevice } from "../watch-pages/devices.js";
 
@@ -29,7 +30,7 @@ export function renderLinkBadge(
   const more = others.length - shown.length;
   return html`<span class="badge lk-badge" title=${title} role="img" aria-label=${title}>${shown.map((d) => {
     const color = colorOf(d.ownerId);
-    return html`<span class="lk-dev" style=${color === undefined ? nothing : `--dc:${color}`} aria-hidden="true">${uiIcon(d.kind === "iphone" ? "phone" : "watch")}</span>`;
+    return html`<span class="lk-dev" style=${color === undefined ? nothing : `--dc:${color}`} aria-hidden="true">${uiIcon(deviceIcon(d))}</span>`;
   })}${more > 0 ? html`<span class="lk-more" aria-hidden="true">+${more}</span>` : nothing}</span>`;
 }
 

@@ -53,11 +53,11 @@ import {
   type LibraryDeleteReply,
   type LibraryForkReply,
   type LibraryItemCreateReply,
+  type LibraryItemReply,
+  type LibraryItemSaveReply,
   type LibraryKind,
   type LibraryListKind,
   type LibraryMenuCopyReply,
-  type LibraryItemReply,
-  type LibraryItemSaveReply,
   type LibraryMenuCreateReply,
   type LibraryObject,
   type LibraryOwnerPicks,
@@ -65,13 +65,14 @@ import {
   type LibraryRestoreReply,
   type LibrarySummary,
   type MenuUnit,
+  COPY_TO_KIND_UNSUPPORTED_TEXT,
+  type CopyToKindOptions,
+  FORK_UNSUPPORTED_TEXT,
   clearLibraryMenus,
   copyLibraryMenu,
   copyLibraryPageToKind,
   createLibraryItem,
   createLibraryMenu,
-  COPY_TO_KIND_UNSUPPORTED_TEXT,
-  FORK_UNSUPPORTED_TEXT,
   deleteLibraryItem,
   fetchLibraryItem,
   fetchLibrarySummary,
@@ -80,10 +81,10 @@ import {
   libraryErrorText,
   pickLibraryItem,
   pickLibraryMenu,
-  unpickLibraryMenu,
   renameLibraryMenu,
   restorePageVersion,
   saveLibraryItem,
+  unpickLibraryMenu,
 } from "./client.js";
 import { type Library, holdsRecord, isHiddenOn, itemsFor, libraryItem, libraryMenu, libraryOf, menuFor, sameId } from "./model.js";
 import { watchMenusDefaults } from "../watch-menus/model.js";
@@ -496,7 +497,7 @@ export class LibraryStore {
 
   /** A copy of a page for the other kind of device, made once
    * (`copyLibraryPageToKind`). */
-  async copyToKind(itemId: string, deviceKind: DeviceKind, options: { name?: string; ownerIds?: readonly string[] } = {}): Promise<LibraryWrite<LibraryCopyToKindReply>> {
+  async copyToKind(itemId: string, deviceKind: DeviceKind, options: CopyToKindOptions = {}): Promise<LibraryWrite<LibraryCopyToKindReply>> {
     const result = await this.write(undefined, undefined, undefined, () => copyLibraryPageToKind(this.hass, itemId, deviceKind, options));
     return !result.ok && result.code === "unknown_command" ? { ...result, text: COPY_TO_KIND_UNSUPPORTED_TEXT } : result;
   }

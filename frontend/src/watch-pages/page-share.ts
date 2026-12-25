@@ -21,6 +21,7 @@ import { hasCssInAColor, stableStringify } from "../transfer.js";
 import { replaceQuotedEntityIds, quotedEntityIds } from "../model.js";
 import { isBuiltInPagePhoto } from "./page-photo.js";
 import type { DeviceKind } from "../library/client.js";
+import { PAD_COLUMNS, pageColumns, pageKindFrom } from "../page-kind.js";
 import { type LeftOutTile, pageForOtherKind } from "./copy-to-kind.js";
 import { type JsonObject, type WatchPage, type WatchPageTile, isJsonObject, pageAsKind, tileClass, watchPageName, watchPageTiles } from "./model.js";
 import { resolvePageStyles } from "./page-styles.js";
@@ -28,7 +29,11 @@ import { liveWithoutSecrets } from "./live-tiles.js";
 
 /** The key and version that mark the text as a shared page. */
 export const PAGE_SHARE_KEY = "houselitPage";
-export const PAGE_SHARE_VERSION = 1;
+export const PAGE_SHARE_VERSION = 2;
+/** What a watch's and an iPhone's page are written as, which every version of
+ * the panel reads. Only an iPad page needs the newer one: an older panel would
+ * put its 36 columns on a grid of 12. */
+const PHONE_SHARE_VERSION = 1;
 
 /** The most text the paste box reads: a page is at most 700 KB on the
  * device, and the entity list and pretty print add to it. */
@@ -124,7 +129,7 @@ export function pageShareText(shared: WatchPage, states: StatesLike, deviceKind?
   const page = withoutSecrets(resolvePageStyles(shared));
   const entities: Record<string, string> = {};
   for (const id of pageEntityIds(page, (id) => Object.hasOwn(states, id))) entities[id] = friendlyName(states, id);
-  return stableStringify({ [PAGE_SHARE_KEY]: PAGE_SHARE_VERSION, name: watchPageName(page), ...(deviceKind === undefined ? {} : { device_kind: deviceKind }), page, entities });
+  return stableStringify({ [PAGE_SHARE_KEY]: pageColumns(page) === PAD_COLUMNS ? PAGE_SHARE_VERSION : PHONE_SHARE_VERSION, name: watchPageName(page), ...(deviceKind === undefined ? {} : { device_kind: deviceKind }), page, entities });
 }
 
 /** A file name somebody will know in their downloads a week later. */
@@ -165,7 +170,7 @@ export function parsePageShare(text: string): PageShareParse {
     const version = value[PAGE_SHARE_KEY];
     if (typeof version !== "number" || version > PAGE_SHARE_VERSION) return { ok: false, error: "This page was shared from a newer version. Update the integration, then paste it again." };
     page = asPage(value.page);
-    if (value.device_kind === "watch" || value.device_kind === "iphone") deviceKind = value.device_kind;
+    deviceKind = pageKindFrom(value.device_kind);
     if (isJsonObject(value.entities)) {
       for (const [id, name] of Object.entries(value.entities)) if (ENTITY_ID_RE.test(id)) entities[id] = typeof name === "string" ? name : "";
     }
@@ -178,6 +183,8 @@ export function parsePageShare(text: string): PageShareParse {
   }
   if (page === undefined) return { ok: false, error: PAGE_SHARE_NOT_A_PAGE };
   if (hasCssInAColor(page)) return { ok: false, error: "This page has a color in it that is not a color, so it was not read." };
+  // An iPad page says so itself, also when it came without its text around it.
+  if (pageColumns(page) === PAD_COLUMNS) deviceKind = "ipad";
   if (Object.keys(entities).length === 0) {
     // A bare page names no entity list: take every tile's entity and any
     // whole id that looks like one, by its domain.

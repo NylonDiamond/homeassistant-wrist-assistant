@@ -317,11 +317,11 @@ export function oneLookLook(platform: OneLookDevice): OneLookDevice {
 
 /** How much bigger the iPhone draws a tile than its virtual watch tile: its
  * grid's row over the reference watch's (`OneLookZoom.factor`). 1 on the
- * watch; about 1.81 on a 402 pt iPhone. */
-export function oneLookZoomFactor(platform: OneLookDevice, unit: number): number {
+ * watch; about 1.81 on a 402 pt iPhone. `cap` is the page's (`pageZoomCap`). */
+export function oneLookZoomFactor(platform: OneLookDevice, unit: number, cap = Number.POSITIVE_INFINITY): number {
   if (!ONE_LOOK_ZOOM_ON || platform !== "phone" || !(unit > 0)) return 1;
   const row = ONE_LOOK_COLUMNS * unit + (ONE_LOOK_COLUMNS - 1) * ONE_LOOK_TILE_SPACING;
-  return row / oneLookReferenceRowWidth();
+  return Math.min(cap, row / oneLookReferenceRowWidth());
 }
 
 /** The unit a zoomed tile's old sizes are taken at
@@ -343,8 +343,8 @@ export function oneLookVirtualSize(size: { width: number; height: number }, zoom
 
 /** A tile's corner radius at its drawn size on a platform: the look's radius
  * at the virtual size, scaled back up (`OneLookZoom.cornerRadius`). */
-export function oneLookZoomedCornerRadius(platform: OneLookDevice, drawn: { width: number; height: number }, unit: number): number {
-  const z = oneLookZoomFactor(platform, unit);
+export function oneLookZoomedCornerRadius(platform: OneLookDevice, drawn: { width: number; height: number }, unit: number, cap?: number): number {
+  const z = oneLookZoomFactor(platform, unit, cap);
   return oneLookCornerRadius(oneLookMetrics(oneLookLook(platform)), oneLookVirtualSize(drawn, z)) * z;
 }
 

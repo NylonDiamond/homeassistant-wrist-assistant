@@ -34,6 +34,10 @@ import type { HassEntityState, HassLike, OwnerSummary } from "../src/ha-api.js";
 import { makeIconProvider } from "../src/icons.js";
 import { dismissLater, laterToast, onLaterChange, undoLater } from "../src/delete-later.js";
 import { notePageVersions } from "../src/library/client.js";
+import { noteIpadPages } from "../src/page-kind.js";
+import { ALEX_PAD, PAD_SCREEN, padPages, wantsPad } from "./harness-pad.js";
+import { pageFilledForPad } from "../src/watch-pages/pad-copy.js";
+import type { WatchPage } from "../src/watch-pages/model.js";
 import type { IconProvider } from "../src/renderer.js";
 // The phone's menus as the app's tests write them, for `?menus`.
 import menusConfigured from "../test/fixtures-menus/02-configured.json";
@@ -561,18 +565,26 @@ const NEW_BUILD = "6";
 /** `?livehome` adds the made-up home of the live tiles (`live-home.ts`), with
  * its rooms, for every look a device has; and the ready-made pages of live
  * tiles as Home Assistant lays them out for the home of its own tests. */
-const withLiveHome = new URLSearchParams(location.search).has("livehome");
+const withPad = wantsPad(new URLSearchParams(location.search));
+/** An iPad's page is made of live tiles, so its home is there with it. */
+const withLiveHome = withPad || new URLSearchParams(location.search).has("livehome");
 interface LivePages { states: Record<string, HassEntityState>; pages: Record<string, { iphone: Json; watch: Json }> }
 const READY = LAID_OUT as unknown as LivePages;
 
+/** A page as an iPad gets it: the iPhone's, made to fill its screen. */
+const forPad = (page: Json, message: Json): Json => (message.device_kind === "ipad" ? pageFilledForPad(page as unknown as WatchPage) as unknown as Json : page);
+
 /** A ready-made page of that home, with ids of its own. */
 function readyLive(message: Json): Json | undefined {
+  // One of those only an iPad has.
+  if (message.live === true && message.device_kind === "ipad" && message.kind === "house") return { page: { ...clone(padPages(READY)[0]!), id: message.page_id, name: message.name } };
   const page = message.live === true ? READY.pages[String(message.kind)]?.[message.device_kind === "watch" ? "watch" : "iphone"] : undefined;
-  return page === undefined ? undefined : { page: { ...clone(page), id: message.page_id, name: message.name } };
+  return page === undefined ? undefined : { page: forPad({ ...clone(page), id: message.page_id, name: message.name }, message) };
 }
 
 /** What New page offers: every page of the table, the ones that home has
  * nothing for with their reason. */
+const READY_HOUSE = { kind: "house", name: "House", icon: "house.fill", line: "Your map, with the rooms beside it", ready: true };
 const readyLivePages = () => LIVE_PAGES.map((page) => {
   const ready = READY.pages[page.id] !== undefined;
   return { kind: page.id, name: page.name, icon: page.icon, line: page.line, ready, ...(ready ? {} : { why: page.id === "pool" ? "No pool, plants or sprinkler yet" : "Nothing for it yet" }) };
@@ -587,6 +599,7 @@ const OWNERS: OwnerSummary[] = [
   // Both iPhones run an app with phone pages, so the editor offers them.
   owner({ owner_watch_id: ALEX_PHONE, device_kind: "iphone", device_name: "Alex's iPhone", app_version: NEW_APP, app_build: NEW_BUILD, phone_pages: true }),
   owner({ owner_watch_id: SAM_PHONE, device_kind: "iphone", device_name: "Sam's iPhone", phone_pages: true }),
+  ...(withPad ? [owner({ owner_watch_id: ALEX_PAD, device_kind: "iphone", form: "ipad", device_name: "Alex's iPad", app_version: NEW_APP, app_build: NEW_BUILD, phone_pages: true, screen_size: PAD_SCREEN })] : []),
   owner({ owner_watch_id: "library", device_kind: "library", device_name: "Library", app_version: null, app_build: null }),
 ];
 
@@ -624,8 +637,8 @@ const store = new FakeStore();
 
 /** Every page once, for a watch or for an iPhone, and who picks it. */
 const library = new HarnessLibrary((id) => {
-  const kind = OWNERS.find((o) => o.owner_watch_id === id)?.device_kind;
-  return kind === "watch" || kind === "iphone" ? kind : undefined;
+  const device = OWNERS.find((o) => o.owner_watch_id === id);
+  return device?.device_kind === "watch" || device?.device_kind === "iphone" ? { kind: device.device_kind, form: device.form } : undefined;
 }, newPageId);
 
 /** Write `owners`' pages again from the library, each with its live event.
@@ -701,8 +714,14 @@ function seedStore(): void {
   (phonePages.pages as Json[]).push(...showPages("iphone"));
   store.put(ALEX_PHONE, "pages", phonePages, { base: 0, by: ALEX_PHONE, at: minutesAgo(20), notify: false });
 
+  // Alex's iPad: two pages of its own and two of the iPhone's.
+  if (withPad) {
+    const shared = pagesOf(phonePages).filter((p) => p.name === "Lounge" || p.name === "Living room").map(clone);
+    store.put(ALEX_PAD, "pages", { schemaVersion: 1, pages: [...padPages(READY), ...shared] }, { base: 0, by: ALEX_PAD, at: minutesAgo(15), notify: false });
+  }
+
   // The library sorts what the devices hold, a page for each kind.
-  for (const id of [ALEX_WATCH, SAM_WATCH, ALEX_PHONE]) library.absorb(id, store.record(id, "pages")!.document);
+  for (const id of [ALEX_WATCH, SAM_WATCH, ALEX_PHONE, ...(withPad ? [ALEX_PAD] : [])]) library.absorb(id, store.record(id, "pages")!.document);
 
   // Menus (`?menus`): Alex's iPhone sent a configured set, Sam's the
   // defaults; the Ultra has none, for "Start with the defaults".
@@ -1180,20 +1199,20 @@ const SCHEMAS: Record<string, { fields: Record<string, FieldType>; optional?: Re
   [`${LIB}/item`]: { fields: { kind: "str", item_id: "str" }, admin: false },
   [`${LIB}/item/save`]: {
     fields: { kind: "str", item_id: "str", base_revision: "int", document: "dict" },
-    optional: { knows_screens: "bool", knows_kinds: "bool", knows_styles: "bool" }, admin: false,
+    optional: { knows_screens: "bool", knows_kinds: "bool", knows_styles: "bool", knows_ipad: "bool" }, admin: false,
   },
   [`${LIB}/item/create`]: { fields: { kind: "str", document: "dict" }, optional: { device_kind: "str" }, admin: true },
   [`${LIB}/pick`]: { fields: { owner_id: "str", kind: "str", item_id: "str", on: "bool" }, admin: false },
   [`${LIB}/delete`]: { fields: { kind: "str", item_id: "str" }, admin: false },
   [`${LIB}/fork_page`]: { fields: { item_id: "str", owner_ids: "list" }, optional: { name: "str" }, admin: false },
-  [`${LIB}/copy_to_kind`]: { fields: { item_id: "str", device_kind: "str" }, optional: { name: "str", owner_ids: "list" }, admin: false },
+  [`${LIB}/copy_to_kind`]: { fields: { item_id: "str", device_kind: "str" }, optional: { name: "str", owner_ids: "list", with_item_ids: "list" }, admin: false },
   [`${LIB}/page/edit`]: {
     fields: { item_id: "str", edit_id: "str", base_revision: "int" },
-    optional: { page: "dict", styles: "dict", tiles: "list", add: "list", remove: "list" }, admin: false,
+    optional: { page: "dict", styles: "dict", tiles: "list", add: "list", remove: "list", knows_ipad: "bool" }, admin: false,
   },
   [`${LIB}/page/versions`]: { fields: { item_id: "str" }, admin: false },
   [`${LIB}/page/version`]: { fields: { item_id: "str", version_id: "str" }, admin: false },
-  [`${LIB}/page/restore`]: { fields: { item_id: "str", version_id: "str" }, admin: false },
+  [`${LIB}/page/restore`]: { fields: { item_id: "str", version_id: "str" }, optional: { knows_ipad: "bool" }, admin: false },
   [`${LIB}/looks`]: { fields: {}, admin: false },
   [`${LIB}/looks/save`]: { fields: { arrange: "dict" }, optional: { name: "str" }, admin: false },
   [`${LIB}/looks/delete`]: { fields: { look_id: "str" }, admin: false },
@@ -1212,7 +1231,7 @@ const SCHEMAS: Record<string, { fields: Record<string, FieldType>; optional?: Re
   [CMD.readyPage]: {
     fields: { kind: "str", page_id: "str", name: "str", device_kind: "str" }, optional: { area_id: "str", entity_ids: "list", live: "bool" }, admin: true,
   },
-  [CMD.readyChoices]: { fields: {}, admin: true },
+  [CMD.readyChoices]: { fields: {}, optional: { device_kind: "str" }, admin: true },
   [CMD.configEntries]: { fields: { domain: "str" }, admin: true },
   [CMD.cloudStatus]: { fields: {}, admin: false },
   [CMD.areas]: { fields: {}, admin: false },
@@ -1322,7 +1341,7 @@ function answer(message: Json): unknown {
     }
     case `${LIB}/copy_to_kind`: {
       store.checkAvailable(true);
-      const { reply, owners } = library.copyToKind(message.item_id, message.device_kind, message.name as string | undefined, (message.owner_ids ?? []) as string[]);
+      const { reply, owners } = library.copyToKind(message.item_id, message.device_kind, message.name as string | undefined, (message.owner_ids ?? []) as string[], message.with_item_ids as string[] | undefined);
       return { ...reply, revisions: fileOwners(owners) };
     }
     case `${LIB}/page/edit`: {
@@ -1375,19 +1394,19 @@ function answer(message: Json): unknown {
       if (live !== undefined) return live;
       const rows = message.device_kind === "watch" ? 3 : 5;
       return {
-        page: {
+        page: forPad({
           id: message.page_id, name: message.name, cols: 12, rowUnits: true,
           items: (message.entity_ids as string[]).map((entityId, i) => ({
             id: `EA5E0000-0000-4000-8000-${String(i).padStart(12, "0")}`, entityId,
             gridCol: (i % 3) * 4, gridRow: Math.floor(i / 3) * rows, colSpan: 4, rowSpan: rows,
           })),
-        },
+        }, message as Json),
       };
     }
     case CMD.readyChoices: {
       return {
         rooms: [],
-        ...(withLiveHome ? { pages: readyLivePages() } : {}),
+        ...(withLiveHome ? { pages: [...(message.device_kind === "ipad" ? [READY_HOUSE] : []), ...readyLivePages()] } : {}),
         speakers: Object.entries(states).filter(([id]) => id.startsWith("media_player.")).slice(0, 14)
           .map(([id, s]) => ({ entity_id: id, name: String(s.attributes?.friendly_name ?? id), on: s.state === "playing" })),
       };
@@ -2046,6 +2065,7 @@ catalogBox.type = "checkbox";
 catalogBox.checked = catalogOn;
 catalogBox.addEventListener("change", () => setCatalog(catalogBox.checked));
 
+const KIND_NAMES = { watch: "Watch", iphone: "iPhone", ipad: "iPad" } as const;
 const pageSelect = document.createElement("select");
 pageSelect.title = "The library's pages, each for one kind of device";
 pageSelect.addEventListener("change", () => open(pageSelect.value));
@@ -2054,7 +2074,7 @@ function renderPages(): void {
   const options = library.all().map((p) => {
     const option = document.createElement("option");
     option.value = p.itemId;
-    option.textContent = `${String(p.page.name)} (${p.deviceKind === "watch" ? "Watch" : "iPhone"})`;
+    option.textContent = `${String(p.page.name)} (${KIND_NAMES[p.deviceKind]})`;
     return option;
   });
   pageSelect.replaceChildren(...options);
@@ -2179,7 +2199,7 @@ function onHarnessChange(): void {
     ? `pages rev ${record.revision} by ${record.updated_by}, delivered ${record.delivered_revision}, rejected ${record.rejected_revision}, ${record.history.length} in history`
     : "no pages record";
   const page = openItem();
-  const on = page === undefined ? "" : `"${String(page.page.name)}" for the ${page.deviceKind === "watch" ? "watch" : "iPhone"}, item ${page.itemId}, page ${page.pageId}, rev ${page.revision}. `;
+  const on = page === undefined ? "" : `"${String(page.page.name)}" for the ${KIND_NAMES[page.deviceKind]}, item ${page.itemId}, page ${page.pageId}, rev ${page.revision}. `;
   statusEl.textContent = `${on}Acting on ${watchLabel(watch)} [${watch}]: ${facts}. ${offline ? "OFFLINE." : "Online."}${store.failNextWrite ? " Next save fails." : ""}`;
   saidEl.textContent = said;
   failBtn.classList.toggle("on", store.failNextWrite);
@@ -2228,6 +2248,7 @@ onLaterChange(() => {
   toastEl.replaceChildren(...(toast === undefined ? [] : [toast.text, ...(toast.undo ? [button("Undo", () => undoLater())] : [button("Close", () => dismissLater())])]));
 });
 notePageVersions(params.has("noversions") ? [] : ["page_versions"]);
+noteIpadPages(withPad ? ["ipad_pages"] : []);
 
 function reset(): void {
   if (outer !== undefined) {

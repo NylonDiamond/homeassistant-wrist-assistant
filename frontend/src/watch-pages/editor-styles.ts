@@ -7,7 +7,7 @@ import { editorLevelStyles } from "./editor-levels.js";
 import { arrangeCardStyles } from "./arrange-card-styles.js";
 import { editorStackStyles } from "./editor-stacks.js";
 import { fitFoldStyles } from "./fit-folds.js";
-import { css } from "lit";
+import { type CSSResult, css } from "lit";
 import { libraryTicksStyles } from "../library/ticks.js";
 import { libraryModeStyles } from "../library/item-mode.js";
 import { onEachDeviceStyles } from "../library/on-each-device.js";
@@ -38,6 +38,19 @@ import { liveSettingsStyles } from "./live-settings.js";
 import { tileLookStyles } from "./tile-look-cards.js";
 import { smartSettingsStyles } from "./smart-settings.js";
 import { FIND_FLASH_MS } from "./editor-shared.js";
+
+/** The picked tile's states in a pill over the stage's bar, where the bar has
+ * no room for them. */
+const statesOverBar = (area: CSSResult) => css`
+    ${area} > .stage-tools.pe-dock.pe-fbar { flex-wrap: wrap; justify-content: center; margin-top: 42px; }
+    :where(${area}) .pe-fbar > .pe-try {
+      position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
+      width: max-content; max-width: calc(100cqw - 16px); padding: 4px 10px 4px 12px; border-radius: 16px;
+      border: 1px solid var(--wa-line-strong); background: color-mix(in srgb, var(--wa-card) 94%, transparent);
+      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 12px 30px -16px rgba(0, 0, 0, .5);
+    }
+    :where(${area}) .pe-fbar > .pe-try + .tb-sep { display: none; }
+`;
 
 // The panel's form rules first, so the field rows of `editors.ts` look as
 // they do in the panel; then the complication editor's chrome
@@ -391,6 +404,7 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   .pe-fbar .pe-zoom-pct { min-width: 46px; font-size: 13.5px; }
   .canvas-card.lit .pe-fbar .pe-switch.pe-live { height: 30px; padding: 0 6px; border-color: transparent; font-size: 13.5px; color: var(--wa-muted); }
   .canvas-card.lit .pe-fbar .pe-switch.pe-live:hover { color: var(--wa-ink); }
+  .pe-fbar .tb-ways { display: inline-flex; align-items: center; gap: 2px; }
   .pe-fbar .pe-seg-btn { padding: 6px 12px; font-size: 13.5px; }
   .pe-fbar button:focus-visible, .pe-fbar input:focus-visible { outline: none; box-shadow: var(--wa-ring); }
   .canvas-card.lit .pe-fbar .pe-tip::after { font-size: 13px; }
@@ -400,14 +414,11 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
      name and its chips keep their room there. Narrower still, the tools
      wrap between their groups, never inside a word. */
   @container pe-dock (max-width: 960px) {
-    .pe-dock-area > .stage-tools.pe-dock.pe-fbar { flex-wrap: wrap; justify-content: center; margin-top: 42px; }
-    .pe-fbar > .pe-try {
-      position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
-      width: max-content; max-width: calc(100cqw - 16px); padding: 4px 10px 4px 12px; border-radius: 16px;
-      border: 1px solid var(--wa-line-strong); background: color-mix(in srgb, var(--wa-card) 94%, transparent);
-      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 12px 30px -16px rgba(0, 0, 0, .5);
-    }
-    .pe-fbar > .pe-try + .tb-sep { display: none; }
+    ${statesOverBar(css`.pe-dock-area`)}
+  }
+  /* An iPad's bar also holds how the iPad is held. */
+  @container pe-dock (max-width: 1160px) {
+    ${statesOverBar(css`.pe-dock-area.pad`)}
   }
   .vchip.vpill .val {
     flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

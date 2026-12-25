@@ -56,9 +56,12 @@
 // Plan: app repo docs/pages_in_home_assistant_step3.md, and
 // docs/one_library_plan_2026-10.md, step 3.
 
+import { type PageKind, atStart, drawnAs, holdsKind, ipadPagesHere, ownPageKind, pageColumns } from "../page-kind.js";
+import { padDrawnSize, padModel } from "../pad-frame.js";
+import { newPageOfKind } from "./new-page-sheet.js";
 import type { DesignerStartWith } from "./designer-start.js";
 import { fitFolds, foldSwatch } from "./fit-folds.js";
-import { type DevicePlatform, gateVersion, platformNoun, platformNounTitle, platformOf } from "../device-platform.js";
+import { type DevicePlatform, gateVersion, platformNoun, platformOf } from "../device-platform.js";
 import { LitElement, html, noChange, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
@@ -68,7 +71,7 @@ import { homeMapRead } from "../home-map/store.js";
 import { beginColumnDrag } from "../column-split.js";
 import { deviceColor, deviceColorsCache } from "../device-colors.js";
 import { keepsPageVersions } from "../library/client.js";
-import { type LibraryItem, addressedPage, libraryItem, pageForKind, pageKindOf, pagesDocumentFor, pagesOfKind, sameId } from "../library/model.js";
+import { type LibraryItem, addressedPage, libraryItem, openablePages, pageForKind, pageKindOf, pagesDocumentFor, pagesOfKind, sameId } from "../library/model.js";
 import { deviceKindOf, newestAppVersion, oneLookForEvery } from "../version.js";
 import { LibraryController } from "../library/store.js";
 import {
@@ -79,7 +82,6 @@ import {
   libraryDraftKey,
   type LibraryItemRef,
   libraryOwners,
-  type PreviewKind,
   previewOwner,
   sameLibraryItem,
   startPreviewKind,
@@ -101,10 +103,10 @@ import { SymbolBrowser } from "../symbols.js";
 import { uiIcon } from "../ui-icons.js";
 import { type SettingDevice, pagesUnreadableText, watchAppDevices, watchRecordUnreadable } from "../watch-settings.js";
 import { renderLibraryWaitOuts } from "../move-wait-out.js";
-import { joinWords, type LinkDevice, hasBothKinds, kindWord, linkDevicesOf, pictureOwnerId } from "./devices.js";
+import { joinWords, type LinkDevice, kindWord, linkDevicesOf, pictureOwnerId } from "./devices.js";
 import { liveOffText } from "./ready-pages.js";
 import { renderPageRowPicture } from "../library/row-picture.js";
-import { copyToKindLabel, otherKind } from "./copy-to-kind.js";
+import { copyToKindLabel, copyTargets } from "./copy-to-kind.js";
 import { ToPageDialog, renderGoMenu } from "./to-page-dialog.js";
 import { type TilesGone, type TilesStay, type TilesTrip, type ToPageAct, toPageSaid } from "./to-page.js";
 import { renderGoneCard, tileGone } from "./gone-tiles.js";
@@ -123,13 +125,12 @@ import {
   findWatchPage,
   giveWatchTileId,
   listedWatchPages,
-  newWatchPage,
   newWatchPageName,
   randomWatchId,
   watchPageCopy,
   sameWatchId,
   setWatchPageName,
-  watchTileRect,
+  tileRectIn,
 } from "./edit.js";
 import { registerWatchPagesDrafts } from "./hook.js";
 import {
@@ -142,7 +143,6 @@ import {
 } from "./kept.js";
 import {
   type PlacedWatchTile,
-  WATCH_GRID_COLUMNS,
   type WatchPage,
   type WatchPageTile,
   type WatchPagesDocument,
@@ -185,17 +185,18 @@ import { watchAddThemeOf, watchKindColor } from "./tile-new.js";
 import { phonePageShowsTitle, watchPreviewLayout, watchPreviewSideInset, watchPreviewTopInset } from "./preview.js";
 import { WATCH_BEZEL_RATIO, WATCH_CROWN_RATIO, WATCH_RIM_RATIO } from "../watch-frame.js";
 import {
+  type PhonePagesLayout,
   PHONE_BEZEL_RATIO,
   PHONE_RIM_RATIO,
   PHONE_STAGE_ZOOM,
-  type PhonePagesLayout,
+  type PhoneModel,
+  phoneDrawsLight,
   phoneModelForScreenSize,
   phonePageLookOf,
   phonePagesDotsOf,
-  phoneDrawsLight,
   phonePagesLayout,
-  phoneTopRowTakesRoom,
   phonePagesScreen,
+  phoneTopRowTakesRoom,
 } from "../phone-frame.js";
 import { watchCommandError } from "./save-note.js";
 import {
@@ -304,6 +305,8 @@ const SCRUB_HELD_KEYS: ReadonlySet<string> = new Set(["Escape", "Delete", "Backs
  * stage down to here: stacked, a click on a tile opened settings out of
  * sight below it (the judges of 2026-12-17, at a 1100px window). */
 const PE_STACK_WIDTH = 800;
+/** What stands beside an iPad on a stacked stage. */
+const PAD_STACK_AIR = 56;
 /** From this width up to the wide look (2000px) the tile's settings take
  * half the editor (Jesse's pick B, 2026-12-20), and the stage keeps at
  * least `PE_ROOMY_STAGE_MIN`. The dragged width has its own key, since a
@@ -356,7 +359,7 @@ export { pageDevicesText };
 /** The page's tiles in reading order: by row, then by column. */
 function tilesInReadingOrder(page: WatchPage): WatchPageTile[] {
   return watchPageTiles(page)
-    .map((tile, index) => ({ tile, index, rect: watchTileRect(tile) }))
+    .map((tile, index) => ({ tile, index, rect: tileRectIn(tile, pageColumns(page)) }))
     .sort((a, b) => a.rect.row - b.rect.row || a.rect.col - b.rect.col || a.index - b.index)
     .map((t) => t.tile);
 }
@@ -477,7 +480,7 @@ export class WaPageEditor extends LitElement {
   /** The kind of device the page is for, which is the one kind it is drawn
    * and edited on (`pageKind`). `watchId` is the first device of that kind
    * that shows it, else the home's first, or undefined with none. */
-  @state() previewKind: PreviewKind = "watch";
+  @state() previewKind: PageKind = "watch";
   /** Library mode: an On each device Hide here write is running. */
   @state() private hideBusy = false;
   /** The inspector's Help: plain hints under the rows show only while it is
@@ -501,7 +504,7 @@ export class WaPageEditor extends LitElement {
   private followedRevision?: number;
   /** Library mode's delete question is open, on this page. */
   @state() private libraryDeleteAsk?: string;
-  @state() record?: WatchConfigRecord & { device_kind?: PreviewKind };
+  @state() record?: WatchConfigRecord & { device_kind?: PageKind };
   /** The iPhone's library (`catalog.ts`) for the watch on screen, undefined
    * while there is none. Kept here and never in the draft: it is read only,
    * never saved, undone or merged. */
@@ -593,6 +596,9 @@ export class WaPageEditor extends LitElement {
   /** Draw the page as the watch does, headers pulling the rows up. Read
    * only. */
   @state() asOnWatch = false;
+  /** Draw an iPad page as the iPad turns it upright (`pad-upright.ts`). Read
+   * only. */
+  @state() upright = false;
   /** Draw the tiles in Home Assistant's real states (the Live switch);
    * off, every tile is drawn lit. Remembered between visits. */
   @state() liveStates = loadStageLive();
@@ -729,7 +735,7 @@ export class WaPageEditor extends LitElement {
    * screen in points, its side room (the watch's side safe area, none on an
    * iPhone) and its room above on a page that is not full screen (the
    * watch's 34 for its clock, the iPhone's 4). */
-  stageGeom: Partial<Record<WatchScreen, { screen: { width: number; height: number }; sideInset: number; topInset: number; fit: FitRows | undefined }>> = {};
+  stageGeom: Partial<Record<WatchScreen, { screen: { width: number; height: number }; sideInset: number; topInset: number; fit: FitRows | undefined; columns?: number }>> = {};
   /** The page the stage drew last, so its tiles do not glide on the draw that
    * opens another. */
   drawnPageId?: string;
@@ -813,15 +819,22 @@ export class WaPageEditor extends LitElement {
     return lib === undefined || item === undefined ? undefined : libraryItem(lib, "pages", item.id);
   }
 
-  /** The kind of one of the home's devices, or undefined for one it does not
+  /** The kind of page one of the home's devices is for, or undefined for one it does not
    * list. */
-  private kindOfDevice(ownerId: string | undefined): PreviewKind | undefined {
+  private kindOfDevice(ownerId: string | undefined): PageKind | undefined {
     const owner = ownerId === undefined ? undefined : this.ownerList.find((o) => sameId(o.owner_watch_id, ownerId));
-    return owner === undefined ? undefined : deviceKindOf(owner) === "iphone" ? "iphone" : "watch";
+    return owner === undefined ? undefined : ownPageKind({ kind: deviceKindOf(owner) === "iphone" ? "iphone" : "watch", form: ipadPagesHere() ? owner.form : undefined });
   }
 
-  /** Editing is off while a page with headers is shown as on the watch. */
+  /** An iPad page is shown as it is upright. */
+  get uprightOn(): boolean {
+    return this.upright && this.onPad;
+  }
+
+  /** Editing is off while a page with headers is shown as on the watch, and
+   * while an iPad page is shown upright. */
   editingOff(page = this.currentPage()): boolean {
+    if (this.uprightOn) return page !== undefined;
     return this.asOnWatch && page !== undefined && watchPageHasHeader(page);
   }
 
@@ -1268,7 +1281,7 @@ export class WaPageEditor extends LitElement {
    * the devices that have it (`pageKindOf`). The last two are for a page from
    * when one page was for both kinds, which is opened as the page of one.
    */
-  private pageKind(ref: LibraryItemRef): PreviewKind {
+  private pageKind(ref: LibraryItemRef): PageKind {
     const entry = this.entry;
     return entry?.deviceKind ?? (sameLibraryItem(ref, this.openedItem) ? this.record?.device_kind : undefined)
       ?? this.kindOfDevice(ref.from)
@@ -1430,7 +1443,7 @@ export class WaPageEditor extends LitElement {
     const lib = this.lib.library;
     if (lib === undefined || this.watchId !== undefined) return this.contextPages(document);
     const editing = watchPagesOf(document);
-    const rest = (pagesOfKind(lib, this.previewKind).map((e) => e.item) as WatchPage[]).filter((p) => !editing.some((e) => sameWatchId(watchPageId(e), watchPageId(p)))).map(resolvePageStyles);
+    const rest = (openablePages(lib, this.previewKind).map((e) => e.item) as WatchPage[]).filter((p) => !editing.some((e) => sameWatchId(watchPageId(e), watchPageId(p)))).map(resolvePageStyles);
     return { ...document, pages: [...editing, ...rest] };
   }
 
@@ -1519,6 +1532,7 @@ export class WaPageEditor extends LitElement {
       symbols: this.symbols,
       device: this.linkKind,
       platform: platformOf(this.ownerList.find((o) => o.owner_watch_id === this.watchId) ?? { device_kind: this.linkKind }),
+      ...(this.previewKind === "ipad" ? { form: "ipad" as const } : {}),
       pageId,
       uiState: this.uiState,
       // A refused edit (`busy`) changes nothing: the drag under way began on
@@ -1782,7 +1796,7 @@ export class WaPageEditor extends LitElement {
     if (store === undefined || this.pickerMakeRefusal() !== undefined) return;
     const lib = this.lib.library;
     const name = newWatchPageName({ schemaVersion: 1, pages: lib === undefined ? [] : pagesOfKind(lib, this.previewKind).map((e) => e.item) });
-    await this.makeLibraryPage(store, newWatchPage(randomWatchId().toUpperCase(), name), "Not made");
+    await this.makeLibraryPage(store, newPageOfKind(randomWatchId().toUpperCase(), name, this.previewKind), "Not made");
   }
 
   /** The picker's Duplicate: the open page as it stands here, unsaved edits
@@ -2202,10 +2216,16 @@ export class WaPageEditor extends LitElement {
     return deviceColor(this.colorsFor(this.ownerList), ownerId);
   }
 
-  /** The page is an iPhone's. Its kind decides, so an iPhone is drawn with
-   * no iPhone in the home too. */
+  /** The page is an iPhone's or an iPad's, whose tiles are an iPhone's. Its
+   * kind decides, so an iPhone is drawn with no iPhone in the home too. */
   private get onPhone(): boolean {
-    return this.previewKind === "iphone";
+    return drawnAs(this.previewKind) === "iphone";
+  }
+
+  /** The page is an iPad's: a wide picture, beside which the settings keep one
+   * column. */
+  private get onPad(): boolean {
+    return this.previewKind === "ipad";
   }
 
   /** The shown device, for the lines that name it. */
@@ -2215,7 +2235,8 @@ export class WaPageEditor extends LitElement {
 
   /** The name on the stage's view toggle, for the lines that point at it. */
   get viewName(): string {
-    return this.onPhone ? `${platformNounTitle(this.phonePlatform)} view` : "Watch view";
+    if (this.uprightOn) return "Upright";
+    return this.onPhone ? `${atStart(this.phoneWord)} view` : "Watch view";
   }
 
   /** The phone this editor draws and names: an Android phone when the device
@@ -2225,9 +2246,10 @@ export class WaPageEditor extends LitElement {
     return owner !== undefined && platformOf(owner) === "android" ? "android" : "ios";
   }
 
-  /** `phonePlatform` in a sentence: "iPhone" or "phone". */
+  /** `phonePlatform` in a sentence: "iPhone" or "phone", and "iPad" for an iPad
+   * page. */
   get phoneWord(): string {
-    return platformNoun(this.phonePlatform);
+    return this.previewKind === "ipad" ? "iPad" : platformNoun(this.phonePlatform);
   }
 
   /** The shown device as the link rules name it. */
@@ -2292,11 +2314,11 @@ export class WaPageEditor extends LitElement {
   });
 
   /** A page that is not the one open, as a device of `kind` draws it. */
-  private otherPicture(page: WatchPage, kind: PreviewKind, width: number, maxHeight: number): TemplateResult {
+  private otherPicture(page: WatchPage, kind: PageKind, width: number, maxHeight: number): TemplateResult {
     const states = this.hass?.states;
     const icons = this.memoIcons();
     return renderPageRowPicture({
-      page, width, maxHeight, iphone: kind === "iphone", light: phoneDrawsLight(this.hass), appVersion: this.screenLookVersion(kind) ?? null,
+      page, width, maxHeight, iphone: drawnAs(kind) === "iphone", light: phoneDrawsLight(this.hass), appVersion: this.screenLookVersion(kind) ?? null,
       ...(states === undefined ? {} : { states, home: this.hass }), ...(icons === undefined ? {} : { icons }),
       photo: this.photoUrl, photoSize: this.photoSize, photoGlow: this.photoGlow, photoOn: this.photoOn, photoOnMask: this.photoOnMask,
       templates: this.copyTexts.rendersOf(page),
@@ -2373,50 +2395,50 @@ export class WaPageEditor extends LitElement {
 
   /** The menu for everywhere else tiles can go (`renderGoMenu`). */
   renderGoMenu(page: WatchPage, ids: readonly string[], look: string, moveRefusal: string | undefined): TemplateResult | typeof nothing {
-    if (this.entry === undefined && this.copyTileWord === undefined) return nothing;
+    if (this.entry === undefined && this.copyTileWays.length === 0) return nothing;
     return renderGoMenu({
-      open: this.goMenuOpen, look, otherWord: this.copyTileWord, moveRefusal,
+      open: this.goMenuOpen, look, others: this.copyTileWays, moveRefusal,
       toggle: (open) => { this.goMenuOpen = open; },
       toPage: (act) => void this.toPage.openTiles(act, this.currentPage() ?? page, this.previewKind, ids),
-      toOther: () => this.copyTilesOver(ids),
+      toOther: (kind) => this.copyTilesOver(ids, kind),
     });
   }
 
-  /** "Copy to my watch", in a home that has a device of the other kind and for a
-   * page the library holds; undefined where there is nothing to do. */
-  get copyPageWord(): string | undefined {
+  /** "Copy to my watch", "Copy to my iPad": the other kinds of device the home
+   * has, for a page the library holds. */
+  get copyPageWays(): { kind: PageKind; word: string }[] {
     const page = this.currentPage();
-    if (page === undefined || this.copyEntry(page) === undefined || !hasBothKinds(this.linkDevices)) return undefined;
-    return copyToKindLabel(otherKind(this.previewKind), this.linkDevices);
+    if (page === undefined || this.copyEntry(page) === undefined) return [];
+    return copyTargets(this.previewKind, this.linkDevices).map((kind) => ({ kind, word: copyToKindLabel(kind, this.linkDevices) }));
   }
 
   /** "Copy to watch", a tile's own. */
-  get copyTileWord(): string | undefined {
+  get copyTileWays(): { kind: PageKind; word: string }[] {
     const page = this.currentPage();
-    if (page === undefined || !this.editableTilePage(page) || !hasBothKinds(this.linkDevices)) return undefined;
-    return `Copy to ${kindWord(otherKind(this.previewKind), this.linkDevices)}`;
+    if (page === undefined || !this.editableTilePage(page)) return [];
+    return copyTargets(this.previewKind, this.linkDevices).map((kind) => ({ kind, word: `Copy to ${kindWord(kind, this.linkDevices)}` }));
   }
 
   /** The page's copy is made from the page Home Assistant holds, so an edit
    * made a moment ago is saved first. */
-  copyPageOver(): void {
+  copyPageOver(kind?: PageKind): void {
     const page = this.currentPage();
     const entry = page === undefined ? undefined : this.copyEntry(page);
     if (entry === undefined) return;
     if (this.draft?.dirty === true) {
       this.saves.go(() => {
         if (this.draft?.dirty === true) this.note = { kind: "warn", text: "A copy is made from the saved page, and your last change is not saved yet." };
-        else this.copyPageOver();
+        else this.copyPageOver(kind);
       });
       return;
     }
-    this.copyKind.openPage(entry);
+    this.copyKind.openPage(entry, kind);
   }
 
-  /** The tiles as they are shown go to a page of the other kind. */
-  copyTilesOver(ids: readonly string[]): void {
+  /** The tiles as they are shown go to a page of another kind. */
+  copyTilesOver(ids: readonly string[], kind?: PageKind): void {
     const page = this.currentPage();
-    if (page !== undefined) this.copyKind.openTiles(page, this.previewKind, ids);
+    if (page !== undefined) this.copyKind.openTiles(page, this.previewKind, ids, kind);
   }
 
   /** The library's entry for the page, which Make a copy forks; undefined
@@ -2523,7 +2545,7 @@ export class WaPageEditor extends LitElement {
    * tiles are edited: the tile's settings take half of it, so the tile to
    * drag on stands beside what it does and how it looks, or over them. */
   private get roomyLook(): boolean {
-    if (this.stacked || this.splitLook || this.hostWidth < PE_ROOMY_WIDTH) return false;
+    if (this.stacked || this.splitLook || this.onPad || this.hostWidth < PE_ROOMY_WIDTH) return false;
     const page = this.currentPage();
     return page !== undefined && (this.editableTilePage(page) || isSmartWatchPage(page));
   }
@@ -2702,12 +2724,12 @@ export class WaPageEditor extends LitElement {
    * device the title names (`pictureOwnerOf`); the catalog, the behaviour
    * and the cameras stay the device's it is drawn on.
    */
-  screenLookVersion(screen: WatchScreen): string | null | undefined {
+  screenLookVersion(screen: PageKind): string | null | undefined {
     const ref = this.item;
     const owners = ref === undefined ? undefined : libraryOwners(this.lib.library, ref);
     if (owners === undefined) return this.previewAppVersion(this.pictureOwnerOf(screen));
     const versionOf = (ownerId: string) => gateVersion(this.ownerList.find((o) => sameId(o.owner_watch_id, ownerId)));
-    const ofKind = this.linkDevices.filter((d) => d.kind === screen);
+    const ofKind = this.linkDevices.filter((d) => holdsKind(d, screen));
     const showing = ofKind.filter((d) => owners.some((o) => sameId(o, d.ownerId)));
     if (showing.length > 0) return newestAppVersion(showing.map((d) => versionOf(d.ownerId)));
     const first = ofKind[0];
@@ -2719,15 +2741,16 @@ export class WaPageEditor extends LitElement {
    * are read, as the phone draws with none), its pages ending at the bar
    * its dots settings and its shown pages size; undefined on a watch. The
    * model is `owner`'s, else the one the iPhone picture is drawn for
-   * (`pictureOwnerOf`). */
-  phoneLayoutOf(owner: OwnerSummary | undefined, page: WatchPage | undefined = this.currentPage()): PhonePagesLayout | undefined {
+   * (`pictureOwnerOf`). `upright` for the stage alone: a tile's own pictures
+   * have the size it has on its side. */
+  phoneLayoutOf(owner: OwnerSummary | undefined, page: WatchPage | undefined = this.currentPage(), upright = false): PhonePagesLayout | undefined {
     if (!this.onPhone) return undefined;
-    const shown = owner ?? this.pictureOwnerOf("iphone") ?? this.ownerList.find((o) => o.owner_watch_id === this.watchId);
+    const shown = owner ?? this.pictureOwnerOf(this.previewKind) ?? this.ownerList.find((o) => o.owner_watch_id === this.watchId);
     const document = this.draft?.document;
     const visible = document === undefined ? 0
       : watchPagesOf(this.contextPages(document)).filter((p) => p.isHidden !== true && p.isSystemPage !== true).length;
     const look = phonePageLookOf(this.behavior);
-    return phonePagesLayout(phoneModelForScreenSize(shown?.screen_size, shown?.platform), {
+    return phonePagesLayout(this.onPad ? padModel(shown?.screen_size, upright) : phoneModelForScreenSize(shown?.screen_size, shown?.platform), {
       look, light: phoneDrawsLight(this.hass),
       // Before a draft, the phone's own defaults.
       ...(document === undefined ? {} : { dots: phonePagesDotsOf(this.behavior, visible, look) }),
@@ -2818,7 +2841,7 @@ export class WaPageEditor extends LitElement {
     if (this.stacked) return "";
     if (this.splitLook) {
       const { min, max } = this.wideInspectorLimits;
-      const width = Math.min(max, Math.max(min, this.wideInspectorWidth ?? Math.round(this.hostWidth * 0.5)));
+      const width = Math.min(max, Math.max(min, this.wideInspectorWidth ?? Math.round(this.hostWidth * (this.onPad ? 0.42 : 0.5))));
       // Grow the controls on 4K displays while keeping both columns usable.
       const scale = Math.min(1.36, Math.max(1, width / 1200));
       return `--pe-insp-col:${width}px;--pe-inspector-scale:${scale}`;
@@ -2886,7 +2909,20 @@ export class WaPageEditor extends LitElement {
   /** The stage's scale now: as stepped, else the fit, which fills the
    * stage (`stageDrawing`). */
   get stageScale(): number {
-    return this.zoom ?? this.stageFit.fit(stageFitZoom(this.narrow || this.stacked));
+    return this.zoom ?? this.stageFit.fit(this.fitZoom);
+  }
+
+  /** What Fit asks for. An iPad under a phone's width of stage would run off it
+   * at a phone's zoom, so there it is as wide as the stage. */
+  get fitZoom(): number {
+    const base = stageFitZoom(this.narrow || this.stacked);
+    if (!this.onPad || !this.stacked || this.hostWidth <= 0) return base;
+    return Math.min(base, Math.floor(((this.hostWidth - PAD_STACK_AIR) / padDrawnSize(this.padSize()).width) * 100) / 100);
+  }
+
+  /** The iPad the page is drawn on. */
+  private padSize(): PhoneModel {
+    return padModel(this.pictureOwnerOf(this.previewKind)?.screen_size, this.upright);
   }
 
   /** A zoom step, or undefined for Fit. Kept while the editor is open only. */
@@ -2906,7 +2942,7 @@ export class WaPageEditor extends LitElement {
    * not a picture (the catalog, the behaviour, the live states, the smart
    * rule pick, the picks) stay the device's it is drawn on (`watchId`).
    */
-  pictureOwnerOf(kind: PreviewKind): OwnerSummary | undefined {
+  pictureOwnerOf(kind: PageKind): OwnerSummary | undefined {
     const ref = this.item;
     const showing = ref === undefined ? undefined : libraryOwners(this.lib.library, ref);
     const id = pictureOwnerId(this.linkDevices, kind, showing);
@@ -2919,7 +2955,7 @@ export class WaPageEditor extends LitElement {
    * their own (`pictureOwnerOf`), and still does until the library is read:
    * the preview device for the page's kind, else the first device of that
    * kind that has the page, else the home's first of the kind. */
-  private stageOwnerOf(kind: PreviewKind): OwnerSummary | undefined {
+  private stageOwnerOf(kind: PageKind): OwnerSummary | undefined {
     if (kind === this.previewKind) return this.watches.find((w) => w.owner_watch_id === this.watchId);
     const ref = this.item;
     const id = previewOwner(this.watches, kind, [ref?.from, ...(ref === undefined ? [] : libraryOwners(this.lib.library, ref) ?? [])]);
@@ -2944,6 +2980,9 @@ export class WaPageEditor extends LitElement {
     // device stays centered.
     const fixedWidth = 16 + SCREEN_END_ROOM * 2;
     const fixedHeight = STAGE_LINES_ROOM;
+    if (this.onPad) {
+      return { ...padDrawnSize(this.padSize()), fixedWidth: fixedWidth + 6, fixedHeight, max: STAGE_FILL_MAX / PHONE_STAGE_ZOOM };
+    }
     if (this.onPhone) {
       const model = phoneModelForScreenSize(owner?.screen_size, owner?.platform);
       const grow = (1 + 2 * (PHONE_BEZEL_RATIO + PHONE_RIM_RATIO)) * PHONE_STAGE_ZOOM;
@@ -3036,11 +3075,11 @@ export class WaPageEditor extends LitElement {
   }
 
   /** The names of the devices of `kind` that have the library page. */
-  libraryNamesOf(kind: PreviewKind): string[] {
+  libraryNamesOf(kind: PageKind): string[] {
     const ref = this.item;
     if (ref === undefined) return [];
     const owners = libraryOwners(this.lib.library, ref) ?? [];
-    return this.linkDevices.filter((d) => d.kind === kind && owners.some((o) => sameId(o, d.ownerId))).map((d) => d.name);
+    return this.linkDevices.filter((d) => holdsKind(d, kind) && owners.some((o) => sameId(o, d.ownerId))).map((d) => d.name);
   }
 
   // ── the inspector ──────────────────────────────────────────────────────
@@ -3204,7 +3243,7 @@ export class WaPageEditor extends LitElement {
       ${host === undefined ? nothing : html`
         ${card("pb-bg", "Background", html`<div class="ps-part" data-section="background">${renderPageSettingBody(host, "background")}</div>`)}
         ${card("pb-title", "Title", html`<div class="ps-part" data-section="title">${renderPageSettingBody(host, "title")}</div>`)}`}
-      ${settings.length === 0 ? nothing : card("pb-lay", !editable ? "Screen options" : this.previewKind === "iphone" ? "Screen and space" : "Screen", html`<div class="settings-devices">${settings}</div>`)}
+      ${settings.length === 0 ? nothing : card("pb-lay", !editable ? "Screen options" : this.onPhone ? "Screen and space" : "Screen", html`<div class="settings-devices">${settings}</div>`)}
       ${host === undefined ? nothing : card("pb-sw", "Page switcher", this.renderSwitcherRow(host))}
       ${card("pb-kind", isSmartWatchPage(page) ? "Auto page options" : WATCH_MAP_PAGE_WORDS.kind, options)}
       <div class="pb-end" role="group" aria-label="The whole page">
@@ -3277,7 +3316,7 @@ export class WaPageEditor extends LitElement {
     if (!this.editableTilePage(page)) return nothing;
     // While an edge is pulled, the size it asks for.
     const shown = gesturePage(this.gesture) ?? page;
-    const places = ids.flatMap((id) => { const tile = this.tileOn(shown, id); return tile === undefined ? [] : [watchTileRect(tile)]; });
+    const places = ids.flatMap((id) => { const tile = this.tileOn(shown, id); return tile === undefined ? [] : [tileRectIn(tile, pageColumns(page))]; });
     const first = places[0];
     if (first === undefined) return nothing;
     const headers = ids.every((id) => tileKind(tileEntityId(this.tileOn(page, id) ?? {} as WatchPageTile)) === "divider");
@@ -3298,7 +3337,7 @@ export class WaPageEditor extends LitElement {
           @keydown=${(e: KeyboardEvent) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
         <button type="button" aria-label=${`${label} more`} title=${`${label} more`} ?disabled=${off || this.busy || same === most} @click=${() => to(1, true)}>${uiIcon("plus")}</button></div>`;
     };
-    return html`<div class="pe-size" role="group" aria-label="Size">${number("Width", "colSpan", WATCH_GRID_COLUMNS, headers)}${number("Height", "rowSpan", TILE_MOST_ROWS, false)}</div>`;
+    return html`<div class="pe-size" role="group" aria-label="Size">${number("Width", "colSpan", pageColumns(page), headers)}${number("Height", "rowSpan", TILE_MOST_ROWS, false)}</div>`;
   }
 
   /** On each device, in the page's card under its name: each device that
@@ -3455,6 +3494,7 @@ export class WaPageEditor extends LitElement {
       uiState: host.uiState,
       ...(host.device === undefined ? {} : { device: host.device }),
       ...(host.platform === undefined ? {} : { platform: host.platform }),
+      ...(host.form === undefined ? {} : { form: host.form }),
       get busy() { return host.busy; },
       edit: (change, opts) => {
         host.apply(change(host.document), opts?.typing === true ? { coalesce: `switcher:${host.pageId.toUpperCase()}` } : undefined);
@@ -3659,7 +3699,7 @@ export class WaPageEditor extends LitElement {
    * actions the preview device knows. */
   private quickMenuTargets(): MenuTargets {
     const catalog = this.pickerCatalog;
-    const pages = this.lib.library === undefined ? [] : pagesOfKind(this.lib.library, this.previewKind).map((p) => ({ id: p.pageId, name: p.name }));
+    const pages = this.lib.library === undefined ? [] : openablePages(this.lib.library, this.previewKind).map((p) => ({ id: p.pageId, name: p.name }));
     return { pages, statusPages: catalog?.statusPages ?? [], httpActions: catalog?.httpActions ?? [] };
   }
 
@@ -3937,7 +3977,7 @@ export class WaPageEditor extends LitElement {
 
   /** The devices that pick the open page, as the library has them, each with
    * the app version it reported. */
-  private pagePickers(): { kind: PreviewKind; name: string; version: string | null }[] {
+  private pagePickers(): { kind: LinkDevice["kind"]; name: string; version: string | null }[] {
     return this.pageDevices()
       .map((d) => ({
         kind: d.kind,
@@ -4032,8 +4072,8 @@ export class WaPageEditor extends LitElement {
     return this.gestures.screenEl();
   }
 
-  screenNames(screen: WatchScreen): string[] {
-    return this.libraryNamesOf(screen);
+  screenNames(): string[] {
+    return this.libraryNamesOf(this.previewKind);
   }
 
   capture(target: EventTarget | null, pointerId: number): Element | undefined {

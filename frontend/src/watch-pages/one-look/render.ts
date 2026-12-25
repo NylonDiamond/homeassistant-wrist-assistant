@@ -97,6 +97,7 @@ import {
   ONE_LOOK_PILL_OPACITY,
   ONE_LOOK_UNIT_OPACITY,
 } from "./colour.js";
+import { pageZoomCap } from "../../page-kind.js";
 import { type OneLookKindState, oneLookBarValue, oneLookFillLevel, oneLookTileState } from "./state.js";
 import { ONE_LOOK_CHOICES, type OneLookDevice, oneLookCentredGlyph, oneLookCellSize, oneLookCornerRadius, oneLookLook, oneLookMetrics, oneLookVirtualUnit, oneLookZoomFactor } from "./metrics.js";
 import {
@@ -189,7 +190,7 @@ export interface OneLookTileFaceInput {
 export function oneLookZoomedFace(f: OneLookTileFaceInput): OneLookTileFaceInput {
   if (f.platform !== undefined) return f;
   const look = oneLookLook(f.device);
-  const zoom = oneLookZoomFactor(f.device, f.unit);
+  const zoom = oneLookZoomFactor(f.device, f.unit, pageZoomCap(f.input.page));
   if (zoom === 1 && look === f.device) return f;
   const unit = f.unit > 0 ? f.unit : f.cell.width;
   const spans = {

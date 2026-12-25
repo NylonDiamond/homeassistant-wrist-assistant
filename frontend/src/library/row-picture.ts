@@ -32,6 +32,7 @@ import {
   renderMapPageArt,
   renderWatchTileFace,
   watchPreviewLayout,
+  watchReflowPage,
   watchPreviewSideInset,
   watchPreviewTopInset,
   previewScreenLayers,
@@ -39,6 +40,8 @@ import {
 } from "../watch-pages/preview.js";
 import { renderStatusPagePicture } from "../watch-status-pages/view.js";
 import type { LiveHomeView } from "../watch-pages/live/still.js";
+import { isPadPage } from "../page-kind.js";
+import { padModel } from "../pad-frame.js";
 import type { MenuUnit } from "./client.js";
 import { type LibraryMenu, menuDocument } from "./model.js";
 
@@ -53,6 +56,10 @@ export const ROW_PICTURE_H = 68;
 export const ROW_MENU_PICTURE_H = 56;
 /** A dimmed "Not on this watch" card's picture. */
 export const SMALL_CARD_PICTURE_W = 76;
+
+/** How much wider an iPad page is drawn where an iPhone page would stand: it
+ * lies on its side, so it still ends up lower than one. */
+export const PAD_WIDER = 1.57;
 
 /** The watch screen every picture is laid out on, when the caller has no
  * device's own. */
@@ -84,7 +91,8 @@ export interface PageRowPictureInput {
   /** The iPhone is in light mode (`phoneDrawsLight`). */
   light?: boolean;
   /** In CSS pixels; `ROW_PICTURE_W` (or `ROW_PICTURE_PHONE_W`) when not
-   * given. */
+   * given. An iPad page is drawn wider than the iPhone asked for
+   * (`PAD_WIDER`). */
   width?: number;
   /** The tallest it is drawn, in CSS pixels, for an iPhone beside a watch
    * picture of this height; a watch screen's height at its width (or at
@@ -144,7 +152,8 @@ function keptPicture(item: object, size: string, stamp: readonly unknown[], draw
  * iPhone, once the map is in, its map. */
 export function renderPageRowPicture(input: PageRowPictureInput): TemplateResult {
   const iphone = input.iphone === true;
-  const width = input.width ?? (iphone ? ROW_PICTURE_PHONE_W : ROW_PICTURE_W);
+  const asked = input.width ?? (iphone ? ROW_PICTURE_PHONE_W : ROW_PICTURE_W);
+  const width = iphone && isPadPage(input.page) ? Math.round(asked * PAD_WIDER) : asked;
   const stamp = [input.states, input.icons, input.tick, input.pages, input.photoTick, input.homeMap, input.templates, input.light === true];
   const look = input.look ?? "iphone";
   const tiles = previewOneLook({ appVersion: input.appVersion }) === undefined ? "old" : "one";
@@ -156,7 +165,8 @@ function drawPage(input: PageRowPictureInput, width: number, iphone: boolean, lo
   const page = resolvePageStyles(input.page);
   // The iPhone look's top row takes room only for the page's name, as on
   // the big picture (`phoneTopRowTakesRoom`, the phone's defaults).
-  const phone = iphone ? phonePagesLayout(undefined, { look, light: input.light === true, titleRow: phoneTopRowTakesRoom(undefined, phonePageShowsTitle(page)) }) : undefined;
+  const pad = iphone && isPadPage(page);
+  const phone = iphone ? phonePagesLayout(pad ? padModel() : undefined, { look, light: input.light === true, titleRow: phoneTopRowTakesRoom(undefined, phonePageShowsTitle(page)) }) : undefined;
   const screen = phone === undefined ? WATCH_SCREEN : phonePagesScreen(phone);
   const s = width / screen.width;
   const height = Math.min(Math.round(screen.height * s), input.maxHeight ?? heightFor(Math.max(width, ROW_PICTURE_W)));
@@ -183,7 +193,9 @@ function drawPage(input: PageRowPictureInput, width: number, iphone: boolean, lo
     return html`<span class="lr-pic ph" style=${box} aria-hidden="true">${renderMapPageArt({ ...preview, homeMap: input.homeMap }, screen.width, height / s, s)}</span>`;
   }
   // A page from before may hold a place per kind of device (`screens`).
-  const layout = watchPreviewLayout(watchScreenPage(page, iphone ? "iphone" : "watch"), screen, { sideInset: watchPreviewSideInset(preview), topInset: watchPreviewTopInset(preview) });
+  const drawn = watchScreenPage(page, iphone ? "iphone" : "watch");
+  // An iPad page is all on its screen, so the picture closes up as it does.
+  const layout = watchPreviewLayout(pad ? watchReflowPage(drawn, input.states) : drawn, screen, { sideInset: watchPreviewSideInset(preview), topInset: watchPreviewTopInset(preview) });
   // Only what reaches onto the picture: a long page costs no more than a short one.
   const shown = layout.tiles.filter((t) => (layout.topInset + t.y) * s < height);
   const back = previewScreenLayers(preview, page, s, screen, undefined);

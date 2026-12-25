@@ -6,6 +6,7 @@
 
 import { type TemplateResult, css, html, nothing } from "lit";
 import type { DeviceKind } from "../library/client.js";
+import { drawnAs } from "../page-kind.js";
 import type { IconProvider } from "../renderer.js";
 import { MIN_VERSION_FOR_LIVE_TILES, liveTilesFor, oneLookAtVersion, versionForCopy } from "../version.js";
 import { type LinkDevice, joinWords } from "./devices.js";
@@ -63,6 +64,18 @@ export function readyAsk(page: ReadyLivePage, picks: Readonly<Record<string, str
   };
 }
 
+/** Whether a new page is for an iPad alone. */
+export function isOnlyPad(kinds: readonly DeviceKind[]): boolean {
+  return kinds.length > 0 && kinds.every((kind) => kind === "ipad");
+}
+
+/** How wide a page is drawn on its card, alone or beside `both`. An iPad's is
+ * drawn wider than what it asks for (`renderPageRowPicture`). */
+export function readyPictureWidth(kind: DeviceKind, both: boolean): number {
+  if (kind === "ipad") return both ? 62 : 118;
+  return drawnAs(kind) === "iphone" ? (both ? 70 : 78) : both ? 50 : 104;
+}
+
 /** The pages this home can fill first, each in Home Assistant's order. */
 export function readyOrder(pages: readonly ReadyLivePage[]): ReadyLivePage[] {
   return [...pages.filter((page) => page.ready), ...pages.filter((page) => !page.ready)];
@@ -94,7 +107,7 @@ function readyCard(input: ReadyPagesInput, page: ReadyLivePage, entry: boolean):
   return html`<div class="rp-card ${on ? "on" : ""}">
     <button type="button" class="rp-b" role="radio" aria-checked=${on ? "true" : "false"} data-ready=${page.kind} title=${page.line} tabindex=${entry ? "0" : "-1"}
       ?disabled=${input.busy} @click=${() => input.onPage(page.kind)}>
-      <span class="rp-art ${input.kinds.includes("iphone") ? "" : "w"}">${input.kinds.map((kind) => input.picture?.(page, kind) ?? html`<span class="rp-wait ${kind === "watch" ? "" : "ph"}"></span>`)}</span>
+      <span class="rp-art ${input.kinds.includes("iphone") ? "" : isOnlyPad(input.kinds) ? "p" : "w"}">${input.kinds.map((kind) => input.picture?.(page, kind) ?? html`<span class="rp-wait ${kind === "watch" ? "" : kind === "ipad" ? "pd" : "ph"}"></span>`)}</span>
       <span class="rp-n">${chip(input, page)}<span>${page.name}</span></span>
       <span class="rp-line">${page.line}</span>
       <span class="pick-tick ${on ? "" : "off"}" aria-hidden="true">${on ? html`<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>` : nothing}</span>
@@ -117,7 +130,7 @@ export function renderReadyPages(input: ReadyPagesInput): TemplateResult | typeo
   return html`<div class="rp" role="radiogroup" aria-label="Ready-made pages" @keydown=${(e: KeyboardEvent) => stepThroughCards(e, ".rp-b:not(:disabled)")}>
     <p class="rp-head"><b>Ready-made pages</b><span>Filled with your own devices. Change anything after.</span></p>
     ${input.pages === undefined ? html`<p class="rp-none" role="status">Looking at your home…</p>`
-      : html`<div class="rp-grid">${yes.map((page) => readyCard(input, page, page === entry))}</div>`}
+      : html`<div class="rp-grid ${input.kinds.includes("ipad") ? "wide" : ""}">${yes.map((page) => readyCard(input, page, page === entry))}</div>`}
     ${no.length === 0 ? nothing : html`<p class="rp-none">Not for your home yet</p>
       <ul class="rp-no">${no.map((page) => html`<li title=${page.line}>${chip(input, page)}<span><b>${page.name}</b><i>${page.why ?? "Nothing for it yet"}</i></span></li>`)}</ul>`}
   </div>`;
@@ -130,6 +143,7 @@ export const readyPagesStyles = css`
   .rp-head b { font-size: 13px; font-weight: 700; color: var(--wa-ink); }
   .rp-none { font-size: 12px; color: var(--wa-muted); }
   .rp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); gap: 8px; }
+  .rp-grid.wide { grid-template-columns: repeat(auto-fill, minmax(min(212px, 100%), 1fr)); }
   .rp-card {
     display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--wa-line); border-radius: 12px;
     background: var(--wa-raised, var(--wa-card)); transition: border-color .12s ease-out, background-color .12s ease-out;
@@ -144,11 +158,14 @@ export const readyPagesStyles = css`
   .rp-b:disabled { cursor: default; }
   .rp-art { display: flex; justify-content: center; align-items: flex-end; gap: 7px; height: 150px; margin-bottom: 3px; }
   .rp-art.w { height: 126px; }
+  .rp-art.p { height: 122px; }
   .rp-art .lr-pic { border-radius: 12px; }
   .rp-art .lr-pic.ph { border-radius: 10px; }
   .rp-wait { width: 96px; height: 118px; border-radius: 12px; background: var(--wa-field); box-shadow: inset 0 0 0 1px var(--wa-line); }
   .rp-wait.ph { width: 78px; height: 150px; border-radius: 10px; }
-  .rp-art:not(.w) .rp-wait:not(.ph) { width: 50px; height: 62px; }
+  .rp-wait.pd { width: 185px; height: 122px; border-radius: 10px; }
+  .rp-wait.pd:not(:only-child) { width: 97px; height: 64px; }
+  .rp-art:not(.w) .rp-wait:not(.ph, .pd) { width: 50px; height: 62px; }
   .rp-wait.ph:not(:only-child) { width: 70px; height: 135px; }
   .rp-n { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--wa-ink); }
   .rp-n > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

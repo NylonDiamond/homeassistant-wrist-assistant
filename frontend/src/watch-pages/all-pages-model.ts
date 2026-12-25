@@ -15,7 +15,8 @@
 
 import type { DeviceKind, LibraryListKind } from "../library/client.js";
 import { type Library, type LibraryItem, type LibraryPick, itemFitsKind, itemsFor, libraryItems, restFor, sameId } from "../library/model.js";
-import { type LinkDevice, deviceWord, joinWords, kindWord, kindWords } from "./devices.js";
+import { ALL_PAGE_KINDS, atStart, holdsKind, ownPageKind } from "../page-kind.js";
+import { type LinkDevice, deviceWordOf, joinWords, kindWord, kindWords } from "./devices.js";
 import { generalCopy } from "../device-platform.js";
 
 /** What a card is: a page, or a status page. */
@@ -74,11 +75,11 @@ export function emptyLibraryText(kind: CardKind, admin: boolean, onDevice?: stri
 /** The line in the surface's foot. On the board (`view`) a click on a
  * device's Focus pill focuses it. Cards has no column to click, and with a
  * device's tab on it has no order to drag: that is the board's. */
-export function footText(kind: CardKind, device: LinkDevice | undefined, selecting = false, view: "board" | "cards" = "board"): string {
+export function footText(kind: CardKind, device: LinkDevice | undefined, selecting = false, view: "board" | "cards" = "board", pad = false): string {
   const one = cardNoun(kind);
   if (selecting) return `Click ${cardNoun(kind, 2)} to pick them. Shift+click picks every ${one} between two.`;
   if (device !== undefined && view === "board") {
-    const word = deviceWord(device.kind, device.platform);
+    const word = deviceWordOf(device);
     return kind === "status_pages"
       ? `Click a status page to edit it. Drag to order. The order is this ${word}'s own.`
       : `Click a page to edit it. Drag to order, and Hide here (the eye) keeps a page on this ${word} without showing it.`;
@@ -90,7 +91,7 @@ export function footText(kind: CardKind, device: LinkDevice | undefined, selecti
   }
   return kind === "status_pages"
     ? "Click a status page to edit it. Tick a device to put it there."
-    : `Click a page to edit it. Tick a device to show the page there. A page is for the watch or for the ${generalCopy("iPhone", "phone")}.`;
+    : `Click a page to edit it. Tick a device to show the page there. A page is for the watch${pad ? ", the" : " or for the"} ${generalCopy("iPhone", "phone")}${pad ? " or the iPad. An iPad shows iPhone pages too" : ""}.`;
 }
 
 /** The line under a card's name: "11 tiles", "Smart page", "1 row · starter". */
@@ -122,31 +123,28 @@ export function shownItems(library: Library, kind: CardKind, search = "", device
 
 // ── iPhone or Watch ──────────────────────────────────────────────────────
 
-/** The switch's two sides, in its order. */
-export const PAGE_KINDS: readonly DeviceKind[] = ["iphone", "watch"];
-
 /** The kinds of page the Pages tab has something to show for: a device, or a
  * page. None for a library whose pages have no kind yet (an integration older
  * than pages for one kind), which is one list as it was. */
 export function pageKindsHere(library: Library, devices: readonly LinkDevice[]): DeviceKind[] {
   if (library.pages.length > 0 && library.pages.every((p) => p.deviceKind === undefined)) return [];
-  return PAGE_KINDS.filter((kind) => devices.some((d) => d.kind === kind) || library.pages.some((p) => p.deviceKind === kind));
+  return ALL_PAGE_KINDS.filter((kind) => devices.some((d) => holdsKind(d, kind)) || library.pages.some((p) => p.deviceKind === kind));
 }
 
-/** The kind of page on screen: the focused device's, else the one picked last,
- * else the first that has a page. Undefined for one list of them all. */
+/** The kind of page on screen: the focused device's (an iPad's own, though its
+ * list has its iPhone pages too), else the one picked last, else the first that
+ * has a page. Undefined for one list of them all. */
 export function pageKindShown(library: Library, devices: readonly LinkDevice[], picked: DeviceKind | undefined, focused?: LinkDevice): DeviceKind | undefined {
   const here = pageKindsHere(library, devices);
   if (here.length === 0) return undefined;
-  if (focused !== undefined && here.includes(focused.kind)) return focused.kind;
+  if (focused !== undefined && here.includes(ownPageKind(focused))) return ownPageKind(focused);
   if (picked !== undefined && here.includes(picked)) return picked;
   return here.find((kind) => library.pages.some((p) => p.deviceKind === kind)) ?? here[0];
 }
 
-/** "iPhone" or "Watch", on the switch. */
+/** "iPhone", "iPad" or "Watch", on the switch. */
 export function pageKindTitle(kind: DeviceKind, devices: readonly LinkDevice[]): string {
-  const word = kindWord(kind, devices);
-  return word.startsWith("i") ? word : word.charAt(0).toUpperCase() + word.slice(1);
+  return atStart(kindWord(kind, devices));
 }
 
 /** The tab over every device of the kind: "All iPhones", "All watches". */
@@ -167,10 +165,11 @@ export function splitPagesText(devices: readonly LinkDevice[]): string {
   return `${word} and watch pages are now separate. Nothing changed on your devices.`;
 }
 
-/** The kind with no page yet: how to get one. */
-export function noPagesOfKindText(kind: DeviceKind, devices: readonly LinkDevice[], other: boolean): string {
+/** The kind with no page yet: how to get one. `others` are the other kinds of
+ * which the home has pages, to copy one of. */
+export function noPagesOfKindText(kind: DeviceKind, devices: readonly LinkDevice[], others: readonly DeviceKind[]): string {
   const word = kindWord(kind, devices);
-  const copy = other ? `, or copy one of your ${kindWord(kind === "watch" ? "iphone" : "watch", devices)} pages` : "";
+  const copy = others.length === 0 ? "" : `, or copy one of your ${kindWord(others[0]!, devices)} pages`;
   return `No ${word} page yet. Make one with New page${copy}.`;
 }
 
@@ -186,7 +185,7 @@ export function deviceView(library: Library, device: LinkDevice, kind: CardKind,
   return {
     device,
     picks: itemsFor(library, device.ownerId, kind).filter((p) => matchesSearch(p.entry.name, search)),
-    rest: restFor(library, device.ownerId, kind, device.kind).filter((e) => matchesSearch(e.name, search)),
+    rest: restFor(library, device.ownerId, kind, device).filter((e) => matchesSearch(e.name, search)),
   };
 }
 
@@ -235,13 +234,13 @@ export function openDevice(entry: { owners: readonly string[] }, devices: readon
 }
 
 /** The kind of device a page is for, over its icon on a card. */
-export function forKindText(kind: LinkDevice["kind"]): string {
-  return kind === "watch" ? "A page for the watch" : `A page for the ${generalCopy("iPhone", "phone")}`;
+export function forKindText(kind: DeviceKind): string {
+  return kind === "watch" ? "A page for the watch" : kind === "ipad" ? "A page that fills the iPad" : `A page for the ${generalCopy("iPhone", "phone")}`;
 }
 
 /** Why a device of the other kind has no box for a page. */
-export function otherKindText(name: string, kind: LinkDevice["kind"]): string {
-  return kind === "watch" ? `${name} is for the watch` : `${name} is for the ${generalCopy("iPhone", "phone")}`;
+export function otherKindText(name: string, kind: DeviceKind): string {
+  return kind === "watch" ? `${name} is for the watch` : kind === "ipad" ? `${name} is for the iPad` : `${name} is for the ${generalCopy("iPhone", "phone")}`;
 }
 
 /** The title of a card or a row: a click opens it in the one editor, the
@@ -257,7 +256,7 @@ export function onDeviceTitle(device: LinkDevice): string {
 
 /** Its line at the right: the order is the device's own. */
 export function orderHint(device: LinkDevice): string {
-  return `Drag to order. The order is this ${deviceWord(device.kind, device.platform)}'s own.`;
+  return `Drag to order. The order is this ${deviceWordOf(device)}'s own.`;
 }
 
 /** The second heading: the rest of the library. */

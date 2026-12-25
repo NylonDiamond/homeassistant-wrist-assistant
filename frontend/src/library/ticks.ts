@@ -23,7 +23,7 @@
 
 import { css, html, nothing, type TemplateResult } from "lit";
 import "./chip-row.js";
-import { type LinkDevice, deviceWord, joinWords } from "../watch-pages/devices.js";
+import { type LinkDevice, deviceWordOf, joinWords } from "../watch-pages/devices.js";
 import type { LibraryKind } from "./client.js";
 import { type Library, devicesForItem, libraryItem, libraryMenu, sameId } from "./model.js";
 import { type PendingPick, pendingKey } from "./store.js";
@@ -202,7 +202,7 @@ function plainTickChips(input: TicksInput): TickChip[] {
     const add = input.addFor !== undefined && sameId(ownerId, input.addFor) && !on;
     const hidden = on && !busy && hiddenOn(ownerId);
     const color = input.colorOf(ownerId);
-    const label = add ? `Add to this ${deviceWord(device.kind, device.platform)}` : device.name;
+    const label = add ? `Add to this ${deviceWordOf(device)}` : device.name;
     const viewing = input.viewing !== undefined && sameId(ownerId, input.viewing);
     // Menus tick like pages: a box per device, ticked or not.
     const base = { ownerId, name: device.name, device: device.kind, color, shape: "square" as const, on, hidden, busy, add, label, ...(viewing ? { viewing } : {}) };
