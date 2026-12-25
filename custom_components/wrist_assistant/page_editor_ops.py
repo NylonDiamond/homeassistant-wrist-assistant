@@ -3,27 +3,36 @@
 An iPhone edits its own pages and the pages of its user's watches, key by
 key, in the library itself (app repo ``docs/page_editor_plan_2026-12.md``,
 section 4). Every body may name ``owner_watch_id``, one of the watches
-``phone_pages_offer`` lists; without it the pages are the iPhone's own. Every
-``page`` on the wire is the library's raw page, with ``styles`` and ``own``.
+``phone_pages_offer`` lists, or with capability ``ipad_pages`` ``owner_id``, any
+device ``my_devices_get`` lists; without them the pages are the asking phone's
+own. Every ``page`` on the wire is the library's raw page, with ``styles`` and
+``own``.
 
 ============== ================================ ==============================
 op             body                             reply, beside ``ok``
 ============== ================================ ==============================
-pages_list                                      pages: [{page_id, name, icon,
-                                                hidden, revision, tiles,
-                                                editable, shared_with}],
-                                                device_kind, screen_size,
-                                                app_version, draws_live
+my_devices_get                                  devices: [{id, name,
+                                                device_kind, form, is_me,
+                                                ipad_pages}]
+pages_list                                      pages: [{page_id, device_kind,
+                                                name, icon, hidden, revision,
+                                                tiles, editable,
+                                                shared_with}],
+                                                device_kind, form,
+                                                screen_size, app_version,
+                                                draws_live
 page_get       page_id, since_revision?         page, revision, device_kind,
                                                 owners, editable; or
                                                 unchanged, revision
 page_edit      page_id, edit_id, base_revision, revision, page, clashes, gone,
                page?, styles?, tiles?, add?,    kept, pages_revision
                remove? (:mod:`page_edit`)
-page_create    page_id, name, page? | ready?    page_id, revision, already,
-                                                pages_revision
+page_create    page_id, name, page? | ready?,   page_id, revision, already,
+               device_kind?                     pages_revision
 page_copy      page_id, new_page_id, name?,     page_id, revision, already,
-               to_owner_watch_id? | to_self?    left_out, pages_revision
+               to_owner_watch_id? |             left_out, pages_revision
+               to_owner_id? | to_self?,
+               device_kind?
 page_remove    page_id, if_revision?            pages_revision
 pages_arrange  order?, hide?, show?             pages_revision
 page_versions  page_id                          versions: [{id, until, by}]
@@ -51,6 +60,14 @@ itself from ``live`` in ``ready`` when it says so; for the ten newer pages
 and ``app_too_old`` 409 are its refusals. ``draws_live`` in ``pages_list``
 says the same of the device whose pages they are.
 
+``my_devices_get`` lists the devices of the person who asks: this phone or iPad
+(``is_me``), their others, and their watches (``pad_pages.persons_devices``).
+``form`` is ``ipad`` for an iPad, which is an ``iphone`` too, and ``ipad_pages``
+says that it may have pages of 36 columns.
+
+``device_kind`` ``ipad`` makes a new page or a copy one of those (``wrong_kind``
+for a device that is no iPad). A page's own is ``watch``, ``iphone`` or ``ipad``.
+
 ``versions`` are how a page was before each editing session
 (``page_versions.py``, capability ``page_versions``), the newest first:
 ``until`` in seconds is when it was changed, ``by`` the name of the device that did
@@ -60,7 +77,8 @@ restore back, null when it changed nothing.
 A refusal is ``{"ok": false, "error", "reason", "message"}`` with nothing
 written: ``not_an_iphone`` and ``not_yours`` 403, ``not_found`` 404,
 ``shared_with_others`` 409 with ``owners`` (the names of the devices that are
-not this person's: a change would reach them too), ``no_pages_record`` and
+not this person's: a change would reach them too), ``wrong_kind``,
+``no_pages_record`` and
 ``awaiting_move`` 409, ``changed`` 409 (the page is not at ``if_revision`` any
 more), ``invalid`` 400 and ``unavailable`` 503.
 
@@ -80,6 +98,7 @@ from .library import new_item_id
 from .looks_store import LooksStoreError
 from .new_tile import DEFAULT_THEME, NewTileError, make_tiles
 from .notifications import is_iphone_entry, phone_watch_ids
+from .pad_pages import device_form, persons_devices
 from .panel_access import device_may_take_item, owners_of_others
 from .ready_page import ReadyPageError, build_ready_page, device_draws_live
 from .watch_config_store import WatchConfigStoreError
@@ -117,20 +136,25 @@ class _Call:
         self.store = getattr(ctx.domain_data, "watch_config_store", None)
         self.secrets = ctx.domain_data.widget_secret_store
         self.admin = admin
-        self.watches = frozenset(phone_watch_ids(self.secrets.all_entries, self.phone))
-        self.owner = self.device("owner_watch_id") or self.phone
+        entries = self.secrets.all_entries
+        self.watches = phone_watch_ids(entries, self.phone)
+        self.mine = persons_devices(entries, self.phone, self.watches)
+        self.owner = self.device("owner") or self.phone
 
     def field(self, name: str) -> Any:
         return self.ctx.payload.get(name)
 
     def device(self, name: str) -> str | None:
-        """The watch a field names, None for no such field."""
-        watch_id = self.field(name)
-        if watch_id is None:
-            return None
-        if not isinstance(watch_id, str) or watch_id not in self.watches:
+        """The device ``<name>_watch_id`` names, one of this phone's watches,
+        or ``<name>_id``, any device of its person. None for neither."""
+        watch_id, any_id = self.field(f"{name}_watch_id"), self.field(f"{name}_id")
+        if watch_id is not None and watch_id not in self.watches:
             raise _Refused("not_yours", "That watch is not one of this phone's watches.")
-        return watch_id
+        if any_id is not None and any_id not in self.mine:
+            raise _Refused("not_yours", "That device is not one of yours.")
+        if watch_id is not None and any_id is not None and watch_id != any_id:
+            raise _Refused("invalid", f"name one device in {name}_watch_id or {name}_id")
+        return watch_id if any_id is None else any_id
 
     def ids(self, name: str) -> list[str]:
         """A list of page ids a field holds, empty for no such field."""
@@ -154,7 +178,7 @@ class _Call:
             self.phone,
             self.ctx.user_id,
             self.admin,
-            [owner for owner in owners if owner not in self.watches],
+            [owner for owner in owners if owner not in self.mine],
         )
 
     def may_change(self, owners: list[str]) -> bool:
@@ -205,10 +229,28 @@ def _refusal(ctx: Any, code: str, reason: str, **more: Any) -> Any:
     )
 
 
+def _my_devices_get(call: _Call) -> dict[str, Any]:
+    """The devices of the person who asks, this one first."""
+    entries = [(device_id, call.secrets.get(device_id)) for device_id in call.mine]
+    return {
+        "devices": [
+            {
+                "id": device_id,
+                "name": name,
+                "device_kind": "iphone" if is_iphone_entry(entry) else "watch",
+                "form": device_form(entry),
+                "is_me": device_id == call.phone,
+                "ipad_pages": device_form(entry) == "ipad",
+            }
+            for (device_id, entry), name in zip(entries, call.names(call.mine), strict=True)
+        ]
+    }
+
+
 def _pages_list(call: _Call) -> dict[str, Any]:
     """One device's pages, in its order."""
     entry = call.secrets.get(call.owner)
-    kind = "iphone" if call.owner == call.phone else "watch"
+    kind = "iphone" if is_iphone_entry(entry) else "watch"
     pages = []
     for held in call.store.device_pages(call.owner):
         owners = held["owners"]
@@ -225,6 +267,7 @@ def _pages_list(call: _Call) -> dict[str, Any]:
     return {
         "pages": pages,
         "device_kind": kind,
+        "form": device_form(entry),
         "screen_size": getattr(entry, "screen_size", None),
         "app_version": getattr(entry, "app_version", None),
         "draws_live": device_draws_live(entry, kind),
@@ -342,17 +385,18 @@ def _page_create(call: _Call) -> dict[str, Any]:
 
 
 def _page_copy(call: _Call) -> dict[str, Any]:
-    """A copy of a page, on the same device, another watch or this iPhone. A
-    page somebody else has too can be copied: the copy is this person's own."""
-    watch = call.device("to_owner_watch_id")
+    """A copy of a page, on the same device, another of this person's or this
+    one. A page somebody else has too can be copied: the copy is this person's
+    own."""
+    other = call.device("to_owner")
     to_self = call.field("to_self") is True
-    if watch is not None and to_self:
+    if other is not None and to_self:
         raise _Refused("invalid", "name one device for the copy")
     return call.with_pages_revision(
         call.store.device_page_copy(
             call.owner,
             call.field("page_id"),
-            call.phone if to_self else watch or call.owner,
+            call.phone if to_self else other or call.owner,
             call.field("new_page_id"),
             call.field("name"),
             device_kind=call.field("device_kind"),
@@ -453,6 +497,7 @@ def _looks_delete(call: _Call) -> dict[str, Any]:
     return _looks_list(call)
 
 
+op_my_devices_get = _op(_my_devices_get)
 op_pages_list = _op(_pages_list)
 op_page_get = _op(_page_get)
 op_page_edit = _op(_page_edit)

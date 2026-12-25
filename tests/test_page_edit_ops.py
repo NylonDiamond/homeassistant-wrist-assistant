@@ -45,7 +45,7 @@ T2 = "DDDDDDDD-0000-4000-8000-000000000002"
 T3 = "DDDDDDDD-0000-4000-8000-000000000003"
 
 _OPS = (
-    "pages_list", "page_get", "page_edit", "page_create", "page_copy", "page_remove",
+    "my_devices_get", "pages_list", "page_get", "page_edit", "page_create", "page_copy", "page_remove",
     "page_versions", "page_version", "page_version_restore",
     "pages_arrange", "page_tiles_make", "looks_list", "looks_save", "looks_delete",
 )
@@ -202,6 +202,7 @@ def test_the_pages_of_a_watch(env) -> None:
             },
         ],
         "device_kind": "watch",
+        "form": None,
         "screen_size": "208x248",
         "app_version": "3.3",
         "draws_live": True,

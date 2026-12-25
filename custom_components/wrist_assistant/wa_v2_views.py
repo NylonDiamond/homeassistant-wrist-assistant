@@ -8678,6 +8678,7 @@ _OP_HANDLERS: dict[str, Any] = {
     "ready_page_choices": _op_ready_page_choices,
     "ready_page_add": _op_ready_page_add,
     # The iPhone's page editor (page_editor_ops.py).
+    "my_devices_get": page_editor_ops.op_my_devices_get,
     "pages_list": page_editor_ops.op_pages_list,
     "page_get": page_editor_ops.op_page_get,
     "page_edit": page_editor_ops.op_page_edit,
