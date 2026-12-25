@@ -295,6 +295,10 @@ def test_failed(house) -> None:
         {"entity_id": "lock.c", "name": "C", "problem": "unavailable"},
         {"entity_id": "cover.d", "name": "D", "problem": "timeout"},
     ]
+    # What the lock says comes before its code.
+    now["lock.a"] = "unlocked"
+    problems = {row["name"]: row["problem"] for row in house.lockup_failed(rows, now.get, {"lock.a", "lock.b", "lock.c"})}
+    assert problems == {"A": "lock_code", "B": "jammed", "C": "unavailable", "D": "timeout"}
 
 
 def test_rules_update(house) -> None:
@@ -373,6 +377,8 @@ class _Services:
         # What each lock or cover does when asked: a state after a beat, or nothing.
         self.lands: dict[str, str | None] = {}
         self.good_code = "1234"
+        # Locks that refuse to lock.
+        self.refuses: set[str] = set()
 
     async def async_call(self, domain: str, service: str, data: dict[str, Any], blocking: bool, context: Any) -> None:
         self.calls.append((domain, service, data))
@@ -382,6 +388,8 @@ class _Services:
                 raise _ServiceValidationError("Invalid alarm code provided")
             self.hass.states.set(entity_id, "arming")
             return
+        if entity_id in self.refuses:
+            raise _ServiceValidationError("Code for this lock does not match")
         target = self.lands.get(entity_id)
         await asyncio.sleep(0.01)
         if target is not None:
@@ -533,6 +541,26 @@ def test_a_lock_that_never_answers_times_out(house, stubbed, monkeypatch) -> Non
     assert reply["result"] == "done"
     assert reply["armed"] is False
     assert reply["failed"] == [{"entity_id": "lock.front_door", "name": "Front Door", "problem": "timeout"}]
+
+
+def test_a_lock_that_wants_its_code_says_so(house, stubbed, monkeypatch) -> None:
+    monkeypatch.setattr(house, "LOCKUP_WAIT_S", 0.2)
+    states = dict(HOME)
+    states["lock.front_door"] = ("unlocked", {"friendly_name": "Front Door", "code_format": "^[a-z]+$"})
+    hass = home(stubbed, states)
+    hass.services.lands = {"lock.porch": "locked", "cover.garage": "closed"}
+    # Both refuse, and only one of them has a code.
+    hass.services.refuses = {"lock.front_door", "lock.porch"}
+    reply = lock_up(house, hass, code="1234")
+    assert reply["result"] == "held"
+    assert reply["armed"] is False
+    assert {row["name"]: row["problem"] for row in reply["failed"]} == {"Front Door": "lock_code", "Porch": "timeout"}
+    # A lock with a code that locks without it is fine.
+    hass.services.refuses = set()
+    hass.services.lands["lock.front_door"] = "locked"
+    reply = lock_up(house, hass, code="1234")
+    assert reply["failed"] == []
+    assert reply["armed"] is True
 
 
 def test_an_open_door_holds_then_bypass_arms(house, stubbed) -> None:

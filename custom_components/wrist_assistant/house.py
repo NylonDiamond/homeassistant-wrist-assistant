@@ -437,17 +437,22 @@ def _features(attributes: Mapping[str, Any]) -> int:
     return features if isinstance(features, int) else 0
 
 
-def lockup_failed(rows: Iterable[Mapping[str, Any]], state_of: Callable[[str], str | None]) -> list[dict[str, Any]]:
+def lockup_failed(
+    rows: Iterable[Mapping[str, Any]],
+    state_of: Callable[[str], str | None],
+    wants_code: Iterable[str] = (),
+) -> list[dict[str, Any]]:
     """The things Lock Up asked to lock or close that do not say so now,
-    each with its ``problem``: ``jammed``, ``unavailable`` or ``timeout``."""
+    each with its ``problem``: ``jammed``, ``unavailable``, ``lock_code`` (one
+    of ``wants_code``: a lock that wants a code also to lock) or ``timeout``."""
+    coded = set(wants_code)
     failed: list[dict[str, Any]] = []
     for row in rows:
         state = state_of(row["entity_id"])
         if state is not None and lockup_thing_secure(row["kind"], state):
             continue
-        failed.append(
-            {"entity_id": row["entity_id"], "name": row["name"], "problem": lockup_problem(state) or "timeout"}
-        )
+        problem = lockup_problem(state) or ("lock_code" if row["entity_id"] in coded else "timeout")
+        failed.append({"entity_id": row["entity_id"], "name": row["name"], "problem": problem})
     return failed
 
 
@@ -996,12 +1001,16 @@ async def async_house_lock_up(
     user = await _user(hass, user_id)
     house = _house(hass)
     await house.load()
+    wants_code: set[str] = set()
 
     async def call(domain: str, service: str, entity_id: str) -> bool:
         try:
             await hass.services.async_call(domain, service, {"entity_id": entity_id}, blocking=True, context=context)
         except Exception:  # one thing that fails never stops the rest
             _LOGGER.debug("Lock Up %s.%s failed for %s", domain, service, entity_id, exc_info=True)
+            found = hass.states.get(entity_id)
+            if domain == "lock" and found is not None and found.attributes.get("code_format"):
+                wants_code.add(entity_id)
             return False
         return True
 
@@ -1024,7 +1033,7 @@ async def async_house_lock_up(
             found = hass.states.get(target)
             return found.state if found is not None else None
 
-        failed = lockup_failed(targets, state_now)
+        failed = lockup_failed(targets, state_now, wants_code)
         changed = sum(1 for row in asked if lockup_thing_secure(row["kind"], state_now(row["entity_id"]) or ""))
         alarm = plan["alarm"]
         if alarm is not None and alarm["entity_id"] in skip_ids:
