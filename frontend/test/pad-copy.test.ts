@@ -139,6 +139,9 @@ describe("the dialog", () => {
     s.dialogs.close();
     s.dialogs.openPage(s.entry(PAGE1), "watch");
     expect(flat(s.dialogs.render())).not.toContain("Fill the screen");
+    s.dialogs.close();
+    s.dialogs.openPage(Object.assign(s.entry(PAGE1), { deviceKind: "ipad" }), "iphone");
+    expect(flat(s.dialogs.render())).toContain("arranged for the smaller screen");
   });
 
   it("asks Home Assistant for the pages picked", async () => {

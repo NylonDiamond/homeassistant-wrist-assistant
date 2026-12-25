@@ -159,13 +159,15 @@ export class CopyToKindDialogs implements ReactiveController {
     const refusal = copyPageRefusal(form, on, input.admin);
     const watch = form.kind === "watch";
     const pad = form.kind === "ipad";
+    // An iPhone is the bigger screen for a watch's page and the smaller one for an iPad's.
+    const fromPad = input.library?.pages.some((p) => sameId(p.id, form.itemId) && p.deviceKind === "ipad") === true;
     const picture = this.seen === undefined ? undefined : input.picture?.(this.seen.page, form.kind, watch ? 132 : pad ? PAD_PICTURE : 112);
     return html`<div class="new-body ck-page ${pad ? "pad" : ""}">
         ${picture === undefined ? nothing : html`<div class="ck-pic ${watch ? "watch" : ""}">${picture}</div>`}
         <div class="ck-words">
           ${pad ? this.renderBeside(form, input) : nothing}
           ${form.beside === undefined
-            ? html`<p>You get a new ${word} page with the same tiles, arranged for the ${watch ? "small" : "bigger"} screen.</p>
+            ? html`<p>You get a new ${word} page with the same tiles, arranged for the ${watch ? "small" : fromPad ? "smaller" : "bigger"} screen.</p>
               <p>After that they are two pages. A change to one never touches the other.</p>`
             : html`<p>You get a new ${word} page with ${form.beside.length > 1 ? "the three pages" : "both pages"} side by side, each under its name.</p>
               <p>After that it is a page of its own. A change to it never touches the others.</p>`}
