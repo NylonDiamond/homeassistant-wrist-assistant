@@ -108,3 +108,10 @@ export function tileLookWide(look: TileLook, device: LiveDevice, kind: string): 
   return colSpan >= rowSpan * 1.9;
 }
 
+
+/** Whether a look is a whole iPhone's width and high too (a floor plan, a
+ * list), so its picture takes two places and more height: in one place its
+ * words are too small to read. */
+export function tileLookBig(look: TileLook, device: LiveDevice, kind: string): boolean {
+  return device === "iphone" && tileLookFirst(look, device, kind).colSpan > 9 && !tileLookWide(look, device, kind);
+}

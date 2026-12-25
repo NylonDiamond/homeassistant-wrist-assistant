@@ -5,7 +5,7 @@
 import { html, nothing } from "lit";
 import type { LiveEntity } from "../live-tiles.js";
 import { answering, bareName, foot, spanWords } from "./around.js";
-import { line } from "./fit.js";
+import { firstFit, line } from "./fit.js";
 import { type LiveDraw, type LiveFamily, type LiveStill, clamp, isGone, numberOf } from "./kit.js";
 import { WATER_STYLES, plants, pool } from "./things-water.js";
 import { art, digits, minutesOf, plainName, sinceWords } from "./words.js";
@@ -34,7 +34,7 @@ export function printOf(progress: LiveEntity | undefined, status: LiveEntity | u
   const part = percent === undefined ? undefined : clamp(percent / 100, 0, 1);
   const said = isGone(status) ? "" : (status!.state ?? "").toLowerCase().replace(/_/g, " ");
   if (/paus/.test(said)) return { gone: false, part, words: "Paused" };
-  if (/fail|error/.test(said)) return { gone: false, part, words: "Stopped with an error" };
+  if (/fail|error/.test(said)) return { gone: false, part, words: "Failed" };
   if (/cancel|abort|stopped/.test(said)) return { gone: false, part: undefined, words: "Stopped" };
   if (/finish|complete|success|\bdone\b/.test(said) || part === 1) return { gone: false, part: 1, words: "Done" };
   if (/idle|standby|ready|operational|\boff\b/.test(said) || (said === "" && !part)) return { gone: false, part: undefined, words: said === "off" ? "Off" : "Not printing" };
@@ -45,13 +45,14 @@ export function printOf(progress: LiveEntity | undefined, status: LiveEntity | u
 const LAYERS = 14;
 const printed = (part: number | undefined): string => {
   const p = part ?? 0;
-  const top = 78 - p * 46;
+  // With nothing on the plate the head waits at the top, clear of the words.
+  const top = 78 - (part ?? 1) * 46;
   let layers = "";
   for (let i = 0; i < LAYERS * p; i++) {
     const r = 17 + 7 * Math.sin((i / LAYERS) * 5 + 0.4);
     layers += `<rect x="${(50 - r).toFixed(1)}" y="${(78 - (i * 46) / LAYERS - 3.3).toFixed(1)}" width="${(r * 2).toFixed(1)}" height="3.1" rx="1.5" fill="${i % 2 === 1 ? "#ff8b4a" : "#ee7434"}"/>`;
   }
-  return `<path d="M14 8h72v3H14zM14 8h3v74h-3zM83 8h3v74h-3z" fill="#5a5e69"/><path d="M10 79h80v5H10z" fill="#41444d"/>${layers}<path d="M17 ${top - 14}h66v2.500H17z" fill="#8c919d"/><path d="M43 ${top - 18}h14v9l-4 5h-6l-4-5z" fill="#d5d8df"/><path d="M48.500 ${top - 4}h3v3h-3z" fill="#ff8b4a"/>`;
+  return `<path d="M14 8h72v3H14zM14 8h3v74h-3zM83 8h3v74h-3z" fill="#5a5e69"/><path d="M10 79h80v5H10z" fill="#41444d"/>${layers}<path d="M17 ${(top - 14).toFixed(1)}h66v2.500H17z" fill="#8c919d"/><path d="M43 ${(top - 18).toFixed(1)}h14v9l-4 5h-6l-4-5z" fill="#d5d8df"/><path d="M48.500 ${(top - 4).toFixed(1)}h3v3h-3z" fill="#ff8b4a"/>`;
 };
 
 const PRINT_WORDS = /\b(current )?((print|job) )?(progress|percentage|completion|status|state|stage)\b/gi;
@@ -63,9 +64,12 @@ const printer: LiveStill = (t) => {
   const own = t.entity !== undefined && !t.picked("progress") && (isGone(t.entity) || t.entity.attributes?.unit_of_measurement === "%") ? t.entity : undefined;
   const s: Print = t.sample ? { gone: false, part: 0.62, words: "48 min left" } : printOf(own ?? t.role("progress")[0], t.role("status")[0], t.role("left")[0]);
   const name = t.sample && t.own === undefined && t.entity === undefined ? "3D Printer" : bareName(t.name, PRINT_WORDS);
-  const percent = s.part === undefined ? "" : `${Math.round(s.part * 100)}%`;
+  // One that is done says so, and not 100% too.
+  const percent = s.part === undefined || s.words === "Done" ? "" : `${Math.round(s.part * 100)}%`;
+  // A small tile has room for one: how far it is, or why it stands still.
+  const still = percent === "" || s.gone || /^(Paused|Failed)$/.test(s.words);
   const px = b.w - (w ? 20 : 28);
-  const words = w && b.w < 130 ? line("nm ink", percent === "" || s.words === "Paused" || s.gone ? s.words : percent, px, 13)
+  const words = w && b.w < 130 ? line("nm ink", still ? s.words : percent, px, 13)
     : html`<div class="col sp">${line("nm ink", name, px - 42, w ? 13 : 14.5)}${s.words === "" ? nothing : line("sub ink", s.words, px - 42, w ? 11.5 : 12.5)}</div><div class="nm ink">${percent}</div>`;
   return {
     cls: `ar${s.gone ? " gone" : ""}`,
@@ -99,12 +103,18 @@ const packages: LiveStill = (t) => {
   }
   const every = roles.flat();
   const gone = !t.sample && every.length > 0 && every.every(isGone);
-  const [coming, today, door] = t.sample ? [{ n: 1, counted: true }, { n: 2, counted: true }, { n: 0, counted: true }] : [parcelsIn(roles[0]!), parcelsIn(roles[1]!), parcelsIn(roles[2]!)];
-  const at = gone ? -1 : door.n > 0 ? 2 : today.n > 0 ? 1 : coming.n > 0 ? 0 : -1;
-  const since = sinceWords(roles[2]!.find((one) => !isGone(one) && one.state !== "off" && one.state !== "0"));
-  const [title, sub, short] = gone ? ["Offline", "", "Offline"] : at === 2 ? [door.counted && door.n > 1 ? `${door.n} at the door` : "At the door", today.n > 0 ? `${today.n} more today` : since === undefined ? "" : `Since ${since}`, "At the door"]
-    : at === 1 ? [today.counted ? `${today.n} out for delivery` : "Out for delivery", t.sample ? "Before 10 PM" : coming.n > 0 ? `${coming.n} more on the way` : "Today", today.counted ? `${today.n} today` : "Today"]
-      : at === 0 ? [coming.counted ? `${coming.n} on the way` : "On the way", "None today", coming.counted ? `${coming.n} coming` : "On its way"] : ["No packages", "", "None"];
+  // What came on another day is long inside.
+  const now = new Date();
+  const came = roles[2]!.filter((one) => numberOf(one) === undefined || one.last_changed === undefined || new Date(one.last_changed).toDateString() === now.toDateString());
+  const [coming, today, door] = t.sample ? [{ n: 1, counted: true }, { n: 2, counted: true }, { n: 0, counted: true }] : [parcelsIn(roles[0]!), parcelsIn(roles[1]!), parcelsIn(came)];
+  // A doorbell sees what lies there now; a carrier only counts what it brought.
+  const waits = came.find((one) => !isGone(one) && numberOf(one) === undefined && parcelsIn([one]).n > 0);
+  const seen = waits !== undefined;
+  const at = gone ? -1 : seen ? 2 : today.n > 0 ? 1 : door.n > 0 ? 2 : coming.n > 0 ? 0 : -1;
+  const since = sinceWords(waits);
+  const [title, sub, short] = gone ? ["Offline", "", "Offline"] : at === 2 && !seen ? [`${door.n} delivered`, coming.n > 0 ? `${coming.n} more on the way` : "", `${door.n} came`] : at === 2 ? ["At the door", since !== undefined ? `Since ${since}` : today.n > 0 ? `${today.n} more today` : "", "At the door"]
+    : at === 1 ? [today.counted ? `${today.n} out for delivery` : "Out for delivery", t.sample ? "Before 10 PM" : door.n > 0 ? `${door.n} delivered` : coming.n > 0 ? `${coming.n} more on the way` : "Today", today.counted ? `${today.n} today` : "Today"]
+      : at === 0 ? [coming.counted ? `${coming.n} on the way` : "On the way", answering(roles[1]!).length > 0 ? "None today" : "", coming.counted ? `${coming.n} coming` : "On its way"] : ["No packages", "", "None"];
   const px = b.w - (w ? 20 : 28);
   const z = Math.floor(clamp((b.h - (w ? 18 : 28) - (w ? 30 : 49)) / 0.86, 20, w ? 44 : 74));
   return {
@@ -133,9 +143,9 @@ export function mealsOf(meals: LiveEntity | undefined, last: LiveEntity | undefi
   const amount = /^(g|kg|mg|oz|lb|ml|l|cups?|%)$/i.test(unit) || /\bamount\b/.test(plainName(meals));
   if (n !== undefined && !amount) return { words: n > of ? `${digits(n)} meals` : `${digits(n)} of ${of} meals`, short: n > of ? `${digits(n)} meals` : `${digits(n)} of ${of}` };
   const at = isGone(last) ? undefined : sinceWords({ entity_id: "", last_changed: last!.state! }, now, true);
-  if (at !== undefined) return { words: `Last at ${at}`.replace(/at (?=\D)/, ""), short: at };
+  if (at !== undefined) return { words: `Last meal ${at}`, short: at };
   if (n !== undefined && unit !== "" && unit !== "%" && /today/.test(plainName(meals))) return { words: `${digits(n)} ${unit} today`, short: `${digits(n)} ${unit}` };
-  return { words: "Tap for a meal", short: "" };
+  return { words: of === 1 ? "1 meal a day" : `${of} meals a day`, short: "" };
 }
 
 const bowl = (f: number): string => `<ellipse cx="50" cy="55" rx="39" ry="4" fill="#0006"/><path d="M18 ${35 - f * 20}Q50 ${26 - f * 34} 82 ${35 - f * 20}L82 36H18z" fill="#a9713c"/>${Array.from({ length: 11 }, (_, i) => `<ellipse cx="${(24 + i * 5.2).toFixed(1)}" cy="${(35 - f * 15 - Math.sin((i / 10) * 3.14) * f * 13 + (i % 3) * 2).toFixed(1)}" rx="3.6" ry="2.6" fill="${i % 2 === 1 ? "#c98d50" : "#8d5a2c"}"/>`).join("")}<path d="M12 33h76l-9 19q-1.500 3-5 3H26q-3.500 0-5-3z" fill="#e8eaee"/><path d="M12 33h76l-2 4H14z" fill="#fff"/>`;
@@ -161,7 +171,7 @@ const petfeeder: LiveStill = (t) => {
     cls: `ar${gone ? " gone" : ""}`,
     vars: `--c:${t.face.color}`,
     body: html`${drawing(t, 100, bowl(t.sample ? 0.34 : bowlOf(t.role("food")[0])), 6)}${foot(w ? 40 : 60)}<div class="pad"><div class="end row"><div class="col sp">${w && b.w < 130 ? line("nm ink", said.short === "" ? name : said.short, px, 13)
-      : html`${line("nm ink", name, room, w ? 13 : 14.5)}${line("sub ink", said.words, room, w ? 11.5 : 12.5)}`}</div>${key ? html`<div class="btn w">${t.symbol("plus", 15)}</div>` : nothing}</div></div>`,
+      : html`${line("nm ink", name, room, w ? 13 : 14.5)}${line("sub ink", firstFit(room, 11, said.words, said.words.replace(/^Last meal /, "Fed ")), room, w ? 11.5 : 12.5)}`}</div>${key ? html`<div class="btn w">${t.symbol("plus", 15)}</div>` : nothing}</div></div>`,
   };
 };
 

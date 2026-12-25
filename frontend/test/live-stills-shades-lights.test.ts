@@ -4,8 +4,8 @@
 import { describe, expect, it } from "vitest";
 import { LIVE_HOME, LIVE_STATES } from "../dev/live-home.js";
 import { type LiveEntity, liveFace } from "../src/watch-pages/live-tiles.js";
-import { colorAt, hueOf, lampIcon, levelsThatFit, lightsFamily } from "../src/watch-pages/live/lights.js";
-import { awningOf, coverOf, nameLine, shadesFamily, stopAt, wordsWidth } from "../src/watch-pages/live/shades.js";
+import { colorAt, hueOf, lampIcon, levelAt, levelsThatFit, lightsFamily } from "../src/watch-pages/live/lights.js";
+import { awningOf, coverOf, nameLine, rowWords, segments, shadesFamily, shortened, stopAt, wordsWidth } from "../src/watch-pages/live/shades.js";
 import { type LiveStillInput, livePicture } from "../src/watch-pages/live/still.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
 
@@ -85,8 +85,8 @@ describe("curtains and an awning", () => {
     expect(drawn("curtain", one("cover.a", "open", FULL), box)).toContain('class="kn"');
     expect(drawn("curtain", one("cover.a", "open", FULL), box)).not.toContain("[chevron.up]");
     expect(drawn("curtain", plain, box)).not.toContain('class="kn"');
-    // Out, stop and in: down is out.
-    expect(drawn("awning", plain, box)).toMatch(/\[chevron\.down\].*\[stop\.fill\].*\[chevron\.up\]/s);
+    // In, stop and out, as in the app: up is in.
+    expect(drawn("awning", plain, box)).toMatch(/\[chevron\.up\].*\[stop\.fill\].*\[chevron\.down\]/s);
   });
 
   it("read out and in the way the person says", () => {
@@ -99,7 +99,24 @@ describe("curtains and an awning", () => {
   });
 });
 
+describe("a row of windows", () => {
+  const cover = (state: string, v?: number) => coverOf(one("cover.a", state, { supported_features: 15, ...(v === undefined ? {} : { current_position: v }) }));
+  it("counts the open ones among those it can reach", () => {
+    expect(rowWords([])).toBe("No shades");
+    expect(rowWords([cover("unavailable"), cover("unavailable")])).toBe("Offline");
+    expect(rowWords([cover("open", 40), cover("closed", 0), cover("unavailable")])).toBe("1 of 2 open");
+    expect(rowWords([cover("closed", 0), cover("closed", 0)])).toBe("All closed");
+    expect(rowWords([cover("opening", 40), cover("closed", 0)])).toBe("Opening");
+    expect(rowWords([cover("opening", 40), cover("closing", 60)])).toBe("2 of 2 open");
+  });
+});
+
 describe("lights", () => {
+  it("that are on are never at the level Off", () => {
+    const levels = [0, 25, 50, 100].map((value) => ({ value }));
+    expect([0, 1, 4, 45, 100].map((v) => levelAt(levels, v))).toEqual([0, 1, 1, 2, 3]);
+  });
+
   it("know a color from white", () => {
     expect(hueOf(one("light.a", "on", { color_mode: "color_temp", rgb_color: [255, 160, 60], hs_color: [30, 70] }))).toBeUndefined();
     expect(hueOf(one("light.a", "on", { color_mode: "hs", hs_color: [267, 64] }))).toBe(267);
@@ -133,6 +150,19 @@ describe("lights", () => {
 });
 
 describe("words", () => {
+  it("drop the room and not the thing", () => {
+    expect(shortened("Garden Party Room", 45, 13)).toBe("Party");
+    expect(shortened("Guest Room Curtains", 70, 13)).toBe("Curtains");
+    expect(shortened("Family Room", 200, 13)).toBe("Family Room");
+    expect(shortened("Wohnzimmerverdunkelungsrollo", 40, 13)).toBe("Wohnzimmerverdunkelungsrollo");
+  });
+
+  it("give a button the width its own word needs where one needs more", () => {
+    const names = ["Open", "Half", "Privacy", "Closed"];
+    expect(segments(names, 300, false)).toEqual({ cls: "", size: 13 });
+    expect(segments(names, 160, true).cls).toBe(" fit");
+  });
+
   it("lose what stands in front before they are cut", () => {
     const name = (width: number) => words(drawn("roundlight", one("light.a", "on", { friendly_name: "Garden Party Lights" }), [3, 4, width, 120]));
     expect(name(200)).toContain("Garden Party Lights");

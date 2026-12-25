@@ -12,7 +12,7 @@ import type { WatchAddSample } from "./add-tile-samples.js";
 import type { AddTilePictureFrame } from "./add-tile-visit.js";
 import type { WatchPage } from "./model.js";
 import { type WatchPagePreviewInput, renderWatchTileFace } from "./preview.js";
-import { TILE_LOOKS_PLAIN, type TileLook, type TileLooks, tileLookWide } from "./tile-looks.js";
+import { TILE_LOOKS_PLAIN, type TileLook, type TileLooks, tileLookBig, tileLookWide } from "./tile-looks.js";
 import type { LiveDevice } from "./live-tiles.js";
 
 /** No picture draws a tile larger than this many pixels a point. */
@@ -54,8 +54,9 @@ export function drawTileSample(frameOf: PictureFrameOf | undefined, sample: Draw
       renderWatchTileFace(t.tile, { width: t.width, height: t.height }, input, frame.layout.unit)}</span>`)}</span>`;
 }
 
-/** The room of a card's picture, and of one that takes two places. */
-const ROOM = { one: { width: 112, height: 92 }, wide: { width: 244, height: 92 } } as const;
+/** The room of a card's picture, of one that takes two places, and of one
+ * that is high as well. */
+const ROOM = { one: { width: 112, height: 92 }, wide: { width: 244, height: 92 }, big: { width: 244, height: 158 } } as const;
 
 export interface LookCardsInput {
   looks: TileLooks;
@@ -96,32 +97,47 @@ function cardLabel(input: LookCardsInput, look: TileLook): string {
 
 function lookCard(input: LookCardsInput, look: TileLook, first: boolean): TemplateResult {
   const on = input.on(look);
-  const wide = tileLookWide(look, input.device, input.kind);
+  const big = tileLookBig(look, input.device, input.kind);
+  const wide = big || tileLookWide(look, input.device, input.kind);
   const e = input.events(look);
   const radio = input.role === "radio";
   return html`<button type="button" role=${input.role} id=${input.id?.(look) ?? nothing} data-look=${look.key}
-    class="tl-card ${on ? "on" : ""} ${wide ? "wide" : ""} ${input.lit?.(look) === true ? "hl" : ""}" ?disabled=${input.disabled === true}
+    class="tl-card ${on ? "on" : ""} ${wide ? "wide" : ""} ${big ? "big" : ""} ${input.lit?.(look) === true ? "hl" : ""}" ?disabled=${input.disabled === true}
     tabindex=${radio && first ? "0" : "-1"} aria-checked=${radio ? (on ? "true" : "false") : nothing} aria-selected=${radio ? nothing : on ? "true" : "false"}
     aria-label=${cardLabel(input, look)} title=${look.hint}
     @mousedown=${radio ? undefined : (ev: MouseEvent) => ev.preventDefault()}
     @pointerdown=${e.down} @pointermove=${e.move} @pointerleave=${e.leave} @click=${e.click}>
     <span class="tl-well" style=${`--k:${look.face?.color ?? "#8E8E93"}`}>${guard([look.key, ...input.deps], () => {
       const sample = input.sample(look);
-      return (sample === undefined ? undefined : drawTileSample(input.frame, sample, wide ? ROOM.wide : ROOM.one)) ?? html`<span class="tl-none">${uiIcon("shape")}</span>`;
+      return (sample === undefined ? undefined : drawTileSample(input.frame, sample, big ? ROOM.big : wide ? ROOM.wide : ROOM.one)) ?? html`<span class="tl-none">${uiIcon("shape")}</span>`;
     })}</span>
     <span class="tl-name"><span>${look.name}</span>${on ? html`<i class="tl-tick" aria-hidden="true">${uiIcon("check")}</i>` : nothing}</span>
   </button>`;
 }
 
-/** Left, right, up and down through the pictures of "Works as", Home and End. */
-function onKeys(e: KeyboardEvent): void {
+/** Which picture an arrow key goes to from the one at `at`, by where they stand:
+ * a wide one can leave a place that a later small one fills. -1 past the first
+ * and `boxes.length` past the last, where there is nothing that way. */
+export function lookStepTo(key: string, at: number, boxes: readonly { left: number; top: number; width: number }[]): number {
+  const back = key === "ArrowLeft" || key === "ArrowUp";
+  if (key === "ArrowLeft" || key === "ArrowRight") {
+    const order = boxes.map((_, i) => i).sort((a, b) => (Math.abs(boxes[a]!.top - boxes[b]!.top) > 1 ? boxes[a]!.top - boxes[b]!.top : boxes[a]!.left - boxes[b]!.left));
+    return order[order.indexOf(at) + (back ? -1 : 1)] ?? (back ? -1 : boxes.length);
+  }
+  const next = watchAddStepTo(key, at, boxes);
+  return next !== at ? next : back ? -1 : boxes.length;
+}
+
+/** Left, right, up and down through a group of picture cards, Home and End.
+ * They move the focus: Enter or Space picks. */
+export function stepThroughCards(e: KeyboardEvent, selector: string): void {
   if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) return;
-  const cards = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(".tl-card:not(:disabled)")];
+  const cards = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(selector)];
   const at = cards.indexOf(e.target as HTMLElement);
   if (at < 0) return;
   e.preventDefault();
   const boxes = cards.map((card) => card.getBoundingClientRect());
-  const next = e.key === "Home" ? 0 : e.key === "End" ? cards.length - 1 : watchAddStepTo(e.key, at, boxes);
+  const next = e.key === "Home" ? 0 : e.key === "End" ? cards.length - 1 : lookStepTo(e.key, at, boxes);
   cards[next]?.focus();
 }
 
@@ -135,7 +151,7 @@ export function renderLookCards(input: LookCardsInput): TemplateResult {
   const list = input.role === "option";
   const titled = live.length > 0 && plain.length > 0;
   const part = (label: string, looks: readonly TileLook[]) => (looks.length === 0 ? nothing : html`<div class="tl-grid" role=${list ? "group" : nothing} aria-label=${list ? label : nothing}>${grid(looks)}</div>`);
-  return html`<div class="tl" role=${list ? "presentation" : "radiogroup"} aria-label=${list ? nothing : input.label} @keydown=${list ? undefined : onKeys}>
+  return html`<div class="tl" role=${list ? "presentation" : "radiogroup"} aria-label=${list ? nothing : input.label} @keydown=${list ? undefined : (e: KeyboardEvent) => stepThroughCards(e, ".tl-card:not(:disabled)")}>
     ${part(input.label, live)}
     ${titled ? html`<div class="tl-plain" aria-hidden="true">${TILE_LOOKS_PLAIN}</div>` : nothing}
     ${part(titled ? `${input.label}, ${TILE_LOOKS_PLAIN.toLowerCase()}` : input.label, plain)}
@@ -160,10 +176,11 @@ export const tileLookStyles = css`
   button.tl-card:disabled { cursor: default; opacity: .55; }
   /* The device's own black in both skins, lit in the look's color. */
   .tl-well {
-    height: 104px; border-radius: 9px; display: grid; place-items: center; overflow: hidden;
+    flex: 1 0 104px; border-radius: 9px; display: grid; place-items: center; overflow: hidden;
     background: radial-gradient(85% 100% at 50% -12%, color-mix(in srgb, var(--k) 26%, transparent), transparent 72%), #08090a;
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
   }
+  button.tl-card.big .tl-well { flex-basis: 170px; }
   .tl-well .at-pic { transition: none; }
   .tl-none { color: rgba(255, 255, 255, .5); }
   .tl-name { display: flex; align-items: center; gap: 6px; min-height: 18px; padding: 0 4px; font-size: 12.5px; font-weight: 500; line-height: 1.25; }
@@ -174,6 +191,7 @@ export const tileLookStyles = css`
   @container insp (max-width: 300px) {
     button.tl-card.wide { grid-column: auto; }
     button.tl-card.wide .at-pic { zoom: .5; }
+    button.tl-card.big .tl-well { flex-basis: 104px; }
   }
   @media (prefers-reduced-motion: reduce) { button.tl-card { transition: none; } }
 `;

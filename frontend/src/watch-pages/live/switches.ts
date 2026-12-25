@@ -20,7 +20,10 @@ const rocker: LiveStill = (t) => {
   const p = w ? 7 : 10;
   const px = t.box.w - 2 * p - 4;
   const name = !w && !gone(t) ? lines(t.name, px, { size: nameSize(t) }) : line(t.name, px, { size: nameSize(t) });
-  return { vars: `--c:${GREEN}`, cls: stateCls(t), body: html`<div class="pad" style=${`padding:${p}px;gap:${w ? 5 : 8}px`}><div class="pl"><div class="rk"><i></i><u></u></div></div><div style="text-align:center">${name}${gone(t) ? OFFLINE : nothing}</div></div>` };
+  // In a low rocker the two marks are smaller, so they stay apart.
+  const high = t.box.h - 2 * p - (w ? 5 : 8) - 10 - nameSize(t) * 1.2 - (gone(t) ? 16 : 0);
+  const marks = clamp(high / 62, 0.5, 1).toFixed(2);
+  return { vars: `--c:${GREEN}`, cls: stateCls(t), body: html`<div class="pad" style=${`padding:${p}px;gap:${w ? 5 : 8}px`}><div class="pl"><div class="rk" style=${`--m:${marks}`}><i></i><u></u></div></div><div style="text-align:center">${name}${gone(t) ? OFFLINE : nothing}</div></div>` };
 };
 
 // ── a plain switch ───────────────────────────────────────────────────────
@@ -37,10 +40,12 @@ const toggle: LiveStill = (t) => {
   if (b.low && (!w || b.w > 130)) {
     const room = b.w - (w ? 18 + 40 + 8 : 24 + 52 + 11);
     const withIcon = room - (w ? 26 : 35);
-    const small = widthOf(t.name, size) * 0.86 > withIcon && b.w < 200;
+    const small = widthOf(t.name, size) * 0.82 > withIcon && b.w < 200;
     return { ...drawn, body: html`<div class="pad r">${small ? nothing : icon}<div class="col sp">${line(t.name, small ? room : withIcon, { size })}${lost && b.h > 40 ? OFFLINE : nothing}</div>${toggleMark(on)}</div>` };
   }
-  return { ...drawn, body: html`<div class="pad"><div class="row" style="justify-content:space-between">${icon}${toggleMark(on)}</div><div class="end">${lost && b.h > (w ? 70 : 95) ? OFFLINE : nothing}${line(t.name, b.w - (w ? 20 : 28), { size })}</div></div>` };
+  // Where the name has no room for a line over it, the switch gives it up.
+  const under = lost && b.h > (w ? 70 : 95);
+  return { ...drawn, body: html`<div class="pad"><div class="row" style="justify-content:space-between">${icon}${lost && !under ? OFFLINE : toggleMark(on)}</div><div class="end">${under ? OFFLINE : nothing}${line(t.name, b.w - (w ? 20 : 28), { size })}</div></div>` };
 };
 
 // ── a button to push ─────────────────────────────────────────────────────
@@ -73,7 +78,7 @@ const sliderun: LiveStill = (t) => {
   const hint = "Slide to run";
   const room = b.w - b.h - 22;
   // The hint gives way to the name.
-  const hinted = !w && widthOf(t.name, 14.5) + widthOf(hint, 13) + 10 < room;
+  const hinted = !w && !gone(t) && widthOf(t.name, 14.5) + widthOf(hint, 13) + 10 < room;
   const px = hinted ? room - widthOf(hint, 13) - 8 : room;
   return {
     vars: "--c:#4b8dff", cls: gone(t) ? "gone" : "",
@@ -141,12 +146,13 @@ const fourkeys: LiveStill = (t) => {
   const w = b.watch;
   const pads = padsOf(t);
   if (pads.length === 0) return { cls: "gone", body: html`<div class="pad"><div class="end">${line(t.name, b.w - 28, { size: nameSize(t) })}<div class="sub">No buttons yet</div></div></div>` };
-  const px = (pads.length === 1 ? b.w : b.w / 2) - (w ? 6 : 12);
+  const wide = (last: boolean) => (last && pads.length % 2 === 1 ? b.w : b.w / 2) - (w ? 8 : 12);
+  const px = wide(false);
   const size = w ? 11.5 : 12.5;
   // Two lines of words in a low cell leave less for the symbol.
   const tight = pads.length > 2 && b.h < (w ? 110 : 130) && pads.some((one) => /\s/.test(one.name) && widthOf(one.name, size * 0.92) > px);
-  const cell = (one: Pad, last: boolean): TemplateResult => html`<div class=${one.gone ? "out" : ""} style=${last ? "grid-column:1/-1" : ""}><span style=${`color:${one.color}`}>${t.symbol(one.icon, w ? (tight ? 15 : 17) : tight ? 20 : 25)}</span>${lines(one.name, px, { size, cls: "sub", style: "color:#fff;font-weight:600" })}</div>`;
-  return { body: html`<div class="gd">${pads.map((one, i) => cell(one, i === pads.length - 1 && pads.length % 2 === 1))}</div>` };
+  const cell = (one: Pad, last: boolean): TemplateResult => html`<div class=${one.gone ? "out" : ""} style=${last && pads.length % 2 === 1 ? "grid-column:1/-1" : ""}><span style=${`color:${one.color}`}>${t.symbol(one.icon, w ? (tight ? 15 : 17) : tight ? 20 : 25)}</span>${lines(one.name, wide(last), { size, cls: "sub", style: "color:#fff;font-weight:600" })}</div>`;
+  return { body: html`<div class="gd">${pads.map((one, i) => cell(one, i === pads.length - 1))}</div>` };
 };
 
 // ── an automation ────────────────────────────────────────────────────────
@@ -170,7 +176,7 @@ export const switchesFamily: LiveFamily = {
   styles: `
 .k-rocker .pl{flex:1;min-height:0;border-radius:16px;background:#0f1013;padding:5px;box-shadow:inset 0 2px 6px #000a}
 .k-rocker .rk{height:100%;border-radius:12px;position:relative;background:linear-gradient(#5c5f68,#41444c 48%,#2b2d33 52%,#1c1d22);box-shadow:inset 0 1.5px 0 #ffffff55}.k-rocker.on .rk{background:linear-gradient(#1f2126,#2d2f36 48%,#44474f 52%,#5f626b);box-shadow:inset 0 -1.5px 0 #ffffff55}
-.k-rocker .rk i{position:absolute;left:50%;top:16%;width:4px;height:17px;margin-left:-2px;border-radius:2px;background:#ffffff38}.k-rocker.on .rk i{background:var(--c);box-shadow:0 0 10px var(--c)}.k-rocker .rk u{position:absolute;left:50%;bottom:15%;width:13px;height:13px;margin-left:-6.5px;border-radius:50%;box-shadow:inset 0 0 0 2.5px #ffffff48}
+.k-rocker .rk i{position:absolute;left:50%;top:16%;width:4px;height:calc(17px*var(--m));margin-left:-2px;border-radius:2px;background:#ffffff38}.k-rocker.on .rk i{background:var(--c);box-shadow:0 0 10px var(--c)}.k-rocker .rk u{position:absolute;left:50%;bottom:15%;width:calc(13px*var(--m));height:calc(13px*var(--m));margin-left:calc(-6.5px*var(--m));border-radius:50%;box-shadow:inset 0 0 0 calc(2.5px*var(--m)) #ffffff48}
 .k-push .bt0{position:relative;flex:none;margin:0 auto;border-radius:50%;display:grid;place-items:center;background:#ffffff14}.k-push .bt0:before{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 3px #ffffff1f}
 .k-push .bt0 b{width:76%;height:76%;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 22%,color-mix(in srgb,var(--c) 72%,#fff),var(--c) 58%,color-mix(in srgb,var(--c) 68%,#000));box-shadow:0 6px 14px #0008,inset 0 1.5px 0 #ffffff70}
 .k-push.go .bt0:after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid transparent;border-top-color:#fff}

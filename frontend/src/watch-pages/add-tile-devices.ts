@@ -49,14 +49,14 @@ import {
 import { type AddMany, type AddOffer, type AddTileView, type AddTileViewHost, addMany, addOffer, addedHere, addedTileId, hideOffer, manyEvents, offerEvents, showMany, showOffer, takeOutAdded } from "./add-tile-visit.js";
 import { watchCameraRows, watchHiddenCameraIds } from "./camera-live.js";
 import { type AddTileHost, type TileSettingsHost, extendHost, hostDevice } from "./editor-host.js";
-import { tileEntityId, tileKind, tileKindLabel, watchPageTiles } from "./model.js";
+import { type WatchPageTile, tileEntityId, tileKind, tileKindLabel, watchPageTiles } from "./model.js";
 import { liveEntityOf, liveFoundRoles } from "./live-home.js";
 import { isLiveTile } from "./live-tiles.js";
 import { detectCameraRatio } from "./special-settings.js";
 import { watchAddDeviceSample } from "./add-tile-samples.js";
 import { entityChip } from "./tile-chip.js";
-import { WATCH_TILE_CONTROL_ABSENT, watchTileCanBeLive } from "./tile-control-model.js";
-import { renderLookCards } from "./tile-look-cards.js";
+import { WATCH_TILE_CONTROL_ABSENT, watchTileControlOffers } from "./tile-control-model.js";
+import { lookStepTo, renderLookCards } from "./tile-look-cards.js";
 import { type TileLook, type TileLooks, tileLookFirst, tileLookKey, tileLooksFor } from "./tile-looks.js";
 import { watchEntityAddFromHass, watchEntityLabel } from "./tile-new.js";
 
@@ -234,7 +234,7 @@ export function addDevices(host: AddTileViewHost, view: AddTileView, hint: (sear
     const name = rowName(c);
     const gone = watchAddUnavailable(states[c.entityId]);
     const open = view.open === c.entityId;
-    const picks = host.liveOff === undefined && watchTileCanBeLive(c.entityId);
+    const picks = host.liveOff === undefined && watchTileControlOffers({ entityId: c.entityId } as WatchPageTile, states).length > 1;
     const label = [name, tileKindLabel(tileKind(c.entityId)), searching ? c.area : undefined, gone, there ? WATCH_ADD_ADDED_TEXT : before, open ? WATCH_ADD_VIEW_WORDS.looksOpen : picks ? WATCH_ADD_VIEW_WORDS.pickLook : undefined].filter(Boolean).join(", ");
     const on = offerEvents(host, view, () => deviceOffer(host, c), () => addedTileId(host, view, c.entityId) !== undefined, () => pressDevice(host, view, c));
     // The plus adds the first look at once, the rest of the row shows them all.
@@ -424,7 +424,11 @@ function pressRow(host: AddTileViewHost, view: AddTileView, c: WatchAddCandidate
 function showLooks(root: ShadowRoot | Document, entityId: string): void {
   const looks = root.getElementById("at-looks"), row = root.getElementById(optionId(entityId));
   if (looks === null || row === null) return;
-  const fits = looks.getBoundingClientRect().bottom - row.getBoundingClientRect().top < innerHeight * 0.6;
+  let scroller = row.parentElement;
+  while (scroller !== null && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+  // What the search over the list leaves free: a phone's sheet has little.
+  const free = Math.min(scroller?.clientHeight ?? innerHeight, innerHeight) - (parseFloat(getComputedStyle(row).scrollMarginTop) || 0) - 12;
+  const fits = looks.getBoundingClientRect().bottom - row.getBoundingClientRect().top <= free;
   if (fits) looks.scrollIntoView({ block: "nearest" });
   else row.scrollIntoView({ block: "start" });
 }
@@ -475,7 +479,15 @@ export function renderAddSearch(host: AddTileViewHost, view: AddTileView, device
     // The rows of a search are one column; the rooms' stand in several.
     const boxes = options.map((o, i) => (searching ? undefined : root?.getElementById(o.id)?.getBoundingClientRect()) ?? { left: 0, top: i * 50, width: 1 });
     const first = Math.max(0, options.findIndex((o) => "c" in o));
-    const next = options[at < 0 ? (e.key === "ArrowUp" ? options.length - 1 : first) : watchAddStepTo(e.key, at, boxes)];
+    // Among a device's looks by where they stand; past them, on in the list.
+    const looks = options.flatMap((o, i) => ("look" in o && o.look !== undefined ? [i] : []));
+    const from = looks.indexOf(at);
+    const firstLook = looks[0] ?? -2;
+    const inLooks = (): number => {
+      const to = lookStepTo(e.key, from, looks.map((i) => root?.getElementById(options[i]!.id)?.getBoundingClientRect() ?? { left: 0, top: i * 50, width: 1 }));
+      return looks[to] ?? (to < 0 ? firstLook - 1 : Math.min(options.length - 1, looks[looks.length - 1]! + 1));
+    };
+    const next = options[from >= 0 ? inLooks() : at >= 0 && at === firstLook - 1 && e.key === "ArrowDown" ? firstLook : at < 0 ? (e.key === "ArrowUp" ? options.length - 1 : first) : watchAddStepTo(e.key, at, boxes)];
     if (next === undefined) return;
     view.highlighted = next.id;
     view.quiet = undefined;
@@ -510,7 +522,7 @@ export function renderAddSearch(host: AddTileViewHost, view: AddTileView, device
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.isComposing) return;
-    const across = !searching && at >= 0 && view.query === "" && (e.key === "ArrowLeft" || e.key === "ArrowRight");
+    const across = at >= 0 && ((!searching && view.query === "") || "look" in options[at]!) && (e.key === "ArrowLeft" || e.key === "ArrowRight");
     if (e.key === "ArrowDown" || e.key === "ArrowUp" || across) {
       e.preventDefault();
       step(e);

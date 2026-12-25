@@ -925,7 +925,7 @@ export class WaAllPages extends LitElement {
     if (shot === undefined || shot === null) return undefined;
     const iphone = kind === "iphone";
     return renderPageRowPicture({
-      page: shot, width: iphone ? 78 : both ? 56 : 104, maxHeight: 150, tick: this.iconsTick, iphone, light: phoneDrawsLight(this.hassNow),
+      page: shot, width: iphone ? (both ? 70 : 78) : both ? 50 : 104, maxHeight: 150, tick: this.iconsTick, iphone, light: phoneDrawsLight(this.hassNow),
       ...(this.shotStates === undefined ? {} : { states: this.shotStates }),
       ...(this.hassNow === undefined ? {} : { home: this.hassNow }),
       ...(this.icons === undefined ? {} : { icons: this.icons }),

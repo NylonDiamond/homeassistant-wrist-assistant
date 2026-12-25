@@ -13,7 +13,8 @@ import { renderLive } from "../src/watch-pages/live-settings.js";
 import { liveFace, liveFacesWithoutEntity, liveRole, liveWithoutSecrets } from "../src/watch-pages/live-tiles.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
 import { pageShareText } from "../src/watch-pages/page-share.js";
-import { tileInLook, tileLookFirst, tileLookKey, tileLookSize, tileLooksFor, withTileLook } from "../src/watch-pages/tile-looks.js";
+import { lookStepTo } from "../src/watch-pages/tile-look-cards.js";
+import { tileInLook, tileLookBig, tileLookFirst, tileLookKey, tileLookSize, tileLookWide, tileLooksFor, withTileLook } from "../src/watch-pages/tile-looks.js";
 import { renderTileSettings } from "../src/watch-pages/tile-settings.js";
 
 const one = (entity_id: string, state: string, attributes: Record<string, unknown> = {}) => ({ entity_id, state, attributes });
@@ -196,5 +197,27 @@ describe("a page that leaves the home", () => {
     const text = pageShareText({ id: "P", name: "Guests", items: [wifi, { ...wifi, id: "U", tileControl: undefined }] } as unknown as WatchPage, STATES, "iphone");
     expect(text).toContain("Guests");
     expect(text).not.toContain("come in");
+  });
+});
+
+describe("the pictures of the looks", () => {
+  it("give a look as wide as the iPhone and high more room, and none on a watch", () => {
+    const plan = { key: "vacuum", name: "", hint: "", control: "live", face: liveFace("vacuum")! };
+    expect(tileLookWide(plan, "iphone", "vacuum")).toBe(false);
+    expect(tileLookBig(plan, "iphone", "vacuum")).toBe(true);
+    expect(tileLookBig(plan, "watch", "vacuum")).toBe(false);
+    expect(tileLookBig(look("light.sofa", "light"), "iphone", "light")).toBe(false);
+  });
+
+  it("are gone through as they stand, also where a small one filled a gap", () => {
+    // 0 1 3 / 2 2 4: the third one is wide, so the fourth stands beside the second.
+    const boxes = [[0, 0, 1], [1, 0, 1], [0, 1, 2], [2, 0.5, 1], [2, 1, 1]].map(([left, top, width]) => ({ left: left! * 100, top: Math.floor(top!) * 100, width: width! * 100 }));
+    const right = (at: number) => lookStepTo("ArrowRight", at, boxes);
+    expect([right(0), right(1), right(3), right(2), right(4)]).toEqual([1, 3, 2, 4, 5]);
+    expect(lookStepTo("ArrowLeft", 2, boxes)).toBe(3);
+    expect(lookStepTo("ArrowLeft", 0, boxes)).toBe(-1);
+    expect(lookStepTo("ArrowDown", 3, boxes)).toBe(4);
+    expect(lookStepTo("ArrowUp", 1, boxes)).toBe(-1);
+    expect(lookStepTo("ArrowDown", 4, boxes)).toBe(5);
   });
 });

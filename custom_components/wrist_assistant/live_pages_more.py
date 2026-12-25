@@ -69,8 +69,8 @@ _AT_REST = (
 MORE_WHY = {
     "now": "No doors, timers, machines or speakers yet",
     "shades": "Fewer than two shades or curtains yet",
-    "office": "No light in an office yet",
-    "nursery": "Nothing in a nursery yet",
+    "office": "No room with a light yet",
+    "nursery": "No room with a light yet",
     "guests": "No room with a light yet",
     "away": "No locks or cameras yet",
     "party": "No speaker yet",
@@ -355,7 +355,7 @@ def _in_rows(rows: Sequence[Row], most: int) -> list[tuple[int, list[Row]]]:
 
 def _office(m: Maker, pick: str | None) -> list[Band]:
     home, low = m.home, _low(m)
-    room = pick or next(iter(home.rooms_for(*_OFFICE)), None)
+    room = pick or next((one for one in home.rooms_for(*_OFFICE) if home.lights(one)), None)
     if room is None:
         return []
     calendars = sorted(home.calendars(), key=lambda row: not has_word(name_text(row), ("work", "office")))
@@ -394,7 +394,9 @@ def _office(m: Maker, pick: str | None) -> list[Band]:
         for row in home.of("input_boolean", "switch")
         if has_word(name_text(row), _IN_A_CALL) and row["area_id"] in (room, None)
     ]
-    switches = [*calls, *(row for row in home.of("switch", "input_boolean", area=room) if row not in calls)]
+    # Not the relay of a gate: one touch would open it.
+    others = [row for row in home.of("switch", "input_boolean", area=room) if not has_word(name_text(row), _OPENS)]
+    switches = [*calls, *(row for row in others if row not in calls)]
     toggles = [m.entity("toggle", row, in_room=True) for row in switches[: 4 if m.phone else 1]]
     if not m.phone:
         return [*spread(toggles, {1: 3}), *beside, *wide(table, 3), *wide(calendar, 5)]
@@ -716,4 +718,5 @@ def more_asks(home: Home, page: str) -> tuple[str, str, str, list[dict[str, str]
     if page not in _ASKS:
         return None
     words, starts = _ASKS[page]
-    return "room", words, "area_id", [{"id": one, "name": home.area_names[one]} for one in home.rooms_for(*starts)]
+    rooms = [one for one in home.rooms_for(*starts) if page != "office" or home.lights(one)]
+    return "room", words, "area_id", [{"id": one, "name": home.area_names[one]} for one in rooms]

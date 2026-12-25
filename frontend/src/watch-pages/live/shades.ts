@@ -17,32 +17,54 @@ export function wordsWidth(words: string, size: number): number {
   return wide * size;
 }
 
-/** A name in a line of `px` points: whole, a little smaller if it must be,
- * else without its first words, else in small letters. It is never cut while
- * there is another way. */
-export function nameLine(name: string, px: number, watch: boolean, style = "", cls = "nm"): TemplateResult {
-  const full = cls === "nm" ? (watch ? 13 : 14.5) : watch ? 11.5 : 12.5;
-  const words = name.split(" ");
-  // "Guest Room Curtains" is "Curtains", not "Room Curtains".
+/** The largest letters of a name, and of the smaller words under a picture. */
+const nameSize = (watch: boolean, cls = "nm"): number => (cls === "nm" ? (watch ? 13 : 14.5) : watch ? 11.5 : 12.5);
+
+/** The name as a line of `px` points has room for it: whole, or a little
+ * smaller, else without its first words. "Guest Room Curtains" is "Curtains"
+ * then, and a "Garden Party Room" is "Party" and never "Room". */
+export function shortened(name: string, px: number, full: number): string {
+  const words = name.split(" ").filter((word) => word !== "");
+  const fits = () => wordsWidth(words.join(" "), full * 0.85) <= px;
+  if (words.length < 2 || fits()) return words.join(" ");
+  if (words.at(-1) === "Room") words.pop();
   const count = words.length;
-  while (words.length > 1 && (words.length < count && words[0] === "Room" || wordsWidth(words.join(" "), full * 0.85) > px)) words.shift();
-  const short = words.join(" ");
+  while (words.length > 1 && (!fits() || (words.length < count && words[0] === "Room"))) words.shift();
+  return words.join(" ");
+}
+
+/** The name the tile's thing has, with its room: for a line that has the whole
+ * width and takes away itself what does not fit. */
+export function wholeName(t: LiveDraw): string {
+  const name = t.entity?.attributes?.friendly_name;
+  return t.own ?? (typeof name === "string" && name.trim() !== "" ? name.trim() : t.name);
+}
+
+/** A name in a line of `px` points, whole or without its first words, in
+ * smaller letters if it must be. The line stays as high as with large ones, so
+ * nothing beside it moves. Only one word that is far too long is cut. */
+export function nameLine(name: string, px: number, watch: boolean, style = "", cls = "nm"): TemplateResult {
+  const full = nameSize(watch, cls);
+  const short = shortened(name, px, full);
   // Small letters stand a little wider apart.
   const fit = px / Math.max(1, wordsWidth(short, full));
-  const small = clamp(fit < 0.85 ? fit * 0.93 : fit, 0.55, 1);
-  const css = `${style}${small < 1 ? `;font-size:${(full * small).toFixed(1)}px` : ""}`;
+  const wanted = fit < (cls === "nm" ? 0.92 : 1) ? fit * 0.93 : Math.min(1, fit);
+  const small = wanted < 0.6 ? 0.8 : wanted;
+  const css = `${style}${small < 1 ? `;font-size:${(full * small).toFixed(1)}px;line-height:${(full * (cls === "nm" ? 1.2 : 1.28)).toFixed(1)}px` : ""}`;
   return html`<div class=${cls} style=${css}>${short}</div>`;
 }
 
 /** The name and the value under a picture: side by side, or over each other
- * where the whole name needs the line for itself. */
+ * where the name needs the line for itself. */
 export function nameAndValue(name: string, value: string, px: number, watch: boolean): { body: TemplateResult; tall: boolean } {
-  const tall = wordsWidth(name, watch ? 13 : 14.5) + wordsWidth(value, watch ? 13 : 14.5) + 5 > px;
+  const full = nameSize(watch);
+  const short = shortened(name, px, full);
+  const tall = wordsWidth(short, full) + wordsWidth(value, full) + 5 > px;
   return {
     tall,
     body: tall
       ? html`<div>${nameLine(name, px, watch)}<div class="sub ink vl">${value}</div></div>`
-      : html`<div class="row" style="justify-content:space-between;align-items:baseline;gap:4px"><div class="nm ink">${name}</div><div class="nm ink" style="flex:none">${value}</div></div>`,
+      : html`<div class="row" style="justify-content:space-between;align-items:baseline;gap:4px"><div class="nm ink">${short}</div><div class="nm ink" style="flex:none">${value}</div></div>`,
   };
 }
 
@@ -65,6 +87,16 @@ export const segmentSize = (names: readonly string[], px: number, watch: boolean
   return clamp((px - 4) / most, 8.5, watch ? 12 : 13);
 };
 
+/** A row of words as buttons, in a row of `room` points without its gaps: of
+ * one width, or each as wide as its own word needs where one needs more. */
+export function segments(names: readonly string[], room: number, watch: boolean): { cls: string; size: number } {
+  const n = Math.max(1, names.length);
+  const full = watch ? 12 : 13;
+  const wide = names.map((name) => wordsWidth(name, 1));
+  if (Math.max(0, ...wide) * full + 8 <= room / n) return { cls: "", size: full };
+  return { cls: " fit", size: clamp((room - 8 * n) / Math.max(1, wide.reduce((sum, one) => sum + one, 0)), 8.5, full) };
+}
+
 /** The row of segments of the mocks' second set, for these faces only. */
 export function lookStyles(faces: readonly string[]): string {
   const k = `:is(${faces.map((face) => `.k-${face}`).join(",")})`;
@@ -72,9 +104,10 @@ export function lookStyles(faces: readonly string[]): string {
 ${k} .sg{display:flex;gap:7px}.wx ${k} .sg{gap:5px}${k} .sg.v{flex-direction:column;flex:1;min-height:0}
 ${k} .sg>div{flex:1 1 0;min-width:0;min-height:40px;border-radius:14px;background:#ffffff1f;display:grid;place-items:center;font-size:var(--sz,13px);font-weight:600;color:#ffffffd8;text-align:center;white-space:nowrap;overflow:hidden}.wx ${k} .sg>div{min-height:34px;border-radius:11px;font-size:var(--sz,12px)}
 ${k} .sg.v>div{min-height:0}.wx ${k} .sg.v>div{min-height:0}
+${k} .sg.fit>div{flex:1 1 auto;padding:0 2px}
 ${k} .sg>.o{background:#fff;color:#15171b}${k} .sg>.dim{opacity:.38}
 ${k} .pad.r{flex-direction:row;align-items:center;gap:11px;padding:0 12px}.wx ${k} .pad.r{gap:8px;padding:0 9px}
-${k} .art{position:absolute;inset:0;width:100%;height:100%;display:block}
+${k} .art{position:absolute;left:0;top:0;width:calc(100% + 1px);height:calc(100% + 1px);display:block}
 ${k} .foot{position:absolute;left:0;right:0;bottom:0;height:64px;background:linear-gradient(transparent,#000000a8)}.wx ${k} .foot{height:44px}
 ${k} .vl{color:#ffffffd9;font-weight:600}`;
 }
@@ -103,12 +136,12 @@ const coverIn = (t: LiveDraw, sample: number): Cover => (t.sample ? sampleCover(
 
 /** The buttons of a cover: up, stop and down. A stop that cannot be is not
  * there. `few` is a low tile on the watch: only two, and the one it runs to is
- * the stop. An awning goes `down` first, which rolls it out. */
-function buttons(t: LiveDraw, s: Cover, size: number, few: boolean, down = false): TemplateResult[] {
+ * the stop. */
+function buttons(t: LiveDraw, s: Cover, size: number, few: boolean): TemplateResult[] {
   const one = (icon: string, dim: boolean, lit = false) => html`<div class=${lit ? "o" : dim ? "dim" : ""}>${t.symbol(icon, size)}</div>`;
   const way = (to: 1 | -1) => {
     const lit = !s.gone && s.going === to;
-    return one(lit && few && s.stops ? "stop.fill" : to === 1 === !down ? "chevron.up" : "chevron.down", s.gone || (s.going === 0 && (to === 1 ? s.v > 99 : s.v < 1)), lit);
+    return one(lit && few && s.stops ? "stop.fill" : to === 1 ? "chevron.up" : "chevron.down", s.gone || (s.going === 0 && (to === 1 ? s.v > 99 : s.v < 1)), lit);
   };
   return [way(1), ...(few || !s.stops ? [] : [one("stop.fill", s.gone || s.going === 0)]), way(-1)];
 }
@@ -156,8 +189,13 @@ const shadeslider: LiveStill = (t) => {
   // On a short tile the number stands beside the name, off the edge of the shade.
   const short = b.h < 90;
   const px = b.w - (b.watch ? 16 : 20);
-  const words = short ? nameAndValue(t.name, s.gone ? "Offline" : `${Math.round(s.v)}%`, px, b.watch).body : html`<div style="text-align:center">${value}${nameLine(t.name, px, b.watch, "margin-top:3px")}</div>`;
-  return { cls: goneCls(s), body: html`<div class="cl" style=${`height:${(9 + ((b.h - 9) * (100 - s.v)) / 100).toFixed(1)}px`}>${s.slides ? html`<i></i>` : nothing}</div><div class="foot" style=${`height:${Math.min(88, b.h * 0.6).toFixed(0)}px`}></div><div class="pad" style=${`padding-left:${b.watch ? 8 : 10}px;padding-right:${b.watch ? 8 : 10}px`}><div class="end">${words}</div></div>` };
+  const low = short ? nameAndValue(t.name, s.gone ? "Offline" : `${Math.round(s.v)}%`, px, b.watch) : undefined;
+  const words = low?.body ?? html`<div style="text-align:center">${value}${nameLine(t.name, px, b.watch, "margin-top:3px")}</div>`;
+  // The line on the foot of the shade is never behind the words.
+  const cloth = 9 + ((b.h - 9) * (100 - s.v)) / 100;
+  const words0 = b.h - (low ? (b.watch ? 27 : 34) + (low.tall ? 15 : 0) : b.watch ? 51 : 62);
+  const grips = s.slides && (cloth < words0 || cloth > b.h - 3);
+  return { cls: goneCls(s), body: html`<div class="cl" style=${`height:${cloth.toFixed(1)}px`}>${grips ? html`<i></i>` : nothing}</div><div class="foot" style=${`height:${Math.min(88, b.h * 0.6).toFixed(0)}px`}></div><div class="pad" style=${`padding-left:${b.watch ? 8 : 10}px;padding-right:${b.watch ? 8 : 10}px`}><div class="end">${words}</div></div>` };
 };
 
 // ── the places it stops at ───────────────────────────────────────────────
@@ -189,38 +227,71 @@ const shadestops: LiveStill = (t) => {
   // The low one on the watch gives up some of its edge, so the row stays high
   // enough for a finger.
   const tight = b.h < (w ? 70 : 84);
-  return { cls: goneCls(s), vars: `--sz:${segmentSize(names, each, w).toFixed(1)}px`, body: html`<div class="pad" style=${tight ? `padding:5px ${w ? 8 : 12}px` : ""}><div class="row">${nameLine(t.name, b.w - (w ? 27 : 38) - wordsWidth(s.words, w ? 11.5 : 12.5), w, "flex:1")}<div class="sub" style="flex:none">${s.words}</div></div><div class="sg end">${stops.map((one, i) => html`<div class=${i === at ? "o" : ""}>${one.name}</div>`)}</div></div>` };
+  const side = tight ? (w ? 8 : 12) : w ? 10 : 14;
+  const row = segments(names, b.w - 2 * side - (n - 1) * (w ? 5 : 7), w);
+  return { cls: goneCls(s), vars: `--sz:${row.size.toFixed(1)}px`, body: html`<div class="pad" style=${`padding:${tight ? 5 : w ? 9 : 12}px ${side}px`}><div class="row">${nameLine(wholeName(t), b.w - 2 * side - 10 - wordsWidth(s.words, w ? 11.5 : 12.5), w, "flex:1")}<div class="sub" style="flex:none">${s.words}</div></div><div class=${`sg end${row.cls}`}>${stops.map((one, i) => html`<div class=${i === at ? "o" : ""}>${one.name}</div>`)}</div></div>` };
 };
 
 // ── curtains and an awning: a picture, and buttons for one with no slide ──
 
-/** The words at the foot of a picture, and the buttons of a cover that goes to
- * no place of its own. */
-function footWords(t: LiveDraw, s: Cover, line: string, down: boolean): TemplateResult {
+/** One of the round buttons over a picture: its symbol, and the way it goes. */
+type Round = readonly [icon: string, way: 1 | -1];
+const PARTS: readonly [Round, Round] = [["arrow.left.and.right", 1], ["arrow.right.and.line.vertical.and.arrow.left", -1]];
+const ROLLS: readonly [Round, Round] = [["chevron.up", -1], ["chevron.down", 1]];
+
+/** Both ways, with a stop between them where three have room. With two, the
+ * one it runs to now is the stop. */
+function rounds(t: LiveDraw, s: Cover, [first, last]: readonly [Round, Round], stop: boolean): TemplateResult {
+  const size = t.box.watch ? 14 : 17;
+  const one = ([icon, way]: Round) => html`<div class="btn">${t.symbol(s.going === way && s.stops && !stop ? "stop.fill" : icon, size)}</div>`;
+  return html`<div class="rd">${one(first)}${stop ? html`<div class="btn" style=${s.going === 0 ? "opacity:.6" : ""}>${t.symbol("stop.fill", size)}</div>` : nothing}${one(last)}</div>`;
+}
+
+/** The words at the foot of a picture, and over them the buttons of a cover
+ * that goes to no place of its own. */
+function pictured(t: LiveDraw, s: Cover, line: string, picture: TemplateResult, ways: readonly [Round, Round]): TemplateResult {
   const b = t.box;
   const w = b.watch;
-  const inner = b.w - (w ? 20 : 28);
-  if (s.slides || s.gone) return html`<div class="pad"><div class="end">${nameLine(t.name, inner, w, "", "nm")}<div class="sub ink">${line}</div></div></div>`;
-  const beside = b.low || (b.wide && b.h < (w ? 90 : 130));
-  if (beside) {
-    const row = w ? 76 : 146;
-    return html`<div class="pad r"><div class="col sp">${nameLine(t.name, inner - row - 8, w)}<div class="sub ink">${line}</div></div><div class="sg on" style=${`width:${row}px;flex:none`}>${buttons(t, s, w ? 15 : 18, w, down)}</div></div>`;
-  }
-  return html`<div class="pad" style=${w ? "padding:7px 8px" : "padding:12px"}><div class="end">${nameLine(t.name, inner, w)}<div class="sub ink">${line}</div></div><div class="sg on" style=${`margin-top:${w ? 4 : 7}px`}>${buttons(t, s, w ? 13 : 17, false, down)}</div></div>`;
+  const by = s.slides || s.gone ? nothing : rounds(t, s, ways, s.stops && b.w >= (w ? 134 : 168));
+  return html`${picture}<div class="foot"></div><div class="pad" style=${`padding-top:${w ? 7 : 10}px`}><div class="over">${by}</div>${nameLine(t.name, b.w - (w ? 20 : 28), w)}<div class="sub ink">${line}</div></div>`;
+}
+
+/** A low tile: the picture small, the words and the buttons. On the watch the
+ * buttons come only where nothing slides, in place of the picture. */
+function low(t: LiveDraw, s: Cover, line: string, picture: (w: number, h: number) => TemplateResult, ways: readonly [Round, Round]): TemplateResult {
+  const b = t.box;
+  const w = b.watch;
+  const has = w ? !s.slides && !s.gone : b.w > 280;
+  const stop = has && !s.slides && s.stops && b.w >= (w ? 260 : 300);
+  const [pw, ph] = [w ? 46 : 64, Math.max(1, b.h - (w ? 12 : 16))];
+  const small = w && has ? nothing : html`<div class="lw" style=${`width:${pw}px;height:${ph}px`}>${picture(pw, ph)}</div>`;
+  const side = w && has ? 10 : w ? 6 : 8;
+  const gap = w ? 9 : 12;
+  const row = has ? (stop ? 3 : 2) * (w ? 34 : 40) + (stop ? 2 : 1) * (w ? 8 : 10) + gap : 0;
+  const left = b.w - side - (w ? 10 : 14) - row - (small === nothing ? 0 : pw + gap);
+  return html`<div class="pad r" style=${`gap:${gap}px;padding:0 ${w ? 10 : 14}px 0 ${side}px`}>${small}<div class="col sp">${nameLine(wholeName(t), left, w)}<div class="sub">${line}</div></div>${has ? rounds(t, s, ways, stop) : nothing}</div>`;
+}
+
+/** Two curtains, the rod they hang from, and the bars a finger pulls. */
+function cloths(w: number, h: number, v: number, o: { day: boolean; pan: number; small?: boolean; watch?: boolean; knobs?: boolean }): TemplateResult {
+  const c = (100 - v) / 100;
+  const W = w * (0.13 + 0.375 * c);
+  const p = ((7 + 11 * c) * (o.small ? 0.55 : o.watch ? 0.75 : 1)).toFixed(1);
+  const cloth = (side: string) => html`<div class="dr" style=${`${side}:0;width:${W.toFixed(1)}px;--p:${p}px`}></div>`;
+  const knob = (side: string) => (o.knobs ? html`<i class="kn" style=${`${side}:${(W - 8).toFixed(1)}px`}></i>` : nothing);
+  return html`<div class=${`cu${o.small ? " s" : ""}${o.day ? " day" : ""}`}>${art(shadeView(Math.ceil(w), Math.ceil(h), o.pan, o.day))}${cloth("left")}${cloth("right")}${knob("left")}${knob("right")}<div class="rod"></div></div>`;
 }
 
 const curtain: LiveStill = (t) => {
   const s = coverIn(t, 46);
   const b = t.box;
-  const c = (100 - s.v) / 100;
-  const W = b.w * (0.13 + 0.375 * c);
-  const p = ((7 + 11 * c) * (b.watch ? 0.75 : 1)).toFixed(1);
   const day = !t.sample && isDay(t.state("sun.sun"));
-  // In a low tile the words stand where the knobs hang: none lies under them.
-  const end = b.low ? (b.watch ? 12 : 18) + wordsWidth(t.name, b.watch ? 13 : 14.5) : 0;
-  const knob = (side: string) => (s.slides && end < (side === "left" ? W - 10 : b.w - W + 2) ? html`<i class="kn" style=${`${side}:${(W - 8).toFixed(1)}px`}></i>` : nothing);
-  const cloth = (side: string) => html`<div class="dr" style=${`${side}:0;width:${W.toFixed(1)}px;--p:${p}px`}></div>`;
-  return { cls: goneCls(s, `${day ? "day" : ""}${b.low ? " low" : ""}${s.slides || s.gone ? "" : " by"}`), body: html`${art(shadeView(Math.ceil(b.w), Math.ceil(b.h), panOf(t.entity, 420), day))}${cloth("left")}${cloth("right")}${knob("left")}${knob("right")}<div class="rod"></div><div class="foot"></div>${footWords(t, s, s.words, false)}` };
+  const pan = panOf(t.entity, 420);
+  return {
+    cls: goneCls(s),
+    body: b.low ? low(t, s, s.words, (w, h) => cloths(w, h, s.v, { day, pan, small: true }), PARTS)
+      : pictured(t, s, s.words, cloths(b.w, b.h, s.v, { day, pan, watch: b.watch, knobs: s.slides }), PARTS),
+  };
 };
 
 /** An awning is out or in. Makers do not agree which of them 100 is, so the
@@ -228,25 +299,23 @@ const curtain: LiveStill = (t) => {
 export function awningOf(entity: LiveEntity | undefined, full: unknown): Cover {
   const s = coverOf(entity);
   const back = full === "in";
-  const v = back ? 100 - s.v : s.v;
+  // With nobody knowing where it is, it is drawn in.
+  const v = s.gone ? 0 : back ? 100 - s.v : s.v;
   const going = (back ? 0 - s.going : s.going) as Cover["going"];
   return { ...s, v, going, words: s.gone ? "Offline" : going === 1 ? "Rolling out" : going === -1 ? "Rolling in" : v < 2 ? "In" : v > 98 ? "All the way out" : `${Math.round(v)}% out` };
 }
 
-const awning: LiveStill = (t) => {
-  const s = t.sample ? { ...sampleCover(70), words: "70% out" } : awningOf(t.entity, t.option("full"));
-  const b = t.box;
-  // Drawn in the mock's own units, a hundred to its width, so a wide tile has
-  // more stripes and no bigger ones.
-  const u = b.watch ? 0.97 : 1.755;
-  const W = b.w / u;
-  const H = b.h / u;
-  const n = Math.max(4, Math.round((W - 12) / 11));
-  const o = s.v / 100;
-  const top = b.low ? 5 : 9;
+/** The striped cloth under its box, in the mock's own units: a hundred to the
+ * width, fewer in a wide low window, so its stripes stay stripes. */
+function striped(w: number, h: number, out: number): string {
+  const u = Math.max(0.1, Math.min(w / 100, h / 68));
+  const W = w / u;
+  const H = h / u;
+  const n = w > h * 1.9 ? 16 : 8;
+  const o = out / 100;
+  const top = 9;
   const edge = top + 4 + o * H * 0.42;
-  const spread = o * 5;
-  const wide = (x: number) => x + ((x - W / 2) / (W / 2 - 6)) * spread;
+  const wide = (x: number) => x + ((x - W / 2) / (W / 2 - 6)) * o * 5;
   const f = (x: number) => x.toFixed(2);
   let stripes = "";
   for (let i = 0; i < n; i++) {
@@ -256,37 +325,65 @@ const awning: LiveStill = (t) => {
     const C = wide(c);
     stripes += `<path d="M${f(a)} ${top}H${f(c)}L${f(C)} ${f(edge)}H${f(A)}z" fill="${i % 2 ? "#f3ead8" : "#c8553d"}"/><path d="M${f(A)} ${f(edge)}H${f(C)}v4a${f((C - A) / 2)} 3 0 0 1 ${f(A - C)} 0z" fill="${i % 2 ? "#ddd2bb" : "#a8432e"}"/>`;
   }
+  return `<svg class="art" viewBox="0 0 ${f(W)} ${f(H)}" preserveAspectRatio="none"><path d="M0 0h${f(W)}v${top}H0z" fill="#33363d"/>${stripes}<path d="M4 ${top - 3}h${f(W - 8)}v3.5H4z" fill="#e4e4e2"/></svg>`;
+}
+
+const awning: LiveStill = (t) => {
+  const s = t.sample ? { ...sampleCover(70), words: "70% out" } : awningOf(t.entity, t.option("full"));
+  const b = t.box;
+  // An awning is for the sun: always a day outside.
+  const picture = (w: number, h: number) => html`${art(shadeView(Math.ceil(w), Math.ceil(h), panOf(t.entity, 600), true))}${art(striped(w, h, s.v))}`;
   const all = "All the way out";
   const line = s.words === all && wordsWidth(all, b.watch ? 11.5 : 12.5) > b.w - (b.watch ? 20 : 28) ? "100% out" : s.words;
-  const day = t.sample || isDay(t.state("sun.sun"));
-  const drawn = `<svg class="art" viewBox="0 0 ${f(W)} ${f(H)}" preserveAspectRatio="none"><path d="M0 0h${f(W)}v${top}H0z" fill="#33363d"/><path d="M4 ${top - 3}h${f(W - 8)}v3.5H4z" fill="#e4e4e2"/>${stripes}</svg>`;
-  return { cls: goneCls(s, `${day ? "day" : "night"}${b.low ? " low" : ""}${s.slides || s.gone ? "" : " by"}`), body: html`${art(shadeView(Math.ceil(b.w), Math.ceil(b.h), panOf(t.entity, 600), day))}${art(drawn)}<div class="foot"></div>${footWords(t, s, line, true)}` };
+  return { cls: goneCls(s), body: b.low ? low(t, s, line, picture, ROLLS) : pictured(t, s, line, picture(b.w, b.h), ROLLS) };
 };
 
 // ── a row of windows ─────────────────────────────────────────────────────
 
+interface Pane { s: Cover; curtain: boolean }
+
+/** "2 of 3 open", of those Home Assistant can reach, or the way they all go. */
+export function rowWords(all: readonly Cover[]): string {
+  const known = all.filter((one) => !one.gone);
+  if (all.length === 0) return "No shades";
+  if (known.length === 0) return "Offline";
+  const ways = new Set(known.map((one) => one.going).filter((way) => way !== 0));
+  if (ways.size === 1) return ways.has(1) ? "Opening" : "Closing";
+  const open = known.filter((one) => one.v >= 2).length;
+  return open === 0 ? "All closed" : `${open} of ${known.length} open`;
+}
+
 const shaderow: LiveStill = (t) => {
-  const all: Cover[] = t.sample ? [30, 72, 30].map(sampleCover) : t.role("shades").map(coverOf);
+  const all: Pane[] = t.sample ? [30, 72, 30].map((v) => ({ s: sampleCover(v), curtain: false })) : t.role("shades").map((one) => ({ s: coverOf(one), curtain: one.attributes?.device_class === "curtain" }));
+  const covers = all.map((one) => one.s);
   const list = all.slice(0, 6);
   const b = t.box;
   const w = b.watch;
-  const known = all.filter((one) => !one.gone);
-  const open = known.filter((one) => one.v > 1).length;
-  const gone = all.length > 0 && known.length === 0;
-  const line = all.length === 0 ? "No shades" : gone ? "Offline" : all.length === 1 ? all[0]!.words : open === 0 ? "All closed" : `${open} of ${all.length} open`;
+  const gone = covers.length > 0 && covers.every((one) => one.gone);
+  const line = rowWords(covers);
   const foot = w ? 38 : 52;
   const h = b.h - foot;
   const day = !t.sample && isDay(t.state("sun.sun"));
-  const windows = list.map((one, i) => html`<div class=${`sh${one.gone ? " out" : ""}`} style=${`left:${((i * 100) / list.length).toFixed(2)}%;width:${(100 / list.length).toFixed(2)}%;bottom:${foot}px`}><i class=${one.slides ? "s" : ""} style=${`height:${(8 + ((h - 8) * (100 - one.v)) / 100).toFixed(1)}px`}></i></div>`);
+  const post = w ? 5 : 7;
+  const n = Math.max(1, list.length);
+  const wide = (b.w - post * (n - 1)) / n;
+  const pane = ({ s, curtain }: Pane) =>
+    s.gone ? html`<div class="away">${t.symbol("wifi.slash", w ? 14 : 18)}</div>`
+    : curtain ? cloths(wide, h, s.v, { day, pan: 0, small: true })
+    : html`<i class=${s.slides ? "s" : ""} style=${`height:${(8 + ((h - 8) * (100 - s.v)) / 100).toFixed(1)}px`}></i>`;
+  const windows = list.map((one, i) => html`<div class="sh" style=${`left:${(i * (wide + post)).toFixed(1)}px;width:${wide.toFixed(1)}px;bottom:${foot}px`}>${pane(one)}</div>${i === 0 ? nothing : html`<div class="po" style=${`left:${(i * (wide + post) - post).toFixed(1)}px;width:${post}px;bottom:${foot}px`}></div>`}`);
   const name = roomName(t, "Shades");
   const left = b.w - (w ? 16 + 68 + 16 : 23 + 80 + 16);
-  return { cls: gone ? "gone" : "", body: html`<div class="view" style=${`bottom:${foot}px`}>${art(shadeView(Math.ceil(b.w), Math.ceil(h), 0, day))}</div>${windows}<div class="bt"><div class="col sp">${nameLine(name, left, w)}${w && !gone ? nothing : html`<div class="sub">${line}</div>`}</div><div class="btn">${t.symbol("chevron.up", w ? 14 : 17)}</div><div class="btn">${t.symbol("chevron.down", w ? 14 : 17)}</div></div>` };
+  // The button is a stop for those that go its way.
+  const button = (icon: string, way: 1 | -1) => html`<div class="btn">${t.symbol(covers.some((one) => one.going === way && one.stops) ? "stop.fill" : icon, w ? 14 : 17)}</div>`;
+  return { cls: gone ? "gone" : "", body: html`<div class="view" style=${`bottom:${foot}px`}>${art(shadeView(Math.ceil(b.w), Math.ceil(h), 0, day))}</div>${windows}<div class="bt"><div class="col sp">${nameLine(name, left, w)}${w && !gone ? nothing : html`<div class="sub">${line}</div>`}</div>${button("chevron.up", 1)}${button("chevron.down", -1)}</div>` };
 };
 
 // ── the look ─────────────────────────────────────────────────────────────
 
 const CLOTH = "repeating-linear-gradient(0deg,#0000000d 0 1px,transparent 1px 2px),repeating-linear-gradient(90deg,#ffffff10 0 1px,transparent 1px 3px),linear-gradient(#8f8473,#a99d88)";
 const FACES = ["shadebuttons", "shadeslider", "shadestops", "curtain", "awning", "shaderow"];
+const PICTURED = ":is(.k-curtain,.k-awning,.k-shaderow)";
 const MINI = ":is(.k-shadebuttons,.k-shadestops)";
 
 export const shadesFamily: LiveFamily = {
@@ -295,19 +392,20 @@ export const shadesFamily: LiveFamily = {
 ${MINI} .mw{position:relative;flex:none;border-radius:9px;overflow:hidden;background:linear-gradient(#1c2f66,#5a6ca8);box-shadow:inset 0 0 0 1px #ffffff40}${MINI} .mw i{position:absolute;left:0;right:0;top:0;background:linear-gradient(#a4977f,#cfc3ac);border-bottom:2px solid #efe6d4}
 .k-shadebuttons .sg.v>div{border-radius:var(--rr,14px)}.wx .k-shadebuttons .sg.v>div{border-radius:var(--rr,11px)}
 .k-shadeslider .cl{position:absolute;left:0;right:0;top:0;background:${CLOTH};border-bottom:9px solid #d9cfbb;box-shadow:0 4px 10px #0007}.k-shadeslider .cl i{position:absolute;left:50%;bottom:-6px;width:30px;height:3px;margin-left:-15px;border-radius:2px;background:#5e5545}.root .k-shadeslider{background:linear-gradient(#1b2b5e,#50629c)}
-.k-shadeslider .nm{text-shadow:0 1px 3px #0007}
+.k-shadeslider :is(.nm,.val,.sub){text-shadow:0 1px 3px #000a}
 .k-shadestops .sg.v>div{display:flex;align-items:center;gap:8px;padding:0 9px;justify-content:flex-start}.k-shadestops .mw{border-radius:6px}
-:is(.k-curtain,.k-awning,.k-shaderow) .sky{position:absolute;inset:0;width:100%;height:100%;display:block}:is(.k-curtain,.k-awning) .nm{text-shadow:0 1px 3px #0009}:is(.k-curtain,.k-awning) .sub{color:#ffffffd9}
-:is(.k-curtain,.k-awning) .sg>div{background:#2b2e36d9;box-shadow:inset 0 0 0 1px #ffffff1c}:is(.k-curtain,.k-awning) .sg>.o{background:#fff}:is(.k-curtain,.k-awning) .sg>.dim{opacity:1;color:#ffffff5c}
-.k-curtain .dr{position:absolute;top:7px;bottom:0;overflow:hidden;box-shadow:0 0 12px #0008;background:linear-gradient(#0003,transparent 25%,transparent 60%,#0008),repeating-linear-gradient(90deg,#82745f 0,#d8cab0 calc(var(--p)*.45),#b3a58b calc(var(--p)*.7),#82745f var(--p))}
-.k-curtain .rod{position:absolute;left:6px;right:6px;top:4px;height:5px;border-radius:3px;background:linear-gradient(#e6e2da,#8d8880)}.wx .k-curtain .rod{height:4px;top:3px}
-.k-curtain .kn{position:absolute;top:50%;width:4px;height:30px;margin-top:-22px;border-radius:2px;background:#fff;box-shadow:0 1px 3px #0008}.wx .k-curtain .kn{height:20px;margin-top:-17px;width:3px}.k-curtain.low .kn{height:20px;margin-top:-8px}.wx .k-curtain.low .kn{height:16px;margin-top:-6px}
-.k-curtain.by .foot{height:134px}.wx .k-curtain.by .foot{height:90px}
-.k-awning .foot{height:78px;background:linear-gradient(transparent,#0c1c28d0 75%)}.wx .k-awning .foot{height:52px}.k-awning.by .foot{height:150px;background:linear-gradient(transparent,#0c1c28c0 45%,#0c1c28d0)}.wx .k-awning.by .foot{height:100px}.k-awning.low .foot,.wx .k-awning.low .foot{height:100%;background:linear-gradient(90deg,#0c1c28d9,#0c1c2866 45%,transparent)}
-.k-awning.night .art{filter:brightness(.62) saturate(.85)}
+${PICTURED} .sky{position:absolute;left:0;top:0;width:calc(100% + 1px);height:calc(100% + 1px);display:block}.k-shaderow .cu .sky{display:none}
+:is(.k-curtain,.k-awning) .pad:not(.r) .nm{text-shadow:0 1px 3px #0009}:is(.k-curtain,.k-awning) .pad:not(.r) .sub{color:#ffffffd9}:is(.k-curtain,.k-awning) .over{flex:1;min-height:0;display:grid;place-items:center}
+:is(.k-curtain,.k-awning) .rd{display:flex;flex:none;gap:10px}.wx :is(.k-curtain,.k-awning) .rd{gap:8px}:is(.k-curtain,.k-awning) .over .btn{background:linear-gradient(#ffffff24,#ffffff24),#0000006b}
+:is(.k-curtain,.k-awning) .lw{position:relative;flex:none;overflow:hidden;border-radius:15px}.wx :is(.k-curtain,.k-awning) .lw{border-radius:11px}:is(.k-curtain,.k-awning) .lw:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #fff3}
+.cu{position:absolute;inset:0;--a:#82745f;--b:#d8cab0;--d:#b3a58b}.cu.day{--a:#9a8a71;--b:#eaddc4;--d:#c7b99e}
+.cu .dr{position:absolute;top:7px;bottom:0;overflow:hidden;box-shadow:0 0 12px #0008;background:linear-gradient(#0003,transparent 25%,transparent 60%,#0008),repeating-linear-gradient(90deg,var(--a) 0,var(--b) calc(var(--p)*.45),var(--d) calc(var(--p)*.7),var(--a) var(--p))}.cu.s .dr{top:3px;box-shadow:0 0 5px #0008}
+.cu .rod{position:absolute;left:6px;right:6px;top:4px;height:5px;border-radius:3px;background:linear-gradient(#e6e2da,#8d8880)}.wx .cu .rod{height:4px;top:3px}.cu.s .rod,.wx .cu.s .rod{left:2px;right:2px;top:1.5px;height:2.5px}
+.cu .kn{position:absolute;top:50%;width:4px;height:30px;margin-top:-22px;border-radius:2px;background:#fff;box-shadow:0 1px 3px #0008}
+.k-awning .foot{height:78px;background:linear-gradient(transparent,#0c1c28d0 75%)}.wx .k-awning .foot{height:60px}
 .k-shaderow .view{position:absolute;left:0;right:0;top:0;overflow:hidden}
-.k-shaderow .sh{position:absolute;top:0;overflow:hidden}.k-shaderow .sh+.sh{border-left:7px solid #17181d}.wx .k-shaderow .sh+.sh{border-left-width:5px}.k-shaderow .sh.out i{opacity:.4}
-.k-shaderow .sh i{position:absolute;left:0;right:0;top:0;background:${CLOTH};border-bottom:8px solid #d9cfbb;box-shadow:0 5px 8px #0007}.k-shaderow .sh i.s:after{content:"";position:absolute;left:50%;bottom:-5px;width:24px;height:3px;margin-left:-12px;border-radius:2px;background:#5e5545}.wx .k-shaderow .sh i{border-bottom-width:7px}.wx .k-shaderow .sh i.s:after{width:18px;margin-left:-9px}
+.k-shaderow .sh{position:absolute;top:0;overflow:hidden}.k-shaderow .po{position:absolute;top:0;background:#17181d}.k-shaderow .away{position:absolute;inset:0;display:grid;place-items:center;background:#0000009e;color:#fff9}
+.k-shaderow .sh>i{position:absolute;left:0;right:0;top:0;background:${CLOTH};border-bottom:8px solid #d9cfbb;box-shadow:0 5px 8px #0007}.k-shaderow .sh>i.s:after{content:"";position:absolute;left:50%;bottom:-5px;width:24px;height:3px;margin-left:-12px;border-radius:2px;background:#5e5545}.wx .k-shaderow .sh>i{border-bottom-width:7px}.wx .k-shaderow .sh>i.s:after{width:18px;margin-left:-9px}
 .k-shaderow .bt{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:0 9px 0 14px;height:52px;background:#17181de8}.wx .k-shaderow .bt{height:38px;padding:0 6px 0 10px}
 `,
 };

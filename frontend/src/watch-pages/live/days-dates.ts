@@ -4,7 +4,7 @@
 import { html, nothing } from "lit";
 import { type LiveEntity, isLiveDate } from "../live-tiles.js";
 import { answering, skyAt, spanWords } from "./around.js";
-import { firstFit, line, sizeFor } from "./fit.js";
+import { firstFit, line, sizeFor, wordsWidth } from "./fit.js";
 import { type LiveDraw, type LiveStill, clamp, isGone, numberOf } from "./kit.js";
 import { art, hourNow, hourWords, textOf } from "./words.js";
 
@@ -78,9 +78,11 @@ export const daysuntil: LiveStill = (t) => {
   const z = w ? 38 : clamp(Math.round(b.h * 0.6), 56, 66);
   const [gap, side] = w ? [10, 10] : [13, 14];
   const px = b.w - side * 2 - z - gap;
-  const size = wordSize(d === undefined ? ask : name, px, w ? 13 : 14.5);
+  // A low tile holds a name on two lines only when all of it is smaller.
+  const two = !w && b.h < 100 && d !== undefined && wordsWidth(name, 14.5) > px;
+  const size = wordSize(d === undefined ? ask : name, px, w || two ? 13 : 14.5);
   const words = d === undefined ? html`<div class="nm wrap" style=${`font-size:${size}px`}>${ask}</div>${name === "" || name === ask ? nothing : line("sub", name, px, w ? 11.5 : 12.5)}`
-    : html`<div class="val" style=${`font-size:${sizeFor(value, px, w ? 20 : 27)}px`}>${value}</div>${unit === "" ? nothing : html`<div class="sub">${unit}</div>`}<div class="nm wrap two" style=${`font-size:${size}px;margin-top:2px`}>${name}</div>`;
+    : html`<div class="val" style=${`font-size:${sizeFor(value, px, w ? 20 : two ? 22 : 27)}px`}>${value}</div>${unit === "" ? nothing : html`<div class="sub">${unit}</div>`}<div class="nm wrap two" style=${`font-size:${size}px;margin-top:2px`}>${name}</div>`;
   return { ...picture, body: html`<div class="pad" style=${`flex-direction:row;align-items:center;gap:${gap}px;padding:0 ${side}px`}>${leaf(z)}<div class="col sp">${words}</div></div>` };
 };
 
@@ -252,7 +254,7 @@ export const sunpath: LiveStill = (t) => {
   return {
     cls: "ar",
     body: html`<div style=${`position:absolute;inset:0;background:linear-gradient(${top},${low})`}></div>
-      ${art(`<svg class="art" viewBox="0 0 ${W} ${H}"><path d="${path}" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="1.6"/><path d="M0 ${ground.toFixed(1)}H${W}V${H}H0z" fill="#070a14" opacity=".62"/><path d="M0 ${ground.toFixed(1)}H${W}" stroke="#fff" stroke-opacity=".5" stroke-width="1"/><circle cx="${cx}" cy="${cy}" r="${w ? 15 : 21}" fill="#ffc65c" opacity="${s.up ? 0.3 : 0.12}"/><circle cx="${cx}" cy="${cy}" r="${w ? 6.5 : 9}" fill="${s.up ? "#ffe2a0" : "#8f97b5"}"/></svg>`)}
+      ${art(`<svg class="art" style="overflow:visible" viewBox="0 0 ${W} ${H}"><path d="${path}" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="1.6"/><path d="M-2 ${ground.toFixed(1)}H${W + 2}V${H + 2}H-2z" fill="#070a14" opacity=".62"/><path d="M0 ${ground.toFixed(1)}H${W}" stroke="#fff" stroke-opacity=".5" stroke-width="1"/><circle cx="${cx}" cy="${cy}" r="${w ? 15 : 21}" fill="#ffc65c" opacity="${s.up ? 0.3 : 0.12}"/><circle cx="${cx}" cy="${cy}" r="${w ? 6.5 : 9}" fill="${s.up ? "#ffe2a0" : "#8f97b5"}"/></svg>`)}
       <div class="pad" style=${`padding-bottom:${w ? 7 : 11}px`}><div class="end row" style="justify-content:space-between">${line("nm ink", words, b.w - (w ? 20 : 28), w ? 13 : 14.5)}${w || narrow || s.left === undefined ? nothing : html`<div class="sub" style="color:#ffffffc8">${hourWords(s.sr, true)} to ${hourWords(s.ss, true)}</div>`}</div></div>`,
   };
 };
@@ -265,5 +267,5 @@ const sunLeft = (hours: number): string => {
 export const DATE_STYLES = `
 .k-daysuntil .lf{flex:none;overflow:hidden;background:#f4f1ea;color:#1c1d21;text-align:center;box-shadow:0 5px 14px #0007}.k-daysuntil .lf u{display:block;background:var(--c);color:#fff;text-decoration:none;font-weight:600}.k-daysuntil .lf b{display:block;font-weight:600;letter-spacing:-.04em;line-height:1}.k-daysuntil .lf .no{display:grid;place-items:center;color:#1c1d2199}
 .k-daysuntil .two{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.k-sunpath{background:none}`;
+.k-sunpath:not(.gone){background:none}`;
 

@@ -454,7 +454,7 @@ def test_which_pages_a_home_can_fill_and_what_is_asked(lib) -> None:
             {"id": "media_player.bedroom_tv", "name": "Bedroom TV"},
         ],
     }
-    assert [kind for kind, page in pages.items() if "ask" in page] == ["tv", "office", "guests"], "one of a kind is not asked about"
+    assert [kind for kind, page in pages.items() if "ask" in page] == ["tv", "office", "nursery", "guests"], "one of a kind is not asked about"
     empty = lib.pages.page_choices(_of(lib))
     assert not any(page["ready"] for page in empty) and all(page["why"] for page in empty)
     assert next(page for page in empty if page["kind"] == "security")["why"] == "No locks or door sensors yet"
@@ -507,7 +507,7 @@ def test_a_small_home(lib) -> None:
     )
     pages = _check_every_page(lib, home)
     ready = [page["kind"] for page in lib.pages.page_choices(home) if page["ready"]]
-    assert ready == ["home", "security", "night", "lights", "morning", "now", "office", "guests", "away"]
+    assert ready == ["home", "security", "night", "lights", "morning", "now", "office", "nursery", "guests", "away"]
     # The weather and the map side by side, then two rooms as wide as the page.
     assert [_place(tile) for tile in pages["home", "iphone"]["items"][:4]] == [
         (0, 0, 6, 4), (6, 0, 6, 4), (0, 4, 12, 5), (0, 9, 12, 5),

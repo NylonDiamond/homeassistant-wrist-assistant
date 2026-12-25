@@ -5,7 +5,7 @@ import { html, nothing } from "lit";
 import { type LiveEntity, liveHasWord } from "../live-tiles.js";
 import { bareName, firstNumber, foot } from "./around.js";
 import { heatOf, heatWords } from "./climate.js";
-import { line, sizeFor, wholeWords, wordsWidth } from "./fit.js";
+import { firstFit, line, sizeFor, wholeWords, wordsWidth } from "./fit.js";
 import { type LiveStill, clamp, isGone, numberOf } from "./kit.js";
 import { art, digits } from "./words.js";
 
@@ -22,7 +22,8 @@ export function poolWords(heater: LiveEntity | undefined, short: boolean): strin
   if (heater === undefined) return "";
   const heat = heatOf(kindOf(heater) === "water_heater" && !isGone(heater) ? { ...heater, state: heater.state === "off" ? "off" : "heat" } : heater);
   // It heats the water: one with no target on is off, or only turns the pump.
-  return heat.target === undefined && !heat.gone ? (heat.mode === "Off" ? "Heat is off" : "No heat") : heatWords(heat, short);
+  if (heat.target === undefined && !heat.gone) return heat.mode === "Off" ? (short ? "Heater off" : "Heater is off") : "No heat";
+  return heatWords(heat.target !== undefined && !Number.isInteger(heat.target) ? { ...heat, step: Math.min(heat.step, 0.5) } : heat, short);
 }
 
 const wave = (color: string, opacity: number, height: string, left: string) => `<svg class="wv" style="height:${height};left:${left}" viewBox="0 0 400 100" preserveAspectRatio="none"><path d="M0 14${"q25 -14 50 0t50 0".repeat(4)}V100H0z" fill="${color}" opacity="${opacity}"/></svg>`;
@@ -103,15 +104,24 @@ export const plants: LiveStill = (t) => {
   const w = b.watch;
   const list = [...(t.entity === undefined ? [] : [t.entity]), ...t.role("plants").filter((one) => one.entity_id !== t.entity?.entity_id)];
   const { shown, more } = t.sample ? { shown: SAMPLE, more: 0 } : plantsOf(list, Number(t.option("dry")) || 25, w ? 3 : 4, t.nameOf);
-  const h = Math.round(Math.min(b.h - (w ? 32 : 52), w ? 90 : 150));
-  const side = more > 0 ? (w ? 34 : 52) : 0;
-  const px = (b.w - side) / Math.max(1, shown.length) - (w ? 4 : 8);
+  const px = b.w / Math.max(1, shown.length) - (w ? 4 : 8);
+  const h = Math.round(Math.min(b.h - (w ? 32 : 52), (px + (w ? 4 : 8)) * 1.15, w ? 90 : 150));
   // One size for all the names, but for a word too long for its place.
   const most = w ? 13 : 14.5;
   const size = Math.max(10.5, Math.min(most, ...shown.map((one) => sizeFor(one.name, px, most))));
+  // The last one says how many there are beside those here.
+  const rest = (i: number) => (i === shown.length - 1 ? more : 0);
+  const name = (one: Plant, i: number) => {
+    const said = w && rest(i) > 0 ? firstFit(px, 10.5, `${one.name} +${more}`, `+${more}`) : one.name;
+    return line("nm", said, px, size, `font-size:${Math.min(size, sizeFor(wholeWords(said, px, 10.5), px, size))}px;line-height:${w ? 16 : 17.5}px`);
+  };
+  const says = (one: Plant, i: number) => {
+    const state = one.gone ? "Offline" : one.dry ? "Needs water" : one.wet === undefined ? "Fine" : `${Math.round(one.wet)}%`;
+    return rest(i) === 0 ? state : firstFit(px, 11, `${state}, ${more} more`, `${one.dry ? "Dry" : state}, ${more} more`, `${more} more`);
+  };
   return {
     cls: "ar",
-    body: html`<div class="pr">${shown.map((one, i) => html`<div class=${one.gone ? "off" : ""}>${art(potted(one, i, h))}<div class="tt">${line("nm", one.name, px, size, `font-size:${Math.min(size, sizeFor(wholeWords(one.name, px, 10.5), px, size))}px;line-height:${w ? 16 : 17.5}px`)}${w ? nothing : line("sub", one.gone ? "Offline" : one.dry ? "Needs water" : one.wet === undefined ? "Fine" : `${Math.round(one.wet)}%`, px, 12.5, one.dry ? "color:#ff9d80" : "")}</div></div>`)}${more > 0 ? html`<div class="mo" style=${`flex:none;width:${side}px`}><div class="tt"><div class="nm">+${more}</div>${w ? nothing : html`<div class="sub">more</div>`}</div></div>` : nothing}</div>`,
+    body: html`<div class="pr">${shown.map((one, i) => html`<div class=${one.gone ? "off" : ""}>${art(potted(one, i, h))}<div class="tt">${name(one, i)}${w ? nothing : line("sub", says(one, i), px, 12.5, `line-height:16px${one.dry ? ";color:#ff9d80" : ""}`)}</div></div>`)}</div>`,
   };
 };
 

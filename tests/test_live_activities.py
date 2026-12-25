@@ -145,6 +145,9 @@ class TimerHooks:
     def attributes_of(self, entity_id: str) -> dict[str, Any]:
         return dict(self.attrs.get(entity_id, {}))
 
+    def default_code_of(self, entity_id: str) -> str:
+        return ""
+
     async def may_control(self, user_id: str | None, entity_id: str) -> bool:
         return True
 

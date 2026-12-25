@@ -58,7 +58,7 @@ const count: LiveStill = (t) => {
   const gone = t.entity !== undefined && isGone(t.entity);
   // The tile's own count is kept by the integration, which a still does not
   // ask: it says the goal then, never a number of its own.
-  const n = t.sample ? 5 : gone ? undefined : numberOf(t.entity);
+  const n = t.sample ? 5 : numberOf(t.entity);
   const of = clamp(Math.round(Number(t.option("of")) || 8), 1, 12);
   const given = t.option("name");
   const name = t.own ?? (typeof given === "string" && given.trim() !== "" ? given.trim() : t.sample ? "Water" : t.name);
@@ -66,10 +66,20 @@ const count: LiveStill = (t) => {
   const icon = LOOKS[look];
   const pad = w ? 10 : 14;
   const px = b.w - pad * 2;
+  if (gone) {
+    return {
+      cls: "ar gone",
+      body: html`<div class="pad">${line("nm", name, px, w ? 13 : 14.5)}<div class="end">${line("sub", "Offline", px, w ? 11.5 : 12.5)}</div></div>`,
+    };
+  }
   const keys = !w && b.h >= 100;
+  // The iPhone's lower tile has everything a little closer.
+  const tight = keys && b.h < 130;
+  const key = tight ? 34 : 40;
+  const top = tight ? 12 : w ? 9 : 14;
   const gap = w ? 4 : 6;
   const head = w ? 16 : 18;
-  const room = b.h - (w ? 18 : 28) - head - (w ? 6 : 9) - (keys ? 46 : 0);
+  const room = b.h - top * 2 - head - (w ? 6 : 9) - (keys ? key + 6 : 0);
   const tall = icon === undefined ? (w ? 18 : 20) : w ? 20 : 24;
   const least = w ? 13 : 16;
   const rows = clamp(Math.floor((room + gap) / (least + gap)), 1, of > 8 && b.w < 250 ? (keys ? 2 : 3) : b.w < 250 ? 2 : 1);
@@ -77,25 +87,32 @@ const count: LiveStill = (t) => {
   const h = Math.floor(Math.min(tall, (room - gap * (rows - 1)) / rows));
   const side = cols > 6 ? (w ? 3 : 4) : w ? 5 : 7;
   const cell = Math.min(40, (px - side * (cols - 1)) / cols);
+  // A sign is narrower than its cell: the first one stands under the name, and
+  // the last one of a full row at the edge.
+  const sign = icon !== undefined || look === "dot";
+  const wide = sign ? Math.min(cell, icon === undefined ? h : Math.min(w ? 16 : 22, h)) : cell;
+  const apart = sign ? Math.min(cell + side - wide + (w ? 2 : 6), (px - wide * cols) / (cols - 1)) : side;
   const mark = (i: number) => {
     const full = i < (n ?? 0);
-    if (icon !== undefined) return html`<b class=${full ? "o" : ""} style=${`height:${h}px`}>${t.symbol(icon, Math.floor(Math.min(w ? 16 : 22, h, cell)))}</b>`;
-    const d = Math.min(h, cell);
-    return look === "dot" ? html`<b style=${`height:${h}px`}><i class=${`dot${full ? " o" : ""}`} style=${`width:${d}px;height:${d}px`}></i></b>` : html`<i class=${`gs${full ? " o" : ""}`} style=${`height:${h}px`}></i>`;
+    if (icon !== undefined) return html`<b class=${full ? "o" : ""} style=${`height:${h}px`}>${t.symbol(icon, Math.floor(wide))}</b>`;
+    return look === "dot" ? html`<b style=${`height:${h}px`}><i class=${`dot${full ? " o" : ""}`} style=${`width:${wide}px;height:${wide}px`}></i></b>` : html`<i class=${`gs${full ? " o" : ""}`} style=${`height:${h}px`}></i>`;
   };
   const size = w ? 13 : 14.5;
   // The shorter way to write the number where the name needs the room.
   const every = `${of}${EVERY[String(t.option("every"))] ?? " in all"}`;
   const counted = digits(n ?? 0);
   const rest = firstFit(px - 6 - wordsWidth(name, size) - (n === undefined ? 0 : wordsWidth(counted, size)), size, ...(n === undefined ? [every, String(of)] : [...(w ? [] : [` of ${of}`]), `/${of}`]));
-  const number = gone ? html`<div class="sub">Offline</div>` : html`<div class="nm">${n === undefined ? nothing : counted}<span style="color:#ffffff90">${rest}</span></div>`;
-  const said = gone ? 48 : wordsWidth(n === undefined ? rest : counted + rest, size);
+  // On the watch a long name takes the goal's place: the signs under it say it.
+  const fits = (words: string, number: string) => wordsWidth(words, 10.5) + 6 + wordsWidth(number, size) <= px;
+  const goal = w && n !== undefined && !fits(name, counted + rest) && (fits(name, counted) || !fits(name.split(/\s+/)[0]!, counted + rest)) ? "" : rest;
+  const number = html`<div class="nm">${n === undefined ? nothing : counted}<span style="color:#ffffff90">${goal}</span></div>`;
+  const said = wordsWidth(n === undefined ? goal : counted + goal, size);
   return {
-    cls: `ar${gone ? " gone" : ""}`,
+    cls: "ar",
     vars: `--c:${t.face.color}`,
-    body: html`<div class="pad"><div class="row" style="align-items:baseline;gap:6px">${line("nm sp", name, px - said - 6, size)}${number}</div>
-      <div class="gl" style=${`margin-top:${w ? 6 : 9}px;grid-template-columns:repeat(${cols},minmax(0,${b.w < 250 ? "1fr" : "40px"}));gap:${gap}px ${side}px`}>${Array.from({ length: of }, (_, i) => mark(i))}</div>
-      ${keys ? html`<div class="sg end"><div>${t.symbol("minus", 15)}</div><div>${t.symbol("plus", 15)}</div></div>` : nothing}</div>`,
+    body: html`<div class="pad" style=${tight ? "padding-top:12px;padding-bottom:12px" : ""}><div class="row" style="align-items:baseline;gap:6px">${line("nm sp", name, px - said - 6, size)}${number}</div>
+      <div class="gl" style=${`margin-top:${w ? 6 : 9}px;grid-template-columns:repeat(${cols},${sign ? `${wide}px` : `minmax(0,${b.w < 250 ? "1fr" : "40px"})`});gap:${gap}px ${apart.toFixed(1)}px`}>${Array.from({ length: of }, (_, i) => mark(i))}</div>
+      ${keys ? html`<div class="sg end"><div style=${`height:${key}px`}>${t.symbol("minus", 15)}</div><div style=${`height:${key}px`}>${t.symbol("plus", 15)}</div></div>` : nothing}</div>`,
   };
 };
 

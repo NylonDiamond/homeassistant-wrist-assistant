@@ -377,7 +377,7 @@ def test_a_small_home(lib) -> None:  # noqa: F811
     )
     pages = _check_every_page(lib, home)
     ready = [page["kind"] for page in lib.pages.page_choices(home) if page["ready"]]
-    assert [kind for kind in ready if kind in _NAMES] == ["now", "office", "guests", "away", "party"]
+    assert [kind for kind in ready if kind in _NAMES] == ["now", "office", "nursery", "guests", "away", "party"]
     rows = lambda name, kind="iphone": _rows(lib, home, pages[name, kind])
     assert rows("now", "watch") == ["lock 12x3", "player 12x3", "house 12x3"]
     # One light alone is a low one, and the brightest guess is the one that dims.

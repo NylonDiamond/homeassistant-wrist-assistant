@@ -7,7 +7,7 @@ import { type LiveEntity, liveFace } from "../src/watch-pages/live-tiles.js";
 import { heatOf } from "../src/watch-pages/live/climate.js";
 import { dayWords, heatingFamily, speedsOf } from "../src/watch-pages/live/heating.js";
 import { liveIsExample, liveDraw, livePicture } from "../src/watch-pages/live/still.js";
-import { fitWords, lastRan, runsNow, symbolOf, widthOf } from "../src/watch-pages/live/switch-parts.js";
+import { fitWords, lastRan, line, lines, runsNow, symbolOf, widthOf } from "../src/watch-pages/live/switch-parts.js";
 import { switchesFamily } from "../src/watch-pages/live/switches.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
 
@@ -108,6 +108,33 @@ describe("words that fit", () => {
   });
 });
 
+describe("words with little room", () => {
+  const said = (value: unknown) => text(value).replace(/<br \/>/g, "|").replace(/<[^>]*>/g, "");
+  it("end early where they could not be read smaller", () => {
+    expect(said(line("Wohnzimmerbeleuchtung", 90, { size: 14.5 }))).toMatch(/^Wohnzimmer.*…$/);
+    expect(said(line("Wohnzimmerbeleuchtung", 150, { size: 14.5 }))).toBe("Wohnzimmerbeleuchtung");
+    // The size is always told: a button's own is smaller than its style's.
+    expect(text(line("Comfort", 38, { size: 8 }))).toContain("font-size:8.0px");
+  });
+  it("go on two lines about as long, and end on no loose word", () => {
+    expect(said(lines("1 hour 30 min", 55, { size: 13 }))).toBe("1 hour|30 min");
+    expect(said(lines("Away and vacation", 34, { size: 12 }))).not.toMatch(/and$/);
+  });
+  it("a percent sign and a W are as wide as they are", () => {
+    expect(widthOf("100%", 10)).toBeGreaterThan(29);
+    expect(widthOf("É", 10)).toBe(widthOf("E", 10));
+  });
+});
+
+describe("what is out of reach", () => {
+  it("a switch says so at every size, and a slide does not ask for a slide", () => {
+    for (const [size, watch] of [[[6, 3], false], [[4, 3], false], [[6, 2], false], [[12, 2], false], [[6, 4], true], [[12, 3], true]] as const) {
+      expect(drawn("toggle", "switch.a", size, {}, [entity("switch.a", "unavailable")], watch).said, String(size)).toContain("Offline");
+    }
+    expect(drawn("sliderun", "button.a", [12, 2], {}, [entity("button.a", "unavailable")]).said).not.toContain("Slide to run");
+  });
+});
+
 describe("heating", () => {
   const F = { min_temp: 50, max_temp: 90, hvac_modes: ["off", "heat", "cool"] };
   const C = { min_temp: 7, max_temp: 35, hvac_modes: ["off", "heat"], target_temp_step: 0.5, current_temperature: 20.5 };
@@ -118,6 +145,17 @@ describe("heating", () => {
     expect(heats.said).toContain(`height:${((6 * 32.6 - 10) / 2).toFixed(1)}px`);
     expect(drawn("heatpull", "climate.a", [3, 6], {}, [entity("climate.a", "cool", { ...F, current_temperature: 78, temperature: 70 })]).cls).toBe("on cold");
     expect(drawn("heatpull", "climate.a", [3, 6], {}, [entity("climate.a", "off", { ...F, current_temperature: 60, temperature: 70 })]).said).toContain(">Off<");
+  });
+
+  it("puts the room's number on no edge, line or word", () => {
+    for (const [now, to] of [[64, 70], [70, 72], [86, 89], [78, 72], [52, 55]] as const) for (const rows of [5, 6]) {
+      const { said } = drawn("heatpull", "climate.a", [3, rows], {}, [entity("climate.a", "heat", { ...F, current_temperature: now, temperature: to })]);
+      const at = (cls: RegExp) => Number(cls.exec(said)![1]);
+      const place = at(/class="mt" style=bottom:([\d.]+)px/);
+      const edge = at(/class="fl" style=height:([\d.]+)px/);
+      const mark = at(/class=mk[^>]*bottom:([\d.]+)px/);
+      for (const y of [edge, mark]) expect(place + 2 >= y || place + 12 <= y, `${now} ${to} ${rows}`).toBe(true);
+    }
   });
 
   it("with two set points shows the one in use", () => {
@@ -153,16 +191,22 @@ describe("heating", () => {
     expect(dayWords(heatOf(entity("climate.a", "off", F)), false)).toBe("Off");
     // With no temperature of the room there is no line to draw.
     expect(drawn("heatday", "climate.a", [12, 5], {}, [entity("climate.a", "heat", { ...F, temperature: 70 })]).said).not.toContain("<svg class=\"art\"");
+    // The big number is the room's: a target does not stand in for it.
+    expect(drawn("heatday", "climate.a", [12, 5], {}, [entity("climate.a", "heat", { ...F, temperature: 70 })]).said.match(/70°/g)).toHaveLength(1);
   });
 
   it("a fan has a button for each of four speeds, else three", () => {
     expect(speedsOf(entity("fan.a", "on", { percentage_step: 25 })).map((one) => one.v)).toEqual([0, 25, 50, 75, 100]);
     expect(speedsOf(entity("fan.a", "on", { percentage_step: 10 })).map((one) => [one.words, one.v])).toEqual([["Off", 0], ["Low", 30], ["Medium", 70], ["High", 100]]);
+    expect(speedsOf(entity("fan.a", "on", { percentage_step: 100 })).map((one) => one.words)).toEqual(["Off", "On"]);
+    expect(drawn("fanspeeds", "fan.a", [6, 4], {}, [entity("fan.a", "on", { percentage: 45, percentage_step: 1 })]).said).toContain("45%");
+    expect(drawn("fanspeeds", "fan.a", [6, 4], {}, [entity("fan.a", "on", { preset_mode: "breeze" })]).said).toContain("Breeze");
     expect(drawn("fanspeeds", "fan.a", [6, 4], {}, [entity("fan.a", "off", { percentage: 0, percentage_step: 50, supported_features: 1 })]).said).toContain(">Off<");
   });
 
   it("a fan whose light nobody picked says so", () => {
     expect(drawn("fanlight", "fan.a", [6, 4], {}, [entity("fan.a", "on", { percentage: 40 })]).said).toContain("No light");
+    expect(drawn("fanlight", "fan.a", [6, 6], {}, [entity("fan.a", "on", { percentage: 40 })], true).said).toContain("No light");
     expect(drawn("fanlight", "fan.living_room", [6, 4]).said).toContain("60%");
   });
 });

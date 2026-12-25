@@ -60,6 +60,7 @@ describe("days", () => {
     const counter = drawn("count", { set: { of: 6 } }, [named("counter.a", "4", "Walks")], "counter.a");
     expect(counter.match(/class=gs o/g)).toHaveLength(4);
     expect(counter).toContain(" of 6");
+    expect(drawn("count", {}, [named("counter.a", "unavailable", "Walks")], "counter.a")).toMatch(/Walks.*Offline/);
   });
 
   it("count whole days, also for a date that comes every year", () => {
@@ -120,6 +121,7 @@ describe("things", () => {
     expect(printOf(percent("40"), one("sensor.s", "Paused"), undefined)).toMatchObject({ part: 0.4, words: "Paused" });
     expect(printOf(percent("0"), one("sensor.s", "standby"), undefined)).toMatchObject({ part: undefined, words: "Not printing" });
     expect(printOf(percent("100"), one("sensor.s", "finish"), undefined).words).toBe("Done");
+    expect(printOf(percent("71"), one("sensor.s", "failed"), undefined)).toMatchObject({ part: 0.71, words: "Failed" });
     expect(printOf(percent("unavailable"), undefined, undefined).gone).toBe(true);
     expect(spanWords(725)).toBe("12 h");
   });
@@ -129,13 +131,19 @@ describe("things", () => {
     expect(parcelsIn([named("sensor.ups", "2", "UPS delivered"), named("sensor.dhl", "1", "DHL delivered")]).n).toBe(3);
     expect(parcelsIn([named("binary_sensor.a", "on", "Package detected")])).toEqual({ n: 1, counted: false });
     expect(drawn("packages", { with: { today: ["sensor.a"] } }, [named("sensor.a", "0", "Today")])).toContain("No packages");
+    const mail = (id: string, state: string, more: Record<string, unknown> = {}) => ({ ...named(id, state, id, more), last_changed: new Date().toISOString() }) as LiveEntity;
+    // Nothing says whether one comes today, so the tile does not either.
+    expect(drawn("packages", { with: { coming: ["sensor.c"] } }, [mail("sensor.c", "2")])).not.toContain("None today");
+    // A count of what came is not something at the door.
+    expect(drawn("packages", { with: { door: ["sensor.d"] } }, [mail("sensor.d", "2")])).toContain("2 delivered");
+    expect(drawn("packages", { with: { door: ["binary_sensor.d"], today: ["sensor.t"] } }, [mail("binary_sensor.d", "on"), mail("sensor.t", "1")])).toContain("At the door");
   });
 
   it("take no grams for meals", () => {
     expect(mealsOf(one("sensor.a", "2"), undefined, 3).words).toBe("2 of 3 meals");
     expect(mealsOf(one("sensor.a", "5"), undefined, 3).words).toBe("5 meals");
     expect(mealsOf(named("sensor.a", "45", "Dispensed today", { unit_of_measurement: "g" }), undefined, 3).words).toBe("45 g today");
-    expect(mealsOf(named("sensor.a", "45", "Last feed amount", { unit_of_measurement: "g" }), undefined, 3).words).toBe("Tap for a meal");
+    expect(mealsOf(named("sensor.a", "45", "Last feed amount", { unit_of_measurement: "g" }), undefined, 3).words).toBe("3 meals a day");
     expect(bowlOf(undefined)).toBe(0.31);
     expect(bowlOf(one("binary_sensor.low", "on"))).toBeLessThan(0.1);
   });
@@ -143,7 +151,7 @@ describe("things", () => {
   it("say what the water does", () => {
     expect(poolWords(one("climate.a", "heat", { current_temperature: 99, temperature: 102, hvac_action: "heating" }), false)).toBe("Heating to 102°");
     expect(poolWords(one("water_heater.a", "eco", { current_temperature: 101, temperature: 101 }), true)).toBe("At 101°");
-    expect(poolWords(one("climate.a", "off", {}), false)).toBe("Heat is off");
+    expect(poolWords(one("climate.a", "off", {}), false)).toBe("Heater is off");
     expect(poolWords(undefined, false)).toBe("");
   });
 
@@ -205,7 +213,11 @@ describe("upkeep", () => {
     const at = NOW.getTime();
     expect(nurseryOf(one("binary_sensor.baby_asleep", "on", {}, 80), undefined, undefined, 60, at)).toMatchObject({ words: "Asleep", minutes: 80 });
     expect(nurseryOf(undefined, one("binary_sensor.cry", "off", {}, 90), one("binary_sensor.m", "off", {}, 80), 60, at)).toMatchObject({ words: "Quiet", minutes: 80, loud: false });
-    expect(nurseryOf(undefined, one("sensor.db", "72", {}, 1), undefined, 60, at)).toMatchObject({ words: "Noise now", loud: true });
+    expect(nurseryOf(undefined, one("sensor.db", "72", {}, 1), undefined, 60, at)).toMatchObject({ words: "Loud now", baby: "up", loud: true });
+    // Who is in the crib is drawn only where something says it.
+    expect(nurseryOf(undefined, one("binary_sensor.cry", "off", {}, 1), undefined, 60, at).baby).toBeUndefined();
+    expect(nurseryOf(one("binary_sensor.baby_asleep", "off", {}, 5), undefined, undefined, 60, at)).toMatchObject({ words: "Awake", baby: "up" });
+    expect(nurseryOf(one("binary_sensor.baby_asleep", "on", {}, 5), one("binary_sensor.cry", "on", {}, 1), undefined, 60, at).words).toBe("Crying now");
     expect(nurseryOf(undefined, one("sensor.db", "35", {}, 1), undefined, 60, at)).toMatchObject({ words: "Quiet", minutes: undefined });
     expect(nurseryOf(undefined, undefined, undefined, 60, at).words).toBe("");
     const camera = drawn("nursery", { with: { camera: ["camera.a"] } }, [named("camera.a", "idle", "Nursery", { entity_picture: "/api/a" })]);

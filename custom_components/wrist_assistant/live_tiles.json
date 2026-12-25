@@ -6261,12 +6261,7 @@
         "iphone": ["calendar", "dimmer", "heatsteps", "shadeslider", "number", "toggle", "sensor", "player"],
         "watch": ["toggle", "dimmer", "heatsteps", "number", "calendar"]
       },
-      "needs": [
-        {
-          "words": "An office with a light in it",
-          "any": [{"domains": ["light"], "nameWords": ["office", "study", "desk", "workroom"]}]
-        }
-      ],
+      "needs": [{"words": "A room with a light in it", "rooms": 1}],
       "better": [
         {"words": "A calendar", "any": [{"domains": ["calendar"]}]},
         {
@@ -6295,17 +6290,7 @@
         "iphone": ["nursery", "lightcolors", "fourkeys", "count", "shadebuttons", "sensor"],
         "watch": ["nursery", "lightcolors", "fourkeys", "count", "shadebuttons"]
       },
-      "needs": [
-        {
-          "words": "Something in the nursery: a light, a camera or a sound sensor",
-          "any": [
-            {
-              "domains": ["light", "camera", "binary_sensor", "sensor"],
-              "nameWords": ["nursery", "baby", "crib", "kids room", "kids"]
-            }
-          ]
-        }
-      ],
+      "needs": [{"words": "A room with a light in it", "rooms": 1}],
       "better": [
         {
           "words": "A sound sensor or a camera",

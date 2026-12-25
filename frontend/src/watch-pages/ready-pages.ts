@@ -12,6 +12,7 @@ import { type LinkDevice, joinWords } from "./devices.js";
 import { livePage } from "./live-tiles.js";
 import type { ReadyLivePage, ReadyPageAsk } from "./ready-page.js";
 import { symbolChip } from "./tile-chip.js";
+import { stepThroughCards } from "./tile-look-cards.js";
 
 /** Whether the device's app draws live tiles, as the integration reads it for
  * the apps (`live_tiles.draws_live`). A version not told yet reads as new
@@ -91,11 +92,11 @@ function chip(input: ReadyPagesInput, page: ReadyLivePage): TemplateResult {
   return symbolChip(input.icons, page.icon, livePage(page.kind)?.wash[0]);
 }
 
-function readyCard(input: ReadyPagesInput, page: ReadyLivePage): TemplateResult {
+function readyCard(input: ReadyPagesInput, page: ReadyLivePage, entry: boolean): TemplateResult {
   const on = input.on === page.kind;
   const pick = readyPick(page, input.picks);
   return html`<div class="rp-card ${on ? "on" : ""}">
-    <button type="button" class="rp-b" role="radio" aria-checked=${on ? "true" : "false"} data-ready=${page.kind} title=${page.line}
+    <button type="button" class="rp-b" role="radio" aria-checked=${on ? "true" : "false"} data-ready=${page.kind} title=${page.line} tabindex=${entry ? "0" : "-1"}
       ?disabled=${input.busy} @click=${() => input.onPage(page.kind)}>
       <span class="rp-art ${input.kinds.includes("iphone") ? "" : "w"}">${input.kinds.map((kind) => input.picture?.(page, kind) ?? html`<span class="rp-wait ${kind === "watch" ? "" : "ph"}"></span>`)}</span>
       <span class="rp-n">${chip(input, page)}<span>${page.name}</span></span>
@@ -114,10 +115,13 @@ export function renderReadyPages(input: ReadyPagesInput): TemplateResult | typeo
   if (input.pages?.length === 0) return nothing;
   const pages = input.pages === undefined ? [] : readyOrder(input.pages);
   const no = pages.filter((page) => !page.ready);
-  return html`<div class="rp" role="radiogroup" aria-label="Ready-made pages">
+  const yes = pages.filter((page) => page.ready);
+  // Tab comes to the one picked, or the first; the arrow keys go on from there.
+  const entry = yes.find((page) => page.kind === input.on) ?? yes[0];
+  return html`<div class="rp" role="radiogroup" aria-label="Ready-made pages" @keydown=${(e: KeyboardEvent) => stepThroughCards(e, ".rp-b:not(:disabled)")}>
     <p class="rp-head"><b>Ready-made pages</b><span>Filled with your own devices. Change anything after.</span></p>
     ${input.pages === undefined ? html`<p class="rp-none" role="status">Looking at your home…</p>`
-      : html`<div class="rp-grid">${pages.filter((page) => page.ready).map((page) => readyCard(input, page))}</div>`}
+      : html`<div class="rp-grid">${yes.map((page) => readyCard(input, page, page === entry))}</div>`}
     ${no.length === 0 ? nothing : html`<p class="rp-none">Not for your home yet</p>
       <ul class="rp-no">${no.map((page) => html`<li title=${page.line}>${chip(input, page)}<span><b>${page.name}</b><i>${page.why ?? "Nothing for it yet"}</i></span></li>`)}</ul>`}
   </div>`;
@@ -148,7 +152,8 @@ export const readyPagesStyles = css`
   .rp-art .lr-pic.ph { border-radius: 10px; }
   .rp-wait { width: 96px; height: 118px; border-radius: 12px; background: var(--wa-field); box-shadow: inset 0 0 0 1px var(--wa-line); }
   .rp-wait.ph { width: 78px; height: 150px; border-radius: 10px; }
-  .rp-art:not(.w) .rp-wait:not(.ph) { width: 56px; height: 69px; }
+  .rp-art:not(.w) .rp-wait:not(.ph) { width: 50px; height: 62px; }
+  .rp-wait.ph:not(:only-child) { width: 70px; height: 135px; }
   .rp-n { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--wa-ink); }
   .rp-n > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rp-n .at-chip { width: 22px; height: 22px; border-radius: 6px; }

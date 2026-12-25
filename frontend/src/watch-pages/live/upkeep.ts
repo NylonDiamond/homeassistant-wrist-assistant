@@ -99,10 +99,10 @@ const internet: LiveStill = (t) => {
   // what the tile is about, and larger.
   const large = both.length === 0 ? 0 : Math.min(w ? 17 : 24, sizeFor(both.map(([, value]) => speedWords(value)).join(""), px - both.length * (w ? 17 : 25) - 6, w ? 17 : 24));
   const since = off ? sinceWords(net.online, new Date(), w) : undefined;
-  const foot = off ? html`<div class="end">${w ? nothing : html`<div class="nm">No internet</div>`}${since === undefined ? nothing : line("sub", firstFit(px, w ? 10.5 : 12.5, `Since ${since}`, since), px, w ? 11.5 : 12.5)}</div>`
+  const foot = off ? html`<div class="end">${w ? nothing : html`<div class="nm">No internet</div>`}${since === undefined ? nothing : w && b.w < 130 ? html`<div class="sub">Since</div>${line("sub", since, px, 11.5)}` : line("sub", `Since ${since}`, px, w ? 11.5 : 12.5)}</div>`
     : silent ? html`<div class="end"><div class="sub">No answer</div></div>`
     : t.sample ? html`<div class="end row" style=${`gap:${w ? 6 : 12}px`}>${speed("arrow.down", down!, size)}${w ? nothing : html`${speed("arrow.up", up!, size)}<div class="sub">Mbit</div>`}</div>`
-      : w ? html`<div class="end">${both.map(([icon, value]) => speed(icon, value, b.h < 100 ? size : 15))}</div>`
+      : w ? html`<div class="end">${both.length === 0 ? line("sub", devices, px, 11.5) : html`<div class="row" style="gap:12px">${both.slice(0, b.w < 130 ? 1 : 2).map(([icon, value]) => speed(icon, value, size))}</div>`}</div>`
         : html`<div class="end"><div class="row" style="gap:12px">${both.map(([icon, value]) => speed(icon, value, large))}</div>${line("sub", [both.length > 0 ? "Mbit" : said === "on" ? "Online" : "", devices].filter((one) => one !== "").join(", "), px, 12.5, "margin-top:3px")}</div>`;
   return {
     cls: `ar${silent ? " gone" : ""}`,
@@ -144,14 +144,14 @@ const batteries: LiveStill = (t) => {
   const all = t.sample ? SAMPLE_LOW : batteriesOf(from, Number(t.option("under")) || 25, t.nameOf);
   const low = all.filter((one) => one.low);
   const fine = t.sample ? 26 : all.length - low.length;
-  const picture = (percent: number, color: string) => html`<div class="bb"><i style=${`width:${(clamp(percent, 0, 100) * 0.28).toFixed(1)}px;background:${color}`}></i></div>`;
+  const picture = (percent: number, color: string) => html`<div class="bb">${percent < 0 ? nothing : html`<i style=${`width:${(clamp(percent, 0, 100) * 0.28).toFixed(1)}px;background:${color}`}></i>`}</div>`;
   const px = b.w - (w ? 20 : 28);
   const size = w ? 13 : 14.5;
   if (low.length === 0) {
     const gone = all.length === 0;
     const count = `${all.length} batter${all.length === 1 ? "y" : "ies"}`;
     const least = all.map((one) => one.percent).filter((one) => one !== undefined)[0];
-    return { cls: `ar${gone ? " gone" : ""}`, body: html`<div class="pad r" style=${`gap:${w ? 10 : 14}px;padding:0 ${w ? 12 : 18}px`}>${picture(gone ? 0 : 100, "#34c465")}<div class="col sp"><div class="nm">${gone ? "No battery answers" : "All good"}</div>${gone ? nothing : line("sub", least === undefined || w ? count : `${count}, the lowest at ${Math.round(least)}%`, px - 50, w ? 11.5 : 12.5)}</div></div>` };
+    return { cls: `ar${gone ? " gone" : ""}`, body: html`<div class="pad r" style=${`gap:${w ? 10 : 14}px;padding:0 ${w ? 12 : 18}px`}>${picture(gone ? -1 : 100, "#34c465")}<div class="col sp"><div class="nm">${gone ? "No battery answers" : "All good"}</div>${gone ? nothing : line("sub", least === undefined || w ? count : `${count}, the lowest at ${Math.round(least)}%`, px - 50, w ? 11.5 : 12.5)}</div></div>` };
   }
   const lines = Math.max(1, Math.floor((b.h - (w ? 12 : 16)) / (w ? 20 : 23)));
   // A low tile shows one more battery in place of its heading.
@@ -164,7 +164,7 @@ const batteries: LiveStill = (t) => {
     cls: "ar",
     body: html`<div class="pad" style=${`padding:${w ? "6px 10px" : "8px 14px"}`}>${head ? html`<div class="rw"><div class="nm sp">Change soon</div>${fine === 0 ? nothing : html`<div class="sub">${fine} other${fine === 1 ? " is" : "s are"} fine</div>`}</div>` : nothing}
       ${shown.map((one) => html`<div class="rw">${picture(one.percent ?? 5, (one.percent ?? 0) < 10 ? "#ff5b4d" : "#ffb340")}${line("nm sp", one.name, px - 54 - wordsWidth(right(one), size), size, "font-weight:500")}<div class="nm">${right(one)}</div></div>`)}
-      ${more > 0 ? html`<div class="rw"><div class="sub">${firstFit(px, w ? 11.5 : 12.5, `and ${more} more to change`, `and ${more} more`)}</div></div>` : nothing}</div>`,
+      ${more > 0 ? html`<div class="rw"><div class="sub">${more === 1 ? "1 more is low" : `${more} more are low`}</div></div>` : nothing}</div>`,
   };
 };
 

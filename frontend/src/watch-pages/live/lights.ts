@@ -6,7 +6,7 @@ import { html, nothing } from "lit";
 import { type LiveEntity, liveHasWord } from "../live-tiles.js";
 import { type LiveDraw, type LiveFamily, type LivePicture, type LiveStill, type Rgb, clamp, fillColor, kelvinRgb, rgbCss } from "./kit.js";
 import { lampOf } from "./room.js";
-import { lookStyles, marksOf, nameAndValue, nameLine, roomName, segmentSize, wordsWidth } from "./shades.js";
+import { lookStyles, marksOf, nameAndValue, nameLine, roomName, segments, wholeName, wordsWidth } from "./shades.js";
 import { art } from "./words.js";
 
 type Lamp = ReturnType<typeof lampOf>;
@@ -73,7 +73,7 @@ const dimmer: LiveStill = (t) => {
   const pad = w ? 8 : 11;
   const lit = s.on ? Math.max(1, Math.round((s.v / 100) * 8)) : 0;
   const words = nameAndValue(t.name, valueOf(s), b.w - 2 * pad, w);
-  return { cls: lampCls(s), vars: `--c:${rgbCss(s.color)}`, body: html`<div class="pad" style=${`padding:${pad}px;gap:${w ? 5 : 8}px`}><div class="bx"><div class="led">${Array.from({ length: 8 }, (_, i) => html`<i class=${i < lit ? "o" : ""}></i>`)}</div><div class="pd"><div>${t.symbol("plus", w ? 15 : 20)}</div><div>${t.symbol("minus", w ? 15 : 20)}</div></div></div>${words.body}</div>` };
+  return { cls: lampCls(s), vars: `--c:${rgbCss(s.color)}`, body: html`<div class="pad" style=${`padding:${pad}px;gap:${w ? 5 : 8}px`}><div class="bx"><div class=${`led${b.h - 2 * pad - (words.tall ? 36 : 21) < 55 ? " few" : ""}`}>${Array.from({ length: 8 }, (_, i) => html`<i class=${i < lit ? "o" : ""}></i>`)}</div><div class="pd"><div>${t.symbol("plus", w ? 15 : 20)}</div><div>${t.symbol("minus", w ? 15 : 20)}</div></div></div>${words.body}</div>` };
 };
 
 // ── small and round ──────────────────────────────────────────────────────
@@ -97,19 +97,28 @@ export function levelsThatFit<T>(levels: readonly T[], watch: boolean): T[] {
   return watch && levels.length > 4 ? levels.filter((_, i) => i !== Math.floor(levels.length / 2)) : [...levels];
 }
 
+/** The level it is at, or nearest to; -1 for none. A light that is on is never
+ * at an "Off", however dim, and one that is off is at no other. */
+export function levelAt(levels: readonly { value: number }[], v: number): number {
+  let best = -1;
+  levels.forEach((one, i) => { if ((one.value > 0) === (v > 0) && (best < 0 || Math.abs(one.value - v) < Math.abs(levels[best]!.value - v))) best = i; });
+  return best;
+}
+
 const lightlevels: LiveStill = (t) => {
   const s = lampIn(t);
   const b = t.box;
   const w = b.watch;
   const levels = levelsThatFit(marksOf(t, "levels"), w);
   const v = s.on ? s.v : 0;
-  const at = s.gone ? -1 : levels.reduce((best, one, i) => (best < 0 || Math.abs(one.value - v) < Math.abs(levels[best]!.value - v) ? i : best), -1);
+  const at = s.gone ? -1 : levelAt(levels, v);
   const n = Math.max(1, levels.length);
   const tight = b.h < (w ? 70 : 84);
   const side = w ? (tight ? 8 : 10) : 12;
-  const each = (b.w - 2 * side - (n - 1) * (w ? 5 : 7)) / n;
-  const line = s.gone ? "Offline" : v > 0 ? valueOf(s) : "";
-  return { cls: lampCls(s), vars: `--c:${rgbCss(s.color)};--sz:${segmentSize(levels.map((one) => one.name), each, w).toFixed(1)}px`, body: html`<div class="pad" style=${`padding:${tight ? 5 : w ? 9 : 12}px ${side}px`}><div class="row">${nameLine(t.name, b.w - 2 * side - 10 - wordsWidth(line, 12.5), w, "flex:1")}<div class="sub" style="flex:none">${line}</div></div><div class="sg end">${levels.map((one, i) => html`<div style=${i === at ? "background:#fff;color:#15171b" : one.value > 0 ? `background:color-mix(in srgb,var(--c) ${Math.round(12 + clamp(one.value, 0, 100) * 0.5)}%,#2a2c32)` : ""}>${one.name}</div>`)}</div></div>` };
+  const row = segments(levels.map((one) => one.name), b.w - 2 * side - (n - 1) * (w ? 5 : 7), w);
+  // The "Off" that is lit says it already.
+  const line = s.gone || v > 0 || at < 0 ? valueOf(s) : "";
+  return { cls: lampCls(s), vars: `--c:${rgbCss(s.color)};--sz:${row.size.toFixed(1)}px`, body: html`<div class="pad" style=${`padding:${tight ? 5 : w ? 9 : 12}px ${side}px`}><div class="row">${nameLine(wholeName(t), b.w - 2 * side - 10 - wordsWidth(line, 12.5), w, "flex:1")}<div class="sub" style="flex:none">${line}</div></div><div class=${`sg end${row.cls}`}>${levels.map((one, i) => html`<div style=${i === at ? "background:#fff;color:#15171b" : one.value > 0 ? `background:color-mix(in srgb,var(--c) ${Math.round(12 + clamp(one.value, 0, 100) * 0.5)}%,#2a2c32)` : ""}>${one.name}</div>`)}</div></div>` };
 };
 
 // ── white and seven colors ───────────────────────────────────────────────
@@ -185,7 +194,7 @@ export const lightsFamily: LiveFamily = {
   stills: { lamp, dimmer, roundlight, lightlevels, lightcolors, roomlights },
   styles: `${lookStyles(["lamp", "dimmer", "roundlight", "lightlevels", "lightcolors", "roomlights"])}
 .root .k-lamp{background:linear-gradient(#24262c,#17181c)}.k-lamp .nm{text-shadow:0 1px 3px #0007}
-.k-dimmer .bx{flex:1;display:flex;gap:9px;min-height:0}.wx .k-dimmer .bx{gap:7px}.k-dimmer .led{display:flex;flex-direction:column-reverse;justify-content:space-between;width:5px;padding:5px 0}.k-dimmer .led i{height:5px;border-radius:3px;background:#ffffff26}.wx .k-dimmer .led{width:4px}.wx .k-dimmer .led i{height:4px}.k-dimmer .led i.o{background:var(--c);box-shadow:0 0 6px var(--c)}
+.k-dimmer .bx{flex:1;display:flex;gap:9px;min-height:0}.wx .k-dimmer .bx{gap:7px}.k-dimmer .led{display:flex;flex-direction:column-reverse;justify-content:space-between;width:5px;padding:5px 0}.k-dimmer .led i{height:5px;border-radius:3px;background:#ffffff26}.wx .k-dimmer .led{width:4px}.wx .k-dimmer .led i{height:4px}.wx .k-dimmer .led.few{padding:3px 0;align-items:center}.wx .k-dimmer .led.few i{width:3px;height:3px}.k-dimmer .led i.o{background:var(--c);box-shadow:0 0 6px var(--c)}
 .k-dimmer .pd{flex:1;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(#565962,#34363d 49%,#1d1e23 50%,#3b3d45);box-shadow:0 3px 8px #0007,inset 0 1px 0 #ffffff50}.k-dimmer .pd>div{flex:1;min-height:0;display:grid;place-items:center;color:#ffffffd0}
 .k-roundlight .ro{position:absolute;left:50%;top:0;transform:translateX(-50%);border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) var(--a),#ffffff24 0)}.k-roundlight .ro div{border-radius:50%;display:grid;place-items:center;align-content:center;gap:2px;background:#26282e;color:#ffffffa0}.k-roundlight.on .ro div{background:color-mix(in srgb,var(--c) 34%,#1d1e23);color:#fff}
 .k-roundlight .nm{position:absolute;left:0;right:0;text-align:center}.k-roundlight .off{font-size:11px;font-weight:600}.wx .k-roundlight .off{font-size:9.5px}.solid .k-roundlight .nm{color:#000}.solid .k-roundlight .ro{background:conic-gradient(var(--c) var(--a),#0000002e 0)}

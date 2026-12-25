@@ -61,6 +61,7 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -189,6 +190,9 @@ class Hooks(Protocol):
 
     def attributes_of(self, entity_id: str) -> dict[str, Any]:
         """The entity's attributes, empty when it has none."""
+
+    def default_code_of(self, entity_id: str) -> str:
+        """The code a lock uses when none is sent, empty when it has none."""
 
     def next_morning(self) -> float:
         """The next ``MORNING_HOUR``:00 in Home Assistant's time zone, epoch."""
@@ -590,6 +594,9 @@ class TimedActions:
             raise TimedActionError("not_found", "no such entity")
         if not await self._hooks.may_control(user_id, entity_id):
             raise TimedActionError("not_permitted", "this user may not control that entity")
+        if end == "lock" and not self._locks_by_itself(entity_id):
+            # Better no timer, and so no open door, than one that stays open.
+            raise TimedActionError("invalid", "this lock needs a default code in Home Assistant to lock by itself")
         # The other end now, for on and off only: whenever the entity is not
         # at the other end yet (a light that ends off turns on now). A lock,
         # cover, valve or vacuum never acts now.
@@ -616,6 +623,18 @@ class TimedActions:
         self._schedule(entity_id)
         await self._changed()
         return int(timer.ends_at)
+
+    def _locks_by_itself(self, entity_id: str) -> bool:
+        """Whether Home Assistant takes ``lock.lock`` with no code: its lock
+        entity checks the default code of the entity's options against
+        ``code_format``, and refuses the call when that does not match."""
+        code_format = (self._hooks.attributes_of(entity_id) or {}).get("code_format")
+        if not isinstance(code_format, str) or not code_format:
+            return True
+        try:
+            return re.match(code_format, self._hooks.default_code_of(entity_id)) is not None
+        except re.error:
+            return True
 
     async def _async_start_boost(
         self,
@@ -885,6 +904,13 @@ class HassHooks:
     def attributes_of(self, entity_id: str) -> dict[str, Any]:
         state = self._hass.states.get(entity_id)
         return {} if state is None else dict(state.attributes)
+
+    def default_code_of(self, entity_id: str) -> str:
+        from homeassistant.helpers import entity_registry as er
+
+        entry = er.async_get(self._hass).async_get(entity_id)
+        code = (entry.options.get("lock") or {}).get("default_code") if entry is not None else None
+        return code if isinstance(code, str) else ""
 
     def next_morning(self) -> float:
         from datetime import timedelta

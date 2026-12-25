@@ -10,11 +10,18 @@ import { plainName, sinceWords, textOf } from "./words.js";
 
 // ── names ────────────────────────────────────────────────────────────────
 
-/** How wide words are in the tiles' font at weight 600, nearly: a little wide
- * of the truth, so nothing that is said to fit is cut. */
+/** How wide a letter is in the tiles' font, Inter at weight 600; the fonts that
+ * stand in for it are narrower. */
+const WIDTHS: readonly (readonly [RegExp, number])[] = [
+  [/[ijlI\s]/, 0.27], [/[.,:;!|'’]/, 0.33], [/[ftr()/]/, 0.39], [/[-°]/, 0.47], [/[abdeghnopqucksvxyz]/, 0.6], [/[0-9]/, 0.65], [/[EFJL]/, 0.61], [/[BPRSTZ]/, 0.66],
+  [/[MmW%@…]/, 1], [/w/, 0.84], [/[A-Z]/, 0.75],
+];
+
+/** How wide words are, so nothing that is said to fit is cut. */
 export function widthOf(words: string, size: number): number {
   let em = 0;
-  for (const c of words) em += /[ilj.,:'’!|I]/.test(c) ? 0.3 : /[ftr\s()-]/.test(c) ? 0.37 : /[mwMW%]/.test(c) ? 0.87 : /[A-Z]/.test(c) ? 0.7 : /[a-z0-9°]/.test(c) ? 0.6 : c.charCodeAt(0) > 0x2e7f ? 1 : 0.7;
+  // A letter is as wide as without its accent.
+  for (const c of words.normalize("NFD").replace(/[\u0300-\u036f]/g, "")) em += WIDTHS.find(([one]) => one.test(c))?.[1] ?? (c.charCodeAt(0) > 0x2e7f ? 1 : 0.7);
   return em * size;
 }
 
@@ -23,7 +30,7 @@ const LOOSE = /\s+(the|a|an|of|on|in|at|to|and|for|with|my|&|\+)$/i;
 const without = (words: string): string => words.replace(/\s+\S+$/, "").replace(LOOSE, "").replace(LOOSE, "");
 
 /** The words that fit in `px`: first without what says nothing ("Living Room"
- * is "Living"), then without its last words. A part of a word never stands. */
+ * is "Living"), then without its last words. */
 export function fitWords(name: string, px: number, size: number): string {
   if (widthOf(name, size) <= px) return name;
   let words = name.replace(/\s+(room|thermostat|climate)$/i, "");
@@ -31,17 +38,20 @@ export function fitWords(name: string, px: number, size: number): string {
   return words;
 }
 
-interface Words { size: number; cls?: string; style?: string }
+interface Words { size: number; cls?: string; style?: string; least?: number }
 const LEAST = 0.82;
 
 /** One line of words, a little smaller before any is left out. One long word
- * goes as small as it must. */
+ * goes smaller still, and ends early only where it could not be read. */
 export function line(words: string, px: number, o: Words): TemplateResult {
-  const said = widthOf(words, o.size * LEAST) <= px ? words : fitWords(words, px, o.size * LEAST);
-  // Small letters stand wider apart.
-  const near = (o.size * px) / Math.max(1, widthOf(said, o.size));
-  const size = Math.min(o.size, Math.max(5, near < 10 ? near * 0.92 : near < o.size ? near * 0.96 : near));
-  return html`<div class=${o.cls ?? "nm"} style=${`${size < o.size ? `font-size:${size.toFixed(1)}px;` : ""}${o.style ?? ""}`}>${said}</div>`;
+  const least = o.least ?? o.size * 0.62;
+  let said = widthOf(words, o.size * LEAST) <= px ? words : fitWords(words, px, o.size * LEAST);
+  if (widthOf(said, least) > px) {
+    while (said.length > 1 && widthOf(`${said}…`, least) > px) said = said.slice(0, -1);
+    said = `${said.trimEnd()}…`;
+  }
+  const size = Math.min(o.size, px / Math.max(0.1, widthOf(said, 1)));
+  return html`<div class=${o.cls ?? "nm"} style=${`font-size:${Math.max(least, size).toFixed(1)}px;${o.style ?? ""}`}>${said}</div>`;
 }
 
 /** The words on two lines where one is too short for them. */
@@ -49,14 +59,22 @@ export function lines(name: string, px: number, o: Words): TemplateResult {
   const words = name.split(/\s+/);
   if (widthOf(name, o.size * 0.92) <= px || words.length < 2) return line(name, px, o);
   const small = o.size * 0.9;
-  // The first line takes what fits, the second what fits of the rest.
-  let first = words.shift()!;
-  while (words.length > 1 && widthOf(`${first} ${words[0]}`, small) <= px) first += ` ${words.shift()}`;
-  const second = fitWords(words.join(" "), px, small);
-  const size = Math.min(small, (small * px) / Math.max(widthOf(first, small), widthOf(second, small)));
+  const wide = (two: readonly string[]) => Math.max(...two.map((one) => widthOf(one, 1)));
+  // The whole name on two lines about as long, where it goes.
+  const halves = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")]);
+  let two = halves.reduce((a, b) => (wide(b) < wide(a) ? b : a));
+  if (px / wide(two) < o.size * 0.76) {
+    // Else the first line takes what fits, the second what fits of the rest.
+    let first = words.shift()!;
+    while (words.length > 1 && widthOf(`${first} ${words[0]}`, small) <= px) first += ` ${words.shift()}`;
+    const rest = fitWords(words.join(" "), px, small);
+    if (LOOSE.test(` ${rest}`)) return line(first, px, o);
+    two = [first, rest];
+  }
+  const size = Math.min(small, px / wide(two));
   // A long word would make both small: then one line says less, and larger.
   if (size < o.size * 0.7) return line(name, px, o);
-  return html`<div class=${o.cls ?? "nm"} style=${`font-size:${size.toFixed(1)}px;line-height:1.12;${o.style ?? ""}`}>${first}<br />${second}</div>`;
+  return html`<div class=${o.cls ?? "nm"} style=${`font-size:${size.toFixed(1)}px;line-height:1.12;${o.style ?? ""}`}>${two[0]}<br />${two[1]}</div>`;
 }
 
 /** What an entity is called on a part of a tile; one with no name is gone. */
@@ -121,7 +139,7 @@ export function keyRow(keys: readonly Key[], px: number, o: { gap: number; size:
   const each = (key: Key) => wide - (wide < 60 ? 3 : 8) - (key.icon === undefined ? 0 : 24);
   // The longest word of one button sets the size of all.
   const size = keys.reduce((least, key) => Math.min(least, ...key.name.split(/\s+/).map((word) => (o.size * each(key)) / Math.max(1, widthOf(word, o.size)))), o.size);
-  return html`<div class="sg end" style=${`gap:${gap}px`}>${keys.map((key) => html`<div class=${key.cls ?? ""} style=${`min-height:${o.high}px`}>${key.icon ?? ""}${lines(key.name, each(key), { size: Math.max(7, size), cls: "kw" })}</div>`)}</div>`;
+  return html`<div class="sg end" style=${`gap:${gap}px`}>${keys.map((key) => html`<div class=${key.cls ?? ""} style=${`min-height:${o.high}px`}>${key.icon ?? ""}${lines(key.name, each(key), { size: Math.max(o.size * 0.62, size), least: o.size * 0.62, cls: "kw" })}</div>`)}</div>`;
 }
 
 /** The switch: on when it is, at the size of the device. */

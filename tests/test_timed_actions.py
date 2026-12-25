@@ -97,6 +97,7 @@ class FakeHooks:
         self.fail_calls = False
         self._next = 0
         self.attrs: dict[str, dict[str, Any]] = {}
+        self.default_codes: dict[str, str] = {}
         # Boost calls: (entity_id, service, data, user_id).
         self.data_calls: list[tuple[str, str, dict[str, Any], str | None]] = []
         # The service names whose boost call fails.
@@ -122,6 +123,9 @@ class FakeHooks:
 
     def attributes_of(self, entity_id: str) -> dict[str, Any]:
         return dict(self.attrs.get(entity_id, {}))
+
+    def default_code_of(self, entity_id: str) -> str:
+        return self.default_codes.get(entity_id, "")
 
     async def call_with(self, entity_id: str, service: str, data: dict[str, Any], user_id: str | None) -> None:
         if self.fail_calls or service in self.fail_services:
@@ -308,6 +312,20 @@ def test_a_valve_slow_to_open_keeps_its_timer(env):
     env.start("valve.garden", 15, "close")
     env.hooks.t = NOW + 330
     assert says("unavailable", "open") and says("closed", "unavailable")
+
+
+def test_a_lock_that_cannot_lock_by_itself_gets_no_timer(env):
+    """Home Assistant refuses ``lock.lock`` with no code when the lock asks for
+    one and has no default code that fits."""
+    env.hooks.states["lock.front"] = "locked"
+    env.hooks.attrs["lock.front"] = {"code_format": r"^\d{4}$"}
+    env.refused(lambda: env.start("lock.front", 10, "lock"), "invalid")
+    env.hooks.default_codes["lock.front"] = "12"
+    env.refused(lambda: env.start("lock.front", 10, "lock"), "invalid")
+    assert env.timers.snapshot() == {}
+    env.hooks.default_codes["lock.front"] = "1234"
+    env.start("lock.front", 10, "lock")
+    assert "lock.front" in env.timers.snapshot()
 
 
 def test_a_locked_door_keeps_its_timer_until_it_is_locked_again(env):

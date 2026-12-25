@@ -26,7 +26,7 @@ const room = (s: Heat) => (s.now === undefined ? undefined : `${digits(s.now, s.
 const said = (s: Heat) => (s.gone ? "Offline" : s.target === undefined ? (s.mode === "Off" ? "Off" : s.mode) : target(s, s.target));
 const readHeat = (t: LiveDraw): Heat => (t.sample ? SAMPLE : heatOf(t.entity));
 /** What it does, in one word. */
-const doing = (s: Heat) => (s.gone ? "offline" : s.mode === "Off" ? "off" : s.act > 0 ? "heating" : s.act < 0 ? "cooling" : "ready");
+const doing = (s: Heat) => (s.gone ? "offline" : s.mode === "Off" || s.mode === "Fan" || s.mode === "Dry" ? s.mode.toLowerCase() : s.act > 0 ? "heating" : s.act < 0 ? "cooling" : "ready");
 /** The longest of these that fits. */
 const fits = (px: number, size: number, ...words: string[]) => words.find((one) => widthOf(one, size) <= px) ?? words.at(-1)!;
 
@@ -60,13 +60,17 @@ const heatpull: LiveStill = (t) => {
     const high = low + 14;
     const onWords = low < floor + 1 && b.w - 7 - wide < b.w / 2 + (low < under ? nameWide : widthOf(words, size)) / 2 + 3;
     const onGrip = grips && low < grab + 5 && high > grab - 1 && b.w - 7 - wide < b.w / 2 + (w ? 11 : 17) + 2;
-    return onWords || onGrip || low < 3 || high > b.h - 3;
+    const onMark = low + 2 < y + 2 && high - 2 > y;
+    return onWords || onGrip || onMark || low < 3 || high > b.h - 3;
   };
-  const place = [y - 17, y + 3].find((low) => !clash(low)) ?? Math.min(b.h - 18, Math.max(y + 3, floor + 2));
+  // Beside its line, else over the edge of the fill, under the grip or over the
+  // words; on the edge itself only where nothing else is free.
+  const places = [y - 17, y + 3, edge + 3, grab - 17, floor + 2].filter((low) => !clash(low));
+  const place = places.find((low) => !(low + 2 < edge && low + 12 > edge)) ?? places[0];
   const cls = s.act > 0 ? "on" : s.act < 0 ? "on cold" : "";
   return {
     cls: `${cls}${s.gone ? " gone" : ""}`,
-    body: html`<div class="fl" style=${`height:${edge.toFixed(1)}px`}>${grips ? html`<i class="grip" style=${`top:${(edge - grab - 4).toFixed(1)}px`}></i>` : nothing}</div>${now === undefined ? nothing : html`<div class=${`mk${y < floor ? " tick" : ""}`} style=${`bottom:${y.toFixed(1)}px`}></div><span class="mt" style=${`bottom:${place.toFixed(1)}px`}>${label}</span>`}<div class="foot"></div><div class="pad" style="padding-left:6px;padding-right:6px"><div class="end" style="text-align:center"><div class="val ink" style=${`font-size:${size.toFixed(1)}px`}>${words}</div>${line(t.name, b.w - 12, { size: nameSize(b), cls: "nm ink", style: "margin-top:3px" })}</div></div>`,
+    body: html`<div class="fl" style=${`height:${edge.toFixed(1)}px`}>${grips ? html`<i class="grip" style=${`top:${(edge - grab - 4).toFixed(1)}px`}></i>` : nothing}</div>${now === undefined ? nothing : html`<div class=${`mk${y < floor ? " tick" : ""}`} style=${`bottom:${y.toFixed(1)}px`}></div>${place === undefined ? nothing : html`<span class="mt" style=${`bottom:${place.toFixed(1)}px`}>${label}</span>`}`}<div class="foot"></div><div class="pad" style="padding-left:6px;padding-right:6px"><div class="end" style="text-align:center"><div class="val ink" style=${`font-size:${size.toFixed(1)}px`}>${words}</div>${line(t.name, b.w - 12, { size: nameSize(b), cls: "nm ink", style: "margin-top:3px" })}</div></div>`,
   };
 };
 
@@ -123,7 +127,7 @@ const heatpresets: LiveStill = (t) => {
   const full = (one: Preset) => (w || one.degrees === undefined ? one.name : `${one.name} ${one.degrees}`);
   // Symbols on all or on none, and the numbers go before a name is cut.
   const icons = !w && list.every((one) => widthOf(full(one), 13) <= each - 24);
-  const numbers = icons || list.every((one) => widthOf(full(one), 13) * 0.86 <= each);
+  const numbers = icons || list.every((one) => widthOf(full(one), 13) * 0.82 <= each);
   const keys: Key[] = list.map((one) => ({ name: numbers ? full(one) : one.name, cls: one.on ? "o" : "", icon: icons ? t.symbol(presetIcon(one.name), 17) : undefined }));
   const now = room(s);
   const free = px - Math.min(widthOf(t.name, nameSize(b)), px * 0.6) - 8;
@@ -149,14 +153,16 @@ const heatrooms: LiveStill = (t) => {
   const more = w ? 17 : 20;
   // The last line says how many more there are than fit.
   const n = all.length * least <= H ? all.length : Math.max(1, Math.floor((H - more) / least));
-  const px = b.w - (w ? 18 + 34 * 2 + 32 + 12 : 24 + 16 + 40 * 2 + 40 + 24);
+  // "21.5°" needs a wider place on a watch.
+  const wide = !w ? 38 : all.slice(0, n).some(([, s]) => !s.gone && said(s).length > 3) ? 35 : 31;
+  const px = b.w - (w ? 18 + 34 * 2 + wide + 13 : 24 + 16 + 40 * 2 + 40 + 24);
   const row = ([called, s]: readonly [string, Heat]): TemplateResult => {
     const now = room(s);
     const beside = s.gone ? "Offline" : now === undefined ? "" : `${now} now`;
     const short = !w || widthOf(called, 13) <= px ? called : called.replace(/\s+room$/i, "");
     const tells = beside !== "" && called !== "Offline" && widthOf(short, nameSize(b)) + 8 + widthOf(beside, subSize(b)) <= px;
     const words = said(s);
-    return html`<div class=${`rw${s.gone ? " out" : ""}`}>${w ? nothing : html`<i class=${`dt${s.act > 0 ? " h" : s.act < 0 ? " k" : ""}`}></i>`}<div class="row sp" style="gap:8px;align-items:baseline">${(w ? lines : line)(short, tells ? px - 8 - widthOf(beside, subSize(b)) : px, { size: nameSize(b) })}${tells ? html`<div class="sub">${beside}</div>` : nothing}</div>${s.gone ? tells || called === "Offline" ? nothing : html`<div class="sub">Offline</div>` : html`<div class="sb">${t.symbol("minus", 14)}</div><div class="tt" style=${words.length > 3 ? `font-size:${w ? 12 : 13.5}px` : ""}>${words}</div><div class="sb">${t.symbol("plus", 14)}</div>`}</div>`;
+    return html`<div class=${`rw${s.gone ? " out" : ""}`}>${w ? nothing : html`<i class=${`dt${s.act > 0 ? " h" : s.act < 0 ? " k" : ""}`}></i>`}<div class="row sp" style="gap:8px;align-items:baseline">${(w ? lines : line)(short, tells ? px - 8 - widthOf(beside, subSize(b)) : px, { size: nameSize(b) })}${tells ? html`<div class="sub">${beside}</div>` : nothing}</div>${s.gone ? tells || called === "Offline" ? nothing : html`<div class="sub">Offline</div>` : html`<div class="sb">${t.symbol("minus", 14)}</div><div class="tt" style=${`width:${wide}px;font-size:${Math.min(w ? 15 : 17, wide / widthOf(words, 1)).toFixed(1)}px`}>${words}</div><div class="sb">${t.symbol("plus", 14)}</div>`}</div>`;
   };
   return { body: html`<div class="pad" style=${`padding:${w ? "3px 7px 3px 11px" : "5px 10px 5px 14px"}`}>${all.slice(0, n).map(row)}${n < all.length ? html`<div class="rw mr" style=${`height:${more}px`}><div class="sub">${all.length - n} more</div></div>` : nothing}</div>` };
 };
@@ -183,7 +189,7 @@ const heatday: LiveStill = (t) => {
   const s = readHeat(t);
   const pad = w ? 10 : 14;
   const now = room(s);
-  const value = s.gone ? "" : now ?? said(s);
+  const value = s.gone ? "" : now ?? "";
   const size = Math.min(w ? 20 : 25, (b.w * 0.36) / (widthOf(value, 1) || 1));
   const px = b.w - 2 * pad - widthOf(value, size) - 8;
   const words = dayWords(s, t.sample);
@@ -222,6 +228,7 @@ export function speedsOf(fan: LiveEntity | undefined, wide = true): { name: stri
   const step = numberOf(fan, "percentage_step") ?? 100 / 3;
   const count = Math.max(1, Math.round(100 / Math.max(1, step)));
   const off = { name: "Off", words: "Off", v: 0 };
+  if (count === 1) return [off, { name: "On", words: "On", v: 100 }];
   if (count <= 4) return [off, ...Array.from({ length: count }, (_, i) => ({ name: String(i + 1), words: `Speed ${i + 1}`, v: ((i + 1) * 100) / count }))];
   const near = (v: number) => clamp(Math.round(v / step) * step, step, 100);
   return [off, { name: "Low", words: "Low", v: near(33) }, { name: wide ? "Medium" : "Med", words: "Medium", v: near(66) }, { name: "High", words: "High", v: 100 }];
@@ -242,7 +249,10 @@ const fanspeeds: LiveStill = (t) => {
   const wide = (px - 3 * gap) / 4 - 6 >= widthOf("Medium", 12);
   const speeds = speedsOf(t.sample ? undefined : e, wide);
   const at = gone || v === undefined ? undefined : speeds.reduce((a, one) => (Math.abs(one.v - v) < Math.abs(a.v - v) && (v === 0) === (one.v === 0) ? one : a), v === 0 ? speeds[0]! : speeds[1]!);
-  const words = gone ? "Offline" : at?.words ?? (on ? "On" : "Off");
+  // One that goes by itself says its mode, one between two buttons its percent.
+  const preset = textOf(e, "preset_mode");
+  const off = at !== undefined && v !== undefined && speeds.at(-1)!.name === "High" && Math.abs(at.v - v) >= Math.max(1, (numberOf(e, "percentage_step") ?? 1) / 2);
+  const words = gone ? "Offline" : off ? `${Math.round(v!)}%` : at?.words ?? (!on ? "Off" : preset === undefined || /^(none|off)$/i.test(preset) ? "On" : choiceWords(preset));
   const keys = speeds.map((one) => ({ name: one.name, cls: one !== at ? "" : one.v > 0 ? "c" : "o" }));
   const turn = html`<div style=${`color:${on ? "var(--c)" : "#ffffff70"}`}>${t.symbol(t.icon, flat ? (w ? 16 : 20) : w ? 20 : 27)}</div>`;
   const size = nameSize(b);
@@ -262,7 +272,7 @@ const fanlight: LiveStill = (t) => {
   const light = t.role("light")[0];
   const flat = w && b.h < 70;
   const z = w ? (flat ? 17 : 22) : 32;
-  const side = (icon: string, color: string, on: boolean, words: string) => html`<div class=${`hf${on ? " o" : ""}`} style=${`--h:${color}${flat ? ";padding-bottom:17px;gap:1px" : ""}`}><div style=${on ? "" : "opacity:.55"}>${t.symbol(icon, z)}</div>${line(words, half - 4, { size: nameSize(b) })}</div>`;
+  const side = (icon: string, color: string, on: boolean, words: string) => html`<div class=${`hf${on ? " o" : ""}`} style=${`--h:${color}${flat ? ";padding-bottom:17px;gap:1px" : ""}`}><div style=${on ? "" : "opacity:.55"}>${t.symbol(icon, z)}</div>${line(words, half - (w ? 7 : 12), { size: nameSize(b) })}</div>`;
   const state = (one: LiveEntity | undefined, percent: number | undefined) => (isGone(one) ? "Offline" : one!.state !== "on" ? "Off" : percent === undefined ? "On" : `${Math.round(percent)}%`);
   const bright = numberOf(light, "brightness");
   const fan = t.sample ? side("fan.fill", "#35a4c9", true, "45%") : side("fan.fill", "#35a4c9", t.entity?.state === "on", state(t.entity, numberOf(t.entity, "percentage")));
@@ -280,7 +290,7 @@ export const heatingFamily: LiveFamily = {
 .k-heatsteps .rb{flex:1;min-height:0;border-radius:14px;background:#ffffff1c;display:grid;place-items:center}
 .k-heatrooms .rw{flex:1;min-height:0;display:flex;align-items:center;gap:8px}.k-heatrooms .rw+.rw{border-top:1px solid #ffffff14}.k-heatrooms .rw.mr{flex:none;justify-content:center}.k-heatrooms .rw.out>.row{opacity:.6}.k-heatrooms .rw .row .sub{flex:none}
 .k-heatrooms .dt{width:8px;height:8px;border-radius:50%;background:#ffffff30;flex:none}.k-heatrooms .dt.h{background:#ff7a3d;box-shadow:0 0 8px #ff7a3d}.k-heatrooms .dt.k{background:#2f9bff;box-shadow:0 0 8px #2f9bff}
-.k-heatrooms .sb{width:40px;height:32px;border-radius:16px;background:#ffffff1c;display:grid;place-items:center;flex:none}.k-heatrooms .tt{width:38px;text-align:center;font-size:17px;font-weight:600;white-space:nowrap;flex:none}.wx .k-heatrooms .rw{gap:4px}.wx .k-heatrooms .sb{width:34px;height:30px}.wx .k-heatrooms .tt{width:31px;font-size:15px}
+.k-heatrooms .sb{width:40px;height:32px;border-radius:16px;background:#ffffff1c;display:grid;place-items:center;flex:none}.k-heatrooms .tt{text-align:center;font-size:17px;font-weight:600;white-space:nowrap;flex:none}.wx .k-heatrooms .rw{gap:4px}.wx .k-heatrooms .sb{width:34px;height:30px}
 .k-heatday .art{position:absolute;inset:0;width:100%;height:100%;display:block}
 .k-fanlight .hf{position:absolute;top:0;bottom:0;left:0;width:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding-bottom:26px}.wx .k-fanlight .hf{padding-bottom:18px;gap:3px}.k-fanlight .hf+.hf{left:50%;box-shadow:-1.5px 0 0 #0006}.k-fanlight .hf.o{background:linear-gradient(color-mix(in srgb,var(--h) 78%,#000),color-mix(in srgb,var(--h) 48%,#000))}.k-fanlight .bn{position:absolute;left:8px;right:8px;bottom:11px;text-align:center}.wx .k-fanlight .bn{bottom:5px}
 ${keyStyles("heatpresets", "fanspeeds")}`,
