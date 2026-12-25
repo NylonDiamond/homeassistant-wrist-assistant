@@ -64,12 +64,14 @@ IPHONE_ONLY = {"phonePageLook"}
 
 def test_every_catalog_setting_says_which_devices_read_it() -> None:
     settings = _catalog_settings()
-    assert len(settings) == 46
+    assert len(settings) == 58
     for setting in settings:
         assert setting.get("devices") in (
             ["watch"],
             ["watch", "iphone"],
             ["iphone"],
+            # Only an iPad: wall mode.
+            ["ipad"],
             # The same rows read by the Android apps too: a Wear OS watch reads
             # a watch row (`wearos`), an Android phone an iPhone row (`android`).
             ["watch", "wearos"],
@@ -112,10 +114,22 @@ def test_the_phone_keys_are_the_catalog_s_iphone_keys() -> None:
     assert len(from_catalog) == 37
 
 
+def test_the_ipad_s_keys_are_the_catalog_s_ipad_keys() -> None:
+    """Wall mode's rows, an iPad's own. An iPad owner's `behavior` keeps them
+    beside the iPhone's."""
+    from_catalog: set[str] = set()
+    for setting in _catalog_settings():
+        if setting["devices"] == ["ipad"]:
+            from_catalog |= _document_keys(setting)
+    assert _const_set("PAD_BEHAVIOR_KEYS") == from_catalog
+    assert len(from_catalog) == 12
+    assert not from_catalog & _const_set("PHONE_BEHAVIOR_KEYS")
+
+
 def test_no_watch_only_key_is_a_phone_key() -> None:
     watch_only: set[str] = set()
     for setting in _catalog_settings():
-        if "iphone" not in setting["devices"]:
+        if "iphone" not in setting["devices"] and setting["devices"] != ["ipad"]:
             watch_only |= _document_keys(setting)
     assert not watch_only & _const_set("PHONE_BEHAVIOR_KEYS")
     assert {

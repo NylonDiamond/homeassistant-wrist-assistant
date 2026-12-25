@@ -6,7 +6,7 @@ import { html, nothing } from "lit";
 import { flat } from "./library-editor-home.js";
 import { type DeviceColumnInput, deviceColumnPicked, deviceColumnSections, deviceSettingsGroups, deviceSettingsRows, deviceTabs, renderDevicePageTabs, renderDeviceSettingsCard, renderDeviceStack } from "../src/device-column.js";
 import { devicePartOf, devicePartPath, devicePath, settingsGroupOf, settingsGroupPath } from "../src/shell.js";
-import { BEHAVES_GROUPS, SETTINGS_GROUPS } from "../src/watch-settings-nav.js";
+import { BEHAVES_GROUPS, SETTINGS_GROUPS, groupsOfKind } from "../src/watch-settings-nav.js";
 
 const route = (path: string) => ({ prefix: "/wrist-assistant", path });
 
@@ -75,6 +75,18 @@ describe("the Settings groups", () => {
     expect(SETTINGS_GROUPS[0]!.id).toBe("gestures");
     expect(SETTINGS_GROUPS.map((g) => g.id).slice(-2)).toEqual(["connection", "pairing"]);
     expect(SETTINGS_GROUPS.filter((g) => !BEHAVES_GROUPS.has(g.id)).map((g) => g.id)).toEqual(["connection", "pairing"]);
+  });
+
+  it("keep the wall to an iPad", () => {
+    const ids = (iphone: boolean, pad?: boolean) => groupsOfKind(iphone, pad).map((g) => g.id);
+    expect(ids(true, true)).toContain("wall");
+    expect(ids(true, true).filter((id) => id !== "wall")).toEqual(ids(true));
+    expect(ids(false, true)).toEqual(ids(false));
+    for (const kind of ["watch", "iphone"] as const) {
+      expect(deviceColumnSections(input({ kind })).flatMap((s) => s.rows).map((r) => r.key)).not.toContain("settings-wall");
+    }
+    const groups = groupsOfKind(true, true).map((g) => g.id);
+    expect(deviceColumnSections(input({ kind: "iphone", settingsGroups: groups })).flatMap((s) => s.rows).map((r) => r.key)).toContain("settings-wall");
   });
 
   it("say what they hold by name", () => {

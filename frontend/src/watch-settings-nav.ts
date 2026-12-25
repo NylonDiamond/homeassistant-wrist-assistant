@@ -15,7 +15,7 @@ import type { UiIconName } from "./ui-icons.js";
 
 /** The page's cards, by the id each one draws under (`data-sec="ws-<id>"`). */
 export type SettingsCardId =
-  | "connection" | "gestures" | "motion" | "navigation" | "controls" | "camera"
+  | "connection" | "gestures" | "motion" | "navigation" | "controls" | "camera" | "wall"
   | "notifications" | "sounds"
   | "device" | "cert";
 
@@ -36,6 +36,8 @@ export interface SettingsGroup {
   /** An iPhone has the group too. The notification style is the watch's
    * only, so Notifications and Sounds are not. */
   phone: boolean;
+  /** Only an iPad has the group. */
+  pad?: true;
   icon: UiIconName;
   color: string;
   cards: readonly SettingsCardId[];
@@ -47,6 +49,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   { id: "pages", title: "Moving between pages", blurb: "How you swipe between pages, and what each page shows at its top and foot.", sub: "Page dots, names and swipes", phone: true, icon: "pages", color: SECTION_COLOR.numbers, cards: ["navigation"] },
   { id: "controls", title: "Lights, locks and sliders", blurb: "How lights, locks and sliders look and respond.", sub: "How they look and respond", phone: true, icon: "radial", color: "var(--wa-hue-blue)", cards: ["controls"] },
   { id: "cameras", title: "Cameras", blurb: "Live video, and how often pictures update.", sub: "Live video and picture updates", phone: true, icon: "image", color: SECTION_COLOR.look, cards: ["camera"] },
+  { id: "wall", title: "On the wall", blurb: "A clock when nobody uses the iPad, and the door when somebody rings.", sub: "A clock, and the door when it rings", phone: true, pad: true, icon: "clock", color: SECTION_COLOR.states, cards: ["wall"] },
   { id: "notifications", title: "Notifications", blurb: "How alerts look on your wrist, and how fast they arrive.", phoneBlurb: "How alerts look, and how fast they arrive.", sub: "How alerts look and arrive", phone: false, icon: "note", color: SECTION_COLOR.position, cards: ["notifications"] },
   { id: "sounds", title: "Sounds", blurb: "Volume, and the sound for each action.", sub: "Volume and the sound of each action", phone: false, icon: "states", color: "var(--wa-hue-blue)", cards: ["sounds"] },
   { id: "connection", title: "Connection", blurb: "How your watch reaches Home Assistant.", phoneBlurb: "How this device reaches Home Assistant.", sub: "Home network and internet addresses", phoneSub: "How it reaches Home Assistant", phone: true, icon: "globe", color: SECTION_COLOR.place, cards: ["connection"] },
@@ -55,7 +58,12 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
 
 /** The groups a device's column lists under "How it behaves", before Rooms,
  * Point control and Voice; the rest are under "Setup". */
-export const BEHAVES_GROUPS: ReadonlySet<string> = new Set(["gestures", "pages", "controls", "cameras", "notifications", "sounds"]);
+export const BEHAVES_GROUPS: ReadonlySet<string> = new Set(["gestures", "pages", "controls", "cameras", "wall", "notifications", "sounds"]);
+
+/** The groups a device of this kind may have, before its page is read. */
+export function groupsOfKind(iphone: boolean, pad = false): SettingsGroup[] {
+  return SETTINGS_GROUPS.filter((g) => (!iphone || g.phone) && (g.pad !== true || (iphone && pad)));
+}
 
 /** The group with this id, or the first. */
 export function settingsGroup(id: string | undefined): SettingsGroup {

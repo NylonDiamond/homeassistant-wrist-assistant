@@ -615,6 +615,8 @@ it("leaves the shared catalog's shape alone", () => {
         // An iPhone's own default (the pull menu, 2026-11-22), and an
         // Android phone's (2026-11-27).
         "iphoneDefault", "androidDefault",
+        // The wall's sensors by their class, and its light in percent.
+        "classes", "unit",
       ].includes(k)), s.key).toBe(true);
     }
   }

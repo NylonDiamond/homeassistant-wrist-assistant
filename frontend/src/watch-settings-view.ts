@@ -49,7 +49,7 @@
 import { css, html, nothing, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { renderMoveWaitOut } from "./move-wait-out.js";
-import { checkField, colorField, entityField, entityRefFor, percentSliderField, selectField, settingTitle, sliderField } from "./editors.js";
+import { checkField, colorField, entityField, entityRefFor, percentSliderField, selectField, settingTitle, sliderField, timeField } from "./editors.js";
 import {
   type DeviceAddresses,
   type HassLike,
@@ -105,6 +105,7 @@ import {
   phoneMovesOf,
   waitForIphoneText,
   buildSaveDocument,
+  type DeviceForm,
   catalogFor,
   conflictRevision,
   deliveryState,
@@ -136,6 +137,7 @@ import {
   withEdit,
   withMotionAction,
   withMotionTarget,
+  normalizeTime,
 } from "./watch-settings.js";
 import { notForIphoneText, watchCommandError } from "./watch-pages/save-note.js";
 import {
@@ -200,6 +202,7 @@ const SECTION_LOOK: Record<string, { icon: UiIconName; color: string }> = {
   navigation: { icon: "pages", color: SECTION_COLOR.numbers },
   controls: { icon: "radial", color: "var(--wa-hue-blue)" },
   camera: { icon: "image", color: SECTION_COLOR.look },
+  wall: { icon: "clock", color: SECTION_COLOR.states },
 };
 
 /** The notification style's cards, after the behavior ones. */
@@ -1069,7 +1072,7 @@ export class WatchSettings implements ReactiveController {
   private renderSplit(hass: HassLike) {
     const terms = searchTerms(this.query);
     const cards = this.loading ? undefined : this.cardsById(hass, terms);
-    const groups = this.loading ? SETTINGS_GROUPS : SETTINGS_GROUPS.filter((g) => g.cards.some((c) => this.hasCard(c)));
+    const groups = this.loading ? SETTINGS_GROUPS.filter((g) => g.pad !== true || this.form === "ipad") : SETTINGS_GROUPS.filter((g) => g.cards.some((c) => this.hasCard(c)));
     const group = groups.find((g) => g.id === this.group) ?? groups[0] ?? settingsGroup(undefined);
     const searching = terms.length > 0;
     return html`<div class="ws-split">
@@ -1151,7 +1154,7 @@ export class WatchSettings implements ReactiveController {
     if (NOTIFICATION_STYLE_SECTIONS.some((s) => s.id === card)) return !this.styleUnsupported && this.styleStandIn() !== null;
     // A card with none of the device's settings (an iPhone keeps only some,
     // `catalogFor`) is left out.
-    if (WATCH_SETTINGS_CATALOG.sections.some((s) => s.id === card) && !catalogFor(this.device, undefined, this.platform).some((s) => s.id === card)) return false;
+    if (WATCH_SETTINGS_CATALOG.sections.some((s) => s.id === card) && !catalogFor(this.device, undefined, this.platform, this.form).some((s) => s.id === card)) return false;
     return this.behaviorStandIn() !== null;
   }
 
@@ -1177,7 +1180,7 @@ export class WatchSettings implements ReactiveController {
       if (g !== undefined && n > 0) counts.set(g.id, (counts.get(g.id) ?? 0) + n);
     };
     const dirty = new Set(dirtyKeys(this.behaviorDocument, this.edits));
-    for (const s of catalogFor(this.device, undefined, this.platform)) add(s.id as SettingsCardId, s.settings.filter((x) => dirty.has(x.key)).length);
+    for (const s of catalogFor(this.device, undefined, this.platform, this.form)) add(s.id as SettingsCardId, s.settings.filter((x) => dirty.has(x.key)).length);
     const styleDirty = new Set(styleDirtyKeys(this.styleDocument, this.styleEdits));
     for (const s of NOTIFICATION_STYLE_SECTIONS) add(s.id, s.groups.reduce((n, g) => n + g.rows.filter((r) => styleDirty.has(r.key)).length, 0));
     add("connection", this.addressChanges);
@@ -1202,12 +1205,12 @@ export class WatchSettings implements ReactiveController {
     const behavior = this.behaviorStandIn();
     if (behavior === undefined) {
       const values = formValues(this.behaviorDocument, this.edits);
-      for (const section of catalogFor(this.device, undefined, this.platform)) {
+      for (const section of catalogFor(this.device, undefined, this.platform, this.form)) {
         const card = this.renderSection(hass, section, values, terms);
         if (card !== undefined) cards.set(section.id as SettingsCardId, card);
       }
     } else if (behavior !== null && !searching) {
-      standIn(new Set(catalogFor(this.device, undefined, this.platform).map((s) => s.id)), behavior);
+      standIn(new Set(catalogFor(this.device, undefined, this.platform, this.form).map((s) => s.id)), behavior);
     }
     // Without the behavior cards the addresses keep a Connection card of
     // their own, over the note that stands in for the rest.
@@ -1236,6 +1239,11 @@ export class WatchSettings implements ReactiveController {
    * "phone" for an Android phone. */
   private get noun(): string {
     return nounFor(this.device, this.platform);
+  }
+
+  /** "ipad" for an iPad, whose own rows the catalog marks. */
+  private get form(): DeviceForm | undefined {
+    return this.shownOwner?.form ?? undefined;
   }
 
   /** What the device on the page runs, which picks the catalog's rows for a
@@ -1451,9 +1459,17 @@ export class WatchSettings implements ReactiveController {
       case "number": {
         const def = typeof setting.default === "number" ? setting.default : 0;
         return row(sliderField(setting.label, typeof value === "number" ? value : def, (v) => set(v), {
-          min: setting.min ?? 0, max: setting.max ?? 10, step: setting.step ?? 1, def, format: (v) => v.toFixed(1),
+          min: setting.min ?? 0, max: setting.max ?? 10, step: setting.step ?? 1, def,
+          format: (v) => (setting.unit === undefined ? v.toFixed(1) : `${v}${setting.unit}`),
+          ...(setting.unit === undefined ? {} : { unit: setting.unit }),
         }));
       }
+      case "time":
+        return row(timeField(setting.label, String(value), (v) => {
+          // An emptied box is on its way to another time, or back.
+          const time = normalizeTime(v);
+          if (time !== undefined) set(time);
+        }, String(setting.default)));
       case "domains":
         return this.renderDomains(setting, domainList(value), set);
       case "motionGestures":
@@ -1466,7 +1482,10 @@ export class WatchSettings implements ReactiveController {
         const id = String(value);
         const ref = id === "" ? { entityId: "", displayName: "", domain: "" } : entityRefFor(hass, id);
         return row(entityField({ hass }, setting.label, ref, (next) => set(next.entityId),
-          `ws:${this.ownerId ?? ""}:${setting.key}`, setting.domain === undefined ? {} : { domain: setting.domain }));
+          `ws:${this.ownerId ?? ""}:${setting.key}`, {
+            ...(setting.domain === undefined ? {} : { domain: setting.domain }),
+            ...(setting.classes === undefined ? {} : { accept: (e: string) => setting.classes!.includes(String(hass.states[e]?.attributes?.device_class ?? "")) }),
+          }));
       }
       case "enum": {
         // More choices than tiles fit: the panel's menu.

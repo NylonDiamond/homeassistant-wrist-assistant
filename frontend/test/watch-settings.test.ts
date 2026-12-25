@@ -51,6 +51,7 @@ import {
   PAIR_REMOTE_WARNING_TEXT,
   isPrivateAddress,
   normalizeColor,
+  normalizeTime,
   normalizePairCode,
   optionsFor,
   pairCodeIsComplete,
@@ -110,9 +111,9 @@ const setting = (key: string): CatalogSetting => {
 };
 
 describe("the catalog", () => {
-  it("is version 1, in the side panel's groups: gestures beside wrist twists, then pages, controls and cameras", () => {
+  it("is version 1, in the side panel's groups: gestures beside wrist twists, then pages, controls and cameras, and the iPad's wall", () => {
     expect(WATCH_SETTINGS_CATALOG.version).toBe(1);
-    expect(WATCH_SETTINGS_CATALOG.sections.map((s) => s.id)).toEqual(["connection", "gestures", "motion", "navigation", "controls", "camera"]);
+    expect(WATCH_SETTINGS_CATALOG.sections.map((s) => s.id)).toEqual(["connection", "gestures", "motion", "navigation", "controls", "camera", "wall"]);
     for (const section of WATCH_SETTINGS_CATALOG.sections) {
       expect(section.title).not.toBe("");
       expect(section.settings.length).toBeGreaterThan(0);
@@ -126,7 +127,7 @@ describe("the catalog", () => {
 
   it("gives every row a known type, a label and a default of the right kind", () => {
     for (const s of settings) {
-      expect(["bool", "enum", "color", "entity", "number", "domains", "motionGestures"], s.key).toContain(s.type);
+      expect(["bool", "enum", "color", "entity", "number", "time", "domains", "motionGestures"], s.key).toContain(s.type);
       expect(s.label.trim(), s.key).not.toBe("");
       if (s.type === "bool") expect(typeof s.default, s.key).toBe("boolean");
       else if (s.type === "number") expect(typeof s.default, s.key).toBe("number");
@@ -134,7 +135,9 @@ describe("the catalog", () => {
       else expect(typeof s.default, s.key).toBe("string");
       if (s.type === "color") expect(s.default, s.key).toMatch(/^#[0-9A-F]{6}$/);
       if (s.type === "entity") {
-        expect(["scene", "script"], s.key).toContain(s.domain);
+        expect(["scene", "script", "binary_sensor"], s.key).toContain(s.domain);
+        // A sensor's row says which ones; a scene or a script has no class.
+        expect(s.classes !== undefined, s.key).toBe(s.domain === "binary_sensor");
         expect(s.default, s.key).toBe("");
       }
       if (s.type === "number") {
@@ -193,14 +196,18 @@ describe("the catalog", () => {
       expect(s.devices, s.key).toBeDefined();
       // The Android apps read the same rows: a Wear OS watch every watch row
       // but the double pinch, an Android phone every iPhone row but the Page look.
-      expect([["watch"], ["watch", "wearos"], ["watch", "iphone", "wearos", "android"], ["iphone"]], s.key).toContainEqual([...s.devices!]);
+      expect([["watch"], ["watch", "wearos"], ["watch", "iphone", "wearos", "android"], ["iphone"], ["ipad"]], s.key).toContainEqual([...s.devices!]);
     }
     expect(settings.filter((s) => s.devices!.includes("iphone")).length).toBe(37);
     expect(settings.filter((s) => s.devices!.includes("iphone") && !s.devices!.includes("android")).map((s) => s.key)).toEqual(["phonePageLook"]);
-    expect(settings.filter((s) => !s.devices!.includes("watch")).map((s) => s.key)).toEqual(["phonePageLook"]);
+    expect(settings.filter((s) => !s.devices!.includes("watch") && !s.devices!.includes("ipad")).map((s) => s.key)).toEqual(["phonePageLook"]);
+    // Wall mode, an iPad's own (`PAD_BEHAVIOR_KEYS`).
+    const pad = settings.filter((s) => s.devices!.includes("ipad"));
+    expect(pad).toHaveLength(12);
+    expect(pad.map((s) => s.key).every((k) => k.startsWith("wall"))).toBe(true);
     expect(
       settings
-        .filter((s) => !s.devices!.includes("iphone"))
+        .filter((s) => !s.devices!.includes("iphone") && !s.devices!.includes("ipad"))
         .map((s) => s.key)
         .sort(),
     ).toEqual([
@@ -222,11 +229,31 @@ describe("the catalog", () => {
     }
   });
 
-  it("hangs every phoneShowIf on an iPhone row", () => {
+  it("hangs every phoneShowIf on a row of the same device", () => {
     for (const s of settings.filter((x) => x.phoneShowIf !== undefined)) {
-      expect(s.devices, s.key).toContain("iphone");
-      expect(byKey.get(s.phoneShowIf!.key)!.devices, s.key).toContain("iphone");
+      const reader = s.devices!.includes("ipad") ? "ipad" : "iphone";
+      expect(s.devices, s.key).toContain(reader);
+      expect(byKey.get(s.phoneShowIf!.key)!.devices, s.key).toContain(reader);
     }
+  });
+
+  it("gives an iPad the iPhone's rows and its own, and nobody else the wall", () => {
+    const pad = catalogFor("iphone", undefined, "ios", "ipad");
+    const phone = catalogFor("iphone");
+    expect(pad.slice(0, -1)).toEqual(phone);
+    expect(pad.at(-1)!.id).toBe("wall");
+    expect(pad.at(-1)!.settings).toHaveLength(12);
+    for (const sections of [phone, catalogFor("watch"), catalogFor("watch", undefined, "watchos", "ipad"), catalogFor("iphone", undefined, "android", "ipad")]) {
+      expect(sections.some((s) => s.id === "wall")).toBe(false);
+    }
+  });
+
+  it("reads a time of day as hours and minutes", () => {
+    for (const [text, stored] of [["22:00", "22:00"], ["6:5", "06:05"], [" 07:30 ", "07:30"], ["23:59:59", "23:59"],
+      ["24:00", undefined], ["12:60", undefined], ["22", undefined], ["", undefined], ["a:b", undefined], ["-1:00", undefined]] as const) {
+      expect(normalizeTime(text), text).toBe(stored);
+    }
+    for (const s of settings.filter((x) => x.type === "time")) expect(normalizeTime(String(s.default)), s.key).toBe(s.default);
   });
 
   // On an iPhone set to iOS Menu, the system's menu keeps its own timing, so

@@ -56,7 +56,11 @@ export type SettingDevice = "watch" | "iphone";
 
 /** A device as the catalog's `devices` names it: the kind for an Apple
  * device, and `wearos` or `android` for the Android apps. */
-export type CatalogDevice = SettingDevice | "wearos" | "android";
+export type CatalogDevice = SettingDevice | "wearos" | "android" | "ipad";
+
+/** What an Apple phone owner is built like, as its row says it. Absent is a
+ * phone. */
+export type DeviceForm = "ipad";
 
 /** The catalog's word for a device of this kind on this platform. */
 export function catalogDeviceOf(device: SettingDevice, platform?: DevicePlatform | null): CatalogDevice {
@@ -67,7 +71,7 @@ export function catalogDeviceOf(device: SettingDevice, platform?: DevicePlatform
 /**
  * One row of the form. `bool` is a switch, `enum` a choice of `options`,
  * `color` a `#RRGGBB` string, `entity` an entity id of `domain` and `number`
- * a number from `min` to `max`. `domains` is a list of Home Assistant
+ * a number from `min` to `max`, `time` a time of day ("22:00"). `domains` is a list of Home Assistant
  * domains, each of `options`, stored sorted. `motionGestures` is the wrist
  * twists' row: an action of `options` for each of `gestures`, kept as a JSON
  * string under `key`, with the scene and script targets as JSON strings
@@ -83,9 +87,11 @@ export interface CatalogSetting {
    * The Android apps read the same rows: `wearos` beside `watch` for a row a
    * Wear OS watch reads (every watch row but the double pinch, which Wear
    * has no gesture for), `android` beside every `iphone` but the Page look.
+   * An iPad is an iPhone owner: it reads every `iphone` row, and the
+   * `["ipad"]` rows are its own (wall mode, `PAD_BEHAVIOR_KEYS`).
    * Optional for a catalog built in a test. */
   devices?: readonly CatalogDevice[];
-  type: "bool" | "enum" | "color" | "entity" | "number" | "domains" | "motionGestures";
+  type: "bool" | "enum" | "color" | "entity" | "number" | "time" | "domains" | "motionGestures";
   label: string;
   help?: string;
   /** What the watch does when the key is absent. "" for an `entity` or
@@ -96,9 +102,13 @@ export interface CatalogSetting {
   initial?: SettingValue;
   options?: SettingOption[];
   domain?: string;
+  /** An `entity` row: the device classes offered. Absent is every one. */
+  classes?: string[];
   min?: number;
   max?: number;
   step?: number;
+  /** What a `number` row counts, written behind it ("%"). */
+  unit?: string;
   gestures?: SettingOption[];
   sceneKey?: string;
   scriptKey?: string;
@@ -180,6 +190,14 @@ export function normalizeColor(value: string): string | undefined {
   return HEX_COLOR.test(digits) ? `#${digits.toUpperCase()}` : undefined;
 }
 
+/** A time of day as the devices store it, hours and minutes with two digits
+ * each; seconds behind them are dropped. Undefined when it is not one. */
+export function normalizeTime(value: string): string | undefined {
+  const parts = /^([0-9]{1,2}):([0-9]{1,2})(?::[0-9]{1,2})?$/.exec(value.trim());
+  if (parts === null || Number(parts[1]) > 23 || Number(parts[2]) > 59) return undefined;
+  return `${parts[1]!.padStart(2, "0")}:${parts[2]!.padStart(2, "0")}`;
+}
+
 /**
  * One setting's value as the form shows it: what the document holds when it
  * holds something of the right kind, else the default.
@@ -195,6 +213,8 @@ export function settingValue(setting: CatalogSetting, document: BehaviorDocument
       return typeof raw === "boolean" ? raw : setting.default;
     case "color":
       return typeof raw === "string" && normalizeColor(raw) !== undefined ? normalizeColor(raw)! : setting.default;
+    case "time":
+      return (typeof raw === "string" ? normalizeTime(raw) : undefined) ?? setting.default;
     case "number":
       return typeof raw === "number" && Number.isFinite(raw) ? raw : setting.default;
     case "domains":
@@ -366,6 +386,7 @@ function conditionHolds(
 /** A value as it is kept: a color as `#RRGGBB`, a list of domains sorted. */
 function cleanValue(setting: CatalogSetting, value: SettingValue): SettingValue {
   if (setting.type === "color" && typeof value === "string") return normalizeColor(value) ?? value;
+  if (setting.type === "time" && typeof value === "string") return normalizeTime(value) ?? value;
   if (setting.type === "domains") return domainList(value);
   return value;
 }
@@ -679,16 +700,20 @@ export function settingsTitle(device: SettingDevice, platform?: DevicePlatform |
  * `devices` names it, and no section left empty. A setting that names no
  * device is the watch's alone. A choice with its own `devices` stays only
  * for those. On an iPhone a row's `phoneShowIf` becomes a second condition
- * it must meet (`andShowIf`). */
+ * it must meet (`andShowIf`). With `form` "ipad" the iPhone's rows and the
+ * iPad's own. */
 export function catalogFor(
   device: SettingDevice,
   catalog: WatchSettingsCatalog = WATCH_SETTINGS_CATALOG,
   platform?: DevicePlatform | null,
+  form?: DeviceForm | null,
 ): CatalogSection[] {
   const reader = catalogDeviceOf(device, platform);
+  const reads = (devices: readonly CatalogDevice[]) =>
+    devices.includes(reader) || (reader === "iphone" && form === "ipad" && devices.includes("ipad"));
   const withOptions = (s: CatalogSetting): CatalogSetting =>
     s.options?.some((o) => o.devices !== undefined)
-      ? { ...s, options: s.options.filter((o) => o.devices === undefined || o.devices.includes(reader)) }
+      ? { ...s, options: s.options.filter((o) => o.devices === undefined || reads(o.devices)) }
       : s;
   const forDevice = (setting: CatalogSetting): CatalogSetting => {
     const s = withOptions(setting);
@@ -709,7 +734,7 @@ export function catalogFor(
   return catalog.sections
     .map((section) => ({
       ...section,
-      settings: section.settings.filter((s) => (s.devices ?? ["watch"]).includes(reader)).map(forDevice),
+      settings: section.settings.filter((s) => reads(s.devices ?? ["watch"])).map(forDevice),
     }))
     .filter((section) => section.settings.length > 0);
 }

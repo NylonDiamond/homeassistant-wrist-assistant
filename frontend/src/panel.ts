@@ -161,7 +161,7 @@ import { HOME_PATH } from "./shell.js";
 import { devicePartOf, devicePartPath, deviceRouteOf, settingsGroupOf, settingsGroupPath } from "./shell.js";
 import { type DeviceColumnPick, type DeviceColumnSection, deviceBoardStyles, deviceColumnSections, deviceColumnStyles, deviceSettingsGroups, deviceSettingsRows, deviceShape, renderDeviceSettingsCard } from "./device-column.js";
 import { stacksStyles } from "./stacks.js";
-import { SETTINGS_GROUPS } from "./watch-settings-nav.js";
+import { groupsOfKind } from "./watch-settings-nav.js";
 import { type WatchAppSync, readWatchAppSync, summaryUnknown, summaryWatchAppSyncs, watchAppSyncKey } from "./watch-app-sync.js";
 import { type PickerForm, type TabMemory, browseAllTab, designAddressStep, listPageEscape, listPageLead, listPageShown, listPageState, listPageStyles, listsReady, pickTab, pickerSurfaceClass, restoreTab } from "./list-page.js";
 import { COMP_SEARCH_PLACEHOLDER, EMPTY_DESIGN_TEXT, type DesignSearchText, cardDevicesWord, deleteEmptyAsk, deleteEmptyDone, designSearchText, designTextMatches, deviceStripNote, foldShelf, isEmptyDesign, queueAfterFailure, queueDeviceTick, queueOrder, shapeChoices, shapeHeadIcon, shapeHeadLine, shapeHue, shelfChipText, shelfFoldCount, splitPickerTabs } from "./complication-cards.js";
@@ -22304,7 +22304,7 @@ export class WristAssistantPanel extends LitElement {
    * answer; before that, what its kind may have. */
   private deviceSettingsGroups(ownerId: string, kind: "watch" | "iphone"): readonly string[] {
     return this.watchSettings.groupsFor(ownerId)
-      ?? SETTINGS_GROUPS.filter((g) => kind === "watch" || g.phone).map((g) => g.id);
+      ?? groupsOfKind(kind === "iphone", this.ownerOf(ownerId)?.form === "ipad").map((g) => g.id);
   }
 
   /** The column of the picked device (`device-column.ts`), worked out once
