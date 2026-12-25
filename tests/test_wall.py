@@ -141,7 +141,7 @@ def _ask(lib, user_id: str | None, users: dict[str, Any], doorbells: Any, monkey
         "__name__": f"{base._PKG}.wa_v2_views", "__package__": base._PKG, "_OpContext": object, "Response": object,
         "_LOGGER": types.SimpleNamespace(debug=lambda *_: None),
     }
-    exec(compile(ast.Module([op], []), str(_VIEWS), "exec"), space)
+    exec(compile(ast.Module([op], []), str(_VIEWS), "exec"), space)  # noqa: S102
 
     async def get_user(one):
         return users.get(one)
