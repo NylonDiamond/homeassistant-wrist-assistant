@@ -240,7 +240,7 @@ def _loaded_module():
 
         # The store's pure helpers, linked pages and then the library (which
         # imports it), loaded first so their relative imports find them.
-        for helper in ("live_tiles", "page_links", "page_styles", "page_images", "page_versions", "page_keys", "page_edit", "library"):
+        for helper in ("live_tiles", "page_links", "page_styles", "page_images", "page_versions", "page_keys", "page_edit", "pad_pages", "library"):
             helper_spec = importlib.util.spec_from_file_location(
                 f"{_PKG}.{helper}", _STORE_PATH.parent / f"{helper}.py"
             )

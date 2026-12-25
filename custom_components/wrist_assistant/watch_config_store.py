@@ -220,11 +220,13 @@ from .const import (
     WATCH_LIBRARY_V2_STORAGE_KEY,
 )
 from .library import (
-    DEVICE_KINDS,
     HIDDEN_KEY,
+    IPAD_KIND,
     IPHONE_KIND,
     LIBRARY_KINDS,
     MENU_UNITS,
+    PAD_COLUMNS,
+    PAGE_KINDS,
     WATCH_KIND,
     WATCH_SKIPPED_TILE_KINDS,
     LibraryError,
@@ -242,24 +244,29 @@ from .library import (
     device_kind_of_item,
     empty_library,
     find_page,
+    fits_columns,
     follow_older_menus,
     fork_page,
     give_pages,
     held_renames,
     hold_renames,
+    is_pad_page,
     item_revision,
     kind_shown,
+    kinds_held,
     map_back,
     materialise,
     menu_targets,
     migrate,
     move_picks,
     new_menu_name,
+    page_family,
     page_id_of_item,
     part_menus,
     pick_menu,
     pick_page,
     picked_ids,
+    picked_item,
     picked_kind,
     pickers,
     unpick_menu,
@@ -295,7 +302,7 @@ from .page_links import (
 )
 from .page_edit import EditError, EditResult, apply_edit, read_edit, read_new_page
 from .page_keys import is_uuid
-from .page_styles import STYLES_KEY, StylesError, check_styles, layer_values
+from .page_styles import STYLES_KEY, StylesError, check_styles, layer_values, with_key
 from .page_versions import PageVersions
 
 # The kinds still linked copy by copy (page_links.py): only the voice
@@ -1870,6 +1877,12 @@ def _takeable(
     ]
 
 
+# To a panel that was open since before iPads had pages of their own.
+OLD_PANEL_IPAD = (
+    "this page is for an iPad, and this panel is older than that: reload the panel to change it"
+)
+
+
 class WatchConfigStore:
     """Every owner's watch config records, one storage file per owner."""
 
@@ -1884,6 +1897,7 @@ class WatchConfigStore:
         rename_pages: Callable[[str, dict[str, str]], list[str] | None] | None = None,
         clear_page: Callable[[str, str], None] | None = None,
         any_paired: Callable[[], bool] | None = None,
+        is_ipad: PairedCheck | None = None,
     ) -> None:
         """``is_paired`` answers whether an owner id is a paired watch in the
         secret store (an iPhone entry does not count). Setup passes
@@ -1895,7 +1909,9 @@ class WatchConfigStore:
         passes ``WidgetSecretStore.is_paired_iphone``. Every write for such an
         owner keeps to the phone's kinds and settings (:meth:`_for_owner`),
         and the panel may create its first record of one of those kinds.
-        Without it no owner is an iPhone, as before phone pages.
+        Without it no owner is an iPhone, as before phone pages. ``is_ipad``
+        answers whether such an owner said that it is an iPad, which may hold
+        an iPad's pages too (:meth:`_kind_of`).
 
         ``may_await_move`` answers whether an iPhone may still move a watch's
         own setup here (the owner list's ``has_iphone``). Setup passes
@@ -1922,6 +1938,7 @@ class WatchConfigStore:
         self._hass = hass
         self._is_paired = is_paired
         self._is_iphone = is_iphone
+        self._is_ipad = is_ipad
         self._any_paired = any_paired
         # What the owners the secret store does not know are, as far as this
         # start could tell (:meth:`_guess_kinds`).
@@ -2368,7 +2385,7 @@ class WatchConfigStore:
                 _LOGGER.warning(
                     "%s has pages but is not paired; they are taken for %s's",
                     owner,
-                    "an iPhone" if kind == IPHONE_KIND else "a watch",
+                    "an iPad" if kind == IPAD_KIND else "an iPhone" if kind == IPHONE_KIND else "a watch",
                 )
 
     def _split_library(self, older: Any) -> None:
@@ -3608,11 +3625,14 @@ class WatchConfigStore:
         base_revision: Any,
         link_failures: list[str] | None = None,
         may_take: ItemJudge | None = None,
+        knows_ipad: bool = False,
     ) -> WatchConfigRecord:
         """Save a document edited in the panel, compare-and-swap on the revision.
 
         ``may_take`` answers for the signed-in user (:func:`library.map_back`):
         a page they may not take gets a new id here and never changes the item.
+        ``knows_ipad`` is a panel that knows an iPad's page: an older one may
+        save no pages of a device that has one.
 
         Stricter than a device save, on purpose:
 
@@ -3653,6 +3673,7 @@ class WatchConfigStore:
         size = validate_document(kind, document, check_items=True)
         base_revision = _validate_base_revision(base_revision)
         self._check_available(owner_watch_id)
+        self._check_pages_known(owner_watch_id, kind, document, knows_ipad)
 
         existing = self._records.get(owner_watch_id, {}).get(kind)
         if existing is None:
@@ -3673,6 +3694,20 @@ class WatchConfigStore:
         return self._panel_write(
             owner_watch_id, kind, document, size, existing, link_failures, may_take=may_take
         )
+
+    def _check_pages_known(
+        self, owner_watch_id: str, kind: str, document: Mapping[str, Any], knows_ipad: bool
+    ) -> None:
+        """Refuse an older panel the whole pages of a device with an iPad's page
+        among them, whether it is in ``document`` or left out of it, and check
+        the places of one it sends."""
+        if kind != "pages":
+            return
+        sent = [page for page in document["pages"] if is_pad_page(page)]
+        if not knows_ipad and (sent or picked_kind(self._library, owner_watch_id) == IPAD_KIND):
+            raise WatchConfigValidationError(OLD_PANEL_IPAD)
+        for page in sent:
+            self._check_tiles_for(IPAD_KIND, _tiles_by_id(page).values())
 
     def _panel_write(
         self,
@@ -3890,17 +3925,29 @@ class WatchConfigStore:
             return lib
         base = lib
         for other in owners:
-            # A slot's page id is the other device's own kind of page.
+            # A slot's page id is the other device's own kind of page. An
+            # iPad's page goes to no iPhone, nor what only that one opens.
             device_kind = self._kind_of(other)
-            pages = [i for i in wanted if find_page(base, device_kind, i) is not None]
+            pages = [i for i in wanted if self._may_hold(base, device_kind, i)]
             reach_pages, reach_status = library_reach(base, pages, device_kind)
-            items = [find_page(base, device_kind, i) for i in reach_pages]
+            items = [
+                find_page(base, device_kind, i)
+                for i in reach_pages
+                if self._may_hold(base, device_kind, i)
+            ]
             status_ids = list(dict.fromkeys([*reach_status, *status]))
             if may_take is not None:
                 items = _takeable(base, "pages", items, may_take)
                 status_ids = _takeable(base, "status_pages", status_ids, may_take)
             lib = self._pick_all(lib, other, items, status_ids, quiet=True)
         return lib
+
+    @staticmethod
+    def _may_hold(lib: Mapping[str, Any], device_kind: str, page_id: str) -> bool:
+        """Whether the page ``page_id`` means on a device of ``device_kind`` is
+        there, and is one it may hold."""
+        item_id = find_page(lib, device_kind, page_id)
+        return item_id is not None and device_kind_of_item(lib, item_id) in kinds_held(device_kind)
 
     def _pick_all(
         self,
@@ -3935,6 +3982,7 @@ class WatchConfigStore:
         base_revision: Any,
         link_failures: list[str] | None = None,
         may_take: ItemJudge | None = None,
+        knows_ipad: bool = False,
     ) -> WatchConfigRecord:
         """Make a history entry's document the record's next revision.
 
@@ -3976,6 +4024,7 @@ class WatchConfigStore:
         document = copy.deepcopy(entry.document)
         document, _trimmed = self._for_owner(owner_watch_id, kind, document)
         size = validate_document(kind, document, check_items=True)
+        self._check_pages_known(owner_watch_id, kind, document, knows_ipad)
         return self._panel_write(
             owner_watch_id,
             kind,
@@ -4008,14 +4057,18 @@ class WatchConfigStore:
         return self._is_iphone is not None and bool(self._is_iphone(owner_watch_id))
 
     def _kind_of(self, owner_watch_id: str) -> str:
-        """The kind of device whose pages the owner has
-        (``library.DEVICE_KINDS``), as the secret store knows it. An owner it
-        does not know is what this start took it for
+        """What the owner is to the library, as the secret store knows it:
+        ``watch``, ``iphone`` or, for an iPhone that says it is an iPad,
+        ``ipad``. It says which pages the owner may hold
+        (:func:`library.kinds_held`) and never the kind of one page: a new page
+        is ``library.page_family`` of it unless somebody asked for another. An
+        owner the secret store does not know is what this start took it for
         (:meth:`_guess_kinds`), else a watch."""
         if self._owner_is_iphone(owner_watch_id):
-            return IPHONE_KIND
+            is_ipad = self._is_ipad is not None and self._is_ipad(owner_watch_id)
+            return IPAD_KIND if is_ipad else IPHONE_KIND
         guess = self._guessed_kinds.get(owner_watch_id, WATCH_KIND)
-        if guess == IPHONE_KIND and self._owner_is_paired(owner_watch_id):
+        if guess != WATCH_KIND and self._owner_is_paired(owner_watch_id):
             return WATCH_KIND
         return guess
 
@@ -4394,7 +4447,8 @@ class WatchConfigStore:
         Returns ``{"targets": {target: {"pages": [ids added],
         "status_pages": [ids added], "adopted_status_pages": []}},
         "page_ids": [every page of the source], "copied": [kinds given
-        once]}``.
+        once]}``, and ``"ipad_pages_stayed"``: how many pages of an iPad did
+        not go along to a device that is none, when there are any.
         """
         self._check_library()
         source_owner = self._check_link_owner(source_owner)
@@ -4470,6 +4524,7 @@ class WatchConfigStore:
             },
             "page_ids": page_ids,
             "copied": copied,
+            **({"ipad_pages_stayed": given.stayed} if given.stayed else {}),
         }
 
     def library_give_page(
@@ -4485,7 +4540,8 @@ class WatchConfigStore:
         all of them, with the status pages its tiles open: the signed
         ``starter_page_make`` for a watch, whose page is a copy of the
         iPhone's under the same id. Refused ``not_found`` when the source has
-        no such page, and as :meth:`library_pick` is."""
+        no such page, ``wrong_kind`` for an iPad's page and no iPad, and as
+        :meth:`library_pick` is."""
         self._check_library()
         target_owner = self._check_link_owner(target_owner)
         item_id = self.library_page_of(source_owner, page_id)
@@ -4501,6 +4557,8 @@ class WatchConfigStore:
                 may_take=may_take,
                 owner_name=self._owner_name(target_owner),
             )
+            if given.stayed:
+                raise LibraryError("wrong_kind", f"page {page_id} is for an iPad")
             status = library_reach(given.library, given.added, device_kind)[1]
             if may_take is not None:
                 status = _takeable(given.library, "status_pages", status, may_take)
@@ -4513,16 +4571,9 @@ class WatchConfigStore:
         self._follow_renames(target_owner, {"pages": given.renamed}, updated_by)
 
     def library_page_of(self, owner_watch_id: str, page_id: Any) -> str | None:
-        """The item id of the library page a device has under ``page_id``,
-        the id its own record, its menus and its links know it by. None for a
-        page it does not have, its system pages included."""
-        if (
-            not isinstance(page_id, str)
-            or page_id.upper() not in picked_ids(self._library, owner_watch_id, "pages")
-        ):
-            return None
-        kind = picked_kind(self._library, owner_watch_id)
-        return find_page(self._library, kind, page_id) if kind is not None else None
+        """The item id of the library page a device has under ``page_id``
+        (:func:`library.picked_item`)."""
+        return picked_item(self._library, owner_watch_id, page_id)
 
     def given_page_id(self, owner_watch_id: str, page_id: str) -> str:
         """The id a device has a page under that it was given as ``page_id``:
@@ -4791,6 +4842,7 @@ class WatchConfigStore:
         updated_by: str = WATCH_CONFIG_PANEL_WRITER,
         knows_kinds: bool = False,
         knows_styles: bool = False,
+        knows_ipad: bool = False,
         may_take: ItemJudge | None = None,
     ) -> dict[str, Any]:
         """Save one library item edited in the library itself
@@ -4828,7 +4880,9 @@ class WatchConfigStore:
         ``knows_kinds`` is a panel that knows a page is for one kind of
         device; an older one may not save a page (:func:`replace_item`).
         ``knows_styles`` is one that knows a page can hold looks for several
-        tiles; an older one may not save a page that does.
+        tiles; an older one may not save a page that does. ``knows_ipad`` is
+        one that knows an iPad's page, whose tiles have to be inside its 36
+        columns; an older one may save none.
 
         Refused ``invalid``, ``not_found`` or ``conflict``. Returns
         ``{"revision": <the item's revision>}``."""
@@ -4862,9 +4916,12 @@ class WatchConfigStore:
                 content,
                 knows_kinds=knows_kinds,
                 knows_styles=knows_styles,
+                knows_ipad=knows_ipad,
             )
         except LibraryError as err:
             raise WatchConfigValidationError(err.message) from err
+        if kind == "pages" and device_kind_of_item(self._library, stored) == IPAD_KIND:
+            self._check_tiles_for(IPAD_KIND, _tiles_by_id(content).values())
         if item_revision(change.library, kind, stored) == current:
             return {"revision": current}
         lib = change.library
@@ -4886,6 +4943,7 @@ class WatchConfigStore:
         *,
         writer: str,
         updated_by: str = WATCH_CONFIG_PANEL_WRITER,
+        knows_ipad: bool = False,
     ) -> dict[str, Any]:
         """Put one editor's changes on a library page as it is now, key by key
         (:mod:`page_edit`): ``library/page/edit`` for the panel, the signed
@@ -4912,12 +4970,15 @@ class WatchConfigStore:
 
         Refused, with nothing written: ``not_found``, and ``invalid`` for an
         edit :func:`page_edit.read_edit` refuses, a tile the page's device
-        cannot show, or a page or a record that would be too large. Values
+        cannot show, one it puts outside the 36 columns of an iPad's page, an
+        iPad's page from a panel that does not ``knows_ipad``, or a page or a
+        record that would be too large. Values
         nobody touched are not checked, so an old fault in another tile never
         keeps an edit out. Returns ``{"revision", "page", "clashes", "gone",
         "kept"}``, the page as the library holds it."""
         self._check_library()
         _kind, stored = self._library_item_id("pages", item_id)
+        self._check_knows_ipad(stored, knows_ipad)
         if not isinstance(body, Mapping):
             raise WatchConfigValidationError("the edit must be an object")
         edit_id = body.get("edit_id")
@@ -4944,6 +5005,7 @@ class WatchConfigStore:
                     result.page,
                     knows_kinds=True,
                     knows_styles=True,
+                    knows_ipad=True,
                 )
             except LibraryError as err:
                 raise WatchConfigValidationError(err.message) from err
@@ -4984,21 +5046,41 @@ class WatchConfigStore:
             raise WatchConfigNotFoundError("that version of the page is not kept any more")
         return without_lost_links(self._library, stored, page)
 
+    def _check_knows_ipad(self, item_id: str, knows_ipad: bool) -> None:
+        """Refuse an iPad's page to a panel from before there were any. It has
+        no way to show 36 columns, so what it sends is made for another page."""
+        if not knows_ipad and device_kind_of_item(self._library, item_id) == IPAD_KIND:
+            raise WatchConfigValidationError(OLD_PANEL_IPAD)
+
     def library_restore_page(
-        self, item_id: Any, version_id: Any, *, writer: str, updated_by: str = WATCH_CONFIG_PANEL_WRITER
+        self,
+        item_id: Any,
+        version_id: Any,
+        *,
+        writer: str,
+        updated_by: str = WATCH_CONFIG_PANEL_WRITER,
+        knows_ipad: bool = False,
     ) -> dict[str, Any]:
         """Make a page what it was in one of its versions, for every device
         that has it. The page as it is now is filed first, so going back can
         be undone: ``undo`` is its version, None when nothing changed. Asked
         again it changes nothing. Refused ``not_found``, and ``invalid`` for a
-        page a device could not take. Returns ``{"revision", "page", "undo"}``."""
+        page a device could not take or, from a panel that does not
+        ``knows_ipad``, an iPad's. Returns ``{"revision", "page", "undo"}``."""
         page = self.library_page_version(item_id, version_id)
         _kind, stored = self._library_item_id("pages", item_id)
+        self._check_knows_ipad(stored, knows_ipad)
         now = self._library["pages"][stored]
         validate_document("pages", {"schemaVersion": 1, "pages": [page]})
         try:
             change = replace_item(
-                self._library, "pages", stored, page, knows_kinds=True, knows_styles=True
+                self._library,
+                "pages",
+                stored,
+                page,
+                knows_kinds=True,
+                knows_styles=True,
+                knows_ipad=True,
             )
         except LibraryError as err:
             raise WatchConfigValidationError(err.message) from err
@@ -5034,7 +5116,15 @@ class WatchConfigStore:
     @staticmethod
     def _check_tiles_for(device_kind: str, tiles: Iterable[Mapping[str, Any]]) -> None:
         """Refuse a tile a watch cannot show on a watch's page, which the
-        library would drop without a word."""
+        library would drop without a word, and one outside the columns of an
+        iPad's page, which it would move. An iPhone's and a watch's places are
+        not looked at, as they never were: old pages may hold any."""
+        if device_kind == IPAD_KIND:
+            for tile in tiles:
+                if not fits_columns(tile, PAD_COLUMNS):
+                    raise WatchConfigValidationError(
+                        f"tile {tile.get('id')} is not inside the {PAD_COLUMNS} columns of an iPad page"
+                    )
         if device_kind != WATCH_KIND:
             return
         for tile in tiles:
@@ -5046,8 +5136,8 @@ class WatchConfigStore:
 
     def device_pages(self, owner_watch_id: str) -> list[dict[str, Any]]:
         """The library pages of one device, in its order: ``{"item_id",
-        "page_id", "name", "icon", "hidden", "revision", "tiles": <how many>,
-        "owners": [every device that has it]}``. Its system pages are no
+        "page_id", "device_kind", "name", "icon", "hidden", "revision",
+        "tiles": <how many>, "owners": [every device that has it]}``. Its system pages are no
         library pages."""
         self._check_library()
         self._check_available(owner_watch_id)
@@ -5061,6 +5151,7 @@ class WatchConfigStore:
                 {
                     "item_id": pick["id"],
                     "page_id": page["id"],
+                    "device_kind": device_kind_of_item(self._library, pick["id"]),
                     "name": page.get("name") or "Page",
                     "icon": page.get("switcherIcon"),
                     "hidden": pick.get(HIDDEN_KEY) is True,
@@ -5122,10 +5213,13 @@ class WatchConfigStore:
         *,
         updated_by: str,
         may_take: ItemJudge | None = None,
+        device_kind: str | None = None,
     ) -> dict[str, Any]:
         """A new page last on one device, under the id its maker chose:
-        empty, or with the content of ``page``. Asked again, it is answered
-        with ``already``. Refused as :meth:`library_add_page` is, and
+        empty, or with the content of ``page``. ``device_kind`` ``ipad`` makes
+        an iPad's page, which only an iPad may have (``wrong_kind``); with
+        none it is the device's own kind, an iPhone's for an iPad. Asked again,
+        it is answered with ``already``. Refused as :meth:`library_add_page` is, and
         ``invalid`` for an id that is no UUID or that another page of this
         home has, an empty name, content the apps could not read, or a tile
         the device cannot show. ``{"page_id", "revision": <the page's>,
@@ -5139,14 +5233,39 @@ class WatchConfigStore:
             content = read_new_page(page, page_id.upper(), name.strip())
         except EditError as err:
             raise WatchConfigValidationError(str(err)) from err
-        self._check_tiles_for(self._kind_of(owner_watch_id), content["items"])
+        page_kind = self._page_kind_for(owner_watch_id, device_kind)
+        self._check_tiles_for(page_kind, content["items"])
+        if page_kind == IPAD_KIND and page is None:
+            # An iPad's page fits its screen until somebody says otherwise.
+            content = with_key(content, "fitToScreen", True)
         self.library_add_page(
             owner_watch_id,
             {"schemaVersion": 1, "pages": [content]},
             updated_by=updated_by,
             may_take=may_take,
+            device_kind=page_kind,
         )
         return {**self._made_page(owner_watch_id, page_id), "already": False}
+
+    def _page_kind_for(self, owner_watch_id: str, device_kind: Any = None) -> str:
+        """The kind of a new page for one device: what was asked for, refused
+        ``wrong_kind`` where the device may not hold it, else the device's own
+        (an iPhone's for an iPad)."""
+        owner_kind = self._kind_of(owner_watch_id)
+        if device_kind is None:
+            return page_family(owner_kind)
+        if device_kind not in PAGE_KINDS:
+            raise WatchConfigValidationError(
+                f"device_kind must be one of {', '.join(PAGE_KINDS)}"
+            )
+        if device_kind not in kinds_held(owner_kind):
+            raise WatchConfigLinkError(
+                "wrong_kind",
+                "Only an iPad has iPad pages."
+                if device_kind == IPAD_KIND
+                else f"{owner_watch_id} has no pages of that kind",
+            )
+        return device_kind
 
     def device_page_copy(
         self,
@@ -5156,6 +5275,7 @@ class WatchConfigStore:
         new_page_id: Any,
         name: Any = None,
         *,
+        device_kind: str | None = None,
         updated_by: str,
         may_take: ItemJudge | None = None,
     ) -> dict[str, Any]:
@@ -5163,16 +5283,22 @@ class WatchConfigStore:
         the same device, under the id its maker chose (:func:`library.copy_page`).
         The two never follow each other. It brings the status pages its tiles
         open, less those ``may_take`` says no to. Asked again, it is
-        answered with ``already``.
+        answered with ``already``. ``device_kind`` ``ipad`` makes it to fill an
+        iPad's screen; with none a copy is what the page is, where the target
+        may have such a page, else the target's own kind.
 
         Refused ``not_found`` for a page the device does not have, ``invalid``
         for an id that is no UUID or that another page has, or an empty name,
-        ``no_pages_record`` for a target that holds no pages yet and
-        ``awaiting_move``. ``{"page_id", "revision", "already", "left_out":
-        [{"name", "reason"}]}``."""
+        ``no_pages_record`` for a target that holds no pages yet,
+        ``wrong_kind`` for an iPad's page and no iPad, and ``awaiting_move``.
+        ``{"page_id", "revision", "already", "left_out": [{"name",
+        "reason"}]}``."""
         item_id = self._device_page(owner_watch_id, page_id)
         target_owner = self._check_holds_pages(target_owner)
-        kind = self._kind_of(target_owner)
+        if device_kind is None:
+            own = device_kind_of_item(self._library, item_id)
+            device_kind = own if own in kinds_held(self._kind_of(target_owner)) else None
+        kind = self._page_kind_for(target_owner, device_kind)
         if (made := self._made_page(target_owner, new_page_id)) is not None:
             return {**made, "left_out": copied_tiles(self._library, item_id, kind)[1]}
         try:
@@ -5181,7 +5307,13 @@ class WatchConfigStore:
             if may_take is not None:
                 status = _takeable(copied.library, "status_pages", status, may_take)
             lib = pick_page(
-                copied.library, target_owner, "pages", copied.id, True, status, device_kind=kind
+                copied.library,
+                target_owner,
+                "pages",
+                copied.id,
+                True,
+                status,
+                device_kind=self._kind_of(target_owner),
             ).library
         except LibraryError as err:
             raise WatchConfigLinkError(err.code, err.message) from err
@@ -5510,7 +5642,8 @@ class WatchConfigStore:
         ``check_items``). ``device_kind`` is the kind of device a page is for,
         which a page needs. No record is written, so no device changes.
 
-        Refused ``invalid`` for a menu, a page with no kind, a document of
+        Refused ``invalid`` for a menu, a page with no kind, an iPad's page
+        with a tile outside its columns, a document of
         another shape or with other than one page, a system page, or an id
         the library already holds. Returns ``{"id": <the item's id>,
         "revision": 1}``."""
@@ -5521,6 +5654,8 @@ class WatchConfigStore:
         pages = document[_KIND_LIST_KEYS[kind]]
         if len(pages) != 1:
             raise WatchConfigValidationError("the document must hold exactly one page")
+        if kind == "pages" and device_kind == IPAD_KIND:
+            self._check_tiles_for(IPAD_KIND, _tiles_by_id(pages[0]).values())
         try:
             created = create_item(self._library, kind, pages[0], device_kind=device_kind)
         except LibraryError as err:
@@ -5550,6 +5685,7 @@ class WatchConfigStore:
         *,
         updated_by: str = WATCH_CONFIG_PANEL_WRITER,
         may_take: ItemJudge | None = None,
+        device_kind: str | None = None,
     ) -> dict[str, Any]:
         """A new page made in the library and put on one device that already
         holds pages, as the panel's New page and its tick do
@@ -5562,14 +5698,16 @@ class WatchConfigStore:
         pages the device runs (the panel's ``mayMakeFirst``). A pick that is
         refused takes the new page out of the library again, so a refusal
         leaves the library as it was. ``may_take`` limits the status pages its
-        tiles bring along, as for :meth:`library_pick`.
+        tiles bring along, as for :meth:`library_pick`. ``device_kind`` is as
+        for :meth:`device_page_create`.
 
         Refused as those two are, and ``no_pages_record``. Returns ``{"id":
         <the page's id>, "revisions": {owner: {kind: revision}}}``."""
         self._check_library()
         owner_watch_id = self._check_holds_pages(owner_watch_id)
+        page_kind = self._page_kind_for(owner_watch_id, device_kind)
         before = self._library
-        created = self.library_create_item("pages", document, self._kind_of(owner_watch_id))
+        created = self.library_create_item("pages", document, page_kind)
         try:
             picked = self.library_pick(
                 owner_watch_id,
@@ -5616,7 +5754,7 @@ class WatchConfigStore:
                 "has_pages", f"{owner_watch_id} holds pages already"
             )
         before = self._library
-        created = self.library_create_item("pages", document, self._kind_of(owner_watch_id))
+        created = self.library_create_item("pages", document, self._page_kind_for(owner_watch_id))
         try:
             picked = self.library_pick(
                 owner_watch_id, "pages", created["id"], on=True, updated_by=updated_by
@@ -5730,9 +5868,9 @@ class WatchConfigStore:
         self._check_library()
         if not isinstance(item_id, str) or not item_id:
             raise WatchConfigValidationError("item_id is required")
-        if device_kind not in DEVICE_KINDS:
+        if device_kind not in PAGE_KINDS:
             raise WatchConfigValidationError(
-                f"device_kind must be one of {', '.join(DEVICE_KINDS)}"
+                f"device_kind must be one of {', '.join(PAGE_KINDS)}"
             )
         owner_ids = [] if owner_ids is None else owner_ids
         if not isinstance(owner_ids, list):
@@ -5879,7 +6017,7 @@ class WatchConfigStore:
                 device_kind: sum(
                     1 for info in lib["page_info"].values() if info["device_kind"] == device_kind
                 )
-                for device_kind in DEVICE_KINDS
+                for device_kind in PAGE_KINDS
             },
             # Made from the file of a build whose pages were for both kinds.
             "split": "split_from" in lib,
@@ -6051,6 +6189,19 @@ class WatchConfigStore:
                         f"an iPhone does not keep: {', '.join(dropped)}"
                     )
 
+    def ipad_pages_staying(self, source_owner: str, target_owner: str) -> int:
+        """How many pages of ``source_owner`` a move to ``target_owner`` leaves
+        behind, because only an iPad has them. Asked before the move."""
+        if IPAD_KIND in kinds_held(self._kind_of(target_owner)):
+            return 0
+        if self._document(target_owner, "pages") is not None:
+            return 0
+        return sum(
+            1
+            for pick in self._library["picks"].get(source_owner, {}).get("pages", [])
+            if "page" not in pick and device_kind_of_item(self._library, pick["id"]) == IPAD_KIND
+        )
+
     def move_owner(
         self,
         source_owner: str,
@@ -6100,7 +6251,8 @@ class WatchConfigStore:
         A page is for one kind of device, so between a watch and an iPhone the
         target gets copies of the source's pages, once, under the same page
         ids, in the same order (:func:`library.move_picks`, where ``may_take``
-        answers for the person moving). A ``pages`` record that changes for it
+        answers for the person moving). An iPad's pages stay in the library
+        when the target is no iPad (:meth:`ipad_pages_staying` tells how many). A ``pages`` record that changes for it
         (a tile the watch cannot show) goes one revision on, with the one that
         moved in its history. The source's own pages stay in the library.
         """

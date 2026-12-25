@@ -316,11 +316,11 @@ def test_the_pages_of_a_device(env) -> None:
     env.store.device_pages_arrange(WATCH, hide=[DEN.lower()], updated_by=PHONE)
     assert env.store.device_pages(WATCH) == [
         {
-            "item_id": HOME, "page_id": HOME, "name": "Home", "icon": None, "hidden": False,
+            "item_id": HOME, "page_id": HOME, "device_kind": "watch", "name": "Home", "icon": None, "hidden": False,
             "revision": 1, "tiles": 1, "owners": [WATCH],
         },
         {
-            "item_id": DEN, "page_id": DEN, "name": "Den", "icon": None, "hidden": True,
+            "item_id": DEN, "page_id": DEN, "device_kind": "watch", "name": "Den", "icon": None, "hidden": True,
             "revision": 1, "tiles": 2, "owners": [WATCH, WATCH_2],
         },
     ]
