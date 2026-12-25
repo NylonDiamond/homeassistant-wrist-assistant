@@ -86,6 +86,7 @@ import {
 } from "./stage.js";
 import { WATCH_BAND_RATIO, tileIdOf, IS_MAC, NO_TILES_TEXT, OPTION_KEY } from "./editor-shared.js";
 import { type MoveGesture, type CarriedTile, type ResizeGesture, gesturePage } from "./editor-gestures.js";
+import { PAD_WAYS, UPRIGHT_TEXT, uprightPage } from "./pad-upright.js";
 import { type ClosingSpot, type OpenSpot, closingSpots, moveChanges, openSpots } from "./page-moving.js";
 import type { WaPageEditor } from "./page-editor.js";
 
@@ -104,7 +105,7 @@ export type EditorStageHost = Pick<WaPageEditor,
   | "scrub" | "selectTile" | "selectedPageId" | "selectedSmartRuleId" | "selectedTileId"
   | "setLive" | "setTestValue" | "setZoom" | "shown" | "stacked" | "stageFit" | "stageGeom"
   | "stageHoverTileId" | "stageScale" | "stageToast" | "closeToast" | "swallowTileClick" | "templateRenders" | "testStates" | "testedIds"
-  | "tileOn" | "uiState" | "untickAsk" | "updateComplete" | "viewName" | "wholePage" | "zoom">;
+  | "tileOn" | "uiState" | "untickAsk" | "updateComplete" | "upright" | "uprightOn" | "viewName" | "wholePage" | "zoom">;
 
 const STAGE_WATCH_END_TEXT = "The mark beside the watch shows where its screen ends. The page scrolls on below it.";
 const stagePhoneEndText = (phone: string) => `The mark beside the ${phone} shows where its screen ends. The page scrolls on below it.`;
@@ -181,7 +182,8 @@ export function renderStage(host: EditorStageHost, page: WatchPage, pages: reado
   // An iPhone is drawn as an iPhone, its page laid out in the pages screen's
   // pages area (`phone-frame.ts`), at half the watch's zoom so the taller
   // phone fits the same stage.
-  const phoneLayout = host.phoneLayoutOf(owner, page);
+  const upright = host.uprightOn;
+  const phoneLayout = host.phoneLayoutOf(owner, page, upright);
   const phone = phoneLayout !== undefined;
   const screen = phoneLayout === undefined ? (caseForScreenSize(owner?.screen_size) ?? REFERENCE_CASE).screen : phonePagesScreen(phoneLayout);
   const smart = isSmartWatchPage(page);
@@ -195,7 +197,7 @@ export function renderStage(host: EditorStageHost, page: WatchPage, pages: reado
   const asOnWatch = headers && host.asOnWatch;
   const scale = phone ? host.stageScale * PHONE_STAGE_ZOOM : host.stageScale;
   const input: WatchPagePreviewInput = {
-    page, pages, screen, states, home: host.hass, icons: host.icons, scale, catalog: host.pickerCatalog, templates: host.templateRenders,
+    page: upright ? uprightPage(page) : page, pages, screen, states, home: host.hass, icons: host.icons, scale, catalog: host.pickerCatalog, templates: host.templateRenders,
     // The watch's own settings, for its page dots and its page title mode.
     behavior: host.behavior,
     // The look of the newest device of the kind that shows the page.
@@ -235,20 +237,21 @@ export function renderStage(host: EditorStageHost, page: WatchPage, pages: reado
   }
   // Set again by the selected tile, if the edit screen draws one Free.
   const kind: WatchScreen = phone ? "iphone" : "watch";
-  const scrolls = !smart && (asOnWatch || map ? watchPagePreviewScrolls(page, screen, phone) : editStage(host, page, input, kind).scrolls);
-  const empty = !smart && !map && !asOnWatch && tiles === 0;
+  const scrolls = !smart && (asOnWatch || upright || map ? watchPagePreviewScrolls(input.page, screen, phone) : editStage(host, page, input, kind).scrolls);
+  const empty = !smart && !map && !asOnWatch && !upright && tiles === 0;
   // Watch view and an empty page are statuses, said whatever Help says;
   // how to use the stage and where the screen ends are help, said only
   // while Help is on (the inspector's switch, `helpOn`).
-  const status = smart ? undefined
+  const status = upright ? UPRIGHT_TEXT
+    : smart ? undefined
     : map ? WATCH_MAP_PAGE_WORDS.stage
     : asOnWatch ? `Shown as the ${phone ? host.phoneWord : "watch"} draws it: headers close up the rows below them. Turn off ${host.viewName} to edit.`
     : empty ? NO_TILES_TEXT
     : undefined;
-  const help = !host.helpOn || smart || map || asOnWatch || empty ? undefined
+  const help = !host.helpOn || smart || map || asOnWatch || upright || empty ? undefined
     : `Click a tile to change it, Shift or ${IS_MAC ? "Cmd" : "Ctrl"}-click to pick several. Drag a tile to move it: onto another tile the two trade places, between two rows it gets a row of its own, at another tile's side it sits beside it. Pull an edge or the corner to resize it. Hold ${OPTION_KEY} to keep sizes. Arrow keys move the selected tile, Shift and an arrow resize it, Tab picks the next one. Hidden tiles and spacers show with a dashed edge.`;
   const fold = scrolls && host.helpOn;
-  const gone = host.editableTilePage(page) && !asOnWatch ? goneTileIds(host.hass, page) : [];
+  const gone = host.editableTilePage(page) && !asOnWatch && !upright ? goneTileIds(host.hass, page) : [];
   const settings: TemplateResult[] = [];
   // One line over the dock: the note, else the picked tile's states.
   const coach = renderCoach(host, page);
@@ -262,10 +265,10 @@ export function renderStage(host: EditorStageHost, page: WatchPage, pages: reado
         ${fold ? html`<span class="tail pe-fold-text">${phone ? stagePhoneEndText(host.phoneWord) : STAGE_WATCH_END_TEXT}</span>` : nothing}
       </div>` : nothing}
       <div class="pe-stage-body">
-        ${renderDevice(host, page, input, kind, smart || map || asOnWatch ? renderWatchPagePreview(input) : renderEditScreen(host, page, input, kind), settings)}
+        ${renderDevice(host, page, input, kind, smart || map || asOnWatch || upright ? renderWatchPagePreview(input) : renderEditScreen(host, page, input, kind), settings)}
       </div>
       ${renderStageToast(host)}
-      <div class="pe-dock-area">
+      <div class="pe-dock-area${host.previewKind === "ipad" ? " pad" : ""}">
         ${coach}
         ${renderStageTools(host, headers, smart, phone, coach === nothing ? renderLiveStrip(host, page, tile) : nothing)}
       </div>
@@ -291,7 +294,7 @@ function renderTryPill(host: EditorStageHost): TemplateResult | typeof nothing {
 function renderCoach(host: EditorStageHost, page: WatchPage): TemplateResult | typeof nothing {
   const hint = host.gestures.hint();
   if (hint !== undefined) return html`<div class="pe-coach pe-coach-hint" role="note"><span>${hint}</span></div>`;
-  if (host.coachDone || !host.editableTilePage(page) || watchPageTiles(page).length === 0 || host.asOnWatch) return nothing;
+  if (host.coachDone || !host.editableTilePage(page) || watchPageTiles(page).length === 0 || host.asOnWatch || host.uprightOn) return nothing;
   if (watchTryLabel(host.uiState, host.shown) !== undefined || watchPageTryLabel(host.uiState, host.shown, host.selectedPageId) !== undefined) return nothing;
   return html`<div class="pe-coach" role="note">
     <span class="pe-coach-ic" aria-hidden="true">${uiIcon("tap")}</span>
@@ -509,6 +512,9 @@ export function renderStageTools(host: EditorStageHost, headers: boolean, smart:
   return html`<div class="stage-tools pe-dock pe-fbar" role="toolbar" aria-label="Stage tools">
     ${states === nothing ? nothing : html`${states}${sep}`}
     ${renderCaption(host, phone ? "iphone" : "watch")}${sep}
+    ${host.previewKind !== "ipad" ? nothing : html`<span class="tb-ways" role="radiogroup" aria-label="How the iPad is held">${PAD_WAYS.map((way) => html`<button
+      type="button" role="radio" class="tb ${host.upright === way.upright ? "lit" : ""}" aria-checked=${host.upright === way.upright ? "true" : "false"} title=${way.title}
+      @click=${() => { host.upright = way.upright; host.gestures.cancelGestures(); }}>${way.label}</button>`)}</span>${sep}`}
     <span class="tb-zoom" role="group" aria-label="Zoom">
       <button class="tb icon pe-zoom-out" ?disabled=${scale <= stageZoomOut(scale, PAGE_ZOOM_STEPS)} aria-label="Zoom out" title="Zoom out"
         @click=${() => host.setZoom(stageZoomOut(scale, PAGE_ZOOM_STEPS))}>−</button>

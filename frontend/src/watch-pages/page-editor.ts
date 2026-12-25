@@ -596,6 +596,9 @@ export class WaPageEditor extends LitElement {
   /** Draw the page as the watch does, headers pulling the rows up. Read
    * only. */
   @state() asOnWatch = false;
+  /** Draw an iPad page as the iPad turns it upright (`pad-upright.ts`). Read
+   * only. */
+  @state() upright = false;
   /** Draw the tiles in Home Assistant's real states (the Live switch);
    * off, every tile is drawn lit. Remembered between visits. */
   @state() liveStates = loadStageLive();
@@ -823,8 +826,15 @@ export class WaPageEditor extends LitElement {
     return owner === undefined ? undefined : ownPageKind({ kind: deviceKindOf(owner) === "iphone" ? "iphone" : "watch", form: ipadPagesHere() ? owner.form : undefined });
   }
 
-  /** Editing is off while a page with headers is shown as on the watch. */
+  /** An iPad page is shown as it is upright. */
+  get uprightOn(): boolean {
+    return this.upright && this.onPad;
+  }
+
+  /** Editing is off while a page with headers is shown as on the watch, and
+   * while an iPad page is shown upright. */
   editingOff(page = this.currentPage()): boolean {
+    if (this.uprightOn) return page !== undefined;
     return this.asOnWatch && page !== undefined && watchPageHasHeader(page);
   }
 
@@ -2225,6 +2235,7 @@ export class WaPageEditor extends LitElement {
 
   /** The name on the stage's view toggle, for the lines that point at it. */
   get viewName(): string {
+    if (this.uprightOn) return "Upright";
     return this.onPhone ? `${atStart(this.phoneWord)} view` : "Watch view";
   }
 
@@ -2730,15 +2741,16 @@ export class WaPageEditor extends LitElement {
    * are read, as the phone draws with none), its pages ending at the bar
    * its dots settings and its shown pages size; undefined on a watch. The
    * model is `owner`'s, else the one the iPhone picture is drawn for
-   * (`pictureOwnerOf`). */
-  phoneLayoutOf(owner: OwnerSummary | undefined, page: WatchPage | undefined = this.currentPage()): PhonePagesLayout | undefined {
+   * (`pictureOwnerOf`). `upright` for the stage alone: a tile's own pictures
+   * have the size it has on its side. */
+  phoneLayoutOf(owner: OwnerSummary | undefined, page: WatchPage | undefined = this.currentPage(), upright = false): PhonePagesLayout | undefined {
     if (!this.onPhone) return undefined;
     const shown = owner ?? this.pictureOwnerOf(this.previewKind) ?? this.ownerList.find((o) => o.owner_watch_id === this.watchId);
     const document = this.draft?.document;
     const visible = document === undefined ? 0
       : watchPagesOf(this.contextPages(document)).filter((p) => p.isHidden !== true && p.isSystemPage !== true).length;
     const look = phonePageLookOf(this.behavior);
-    return phonePagesLayout(this.onPad ? padModel(shown?.screen_size) : phoneModelForScreenSize(shown?.screen_size, shown?.platform), {
+    return phonePagesLayout(this.onPad ? padModel(shown?.screen_size, upright) : phoneModelForScreenSize(shown?.screen_size, shown?.platform), {
       look, light: phoneDrawsLight(this.hass),
       // Before a draft, the phone's own defaults.
       ...(document === undefined ? {} : { dots: phonePagesDotsOf(this.behavior, visible, look) }),
@@ -2910,7 +2922,7 @@ export class WaPageEditor extends LitElement {
 
   /** The iPad the page is drawn on. */
   private padSize(): PhoneModel {
-    return padModel(this.pictureOwnerOf(this.previewKind)?.screen_size);
+    return padModel(this.pictureOwnerOf(this.previewKind)?.screen_size, this.upright);
   }
 
   /** A zoom step, or undefined for Fit. Kept while the editor is open only. */
