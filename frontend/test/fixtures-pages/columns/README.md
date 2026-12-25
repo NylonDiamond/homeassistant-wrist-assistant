@@ -54,18 +54,22 @@ another column on the day it shows. A place outside the page is first moved insi
    (under 12 rows), they stand beside each other at 12 wide and get higher, up to one and a half times.
 6. Rows over all 36 columns get narrower. A tile of 12 columns or more never gets under 12, and one of 6 or more never
    under 6, as many looks need that. The others in the row give more. When there is no room for that, the row is broken.
+   When that would leave a few narrow tiles alone in a row, wide ones go down to 9 instead, so a narrow side bar stays
+   beside the rest. When even that does not go, narrow tiles that stood under each other go beside each other.
    Such rows get higher, up to one and a half times, until the page fills as much of the upright screen (32 rows) as it
    filled on its side (21).
 7. Uneven columns would leave a hole when something wide comes next. Over 4 rows, the columns go under that wide part
-   together with the columns there, or else the last tiles are put over the whole width.
-8. A tile that did not change its width keeps its height. The others never get under 5 rows (6 when narrower than 12), or
-   under what they had. A narrow tile never grows to more than about twice as high as wide.
+   together with the columns there, or else the last tiles are put over the whole width. Those also go over the whole
+   width when the hole is as high as they are: the third of three tiles in a row, above a header.
+8. A row in which no tile changed its width keeps its height. The tiles of other rows never get
+   under 5 rows (6 when narrower than 12), or under what they had. A narrow tile never grows to more than about twice as
+   high as wide. A header keeps its one row, right above what is under it.
 
 ## Turning to 12
 
 1. A page that fits in 12 columns is left alone.
 2. Every lane goes under the one before it, from left to right and down. Lanes of 12 stay as they are.
-3. Halves of 18 go back to 12 wide, with their heights.
+3. Halves of 18 go back to 12 wide, with their heights. Only a narrow tile that was grown very high gets lower.
 4. Wider parts get as narrow as rule 6 above allows, or their rows are broken. From 24 columns they get three fifths as high,
    from 36 about half.
 

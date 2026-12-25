@@ -137,8 +137,9 @@ function wrongs(tiles: readonly PadTile[], to: 24 | 12): string[] {
     if (p.col < 0 || p.row < 0 || p.colSpan < 1 || p.rowSpan < 1 || p.col + p.colSpan > to) out.push(`${id} is outside`);
     now.forEach((q, j) => { if (j > i && overlap(p, q)) out.push(`${id} is over ${tiles[j]!.id}`); });
     if (was.isHeader && p.rowSpan !== was.rowSpan) out.push(`${id} is ${p.rowSpan} high`);
-    // Many looks need a whole iPhone row, or half of one.
-    if (p.colSpan < (was.colSpan >= 12 ? 12 : Math.min(was.colSpan, 6)) && !padLanes(tiles, 36).some((l) => l.width === 18)) out.push(`${id} is ${p.colSpan} wide`);
+    // Many looks need a whole iPhone row, or half of one. A wide tile
+    // goes down to 9 when a narrow one would stand alone otherwise.
+    if (p.colSpan < (was.colSpan >= 12 ? 9 : Math.min(was.colSpan, 6)) && !padLanes(tiles, 36).some((l) => l.width === 18)) out.push(`${id} is ${p.colSpan} wide`);
     if (!was.isHeader) return;
     // What stood right under a header, and nowhere else, still does.
     tiles.forEach((t, j) => {
