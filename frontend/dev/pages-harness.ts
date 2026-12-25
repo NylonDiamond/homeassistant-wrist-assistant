@@ -36,6 +36,8 @@ import { dismissLater, laterToast, onLaterChange, undoLater } from "../src/delet
 import { notePageVersions } from "../src/library/client.js";
 import { noteIpadPages } from "../src/page-kind.js";
 import { ALEX_PAD, PAD_SCREEN, padPages, wantsPad } from "./harness-pad.js";
+import { pageFilledForPad } from "../src/watch-pages/pad-copy.js";
+import type { WatchPage } from "../src/watch-pages/model.js";
 import type { IconProvider } from "../src/renderer.js";
 // The phone's menus as the app's tests write them, for `?menus`.
 import menusConfigured from "../test/fixtures-menus/02-configured.json";
@@ -569,14 +571,20 @@ const withLiveHome = withPad || new URLSearchParams(location.search).has("liveho
 interface LivePages { states: Record<string, HassEntityState>; pages: Record<string, { iphone: Json; watch: Json }> }
 const READY = LAID_OUT as unknown as LivePages;
 
+/** A page as an iPad gets it: the iPhone's, made to fill its screen. */
+const forPad = (page: Json, message: Json): Json => (message.device_kind === "ipad" ? pageFilledForPad(page as unknown as WatchPage) as unknown as Json : page);
+
 /** A ready-made page of that home, with ids of its own. */
 function readyLive(message: Json): Json | undefined {
+  // One of those only an iPad has.
+  if (message.live === true && message.device_kind === "ipad" && message.kind === "house") return { page: { ...clone(padPages(READY)[0]!), id: message.page_id, name: message.name } };
   const page = message.live === true ? READY.pages[String(message.kind)]?.[message.device_kind === "watch" ? "watch" : "iphone"] : undefined;
-  return page === undefined ? undefined : { page: { ...clone(page), id: message.page_id, name: message.name } };
+  return page === undefined ? undefined : { page: forPad({ ...clone(page), id: message.page_id, name: message.name }, message) };
 }
 
 /** What New page offers: every page of the table, the ones that home has
  * nothing for with their reason. */
+const READY_HOUSE = { kind: "house", name: "House", icon: "house.fill", line: "Your map, with the rooms beside it", ready: true };
 const readyLivePages = () => LIVE_PAGES.map((page) => {
   const ready = READY.pages[page.id] !== undefined;
   return { kind: page.id, name: page.name, icon: page.icon, line: page.line, ready, ...(ready ? {} : { why: page.id === "pool" ? "No pool, plants or sprinkler yet" : "Nothing for it yet" }) };
@@ -1333,7 +1341,7 @@ function answer(message: Json): unknown {
     }
     case `${LIB}/copy_to_kind`: {
       store.checkAvailable(true);
-      const { reply, owners } = library.copyToKind(message.item_id, message.device_kind, message.name as string | undefined, (message.owner_ids ?? []) as string[]);
+      const { reply, owners } = library.copyToKind(message.item_id, message.device_kind, message.name as string | undefined, (message.owner_ids ?? []) as string[], message.with_item_ids as string[] | undefined);
       return { ...reply, revisions: fileOwners(owners) };
     }
     case `${LIB}/page/edit`: {
@@ -1386,19 +1394,19 @@ function answer(message: Json): unknown {
       if (live !== undefined) return live;
       const rows = message.device_kind === "watch" ? 3 : 5;
       return {
-        page: {
+        page: forPad({
           id: message.page_id, name: message.name, cols: 12, rowUnits: true,
           items: (message.entity_ids as string[]).map((entityId, i) => ({
             id: `EA5E0000-0000-4000-8000-${String(i).padStart(12, "0")}`, entityId,
             gridCol: (i % 3) * 4, gridRow: Math.floor(i / 3) * rows, colSpan: 4, rowSpan: rows,
           })),
-        },
+        }, message as Json),
       };
     }
     case CMD.readyChoices: {
       return {
         rooms: [],
-        ...(withLiveHome ? { pages: readyLivePages() } : {}),
+        ...(withLiveHome ? { pages: [...(message.device_kind === "ipad" ? [READY_HOUSE] : []), ...readyLivePages()] } : {}),
         speakers: Object.entries(states).filter(([id]) => id.startsWith("media_player.")).slice(0, 14)
           .map(([id, s]) => ({ entity_id: id, name: String(s.attributes?.friendly_name ?? id), on: s.state === "playing" })),
       };

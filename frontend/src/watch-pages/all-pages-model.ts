@@ -75,7 +75,7 @@ export function emptyLibraryText(kind: CardKind, admin: boolean, onDevice?: stri
 /** The line in the surface's foot. On the board (`view`) a click on a
  * device's Focus pill focuses it. Cards has no column to click, and with a
  * device's tab on it has no order to drag: that is the board's. */
-export function footText(kind: CardKind, device: LinkDevice | undefined, selecting = false, view: "board" | "cards" = "board"): string {
+export function footText(kind: CardKind, device: LinkDevice | undefined, selecting = false, view: "board" | "cards" = "board", pad = false): string {
   const one = cardNoun(kind);
   if (selecting) return `Click ${cardNoun(kind, 2)} to pick them. Shift+click picks every ${one} between two.`;
   if (device !== undefined && view === "board") {
@@ -91,7 +91,7 @@ export function footText(kind: CardKind, device: LinkDevice | undefined, selecti
   }
   return kind === "status_pages"
     ? "Click a status page to edit it. Tick a device to put it there."
-    : `Click a page to edit it. Tick a device to show the page there. A page is for the watch or for the ${generalCopy("iPhone", "phone")}.`;
+    : `Click a page to edit it. Tick a device to show the page there. A page is for the watch${pad ? ", the" : " or for the"} ${generalCopy("iPhone", "phone")}${pad ? " or the iPad. An iPad shows iPhone pages too" : ""}.`;
 }
 
 /** The line under a card's name: "11 tiles", "Smart page", "1 row · starter". */

@@ -32,6 +32,7 @@
 // contract".
 
 import type { HassEntityState } from "../ha-api.js";
+import { pageColumns } from "../page-kind.js";
 import pageKeys from "./page-keys.json";
 import tileSmart from "./tile-smart.json";
 import { type WatchEditOptions, findWatchPage, randomWatchId, sameWatchId } from "./edit.js";
@@ -1476,7 +1477,7 @@ export function smartSyntheticPage(page: WatchPage, states: States | undefined, 
   const config = readSmartConfig(page);
   if (config === undefined) return page;
   const groups = smartActiveGroups(config, states);
-  return { ...page, items: smartPageLayout(config, groups), switcherText: smartPageTitle(config, groups, states, table) };
+  return { ...page, items: smartPageLayout(config, groups, pageColumns(page)), switcherText: smartPageTitle(config, groups, states, table) };
 }
 
 /** The domains more than one rule names, in first rule order. */

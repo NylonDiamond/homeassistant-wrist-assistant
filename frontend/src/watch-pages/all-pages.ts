@@ -73,7 +73,7 @@ import { type BoardCell, type BoardColumn, type BoardDrag, type BoardMenuItem, t
 import { type TicksInput, libraryTicksStyles, tickChips } from "../library/ticks.js";
 import { type IconProvider, REFERENCE_CASE } from "../renderer.js";
 import { renderTeachCard, teachStyles } from "../teach-loop.js";
-import { drawnAs, holdsKind, isPadPage, kindIcon, ownPageKind, pageKindFor, pageKindFrom } from "../page-kind.js";
+import { drawnAs, holdsKind, isPad, isPadPage, kindIcon, ownPageKind, pageKindFor, pageKindFrom } from "../page-kind.js";
 import { uiIcon } from "../ui-icons.js";
 import { SHELF_TAB, deviceTabsStyles, focusedOnBoard, libraryDeviceTabs, newPageAsked, noteBoardFocus, pickShelf, shelfPicked, takeNewPageAsked } from "../library/device-tabs.js";
 import { menuDevicesStyles, menuDevicesWord, renderDeviceDots } from "../watch-menus/menu-device-pick.js";
@@ -165,7 +165,7 @@ import { PAGE_VERSIONS_WORDS, PageVersionsDialog, pageVersionsStyles } from "./p
 import { CopyToKindDialogs, copyToKindStyles } from "./copy-to-kind-dialog.js";
 import { resolvePageStyles } from "./page-styles.js";
 import { type ReadyChoices, type ReadyLivePage, type ReadySpeaker, dressReadyPage, fetchReadyChoices, fetchReadyPage } from "./ready-page.js";
-import { readyAsk } from "./ready-pages.js";
+import { isOnlyPad, readyAsk, readyPictureWidth } from "./ready-pages.js";
 import {
   type NewPageForm,
   type NewPageStart,
@@ -376,6 +376,8 @@ export class WaAllPages extends LitElement {
   @state() private pageForm?: NewPageForm;
   /** What this home can fill, asked once each time New page opens. */
   private choices?: Promise<ReadyChoices>;
+  /** They are those for a page only an iPad gets, which are a few more. */
+  private choicesForPad = false;
   /** The ready-made pages New page offers; undefined until Home Assistant
    * answered, none when it could not. */
   @state() private readyPages?: readonly ReadyLivePage[];
@@ -860,6 +862,12 @@ export class WaAllPages extends LitElement {
    * is back. */
   private askHome = (): void => {
     if (this.pageForm === undefined) return this.stopListeningForReconnect();
+    const forPad = isOnlyPad(newPageKinds(this.pageForm, this.pageSheetContext(), this.devices));
+    if (forPad !== this.choicesForPad) {
+      this.choicesForPad = forPad;
+      this.choices = undefined;
+      this.readyPages = undefined;
+    }
     for (const [key, shot] of this.readyShots) if (shot === null) this.readyShots.delete(key);
     const asked = this.askChoices();
     if (asked === undefined || asked === this.readyFrom) {
@@ -870,6 +878,9 @@ export class WaAllPages extends LitElement {
       if (this.pageForm === undefined || this.choices !== asked) return;
       this.readyFrom = asked;
       this.readyPages = answer.pages ?? [];
+      // One that only an iPad has, picked before the page was for more.
+      const { ready, ...others } = this.pageForm;
+      if (ready !== undefined && !this.readyPages.some((page) => page.kind === ready)) this.pageForm = others;
       // Music was picked while nothing answered.
       if (this.pageForm.start === "music" && this.pageForm.speakers === undefined) {
         const { note: _note, ...form } = this.pageForm;
@@ -885,7 +896,7 @@ export class WaAllPages extends LitElement {
    * answer is not kept. */
   private askChoices(): Promise<ReadyChoices> | undefined {
     if (this.choices === undefined && this.hassNow !== undefined) {
-      const asked = fetchReadyChoices(this.hassNow);
+      const asked = fetchReadyChoices(this.hassNow, this.choicesForPad);
       this.choices = asked;
       asked.catch(() => { if (this.choices === asked) this.choices = undefined; });
     }
@@ -930,7 +941,7 @@ export class WaAllPages extends LitElement {
     if (shot === undefined || shot === null) return undefined;
     const iphone = drawnAs(kind) === "iphone";
     return renderPageRowPicture({
-      page: shot, width: iphone ? (both ? 70 : 78) : both ? 50 : 104, maxHeight: 150, tick: this.iconsTick, iphone, light: phoneDrawsLight(this.hassNow),
+      page: shot, width: readyPictureWidth(kind, both), maxHeight: 150, tick: this.iconsTick, iphone, light: phoneDrawsLight(this.hassNow),
       ...(this.shotStates === undefined ? {} : { states: this.shotStates }),
       ...(this.hassNow === undefined ? {} : { home: this.hassNow }),
       ...(this.icons === undefined ? {} : { icons: this.icons }),
@@ -1142,7 +1153,11 @@ export class WaAllPages extends LitElement {
   private renderPageSheet(form: NewPageForm, devices: readonly LinkDevice[]): TemplateResult {
     const library = this.lib.library;
     const waiting = library === undefined ? new Set<string>() : this.waiting(library);
-    const set = (next: NewPageForm) => { this.pageForm = next; void this.readShots(); };
+    const set = (next: NewPageForm) => {
+      this.pageForm = next;
+      if (isOnlyPad(newPageKinds(next, this.pageSheetContext(), this.devices)) === this.choicesForPad) void this.readShots();
+      else this.askHome();
+    };
     const ctx = this.pageSheetContext();
     const both = newPageKinds(form, ctx, devices).length > 1;
     return renderNewPageSheet(form, {
@@ -1613,7 +1628,7 @@ export class WaAllPages extends LitElement {
             : device !== undefined ? this.renderFocus(library, deviceView(library, device, what, this.search), listed)
             : this.renderBoardAll(library, listed)}
         </div>
-        <p class="ap-foot-line">${footText(what, device, this.selecting && (device === undefined || view === "cards"), view)}</p>
+        <p class="ap-foot-line">${footText(what, device, this.selecting && (device === undefined || view === "cards"), view, devices.some(isPad))}</p>
       </div>
     </div></div>`;
   }

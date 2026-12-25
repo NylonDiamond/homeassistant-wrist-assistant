@@ -11,7 +11,7 @@ import type { HassLike } from "./ha-api.js";
 import { type LineupDrag, type LineupGroup, type LineupLine, type LineupLook, homeLineupStyles, lineupLookStyles, renderLineupGroup } from "./home-lineup-look.js";
 import type { LibraryKind, MenuUnit } from "./library/client.js";
 import { MENU_UNIT_TITLES, holdsRecord, itemsFor, menuFor, pagesDocumentFor, sameId, type Library, type LibraryPick } from "./library/model.js";
-import { renderMenuRowPicture, renderPageRowPicture, renderStatusRowPicture, rowPictureStyles, watchPictureHeight } from "./library/row-picture.js";
+import { PAD_WIDER, renderMenuRowPicture, renderPageRowPicture, renderStatusRowPicture, rowPictureStyles, watchPictureHeight } from "./library/row-picture.js";
 import { LibraryController } from "./library/store.js";
 import { PagePhotoStore } from "./watch-pages/page-photo-store.js";
 import { PageTextStore } from "./watch-pages/page-text-store.js";
@@ -51,6 +51,8 @@ export class WaHomeLineup extends LitElement {
   @property({ attribute: false }) kind: "watch" | "iphone" = "watch";
   /** What the device runs, for its noun ("iPhone", "phone", "watch"). */
   @property({ attribute: false }) platform?: DevicePlatform;
+  /** The device is an iPad: iPad pages stand among its iPhone pages. */
+  @property({ attribute: false }) pad = false;
   /** The home keeps phone pages: an iPhone has pages, status pages and
    * menus. Without them an iPhone has none, and nothing is drawn. */
   @property({ attribute: false }) phones = false;
@@ -155,6 +157,7 @@ export class WaHomeLineup extends LitElement {
       ...(this.icons === undefined ? {} : { icons: this.icons }),
       tick: this.iconsTick,
       ...(this.platform === undefined ? {} : { platform: this.platform }),
+      pad: this.pad,
       photo: this.photoUrl,
       photoSize: this.photoSize,
       photoGlow: this.photoGlow,
@@ -195,7 +198,7 @@ export class WaHomeLineup extends LitElement {
 
   /** A device's name for the words, or "this watch". */
   private get device(): string {
-    return this.deviceName || `this ${nounFor(this.kind, this.platform)}`;
+    return this.deviceName || `this ${this.pad ? "iPad" : nounFor(this.kind, this.platform)}`;
   }
 
   /** Under a group: a remove's question, or what the last change did. */
@@ -478,6 +481,8 @@ export interface LineupDraw {
   pageWidth?: number;
   /** What the device runs, for its noun. Absent: the kind's Apple one. */
   platform?: DevicePlatform;
+  /** The device is an iPad: each page says which kind it is. */
+  pad?: boolean;
   /** Called once the menu pictures' code is in, to draw again. With none, a
    * menu's card has no picture. */
   onMenuPictureReady?: () => void;
@@ -504,7 +509,7 @@ export interface LineupDraw {
 
 /** The library's three groups for one device: pages, status pages, menus. */
 export function lineupGroups(library: Library, ownerId: string, kind: "watch" | "iphone", draw: LineupDraw): LineupGroup[] {
-  const word = nounFor(kind, draw.platform);
+  const word = draw.pad === true ? "iPad" : nounFor(kind, draw.platform);
   const iphone = kind === "iphone";
   const states = draw.hass?.states;
   const watchW = draw.pageWidth ?? PAGE_PICTURE_MIN;
@@ -523,10 +528,12 @@ export function lineupGroups(library: Library, ownerId: string, kind: "watch" | 
   const pageLines = linesOf("pages", (pick) => ({
     key: pick.id,
     name: pick.entry.name,
-    detail: pick.entry.detail,
+    // An iPad has iPhone pages too, so each says what it is.
+    detail: draw.pad === true && pick.entry.deviceKind !== undefined ? `${pick.entry.detail} · ${pick.entry.deviceKind === "ipad" ? "iPad" : "iPhone"}` : pick.entry.detail,
     hidden: pick.hidden,
     picture: renderPageRowPicture({
-      page: pick.entry.item as WatchPage, width: pageW, iphone, light: phoneDrawsLight(draw.hass),
+      // As wide as an iPhone page beside it, so it fits the card.
+      page: pick.entry.item as WatchPage, width: pick.entry.deviceKind === "ipad" ? Math.floor(pageW / PAD_WIDER) : pageW, iphone, light: phoneDrawsLight(draw.hass),
       ...(states === undefined ? {} : { states, home: draw.hass }),
       ...(draw.icons === undefined ? {} : { icons: draw.icons }),
       ...(draw.tick === undefined ? {} : { tick: draw.tick }),

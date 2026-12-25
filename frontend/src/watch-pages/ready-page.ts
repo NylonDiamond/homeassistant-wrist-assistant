@@ -65,8 +65,11 @@ export interface ReadyPageAsk {
   live?: boolean;
 }
 
-export async function fetchReadyChoices(hass: Pick<HassLike, "connection">): Promise<ReadyChoices> {
-  return hass.connection.sendMessagePromise<ReadyChoices>({ type: `${WS}/choices` });
+/** `pad` asks for a page only an iPad gets, which has a few pages no other
+ * device has. Nothing is said otherwise: an older Home Assistant knows no
+ * `device_kind` here. */
+export async function fetchReadyChoices(hass: Pick<HassLike, "connection">, pad = false): Promise<ReadyChoices> {
+  return hass.connection.sendMessagePromise<ReadyChoices>({ type: `${WS}/choices`, ...(pad ? { device_kind: "ipad" satisfies DeviceKind } : {}) });
 }
 
 export async function fetchReadyPage(hass: Pick<HassLike, "connection">, ask: ReadyPageAsk): Promise<WatchPage> {

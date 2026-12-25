@@ -59,7 +59,7 @@ export const SMALL_CARD_PICTURE_W = 76;
 
 /** How much wider an iPad page is drawn where an iPhone page would stand: it
  * lies on its side, so it still ends up lower than one. */
-const PAD_WIDER = 1.57;
+export const PAD_WIDER = 1.57;
 
 /** The watch screen every picture is laid out on, when the caller has no
  * device's own. */

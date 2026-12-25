@@ -309,7 +309,7 @@ function refit(band: Band, from: number, to: number, half = false): Band[] {
   if (from === to) return [band];
   const { cells } = band;
   const squeezed = columnsTo(cells, from, to, half);
-  if (squeezed) return [sized(squeezed, band.was, from, to)];
+  if (squeezed) return same(cells, squeezed) ? bandsOf(squeezed) : [sized(squeezed, band.was, from, to)];
 
   const groups = groupsOf(cells);
   if (groups.length > 1) return brokenRows(groups, to);
@@ -351,6 +351,7 @@ function brokenRows(groups: readonly Group[], to: number): Band[] {
     // Few narrow tiles keep their width.
     if (w * 3 < to * 2) return bandsOf(cells);
     const fit = columnsTo(cells, w, to);
+    if (fit && same(cells, fit)) return bandsOf(fit);
     return fit ? bandsOf(fit).map((b) => sized(b.cells, b.was, Math.max(w, to), to)) : bandsOf(cells).flatMap((b) => refit(b, w, to));
   });
 }
@@ -365,10 +366,17 @@ function joined(row: readonly Group[]): Group {
   return out;
 }
 
+/** No tile got another width, so none needs another height. */
+const same = (old: readonly Cell[], now: readonly Cell[]): boolean => old.every((c, n) => c.w === now[n]!.w);
+
 /** How high a band may get after its width changed. */
 function sized(cells: Cell[], was: number, from: number, to: number): Band {
   if (cells.every((c) => c.head)) return { cells, was, h: was, low: was, high: was };
-  const good = (h: number, test: (c: Cell, old: Cell) => boolean): boolean => rowsTo(cells, was, h).every((c, n) => c.head || test(c, cells[n]!));
+  // Lines that can not come closer would run into the next band.
+  const good = (h: number, test: (c: Cell, old: Cell) => boolean): boolean => {
+    const now = rowsTo(cells, was, h);
+    return bottom(now) <= h && now.every((c, n) => c.head || test(c, cells[n]!));
+  };
   let low = was;
   while (low > 1 && good(low - 1, (c, old) => c.h >= Math.min(old.h, c.w >= PAD_LANE ? 5 : 6))) low -= 1;
   let high = to > from ? Math.floor((was * 4) / 3) : Math.floor((was * 3) / 2);
@@ -430,13 +438,15 @@ function columnsTo(cells: readonly Cell[], from: number, to: number, any = false
 }
 
 /** Rows in step, but no two lines become one, so tiles that did not overlap
- * never will. A header keeps its one row. */
+ * never will. A header keeps its one row, right above what is under it. */
 function rowsTo(cells: readonly Cell[], from: number, to: number): Cell[] {
   if (from === to) return [...cells];
+  const heads = new Map<number, number>();
+  for (const c of cells) if (c.head) heads.set(...(c.r === 0 ? [c.h, c.h] as const : [c.r, rounded((c.r + c.h) * to, from) - c.h] as const));
   const y = new Map([[0, 0]]);
   let last = 0;
   for (const line of [...new Set(cells.flatMap((c) => [c.r, c.r + c.h]))].sort((a, b) => a - b)) {
-    if (line > 0) y.set(line, last = Math.max(last + 1, rounded(line * to, from)));
+    if (line > 0) y.set(line, last = Math.max(last + 1, heads.get(line) ?? rounded(line * to, from)));
   }
   return cells.map((c) => {
     const h = y.get(c.r + c.h)! - y.get(c.r)!;

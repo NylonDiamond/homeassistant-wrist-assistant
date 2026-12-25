@@ -14,7 +14,9 @@
 import type { DeviceKind } from "../src/library/client.js";
 import { PAD_COLUMNS, type PageDeviceLike, drawnAs, holdsKind, pageColumns, pageKindFrom, withKindColumns } from "../src/page-kind.js";
 import { WATCH_PAGES_LIST_UNITS } from "../src/watch-pages/merge.js";
-import { type WatchPageTile, tileDrawsOn, tileKind, tileLabel, tileTarget } from "../src/watch-pages/model.js";
+import { pageForOtherKind } from "../src/watch-pages/copy-to-kind.js";
+import { type WatchPage, type WatchPageTile, tileDrawsOn, tileKind, tileLabel, tileTarget } from "../src/watch-pages/model.js";
+import { joinedPadPage } from "../src/watch-pages/pad-join.js";
 
 export type Json = Record<string, unknown>;
 
@@ -311,12 +313,13 @@ export class HarnessLibrary {
   }
 
   /** `library/copy_to_kind`: a page of the other kind, made once. */
-  copyToKind(itemId: unknown, deviceKind: unknown, name: string | undefined, owners: readonly string[]): Written<{ id: string; page_id: string; revision: number; left_out: { name: string; reason: string }[] }> {
+  copyToKind(itemId: unknown, deviceKind: unknown, name: string | undefined, owners: readonly string[], withIds?: readonly string[]): Written<{ id: string; page_id: string; revision: number; left_out: { name: string; reason: string }[] }> {
     const kind = checkedKind(deviceKind);
     const from = this.held(itemId);
     if (from.deviceKind === kind) fail("wrong_kind", `page ${from.itemId} is for the ${KIND_WORDS[kind]} already`);
     if (name !== undefined && name.trim() === "") fail("invalid", "name must not be empty");
     for (const owner of owners) if (!this.holds(owner, kind)) fail("wrong_kind", `${owner} is not a device of that kind`);
+    if (withIds !== undefined) return this.joined([from, ...withIds.map((id) => this.held(id))], kind, name, owners);
     const left: { name: string; reason: string }[] = [];
     const tiles = tilesOf(from.page).filter((tile) => {
       const target = opensPage(tile);
@@ -327,12 +330,28 @@ export class HarnessLibrary {
       return reason === undefined;
     });
     const pageId = this.newId();
-    const page = this.copied(from, pageId, tiles);
-    if (Array.isArray(page.items)) page.items = closeRows(settled(page.items as Json[], new Set(), pageColumns(page)));
+    let page = this.copied(from, pageId, tiles);
+    // An iPad's page fills its screen, and one of its own gets 12 columns.
+    if (kind === "ipad" || from.deviceKind === "ipad") page = pageForOtherKind(page as unknown as WatchPage, kind).page as unknown as Json;
+    else if (Array.isArray(page.items)) page.items = closeRows(settled(page.items as Json[], new Set(), pageColumns(page)));
     if (name !== undefined) page.name = name.trim();
     const made = this.put(withKindColumns(page, kind), kind);
     for (const owner of owners) this.pick(owner, made.itemId, true);
     return { reply: { id: made.itemId, page_id: made.pageId, revision: made.revision, left_out: left }, owners: [...owners] };
+  }
+
+  /** `join_pages`: two or three pages as the columns of one iPad page. */
+  private joined(from: readonly HarnessPage[], kind: DeviceKind, name: string | undefined, owners: readonly string[]): ReturnType<HarnessLibrary["copyToKind"]> {
+    if (kind !== "ipad" || from.length < 2 || from.length > 3 || new Set(from.map((p) => p.itemId)).size < from.length) fail("invalid", "an iPad page is made of two or three different pages");
+    for (const one of from) {
+      if (one.deviceKind === "ipad") fail("wrong_kind", `${String(one.page.name)} is an iPad page already`);
+      if (isObject(one.page.dynamicConfig)) fail("invalid", `${String(one.page.name)} makes its own tiles, so it cannot be joined`);
+    }
+    const { page, leftOut } = joinedPadPage(from.map((one) => clone(one.page) as unknown as WatchPage), { hasPage: (id) => this.find("ipad", up(id)) !== undefined });
+    const reasons = { tile: "The iPad cannot show this tile", page: "The iPad does not have the page it opens", joined: "The page it opens is on this one", twice: "It is on this page already" };
+    const made = this.put({ ...(page as unknown as Json), id: this.newId(), ...(name === undefined ? {} : { name: name.trim() }) }, kind);
+    for (const owner of owners) this.pick(owner, made.itemId, true);
+    return { reply: { id: made.itemId, page_id: made.pageId, revision: made.revision, left_out: leftOut.map((t) => ({ name: t.name, reason: reasons[t.why] })) }, owners: [...owners] };
   }
 
   /** `library/fork_page` ("Make a copy"): the same kind, in the original's

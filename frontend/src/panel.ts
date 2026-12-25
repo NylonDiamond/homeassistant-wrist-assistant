@@ -16587,7 +16587,7 @@ export class WristAssistantPanel extends LitElement {
           title=${full ? `${fullForShapeText(label, ownerIsAndroid(owner))} Delete a complication on it first.` : `Put one on ${label}`}
           @click=${() => toggle(id)}>
           ${on ? pickTick() : html`<span class="pick-tick off" aria-hidden="true"></span>`}
-          <span class="dev-card-ico">${uiIcon(deviceKindOf(owner) === "iphone" ? "phone" : "watch")}</span>
+          <span class="dev-card-ico">${uiIcon(deviceNoun(owner) === "iPad" ? "ipad" : deviceKindOf(owner) === "iphone" ? "phone" : "watch")}</span>
           <span class="dev-card-name">${label}</span>
           ${full ? html`<span class="dev-row-note">full, ${this.slotsTakenOn(id)} of ${MAX_SLOTS}</span>` : nothing}
         </button>`;
@@ -21792,6 +21792,7 @@ export class WristAssistantPanel extends LitElement {
       initialGroup: initialGroup === "status-pages" ? "status_pages" : initialGroup,
       hass: this.hass, ownerId, deviceName: row.name, kind: row.kind, phones: this.phonePages, icons: this.icons, iconsTick: this.iconsTick,
       ...(ownerIsAndroid(this.ownerOf(ownerId)) ? { platform: platformOf(this.ownerOf(ownerId)) } : {}),
+      pad: deviceNoun(this.ownerOf(ownerId)) === "iPad",
       waitsForIphone: row.kind === "watch" && noRecordStart(this.ownerOf(ownerId)) === "wait",
       appVersion: gateVersion(this.ownerOf(ownerId)),
       phoneMoves: phoneMovesOf(this.ownerOf(ownerId)),
@@ -21846,7 +21847,7 @@ export class WristAssistantPanel extends LitElement {
    * box, open the Complications board focused on it. */
   private homeCompGroup(row: HomeDeviceRow): LineupGroup {
     const ownerId = row.id;
-    const word = nounFor(row.kind, platformOf(this.ownerOf(ownerId) ?? { device_kind: row.kind }));
+    const word = deviceNoun(this.ownerOf(ownerId) ?? { device_kind: row.kind });
     const on = rowsOnDevice(this.pickerRows(), ownerId)
       .map((r) => ({ row: r, copy: r.copies.find((c) => c.ownerId === ownerId)! }))
       .sort((a, b) => a.copy.slot - b.copy.slot);
@@ -22312,7 +22313,7 @@ export class WristAssistantPanel extends LitElement {
   private deviceColumnFor(row: HomeDeviceRow, own: DevicePageTab | undefined): DeviceColumnSection[] {
     const ownerId = row.id;
     const owner = this.ownerOf(ownerId);
-    const word = nounFor(row.kind, platformOf(owner ?? { device_kind: row.kind }));
+    const word = deviceNoun(owner ?? { device_kind: row.kind });
     const groups = this.deviceSettingsGroups(ownerId, row.kind);
     const group = settingsGroupOf(this.route);
     const selected = group === "setup" ? groups.find((id) => id === "connection" || id === "pairing")
@@ -24693,7 +24694,8 @@ export function ownerLines(o: OwnerSummary): { name: string; note?: string } {
 export function ownerGroups(owners: readonly OwnerSummary[]): { label: string; owners: OwnerSummary[] }[] {
   const devices = owners.filter((o) => !isLibraryOwner(o));
   const watches = devices.filter((o) => deviceKindOf(o) !== "iphone");
-  const phones = devices.filter((o) => deviceKindOf(o) === "iphone");
+  const pads = devices.filter((o) => deviceNoun(o) === "iPad");
+  const phones = devices.filter((o) => deviceKindOf(o) === "iphone" && !pads.includes(o));
   const library = owners.filter((o) => isLibraryOwner(o));
   const groups: { label: string; owners: OwnerSummary[] }[] = [];
   if (watches.length > 0) groups.push({ label: watches.length === 1 ? "Watch" : "Watches", owners: watches });
@@ -24701,6 +24703,7 @@ export function ownerGroups(owners: readonly OwnerSummary[]): { label: string; o
   // home with an Android phone among them says phones.
   const allIphones = phones.every((o) => platformOf(o) === "ios");
   if (phones.length > 0) groups.push({ label: allIphones ? (phones.length === 1 ? "iPhone" : "iPhones") : (phones.length === 1 ? "Phone" : "Phones"), owners: phones });
+  if (pads.length > 0) groups.push({ label: pads.length === 1 ? "iPad" : "iPads", owners: pads });
   if (library.length > 0) groups.push({ label: UNASSIGNED_LABEL, owners: library });
   return groups;
 }

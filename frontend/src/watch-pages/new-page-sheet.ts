@@ -683,7 +683,8 @@ export function renderNewPageSheet(form: NewPageForm, input: NewPageSheetInput, 
   const refusal = newPageRefusal(form, input);
   const starts: NewPageStart[] = ["empty", "room", "music", "page", "shared", "auto", "map"];
   const devices = input.devices.length > 0;
-  const make = newPageKinds(form, input, input.devices).length > 1 ? "Make both pages" : "Make the page";
+  const makes = newPageKinds(form, input, input.devices).length;
+  const make = makes > 2 ? "Make all three pages" : makes > 1 ? "Make both pages" : "Make the page";
   return html`<dialog class="new-dialog lib-new lib-new-page" aria-label="New page" @close=${() => h.onClose()}
     @cancel=${(e: Event) => { e.preventDefault(); if (!form.busy) h.onClose(); }}>
     <form class="lib-new-form" @submit=${(e: Event) => { e.preventDefault(); if (refusal === undefined && !form.busy) h.onMake(); }}>
