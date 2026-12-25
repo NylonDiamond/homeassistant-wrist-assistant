@@ -48,6 +48,9 @@ export interface LiveRole {
   /** Words of what it is never: a vacuum's filter has hours left too. Only for
    * what is found by itself. */
   not?: string[];
+  /** Groups of words for things easily taken for each other: a pool, a hot tub.
+   * Only for what is found by itself (`liveIsApart`). */
+  apart?: string[][];
   /** Of its domains, only these are found by themselves. */
   own?: string[];
   /** Those of a device's settings and diagnostics are found too. */
@@ -374,6 +377,16 @@ function roleScore(role: LiveRole, entity: LiveEntity): number {
   return (word ? 2 : 0) + (classed ? 1 : 0);
 }
 
+/** Whether the entity is of another thing of the same kind than the tile's own:
+ * the hot tub's heater is no pool's. */
+export function liveIsApart(role: LiveRole, own: LiveEntity | undefined, entity: LiveEntity): boolean {
+  if (own === undefined || role.apart === undefined) return false;
+  const groups = (one: LiveEntity) => role.apart!.map((words) => liveHasWord(nameText(one), words));
+  const mine = groups(own);
+  const theirs = groups(entity);
+  return mine.includes(true) && theirs.includes(true) && !mine.some((has, i) => has && theirs[i]);
+}
+
 /** The domains whose entities are told apart by their device class. */
 const CLASSED: ReadonlySet<string> = new Set(["sensor", "binary_sensor", "cover", "media_player", "event"]);
 
@@ -381,10 +394,11 @@ const CLASSED: ReadonlySet<string> = new Set(["sensor", "binary_sensor", "cover"
  * `find` that has one, best first; every one there for a role of many. Among
  * equals of a role of one the earlier domain wins: a car's thermostat before a
  * switch. */
-export function liveRoleFound(role: LiveRole, places: Partial<Record<LiveFind, readonly LiveEntity[]>>): string[] {
+export function liveRoleFound(role: LiveRole, places: Partial<Record<LiveFind, readonly LiveEntity[]>>, own?: LiveEntity): string[] {
   for (const place of role.find) {
     if (place === "ask") continue;
     const fits = (places[place] ?? [])
+      .filter((entity) => !liveIsApart(role, own, entity))
       .map((entity) => ({ id: entity.entity_id, score: roleScore(role, entity), kind: role.many ? 0 : role.domains.indexOf(tileKind(entity.entity_id)), name: nameText(entity) }))
       .filter((one) => one.score > 0)
       .sort((a, b) => b.score - a.score || a.kind - b.kind || a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));

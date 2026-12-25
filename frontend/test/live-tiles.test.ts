@@ -227,6 +227,18 @@ describe("roles found by themselves", () => {
     expect(liveRoleFound(liveRole(face("humid"), "water")!, { device: [entity("sensor.a"), entity("sensor.water_level")] })).toEqual(["sensor.water_level"]);
   });
 
+  it("never gives a pool the heater or the pump of the hot tub", () => {
+    const face = liveFace("pool")!;
+    const named = (entity_id: string, friendly_name: string) => ({ entity_id, state: "on", attributes: { friendly_name } });
+    const pool = named("sensor.pool_water", "Pool Water");
+    const tub = named("climate.hot_tub", "Hot Tub");
+    const pumps = [named("switch.hot_tub_pump", "Hot Tub Pump"), named("switch.pool_pump", "Pool Pump")];
+    expect(liveRoleFound(liveRole(face, "heater")!, { home: [tub] }, pool)).toEqual([]);
+    expect(liveRoleFound(liveRole(face, "heater")!, { home: [tub] })).toEqual(["climate.hot_tub"]);
+    expect(liveRoleFound(liveRole(face, "pump")!, { area: pumps }, pool)).toEqual(["switch.pool_pump"]);
+    expect(liveRoleFound(liveRole(face, "pump")!, { area: [named("switch.pump", "Pump")] }, pool)).toEqual(["switch.pump"]);
+  });
+
   it("never takes a vacuum's filter for the time it has left, though a person can", () => {
     const minutes = liveRole(face("vacuum"), "minutes")!;
     const filter = entity("sensor.x_filter_time_left", "duration");

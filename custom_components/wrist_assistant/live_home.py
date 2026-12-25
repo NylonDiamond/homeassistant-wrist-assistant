@@ -101,7 +101,7 @@ _PLAIN_WORDS = frozenset(
     (
         "light lights lamp lamps shade shades blind blinds curtain curtains window windows door doors lock fan "
         "thermostat climate temperature humidity tv camera speaker sensor contact motion plug outlet switch purifier "
-        "humidifier dehumidifier ac heater vacuum player remote valve sprinkler 1 2 3 4 5 6 7 8 9"
+        "humidifier dehumidifier ac heater vacuum player remote valve sprinkler leak smoke pump filter alarm 1 2 3 4 5 6 7 8 9"
     ).split()
 )
 
@@ -519,6 +519,9 @@ class Home:
 
         def key(row: Row) -> int:
             text = name_text(row)
+            # It warms water, not a room.
+            if has_word(text, ("pool", "spa", "hot tub", "jacuzzi", "whirlpool")):
+                return 4
             if has_word(text, ("home", "house", "whole home", "main", "central")):
                 return 0
             kind = self.kind_of(row["area_id"])

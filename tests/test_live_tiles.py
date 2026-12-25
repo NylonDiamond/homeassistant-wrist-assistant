@@ -12,6 +12,7 @@ import json
 import sys
 import types
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -66,7 +67,7 @@ def test_the_table_has_every_look_and_page() -> None:
         "none", "domains", "classes", "noClass", "features", "numeric", "words", "roles", "modes", "has", "first",
     }
     roles = {key for face in lt.FACES.values() for role in face["with"] for key in role}
-    assert roles - {"role", "label", "what", "many", "needed", "find"} == {"domains", "classes", "words", "named", "not", "own", "all"}
+    assert roles - {"role", "label", "what", "many", "needed", "find"} == {"domains", "classes", "words", "named", "not", "own", "all", "apart"}
 
 
 def test_the_page_keys_know_the_key_the_value_and_the_switch() -> None:
@@ -154,6 +155,20 @@ def test_a_meter_somebody_hid_fills_nothing() -> None:
         ({"entity_category": "diagnostic"}, {"power"}), ({"hidden": False, "entity_category": None}, {"power"}),
     ):
         assert lt.found_roles({"entity_id": "switch.coffee"}, [{**power, **says}]) == found, says
+
+
+def test_a_pool_never_takes_the_heater_or_the_pump_of_the_hot_tub() -> None:
+    def thing(entity_id: str, name: str) -> dict[str, Any]:
+        return {"id": entity_id, "name": name, "attributes": {}}
+
+    pool, tub = thing("sensor.pool_water", "Pool Water"), thing("climate.hot_tub", "Hot Tub")
+    pumps = [thing("switch.hot_tub_pump", "Hot Tub Pump"), thing("switch.pool_pump", "Pool Pump")]
+    assert lt.role_found("pool", "heater", {"home": [tub]}, pool) == []
+    assert lt.role_found("pool", "pump", {"area": pumps}, pool) == ["switch.pool_pump"]
+    assert lt.role_found("pool", "pump", {"area": pumps}, tub) == ["switch.hot_tub_pump"]
+    # One that says neither may be either's, and a tile with no entity takes any.
+    assert lt.role_found("pool", "pump", {"area": [thing("switch.pump", "Pump")]}, pool) == ["switch.pump"]
+    assert lt.role_found("pool", "heater", {"home": [tub]}) == ["climate.hot_tub"]
 
 
 def test_only_a_role_with_all_takes_what_is_for_setup_or_diagnostics() -> None:

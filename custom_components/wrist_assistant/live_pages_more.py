@@ -25,7 +25,7 @@ from typing import Any
 
 from .live_home import Home, Row
 from .live_page_maker import Band, Maker, Tile, pair, spread, wide
-from .live_tiles import device_class, domain_of, face_fits, has_features, has_word, is_numeric, name_text, role_found
+from .live_tiles import device_class, domain_of, face_fits, has_features, has_word, is_apart, is_numeric, name_text, role_found
 from .ready_page import split_even
 
 # At most this many of each on one page.
@@ -611,8 +611,10 @@ def _pool(m: Maker, _pick: Any) -> list[Band]:
     waters = waters or home.named("sensor", words=_POOL, classes={"temperature"})[:1]
     tiles = []
     for row in waters[:2]:
-        near = [one for one in pumps if row["area_id"] is not None and one["area_id"] == row["area_id"]] or pumps
-        own = role_found("pool", "pump", home.places(row))
+        # A pump of the other one, by its name, is not this one's.
+        fits = [one for one in pumps if not is_apart("pool", "pump", row, one)]
+        near = [one for one in fits if row["area_id"] is not None and one["area_id"] == row["area_id"]] or fits
+        own = role_found("pool", "pump", home.places(row), row)
         pump = own[0] if own else next((one["id"] for one in near if has_word(name_text(one), ("pump",))), None)
         tiles.append(m.entity("pool", row, roles={"pump": pump}))
     lights = [row for row in home.lights() if has_word(home.text(row), _POOL)]

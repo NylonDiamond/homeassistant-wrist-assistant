@@ -229,15 +229,37 @@ def _shows(role: Mapping[str, Any], row: Mapping[str, Any], place: str) -> bool:
     return bool(role.get("all")) or category != "config" and (place == "device" or category != "diagnostic")
 
 
-def role_found(face: str, role: str, places: Mapping[str, Sequence[Mapping[str, Any]]]) -> list[str]:
-    """What fills the role when the tile says nothing (``reads.find``)."""
+def _is_apart(role: Mapping[str, Any], own: Mapping[str, Any] | None, row: Mapping[str, Any]) -> bool:
+    """Whether the entity is of another thing of the same kind than the tile's
+    own: the hot tub's heater is no pool's."""
+    if own is None:
+        return False
+    groups = role.get("apart", ())
+    mine = [has_word(name_text(own), words) for words in groups]
+    theirs = [has_word(name_text(row), words) for words in groups]
+    return any(mine) and any(theirs) and not any(a and b for a, b in zip(mine, theirs, strict=True))
+
+
+def is_apart(face: str, role: str, own: Mapping[str, Any], row: Mapping[str, Any]) -> bool:
+    """``_is_apart`` for a role of a face."""
+    return _is_apart(_role(face, role), own, row)
+
+
+def role_found(
+    face: str,
+    role: str,
+    places: Mapping[str, Sequence[Mapping[str, Any]]],
+    own: Mapping[str, Any] | None = None,
+) -> list[str]:
+    """What fills the role when the tile, of the entity ``own``, says nothing
+    (``reads.find``)."""
     spec = _role(face, role)
     for place in spec["find"]:
         fits = [
             # Among equals of a role of one the earlier domain wins.
             (-score, 0 if spec["many"] else spec["domains"].index(domain_of(_id(row))), name_text(row).casefold(), _id(row))
             for row in places.get(place, ())
-            if _shows(spec, row, place) and (score := _score(spec, row))
+            if _shows(spec, row, place) and not _is_apart(spec, own, row) and (score := _score(spec, row))
         ]
         if fits:
             fits.sort()

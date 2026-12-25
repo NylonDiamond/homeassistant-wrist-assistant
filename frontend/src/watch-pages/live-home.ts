@@ -143,7 +143,7 @@ export function liveRoleEntities(hass: HassLike | undefined, tile: WatchPageTile
   if (face.id === "alldoors") return { ids: liveRoleFound(role, places).filter((id) => liveAreaOf(hass, id) !== undefined), picked: false };
   if (role.role === "scenes") return { ids: ownScenes(liveRoleFound(role, places), places.area), picked: false };
   const own = role.role === "temperature" && role.find.includes("area") ? { area: places.area?.filter((entity) => !liveIsOfThing(entity)) } : places;
-  return { ids: liveRoleFound(role, own), picked: false };
+  return { ids: liveRoleFound(role, own, liveEntityOf(hass, tileEntityId(tile))), picked: false };
 }
 
 /** What opens something, by name (`_OPENS` in live_pages_more.py). */
