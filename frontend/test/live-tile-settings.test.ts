@@ -84,6 +84,17 @@ describe("a live tile's settings", () => {
     expect(liveOf(tiles()[0]!).with).toEqual({ locks: ["lock.back", "lock.front", "lock.side"] });
   });
 
+  it("show the good range in the sensor's own degrees", () => {
+    const range = (unit: string) => {
+      const { host } = hostOf([tile("sensor.den", { live: { set: { type: "temp" } } })], {
+        hass: { ...HASS, states: { ...STATES, "sensor.den": state("sensor.den", "21", { device_class: "temperature", unit_of_measurement: unit }) } },
+      });
+      return ["low", "high"].map((key) => /placeholder=([\d.]+)/.exec(flat(templates(renderLive(host)).filter((t) => flat(t).startsWith(`<div class="ts-typing" data-ts-field=liveSet:${key}`)).at(-1)))?.[1]);
+    };
+    expect(range("°F")).toEqual(["67", "74"]);
+    expect(range("°C")).toEqual(["19.5", "23.5"]);
+  });
+
   it("keep a number as it is typed, and hold it as one step", () => {
     const { host, tiles } = hostOf([tile("sensor.freezer", { live: { set: { type: "warmth", low: 5 } } })]);
     const field = () => templates(renderLive(host)).filter((t) => flat(t).startsWith('<div class="ts-typing" data-ts-field=liveSet:low')).at(-1);

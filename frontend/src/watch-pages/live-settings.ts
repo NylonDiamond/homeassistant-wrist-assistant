@@ -158,9 +158,14 @@ function renderRole(host: TileSettingsHost, face: LiveFace, role: LiveRole): Tem
 /** The number a tile takes by itself for an option it reads from the device,
  * as far as the panel can say. */
 function ownNumber(host: TileSettingsHost, face: LiveFace, option: LiveOption): number | undefined {
-  const type = liveOptionValue(face, host.tile, "type", liveEntityOf(host.hass, tileEntityId(host.tile)));
+  const entity = liveEntityOf(host.hass, tileEntityId(host.tile));
+  const type = liveOptionValue(face, host.tile, "type", entity);
   const pick = face.set.find((one) => one.key === "type")?.choices?.find((choice) => choice.value === type);
-  if (option.key === "low" || option.key === "high") return pick?.good?.[option.key];
+  if (option.key === "low" || option.key === "high") {
+    // The table's °F are turned for a sensor in °C, as the tile does.
+    const own = pick?.good?.[option.key];
+    return own !== undefined && pick?.unit === "°F" && entity.attributes?.unit_of_measurement === "°C" ? Math.round(((own - 32) / 1.8) * 2) / 2 : own;
+  }
   return option.key === "heat" ? pick?.heat : undefined;
 }
 
