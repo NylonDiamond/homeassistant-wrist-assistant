@@ -66,6 +66,8 @@ describe("shared page fixtures", () => {
         expect(new Set(ids).size).toBe(ids.length);
         for (const page of pages) {
           const tiles = watchPageTiles(page);
+          // An iPad page has 36, and its picture has tests of its own.
+          const columns = Number(page["columns"] ?? WATCH_GRID_COLUMNS);
           if (isSmartWatchPage(page)) expect(tiles).toEqual([]);
           const tileIds = tiles.map((t) => t.id);
           expect(new Set(tileIds).size, watchPageId(page)).toBe(tileIds.length);
@@ -75,13 +77,13 @@ describe("shared page fixtures", () => {
             expect(tileKind(entityId), String(tile.id)).not.toBe("");
             expect(tileKindLabel(tileKind(entityId))).not.toBe("");
             const g = tileGeometry(tile);
-            expect(g.col + g.colSpan, String(tile.id)).toBeLessThanOrEqual(WATCH_GRID_COLUMNS);
+            expect(g.col + g.colSpan, String(tile.id)).toBeLessThanOrEqual(columns);
           }
           const layout = watchPageLayout(page, { width: 208, height: 248 });
           expect(layout.tiles.length).toBe(tiles.length);
           for (const t of layout.tiles) {
             for (const n of [t.x, t.y, t.width, t.height]) expect(Number.isFinite(n)).toBe(true);
-            expect(t.x + t.width).toBeLessThanOrEqual(208 + 1e-6);
+            if (columns === WATCH_GRID_COLUMNS) expect(t.x + t.width).toBeLessThanOrEqual(208 + 1e-6);
           }
           expect(watchPageExtent(page)).toBeGreaterThanOrEqual(0);
           expect(layout.height).toBeGreaterThanOrEqual(248);

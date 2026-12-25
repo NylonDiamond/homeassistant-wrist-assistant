@@ -562,6 +562,9 @@ describe("every edit on the shared fixtures", () => {
           if (first !== undefined) expect(deleteWatchTile(d, pageId, String(first.id))).toBe(d);
           continue;
         }
+        // The places here are those of 12 columns. An iPad page's edits have
+        // tests of their own.
+        if (p["columns"] !== undefined) continue;
         for (const t of watchPageTiles(p)) {
           const tileId = String(t.id);
           const r = watchTileRect(t);
@@ -583,7 +586,7 @@ describe("every edit on the shared fixtures", () => {
           expect(JSON.parse(JSON.stringify(after))).toEqual(after);
         }
       }
-      const hasTiles = watchPagesOf(d).some((p) => !isSmartWatchPage(p) && watchPageTiles(p).length > 0);
+      const hasTiles = watchPagesOf(d).some((p) => !isSmartWatchPage(p) && p["columns"] === undefined && watchPageTiles(p).length > 0);
       expect(edits > 0).toBe(hasTiles);
     });
   }
