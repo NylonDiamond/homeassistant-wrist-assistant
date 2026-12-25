@@ -2376,6 +2376,35 @@ async def _op_doorbell_list(ctx: _OpContext) -> Response:
     return await _doorbell_op(ctx, run)
 
 
+async def _op_wall_get(ctx: _OpContext) -> Response:
+    """What an iPad on the wall shows of the home (capability ``wall_mode``):
+    ``{}``. Reply ``{"ok": true, "weather": <id> | null, "calendars",
+    "people", "openings", "locks", "leaks", "motions", "doorbells": [id]}``,
+    the doorbells by their camera, and only what the device's user may read
+    (``wall.py``)."""
+    from homeassistant.auth.permissions.const import POLICY_READ
+
+    from .doorbell import DoorbellError
+    from .wall import async_wall
+
+    user = await ctx.hass.auth.async_get_user(ctx.user_id) if ctx.user_id is not None else None
+    if ctx.user_id is not None and (user is None or not user.is_active):
+        return ctx.signed_json(
+            {"ok": False, "error": "not_permitted", "message": "this user may not read the home"}, status=403
+        )
+    choices = await async_wall(
+        ctx.hass, lambda entity_id: user is None or user.permissions.check_entity(entity_id, POLICY_READ)
+    )
+    doorbells = getattr(ctx.domain_data, "doorbells", None)
+    rings: list[str] = []
+    if doorbells is not None:
+        try:
+            rings = [view["camera"] for view in await doorbells.async_list(ctx.watch_id, ctx.user_id)]
+        except DoorbellError as err:
+            _LOGGER.debug("no doorbells for the wall: %s", err)
+    return ctx.signed_json({"ok": True, **choices, "doorbells": rings})
+
+
 async def _op_doorbell_get(ctx: _OpContext) -> Response:
     """One doorbell from any of its entities: ``{entity_id}``. Reply ``{"ok":
     true, "doorbell": view}``; ``not_a_doorbell`` when its device has no
@@ -8713,6 +8742,8 @@ _OP_HANDLERS: dict[str, Any] = {
     "home_check_backup": _op_home_check_backup,
     "home_check_restart": _op_home_check_restart,
     "doorbell_list": _op_doorbell_list,
+    # An iPad on the wall (wall.py).
+    "wall_get": _op_wall_get,
     "doorbell_get": _op_doorbell_get,
     "doorbell_set": _op_doorbell_set,
     "doorbell_test": _op_doorbell_test,

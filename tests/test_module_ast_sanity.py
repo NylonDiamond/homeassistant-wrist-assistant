@@ -440,6 +440,13 @@ def test_doorbell_is_wired() -> None:
     assert '"camera_say": _op_camera_say,' in views
 
 
+def test_wall_mode_is_wired() -> None:
+    """Wall mode (wall.py): the capability is advertised and its op is routed."""
+    setup = _function_source("__init__.py", "async_setup_entry")
+    assert "register_capability(WALL_MODE_CAPABILITY)" in setup
+    assert '"wall_get": _op_wall_get,' in (_PKG / "wa_v2_views.py").read_text()
+
+
 def test_camera_controls_are_wired() -> None:
     """Camera full screen buttons (camera_controls.py): the capability is
     advertised, the three ops are routed, the clip view is registered and the
