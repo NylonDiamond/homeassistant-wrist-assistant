@@ -143,6 +143,8 @@ describe("the tab's words", () => {
   it("count the items in the library in the line under the title, and say what the library is", () => {
     expect(allPagesLead(12)).toBe("12 pages in your home. Each watch and phone shows the pages ticked for it, and an edit shows everywhere.");
     expect(allPagesLead(1)).toBe("1 page in your home. Each watch and phone shows the pages ticked for it, and an edit shows everywhere.");
+    // A home with an iPad names it.
+    expect(allPagesLead(12, "pages", true)).toBe("12 pages in your home. Each watch, phone and iPad shows the pages ticked for it, and an edit shows everywhere.");
     expect(allPagesLead(5, "status_pages")).toBe("5 status pages in your home. A status page is a read-only screen of rows that a tile or a menu slot opens.");
     expect(allPagesLead(0)).toBe("No pages yet.");
   });

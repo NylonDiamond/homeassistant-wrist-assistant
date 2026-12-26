@@ -212,6 +212,8 @@ const CARD_PHONE_W = 126;
 /** What an iPad page asks for there, to stand clear of the card's edges once it
  * is drawn as wide as it is (`PAD_WIDER`). */
 const CARD_PAD_W = 110;
+/** The same in the iPad's own list, whose cards are wider (`.ap-grid.pads`). */
+const PADS_CARD_W = 182;
 const CARD_PIC_MAX_H = 206;
 /** The room kept above the top tile and under the lowest, in points. */
 const PIC_PAD_PT = 6;
@@ -1610,7 +1612,7 @@ export class WaAllPages extends LitElement {
     const view = this.view;
     const lead = library === undefined
       ? (readState === "unsupported" ? LIBRARY_UNSUPPORTED_TEXT : readState === "failed" ? (this.lib.store?.readError ?? "Could not read the library.") : `Reading the ${many}…`)
-      : allPagesLead(libraryItems(library, what).length, what);
+      : allPagesLead(libraryItems(library, what).length, what, devices.some((d) => d.form === "ipad"));
     const stale = library !== undefined && readState === "failed";
     // iPhone or Watch: the list, its devices and its columns are one kind's.
     const listed = this.listDevices(library);
@@ -1669,6 +1671,9 @@ export class WaAllPages extends LitElement {
     return html`${this.saved ? html`<span class="bd-saved ap-embed-saved" role="status">${uiIcon("check")}<span>Saved</span></span>` : nothing}${renderLibraryWaitOuts(this.hassNow, this.owners, library, this.kind)}${body}`;
   }
 
+  /** The cards on show are the wide ones of a list with an iPad page. */
+  private wideCards = false;
+
   /** Cards: one card per item of the library, in its order. */
   private renderAll(library: Library, devices: readonly LinkDevice[]): TemplateResult {
     const empty = this.renderEmptyLibrary(library, this.devices);
@@ -1676,7 +1681,9 @@ export class WaAllPages extends LitElement {
     const shown = this.shownOf(library);
     if (shown.length === 0) return html`<p class="ap-empty">${this.emptyHere(this.devices)}</p>`;
     const waiting = this.waiting(library);
-    return html`<div class="ap-grid ${this.kind === "pages" ? "pages" : ""}" role="list">${shown.map((entry) => this.renderCard(library, entry, devices, waiting))}</div>`;
+    // An iPad page is wide, so a list that has one gets wider cards.
+    this.wideCards = this.kind === "pages" && shown.some((entry) => isPadPage(entry.item));
+    return html`<div class="ap-grid ${this.kind === "pages" ? "pages" : ""} ${this.wideCards ? "pads" : ""}" role="list">${shown.map((entry) => this.renderCard(library, entry, devices, waiting))}</div>`;
   }
 
   /** An empty library's block: how a page works, with New page for whoever
@@ -2412,7 +2419,7 @@ export class WaAllPages extends LitElement {
       return this.renderThumb(library, entry, on?.kind === "watch" ? on : undefined, card ? CARD_WATCH_W : PIC_W, card ? CARD_PIC_MAX_H : PIC_MAX_H);
     }
     const phone = devices.find((d) => holdsKind(d, entry.deviceKind ?? "iphone") && entry.owners.some((o) => sameId(o, d.ownerId)));
-    return this.phonePicture(entry.item as WatchPage, phone, card ? (isPadPage(entry.item) ? CARD_PAD_W : CARD_PHONE_W) : PHONE_PIC_W, card ? CARD_PIC_MAX_H : PIC_MAX_H);
+    return this.phonePicture(entry.item as WatchPage, phone, card ? (isPadPage(entry.item) ? (this.wideCards ? PADS_CARD_W : CARD_PAD_W) : CARD_PHONE_W) : PHONE_PIC_W, card ? (this.wideCards ? PIC_MAX_H : CARD_PIC_MAX_H) : PIC_MAX_H);
   }
 
   /** The kind of device a page's picture is drawn for. */
@@ -2746,6 +2753,8 @@ export class WaAllPages extends LitElement {
     .ap-card.page .ap-well .ap-thumb { padding: 0; }
     /* An iPad page is lower than the well: it stands in its middle. */
     .ap-card.page .ap-well .ap-pic.pad { margin-top: 36px; }
+    .ap-grid.pages.pads { grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); }
+    .ap-grid.pads .ap-card.page .ap-well .ap-pic.pad { margin-top: 3px; }
     .ap-card.page .ap-pic-phone, .ap-card.page .ap-pic-phone .lr-pic { border-radius: 14px 14px 0 0; }
     .ap-card.page .ap-pic-phone.pad, .ap-card.page .ap-pic-phone.pad .lr-pic { border-radius: 10px; }
     /* A watch's page in its case, which goes on past the well. */
@@ -2774,7 +2783,7 @@ export class WaAllPages extends LitElement {
       .ap-pop { left: auto; right: -8px; }
       .pk-bar { padding: 8px 10px; }
       /* Two page cards beside each other, the switch across the line. */
-      .ap-grid.pages { grid-template-columns: repeat(auto-fill, minmax(min(158px, 100%), 1fr)); }
+      .ap-grid.pages:not(.pads) { grid-template-columns: repeat(auto-fill, minmax(min(158px, 100%), 1fr)); }
       .ap-card.page { padding: 9px; }
       .ap-card.page .ap-meta { gap: 0; }
       .ap-card.page .ap-on { margin-left: -4px; padding: 0 4px; font-size: 12px; }
