@@ -6,6 +6,8 @@
 the app's own (``Shared/Pad/PadTurn.swift``) and is never stored; a copy is
 made once and then changed by hand, so this one only has to be tidy.
 
+:func:`without_pad_parts` leaves out what only an iPad draws.
+
 :func:`beside` puts the tiles of two or three iPhone pages in the columns of
 one iPad page.
 
@@ -119,6 +121,27 @@ def narrow(tiles: Sequence[Place]) -> list[dict[str, int]]:
         return top
 
     lay(given, 0, _COLUMNS, 0)
+    return out
+
+
+# The rows a room's own tile has on an iPhone (``live-tiles.json``).
+_ROOM_ROWS = 5
+
+
+def without_pad_parts(tiles: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Tiles of an iPad's page as another device can draw them: the live home
+    map is the still one, and the pane of the room picked on it is the tile of
+    the room it starts with. That one is lower; whoever places the tiles closes
+    the rows under it."""
+    out = [{key: value for key, value in tile.items() if key != "homeMapLive"} for tile in tiles]
+    for tile in out:
+        live = tile.get("live")
+        if not isinstance(live, Mapping) or live.get("face") != "roompane":
+            continue
+        options = live.get("set")
+        area = options.get("area") if isinstance(options, Mapping) else None
+        tile["live"] = {"face": "room", **({"set": {"area": area}} if area else {})}
+        tile["rowSpan"] = min(tile.get("rowSpan", _ROOM_ROWS), _ROOM_ROWS)
     return out
 
 

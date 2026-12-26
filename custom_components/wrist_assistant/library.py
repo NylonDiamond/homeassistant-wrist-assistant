@@ -755,12 +755,12 @@ def _in_phone_columns(page: dict[str, Any], device_kind: str) -> dict[str, Any]:
     parts under each other (:func:`pad_pages.narrow`), and each tile as large
     as it has to be there. It scrolls: what fits an iPad's screen is two or
     three screens long now."""
-    from .pad_pages import narrow
+    from .pad_pages import narrow, without_pad_parts
 
     tiles = page.get("items")
     if not isinstance(tiles, list):
         return page
-    tiles = [tile for tile in tiles if isinstance(tile, dict)]
+    tiles = without_pad_parts([tile for tile in tiles if isinstance(tile, dict)])
     places = narrow([_tile_geometry(tile, PAD_COLUMNS) for tile in tiles])
     page = {**page, "items": [_set_geometry(tile, place) for tile, place in zip(tiles, places, strict=True)]}
     page = {key: value for key, value in page.items() if key != "fitToScreen"}

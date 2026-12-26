@@ -489,3 +489,24 @@ def test_a_watchs_page_beside_an_iphones() -> None:
     library = _made(_joinable(_page(A, _tile("T1", "light.a"), name="One")), _page(B, _tile("T1", "light.b"), name="Two"), "watch")
     made = lib.join_pages(library, [A, B])
     assert {"One", "Two"} <= set(_places(made.library["pages"][made.id]))
+
+
+def test_what_only_an_ipad_draws_becomes_what_every_device_has(home) -> None:
+    pane = {**_tile("W2", "live.W2", 24, 0, 12, 11), "live": {"face": "roompane", "set": {"area": "bedroom"}}}
+    page = _page(
+        WALL, {**_tile("W1", "home_map.f1", 0, 0, 24, 18), "homeMapLive": True}, pane,
+        _tile("W3", "climate.a", 24, 11, 12, 6), _tile("W4", "scene.a", 0, 18, 24, 3),
+    )
+    library = lib.replace_item(home, "pages", WALL, page, knows_kinds=True, knows_styles=True, knows_ipad=True).library
+    stored = lib.find_page(library, "ipad", WALL)
+    for kind in ("iphone", "watch"):
+        made = lib.copy_to_kind(library, stored, kind)
+        tiles = {tile["entityId"].partition(".")[0]: tile for tile in made.library["pages"][made.id]["items"]}
+        assert all("homeMapLive" not in tile for tile in tiles.values())
+        room = tiles["live"]
+        assert room["live"] == {"face": "room", "set": {"area": "bedroom"}} and room["rowSpan"] <= 5
+        # No hole under it.
+        assert tiles["climate"]["gridRow"] == room["gridRow"] + room["rowSpan"]
+    # The iPad's own keeps both.
+    held = library["pages"][stored]["items"]
+    assert held[0]["homeMapLive"] is True and held[1]["live"]["face"] == "roompane"
