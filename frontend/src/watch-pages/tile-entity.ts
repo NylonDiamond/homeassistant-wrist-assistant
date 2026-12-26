@@ -101,17 +101,24 @@ function followCalendar(tile: WatchPageTile, nextId: string, oldId: string): Wat
 
 /** A live tile stays one. Of the same kind it keeps its face, its options and
  * the devices picked for it, but for those of the old device's own (its battery,
- * its power meter): they are found again by themselves. Of another kind it
+ * its power meter): they are found again by themselves. What was picked from the
+ * old device's lists goes too: its stations are not the other's. Of another kind it
  * starts as that kind's live tile, or as a button where there is none. */
 function followLive(out: WatchPageTile, was: WatchPageTile, sameKind: boolean, next: WatchEntityAdd): WatchPageTile {
   // A button that was a live tile still holds what was picked for it.
   if (!sameKind) return !isLiveTile(was) || liveFirstFace(liveEntityOfAdd(next)) === undefined ? out : withKey(out, "tileControl", LIVE_CONTROL);
   const live = was[LIVE_KEY];
-  if (!isJsonObject(live) || !isJsonObject(live.with)) return out;
+  if (!isJsonObject(live)) return out;
   const face = liveTileFace(withKey(was, "tileControl", LIVE_CONTROL), liveEntityOfAdd(next));
   const own = new Set((face?.with ?? []).filter((role) => role.find.includes("device")).map((role) => role.role));
-  const picked = Object.fromEntries(Object.entries(live.with).filter(([role]) => !own.has(role)));
-  const rest = withOptional(live, "with", Object.keys(picked).length === 0 ? undefined : picked);
+  const lists = new Set((face?.set ?? []).filter((option) => option.kind === "sources").map((option) => option.key));
+  let rest: WatchPageTile = live;
+  for (const [part, gone] of [["with", own], ["set", lists]] as const) {
+    const had = live[part];
+    if (!isJsonObject(had)) continue;
+    const left = Object.fromEntries(Object.entries(had).filter(([key]) => !gone.has(key)));
+    rest = withOptional(rest, part, Object.keys(left).length === 0 ? undefined : left);
+  }
   return withOptional(out, LIVE_KEY, Object.keys(rest).length === 0 ? undefined : rest);
 }
 

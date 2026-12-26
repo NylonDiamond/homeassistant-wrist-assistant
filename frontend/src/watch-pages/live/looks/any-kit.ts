@@ -10,7 +10,7 @@ import { tileKind } from "../../model.js";
 import { type LiveBox, type LiveDraw, numberOf } from "../kit.js";
 import { nameLine, shortened, wordsWidth } from "../shades.js";
 import { isOffline, line, symbolOf, widthOf } from "../switch-parts.js";
-import { art, clockWords, plainName, textOf } from "../words.js";
+import { art, clockWords, listOf, plainName, textOf } from "../words.js";
 
 // ── drawing ──────────────────────────────────────────────────────────────
 
@@ -131,7 +131,14 @@ export const iconOf = (one: LiveEntity | undefined): string => {
  * has the same words in more languages (`LiveDoorWords`), and so has the list
  * of what a page finds. */
 const OPENS = ["open", "unlock", "lock", "door", "gate", "garage", "alarm", "disarm", "siren", "öffnen", "aufschließen", "tür", "tor", "ouvrir", "porte", "portail", "abrir", "puerta", "aprire", "porta", "cancello", "deur", "poort"];
-export const opensHouse = (t: LiveDraw, one: LiveEntity): boolean => liveHasWord(`${one.entity_id.replace(/[._]/g, " ")} ${t.nameOf(one)}`, OPENS);
+export const opensHouse = (t: LiveDraw, one: LiveEntity): boolean => liveHasWord(`${one.entity_id.replace(/[._]/g, " ")} ${t.nameOf(one)}`, OPENS) || setsLock(t, one);
+const SHADES = /^(awning|blind|curtain|shade|shutter)$/;
+/** A scene that sets a lock, the alarm or a door, whatever its name is. */
+function setsLock(t: LiveDraw, one: LiveEntity): boolean {
+  if (tileKind(one.entity_id) !== "scene") return false;
+  return listOf(one, "entity_id").some((id) => /^(lock|alarm_control_panel|siren|valve)\./.test(id)
+    || (id.startsWith("cover.") && !SHADES.test(String(t.state(id)?.attributes?.device_class ?? ""))));
+}
 
 // ── the look ─────────────────────────────────────────────────────────────
 

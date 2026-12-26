@@ -4,7 +4,7 @@
 import { type TemplateResult, html, nothing } from "lit";
 import { type LiveStill, artId, clamp, numberOf } from "../kit.js";
 import { textOf } from "../words.js";
-import { RAD, called, coverOf, drawnCover, f1, fits, ground, nameIn, ownColor, partPicture, picksOf, picture, playingPick, roomIn, sampleTrack, sizeFor, trackCls, trackIn, words } from "./music-kit.js";
+import { RAD, called, coverOf, drawnCover, f1, fits, ground, isUnknownPick, nameIn, ownColor, partPicture, picksOf, picture, playingPick, roomIn, sampleTrack, sizeFor, trackCls, trackIn, words } from "./music-kit.js";
 
 const PLAIN = new Set(["the", "radio"]);
 /** The word on the glass for a station: "Harbor" for "Harbor radio", the first
@@ -239,7 +239,10 @@ export const musicbox: LiveStill = (t) => {
   };
   const turn = Math.cos(minutes * 14.4 * RAD);
   const picks = t.option("picks");
-  const picked = Array.isArray(picks) && picks.length > 0 ? String(picks[0]) : undefined;
+  const wanted = Array.isArray(picks) && picks.length > 0 ? String(picks[0]) : undefined;
+  // A tune that the player no longer has starts nothing, so it is not promised.
+  const isMissing = wanted !== undefined && !t.sample && !s.gone && isUnknownPick(t, wanted);
+  const picked = isMissing ? undefined : wanted;
   const what = picked ?? (s.title !== "" ? s.title : undefined);
   const px = B - (w ? 18 : 28);
   const name = nameIn(t, "Lullaby", px);
@@ -247,7 +250,7 @@ export const musicbox: LiveStill = (t) => {
   // One word reads on after the room: "Nursery lullabies".
   const joined = what === undefined ? "" : /^\p{L}+$/u.test(what) ? `${room} ${what.toLowerCase()}` : `${what}, ${room}`;
   const first = t.sample ? (w ? "Lullaby" : fits(px, 14.5, "Nursery lullaby", "Lullaby")) : what === undefined ? name : w ? what : fits(px, 14.5, joined, what);
-  const second = s.gone ? s.word : minutes > 0 ? `${w ? "" : "Stops in "}${minutes} min` : s.playing ? "Playing" : "Wind it up";
+  const second = s.gone ? s.word : minutes > 0 ? `${w ? "" : "Stops in "}${minutes} min` : s.playing ? "Playing" : isMissing ? "Pick what it plays" : "Wind it up";
   return {
     vars: `--c:${t.face.color}`,
     cls: trackCls(s),

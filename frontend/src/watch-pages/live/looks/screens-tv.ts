@@ -351,7 +351,8 @@ export const soundbar: LiveStill = (t) => {
  * undefined where nothing says. */
 export function screenDown(t: LiveDraw, cover: LiveDraw["entity"]): number | undefined {
   if (cover === undefined || isGone(cover)) return undefined;
-  const open = numberOf(cover, "current_position") ?? (cover.state === "closed" ? 0 : cover.state === "open" ? 100 : 50);
+  // One on its way that says no place is drawn at the end it goes to.
+  const open = numberOf(cover, "current_position") ?? (/^clos/.test(cover.state ?? "") ? 0 : /^open/.test(cover.state ?? "") ? 100 : 50);
   return t.option("reverse") === true ? clamp(open, 0, 100) : 100 - clamp(open, 0, 100);
 }
 
@@ -380,7 +381,8 @@ export const projector: LiveStill = (t) => {
   const sh = Math.max(3, (full * v) / 100);
   const [px, py, pw] = [W * .76, H * (w ? .76 : .775), w ? 28 : 46];
   const share = Math.round(v);
-  const words = gone ? "Offline" : !has ? (share < 3 ? (w ? "Up" : "Screen is up") : share > 97 ? (w ? "Down" : "All the way down") : `${share}% down`) : !on ? "Off" : v < 13 ? (w ? "Up" : "Screen is up") : "On";
+  const moves = !has && !gone && !t.sample && /^(opening|closing)$/.test(cover?.state ?? "") && numberOf(cover, "current_position") === undefined;
+  const words = gone ? "Offline" : moves ? (share < 50 ? "Going up" : "Going down") : !has ? (share < 3 ? (w ? "Up" : "Screen is up") : share > 97 ? (w ? "Down" : "All the way down") : `${share}% down`) : !on ? "Off" : v < 13 ? (w ? "Up" : "Screen is up") : "On";
   const room = (has ? px - pw / 2 : W) - (w ? 12 : 20);
   return {
     cls: gone ? "gone" : "", vars: "--c:#9fc6ff",

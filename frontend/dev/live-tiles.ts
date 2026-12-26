@@ -8,7 +8,7 @@
 //   ?zoom=1.5                      CSS pixels a point
 //   ?dress=paper,neon              in a whole style, one after the other
 //   ?dress=paper&kinds             the nine kinds of plain facts in it, with no
-//                                  face; &state=rest, gone or long
+//                                  face; &state=rest, half, gone or long
 //   ?dress=paper&page              one whole page in it: its background, live
 //                                  tiles, plain buttons, a slider, a heading
 //   ?quiet                         a home that answers no question
@@ -115,7 +115,7 @@ function draw(): void {
   const faces = only === undefined ? LIVE_FACES : [...LIVE_FACES, ...PAD_FACES].filter((face) => only.includes(face.id));
   const named = (dress: string | undefined) => (dress === undefined ? "" : LIVE_DRESS_LIST.find((one) => one.id === dress)?.name ?? dress);
   render(html`${dresses.map((dress) => html`${dress === undefined ? "" : html`<h1>${named(dress)} <small>${dress}</small></h1>`}${whole ? html`<section id="page" data-dress=${dress ?? ""}><div class="row">${devices.map((device) => pageSheet(device, dress))}</div></section>` : kinds && dress !== undefined
-    ? LIVE_PLAIN_KINDS.map((kind) => html`<section id=${kind} data-dress=${dress}><h2>${kind}</h2><div class="row">${devices.map((device) => kindSheet(kind, device, dress))}</div></section>`)
+    ? LIVE_PLAIN_KINDS.filter((kind) => only === undefined || only.includes(kind)).map((kind) => html`<section id=${kind} data-dress=${dress}><h2>${kind}</h2><div class="row">${devices.map((device) => kindSheet(kind, device, dress))}</div></section>`)
     : faces.map((face) => html`<section id=${face.id} data-dress=${dress ?? ""}><h2>${face.name} <small>${face.id}</small></h2><div class="row">${devices.map((device) => sheet(face, device, dress))}</div></section>`)}`)}`, document.getElementById("app")!);
   document.body.dataset["draws"] = String(++draws);
 }

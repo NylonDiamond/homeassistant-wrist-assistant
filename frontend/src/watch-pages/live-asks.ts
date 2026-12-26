@@ -73,7 +73,8 @@ function ask(connection: Connection, type: string, entityId: string, done: () =>
 
 const listOf = (entity: LiveEntity, key: string): LivePick[] => {
   const list = entity.attributes?.[key];
-  return (Array.isArray(list) ? list : []).filter((one): one is string => typeof one === "string" && one !== "").map((one) => ({ value: one, name: one }));
+  // Two favorites may have one name, and only the first can be picked by it.
+  return [...new Set((Array.isArray(list) ? list : []).filter((one): one is string => typeof one === "string" && one !== ""))].map((one) => ({ value: one, name: one }));
 };
 
 /** What an option of kind `sources` is picked from. The two older looks (the

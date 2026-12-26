@@ -17,7 +17,7 @@ export const steelsafe: LiveStill = (t) => {
   const s = guardOf(t, { mode: "on", way: "Away" });
   const g = pen();
   // How far it is open: the bolts slide out as the time to leave runs.
-  const op = s.gone ? 0 : s.mode === "off" ? 1 : s.mode === "wait" ? (s.left === undefined ? 0.6 : (s.left / s.all) * 0.96) : 0;
+  const op = s.gone ? 0 : s.mode === "off" ? 1 : s.mode === "wait" ? (s.share === undefined ? 0.6 : s.share * 0.96) : 0;
   const D = Math.min(b.w - (w ? 20 : 36), b.h - (w ? 52 : 70));
   const F = D + (w ? 7 : 12);
   const y = w ? 5 : 10;
@@ -29,7 +29,7 @@ export const steelsafe: LiveStill = (t) => {
   const wheel = `<svg viewBox="0 0 100 100" style="position:absolute;inset:23%;width:54%;height:54%;transform:rotate(${f1(turn * 216)}deg);overflow:visible"><defs>${lg(g("vw"), [[0, "#ffffff"], [0.45, "#b9bec8"], [1, "#6b717c"]])}${rg(g("vh"), [[0, "#fff"], [0.5, "#b4b9c3"], [1, "#5d636e"]], 'cx=".38" cy=".32" r=".75"')}</defs><circle cx="50" cy="53" r="37" fill="none" stroke="#0005" stroke-width="9"/>${[0, 1, 2, 3, 4].map((i) => `<g transform="rotate(${i * 72} 50 50)"><path d="M46.500 50V8h7v42z" fill="url(#${g("vw")})"/><circle cx="50" cy="3" r="7.500" fill="url(#${g("vh")})" stroke="#0005" stroke-width=".8"/></g>`).join("")}<circle cx="50" cy="50" r="35" fill="none" stroke="url(#${g("vw")})" stroke-width="8"/><circle cx="50" cy="50" r="13" fill="url(#${g("vh")})" stroke="#0006" stroke-width="1"/></svg>`;
   const swing = `perspective(${w ? 260 : 460}px) rotateY(${f1(-sw2 * 68)}deg)`;
   const leaf = at(D - (w ? 6 : 12));
-  const share = s.gone || s.mode === "off" ? 0 : s.mode === "wait" && s.left !== undefined ? (s.left / s.all) * 100 : 100;
+  const share = s.gone || s.mode === "off" ? 0 : s.mode === "wait" && s.share !== undefined ? s.share * 100 : 100;
   const door = `<div class="a fr" style="${at(F)}"></div><div class="a in" style="${at(D - 2)};filter:brightness(${f1(0.12 + 0.88 * clamp((op - 0.5) / 0.3, 0, 1))})">${ROOM}</div><svg class="a" viewBox="0 0 100 100" style="${at(F)};overflow:visible;opacity:${f1(1 - sw)}"><defs>${lg(g("vb"), [[0, "#6c727d"], [0.4, "#f2f4f7"], [1, "#7a808b"]], 'x2="1" y2="0"')}</defs>${bolts}</svg>${sw > 0 ? [6, 5, 4, 3, 2, 1].map((z) => `<div class="a dr eg" style="${leaf};transform:translateX(${f1(z * sw2 * (w ? 1.1 : 2))}px) ${swing}"></div>`).join("") : ""}<div class="a dr" style="${leaf};transform:${swing}"><div class="fc"><i class="gv"></i><i class="lt" style="--a:${f1(share)}%;--g:${share > 0 ? 85 : 0}%"></i><i class="pl"></i>${wheel}</div></div>`;
   return { cls: guardCls(s), vars: `--l:${guardColor(s)}`, body: html`${art(door)}${shade}${foot(t, guardName(t, "House alarm"), guardSays(s, b, w || s.since === undefined ? "" : clockWords(s.since)), s.slides)}` };
 };
@@ -57,7 +57,7 @@ export const keyswitch: LiveStill = (t) => {
   const bw = R * 0.27;
   const rr = R * 0.37;
   const round = 2 * Math.PI * (R + 2.5);
-  const part = (s.mode === "wait" || s.mode === "come") && s.left !== undefined ? s.left / s.all : 1;
+  const part = s.share ?? 1;
   const [x, y] = [f1(cx), f1(cy)];
   const drawn = drawing(b, `<defs>${lg(g("p"), [[0, "#eef0f4"], [0.28, "#a9aeb9"], [0.5, "#d9dce3"], [0.72, "#858b97"], [1, "#c3c8d1"]], 'x2="1" y2="1"')}${rg(g("c"), [[0, "#fbe9b6"], [0.55, "#d6ab55"], [1, "#80591f"]], 'cx=".4" cy=".32" r=".8"')}${lg(g("h"), [[0, "#0d0e11"], [0.16, "#565b67"], [0.36, "#2b2e36"], [0.8, "#1a1c21"], [1, "#000"]], 'x2="1" y2="0"')}${lg(g("s"), [[0, "#fff", 0.55], [1, "#fff", 0.05]])}</defs>
 <ellipse cx="${f1(cx + 1)}" cy="${f1(cy + R * 0.14)}" rx="${f1(R * 1.1)}" ry="${f1(R * 1.1)}" fill="#0007"/><circle cx="${x}" cy="${y}" r="${f1(R + 2.5)}" fill="none" stroke="#0a0b0e" stroke-width="${w ? 5 : 7}"/><circle cx="${x}" cy="${y}" r="${f1(R + 2.5)}" fill="none" stroke="${color}" stroke-opacity="${lit ? 1 : 0.35}" stroke-width="${w ? 2.6 : 3.4}" stroke-dasharray="${f1(round * part)} ${f1(round * 1.1)}" transform="rotate(-90 ${x} ${y})"/>

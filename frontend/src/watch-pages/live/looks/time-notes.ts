@@ -16,8 +16,9 @@ import { F, capital, drawing, eventsFor, givenName, midnightOf, momentOf, nameIn
 // ── a list on a receipt ──────────────────────────────────────────────────
 
 interface Line { name: string; count: number; done: boolean }
-/** Words after a number that make it a weight, as in the app (LiveReceipt.swift). */
-const UNITS: ReadonlySet<string> = new Set(["g", "kg", "mg", "ml", "cl", "dl", "l", "oz", "lb", "lbs", "cup", "cups", "tbsp", "tsp", "gram", "grams", "kilo", "kilos", "liter", "liters", "pound", "pounds", "ounce", "ounces", "percent", "pack", "packs", "%"]);
+/** Words after a number that make it a weight, a time or a length and no count,
+ * as in the app (LiveReceipt.swift). */
+const UNITS: ReadonlySet<string> = new Set(["g", "kg", "mg", "ml", "cl", "dl", "l", "oz", "lb", "lbs", "cup", "cups", "tbsp", "tsp", "gram", "grams", "kilo", "kilos", "liter", "liters", "pound", "pounds", "ounce", "ounces", "percent", "pack", "packs", "%", "am", "pm", "min", "mins", "minute", "minutes", "h", "hr", "hrs", "hour", "hours", "day", "days", "week", "weeks", "month", "months", "year", "years", "mm", "cm", "m", "km", "inch", "inches", "mile", "miles", "people", "person"]);
 const howMany = (text: string): number | undefined => (/^\d{1,3}$/.test(text) && Number(text) > 0 ? Number(text) : undefined);
 /** "2 milk", "milk x2" and "milk (2)" are Milk and 2. */
 export function amountIn(title: string): { name: string; count: number } {
@@ -191,7 +192,19 @@ const OUTSIDE: Readonly<Record<string, string>> = {
 interface Entrance { word: string; is: string; at: "open" | "moving" | "shut" | "lost"; lock: boolean; shuts: boolean }
 /** What the greeting knows. What does not answer is left out, and never counted
  * as off, closed or home. */
-export interface Facts { hour: number; reader: string | undefined; degrees: string | undefined; sky: string; people: { name: string; home: boolean | undefined }[]; lamps: number; lit: number; lost: number; doors: Entrance[] }
+export interface Facts {
+  hour: number;
+  reader: string | undefined;
+  /** undefined: not known. Away, "everybody" would count the reader too. */
+  readerHome: boolean | undefined;
+  degrees: string | undefined;
+  sky: string;
+  people: { name: string; home: boolean | undefined }[];
+  lamps: number;
+  lit: number;
+  lost: number;
+  doors: Entrance[];
+}
 
 const firstName = (name: string): string => name.split(/\s+/)[0]!;
 
@@ -204,7 +217,7 @@ function entranceOf(one: LiveEntity, name: string): Entrance {
 }
 
 export function factsOf(t: LiveDraw): Facts {
-  if (t.sample) return { hour: 21, reader: "Alex", degrees: "28\u00b0", sky: "snowing", people: [{ name: "Sam", home: true }, { name: "Mia", home: true }], lamps: 5, lit: 3, lost: 0, doors: [{ word: "garage", is: "open", at: "open", lock: false, shuts: true }] };
+  if (t.sample) return { hour: 21, reader: "Alex", readerHome: true, degrees: "28\u00b0", sky: "snowing", people: [{ name: "Sam", home: true }, { name: "Mia", home: true }], lamps: 5, lit: 3, lost: 0, doors: [{ word: "garage", is: "open", at: "open", lock: false, shuts: true }] };
   const tells = t.option("watch");
   const wants = (what: string) => Array.isArray(tells) && (tells as readonly unknown[]).includes(what);
   const me = t.role("me")[0];
@@ -212,9 +225,12 @@ export function factsOf(t: LiveDraw): Facts {
   const own = wants("weather") ? t.role("temperature")[0] : undefined;
   const degrees = isGone(own) ? (own === undefined && !isGone(weather) ? numberOf(weather, "temperature") : undefined) : numberOf(own);
   const lamps = wants("lights") ? eachLamp(t, t.role("lights")) : [];
-  const doors = !wants("doors") ? [] : (["garages", "locks"] as const).flatMap((role) => t.role(role).filter((one) => t.picked(role) || t.roomOf(one) !== undefined));
+  const doors = !wants("doors") ? [] : (["garages", "locks"] as const).flatMap((role) => t.role(role)
+    // Of those found, a car's lock is in no room of the house. A garage in no
+    // room is still the house's own: open, it must be said.
+    .filter((one) => t.picked(role) || role !== "locks" || t.roomOf(one) !== undefined));
   return {
-    hour: momentOf(t).getHours(), reader: me === undefined ? undefined : firstName(thingName(me)), degrees: degrees === undefined ? undefined : `${Math.round(degrees)}\u00b0`, sky: isGone(weather) ? "" : OUTSIDE[weather!.state!] ?? "",
+    hour: momentOf(t).getHours(), reader: me === undefined ? undefined : firstName(thingName(me)), readerHome: isGone(me) ? undefined : me!.state === "home", degrees: degrees === undefined ? undefined : `${Math.round(degrees)}\u00b0`, sky: isGone(weather) ? "" : OUTSIDE[weather!.state!] ?? "",
     people: wants("who") ? t.role("who").filter((one) => one.entity_id !== me?.entity_id).map((one) => ({ name: firstName(thingName(one)), home: isGone(one) ? undefined : one.state === "home" })) : [],
     lamps: lamps.length, lit: lamps.filter((one) => one.state === "on").length, lost: lamps.filter(isGone).length, doors: doors.map((one) => entranceOf(one, thingName(one))),
   };
@@ -226,9 +242,9 @@ function whoIs(f: Facts): [string, string] | undefined {
   const home = f.people.filter((one) => one.home === true);
   const sure = f.people.every((one) => one.home !== undefined);
   if (f.people.length === 0) return undefined;
-  if (home.length === 0) return sure ? ["nobody", "is"] : undefined;
+  if (home.length === 0) return sure ? [f.reader === undefined || f.readerHome === false ? "nobody" : "nobody else", "is"] : undefined;
   if (home.length === 1) return [home[0]!.name, "is"];
-  if (sure && home.length === f.people.length) return ["everybody", "is"];
+  if (sure && home.length === f.people.length) return [f.reader === undefined || f.readerHome === true ? "everybody" : "everybody else", "is"];
   return [home.length === 2 ? `${home[0]!.name} and ${home[1]!.name}` : `${home.length} people`, "are"];
 }
 
@@ -243,7 +259,10 @@ function doorPieces(f: Facts, line: boolean): Piece[] | undefined {
   const open = f.doors.filter((one) => one.at === "open");
   const the = line ? [] : [quiet("the ")];
   const is = line ? " " : " is ";
-  if (open.length > 1) return [touch(`${open.length} doors`), quiet(line ? " open" : " are open")];
+  if (open.length > 1) {
+    const word = open.every((one) => one.lock) ? "unlocked" : open.some((one) => one.lock) ? "open or unlocked" : "open";
+    return [touch(`${open.length} doors`), quiet(`${line ? "" : " are"} ${word}`)];
+  }
   if (open.length === 1) return [...the, open[0]!.shuts ? touch(open[0]!.word) : fact(open[0]!.word), quiet(is + open[0]!.is)];
   const moving = f.doors.find((one) => one.at === "moving");
   if (moving !== undefined) return [...the, fact(moving.word), quiet(is + moving.is)];

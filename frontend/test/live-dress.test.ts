@@ -11,7 +11,7 @@ import { LIVE_FACES, type LiveFace, liveFace } from "../src/watch-pages/live-til
 import { LIVE_DRESS_LIST, tileDress } from "../src/watch-pages/live/dress/list.js";
 import { dressFile, dressFontFace, dressFontFiles, liveDressBook, liveDressed, loadLiveDresses } from "../src/watch-pages/live/dress/load.js";
 import { inkedCss } from "../src/watch-pages/live/dress/parts.js";
-import { LIVE_PLAIN_KINDS, type LivePlain } from "../src/watch-pages/live/dress/plain.js";
+import { LIVE_PLAIN_KINDS, type LivePlain, isHalfWay, wholeKeys } from "../src/watch-pages/live/dress/plain.js";
 import { liveDressWay } from "../src/watch-pages/live/dress/pictures.js";
 import { liveFamilyOf, liveStillFor, liveStillIsComing } from "../src/watch-pages/live/registry.js";
 import { type LiveStillInput, liveDraw, liveStillDrawn, liveStillWaits } from "../src/watch-pages/live/still.js";
@@ -163,6 +163,27 @@ describe("plain facts", () => {
     expect(of("lock", "lock.back_door")).toMatchObject({ kind: { is: "slide", isOpen: true }, value: "Unlocked", tone: "open" });
     expect(of("light", "light.gone")).toMatchObject({ isGone: true, tone: "rest" });
   });
+
+  it("say what a finger does to a door: up, down, to the side, or a tap", () => {
+    const of = (id: string, state: string, more: Record<string, unknown> = {}, set?: object) => liveDressBook()!.plainOf(liveDraw(input(liveFace(id)!, {
+      tile: tile("cover.x", { live: { face: id, ...(set === undefined ? {} : { set }) } }), states: { "cover.x": { entity_id: "cover.x", state, attributes: { device_class: "garage", supported_features: 15, ...more } } as never },
+    })))!;
+    expect(of("garagedoor", "closed")).toMatchObject({ kind: { is: "level", share: 0 }, line: "Slide up to open" });
+    expect(of("drawbridge", "closed")).toMatchObject({ kind: { is: "level" }, line: "Pull down to open" });
+    expect(of("garagedoor", "open")).toMatchObject({ kind: { is: "level", share: 1 }, line: "Tap to close" });
+    expect(of("garagedoor", "opening", { current_position: 30 })).toMatchObject({ kind: { share: 0.3 }, line: "", buttons: [{ id: "stop", word: "Stop" }] });
+    // One that cannot stop on its way has no key for it.
+    expect(of("garagedoor", "opening", { supported_features: 3 }).buttons).toEqual([]);
+    expect(of("garagedoor", "closed", {}, { how: "tap" }).line).toBe("");
+  });
+
+  it("keep a pair of keys whole", () => {
+    const key = (icon: string) => ({ id: icon, icon });
+    const pair = [key("minus"), key("plus")], three = [key("minus"), key("plus"), key("power")], play = [key("play.fill"), key("forward.fill")];
+    expect([wholeKeys(pair, pair.slice(0, 1)), wholeKeys(pair, pair), wholeKeys(play, play.slice(0, 1)), wholeKeys(three, three.slice(0, 1))].map((keys) => keys.length)).toEqual([0, 2, 1, 1]);
+    const slide = (share: number) => isHalfWay({ is: "slide", share, isOpen: false, hint: "" });
+    expect([slide(0), slide(0.5), slide(1), isHalfWay({ is: "level", share: 0.5 })]).toEqual([false, true, false, false]);
+  });
 });
 
 describe("the three ways", () => {
@@ -222,6 +243,8 @@ describe("a dressed page", () => {
       expect(back(page(), on).background).toBe(LIVE_DRESS_LIST[0]!.colors.page);
       expect(text(back(page(), on).layers)).toContain("wa-live-ground");
       expect(text(back(page({ backgroundColor: undefined }), on).layers)).toContain("wa-live-ground");
+      // Also a page with no color keeps the photo, the pattern or the motion it has.
+      for (const own of [{ backgroundImageId: "I1" }, { backgroundPattern: "dots" }, { backgroundOverlay: "snow" }]) expect(text(back(page({ backgroundColor: undefined, ...own }), on).layers)).not.toContain("wa-live-ground");
       for (const own of [{ backgroundColor: "#335577" }, { backgroundPattern: "dots" }, { dress: "velvet" }]) expect(text(back(page(own), on).layers)).not.toContain("wa-live-ground");
     }
   });

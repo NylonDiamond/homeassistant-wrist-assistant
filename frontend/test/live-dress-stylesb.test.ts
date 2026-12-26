@@ -125,3 +125,35 @@ describe("the styles of light, print and parts", () => {
     }
   });
 });
+
+describe("a bolt that is half way", () => {
+  // Jammed, its knob stands where a low tile keeps its words.
+  it("still says what it is and how it is, at every size that says it at rest", () => {
+    const plain = (text: string) => text.toUpperCase().replace(/[^A-Z]/g, "");
+    const bolt = STATES.half!(KINDS.slide), lost: string[] = [];
+    for (const id of IDS) for (const watch of [false, true]) for (const [cols, rows] of ROWS.flatMap((rows) => COLS.map((cols) => [cols, rows] as const))) {
+      const where = `${id} ${watch ? "watch" : "iphone"} ${cols}x${rows}`;
+      const rest = plain(words(draw(id, KINDS.slide, cols, rows, watch))), now = plain(words(draw(id, bolt, cols, rows, watch)));
+      for (const [before, after] of [["LOCKED", "JAMMED"], ["FRONT", "FRONT"]] as const) if (rest.includes(before) && !now.includes(after)) lost.push(`${where} ${after}`);
+    }
+    // The narrowest line of big type has only the state, as for every kind.
+    expect(lost).toEqual(["bigtype watch 5x2 FRONT"]);
+  });
+
+  it("has both keys of a pair or neither", () => {
+    const keys = [{ id: "less", icon: "minus" }, { id: "more", icon: "plus" }];
+    let whole = 0;
+    // The keys of pixel are painted on a canvas, which is not here.
+    for (const id of IDS.filter((one) => one !== "pixel")) for (const watch of [false, true]) for (const [cols, rows] of ROWS.flatMap((rows) => COLS.map((cols) => [cols, rows] as const))) {
+      const [none, both, ...halves] = [[], keys, [keys[0]!], [keys[1]!]].map((buttons) => draw(id, { ...KINDS.dial, buttons }, cols, rows, watch).replace(/\b[a-z]+-?\d+[a-z]*(?=[")])/g, "id"));
+      if (both !== none) { whole++; expect(halves, `${id} ${cols}x${rows}`).not.toContain(both); }
+    }
+    expect(whole).toBeGreaterThan(50);
+  });
+});
+
+it("big type keeps a letter that hangs off the words under it", () => {
+  const foot = (value: string, line: string) => Number(/class="?print"? transform="?translate\([\d.-]+ ([\d.]+)\)/.exec(draw("bigtype", { ...KINDS.level, value, unit: "", line, light: undefined }, 6, 5))![1]);
+  expect(foot("Open", "Tap to close")).toBeLessThan(foot("Shut", "Tap to close") - 8);
+  expect(foot("Open", "")).toBe(foot("Shut", ""));
+});

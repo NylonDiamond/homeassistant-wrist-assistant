@@ -310,11 +310,15 @@ export function liveCars(hass: HassLike | undefined): LiveCar[] {
   return cars;
 }
 
+/** Whether a face is of a car: what it needs first is only on a device that a
+ * person has to name, by its battery or fuel sensor. Add then asks which car. */
+export const liveAsksCar = (face: LiveFace): boolean => face.with.some((role) => role.role === "level" && role.needed && role.find.length === 1 && role.find[0] === "device");
+
 /** Whether the home has something for a face with no entity to show: a scene,
  * a camera, a person. One that only a person fills (a heading) always has. */
 export function liveFaceOffered(hass: HassLike | undefined, face: LiveFace): boolean {
   if (hass === undefined) return false;
-  if (face.id === "car") return liveCars(hass).length > 0;
+  if (liveAsksCar(face)) return liveCars(hass).length > 0;
   if (liveAsksRoom(face)) return liveRooms(hass, face).length > 0;
   const needed = face.with.filter((role) => role.needed);
   // Not by what only goes with another: a light is no camera's, and the salt of
@@ -328,7 +332,9 @@ export function liveFaceOffered(hass: HassLike | undefined, face: LiveFace): boo
     return needed.every((role) => (role.domains.includes("device_tracker") ? entitiesWhere(hass, "all", () => true) : seen).some((entity) => liveRoleOffers(role, entity)));
   }
   const every = asked.some((role) => role.all) ? entitiesWhere(hass, "all", () => true) : seen;
-  return asked.some((role) => liveRoleFound({ ...role, find: ["home"] }, { home: role.all ? every : seen }).length > 0);
+  const there = (role: LiveRole) => liveRoleFound({ ...role, find: ["home"] }, { home: role.all ? every : seen }).length > 0;
+  // Of what it needs all must be there: a dinner bell with no voice says nothing.
+  return needed.length > 0 ? asked.every(there) : asked.some(there);
 }
 
 /** What Add tile offers of the faces with no entity, for this home. */

@@ -19,6 +19,13 @@ export function inches(value: number, unit: string): number | undefined {
   const f = each[unit.trim().toLowerCase()];
   return f === undefined ? undefined : value * f;
 }
+/** What a mark of the brass hand means, in inches of mercury. A mark counts from
+ * 0 to 999: five for each hectopascal over 870, and around again every 200, for
+ * the air of a mountain. It is the one nearest to the air of now. */
+export function markedInches(mark: number, air: number): number {
+  const one = mark / 5 + 870;
+  return (one + Math.round((air * 33.8639 - one) / 200) * 200) / 33.8639;
+}
 const pressureWords = (value: number, unit: string): string => value.toFixed({ inhg: 2, psi: 2, kpa: 1, cbar: 1, bar: 3 }[unit.trim().toLowerCase()] ?? 0);
 
 export const barometer: LiveStill = (t) => {
@@ -45,10 +52,9 @@ export const barometer: LiveStill = (t) => {
   const names: readonly (readonly [string, number])[] = high ? [] : w ? [["Rain", -64], ["Fair", 64]] : [["Stormy", -97], ["Rain", -48], ["Change", 0], ["Fair", 45], ["Very dry", 98]];
   const r = f * (w ? 0.62 : 0.67);
   const words = names.map(([name, deg], i) => `<path id="${u}p${i}" d="M${at(deg - 40, r)}A${N(r)} ${N(r)} 0 0 1 ${at(deg + 40, r)}" fill="none"/><text text-anchor="middle"${w ? ' style="font-size:11px"' : ""}><textPath href="#${u}p${i}" startOffset="50%">${name}</textPath></text>`).join("");
-  // Where a person set the brass hand, in hectopascal times five over 870
-  // (LiveBarometer.swift).
-  const mark = t.sample || t.entity === undefined ? undefined : t.answers.mark(liveCountKey(`barometer-${t.entity.entity_id}`, "never"))?.n;
-  const set = t.sample ? 29.84 : mark === undefined || mark <= 0 ? undefined : (mark / 5 + 870) / 33.8639;
+  // Where a person set the brass hand (LiveBarometer.swift).
+  const mark = t.sample || t.entity === undefined ? undefined : t.answers.mark(liveCountKey(`barometer-${t.entity.entity_id}`, "never"));
+  const set = t.sample ? 29.84 : mark?.at === undefined || air === undefined ? undefined : markedInches(mark.n, air);
   const hand = set === undefined ? "" : `<g transform="rotate(${N(turn(set))} ${cx} ${cy})"><path d="M${N(cx - 1.1)} ${N(cy + f * 0.16)}V${N(cy - f * 0.58)}h2.2V${N(cy + f * 0.16)}z" fill="#b4863a"/><circle cx="${cx}" cy="${N(cy - f * 0.4)}" r="${w ? 2.4 : 3.6}" fill="none" stroke="#b4863a" stroke-width="1.8"/></g>`;
   const needle = `<g transform="rotate(${N(turn(air ?? 29.62))} ${cx} ${cy})"><path d="M${cx} ${N(cy - f * (w ? 0.74 : 0.6))}l${w ? 1.9 : 2.8} ${N(f * (w ? 0.52 : 0.4))}-${w ? 0.8 : 1.1} ${N(f * 0.42)}h-${w ? 2.2 : 3.4}l-${w ? 0.8 : 1.1}-${N(f * 0.42)}z" fill="#18243f"/><path d="M${N(cx - 3.4)} ${N(cy + f * 0.27)}a3.4 3.4 0 0 0 6.8 0L${N(cx + 1.4)} ${cy}h-2.8z" fill="#18243f"/></g>`;
   const drawn = `<defs>${lin(`${u}z`, [[0, "#fbe7ae"], [0.28, "#c69a4b"], [0.5, "#f3d58d"], [0.75, "#8d6424"], [1, "#dcb768"]], 1, 1)}${lin(`${u}y`, [[0, "#7b5519"], [0.5, "#dcb566"], [1, "#fbe9b7"]], 1, 1)}${rad(`${u}f`, [[0, "#fffdf4"], [0.7, "#f6eeda"], [1, "#dccfae"]], "")}</defs>
@@ -172,7 +178,7 @@ export const windsock: LiveStill = (t) => {
   const weather = t.entity?.entity_id.startsWith("weather.") === true;
   const speed = t.sample ? 11 : isGone(t.entity) ? undefined : numberOf(t.entity, weather ? "wind_speed" : undefined);
   const unit = t.sample ? "mph" : textOf(t.entity, weather ? "wind_speed_unit" : "unit_of_measurement") ?? "";
-  const kn = speed === undefined ? 0 : knots(speed, unit);
+  const kn = speed === undefined ? 0 : unit === "" ? speed : knots(speed, unit);
   const from = t.role("direction").find((one) => !isGone(one));
   const way = t.sample ? "northwest" : wayOf(weather ? t.entity?.attributes?.wind_bearing : undefined) ?? wayOf(from?.state);
   const u = artId("sock");
@@ -191,7 +197,7 @@ export const windsock: LiveStill = (t) => {
     <path d="M${N(px - (w ? 1.3 : 2))} ${N(py - r0 - (w ? 3 : 6))}h${w ? 2.6 : 4}V${H}h-${w ? 2.6 : 4}z" fill="url(#${u}p)"/><circle cx="${px}" cy="${N(py - r0 - (w ? 3 : 6))}" r="${w ? 2.2 : 3.4}" fill="#ffd469"/><g transform="translate(${px + (w ? 5 : 8)} ${N(py)})">${band(0)}</g>`;
   const whole = Math.round(speed ?? 0);
   const line = whole < 1 ? "Calm" : way === undefined ? "" : `From the ${way}`;
-  const words = html`<div class="pad"><div class="end" style="text-align:right"><div class="val ink">${whole}<small> ${unit}</small></div>${w || line === "" ? nothing : said("sub ink", line, room(t.box) - 14, 12.5, "margin-top:3px")}</div></div>`;
+  const words = html`<div class="pad"><div class="end" style="text-align:right"><div class="val ink">${whole}${unit === "" ? nothing : html`<small> ${unit}</small>`}</div>${w || line === "" ? nothing : said("sub ink", line, room(t.box) - 14, 12.5, "margin-top:3px")}</div></div>`;
   return tile(t, speed === undefined, html`${down("#2f62a8", "#7fa9d6")}${picture(t.box, drawn)}<div class="foot" style="background:linear-gradient(transparent,#123058c0)"></div>`, words);
 };
 

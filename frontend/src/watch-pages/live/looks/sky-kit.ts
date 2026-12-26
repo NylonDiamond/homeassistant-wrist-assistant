@@ -9,6 +9,7 @@
 
 import { type TemplateResult, html, nothing } from "lit";
 import type { LiveAhead } from "../../live-answers.js";
+import type { LiveEntity } from "../../live-tiles.js";
 import { sunOf } from "../days-dates.js";
 import { sizeFor, wholeWords } from "../fit.js";
 import { type LiveBox, type LiveDraw, type LivePicture, clamp, isGone, numberOf } from "../kit.js";
@@ -138,20 +139,46 @@ export interface Air {
   wind: number;
 }
 
+/** A weather that says nothing at all. A word nobody knows beside its degrees is
+ * still an answer. */
+const isSilent = (weather: LiveEntity | undefined): boolean => isGone(weather) && (weather?.state !== "unknown" || numberOf(weather, "temperature") === undefined);
+
 export function airOf(t: LiveDraw, now = new Date()): Air {
   const own = t.role("temperature").find((one) => !isGone(one) && numberOf(one) !== undefined);
-  const gone = isGone(t.entity);
+  const gone = isSilent(t.entity);
   const deg = numberOf(own) ?? (gone ? undefined : numberOf(t.entity, "temperature"));
   const celsius = (own === undefined ? textOf(t.entity, "temperature_unit") : textOf(own, "unit_of_measurement")) === "°C";
   const is = kindOf(t.entity?.state);
   const { hour, up } = dayTime(t, now);
   const wind = knots(numberOf(t.entity, "wind_speed") ?? 0, textOf(t.entity, "wind_speed_unit")) * 1.151;
-  return { gone, kind: is, word: is.clear ? (up ? "Sunny" : "Clear") : is.word, deg, warm: deg === undefined ? undefined : celsius ? deg * 1.8 + 32 : deg, celsius, hour, up, wind };
+  return { gone, kind: is, word: wordOf(is, up), deg, warm: deg === undefined ? undefined : celsius ? deg * 1.8 + 32 : deg, celsius, hour, up, wind };
 }
+const wordOf = (kind: Kind, up: boolean): string => (kind.clear ? (up ? "Sunny" : "Clear") : kind.word);
+
+/** The same with a word for it where one is known: the word of now, else that of
+ * today's forecast. */
+export function toldAir(t: LiveDraw, now = new Date()): Air {
+  const a = airOf(t, now);
+  return a.kind.word === "" ? ofToday(t, a, now) : a;
+}
+function ofToday(t: LiveDraw, a: Air, now: Date): Air {
+  const today = kindOf(aheadOf(t, "daily", now)?.find((one) => one.at.toDateString() === now.toDateString())?.condition);
+  return today.word === "" ? a : { ...a, kind: today, word: wordOf(today, a.up) };
+}
+/** The one word for the rest of today: with no hours to come, today's forecast
+ * knows it better than the sky of now. */
+export function dayAir(t: LiveDraw, now = new Date()): Air {
+  const a = toldAir(t, now);
+  return a.gone || aheadOf(t, "hourly", now) !== undefined ? a : ofToday(t, a, now);
+}
+/** Whether something says how it is, now or in the hours to come. Without it
+ * nothing may be called dry. */
+export const isTold = (t: LiveDraw, a: Air, now = new Date()): boolean => a.kind.word !== "" || aheadOf(t, "hourly", now)?.some((one) => kindOf(one.condition).word !== "") === true;
+
 /** The hours or days to come, from the one that runs now; undefined where the
  * weather has none, or not yet. */
 export function aheadOf(t: LiveDraw, kind: "daily" | "hourly", now = new Date()): readonly LiveAhead[] | undefined {
-  if (t.sample || isGone(t.entity) || !t.entity!.entity_id.startsWith("weather.")) return undefined;
+  if (t.sample || isSilent(t.entity) || !t.entity!.entity_id.startsWith("weather.")) return undefined;
   const long = kind === "hourly" ? 3_600_000 : 86_400_000;
   // Some say a day twice, with its night.
   const all = t.answers.forecast(t.entity!.entity_id, kind)?.filter((one) => !(kind === "daily" && one.night) && one.at.getTime() + long > now.getTime());

@@ -6,7 +6,7 @@ import { type TemplateResult, html, nothing, svg } from "lit";
 import { clamp } from "../kit.js";
 import type { LiveDressDraw, LiveDressStill } from "./index.js";
 import { groundCss, sizeOf, toneColor, wide } from "./parts.js";
-import type { LivePlain } from "./plain.js";
+import { isHalfWay, type LivePlain } from "./plain.js";
 import { arc, box, compose, cover, curveOf, disc, isBar, isLamp, mix, moodOf, pick, placesIn, polar, r1, type Rect, say, sayKey, shape, shareOf, sheet, sign, type Skin, stroke, type Svg, thin, wedge } from "./draw.js";
 
 const AXIS = "9 2.5 2 2.5", DASH = "4 3";
@@ -133,7 +133,7 @@ function blueprintSkin(plain: LivePlain, d: LiveDressDraw): Skin {
  * drawing. */
 function blueprintTile(plain: LivePlain, d: LiveDressDraw): TemplateResult {
   const { w, h } = d.box;
-  const edge = pick(d, 6, 4), isGroove = plain.kind.is === "slide" && isBar(d) && w - h >= pick(d, 50, 34);
+  const edge = pick(d, 6, 4), isGroove = plain.kind.is === "slide" && !isHalfWay(plain.kind) && isBar(d) && w - h >= pick(d, 50, 34);
   const skin = blueprintSkin(plain, d);
   const isPlan = !isBar(d) && ["level", "dial", "clock", "button", "words"].includes(plain.kind.is);
   skin.under = (r) => (!isPlan || r.h >= h - 1 && r.x < 1 ? nothing : r.x > 1 ? stroke(`M${r1(r.x + 2)} ${edge}V${r1(h - edge)}`, W, pick(d, 1.1, 0.9), 0.75) : stroke(`M${edge} ${r1(r.y)}H${r1(w - edge)}`, W, pick(d, 1.1, 0.9), 0.75));

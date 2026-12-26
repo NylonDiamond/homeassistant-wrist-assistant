@@ -7,7 +7,7 @@ import { clamp, rgbCss } from "../kit.js";
 import { type Line, type Rect, type Skin, type Svg, box, compose, cover, curveOf, disc, growth, isBar, mix, moodOf, pick, placesIn, polar, r1, round, say, shape, shareOf, sheet, shownValue, sign, stack, thin, unitOf, wedge, writeAll, sayKey } from "./draw.js";
 import type { LiveDressDraw, LiveDressStill } from "./index.js";
 import { groundCss, sizeOf, toneColor } from "./parts.js";
-import type { LivePlain, LivePlainRow } from "./plain.js";
+import { wholeKeys, type LivePlain, type LivePlainRow } from "./plain.js";
 
 const LEAD = "#15120f", SHINE = "#8d8577", INK = "#2b1d12", CREAM = "#f1e3bf", LAMPLIT = "#fbeed0";
 
@@ -223,8 +223,7 @@ function playerCard(s: Skin): Svg {
   const least = Math.max(keyR * 2 + pick(d, 18, 8), h * 0.42);
   const words = stack(s, lines, room, h - least - pick(d, 11, 8));
   const top = h - words.h - pick(d, 13, 9), y = (top + pick(d, 5, 3)) / 2;
-  const count = Math.min(plain.buttons.length, Math.max(1, Math.floor((w * 0.62) / (keyR * 2.4))));
-  const keys = plain.buttons.slice(0, count), hasCover = plain.kind.is === "player" && plain.kind.picture !== undefined && w > h * 0.9 && top > pick(d, 70, 44);
+  const keys = wholeKeys(plain.buttons, plain.buttons.slice(0, Math.max(1, Math.floor((w * 0.62) / (keyR * 2.4))))), count = keys.length, hasCover = plain.kind.is === "player" && plain.kind.picture !== undefined && w > h * 0.9 && top > pick(d, 70, 44);
   const side = top - pick(d, 26, 17);
   const art: Rect = { x: pick(d, 15, 10), y: y - side / 2, w: side, h: side };
   return svg`${s.art({ x: 0, y: 0, w, h: top }, false)}${hasCover ? svg`${cover(d, plain, art, 3)}${lead(box(art.x, art.y, side, side, 3), pick(d, 3, 2))}` : nothing}${s.under!({ x: 0, y: top, w, h: h - top })}${writeAll(s, words.lines, s.pad, top + pick(d, 3, 2), room, "start")}${keys.map((key, i) => s.key(key, count === 1 && w < pick(d, 130, 74) ? w / 2 : w - pick(d, 15, 9) - keyR - (count - 1 - i) * keyR * 2.4, y, keyR))}`;

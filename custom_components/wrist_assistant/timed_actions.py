@@ -59,7 +59,9 @@ end a player is stopped, else paused, else turned off. Its timer goes when it
 comes to rest before that, ten seconds after for a player that is only idle
 (:data:`IDLE_S`, songs have a gap between them), so it never ends what
 something else started later. With ``softer`` its volume goes down over the last
-two minutes, and comes back once it has stopped.
+two minutes, and comes back once it has stopped. A sound of the night goes round
+on repeat, which the app sets once it plays: a start with ``sound`` puts that
+back to off after the stop, so the next song does not go round too.
 
 A button, a helper button (``press``) and a script (``run``) start at a time
 (``until``), never after a count of minutes, and never one that opens, unlocks,
@@ -200,7 +202,7 @@ _AWAY = frozenset({"unavailable", "unknown"})
 # How long a player may be idle, as between two songs, before it has stopped.
 IDLE_S = 10
 # What a player can do, Home Assistant's ``MediaPlayerEntityFeature``.
-_CAN_PAUSE, _CAN_SET_VOLUME, _CAN_TURN_OFF, _CAN_STOP = 1, 4, 256, 4096
+_CAN_PAUSE, _CAN_SET_VOLUME, _CAN_TURN_OFF, _CAN_STOP, _CAN_REPEAT = 1, 4, 256, 4096, 262144
 # A softer end: how long it takes, in what steps, how much of the volume is
 # left, and how long after the stop it comes back.
 SOFTER_S = 120
@@ -276,6 +278,9 @@ class Timer:
     softer: bool = False
     volume: float | None = None
     sent: float | None = None
+    # A player that plays a sound of the night, and was not on repeat before it:
+    # what goes round now does so for that sound.
+    sound: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -293,6 +298,8 @@ class Timer:
             out["softer"] = True
         if self.volume is not None:
             out["volume"] = self.volume
+        if self.sound:
+            out["sound"] = True
         return out
 
 
@@ -573,7 +580,7 @@ class TimedActions:
             volume = _number(raw.get("volume"))
             self._timers[entity_id] = Timer(
                 entity_id, float(ends_at), end, user_id, started_at, raw.get("at") is True, values, back,
-                softer=raw.get("softer") is True, volume=volume,
+                softer=raw.get("softer") is True, volume=volume, sound=raw.get("sound") is True,
             )
             self._schedule(entity_id)
 
@@ -650,12 +657,14 @@ class TimedActions:
 
     async def async_start(
         self, entity_id: Any, minutes: Any, end: Any, user_id: str | None, *, until: Any = None, values: Any = None,
-        softer: bool = False,
+        softer: bool = False, sound: bool | None = None,
     ) -> int:
         """Start (or replace) a timer. Returns its end time, epoch seconds.
         ``until`` (``"morning"`` or an epoch time) takes the place of
         ``minutes``. A boost (``end`` ``restore``) makes the change in
-        ``values`` now. ``softer``: a player's volume goes down first."""
+        ``values`` now. ``softer``: a player's volume goes down first.
+        ``sound``: whether it starts a sound that goes round until the end;
+        None when nothing new starts, so it stays what it was."""
         entity_id = _valid_entity(entity_id)
         end = _valid_end(entity_id, end)
         boost = end == END_RESTORE
@@ -707,6 +716,7 @@ class TimedActions:
             ends_at = float(round(now + minutes * 60))
         timer = Timer(entity_id, ends_at, end, user_id, now, until is not None)
         timer.softer = softer and _domain(entity_id) == "media_player"
+        timer.sound = bool(faded is not None and faded.sound if sound is None else sound)
         if faded is not None:
             self._keep_or_give_back(faded, timer)
         timer.was_at = _is_at(entity_id, end, self._hooks.state_of(entity_id))
@@ -828,7 +838,7 @@ class TimedActions:
                 # Ended at once from the card: put back whatever changed.
                 await self._async_restore(timer, always=True)
             elif not _is_at(entity_id, timer.end, self._hooks.state_of(entity_id)):
-                await self._hooks.call(entity_id, self._service(timer), user_id)
+                await self._async_stop(timer, user_id)
             self._ended(timer, REASON_ENDED_NOW)
             return None
         if end == "cancel":
@@ -960,7 +970,7 @@ class TimedActions:
                 # A script may do something else now than when it was planned.
                 raise TimedActionError("invalid", "it may open, unlock, disarm or sound a siren now")
             else:
-                await self._hooks.call(entity_id, self._service(timer), timer.user_id)
+                await self._async_stop(timer, timer.user_id)
         except TimedActionError as err:
             if err.code == "failed" and timer.end not in RUN_ENDS and attempt < len(END_RETRY_DELAYS):
                 _LOGGER.info("A timer could not %s %s (%s); trying again", timer.end, entity_id, err.message)
@@ -970,6 +980,21 @@ class TimedActions:
             self._ended(timer, REASON_FAILED)
             return
         self._ended(timer, REASON_TIME_UP)
+
+    async def _async_stop(self, timer: Timer, user_id: str | None) -> None:
+        """The end action, and for a sound that went round the repeat back to
+        off. What a player at rest says of its repeat may be nothing, so that
+        is read before the stop."""
+        entity_id = timer.entity_id
+        attrs = self._hooks.attributes_of(entity_id) or {}
+        goes_round = timer.sound and attrs.get("repeat") == "one" and bool(_features(attrs) & _CAN_REPEAT)
+        await self._hooks.call(entity_id, self._service(timer), user_id)
+        if not goes_round:
+            return
+        try:
+            await self._hooks.call_with(entity_id, "repeat_set", {"repeat": "off"}, user_id)
+        except TimedActionError:
+            _LOGGER.debug("The repeat of %s could not go off", entity_id)
 
     def _retry(self, timer: Timer, attempt: int) -> None:
         entity_id = timer.entity_id

@@ -9,7 +9,7 @@ import type { LivePlain } from "../dress/plain.js";
 import { type LiveDraw, type LiveStill, clamp, isGone, numberOf } from "../kit.js";
 import { digits, hourWords, sinceWords } from "../words.js";
 import { wordsWidth } from "../fit.js";
-import { NO_READING, type Prices, cents, cheapestStart, cls, esc, f, frameOf, hourOf, inside, isLow, isMoney, lg, lowRow, names, meanPrice, money, numberOption, pastDays, pastOf, powerOf, pricesOf, said, slotsOf, startHour, sumOf, svg, textOption, todayOf } from "./power-kit.js";
+import { NO_READING, type Prices, amountOf, cents, cheapestStart, cls, esc, f, frameOf, hourOf, inside, isLow, isMoney, lg, lowRow, names, meanPrice, money, numberOption, pastDays, pastOf, powerOf, pricesOf, said, slotsOf, startHour, sumOf, svg, textOption, todayOf } from "./power-kit.js";
 import { USED } from "./power-sun.js";
 
 // ── the hills ────────────────────────────────────────────────────────────
@@ -277,7 +277,7 @@ function tapeOf(t: LiveDraw): Tape {
   const goal = own ?? (last.length >= before - 2 ? sumOf(last) : undefined);
   return { off: known.length === 0, name: t.own ?? (t.entity === undefined ? "Power bill" : t.name), short: t.name, v: month ?? known.reduce((a, v) => a + v, 0), goal, last: own === undefined && goal !== undefined, ...place, unit: String(all[0]?.attributes?.unit_of_measurement ?? "").trim() };
 }
-const amount = (s: Tape, v: number): string => (Math.abs(v) < 9.95 && !isMoney(s.unit) ? `${digits(v)}${s.unit === "" ? "" : ` ${s.unit}`}` : money(Math.round(v), s.unit, true));
+const amount = (s: Tape, v: number): string => (Math.abs(v) < 9.95 && !isMoney(s.unit) ? `${amountOf(v)}${s.unit === "" ? "" : ` ${s.unit}`}` : money(Math.round(v), s.unit, true));
 /** Where today should be, and what the difference is called. */
 export function planOf(s: Pick<Tape, "v" | "goal" | "day" | "days">): { pace: number; over: boolean; on: boolean } | undefined {
   if (s.goal === undefined || s.goal <= 0) return undefined;

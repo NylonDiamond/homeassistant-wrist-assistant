@@ -5,7 +5,7 @@ import { html, nothing } from "lit";
 import { sizeFor, wordsWidth } from "../fit.js";
 import { type LiveDraw, type LiveStill, artId, rail } from "../kit.js";
 import type { LivePlain } from "../dress/plain.js";
-import { type Air, type Kind, N, type Spell, aheadOf, airOf, behind, count, dark, dayTime, down, foot, hourAt, kindOf, lerp, lin, mix, picture, rad, random, spellOf, starry, tile, todayWord } from "./sky-kit.js";
+import { type Air, type Kind, N, type Spell, aheadOf, airOf, behind, count, dark, dayAir, dayTime, down, foot, hourAt, kindOf, lerp, isTold, lin, mix, picture, rad, random, spellOf, starry, tile, todayWord, toldAir } from "./sky-kit.js";
 
 // ── words only ───────────────────────────────────────────────────────────
 
@@ -16,7 +16,7 @@ export interface Sentence { first: readonly Piece[]; second: string; parts: read
 const SAMPLE_SENTENCE: Sentence = { first: [{ text: "Dry until six, then " }, { text: "snow.", tone: "wet" }], second: "Take the warm coat.", parts: ["Tonight", "Tomorrow", "Weekend"], picked: 1 };
 
 /** What is known of today, or of tonight from five on, and what to do about it. */
-export function sentenceOf(a: Air, now = new Date(), spell?: Spell | null): Sentence {
+export function sentenceOf(a: Air, now = new Date(), spell?: Spell | null, told = false): Sentence {
   const today = todayWord(a.hour);
   const night = today === "tonight";
   const icy = a.warm !== undefined && Math.round(a.warm) <= 32;
@@ -24,7 +24,8 @@ export function sentenceOf(a: Air, now = new Date(), spell?: Spell | null): Sent
   const second = a.kind.snowy || (icy && !night) ? "Take the warm coat." : a.kind.wet ? "Take the umbrella." : icy ? "The car may be icy." : a.wind >= 25 ? "Hold on to your hat."
     : night ? "" : warm >= 86 ? "Drink enough water." : a.kind.clear && warm >= 55 ? "A good day for a walk." : "";
   const word = a.kind.clear ? (night ? "Clear" : "Sunny") : a.kind.word;
-  const start: Piece = a.kind.wet ? { text: a.kind.falls, tone: "wet" } : icy && night ? { text: "Below freezing", tone: "wet" } : a.kind.clear && !night ? { text: word, tone: "sun" } : { text: word === "" ? "Dry" : word };
+  // A word nobody knows is not a dry one: only the hours may say so.
+  const start: Piece = a.kind.wet ? { text: a.kind.falls, tone: "wet" } : icy && night ? { text: "Below freezing", tone: "wet" } : a.kind.clear && !night ? { text: word, tone: "sun" } : { text: word !== "" ? word : spell === null && told ? "Dry" : "No forecast" };
   // When it changes says more than how it is.
   const change: Piece[] | undefined = !spell ? undefined
     : spell.from > 0 ? [{ text: `Dry until ${hourAt(spell.start)}, then ` }, { text: `${spell.kind.falls.toLowerCase()}.`, tone: "wet" }]
@@ -48,8 +49,8 @@ function linesOf(words: string, px: number, size: number): number {
 }
 
 export const skysentence: LiveStill = (t) => {
-  const a = airOf(t);
-  const s = t.sample || a.gone ? SAMPLE_SENTENCE : sentenceOf(a, new Date(), spellOf(t));
+  const a = dayAir(t);
+  const s = t.sample || a.gone ? SAMPLE_SENTENCE : sentenceOf(a, new Date(), spellOf(t), isTold(t, a));
   const { watch: w, w: W, h: H } = t.box;
   const [side, top, most, high] = w ? [10, 9, 18.5, 1.16] : [18, 15, 27, 1.2];
   const px = W - 2 * side;
@@ -66,10 +67,10 @@ export const skysentence: LiveStill = (t) => {
 };
 
 export const sentencePlain = (t: LiveDraw): LivePlain => {
-  const a = airOf(t);
+  const a = dayAir(t);
   const about = { icon: t.icon, unit: "", kind: { is: "words" }, buttons: [] } as const;
   if (!t.sample && a.gone) return { ...about, name: t.name, value: "?", line: "No data", tone: "rest", isGone: true };
-  const s = t.sample ? SAMPLE_SENTENCE : sentenceOf(a, new Date(), spellOf(t));
+  const s = t.sample ? SAMPLE_SENTENCE : sentenceOf(a, new Date(), spellOf(t), isTold(t, a));
   return { ...about, name: s.parts[s.picked]!, value: s.first.map((one) => one.text).join("").replace(/\.$/, "").replace(/(\d) ([AP]M)/g, t.box.watch ? "$1" : "$1\u00a0$2"), line: s.second, tone: s.first.some((one) => one.tone === "wet") ? "cool" : "rest", isGone: false };
 };
 
@@ -85,10 +86,11 @@ function umbrellaWords(spell: Spell | null, short: boolean): string {
 
 export const umbrella: LiveStill = (t) => {
   const { watch: w, w: W, h: H } = t.box;
-  const a = airOf(t);
+  const a = dayAir(t);
+  const gone = !t.sample && (a.gone || !isTold(t, a));
   const spell = spellOf(t);
   // It opens when rain is near, two hours before it.
-  const wet = t.sample || a.gone || a.kind.wet || (spell !== undefined && spell !== null && spell.from < 2);
+  const wet = t.sample || gone || a.kind.wet || (spell !== undefined && spell !== null && spell.from < 2);
   const falls = spell?.kind ?? a.kind;
   const [snow, night] = [!t.sample && falls.snowy, t.sample || !a.up];
   /** How far it is open. */
@@ -128,7 +130,7 @@ export const umbrella: LiveStill = (t) => {
     <path d="M${at(T1)}Q${N(cx)} ${N(T1[1] + R0 * 0.32 * o)} ${at(T2)}Q${N(cx)} ${N(T1[1] - R0 * 0.12 * o)} ${at(T1)}z" fill="#6b3904"/>${cloth}${o > 0 ? "" : `<path d="M${N(cx - hw - 0.6)} ${N(y0 + dr * 0.6)}Q${cx} ${N(y0 + dr * 0.63)} ${N(cx + hw + 0.6)} ${N(y0 + dr * 0.6)}V${N(y0 + dr * 0.6 + strap)}Q${cx} ${N(y0 + dr * 0.63 + strap)} ${N(cx - hw - 0.6)} ${N(y0 + dr * 0.6 + strap)}z" fill="#8a4c08"/><circle cx="${N(cx + hw * 0.35)}" cy="${N(y0 + dr * 0.625 + strap / 2)}" r="${w ? 1 : 1.7}" fill="#ffe9ae"/>`}<circle cx="${cx}" cy="${N(y0 - 1)}" r="${w ? 1.6 : 2.4}" fill="#ffe9ae"/>`;
   const sky = wet ? ["#46566b", "#1d2633"] : night ? ["#36508c", "#1a2548"] : ["#2f62a8", "#7fa9d6"];
   const words = t.sample ? foot(t.box, w ? "Until 2 AM" : "Rain until 2 AM", w ? "" : "Take it with you", rail(0)) : foot(t.box, spell === undefined ? `${wet ? a.kind.falls : "Dry"} today` : umbrellaWords(spell, w), w ? "" : wet || (spell !== undefined && spell !== null && spell.from <= 3) ? "Take it with you" : "Leave it at home");
-  return tile(t, !t.sample && a.gone, html`${down(...sky)}${picture(t.box, drawn)}${dark}`, words);
+  return tile(t, gone, html`${down(...sky)}${picture(t.box, drawn)}${dark}`, words);
 };
 
 // ── a weather house: she when it stays dry, he when it is wet ────────────
@@ -157,8 +159,9 @@ function houseWords(t: LiveDraw, a: Air, short: boolean): [string, string] {
 
 export const alpinehouse: LiveStill = (t) => {
   const { watch: w, w: W, h: H } = t.box;
-  const a = airOf(t);
-  const wet = !t.sample && !a.gone && a.kind.wet;
+  const a = toldAir(t);
+  const gone = !t.sample && (a.gone || !isTold(t, a));
+  const wet = !t.sample && !gone && a.kind.wet;
   const u = artId("hut");
   const k = Math.min((H - (w ? 30 : 66)) / 141, W / 176);
   // The one who is out stands in front, larger and lit.
@@ -171,7 +174,7 @@ export const alpinehouse: LiveStill = (t) => {
     ${door(-27)}${door(27)}<path d="M-3-24h6V42h-6z" fill="#d9b27c"/><path d="M-70 42H70V51H-70z" fill="url(#${u}g)"/><path d="M-70 42H70v2.5H-70z" fill="#c99257"/>${doll(wet, -27, man(u))}${doll(!wet, 27, woman(u))}
     <path d="M0-88L78-22 70-13 0-72-70-13-78-22z" fill="#6e4423"/><path d="M0-94L80-26Q80-18 73-21Q66-16 60-26Q50-24 46-37Q30-42 24-56Q8-62 0-73Q-10-64-20-59Q-26-44-42-40Q-48-26-58-28Q-66-16-73-21Q-80-18-80-26z" fill="url(#${u}r)"/></g>`;
   const words = t.sample ? foot(t.box, w ? "Dry tonight" : "Dry until tomorrow", w ? "" : "Then snow from 6 PM") : foot(t.box, ...houseWords(t, a, w));
-  return tile(t, !t.sample && a.gone, html`${down("#4b6a86", "#26384c")}${picture(t.box, drawn)}<div class="foot" style=${`height:${w ? 34 : 52}px`}></div>`, words);
+  return tile(t, gone, html`${down("#4b6a86", "#26384c")}${picture(t.box, drawn)}<div class="foot" style=${`height:${w ? 34 : 52}px`}></div>`, words);
 };
 
 // ── a snow globe ─────────────────────────────────────────────────────────
@@ -228,7 +231,7 @@ const HOURS = [28, 26, 24, 22, 22, 25, 30, 34, 36, 35, 33, 31];
 
 export const pixelsky: LiveStill = (t) => {
   const { watch: w, w: W, h: H } = t.box;
-  const a = airOf(t);
+  const a = toldAir(t);
   const gone = !t.sample && a.gone;
   const id = artId("led");
   const g = Math.floor(((H - (w ? 10 : 12)) / 8) * 4) / 4;

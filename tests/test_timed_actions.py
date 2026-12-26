@@ -1269,3 +1269,86 @@ def test_a_press_that_failed_is_not_done_again(env, entity, end):
     env.hooks.fail_calls = False
     env.hooks.run_due(NOW + 3700)
     assert env.hooks.calls == [] and _reasons(env) == ["failed"]
+
+
+# ── a sound that goes round ──────────────────────────────────────────
+
+REPEAT = 262144
+_REPEAT_OFF = (PLAYER, "repeat_set", {"repeat": "off"}, "u1")
+
+
+def _sound(env, features: int = STOP | REPEAT, **start) -> None:
+    """A sound of the night with its timer; the app sets the repeat after."""
+    _player(env, features, repeat="off")
+    env.start(PLAYER, 10, "off", **{"sound": True, **start})
+    env.hooks.attrs[PLAYER]["repeat"] = "one"
+
+
+def test_the_repeat_of_a_sound_goes_off_after_the_stop(env):
+    _sound(env)
+    order = []
+    call, call_with = env.hooks.call, env.hooks.call_with
+
+    async def stop(*args):
+        order.append(args[1])
+        await call(*args)
+        # A player at rest may say nothing of its repeat.
+        del env.hooks.attrs[PLAYER]["repeat"]
+
+    async def then(*args):
+        order.append(args[1])
+        await call_with(*args)
+
+    env.hooks.call, env.hooks.call_with = stop, then
+    env.hooks.run_due(NOW + 600)
+    assert order == ["media_stop", "repeat_set"] and env.hooks.data_calls == [_REPEAT_OFF]
+    assert _reasons(env) == ["time_up"]
+
+
+def test_the_repeat_of_a_sound_goes_off_when_it_ends_now(env):
+    _sound(env)
+    env.change(PLAYER, end="now")
+    assert env.hooks.data_calls == [_REPEAT_OFF]
+
+
+def test_the_repeat_of_a_sound_goes_off_after_a_restart_and_a_longer_time(env):
+    _sound(env)
+    env.change(PLAYER, minutes=20)
+    # The Timer card sets a new time on what plays already.
+    env.start(PLAYER, 30, "off")
+    env.hooks.scheduled.clear()
+    env.timers = env.new_timers()
+    env.hooks.run_due(NOW + 1800)
+    assert env.hooks.data_calls == [_REPEAT_OFF]
+
+
+def test_a_repeat_that_is_not_the_sounds_stays(env):
+    def end() -> list:
+        env.hooks.run_due(env.hooks.t + 600)
+        return env.hooks.data_calls
+
+    # Somebody chose another, or none.
+    for repeat in ("all", "off"):
+        _sound(env)
+        env.hooks.attrs[PLAYER]["repeat"] = repeat
+        assert end() == []
+    # A player that cannot, and a timer on what is no sound.
+    _sound(env, STOP)
+    assert end() == []
+    _sound(env, sound=False)
+    assert end() == []
+    # Something else began on the timer's player.
+    _sound(env)
+    env.start(PLAYER, 10, "off", sound=False)
+    assert end() == []
+    # And one that is taken back plays on, round and round.
+    _sound(env)
+    env.change(PLAYER, end="cancel")
+    assert end() == []
+
+
+def test_a_repeat_that_cannot_go_off_is_no_failed_end(env):
+    _sound(env)
+    env.hooks.fail_services = {"repeat_set"}
+    env.hooks.run_due(NOW + 600)
+    assert env.hooks.calls == [(PLAYER, "media_stop", "u1")] and _reasons(env) == ["time_up"]

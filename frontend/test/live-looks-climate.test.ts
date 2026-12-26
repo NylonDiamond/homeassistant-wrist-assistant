@@ -270,7 +270,9 @@ describe("air", () => {
   it("reads each side of a bed as four levels", () => {
     const side = (id: string, state: string, attributes = {}) => { const { heat: level, words } = sideOf(entity(id, state, attributes)); return [level, words]; };
     expect([0, 1, 2, 3].map((v) => side("number.t", String(v), { min: 0, max: 3 })[1])).toEqual(["Off", "Low", "Medium", "High"]);
-    expect(side("number.t", "-3", { min: -10, max: 10 })).toEqual([0, "Off"]);
+    // Only its lowest number is Off: a little warm is Low, and one that cools says its number.
+    expect([side("number.t", "10", { min: 0, max: 100 }), side("number.t", "0", { min: 0, max: 100 })]).toEqual([[1, "Low"], [0, "Off"]]);
+    expect(side("number.t", "-3", { min: -10, max: 10 })).toEqual([0, "-3"]);
     expect(side("select.t", "Cozy", { options: ["Off", "Mild", "Cozy", "Hot"] })).toEqual([2, "Cozy"]);
     expect(side("climate.t", "heat", { min_temp: 60, max_temp: 110, temperature: 100 })).toEqual([3, "High"]);
     expect(side("climate.t", "off", { min_temp: 60, max_temp: 110 })).toEqual([0, "Off"]);

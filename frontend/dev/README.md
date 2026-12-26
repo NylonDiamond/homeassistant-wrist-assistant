@@ -61,7 +61,8 @@ It builds into a folder of its own, so several may run at once. In a whole style
     node dev/shot-live.mjs --dress paper --page
 
 `--kinds` draws the nine kinds of plain facts at five sizes, with `--state rest`,
-`gone` or `long` for a thing at rest, out of reach, or with long names. `--page`
+`half`, `gone` or `long` for a thing at rest, half way, out of reach, or with
+long names. `--page`
 draws one whole page on both devices, with `--light` for an iPhone in light mode.
 `--sizes 12x9,3x2` draws other sizes, in cells.
 

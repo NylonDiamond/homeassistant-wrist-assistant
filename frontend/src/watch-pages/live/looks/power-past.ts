@@ -6,6 +6,7 @@ import { html, nothing } from "lit";
 import type { LivePlain } from "../dress/plain.js";
 import { liveWeekStart } from "../../live-energy.js";
 import { kilowatts, wordsOf } from "../art.js";
+import { streamsOf } from "../energy.js";
 import { sizeFor } from "../fit.js";
 import { type LiveDraw, type LiveStill, clamp, isGone, numberOf } from "../kit.js";
 import { digits, hourWords } from "../words.js";
@@ -47,8 +48,10 @@ function inkOf(t: LiveDraw): Ink {
     return { off: false, now, words: digits(now, Math.abs(now) < 100 ? 1 : 0), unit: /^°/.test(unit) ? "°" : unit, line: INK.map((v) => now + (v - 1.4) * swing), least };
   }
   // The house uses what comes from the grid, the roof and the battery.
-  const parts = ["grid", "solar", "battery"].map((role) => powerOf(t, role));
-  const now = t.entity !== undefined ? kilowatts(t.entity) : parts.some((one) => one !== undefined) ? Math.max(0, parts.reduce<number>((sum, one) => sum + (one ?? 0), 0)) : undefined;
+  // Every source has to say its power, or the sum is not the house. Only the
+  // roof may be silent: its inverter sleeps at night.
+  const parts = streamsOf(t).map((role) => powerOf(t, role) ?? (role === "solar" && t.role(role).length > 0 ? 0 : undefined));
+  const now = t.entity !== undefined ? kilowatts(t.entity) : parts.length > 0 && !parts.includes(undefined) ? Math.max(0, parts.reduce<number>((sum, one) => sum + one!, 0)) : undefined;
   // A card of the kind shows its line, also in a home that uses nothing now.
   if (t.card === true && t.entity === undefined && (now ?? 0) === 0) return good;
   if (now === undefined) return off;

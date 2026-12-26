@@ -6,7 +6,7 @@ import { type SVGTemplateResult, type TemplateResult, html, nothing } from "lit"
 import { clamp } from "../kit.js";
 import type { LiveDressDraw, LiveLetters } from "./index.js";
 import { fitWords, halves, keyWord, sizeOf, wide, words, splitWords } from "./parts.js";
-import type { LivePlain, LivePlainButton, LivePlainChart, LivePlainClock, LivePlainDial, LivePlainPlayer, LiveTone } from "./plain.js";
+import { isHalfWay, wholeKeys, type LivePlain, type LivePlainButton, type LivePlainChart, type LivePlainClock, type LivePlainDial, type LivePlainPlayer, type LiveTone } from "./plain.js";
 
 // ── geometry ─────────────────────────────────────────────────────────────
 
@@ -210,16 +210,14 @@ export function middle(c: Craft, d: LiveDressDraw, s: Said, x: number, y: number
 
 // ── buttons ──────────────────────────────────────────────────────────────
 
-const PAIRS = /^(minus|plus|chevron\.(up|down))$/;
-/** The buttons that have room, the one that matters first. Less without more is
- * none. */
+/** The buttons that have room, the one that matters first. */
 export function keysFor(plain: LivePlain, room: number, side: number, gap: number, most = 3): LivePlainButton[] {
   const all = plain.buttons;
   const n = Math.min(most, all.length, Math.floor((room + gap) / (side + gap)));
-  if (n <= 0 || (n < 2 && all.length > 1 && all.every((one) => PAIRS.test(one.icon ?? "")))) return [];
+  if (n <= 0) return [];
   const main = Math.max(0, all.findIndex((one) => one.isMain));
   const order = [...all.slice(main), ...all.slice(0, main)].slice(0, n);
-  return all.filter((one) => order.includes(one));
+  return wholeKeys(all, all.filter((one) => order.includes(one)));
 }
 export const isMove = (button: LivePlainButton): boolean => /^(forward|backward)/.test(button.icon ?? "");
 export const isFull = (button: LivePlainButton): boolean => button.isMain === true || button.isOn === true;
@@ -275,12 +273,18 @@ export function lowTile(c: Craft, plain: LivePlain, d: LiveDressDraw): TemplateR
   const keySide = Math.min(h - pick(d, 10, 8), pick(d, 40, 33));
   const keyGap = pick(d, 8, 5);
   const inner = w - Math.max(6, edge) - pad - markWide - gap;
-  const valued = isPlayer || s.value === "" ? 0 : wide(d, s.value, sizeOf(d, "value"), "value") + (s.unit === "" ? 0 : wide(d, s.unit, sizeOf(d, "value") * 0.62) + 5) + 8;
+  // As large as it is drawn: a line of one height has no second one for it.
+  let large = Math.min(sizeOf(d, "value"), h * 0.52);
+  const valueWide = () => (isPlayer || s.value === "" ? 0 : wide(d, s.value, large, "value") + (s.unit === "" ? 0 : wide(d, s.unit, large * 0.62) + 5) + 8);
+  let valued = valueWide();
   const least = Math.max(pick(d, 78, 50), Math.min(wide(d, title, sizeOf(d, "name")) * 0.8, inner * 0.6));
   const keys = keysFor(plain, inner - least - gap, keySide, keyGap, isPlayer ? 2 : 3);
   const rest = inner - (keys.length === 0 ? 0 : rowWide(keys.length, keySide, keyGap) + gap);
-  const beside = valued > 0 && valued <= rest * 0.55 && wide(d, title, sizeOf(d, "name")) * 0.8 + valued <= rest;
   const lines = title === "" ? 0 : lineHigh(d, "name", sizeOf(d, "name"));
+  // With no room under the name, how it is comes before the end of the name.
+  const single = (lines + lineHigh(d, "small", sizeOf(d, "small"))) * 0.8 > h - pick(d, 8, 4);
+  if (single && valued > rest * 0.7) { large *= Math.max(0.75, (rest * 0.7) / valued); valued = valueWide(); }
+  const beside = valued > 0 && (single ? valued <= rest * 0.75 : valued <= rest * 0.55 && wide(d, title, sizeOf(d, "name")) * 0.8 + valued <= rest);
   const bar = share !== undefined && kind.is !== "dial" && kind.is !== "clock" && h - lines - 12 >= pick(d, 12, 11);
   const barred = bar && (beside || isPlayer || h - lines - 12 >= pick(d, 30, 27));
   const second = beside || isPlayer || valued === 0 ? under : whole(s);
@@ -289,7 +293,7 @@ export function lowTile(c: Craft, plain: LivePlain, d: LiveDressDraw): TemplateR
   return html`<div class="g f" style=${`gap:${gap}px;padding:0 ${pad}px 0 ${F(Math.max(6, edge))}px`}>
     <div class="no" style=${`width:${F(markWide)}px;height:${F(plot ? h : side)}px`}>${face}</div>
     <div class="so">${shown.body}${barred ? html`<div style="position:relative;height:10px;margin-top:3px">${c.bar(d, share, beside ? rest - valued : rest)}</div>` : nothing}</div>
-    ${beside ? html`<div class="no">${stack(c, d, [{ part: "value", text: s.value, unit: s.unit, size: Math.min(sizeOf(d, "value"), h * 0.52), color, shine: true }], valued, h).body}</div>` : nothing}
+    ${beside ? html`<div class="no">${stack(c, d, [{ part: "value", text: s.value, unit: s.unit, size: large, color, shine: true }], valued, h).body}</div>` : nothing}
     ${rowOf(c, d, keys, keySide, keyGap)}
   </div>`;
 }
@@ -498,6 +502,7 @@ export function slideTile(c: Craft, plain: LivePlain, d: LiveDressDraw): Templat
     return html`${parts(side, left, (h - side) / 2)}${put(from, 0, to - from, h, html`${block.body}${watch ? hinted(Math.min(25, to - from - need / 0.82 - 4)) : hinted(to - from - need / 0.82 - 10)}`, "display:flex;align-items:center;gap:7px")}`;
   }
   const lead = lineHigh(d, "name", sizeOf(d, "name"));
+  if (isHalfWay(kind) && !plain.isGone && h < pick(d, 38, 30) + lead + lineHigh(d, "small", sizeOf(d, "small")) + pick(d, 18, 12)) return lowTile(c, plain, d);
   if (h >= pick(d, 34, 26) + lead + pick(d, 17, 11)) {
     const edge = pick(d, 9, 6);
     const both = lead + lineHigh(d, "small", sizeOf(d, "small"));

@@ -28,7 +28,8 @@ export const KINDS: Readonly<Record<LivePlainKind["is"], LivePlain>> = {
     { id: "4", icon: "lightbulb.fill", name: "Desk", value: "80%", tone: "on" }, { id: "5", icon: "fan.fill", name: "Bedroom Fan", value: "Off", tone: "rest" },
   ] }, icon: "lock.shield.fill", name: "All Doors", value: "1", tone: "open" },
 };
-/** The same at rest, out of reach, and with words as long as people have. */
+/** The same at rest, out of reach, half way (a jammed lock, a shade, a heater
+ * that says no temperature), and with words as long as people have. */
 export const STATES: Readonly<Record<string, (plain: LivePlain) => LivePlain>> = {
   on: (plain) => plain,
   rest: (plain) => {
@@ -39,6 +40,13 @@ export const STATES: Readonly<Record<string, (plain: LivePlain) => LivePlain>> =
     if (kind.is === "clock") return { ...plain, kind: { is: "clock", left: 1, isRunning: false }, value: "10:00", line: "Tap to start", tone: "rest", buttons: [{ id: "start", icon: "play.fill", isMain: true }] };
     if (kind.is === "player") return { ...plain, kind: { is: "player", isPlaying: false }, value: "Off", line: "", tone: "rest", buttons: [{ id: "on", icon: "power", isMain: true }] };
     return { ...plain, value: kind.is === "button" ? "Off" : kind.is === "words" ? "Away" : plain.value, line: "", tone: "rest" };
+  },
+  half: (plain) => {
+    const { kind } = plain;
+    if (kind.is === "slide") return { ...plain, kind: { ...kind, share: 0.5 }, value: "Jammed", tone: "bad" };
+    if (kind.is === "level") return { ...plain, kind: { is: "level", share: 0.45 }, icon: "blinds.horizontal.open", name: "Bay Shade", value: "45", line: "Open", light: undefined, buttons: [{ id: "up", icon: "chevron.up" }, { id: "down", icon: "chevron.down" }] };
+    if (kind.is === "dial") return { ...plain, kind: { ...kind, now: undefined, target: 0.6 }, value: "72" };
+    return plain;
   },
   gone: (plain) => {
     const { kind } = plain;

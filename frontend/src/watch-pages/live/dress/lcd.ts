@@ -7,7 +7,7 @@ import { clamp } from "../kit.js";
 import { type Rect, type Svg, box, down, growth, isBar, isFigures, moodOf, pick, r1, say, shape, sheet, shownValue, sign, stroke, unitOf } from "./draw.js";
 import type { LiveDressDraw, LiveDressStill } from "./index.js";
 import { fitWords, halves, keyWords, sizeOf, wide } from "./parts.js";
-import type { LivePlain, LivePlainButton } from "./plain.js";
+import { isHalfWay, wholeKeys, type LivePlain, type LivePlainButton } from "./plain.js";
 
 const INK = "#1a2018";
 /** A capital of its size, in both fonts. */
@@ -131,6 +131,7 @@ function keysAt(d: LiveDressDraw, plain: LivePlain, x: number, y: number, room: 
   const gap = pick(d, 7, 4), many = Math.max(0, Math.floor((room + gap) / (w + gap)));
   let list = plain.isGone ? [] : [...plain.buttons];
   while (list.length > many) { const at = list.reduce((found, one, i) => (one.isMain === true ? found : i), -1); list = list.filter((_, i) => i !== (at < 0 ? list.length - 1 : at)); }
+  list = wholeKeys(plain.buttons, list);
   const all = list.length === 0 ? 0 : list.length * (w + gap) - gap;
   return { ink: svg`${list.map((one, i) => key(d, one, x - all + i * (w + gap), y, w, h))}`, ghost: nothing, w: all, h: all === 0 ? 0 : h };
 }
@@ -143,7 +144,7 @@ const put = (d: LiveDressDraw, plain: LivePlain, parts: readonly Shown[], over: 
 const shareOn = (plain: LivePlain): number => {
   const { kind } = plain;
   if (plain.isGone || (plain.tone === "rest" && kind.is !== "clock")) return 0;
-  return clamp((kind.is === "level" || kind.is === "player" ? kind.share : kind.is === "clock" ? kind.left : kind.is === "dial" ? kind.now : undefined) ?? (kind.is === "level" ? 1 : 0), 0, 1);
+  return clamp((kind.is === "level" || kind.is === "player" ? kind.share : kind.is === "clock" ? kind.left : kind.is === "dial" ? kind.now ?? kind.target : undefined) ?? (kind.is === "level" ? 1 : 0), 0, 1);
 };
 
 // ── the tiles ────────────────────────────────────────────────────────────
@@ -151,8 +152,9 @@ const shareOn = (plain: LivePlain): number => {
 function draw(plain: LivePlain, d: LiveDressDraw): Svg {
   const { w, h, watch } = d.box, { kind } = plain;
   const p = (phone: number, second: number) => (watch ? second : phone);
-  if (isBar(d, 1.25) && !(kind.is === "slide" && h >= p(80, 56) && w < p(200, 130))) {
-    if (kind.is === "slide" && w - h >= p(58, 46)) return lowSlide(plain, d);
+  // A knob half way has no hint to say what the thing does: its words come first.
+  if ((isBar(d, 1.25) && !(kind.is === "slide" && h >= p(80, 56) && w < p(200, 130))) || (isHalfWay(kind) && h < p(100, 60) && w > h * 1.25)) {
+    if (kind.is === "slide" && !isHalfWay(kind) && w - h >= p(58, 46)) return lowSlide(plain, d);
     // Whatever cuts the name goes first: the blocks, then the sign.
     for (const less of [0, 1, 2]) { const one = low(plain, d, less); if (one.isWhole) return one.body; }
     return low(plain, d, h >= p(50, 40) ? 1 : 0).body;
@@ -201,8 +203,8 @@ function draw(plain: LivePlain, d: LiveDressDraw): Svg {
   y += gap;
   if (all > 0 && foot - y >= size[1]) {
     const isBeside = isWide || (isSong && room - size[0] - 10 >= p(48, 30)), isUnder = !isBeside && foot - y - size[1] - gap >= p(40, 24);
-    if (isBeside) { const keys = keysAt(d, plain, w - x, y + (foot - y - size[1]) / 2, isWide ? room * 0.46 : size[0], size); parts.push(keys); right -= keys.w + p(12, 7); }
-    if (isUnder) { const many = Math.min(all, Math.floor((room + 7) / (size[0] + 7))), wideOf = many * (size[0] + p(7, 4)) - p(7, 4), keys = keysAt(d, plain, x + (room + wideOf) / 2, foot - size[1], room, size); parts.push(keys); foot -= size[1] + gap; }
+    if (isBeside) { const keys = keysAt(d, plain, w - x, y + (foot - y - size[1]) / 2, isWide ? room * 0.46 : size[0], size); parts.push(keys); if (keys.w > 0) right -= keys.w + p(12, 7); }
+    if (isUnder) { const wideOf = keysAt(d, plain, 0, 0, room, size).w; if (wideOf > 0) { parts.push(keysAt(d, plain, x + (room + wideOf) / 2, foot - size[1], room, size)); foot -= size[1] + gap; } }
   }
   if (bigSign) { const s = Math.min(h * 0.46, w * 0.28); parts.push({ ...NONE, ink: sign(d, plain.icon, w - x - s / 2, h / 2, s, INK) }); right -= s + p(12, 7); }
   const r: Rect = { x, y, w: right - x, h: foot - y };
@@ -317,8 +319,8 @@ function slide(plain: LivePlain, d: LiveDressDraw): Svg {
   const x = w < p(100, 56) ? p(12, 7.5) : p(16, 10), top = p(17, 11), room = w - x * 2, grow = growth(d), ns = sizeOf(d, "name") * Math.min(grow, 1.25), side = clamp(h * 0.29, p(28, 19), p(48, 30)), y = h - p(13, 8.5) - side, r: Rect = { x: x - p(3, 2), y, w: room + p(6, 4), h: side };
   const name = dots2(d, plain.name, x, top, room, { size: ns, lines: h >= p(120, 78) ? 2 : 1 }), from = top + name.h + p(9, 5), isOver = kind.share > 0.5;
   const parts: Shown[] = [name, said(d, plain, { x, y: from, w: room, h: y - from - p(9, 5) }, { most: p(30, 18) * grow })];
-  // The hint, or arrows where it has no room.
-  const free = r.w - side - p(12, 7), hs = Math.min(ns, side * 0.44), hint = plain.isGone ? "" : kind.hint, left = isOver ? r.x : r.x + side + p(12, 7), isHint = hint !== "" && hs >= p(12, 9.5) && wide(d, hint, hs) * 0.84 <= free;
+  // The hint, or arrows where it has no room. Half way the knob stands on it.
+  const way = isHalfWay(kind) ? (r.w - side) * kind.share : 0, free = r.w - way - side - p(12, 7), hs = Math.min(ns, side * 0.44), hint = plain.isGone || isHalfWay(kind) ? "" : kind.hint, left = isOver ? r.x : r.x + way + side + p(12, 7), isHint = hint !== "" && hs >= p(12, 9.5) && wide(d, hint, hs) * 0.84 <= free;
   if (isHint) parts.push(dots(d, hint, isOver ? r.x + p(2, 1) : left, y + side / 2 - hs * CAP * 0.5, free, { size: hs }));
   const used = isHint ? wide(d, hint, hs) + p(12, 8) : 0, { shown, over } = track(d, plain, r, !isOver && free - used >= p(16, 10) ? { x: left + used, y, w: free - used, h: side } : undefined);
   return put(d, plain, [...parts, shown], over);

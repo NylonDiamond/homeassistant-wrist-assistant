@@ -82,16 +82,24 @@ const run: Facts = (t, e) => {
   return say(t, { icon, kind: BUTTON, value: busy ? "Running" : "Run", line: last === undefined || busy ? "" : sentence(last), tone: busy ? "on" : "rest" });
 };
 
-/** A lock, or a door that opens as one: `type` is lock, garage or gate. */
+/** What a finger does to a door that goes up or down. A knob that goes to the
+ * side would do nothing there, so it is a level. */
+const LIFTS: Readonly<Record<string, string>> = { garage: "Slide up to open", bridge: "Pull down to open" };
+const canStop = (e: LiveEntity | undefined): boolean => tileKind(e?.entity_id ?? "") === "cover" && (Number(e?.attributes?.supported_features ?? 0) & 8) !== 0;
+
+/** A lock, or a door that opens as one: `type` is lock, garage, gate or bridge. */
 const bolt = (type: string): Facts => (t, e) => {
-  const cover = type !== "lock";
+  const cover = type !== "lock", lift = LIFTS[type], isTap = t.option("how") === "tap";
   const s = t.sample ? doorOf(cover ? "closed" : "locked", type, false) : doorOf(e?.state, type, heard(t.role("door"))?.state === "on");
   const shut = cover ? "Slide to open" : "Slide to unlock";
-  if (s.gone) return gone(t, { is: "slide", share: 0, isOpen: false, hint: "" });
-  const at = type === "garage" && !t.sample ? liftOf(e) : s.busy ? 0.5 : s.open ? 1 : 0;
+  if (s.gone) return gone(t, lift !== undefined ? { is: "level", share: undefined } : isTap ? BUTTON : { is: "slide", share: 0, isOpen: false, hint: "" });
+  const at = cover && !t.sample && (type === "garage" || numberOf(e, "current_position") !== undefined) ? liftOf(e) : s.busy ? 0.5 : s.open ? 1 : 0;
   return say(t, {
     icon: iconOr(t, cover ? (s.open ? "door.garage.open" : "door.garage.closed") : s.open ? "lock.open.fill" : "lock.fill"),
-    kind: { is: "slide", share: at, isOpen: s.open, hint: s.busy ? "" : s.open ? (cover ? "Tap to close" : "Tap to lock") : t.option("how") === "tap" ? "" : shut },
+    // Where a tap opens it there is no slide to draw.
+    kind: lift !== undefined ? { is: "level", share: at } : isTap ? BUTTON : { is: "slide", share: at, isOpen: s.open, hint: s.busy ? "" : s.open ? (cover ? "Tap to close" : "Tap to lock") : shut },
+    line: lift === undefined || s.busy || isTap ? "" : s.open ? "Tap to close" : lift,
+    buttons: s.busy && !t.sample && canStop(e) ? [{ id: "stop", icon: "stop.fill", word: "Stop", isMain: true }] : [],
     value: cover && !t.sample ? garageWords(e, s.words) : s.words, tone: s.warn ? "bad" : s.open ? "open" : "good",
   });
 };
@@ -399,6 +407,7 @@ const SAMPLE_DAY = [0.2, 0.17, 0.16, 0.16, 0.18, 0.24, 0.42, 0.55, 0.48, 0.36, 0
 const FACES: Readonly<Record<string, Facts>> = {
   light, dimmer: light, roundlight: light, lightlevels: light, lightcolors: light, roomlights: lights,
   garagedoor: bolt("garage"),
+  drawbridge: bolt("bridge"),
   lock: (t, e) => bolt(typeof t.option("type") === "string" ? String(t.option("type")) : "lock")(t, e),
   room: (t) => {
     const all = lights(t, undefined);

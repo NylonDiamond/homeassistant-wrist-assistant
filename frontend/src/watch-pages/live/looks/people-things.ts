@@ -90,7 +90,7 @@ const roadsign: LiveStill = (t) => {
     return { name: driveName(one, /^zone\./.test(to) && t.state(to) !== undefined ? friendly(t.state(to)!) : undefined), minutes: value === undefined ? undefined : Math.round(value * (unit === "s" ? 1 / 60 : unit === "h" ? 60 : 1)) };
   });
   const modes = drives.map((one) => String(one.attributes?.mode ?? one.attributes?.travel_mode ?? "car").toLowerCase());
-  const head = modes.every((mode) => /^(car|driving|)$/.test(mode)) ? "Minutes by car" : "Minutes";
+  const head = modes.every((mode) => mode === "" || /none|car|driv|truck|taxi/.test(mode)) ? "Minutes by car" : "Minutes";
   const big = rows.length === 1 ? 1.35 : rows.length === 2 ? 1.12 : 1;
   const [name, number] = [(w ? 14 : 18) * big, (w ? 18 : 25) * big];
   const said = (m: number | undefined) => (m === undefined ? "" : m < 60 ? String(m) : `${Math.floor(m / 60)} h${m % 60 === 0 ? "" : ` ${m % 60}`}`);

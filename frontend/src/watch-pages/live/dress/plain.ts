@@ -43,6 +43,11 @@ export interface LivePlainSlide {
   hint: string;
 }
 
+/** Neither at one end nor at the other: a jammed lock, a garage on its way. The
+ * knob then stands where a line keeps its words, so a line without room for
+ * both shows only the words. */
+export const isHalfWay = (kind: LivePlainKind): boolean => kind.is === "slide" && kind.share > 0.02 && kind.share < 0.98;
+
 /** What is left of a time, 1 to 0. Undefined has no end. */
 export interface LivePlainClock { is: "clock"; left: number | undefined; isRunning: boolean }
 
@@ -78,6 +83,12 @@ export interface LivePlainButton {
   /** The one that matters, drawn larger. */
   isMain?: boolean | undefined;
 }
+
+const PAIRS = /^(minus|plus|chevron\.(up|down))$/;
+/** Of the buttons that have room, those that are drawn. Less without more, and
+ * up without down, is half a control: a pair stands whole or not at all. */
+export const wholeKeys = (all: readonly LivePlainButton[], shown: readonly LivePlainButton[]): LivePlainButton[] =>
+  (all.length === 2 && shown.length < 2 && all.every((one) => PAIRS.test(one.icon ?? "")) ? [] : [...shown]);
 
 export interface LivePlainRow {
   id: string;

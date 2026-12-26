@@ -77,7 +77,9 @@ function coffeeOf(t: LiveDraw): Coffee {
   const base = { all, last, beans, share: machine.share, gone: all.length === 0 && (machine.gone || (t.entity !== undefined && isGone(t.entity) && !/^(button|input_button)\./.test(t.entity.entity_id))) };
   if (lit !== undefined && !machine.told) return { ...base, now: last, mode: lit.entity_id.startsWith("switch.") ? "on" : "make" };
   // Which one it makes only its list or a switch says.
-  return { ...base, now: busy || ready ? last : undefined, mode: busy ? "make" : ready ? "ready" : "rest" };
+  // A switch that is left on is on, whatever the machine does.
+  const held = lit?.entity_id.startsWith("switch.") === true;
+  return { ...base, now: busy || ready || held ? last : undefined, mode: busy ? "make" : ready ? "ready" : held ? "on" : "rest" };
 }
 
 /** A glass on the shelf with its drink, `fill` of it full: its defs, its svg and

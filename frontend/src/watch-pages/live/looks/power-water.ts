@@ -6,14 +6,18 @@ import type { LiveEntity } from "../../live-tiles.js";
 import { wordsOf } from "../art.js";
 import type { LivePlain } from "../dress/plain.js";
 import { type LiveDraw, type LiveStill, clamp, isGone, numberOf, rail } from "../kit.js";
-import { digits } from "../words.js";
-import { AQ, GRID, NO_READING, called, cls, f, foot, frameOf, isLow, lg, lowRow, names, nothingWords, numberOption, pastDays, pastOf, rg, said, slotsOf, sumOf, svg, todayOf } from "./power-kit.js";
+import { AQ, GRID, NO_READING, amountOf, called, cls, f, foot, frameOf, isLow, lg, lowRow, names, nothingWords, numberOption, pastDays, pastOf, rg, said, slotsOf, sumOf, svg, todayOf } from "./power-kit.js";
 
 // ── the water main ───────────────────────────────────────────────────────
 
 const SPEEDS: Readonly<Record<string, readonly [long: string, short: string]>> = {
   "gal/min": ["gallons a minute", "gal/min"], gpm: ["gallons a minute", "gal/min"], "l/min": ["liters a minute", "L/min"], "l/h": ["liters an hour", "L/h"], "m³/h": ["m³ an hour", "m³/h"], "ft³/min": ["cubic feet a minute", "ft³/min"], "ml/s": ["mL a second", "mL/s"], "l/s": ["liters a second", "L/s"],
 };
+/** How many gallons a minute one of a unit is. */
+const GALLONS: Readonly<Record<string, number>> = { "l/min": 0.2642, "l/h": 0.0044, "l/s": 15.85, "ml/s": 0.0159, "m³/h": 4.403, "m³/min": 264.2, "gal/h": 0.0167, "ft³/min": 7.48 };
+/** Whether that much is water that runs: a drip is under 0.05 of a small unit,
+ * and a small number of a large unit is a tap that is open. */
+export const waterRuns = (flow: number, unit: string): boolean => flow > Math.min(0.05, 0.0125 / (GALLONS[unit.toLowerCase()] ?? 1));
 interface Main { off: boolean; v: number; moving: string; flow: number | undefined; long: string; short: string }
 function mainOf(t: LiveDraw): Main {
   if (t.sample) return { off: false, v: 100, moving: "", flow: 1.8, long: SPEEDS["gal/min"]![0], short: "gal/min" };
@@ -31,8 +35,8 @@ function mainOf(t: LiveDraw): Main {
 export const watermain: LiveStill = (t) => {
   const s = mainOf(t);
   const shut = s.v < 4;
-  const runs = !s.off && !shut && (s.flow ?? 0) > 0.05;
-  const speed = digits(s.flow ?? 0);
+  const runs = !s.off && !shut && waterRuns(s.flow ?? 0, s.short);
+  const speed = amountOf(s.flow ?? 0);
   const name = called(t, "Water main");
   const either = [...names(t, "Water main"), "Water"];
   const slide = s.off ? nothing : rail(s.v / 100, `linear-gradient(90deg,#ffffff3a,${AQ})`);
@@ -74,7 +78,7 @@ function tubOf(t: LiveDraw): Tub {
 
 export const bathtub: LiveStill = (t) => {
   const s = tubOf(t);
-  const much = (v: number) => digits(v, v < 9.95 ? 1 : 0);
+  const much = amountOf;
   const name = called(t, "Water today");
   if (isLow(t)) return lowRow(t, "bathtub.fill", name, s.off ? NO_READING : s.v === undefined ? "Today" : `${much(s.v)} ${s.short}`.trim(), s.off);
   const b = frameOf(t);
@@ -84,7 +88,9 @@ export const bathtub: LiveStill = (t) => {
   const x1 = x0 + tw;
   const deep = by - ty;
   const knows = s.v !== undefined && s.usual !== undefined;
-  const over = knows && s.v! > s.usual!;
+  // A little more is still a usual day, in any unit.
+  const more = knows ? s.v! - s.usual! : 0;
+  const over = more > 0 && more >= Math.min(0.5, s.usual! * 0.1);
   // Without a usual day it is half full and says nothing of it.
   const p = s.off || s.v === 0 ? 0 : knows ? clamp(s.v! / s.usual!, 0, 1) : 0.5;
   const tub = (q: number) => `M${f(x0 + q)} ${f(ty)}C${f(x0 + q + 2)} ${f(ty + deep * 0.62)} ${f(x0 + tw * 0.1 + q * 0.6)} ${f(by - q)} ${f(x0 + tw * 0.27)} ${f(by - q)}H${f(x1 - tw * 0.22)}C${f(x1 - tw * 0.07 - q * 0.6)} ${f(by - q)} ${f(x1 - q - 1)} ${f(ty + deep * 0.62)} ${f(x1 - q)} ${f(ty)}Z`;

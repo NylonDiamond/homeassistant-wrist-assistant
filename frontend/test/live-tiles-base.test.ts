@@ -8,7 +8,7 @@ import type { HassLike } from "../src/ha-api.js";
 import { copiedTileSize, pageForOtherKind } from "../src/watch-pages/copy-to-kind.js";
 import { withNewTileIds } from "../src/watch-pages/edit.js";
 import { goneTileIds } from "../src/watch-pages/gone-tiles.js";
-import { liveBeside, liveFaceOffered, liveFoundRoles, livePickedEntities, liveRoleEntities } from "../src/watch-pages/live-home.js";
+import { liveAsksCar, liveBeside, liveFaceOffered, liveFoundRoles, livePickedEntities, liveRoleEntities } from "../src/watch-pages/live-home.js";
 import { LIVE_MAX_BYTES, LIVE_MAX_LIST, LIVE_MAX_TEXT, liveTileProblems } from "../src/watch-pages/live-limits.js";
 import { LIVE_FACES, type LiveEntity, liveFace, liveFacesFor, liveFirstFace, liveChanged, resetLive } from "../src/watch-pages/live-tiles.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, tileLabel, tileSymbol, watchPageTiles } from "../src/watch-pages/model.js";
@@ -60,6 +60,18 @@ describe("the devices of the later looks", () => {
     (hass.entities as unknown as Record<string, Record<string, unknown>>)["device_tracker.keys"]!.entity_category = "diagnostic";
     expect(liveFaceOffered(hass, liveFace("doorhooks")!)).toBe(true);
     expect(liveFaceOffered(home([e("light.a")]), liveFace("doorhooks")!)).toBe(false);
+  });
+
+  it("offer a look only when all it needs is there", () => {
+    const speaker = e("media_player.a", "idle", { device_class: "speaker" }), voice = e("tts.piper", "unknown");
+    const bell = (...all: ReturnType<typeof e>[]) => liveFaceOffered(home(all), liveFace("dinnerbell")!);
+    expect([bell(speaker), bell(voice), bell(speaker, voice)]).toEqual([false, false, true]);
+  });
+
+  it("ask which car for every look of a car, and offer none in a home without one", () => {
+    expect(["car", "walnutdash", "reachring", "doorhooks", "chargepump"].map((id) => liveAsksCar(liveFace(id)!))).toEqual([true, true, true, false, false]);
+    const battery = { ...e("sensor.phone_battery", "60", { device_class: "battery", unit_of_measurement: "%" }), device: "phone" };
+    for (const id of ["car", "walnutdash", "reachring"]) expect(liveFaceOffered(home([battery]), liveFace(id)!), id).toBe(false);
   });
 });
 

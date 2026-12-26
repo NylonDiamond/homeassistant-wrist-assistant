@@ -103,6 +103,8 @@ export const channelpad: LiveStill = (t) => {
   const at = sent === undefined || sent < 1 ? said : { ...said, number: Math.round(sent), name: said.list.find((one) => one.number === Math.round(sent))?.name ?? "Sent" };
   const digits = digitsOf(pad.on ? at.number : undefined);
   const three = digits.length > 2;
+  // From four on they stand closer, all in the room of three.
+  const close = Math.min(1, 3 / digits.length);
   // One that knows no channel shows none, and never the word On.
   const known = at.name ?? (pad.tv?.title || undefined);
   const word = pad.gone ? "Offline" : !pad.on ? "Off" : known ?? (at.number === undefined ? "None yet" : "Live");
@@ -118,8 +120,8 @@ export const channelpad: LiveStill = (t) => {
   const px = W - 2 * m - from - 8;
   const name = t.sample ? "Bedroom" : bare(t.name);
   const show = w
-    ? html`<div class="dp" style="left:7px;top:8px;width:55px;bottom:8px"><svg width="55" height="60" viewBox="0 0 55 60" style=${`display:block;margin-top:${f1(Math.max(8, (H - 16) / 2 - 47))}px`} aria-hidden="true">${raw(digits.map((one, i) => (three ? seven(one, 5 + i * 15.5, 14, 11.5, 28, RED) : seven(one, 7 + i * 22, 10, 17, 34, RED))).join(""))}</svg>${line("sub", word, 49, 11.5, "position:absolute;left:3px;right:3px;bottom:12px;text-align:center;color:#ff8b7a")}</div>`
-    : html`<div class="dp" style=${`left:${m}px;top:${m}px;width:${f1(W - 2 * m)}px;height:${dh}px`}><svg width="78" height=${dh} viewBox=${`0 0 78 ${dh}`} style="position:absolute;left:0;top:0" aria-hidden="true">${raw(digits.map((one, i) => (three ? seven(one, 12 + i * 20.5, 11, 15, 30, RED) : seven(one, 13 + i * 25, 10, 18, 32, RED))).join(""))}</svg><div style=${`position:absolute;left:${from}px;right:6px;top:10px`}>${line("nm", word, px, 14.5)}${line("sub", name, px, 12.5)}</div></div>`;
+    ? html`<div class="dp" style="left:7px;top:8px;width:55px;bottom:8px"><svg width="55" height="60" viewBox="0 0 55 60" style=${`display:block;margin-top:${f1(Math.max(8, (H - 16) / 2 - 47))}px`} aria-hidden="true">${raw(digits.map((one, i) => (three ? seven(one, 5 + i * 15.5 * close, 14, 11.5 * close, 28, RED) : seven(one, 7 + i * 22, 10, 17, 34, RED))).join(""))}</svg>${line("sub", word, 49, 11.5, "position:absolute;left:3px;right:3px;bottom:12px;text-align:center;color:#ff8b7a")}</div>`
+    : html`<div class="dp" style=${`left:${m}px;top:${m}px;width:${f1(W - 2 * m)}px;height:${dh}px`}><svg width="78" height=${dh} viewBox=${`0 0 78 ${dh}`} style="position:absolute;left:0;top:0" aria-hidden="true">${raw(digits.map((one, i) => (three ? seven(one, 12 + i * 20.5 * close, 11, 15 * close, 30, RED) : seven(one, 13 + i * 25, 10, 18, 32, RED))).join(""))}</svg><div style=${`position:absolute;left:${from}px;right:6px;top:10px`}>${line("nm", word, px, 14.5)}${line("sub", name, px, 12.5)}</div></div>`;
   const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "last", "0", "power"];
   return {
     cls: pad.gone ? "gone" : "", vars: "--c:#d8412c",

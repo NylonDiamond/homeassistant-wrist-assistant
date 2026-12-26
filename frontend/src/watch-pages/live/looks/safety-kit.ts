@@ -8,7 +8,7 @@ import type { LiveEntity } from "../../live-tiles.js";
 import { bareName, spanWords } from "../around.js";
 import { changedAt } from "../art.js";
 import { firstFit, line } from "../fit.js";
-import { type LiveBox, type LiveDraw, artId, isGone, numberOf } from "../kit.js";
+import { type LiveBox, type LiveDraw, artId, clamp, isGone, numberOf } from "../kit.js";
 import { alarmOf } from "../lock.js";
 import { listOf } from "../words.js";
 
@@ -97,6 +97,9 @@ export interface Guard {
   /** Seconds left, of how many, where that is known. */
   left: number | undefined;
   all: number;
+  /** What is left of that time, 1 to 0. Undefined where it is not known; 0 when
+   * it is over and the alarm has not said so yet. */
+  share: number | undefined;
   since: Date | undefined;
   /** What set it off: "Front Door opened", and short, "Front Door". */
   cause: string | undefined;
@@ -129,16 +132,18 @@ function culprit(t: LiveDraw, rang: Date | undefined): LiveEntity | undefined {
 
 export function guardOf(t: LiveDraw, sample: Pick<Guard, "mode" | "way">, now = Date.now()): Guard {
   const tap = t.option("how") === "tap";
-  if (t.sample) return { mode: sample.mode, way: sample.way, gone: false, left: undefined, all: 30, since: new Date(2026, 0, 5, 20, 10), cause: undefined, what: undefined, can: 7, slides: !tap && sample.mode !== "off" };
+  if (t.sample) return { mode: sample.mode, way: sample.way, gone: false, left: undefined, all: 30, share: undefined, since: new Date(2026, 0, 5, 20, 10), cause: undefined, what: undefined, can: 7, slides: !tap && sample.mode !== "off" };
   const leave = t.option("leave");
   const s = alarmOf(t.entity, typeof leave === "number" && leave > 0 ? leave : undefined, [], now);
   const state = t.entity?.state;
   const mode = state === "pending" ? "come" : s.state;
   const delay = numberOf(t.entity, "delay");
   const left = mode === "wait" ? s.left : mode === "come" && delay !== undefined && delay > 0 && s.since !== undefined ? Math.ceil(delay - (now - s.since.getTime()) / 1000) : undefined;
+  const all = mode === "come" ? Math.max(1, delay ?? 1) : s.all;
+  const share = mode === "wait" ? s.share : left === undefined ? undefined : clamp(left / all, 0, 1);
   const why = mode === "ring" ? culprit(t, s.since) : undefined;
   return {
-    mode, gone: s.gone, way: mode === "on" ? s.way : "On", left: left !== undefined && left > 0 ? left : undefined, all: mode === "come" ? Math.max(1, delay ?? 1) : s.all, since: s.since,
+    mode, gone: s.gone, way: mode === "on" ? s.way : "On", left: left !== undefined && left > 0 ? left : undefined, all, share, since: s.since,
     cause: why === undefined ? undefined : didWords(why, t.nameOf(why)), what: why === undefined ? undefined : t.nameOf(why),
     can: numberOf(t.entity, "supported_features") ?? 7, slides: !tap && !s.gone && (mode === "on" || mode === "come" || mode === "ring"),
   };

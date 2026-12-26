@@ -232,10 +232,19 @@ describe("lists and words", () => {
     expect(words(door("unknown"))).toContain("What is for dinner?");
   });
 
-  const facts: Facts = { hour: 21, reader: "Alex", degrees: "28\u00b0", sky: "snowing", people: [{ name: "Sam", home: true }, { name: "Mia", home: true }], lamps: 5, lit: 3, lost: 0, doors: [{ word: "garage", is: "open", at: "open", lock: false, shuts: true }] };
+  const facts: Facts = { hour: 21, reader: "Alex", readerHome: true, degrees: "28\u00b0", sky: "snowing", people: [{ name: "Sam", home: true }, { name: "Mia", home: true }], lamps: 5, lit: 3, lost: 0, doors: [{ word: "garage", is: "open", at: "open", lock: false, shuts: true }] };
   it("greet with what the home knows, and leave out the rest", () => {
     expect(plainWords(sentenceOf(facts, true))).toBe("Good evening, Alex. It is 28\u00b0 and snowing. Everybody is home, 3 lights are still on and the garage is open.");
     expect(plainWords(lineOf(facts))).toBe("3 lights on, garage open, everybody home");
+    // The one who reads is not counted where it is not known that they are home.
+    const who = (home: boolean, more: Partial<Facts>) => plainWords(sentenceOf({ ...facts, people: facts.people.map((one) => ({ ...one, home })), ...more }, true));
+    expect([who(true, { readerHome: false }), who(true, { readerHome: undefined })].every((words) => words.includes("Everybody else is home"))).toBe(true);
+    expect([who(false, {}), who(false, { readerHome: false }), who(false, { reader: undefined, readerHome: undefined })].map((words) => /Nobody else/.test(words))).toEqual([true, false, false]);
+    const door = { word: "front door", is: "unlocked", at: "open", lock: true, shuts: true } as const;
+    const doors = (...all: Facts["doors"]) => plainWords(sentenceOf({ ...facts, doors: all }, true));
+    expect(doors(door, door)).toContain("2 doors are unlocked");
+    expect(doors(door, facts.doors[0]!)).toContain("2 doors are open or unlocked");
+    expect(doors(facts.doors[0]!, facts.doors[0]!)).toContain("2 doors are open.");
     const bare: Facts = { ...facts, hour: 8, reader: undefined, degrees: undefined, sky: "", people: [], lamps: 0, lit: 0, doors: [] };
     expect([plainWords(sentenceOf(bare, true)), plainWords(lineOf(bare))]).toEqual(["Good morning.", "Good morning"]);
     // One that does not answer may be on: it is never called off.

@@ -8,7 +8,7 @@ import { tileKind } from "../../model.js";
 import { inCelsius } from "../car.js";
 import { choiceWords, heatOf } from "../climate.js";
 import { type LiveStill, artId, clamp, isGone, numberOf } from "../kit.js";
-import { hourNow, hourWords, listOf, textOf } from "../words.js";
+import { digits, hourNow, hourWords, listOf, textOf } from "../words.js";
 import { CAT, type Pose } from "./climate-cat.js";
 import { F, NA, type Warm, lin, mix, nm, nowOf, picture, rad, rect, restOf, roomName, roomWords, row, setNumber, spread, sub, valSize, val, valueWidth, warmColor, warmOf, warmStops } from "./climate-parts.js";
 
@@ -228,7 +228,11 @@ export function sideOf(entity: LiveEntity | undefined): Side {
   }
   const value = numberOf(entity);
   const low = Math.max(0, numberOf(entity, "min") ?? 0);
-  return value === undefined ? { gone: true, heat: 0, words: "Offline" } : named(near(value, low, numberOf(entity, "max") ?? 100, 0));
+  if (value === undefined) return { gone: true, heat: 0, words: "Offline" };
+  // Only its lowest number is Off: a little warm is Low, and one that cools
+  // says its own number.
+  if (value < low) return { gone: false, heat: 0, words: digits(value) };
+  return named(value === low ? 0 : near(value, low, numberOf(entity, "max") ?? 100, 1));
 }
 
 const bedhalves: LiveStill = (t) => {
