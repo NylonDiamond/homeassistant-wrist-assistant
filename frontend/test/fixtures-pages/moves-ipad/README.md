@@ -82,6 +82,8 @@ line**: what was only held down by the wide tile comes up.
 
 Plus and minus go cell by cell, and at the lane's edge to the next of those lines.
 
+On one screen no tile gets taller than the screen, whatever size is typed.
+
 ## Arrows
 
 In the lane as ever. **At its left or right edge** the tile goes into the next lane: it trades with one as large beside
@@ -100,9 +102,12 @@ than 12 columns takes the first free room at 0, 12 or 24 (18 wide: 0 or 18), els
 
 - **Remove**: in each lane as ever. When a lane has nothing left, or a wide tile went, what is under it in those columns
   comes up.
-- **Close** an empty place: in its lane. Under a lane that ends early, its tiles grow into it as far as they go.
-- **Tidy up**: each lane by itself, and no free rows between parts under each other. A tile that is taller than its kind
-  gets may stay so: a photo as tall as the screen is meant to be.
+- **Close** an empty place: in its lane. Under a lane that ends early, its tiles grow into it as far as they go: to
+  the most of their kind, and one that is taller already to the length of the screen.
+- **Tidy up**: each lane by itself, and no free rows between parts under each other. Rows keep the height they have, so a
+  large map stays large and the scenes under it low; free rows are given out as on an iPhone. Only a lane that is too long
+  for the screen shares its rows anew. A tile taller than its kind gets may stay so: a photo as tall as the screen is
+  meant to be.
 - **Settle** after a merge: as ever, on the whole page.
 - **Gaps** and **blanks**: of every lane, down to where the lane under it starts, or the page ends. **Ends**: a place under
   each lane at the foot of a page that scrolls, unless it has a gap there.
@@ -110,6 +115,11 @@ than 12 columns takes the first free room at 0, 12 or 24 (18 wide: 0 or 18), els
   `max` and `weight` times its width by 12, rounded down.
 
 ## One screen
+
+**A page is full with 21 rows, on every iPad.** That is how long pages are made, and on a larger iPad their rows are drawn
+taller until they fill it (at most 1.25 times). So with `rows` over 21 a move is tried as if the screen had 21, or as many
+as the page has now when that is more. Only what is `full` there takes a row more, one by one, up to `rows`. Gaps and
+blanks end there too: under a full page there is no empty place.
 
 Each lane may be as long as the screen less what is over and under it. When a lane is too long it gives rows by the
 iPhone's rule, sparing the moved tile. When it has none, all of the page is asked: each lane that is too long gives, and of

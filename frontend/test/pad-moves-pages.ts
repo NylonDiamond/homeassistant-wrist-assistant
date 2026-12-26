@@ -94,7 +94,8 @@ export function anyPadPage(d: Dice, messy = false): MovePage {
     if (a.group !== undefined || next.length === 0) continue;
     for (const t of [a, ...next.slice(0, d.int(1, 2))]) t.group = `g${n}`;
   }
-  return { device: "iphone", columns: 36, rows, one, tiles };
+  // A larger iPad has more rows than the page was made for.
+  return { device: "iphone", columns: 36, rows: one && d.chance(0.25) ? rows + d.int(1, 4) : rows, one, tiles };
 }
 
 function edgesTouch(a: MovePlace, b: MovePlace): boolean {
@@ -167,7 +168,7 @@ function bystanders(page: MovePage, move: PageMove, r: MoveResult): string[] {
   /** One screen that was full stays so: these may grow when what is under them went. */
   const full = (k: number): boolean => {
     const p = parts[k]!, end = p.row + p.used;
-    return page.one && (end >= page.rows || page.tiles.some((t) => t.row === end && t.col < p.col + p.width && t.col + t.colSpan > p.col));
+    return page.one && (end >= Math.min(page.rows, Math.max(21, bottom(page.tiles))) || page.tiles.some((t) => t.row === end && t.col < p.col + p.width && t.col + t.colSpan > p.col));
   };
   return page.tiles.filter((t) => {
     const mine = up(lane(t.id));

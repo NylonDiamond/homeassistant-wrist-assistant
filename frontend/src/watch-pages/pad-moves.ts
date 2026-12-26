@@ -17,6 +17,7 @@ import {
   tileBand, tileComes, tileComesAsLine, tileLeast, tileStandsIn, tilesCome,
 } from "./page-moves.js";
 import table from "./page-moves.json";
+import { PAD_ROWS } from "./pad-fill.js";
 import { PAD_COLUMNS, PAD_HALF, PAD_LANE, type PadPart, padClamped, padLaneAt, padParts } from "./pad-lanes.js";
 import { padTurn } from "./pad-turn.js";
 
@@ -37,6 +38,28 @@ const placeOf = (t: MovePlace): MovePlace => ({ col: t.col, row: t.row, colSpan:
 /** The last one that fits, or -1. */
 const lastOf = <T>(l: readonly T[], fits: (v: T) => boolean): number => { for (let n = l.length - 1; n >= 0; n--) if (fits(l[n]!)) return n; return -1; };
 const isHeld = (t: MoveTile): boolean => t.kind === "divider" || t.kind === "designer" || t.fixed === true;
+
+/** How long a page on one screen may get, the shortest first. A page is made 21
+ * rows long and its rows grow to fill a larger iPad, so it is full with 21 on
+ * every iPad and gets the same answers there. What has no room in those takes
+ * the rows a larger screen has more, one by one. */
+function lengthsOf(page: MovePage): number[] {
+  if (!page.one || page.rows <= PAD_ROWS) return [page.rows];
+  const from = clamp(footOf(page.tiles), PAD_ROWS, page.rows);
+  return Array.from({ length: page.rows - from + 1 }, (_, n) => from + n);
+}
+
+/** What `run` makes of the page at the first length that is long enough. */
+function longEnough<T>(page: MovePage, run: (page: MovePage) => T, isFull: (r: T) => boolean): T {
+  const [first, ...more] = lengthsOf(page);
+  let r = run({ ...page, rows: first! });
+  for (const rows of more) {
+    if (!isFull(r)) break;
+    r = run({ ...page, rows });
+  }
+  return r;
+}
+const isFull = (r: MoveResult): boolean => r.full === "screen";
 
 // ── the page and its lanes ───────────────────────────────────────────────
 
@@ -614,10 +637,11 @@ function pullTile(page: MovePage, id: string, side: MoveSide, cols: number, rows
     const got = moveInLane(pageOf(from, lane), asked), made = worked(got) ? withPart(from, lane, placesIn(from, got.places)) : from;
     let best: Try | undefined = worked(got) ? { pad: made, how: "size", safe: [id], ...(got.full === undefined ? {} : { extra: { full: got.full } }) } : undefined;
     if (page.one && got.full === "screen" && r > 0) {
-      const tall = made.at[i]!.rowSpan;
-      for (let n = r; t.rowSpan + n > tall; n--) {
+      const tall = made.at[i]!.rowSpan, limit = Math.max(page.rows, footOf(page.tiles));
+      // No tile is taller than the screen, however far it is pulled.
+      for (let n = Math.min(r, limit - t.rowSpan); t.rowSpan + n > tall; n--) {
         const loose = moveInLane(pageOf(from, lane, false), { ...asked, rows: n });
-        const fits = worked(loose) ? fitted(withPart(from, lane, placesIn(from, loose.places)), Math.max(page.rows, footOf(page.tiles)), [id], true) : undefined;
+        const fits = worked(loose) ? fitted(withPart(from, lane, placesIn(from, loose.places)), limit, [id], true) : undefined;
         if (fits !== undefined && fits.at[i]!.rowSpan > tall) { best = { pad: fits, how: "size", safe: [id], ...(n < r ? { extra: { full: "screen" } } : {}) }; break; }
       }
       if (best === undefined) full = true;
@@ -669,8 +693,7 @@ function sizeTiles(page: MovePage, ids: readonly string[], to: { cols?: number; 
     // It grows to the right, but at the end of its lane to the left.
     const atEnd = right(t) === part.col + part.width && t.col > part.col, over = more > 0 && t.colSpan + more > part.width;
     const toLeft = over ? right(t) === columnsOf(page) : atEnd;
-    const base = over && !by ? pullTile(page, t.id, toLeft ? "left" : "right", toLeft ? -more : more, 0, false) : pullTile(page, t.id, toLeft ? "left" : "right", toLeft ? -more : more, 0, false, by);
-    r = base;
+    r = pullTile(page, t.id, toLeft ? "left" : "right", toLeft ? -more : more, 0, false, by);
   }
   if (to.rows === undefined) return r ?? nothing(page);
   const next = r !== undefined && worked(r) ? pageWith(page, r) : page, now = next.tiles[picked[0]!]!;
@@ -702,7 +725,7 @@ function stepTiles(page: MovePage, ids: readonly string[], to: MoveDirection): M
   if (across) {
     const col = back ? part.col - 1 : part.col + part.width;
     if (col < 0 || col >= columnsOf(page)) return own;
-    const next = padLaneAt(pad.parts, col, box.row)!, lane = pad.parts[next]!, left = back ? right(lane2(lane)) - box.colSpan : lane.col;
+    const next = padLaneAt(pad.parts, col, box.row)!, lane = pad.parts[next]!, left = back ? lane.col + lane.width - box.colSpan : lane.col;
     if (picked.length > 1) return dropSeveral(pad, picked, left - box.col, 0, box.row, undefined);
     const i = picked[0]!;
     if (box.colSpan > lane.width) return dropWide(pad, i, next, { x: col + 0.5, y: box.row + 0.5, left, top: box.row });
@@ -728,7 +751,6 @@ function stepTiles(page: MovePage, ids: readonly string[], to: MoveDirection): M
   }
   return own;
 }
-const lane2 = (p: PadPart): MovePlace => ({ col: p.col, row: p.row, colSpan: p.width, rowSpan: p.height });
 
 // ── a new tile ───────────────────────────────────────────────────────────
 
@@ -810,7 +832,10 @@ function removeTiles(page: MovePage, ids: readonly string[]): MoveResult {
 /** `closeGap` for any page. Under a lane that ends before the others its tiles
  * grow into the place. */
 export function closeGap(page: MovePage, at: MovePlace): MoveResult {
-  if (!isWide(page)) return closeLaneGap(page, at);
+  return isWide(page) ? longEnough(page, (p) => closeIn(p, at), isFull) : closeLaneGap(page, at);
+}
+
+function closeIn(page: MovePage, at: MovePlace): MoveResult {
   const pad = openPad(page);
   if (at.col < 0 || right(at) > columnsOf(page) || here(pad).some((i) => meet(pad.at[i]!, at))) return nothing(page);
   const k = padLaneAt(pad.parts, at.col, Math.max(0, at.row))!, part = pad.parts[k]!;
@@ -820,6 +845,13 @@ export function closeGap(page: MovePage, at: MovePlace): MoveResult {
     return firstOf(page, [() => ({ pad: withPart(pad, k, grown(pad, k, rows).places), how: "page", safe: [] })]);
   }
   return onlyInPart(pad, k, (lane) => closeLaneGap(lane, { ...at, col: at.col - part.col, row: at.row - part.row }), []);
+}
+
+/** The places of an iPad page once the rows of `gone`, tiles that are off it,
+ * closed in every lane that has nothing on them. The panel's own: only there
+ * does one tile take the place of several. */
+export function closeLeft(page: MovePage, gone: readonly MovePlace[]): Record<string, MovePlace> {
+  return resultPlaces([...gone].sort((a, z) => z.row - a.row).reduce(closedUp, openPad(page)));
 }
 
 /** Each lane tidied by itself, and no free rows between parts under each other. */
@@ -865,7 +897,10 @@ function fillPage(page: MovePage): MoveResult {
 
 /** `settlePage` for any page: `first` stay, what lies on them goes down. */
 export function settlePage(page: MovePage, first: readonly string[], was: readonly MoveTile[] = []): MoveResult {
-  if (!isWide(page)) return settleLane(page, first, was);
+  return isWide(page) ? longEnough(page, (p) => settleIn(p, first, was), isFull) : settleLane(page, first, was);
+}
+
+function settleIn(page: MovePage, first: readonly string[], was: readonly MoveTile[]): MoveResult {
   const r = settleLane({ ...page, one: false }, first, was);
   if (!page.one || !worked(r)) return r;
   const pad = openPad(pageWith(page, r)), limit = Math.max(page.rows, footOf(page.tiles)), fits = fitted(pad, limit, first);
@@ -878,7 +913,10 @@ export function settlePage(page: MovePage, first: readonly string[], was: readon
 
 /** `movePage` for any page. */
 export function movePage(page: MovePage, move: PageMove): MoveResult {
-  if (!isWide(page)) return moveInLane(page, move);
+  return isWide(page) ? longEnough(page, (p) => moveIn(p, move), isFull) : moveInLane(page, move);
+}
+
+function moveIn(page: MovePage, move: PageMove): MoveResult {
   switch (move.do) {
     case "drop": return dropTile(page, move.id, move, move.keepSizes === true);
     case "dropMany": {
@@ -909,7 +947,7 @@ export function makeItScroll(page: MovePage, move: PageMove): MoveResult {
 /** The empty places of every lane, down to where the lane under or the page
  * ends: `asked` says which. From the top, and from the left. */
 function placesFree(page: MovePage, asked: (lane: MovePage) => MovePlace[]): MovePlace[] {
-  const pad = openPad(page), end = page.one ? Math.max(page.rows, 0) : footOf(pad.at);
+  const pad = openPad(page), end = page.one ? Math.max(lengthsOf(page)[0]!, 0) : footOf(pad.at);
   return pad.parts.flatMap((part, k) => {
     if (part.cut !== null) return [];
     const rows = part.row + part.height >= pad.parts[0]!.height ? end - part.row : part.height;
@@ -944,6 +982,10 @@ export function pageBlanks(page: MovePage): MovePlace[] {
  * screen the others give rows, those that come only when that is not enough, and
  * when nothing is, the page `scrolls` and nobody gave any. */
 export function joinPage(page: MovePage, come: readonly MoveTile[]): { places: Record<string, MovePlace>; scrolls: boolean } {
+  return isWide(page) ? longEnough(page, (p) => joinIn(p, come), (r) => r.scrolls) : joinIn(page, come);
+}
+
+function joinIn(page: MovePage, come: readonly MoveTile[]): { places: Record<string, MovePlace>; scrolls: boolean } {
   let tiles = come.map((t) => ({ ...t }));
   const left = Math.min(...tiles.map((t) => t.col));
   if (!isWide(page) && tiles.some((t) => right(t) - left > PHONE)) {

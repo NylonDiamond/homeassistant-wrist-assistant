@@ -275,6 +275,13 @@ describe("tiles taken out for others", () => {
     }
   });
 
+  it("leaves no empty rows in the column they were in on an iPad page", () => {
+    const tall = [tile("m", "light.m", [12, 0, 12, 14]), tile("r", "light.r", [24, 0, 12, 14])];
+    const before = documentOf([tile("a", "light.a", [0, 0, 12, 3]), tile("g", "multicam.G", [0, 3, 12, 8]), tile("b", "light.b", [0, 11, 12, 3]), ...tall], { columns: 36 });
+    expect(boxes(pageIn(swapped(before, ["g"], cams("x", "y", "z"), "iphone").document!)))
+      .toEqual({ a: [0, 0, 12, 3], x: [0, 3, 4, 4], y: [4, 3, 4, 4], z: [8, 3, 4, 4], b: [0, 7, 12, 3], m: [12, 0, 12, 14], r: [24, 0, 12, 14] });
+  });
+
   it("closes the page up when nothing takes their place", () => {
     const before = documentOf(THREE);
     expect(boxes(pageIn(swapped(before, ["b"], [], "iphone").document!))).toEqual({ a: [0, 0, 12, 4], c: [0, 4, 12, 4] });

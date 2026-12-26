@@ -143,7 +143,7 @@ describe("any iPad page and any move", () => {
       expect(movePage(pageAfter(pageAfter(page, once), twice), { do: "tidy" }).how, JSON.stringify(page)).toBe("none");
     }
     expect(tidied).toBeGreaterThan(500);
-    expect(again).toBeLessThan(tidied / 40);
+    expect(again).toBeLessThan(tidied / 100);
   });
 
   it("puts tiles of any page in columns of their own, and moves nobody on a page that scrolls", () => {

@@ -24,7 +24,7 @@ import {
   type PageMove,
   pageAfter,
 } from "./page-moves.js";
-import { closeGap, makeItScroll, movePage, pageBlanks, pageEnds, pageGaps } from "./pad-moves.js";
+import { closeGap, closeLeft, makeItScroll, movePage, pageBlanks, pageEnds, pageGaps } from "./pad-moves.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, WATCH_GRID_COLUMNS, WATCH_GRID_SPACING, tileEntityId, tileGeometry, tileKind, watchPageTiles, watchPagesOf } from "./model.js";
 import { setWatchPageFitToScreen } from "./page-settings-model.js";
 import { resolvePageStyles, resolveTileStyles, shownDocument } from "./page-styles.js";
@@ -305,18 +305,23 @@ export function withTilesReplaced(before: WatchPage, next: WatchPagesDocument, p
     keepSize: true,
     ...(states === undefined ? {} : { states }),
   });
-  const closed = (document: WatchPagesDocument | undefined) => (document === undefined ? undefined : withoutEmptyRows(document, pageId, gone));
+  const closed = (document: WatchPagesDocument | undefined) => (document === undefined ? undefined : withoutEmptyRows(document, pageId, on, gone));
   const document = closed(placed.document);
   const scrolling = closed(placed.scrolling);
   return { ...(document === undefined ? { full: "screen" as const } : { document }), ...(scrolling === undefined ? {} : { scrolling }) };
 }
 
-/** The page with the rows `gone` tiles left wholly empty taken out. */
-function withoutEmptyRows(document: WatchPagesDocument, pageId: string, gone: readonly MovePlace[]): WatchPagesDocument {
+/** The page with the rows `gone` tiles left wholly empty taken out, on an iPad
+ * page those of a column. `on` knows the tiles that were there before. */
+function withoutEmptyRows(document: WatchPagesDocument, pageId: string, on: MovePage, gone: readonly MovePlace[]): WatchPagesDocument {
   const page = watchPagesOf(document).find((p) => sameWatchId(p.id, pageId));
   if (page === undefined) return document;
   const ids = watchTileMoveIds(page);
   const tiles = watchPageTiles(page).map((tile, i) => ({ id: ids[i]!, ...tileGeometry(tile) }));
+  if ((on.columns ?? WATCH_GRID_COLUMNS) !== WATCH_GRID_COLUMNS) {
+    const now = tiles.map((t) => ({ kind: "", ...on.tiles.find((was) => was.id === t.id), ...t }));
+    return setWatchTilePlaces(document, pageId, closeLeft({ ...on, tiles: now }, gone));
+  }
   const rows = new Set(gone.flatMap((g) => Array.from({ length: g.rowSpan }, (_, i) => g.row + i)));
   const empty = [...rows].filter((row) => !tiles.some((t) => t.row <= row && row < t.row + t.rowSpan));
   if (empty.length === 0) return document;

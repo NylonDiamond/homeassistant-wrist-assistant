@@ -1127,7 +1127,8 @@ function tileAt(C: Cells, c: number, r: number, but = -1): number {
 /** Whole rows with no gaps, in the order the tiles are in now: tiles more
  * than half beside each other share a row, their widths keep their shares,
  * and all in a row are as tall. Groups and locked tiles keep their size. With
- * `asTall` a row may stay as tall as it is, however tall its kind gets. */
+ * `asTall` a row stays as tall as it is, however tall its kind gets, but on one
+ * screen that is too short for them all. */
 function tidied(b: Board, asTall = false): Cells | undefined {
   interface Unit { ids: number[]; box: Cell; flex: boolean }
   const from: Cells = b.start.map((t, i) => t && pulledIn(b, b.start, i));
@@ -1149,10 +1150,14 @@ function tidied(b: Board, asTall = false): Cells | undefined {
     // A height at which every control works, where there is one.
     const fits = (h: number): boolean => flex.every((u, k) => works(b, u.ids[0]!, widths[k]!, h));
     const good = (h: number): number => { for (let up = h; up <= max; up++) if (fits(up)) return up; return h; };
-    const h = flex.length === 0 ? least : good(b.page.one ? of("min") : clamp(now, of("hard"), max));
-    return { row, widths, h, hard: flex.length === 0 ? least : of("hard"), max: flex.length === 0 ? least : max, weight: Math.max(1, ...size.map((s) => s.weight)), fits };
+    const asIs = flex.length === 0 ? least : good(clamp(now, of("hard"), max));
+    const h = flex.length === 0 || !b.page.one ? asIs : good(of("min"));
+    return { row, widths, h, asIs, hard: flex.length === 0 ? least : of("hard"), max: flex.length === 0 ? least : max, weight: Math.max(1, ...size.map((s) => s.weight)), fits };
   });
   if (b.page.one) {
+    // A lane that is not too long is as somebody made it: a map stays large and
+    // the scenes under it low, and only free rows are given out.
+    if (asTall && sum(plans.map((p) => p.asIs)) <= b.page.rows) for (const p of plans) p.h = p.asIs;
     const length = (): number => sum(plans.map((p) => p.h));
     while (length() > b.page.rows) {
       const p = plans.filter((x) => x.h > x.hard && x.fits(x.h - 1)).reduce<(typeof plans)[number] | undefined>((a, z) => (a === undefined || z.h > a.h ? z : a), undefined);
@@ -1715,10 +1720,10 @@ export function lanePressed(page: MovePage, rows: number, safe: readonly string[
 }
 
 /** A lane grown down to `rows`, or as far as its tiles go. One that is taller
- * than its kind gets was made so, and grows on. */
+ * than its kind gets was made so, and grows on, to the length of the screen. */
 export function laneFilled(page: MovePage, rows: number, safe: readonly string[]): { places: Record<string, MovePlace>; end: number } {
   const b = openBoard({ ...page, rows, one: true }, page.tiles);
-  b.sizes = b.sizes.map((size, i) => (b.start[i]!.h > size.max ? { ...size, max: LAST_ROW } : size));
+  b.sizes = b.sizes.map((size, i) => (b.start[i]!.h > size.max ? { ...size, max: Math.max(b.start[i]!.h, page.rows) } : size));
   const C = fill(b, copyOf(b.start), safe.map((id) => indexOf(page, id)).filter((i) => i >= 0), true);
   return { places: placesOf(b, C), end: bottomOf(C) };
 }
