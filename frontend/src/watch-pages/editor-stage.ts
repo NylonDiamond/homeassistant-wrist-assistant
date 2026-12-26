@@ -255,6 +255,8 @@ export function renderStage(host: EditorStageHost, page: WatchPage, pages: reado
   const settings: TemplateResult[] = [];
   // One line over the dock: the note, else the picked tile's states.
   const coach = renderCoach(host, page);
+  // What was just done is said in the note's place.
+  const isSaid = host.stageToast !== undefined && host.gestures.hint() === undefined;
   const canvas = html`<div class="card canvas-card lit pe-canvas" aria-label="Page">
     <div class="stage-area pe-stage-area">
       <div class="pe-stage-top">${renderTryPill(host)}</div>
@@ -269,7 +271,7 @@ export function renderStage(host: EditorStageHost, page: WatchPage, pages: reado
       </div>
       ${renderStageToast(host)}
       <div class="pe-dock-area${host.previewKind === "ipad" ? " pad" : ""}">
-        ${coach}
+        ${isSaid ? nothing : coach}
         ${renderStageTools(host, headers, smart, phone, coach === nothing ? renderLiveStrip(host, page, tile) : nothing)}
       </div>
     </div>
