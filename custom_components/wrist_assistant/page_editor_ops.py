@@ -12,8 +12,8 @@ own. Every ``page`` on the wire is the library's raw page, with ``styles`` and
 op             body                             reply, beside ``ok``
 ============== ================================ ==============================
 my_devices_get                                  devices: [{id, name,
-                                                device_kind, form, is_me,
-                                                ipad_pages}]
+                                                device_kind, form, platform,
+                                                is_me, ipad_pages}]
 pages_list                                      pages: [{page_id, device_kind,
                                                 name, icon, hidden, revision,
                                                 tiles, editable,
@@ -258,6 +258,8 @@ def _my_devices_get(call: _Call) -> dict[str, Any]:
                 "name": name,
                 "device_kind": "iphone" if is_iphone_entry(entry) else "watch",
                 "form": device_form(entry),
+                # What an app calls it: an Android phone is no iPhone.
+                "platform": getattr(entry, "platform", None),
                 "is_me": device_id == call.phone,
                 "ipad_pages": device_form(entry) == "ipad",
             }

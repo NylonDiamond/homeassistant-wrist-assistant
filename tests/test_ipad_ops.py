@@ -70,10 +70,13 @@ def _wall(pad, **more) -> dict:
 def test_the_devices_of_a_person(pad) -> None:
     devices = _ok(pad, "my_devices_get")["devices"]
     assert devices[:2] == [
-        {"id": PHONE, "name": "Alice's iPhone", "device_kind": "iphone", "form": None, "is_me": True, "ipad_pages": False},
-        {"id": PAD, "name": "Alice's iPad", "device_kind": "iphone", "form": "ipad", "is_me": False, "ipad_pages": True},
+        {"id": PHONE, "name": "Alice's iPhone", "device_kind": "iphone", "form": None, "platform": None, "is_me": True, "ipad_pages": False},
+        {"id": PAD, "name": "Alice's iPad", "device_kind": "iphone", "form": "ipad", "platform": None, "is_me": False, "ipad_pages": True},
     ]
     assert [d["device_kind"] for d in devices[2:]] == ["watch"] * 3
+    # An app must not call an Android phone an iPhone.
+    pad.secrets.entries[PHONE].platform = "android"
+    assert _ok(pad, "my_devices_get")["devices"][0]["platform"] == "android"
     from_pad = _ok(pad, "my_devices_get", signer=PAD)["devices"]
     assert (from_pad[0]["id"], from_pad[0]["is_me"]) == (PAD, True)
     assert {d["id"] for d in from_pad} == {d["id"] for d in devices}
@@ -278,7 +281,7 @@ def test_a_preview_is_the_page_and_keeps_nothing(pad) -> None:
 
 def test_a_preview_of_a_laid_out_page(pad, monkeypatch) -> None:
     monkeypatch.setattr(
-        pad.ops, "build_ready_page", lambda _hass, kind, page_id, *_args, **_more: {"id": page_id, "name": kind, "items": []}
+        pad.ops, "build_ready_page", lambda _hass, kind, page_id, *_args, **_more: {"id": page_id, "name": kind, "items": [], "fitToScreen": True}
     )
     library = pad.store._library
     ask = {"ready": {"kind": "house", "live": True}, "device_kind": "ipad", "preview": True}
