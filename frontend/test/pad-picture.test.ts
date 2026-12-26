@@ -165,22 +165,26 @@ describe("editing on 36 columns", () => {
     expect(movePage(long, { do: "pull", id: "A", side: "bottom", rows: 6 } as never).changed).toEqual([]);
   });
 
-  it("drops a tile where it is let go, and what lies there goes down", () => {
+  it("drops a tile where it is let go, or right under the last one near it", () => {
     const on = board(page);
     expect(on.columns).toBe(36);
-    expect(movePage(on, { do: "drop", id: "A", left: 12, top: 5, x: 14, y: 6 } as never).places.A).toMatchObject({ col: 12, row: 5 });
+    expect(movePage(on, { do: "drop", id: "A", left: 12, top: 5, x: 14, y: 6 } as never).places.A).toMatchObject({ col: 12, row: 4 });
+    expect(movePage(on, { do: "drop", id: "A", left: 12, top: 9, x: 14, y: 10 } as never).places.A).toMatchObject({ col: 12, row: 9 });
     const { page: after } = planMove(page, on, { do: "drop", id: "A", left: 24, top: 0, x: 26, y: 1 } as never);
-    expect(placesOf(after)).toEqual({ a: [24, 0], b: [12, 0], c: [24, 4] });
+    // On a tile as wide the two trade places.
+    expect(placesOf(after)).toEqual({ a: [24, 0], b: [12, 0], c: [0, 0] });
     // Never past the last column.
-    expect(movePage(on, { do: "drop", id: "A", left: 33, top: 9, x: 34, y: 10 } as never).places.A).toMatchObject({ col: 24, row: 9 });
+    expect(movePage(on, { do: "drop", id: "A", left: 33, top: 12, x: 34, y: 13 } as never).places.A).toMatchObject({ col: 24, row: 12 });
   });
 
   it("pulls an edge past 12 columns, and says of how many", () => {
     const on = board(page);
-    const pulled = movePage(on, { do: "pull", id: "A", side: "right", cols: 6 } as never);
-    expect(pulled.places.A).toMatchObject({ col: 0, colSpan: 18 });
+    // It rests on the lines of the columns, the nearest one.
+    expect(movePage(on, { do: "pull", id: "A", side: "right", cols: 5 } as never).how).toBe("none");
+    const pulled = movePage(on, { do: "pull", id: "A", side: "right", cols: 8 } as never);
+    expect(pulled.places.A).toMatchObject({ col: 0, colSpan: 24 });
     expect(pulled.places.B).toMatchObject({ col: 12, row: 4 });
-    expect(pullWords(planMove(page, on, { do: "pull", id: "A", side: "right", cols: 6 } as never), on, "A", "right")).toContain("of 36");
+    expect(pullWords(planMove(page, on, { do: "pull", id: "A", side: "right", cols: 8 } as never), on, "A", "right")).toContain("of 36");
   });
 
   it("adds at the pointer, in a gap, and in the first free place", () => {
@@ -194,7 +198,8 @@ describe("editing on 36 columns", () => {
   });
 
   it("refuses what runs off one screen, and offers a page that scrolls", () => {
-    const full = board(padPage([tile("a", 0, 0, 12, 21), tile("b", 12, 0, 12, 21), tile("c", 24, 0, 12, 21)]));
+    // Headers give no rows.
+    const full = board(padPage([0, 12, 24].flatMap((col) => Array.from({ length: 21 }, (_, row) => tile(`h${col}x${row}`, col, row, 12, 1, { entityId: "divider.h" })))));
     const add = { do: "add", tile: { id: "N", kind: "light" } } as never;
     expect(movePage(full, add).how).toBe("full");
     expect(makeItScroll(full, add).places.N).toMatchObject({ row: 21 });
@@ -203,7 +208,8 @@ describe("editing on 36 columns", () => {
   it("closes nothing by itself, and settles two people's moves", () => {
     const on = board(page);
     expect(pageBlanks(on)).toEqual([]);
-    expect(closeGap(on, { col: 0, row: 4, colSpan: 12, rowSpan: 4 }).changed).toEqual([]);
+    // Only when it is asked: the tile over the place grows into it.
+    expect(closeGap(on, { col: 0, row: 4, colSpan: 12, rowSpan: 4 })).toMatchObject({ changed: ["A"], places: { A: { row: 0, rowSpan: 5 } } });
     const met = { ...on, tiles: on.tiles.map((t) => (t.id === "B" ? { ...t, col: 0 } : t)) };
     expect(settlePage(met, ["B"]).places).toMatchObject({ A: { row: 4 }, B: { row: 0 } });
   });

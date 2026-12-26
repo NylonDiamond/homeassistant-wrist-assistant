@@ -1,0 +1,47 @@
+{
+  "name": "join on one screen gives many rows",
+  "device": "iphone",
+  "columns": 36,
+  "rows": 21,
+  "one": true,
+  "tiles": [
+    {"id":"camera.door","kind":"camera","control":"live","live":"camera","col":0,"row":0,"colSpan":24,"rowSpan":13},
+    {"id":"camera.drive","kind":"camera","control":"live","live":"camera","col":0,"row":13,"colSpan":8,"rowSpan":8},
+    {"id":"camera.yard","kind":"camera","control":"live","live":"camera","col":8,"row":13,"colSpan":8,"rowSpan":8},
+    {"id":"camera.living","kind":"camera","control":"live","live":"camera","col":16,"row":13,"colSpan":8,"rowSpan":8},
+    {"id":"still.security","kind":"still","control":"live","live":"still","col":24,"row":0,"colSpan":12,"rowSpan":4},
+    {"id":"alarm.home","kind":"alarm","control":"live","live":"alarm","col":24,"row":4,"colSpan":12,"rowSpan":2},
+    {"id":"lock.front","kind":"lock","control":"live","live":"lock","col":24,"row":6,"colSpan":4,"rowSpan":4},
+    {"id":"lock.back","kind":"lock","control":"live","live":"lock","col":28,"row":6,"colSpan":4,"rowSpan":4},
+    {"id":"cover.garage","kind":"cover","control":"live","live":"garagedoor","col":32,"row":6,"colSpan":4,"rowSpan":4},
+    {"id":"camlog.pad","kind":"camlog","control":"live","live":"camlog","col":24,"row":10,"colSpan":12,"rowSpan":5},
+    {"id":"window.kitchen","kind":"window","control":"live","live":"opening","col":24,"row":15,"colSpan":4,"rowSpan":6},
+    {"id":"window.bedroom","kind":"window","control":"live","live":"opening","col":28,"row":15,"colSpan":4,"rowSpan":6},
+    {"id":"door.patio","kind":"door","control":"live","live":"opening","col":32,"row":15,"colSpan":4,"rowSpan":6}
+  ],
+  "move": {
+    "do": "join",
+    "tiles": [
+      {"id":"j1","kind":"map","control":"live","live":"map","col":0,"row":0,"colSpan":24,"rowSpan":9}
+    ]
+  },
+  "expected": {
+    "places": {
+      "camera.door": {"col":0,"row":0,"colSpan":24,"rowSpan":6},
+      "camera.drive": {"col":0,"row":6,"colSpan":8,"rowSpan":6},
+      "camera.yard": {"col":8,"row":6,"colSpan":8,"rowSpan":6},
+      "camera.living": {"col":16,"row":6,"colSpan":8,"rowSpan":6},
+      "still.security": {"col":24,"row":0,"colSpan":12,"rowSpan":4},
+      "alarm.home": {"col":24,"row":4,"colSpan":12,"rowSpan":2},
+      "lock.front": {"col":24,"row":6,"colSpan":4,"rowSpan":4},
+      "lock.back": {"col":28,"row":6,"colSpan":4,"rowSpan":4},
+      "cover.garage": {"col":32,"row":6,"colSpan":4,"rowSpan":4},
+      "camlog.pad": {"col":24,"row":10,"colSpan":12,"rowSpan":5},
+      "window.kitchen": {"col":24,"row":15,"colSpan":4,"rowSpan":6},
+      "window.bedroom": {"col":28,"row":15,"colSpan":4,"rowSpan":6},
+      "door.patio": {"col":32,"row":15,"colSpan":4,"rowSpan":6},
+      "j1": {"col":0,"row":12,"colSpan":24,"rowSpan":9}
+    },
+    "scrolls": false
+  }
+}

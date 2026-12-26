@@ -1,0 +1,31 @@
+{
+  "name": "pull a wide tile taller",
+  "device": "iphone",
+  "columns": 36,
+  "rows": 21,
+  "one": true,
+  "tiles": [
+    {"id":"house.map","kind":"house","control":"live","live":"map","col":0,"row":0,"colSpan":24,"rowSpan":18},
+    {"id":"scenes.home","kind":"scenes","control":"live","live":"scenes","col":0,"row":18,"colSpan":24,"rowSpan":3},
+    {"id":"head.room","kind":"divider","col":24,"row":0,"colSpan":12,"rowSpan":1},
+    {"id":"roompane.pane","kind":"roompane","control":"live","live":"room","col":24,"row":1,"colSpan":12,"rowSpan":10},
+    {"id":"head.up","kind":"divider","col":24,"row":11,"colSpan":12,"rowSpan":1},
+    {"id":"climate.up","kind":"climate","control":"live","live":"climate","col":24,"row":12,"colSpan":12,"rowSpan":6},
+    {"id":"routine.night","kind":"routine","control":"live","live":"routine","col":24,"row":18,"colSpan":12,"rowSpan":3}
+  ],
+  "move": {"do":"pull","id":"house.map","side":"bottom","rows":2},
+  "expected": {
+    "how": "size",
+    "places": {
+      "house.map": {"col":0,"row":0,"colSpan":24,"rowSpan":19},
+      "scenes.home": {"col":0,"row":19,"colSpan":24,"rowSpan":2},
+      "head.room": {"col":24,"row":0,"colSpan":12,"rowSpan":1},
+      "roompane.pane": {"col":24,"row":1,"colSpan":12,"rowSpan":10},
+      "head.up": {"col":24,"row":11,"colSpan":12,"rowSpan":1},
+      "climate.up": {"col":24,"row":12,"colSpan":12,"rowSpan":6},
+      "routine.night": {"col":24,"row":18,"colSpan":12,"rowSpan":3}
+    },
+    "changed": ["house.map","scenes.home"],
+    "full": "screen"
+  }
+}

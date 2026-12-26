@@ -433,7 +433,7 @@ export class EditorMoves {
     const nextPage = findWatchPage(next, pageId);
     if (nextPage === undefined) return undefined;
     const states = host.hass?.states;
-    const placed = placeAddedTiles(page, next, nextPage, pageId, this.movePage(page), { mates: this.arrivals, ...(at === undefined ? {} : { at }), ...(states === undefined ? {} : { states }) });
+    const placed = placeAddedTiles(page, next, nextPage, pageId, this.movePage(page), { mates: this.arrivals, ...this.nearPicked(), ...(at === undefined ? {} : { at }), ...(states === undefined ? {} : { states }) });
     const after = placed.document === undefined ? undefined : findWatchPage(placed.document, pageId);
     const there = host.tileOn(after ?? nextPage, id) ?? tile;
     return {
@@ -454,7 +454,7 @@ export class EditorMoves {
     const states = this.host.hass?.states;
     const at = this.addAt;
     return nextPage === undefined ? undefined
-      : placeAddedTiles(page, dressed, nextPage, pageId, this.movePage(page), { mates: this.arrivals, ...(at === undefined ? {} : { at }), ...(states === undefined ? {} : { states }) }).document;
+      : placeAddedTiles(page, dressed, nextPage, pageId, this.movePage(page), { mates: this.arrivals, ...this.nearPicked(), ...(at === undefined ? {} : { at }), ...(states === undefined ? {} : { states }) }).document;
   }
 
   /** Take a tile added a moment ago out again: with nothing changed since, the
@@ -484,7 +484,7 @@ export class EditorMoves {
     const nextPage = findWatchPage(next, pageId);
     if (nextPage === undefined) return false;
     const states = this.host.hass?.states;
-    const placed = placeAddedTiles(page, next, nextPage, pageId, this.movePage(page), { ...how, ...(states === undefined ? {} : { states }) });
+    const placed = placeAddedTiles(page, next, nextPage, pageId, this.movePage(page), { ...how, ...this.nearPicked(), ...(states === undefined ? {} : { states }) });
     if (placed.document === undefined) {
       const { scrolling } = placed;
       this.full(FULL_SCREEN_TEXT, () => scrolling, () => then(true));
@@ -493,6 +493,12 @@ export class EditorMoves {
     if (!apply(placed.document)) return false;
     then(false);
     return true;
+  }
+
+  /** On an iPad page a new tile goes to the column of the picked one. */
+  private nearPicked(): { near?: string } {
+    const id = this.host.selectedTileId;
+    return id === undefined ? {} : { near: moveIdOf(id) };
   }
 
   private flash(ids: readonly string[]): void {

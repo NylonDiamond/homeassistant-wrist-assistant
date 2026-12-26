@@ -1,0 +1,53 @@
+{
+  "name": "drop on a tile as wide trades rows",
+  "device": "iphone",
+  "columns": 36,
+  "rows": 21,
+  "one": true,
+  "tiles": [
+    {"id":"weather.home","kind":"weather","control":"live","live":"weather","col":0,"row":0,"colSpan":12,"rowSpan":7},
+    {"id":"calendar.family","kind":"calendar","control":"live","live":"calendar","col":0,"row":7,"colSpan":12,"rowSpan":5},
+    {"id":"map.family","kind":"map","control":"live","live":"map","col":0,"row":12,"colSpan":12,"rowSpan":7},
+    {"id":"house.leaving","kind":"house","control":"live","live":"house","col":0,"row":19,"colSpan":6,"rowSpan":2},
+    {"id":"house.lockup","kind":"house","control":"live","live":"house","col":6,"row":19,"colSpan":6,"rowSpan":2},
+    {"id":"room.living","kind":"room","control":"live","live":"room","col":12,"row":0,"colSpan":12,"rowSpan":6},
+    {"id":"room.kitchen","kind":"room","control":"live","live":"room","col":12,"row":6,"colSpan":6,"rowSpan":5},
+    {"id":"room.bedroom","kind":"room","control":"live","live":"room","col":18,"row":6,"colSpan":6,"rowSpan":5},
+    {"id":"room.office","kind":"room","control":"live","live":"room","col":12,"row":11,"colSpan":4,"rowSpan":4},
+    {"id":"room.hall","kind":"room","control":"live","live":"room","col":16,"row":11,"colSpan":4,"rowSpan":4},
+    {"id":"room.outside","kind":"room","control":"live","live":"room","col":20,"row":11,"colSpan":4,"rowSpan":4},
+    {"id":"climate.home","kind":"climate","control":"live","live":"climate","col":12,"row":15,"colSpan":12,"rowSpan":6},
+    {"id":"camera.all","kind":"camera","control":"live","live":"camera","col":24,"row":0,"colSpan":12,"rowSpan":7},
+    {"id":"lock.front","kind":"lock","control":"live","live":"lock","col":24,"row":7,"colSpan":4,"rowSpan":5},
+    {"id":"lock.back","kind":"lock","control":"live","live":"lock","col":28,"row":7,"colSpan":4,"rowSpan":5},
+    {"id":"cover.garage","kind":"cover","control":"live","live":"garagedoor","col":32,"row":7,"colSpan":4,"rowSpan":5},
+    {"id":"player.living","kind":"media_player","control":"live","live":"tv","col":24,"row":12,"colSpan":12,"rowSpan":5},
+    {"id":"todo.shopping","kind":"todo","control":"live","live":"todo","col":24,"row":17,"colSpan":12,"rowSpan":4}
+  ],
+  "move": {"do":"drop","id":"calendar.family","x":18,"y":3,"left":12,"top":0.5},
+  "expected": {
+    "how": "swap",
+    "places": {
+      "weather.home": {"col":0,"row":0,"colSpan":12,"rowSpan":6},
+      "calendar.family": {"col":12,"row":0,"colSpan":12,"rowSpan":5},
+      "map.family": {"col":0,"row":12,"colSpan":12,"rowSpan":7},
+      "house.leaving": {"col":0,"row":19,"colSpan":6,"rowSpan":2},
+      "house.lockup": {"col":6,"row":19,"colSpan":6,"rowSpan":2},
+      "room.living": {"col":0,"row":6,"colSpan":12,"rowSpan":6},
+      "room.kitchen": {"col":12,"row":5,"colSpan":6,"rowSpan":5},
+      "room.bedroom": {"col":18,"row":5,"colSpan":6,"rowSpan":5},
+      "room.office": {"col":12,"row":10,"colSpan":4,"rowSpan":5},
+      "room.hall": {"col":16,"row":10,"colSpan":4,"rowSpan":5},
+      "room.outside": {"col":20,"row":10,"colSpan":4,"rowSpan":5},
+      "climate.home": {"col":12,"row":15,"colSpan":12,"rowSpan":6},
+      "camera.all": {"col":24,"row":0,"colSpan":12,"rowSpan":7},
+      "lock.front": {"col":24,"row":7,"colSpan":4,"rowSpan":5},
+      "lock.back": {"col":28,"row":7,"colSpan":4,"rowSpan":5},
+      "cover.garage": {"col":32,"row":7,"colSpan":4,"rowSpan":5},
+      "player.living": {"col":24,"row":12,"colSpan":12,"rowSpan":5},
+      "todo.shopping": {"col":24,"row":17,"colSpan":12,"rowSpan":4}
+    },
+    "changed": ["weather.home","calendar.family","room.living","room.kitchen","room.bedroom","room.office","room.hall","room.outside"],
+    "with": "room.living"
+  }
+}

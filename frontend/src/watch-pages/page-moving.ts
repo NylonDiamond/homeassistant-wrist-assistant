@@ -24,7 +24,7 @@ import {
   type PageMove,
   pageAfter,
 } from "./page-moves.js";
-import { type GridMovePage, closeGap, makeItScroll, movePage, pageBlanks, pageGaps } from "./pad-moves.js";
+import { closeGap, makeItScroll, movePage, pageBlanks, pageEnds, pageGaps } from "./pad-moves.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, WATCH_GRID_COLUMNS, WATCH_GRID_SPACING, tileEntityId, tileGeometry, tileKind, watchPageTiles, watchPagesOf } from "./model.js";
 import { setWatchPageFitToScreen } from "./page-settings-model.js";
 import { resolvePageStyles, resolveTileStyles, shownDocument } from "./page-styles.js";
@@ -65,7 +65,7 @@ function traitsOf(tile: WatchPageTile, id: string, states: Readonly<Record<strin
 }
 
 /** The page as the rules read it. `rows` is `pageScreenRows`. */
-export function movePageOf(page: WatchPage, kind: PageKind, rows: number, states?: Readonly<Record<string, HassEntityState>>): GridMovePage {
+export function movePageOf(page: WatchPage, kind: PageKind, rows: number, states?: Readonly<Record<string, HassEntityState>>): MovePage {
   const ids = watchTileMoveIds(page);
   const tiles: MoveTile[] = watchPageTiles(resolvePageStyles(page)).map((tile, index) => ({ ...traitsOf(tile, ids[index]!, states), ...tileGeometry(tile) }));
   const columns = pageColumns(page);
@@ -143,8 +143,9 @@ export const END_SPOT_ROWS = 3;
 export function openSpots(on: MovePage, lastRow: number): OpenSpot[] {
   if (on.tiles.length === 0) return [{ place: { col: 0, row: 0, colSpan: WATCH_GRID_COLUMNS, rowSpan: END_SPOT_ROWS }, end: true }];
   const spots: OpenSpot[] = pageGaps(on).map((place) => ({ place }));
-  const end = Math.max(...on.tiles.map((t) => t.row + t.rowSpan));
-  if (!on.one && end + END_SPOT_ROWS <= lastRow) spots.push({ place: { col: 0, row: end, colSpan: WATCH_GRID_COLUMNS, rowSpan: END_SPOT_ROWS }, end: true });
+  // An iPad page has an end under each of its columns: that one is a place.
+  const end = (on.columns ?? WATCH_GRID_COLUMNS) === WATCH_GRID_COLUMNS ? { end: true as const } : {};
+  if (!on.one) for (const place of pageEnds(on, END_SPOT_ROWS)) if (place.row + END_SPOT_ROWS <= lastRow) spots.push({ place, ...end });
   return spots;
 }
 
@@ -189,7 +190,8 @@ export interface PlacedAdd {
 /**
  * Place the tiles `next` has over `before` by the moving rules: the first at
  * `at`, the rest where they fit best, sharing rows with each other and with `mates`
- * but with no tile that was there before those. A tile
+ * but with no tile that was there before those, and on an iPad page in the
+ * column of `near`, the picked tile. A tile
  * the rules give no place to keeps the one it came with.
  */
 export function placeAddedTiles(
@@ -198,7 +200,7 @@ export function placeAddedTiles(
   nextPage: WatchPage,
   pageId: string,
   on: MovePage,
-  options: { at?: AddAt; keepSize?: boolean; states?: Readonly<Record<string, HassEntityState>>; mates?: readonly string[] } = {},
+  options: { at?: AddAt; keepSize?: boolean; states?: Readonly<Record<string, HassEntityState>>; mates?: readonly string[]; near?: string } = {},
 ): PlacedAdd {
   const had = new Set(watchTileMoveIds(before));
   const ids = watchTileMoveIds(nextPage);
@@ -211,7 +213,7 @@ export function placeAddedTiles(
     let at = options.at;
     const mates = [...(options.mates ?? [])];
     for (const tile of added) {
-      const asks = { ...newTileOf(tile, nextPage, options.states, options.keepSize === true), mates: [...mates] };
+      const asks = { ...newTileOf(tile, nextPage, options.states, options.keepSize === true), mates: [...mates], ...(options.near === undefined ? {} : { near: options.near }) };
       result = movePage(now, { do: "add", tile: asks, ...(at === undefined ? {} : { at }) });
       at = undefined;
       if (result.how === "full") return { places, full: true };
@@ -378,7 +380,7 @@ export function addWords(result: MoveResult | undefined): string {
 }
 
 /** The words beside the pointer while an edge or the corner is pulled. */
-export function pullWords(planned: PlannedMove, on: GridMovePage, id: string, side: MoveSide): string {
+export function pullWords(planned: PlannedMove, on: MovePage, id: string, side: MoveSide): string {
   if (planned.result.full === "screen") return "This screen is full";
   const at = planned.result.places[id] ?? on.tiles.find((t) => t.id === id);
   if (at === undefined) return "";
