@@ -696,12 +696,16 @@ export function settingsTitle(device: SettingDevice, platform?: DevicePlatform |
   return device === "iphone" ? `${platformNounTitle(platformOf({ device_kind: device, platform: platform ?? null }))} settings` : "Watch settings";
 }
 
+/** The setting that gives an iPhone's pages the watch's look. */
+const PAGE_LOOK_KEY = "phonePageLook";
+
 /** The catalog's sections as one device reads them: only the settings whose
  * `devices` names it, and no section left empty. A setting that names no
  * device is the watch's alone. A choice with its own `devices` stays only
  * for those. On an iPhone a row's `phoneShowIf` becomes a second condition
  * it must meet (`andShowIf`). With `form` "ipad" the iPhone's rows and the
- * iPad's own. */
+ * iPad's own, without the choice of a watch's look and what only that look
+ * reads: an iPad has the one look (the app's `drawnSections`). */
 export function catalogFor(
   device: SettingDevice,
   catalog: WatchSettingsCatalog = WATCH_SETTINGS_CATALOG,
@@ -715,8 +719,18 @@ export function catalogFor(
     s.options?.some((o) => o.devices !== undefined)
       ? { ...s, options: s.options.filter((o) => o.devices === undefined || reads(o.devices)) }
       : s;
+  const pad = reader === "iphone" && form === "ipad";
+  const onThis = (s: CatalogSetting): boolean => reads(s.devices ?? ["watch"])
+    && !(pad && (s.key === PAGE_LOOK_KEY || (s.phoneShowIf?.key === PAGE_LOOK_KEY && s.phoneShowIf.equals === "watch")));
   const forDevice = (setting: CatalogSetting): CatalogSetting => {
-    const s = withOptions(setting);
+    const own = withOptions(setting);
+    // "this iPhone" is the iPad; another iPhone keeps its name.
+    const says = (words: string) => words.replaceAll("his iPhone", "his iPad");
+    const s = !pad ? own : {
+      ...own,
+      ...(own.help === undefined ? {} : { help: says(own.help) }),
+      ...(own.phoneHelp === undefined ? {} : { phoneHelp: says(own.phoneHelp) }),
+    };
     if (reader === "wearos") {
       if (s.wearLabel === undefined && s.wearHelp === undefined) return s;
       return { ...s, ...(s.wearLabel === undefined ? {} : { label: s.wearLabel }), ...(s.wearHelp === undefined ? {} : { help: s.wearHelp }) };
@@ -734,7 +748,7 @@ export function catalogFor(
   return catalog.sections
     .map((section) => ({
       ...section,
-      settings: section.settings.filter((s) => reads(s.devices ?? ["watch"])).map(forDevice),
+      settings: section.settings.filter(onThis).map(forDevice),
     }))
     .filter((section) => section.settings.length > 0);
 }

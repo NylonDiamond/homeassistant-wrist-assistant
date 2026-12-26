@@ -54,11 +54,12 @@ function fixtureText(value: unknown): string {
 function built(): unknown {
   vi.spyOn(globalThis.crypto, "randomUUID").mockReturnValue(ADD.tile_id as `${string}-${string}-${string}-${string}-${string}`);
   const document = homeMapPageDocument("iphone", ADD.page_id, ADD.name, ADD.floor_id);
+  const pad = homeMapPageDocument("ipad", ADD.page_id, ADD.name, ADD.floor_id);
   const names = NAME_CASES.map((c) => ({
     ...c,
     name: homeMapPageName({ floors: c.floors as unknown as HomeMapFloor[] }, c.floors[c.floor] as unknown as HomeMapFloor),
   }));
-  return { add: { ...ADD, document }, names };
+  return { add: { ...ADD, document }, pad, names };
 }
 
 afterEach(() => {

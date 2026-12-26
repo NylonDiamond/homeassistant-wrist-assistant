@@ -5,11 +5,11 @@
 // picture and for what the dialog can say before it is made.
 
 import { type Library, type LibraryItem, libraryItem, pageKindOf, sameId } from "../library/model.js";
-import { PAD_COLUMNS, PHONE_COLUMNS, withKindColumns } from "../page-kind.js";
+import { PAD_COLUMNS, PAD_LOOK, PHONE_COLUMNS, withKindColumns } from "../page-kind.js";
 import { type LeftOutTile, type OtherKindOptions, copiedTilesOf, laidOut, nameOfTile } from "./copy-to-kind.js";
 import type { LinkDevice } from "./devices.js";
-import { withNewTileIds } from "./edit.js";
-import { liveWithoutPages } from "./live-tiles.js";
+import { randomWatchId, withNewTileIds } from "./edit.js";
+import { liveTileFace, liveWithoutPages } from "./live-tiles.js";
 import { type WatchPage, type WatchPageTile, isJsonObject, tileEntityId, tileGeometry, tileKind, tileTarget, watchPageId, watchPageTiles } from "./model.js";
 import { resolvePageStyles } from "./page-styles.js";
 import { newWatchLiveTile, watchOnceTile } from "./tile-new.js";
@@ -34,12 +34,14 @@ export function joinChoices(library: Library, itemId: string, devices: readonly 
 
 /** `pages` as the columns of one iPad page, each with its name over it. The
  * page's own look, as its background, is the first one's; what a page's looks
- * give its tiles is written on them. */
-export function joinedPadPage(pages: readonly WatchPage[], options: OtherKindOptions = {}): { page: WatchPage; leftOut: LeftOutTile[] } {
+ * give its tiles is written on them, and so is its whole style where that is
+ * another. `options.name` is the new page's, else the first one's. */
+export function joinedPadPage(pages: readonly WatchPage[], options: OtherKindOptions & { name?: string } = {}): { page: WatchPage; leftOut: LeftOutTile[] } {
   const width = PAD_COLUMNS / pages.length;
   const isJoined = (id: string): boolean => pages.some((page) => sameId(watchPageId(page) ?? "", id));
   const leftOut: LeftOutTile[] = [];
   const items: WatchPageTile[] = [];
+  const groups: unknown[] = [];
   // Every tile taken so far, for those a page holds one of.
   let taken: WatchPage = { id: "", items: [] };
   pages.forEach((page, at) => {
@@ -54,20 +56,50 @@ export function joinedPadPage(pages: readonly WatchPage[], options: OtherKindOpt
         kept.push(liveWithoutPages(tile, isJoined));
       }
     }
-    const column = resolvePageStyles({ ...page, items: laidOut(kept, page, "iphone") });
+    const grouped = withOwnGroups(resolvePageStyles({ ...page, items: laidOut(kept, page, "iphone") }), groups);
+    groups.push(...groupsOf(grouped));
+    const column = withOwnDress(grouped, pages[0]!.dress);
     const left = at * width;
     items.push({ ...heading(page), gridCol: left, gridRow: 0, colSpan: width, rowSpan: 1 });
     for (const tile of watchPageTiles(column)) {
       const g = tileGeometry(tile);
       const [start, end] = [g.col, g.col + g.colSpan].map((edge) => Math.floor((edge * width) / PHONE_COLUMNS + 0.5)) as [number, number];
-      // A group is one page's own, and two pages may have the same.
-      const { groupId: _group, ...own } = withNewTileIds(tile);
-      items.push({ ...own, gridCol: left + start, colSpan: end - start, gridRow: g.row + 1, rowSpan: g.rowSpan } as WatchPageTile);
+      items.push({ ...withNewTileIds(tile), gridCol: left + start, colSpan: end - start, gridRow: g.row + 1, rowSpan: g.rowSpan } as WatchPageTile);
     }
   });
   items.sort((a, b) => Number(a.gridRow) - Number(b.gridRow) || Number(a.gridCol) - Number(b.gridCol));
-  const { mapPage: _map, slideRightAway: _slide, watchFitToScreen: _fit, groups: _groups, ...first } = resolvePageStyles({ ...pages[0]!, items: [] });
-  return { page: withKindColumns({ ...first, items, fitToScreen: true } as WatchPage, "ipad"), leftOut };
+  const { mapPage: _map, slideRightAway: _slide, watchFitToScreen: _fit, ...first } = resolvePageStyles({ ...pages[0]!, items: [] });
+  const name = options.name?.trim();
+  return { page: withKindColumns({ ...first, ...(name ? { name } : {}), groups, items, ...PAD_LOOK } as WatchPage, "ipad"), leftOut };
+}
+
+/** A page with its whole style on each tile, for one of the style `there`. A
+ * heading has no ground of its own, so it takes the one it stands on. */
+function withOwnDress(page: WatchPage, there: unknown): WatchPage {
+  if (page.dress === there) return page;
+  const own = (tile: WatchPageTile): WatchPageTile => {
+    const isHead = tileKind(tileEntityId(tile)) === "divider" || liveTileFace(tile)?.id === "head";
+    return "dress" in tile || isHead ? tile : { ...tile, dress: page.dress || "none" } as WatchPageTile;
+  };
+  return { ...page, items: watchPageTiles(page).map(own) };
+}
+
+const groupsOf = (page: WatchPage): unknown[] => (Array.isArray(page.groups) ? page.groups : []);
+
+/** A page with a new id for each group that has the id of one in `taken`, as a
+ * copied page's have: two pages' tiles are never one group. */
+function withOwnGroups(page: WatchPage, taken: readonly unknown[]): WatchPage {
+  const idOf = (group: unknown): string | undefined => (isJsonObject(group) && typeof group.id === "string" ? group.id : undefined);
+  const ids = taken.map(idOf);
+  const renamed = groupsOf(page).map(idOf).filter((id): id is string => id !== undefined && ids.some((held) => held !== undefined && sameId(held, id)))
+    .map((id): [string, string] => [id, randomWatchId().toUpperCase()]);
+  if (renamed.length === 0) return page;
+  const own = (id: unknown): string | undefined => (typeof id === "string" ? renamed.find(([was]) => sameId(was, id))?.[1] : undefined);
+  return {
+    ...page,
+    groups: groupsOf(page).map((group) => (own(idOf(group)) === undefined ? group : { ...(group as object), id: own(idOf(group)) })),
+    items: watchPageTiles(page).map((tile) => (own(tile.groupId) === undefined ? tile : { ...tile, groupId: own(tile.groupId) } as WatchPageTile)),
+  };
 }
 
 function opensOneOf(tile: WatchPageTile, isJoined: (id: string) => boolean): boolean {

@@ -5,7 +5,8 @@ through the iPad too.
 
 ``tests/fixtures/live_pages/mock_places_ipad.json`` holds the mocks' places
 (``[thing, face, column, row, columns, rows]``), with a thermostat as high as
-its dial needs, which the mock's kitchen had not.
+its dial needs, which the mock's kitchen had not, and on Home a shopping list as
+high as two things to buy need.
 """
 
 from __future__ import annotations
@@ -223,7 +224,8 @@ def test_the_page_is_built_and_chosen_for_an_ipad(lib) -> None:  # noqa: F811
     home = _home(lib)
     for kind in (*lib.pad.PAD_LAYOUTS, "security", "night", "now"):
         page = build(kind)
-        assert page["columns"] == 36 and page["items"] and _faults(lib, home, page, "ipad") == [], kind
+        assert [page[key] for key in ("columns", "fitToScreen", "tileGap")] == [36, True, "large"]
+        assert page["items"] and _faults(lib, home, page, "ipad") == [], kind
     assert build("house", name=" Us ")["name"] == "Us"
     kitchen = build("room", area_id="kitchen")
     assert kitchen["columns"] == 36 and _faults(lib, home, kitchen, "ipad") == []

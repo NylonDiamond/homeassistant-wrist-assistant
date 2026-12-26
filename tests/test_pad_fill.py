@@ -93,6 +93,17 @@ def _seeds(lib) -> list[dict[str, Any]]:
         "tiles that lie on each other": [{"at": [0, 0, 6, 4]}, {"at": [3, 2, 6, 4]}, {"at": [0, 6, 12, 5]}],
         "not in reading order": [{"at": [0, 9, 12, 4]}, {"at": [6, 0, 6, 9]}, {"at": [0, 0, 6, 9]}],
         "a long page": [{"at": [6 * (n % 2), 4 * (n // 2), 6, 4], "face": "light"} for n in range(60)],
+        "one large thing and two lines": [{"at": [0, 0, 12, 8], "face": "timer"}, {"at": [0, 8, 12, 2]}, {"at": [0, 10, 12, 2]}],
+        "one large thing and four doors": [{"at": [0, 0, 12, 8], "face": "weather"}, *({"at": [3 * n, 8, 3, 4], "face": "lightcrack"} for n in range(4))],
+        # Where Python adds up fractions of rows more exactly than JavaScript,
+        # a page came out a row different (``_grown``).
+        "heights on the edge between two": [
+            {"at": at, **({"face": face} if face else {})}
+            for at, face in (
+                ([0, 1, 12, 8], None), ([7, 11, 5, 8], "scenes"), ([0, 21, 6, 5], None), ([1, 12, 6, 1], "head"), ([0, 27, 12, 2], None),
+                ([2, 30, 3, 2], "timer"), ([0, 10, 12, 1], "climate"), ([6, 19, 6, 4], "timer"), ([6, 29, 5, 2], None), ([1, 16, 6, 3], None),
+            )
+        ],
         "low tiles that jump": [
             {"at": [0, 2 * n, 12, 2], "face": face} for n, face in enumerate(["player", "scenes", "cabin", "climate", "alarm", "timer"])
         ],
@@ -176,8 +187,7 @@ def test_every_ready_made_page_fills_the_screen_and_no_tile_is_stretched(lib) ->
         full = sum(len(_cells(at)) for at in made) / (36 * 21)
         if full < 0.92:
             low[name] = round(full, 2)
-    # These leave too much empty: to be filled better, or to get a layout of their own.
-    assert low == {"focus": 0.88, "kids": 0.79, "movie": 0.86, "storm": 0.88, "sunpower": 0.9}
+    assert low == {}
 
 
 def test_the_stored_tiles_of_a_page(lib) -> None:

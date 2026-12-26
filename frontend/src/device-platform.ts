@@ -118,6 +118,12 @@ export function nounFor(kind: "watch" | "iphone", platform?: DevicePlatform | nu
   return platformNoun(platformOf({ device_kind: kind, platform: platform ?? null }));
 }
 
+/** A line that names an iPhone, as it reads when the phone in it is an iPad
+ * (`form`), which runs the iPhone app. */
+export function formWords(text: string, form?: string | null): string {
+  return form === "ipad" ? text.replaceAll("iPhone", "iPad") : text;
+}
+
 /** The store the device's app comes from, as a sentence names it. */
 export function storeName(platform: DevicePlatform): string {
   return isAndroidPlatform(platform) ? "Google Play" : "the App Store";

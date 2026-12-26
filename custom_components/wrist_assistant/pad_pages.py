@@ -11,8 +11,8 @@ made once and then changed by hand, so this one only has to be tidy.
 :func:`beside` puts the tiles of two or three iPhone pages in the columns of
 one iPad page.
 
-:func:`is_ipad` and the ones after it read the secret store's entries: what a
-device is, and which devices are one person's.
+:func:`persons_devices` reads the secret store's entries: which devices are one
+person's. What a device is, ``device_platform.py`` says.
 
 Pure, with no Home Assistant import.
 """
@@ -82,6 +82,18 @@ def _parts(tiles: Sequence[Place], left: int, right: int) -> list[tuple[tuple[in
     return [(next((way for way in ways if set(way) <= cuts), ()), band) for cuts, band in out]
 
 
+def _lines(part: Sequence[Place], start: int, down: float) -> dict[int, int]:
+    """Where the edges of the tiles of a part lie when it is ``down`` as high,
+    by the row each is at. A tile of one row keeps it, and moves on what is
+    under it."""
+    out: dict[int, int] = {}
+    last = 0
+    for edge in sorted({t["row"] for t in part} | {t["row"] + t["rowSpan"] for t in part}):
+        under = [out[t["row"]] + 1 for t in part if t["row"] + t["rowSpan"] == edge]
+        out[edge] = last = max(_round((edge - start) * down), last, *under)
+    return out
+
+
 def narrow(tiles: Sequence[Place]) -> list[dict[str, int]]:
     """The places of the tiles of a page of 36 columns in 12, in the order
     given: the columns of each part of the page under each other from left to
@@ -96,18 +108,18 @@ def narrow(tiles: Sequence[Place]) -> list[dict[str, int]]:
         height = max(t["row"] + t["rowSpan"] for t in part) - start
         across = _PHONE_COLUMNS / (right - left)
         down = 1.0 if height <= _LOW_ROWS else _HEIGHT_KEPT.get(right - left, 1.0)
+        rows = _lines(part, start, down)
         for tile in part:
             col = min(_round((tile["col"] - left) * across), _PHONE_COLUMNS - 1)
             end = _round((tile["col"] - left + tile["colSpan"]) * across)
-            row = _round((tile["row"] - start) * down)
-            last = _round((tile["row"] - start + tile["rowSpan"]) * down)
+            row, last = rows[tile["row"]], rows[tile["row"] + tile["rowSpan"]]
             out[tile["at"]] = {
                 "col": col,
                 "row": top + row,
                 "colSpan": min(max(end - col, 1), _PHONE_COLUMNS - col),
-                "rowSpan": max(last - row, 1),
+                "rowSpan": last - row,
             }
-        return top + max(_round(height * down), 1)
+        return top + rows[start + height]
 
     def lay(part: Sequence[Place], left: int, right: int, top: int) -> int:
         for way, piece in _parts(part, left, right):
@@ -187,23 +199,7 @@ def _heading(name: str, new_id: Callable[[], str]) -> dict[str, Any]:
     return {key: tile[key] for key in sorted(tile)}
 
 
-# ── what a device is, and whose ──────────────────────────────────────────
-
-
-def is_ipad(entry: Any) -> bool:
-    """Whether a secret store entry is an iPad: an Apple phone's entry that
-    says so in ``form``. One paired before there was a ``form`` says nothing
-    and counts as an iPhone until its app has said it."""
-    return (
-        getattr(entry, "device_kind", None) == "iphone"
-        and getattr(entry, "platform", None) in (None, "ios")
-        and getattr(entry, "form", None) == "ipad"
-    )
-
-
-def device_form(entry: Any) -> str | None:
-    """``ipad`` for an iPad, None for every other device, as on the wire."""
-    return "ipad" if is_ipad(entry) else None
+# ── whose a device is ────────────────────────────────────────────────────
 
 
 def persons_devices(entries: Mapping[str, Any], phone_id: str, watch_ids: Iterable[str]) -> list[str]:

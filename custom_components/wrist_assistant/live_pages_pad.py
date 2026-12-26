@@ -34,6 +34,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from .library import PAD_LOOK
 from .live_home import Home, Row
 from .live_page_maker import Band, Maker, Tile, height, pair, spread, wide
 from .live_pages import live_page, live_room_page, live_room_rows, page_asks, page_choices, tv_parts
@@ -186,10 +187,11 @@ def _home(m: Maker, _pick: str | None, _map: Any) -> Pad | None:
             part(3, wide(m.scenes(None, "Whole Home"), 4), wide(m.scenes(None, "Whole Home"), 2)),
         ],
         right=[
-            part(1, wide(m.camera(home.cameras(), "Cameras"), 7)),
+            part(1, wide(m.camera(home.cameras(), "Cameras"), 6)),
             part(2, _doors(m, 5)),
             part(3, wide(m.player(home.speaker()), 5)),
-            part(4, wide(_of(m, "todo", home.shopping()), 4)),
+            # With the space between tiles two things to buy need five rows.
+            part(4, wide(_of(m, "todo", home.shopping()), 5)),
             part(5, wide(m.still(), 4)),
             part(6, m.spread("alarm", m.alarms())),
         ],
@@ -509,7 +511,11 @@ def _page(placed: Iterable[tuple[Tile, Mapping[str, int]]], page_id: str, name: 
 
 def filled(page: Mapping[str, Any]) -> dict[str, Any]:
     """An iPhone page as an iPad page that fills the screen."""
-    return {**page, "columns": PAD_COLUMNS, "items": pad_items(page["items"])}
+    return _whole({**page, "items": pad_items(page["items"])})
+
+
+def _whole(page: Mapping[str, Any]) -> dict[str, Any]:
+    return {**page, "columns": PAD_COLUMNS, **PAD_LOOK}
 
 
 def pad_page(
@@ -535,7 +541,7 @@ def pad_page(
     pad = PAD_LAYOUTS[page](Maker(home, "iphone", new_id), chosen, home_map) if page in PAD_LAYOUTS else None
     placed = _lay(pad) if pad is not None else None
     if placed is not None:
-        return {**_page(placed, page_id, title, spec["icon"], new_id), "columns": PAD_COLUMNS}
+        return _whole(_page(placed, page_id, title, spec["icon"], new_id))
     if pad is not None:
         parts = [one for parts in (pad.left, pad.mid, pad.right) for one in parts if one.ways]
         bands = [*pad.narrow, *(band for one in parts for band in one.ways[0])]
@@ -545,7 +551,7 @@ def pad_page(
         whole = live_room_page(home, room, live_room_rows(home, room), page_id, new_id, "iphone", title)
         return filled({**whole, "switcherIcon": spec["icon"]})
     if page in PAD_PAGES:
-        return {**_page((), page_id, title, spec["icon"], new_id), "columns": PAD_COLUMNS}
+        return _whole(_page((), page_id, title, spec["icon"], new_id))
     return filled(live_page(home, page, page_id, new_id, "iphone", name=name, pick=pick))
 
 

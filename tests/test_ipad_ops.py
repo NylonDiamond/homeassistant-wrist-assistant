@@ -48,7 +48,7 @@ def pad(env):  # noqa: F811 (the imported fixture)
     load_pad_fill()
     entries = env.secrets.entries
     entries[PAD] = _device("iphone", "alice", "Alice's iPad", form="ipad", screen_size="1180x820", app_version="3.4")
-    ipad = env.ops.device_form
+    ipad = env.ops.entry_form
     env.store._is_iphone = lambda owner: owner in {PHONE, BOBS_PHONE, PAD}
     env.store._is_ipad = lambda owner: ipad(entries.get(owner)) == "ipad"
     env.store.panel_save(PAD, "pages", _pages({"id": MINE, "name": "Mine", "items": [_tile(T1, "light.a")]}), base_revision=0)
@@ -179,7 +179,7 @@ def test_only_an_ipad_gets_a_page_of_36_columns(pad) -> None:
         assert _refused(pad, "page_create", **make, **where) == (409, "wrong_kind")
     assert _refused(pad, "page_create", **{**make, "device_kind": "car"}) == (400, "invalid")
     assert _ok(pad, "page_create", owner_id=PAD, **make)["already"] is False
-    assert _held(pad, PAD, NEW) == {"id": NEW, "name": "Wall", "columns": 36, "fitToScreen": True, "items": []}
+    assert _held(pad, PAD, NEW) == {"id": NEW, "name": "Wall", "columns": 36, "fitToScreen": True, "tileGap": "large", "items": []}
     copy = {"page_id": MINE, "new_page_id": NEWER, "device_kind": "ipad"}
     for where in ({}, {"to_owner_watch_id": WATCH}, {"to_owner_id": WATCH_2}):
         assert _refused(pad, "page_copy", **copy, **where) == (409, "wrong_kind")
@@ -197,7 +197,7 @@ def test_a_laid_out_page_for_an_ipad(pad, monkeypatch) -> None:
     assert _refused(pad, "page_create", **ask) == (409, "wrong_kind")
     _ok(pad, "page_create", signer=PAD, **ask)
     assert asked == [("house", "ipad", True)]
-    assert (_held(pad, PAD, NEW)["columns"], _held(pad, PAD, NEW)["fitToScreen"]) == (36, True)
+    assert _held(pad, PAD, NEW)["columns"] == 36
 
 
 def test_copy_to_my_ipad(pad) -> None:

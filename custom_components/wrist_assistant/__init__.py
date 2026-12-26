@@ -138,7 +138,7 @@ from .const import (
 )
 from .control_center_move import ControlCenterMover
 from .device_lookup import paired_device_name
-from .device_platform import general_words
+from .device_platform import general_words, is_ipad_entry
 from .home_map_store import HomeMapStore
 from .home_map_ws import async_register_home_map_commands
 from .http_actions_runner import HTTPActionRunner
@@ -165,7 +165,6 @@ from .notifications import (
 )
 from .page_images_store import PageImagesStore
 from .page_images_ws import async_register_page_images_commands
-from .pad_pages import is_ipad
 from .pairing_ws import async_register_pairing_commands
 from .parts_store import PartsStore
 from .snapshot_aspect_store import SnapshotAspectStore
@@ -1106,7 +1105,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         rename_pages=_rename_pages,
         clear_page=_clear_page,
         any_paired=lambda: bool(widget_secret_store.all_watch_ids),
-        is_ipad=lambda owner: is_ipad(widget_secret_store.get(owner)),
+        is_ipad=lambda owner: is_ipad_entry(widget_secret_store.get(owner)),
     )
     await watch_config_store.async_load()
     # Custom complications ride the watch's long-poll: the owner's store

@@ -8,6 +8,8 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
+import { pageColumns } from "../src/page-kind.js";
+
 import {
   type WatchRect,
   deleteWatchTile,
@@ -23,6 +25,7 @@ import {
   setWatchPageName,
   setWatchTilePlaces,
   watchPageCopy,
+  tileRectIn,
   watchTileRect,
 } from "../src/watch-pages/edit.js";
 import {
@@ -539,6 +542,7 @@ describe("every edit on the shared fixtures", () => {
   function decodable(before: WatchPagesDocument, after: WatchPagesDocument, pageId: string): void {
     expect(JSON.parse(JSON.stringify(after))).toEqual(after);
     const was = watchPageTiles(pageOf(before, pageId));
+    const columns = pageColumns(pageOf(before, pageId));
     for (const t of watchPageTiles(pageOf(after, pageId))) {
       const old = was.find((x) => x.id === t.id)!;
       expect(old).toBeDefined();
@@ -546,7 +550,7 @@ describe("every edit on the shared fixtures", () => {
       if (t === old) continue;
       const g = [t.gridCol, t.gridRow, t.colSpan, t.rowSpan] as number[];
       expect(g.every(Number.isInteger)).toBe(true);
-      expect(g[2]! >= 1 && g[2]! <= 12 && g[0]! >= 0 && g[0]! <= 12 - g[2]! && g[3]! >= 1 && g[1]! >= 0).toBe(true);
+      expect(g[2]! >= 1 && g[2]! <= columns && g[0]! >= 0 && g[0]! <= columns - g[2]! && g[3]! >= 1 && g[1]! >= 0).toBe(true);
     }
     for (const p of watchPagesOf(before)) if (!sameWatchId(p.id, pageId)) expect(watchPagesOf(after)).toContain(p);
   }
@@ -562,12 +566,9 @@ describe("every edit on the shared fixtures", () => {
           if (first !== undefined) expect(deleteWatchTile(d, pageId, String(first.id))).toBe(d);
           continue;
         }
-        // The places here are those of 12 columns. An iPad page's edits have
-        // tests of their own.
-        if (p["columns"] !== undefined) continue;
         for (const t of watchPageTiles(p)) {
           const tileId = String(t.id);
-          const r = watchTileRect(t);
+          const r = tileRectIn(t, pageColumns(p));
           const free = firstFreeWatchCell(p, r.colSpan, r.rowSpan);
           // By the tile's name in the moving rules; the fixtures' ids are upper case.
           const results = [
@@ -586,7 +587,7 @@ describe("every edit on the shared fixtures", () => {
           expect(JSON.parse(JSON.stringify(after))).toEqual(after);
         }
       }
-      const hasTiles = watchPagesOf(d).some((p) => !isSmartWatchPage(p) && p["columns"] === undefined && watchPageTiles(p).length > 0);
+      const hasTiles = watchPagesOf(d).some((p) => !isSmartWatchPage(p) && watchPageTiles(p).length > 0);
       expect(edits > 0).toBe(hasTiles);
     });
   }

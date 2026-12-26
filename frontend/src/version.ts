@@ -334,6 +334,12 @@ export function phoneShowsPages(owner: DeviceOwnerLike | null | undefined): bool
   return deviceKindOf(owner) === "iphone" && owner?.phone_pages === true;
 }
 
+/** Whether this owner is an iPad: it runs the iPhone app and says so by its
+ * `form`. */
+export function isPadOwner(owner: DeviceOwnerLike | null | undefined): boolean {
+  return deviceKindOf(owner) === "iphone" && owner?.form === "ipad";
+}
+
 /** The word for the device in copy the owner reads. The Library is a place
  * rather than a device, so it is named as one, the way the picker names it
  * (`UNASSIGNED_LIST` in pickerRows.ts, which this file cannot import).
@@ -343,7 +349,7 @@ export function phoneShowsPages(owner: DeviceOwnerLike | null | undefined): bool
 export function deviceNoun(owner: DeviceOwnerLike | null | undefined): string {
   const kind = deviceKindOf(owner);
   if (kind === "library") return "Not on a device list";
-  return kind === "iphone" && owner?.form === "ipad" ? "iPad" : platformNoun(platformOf(owner));
+  return isPadOwner(owner) ? "iPad" : platformNoun(platformOf(owner));
 }
 
 export type Version = [number, number, number];

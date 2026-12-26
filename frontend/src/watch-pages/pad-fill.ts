@@ -17,6 +17,9 @@ const MOST_LOW = 2.5;
 const PICTURES: ReadonlySet<string | undefined> = new Set(["map", "camera"]);
 const MOST_PICTURE = 3.0;
 const MOST_SHORT = 2.6;
+const MOST_WIDE = 8 / 3;
+const FULL = 0.92;
+const SHAPE = 0.25;
 /** The next good height of a face that is drawn low. */
 const NEXT_HEIGHT: Readonly<Record<string, number>> = { player: 5, scenes: 4, cabin: 4, climate: 6, alarm: 4, timer: 4 };
 
@@ -113,8 +116,9 @@ function shared(tiles: readonly Tile[], most: number): Piece[] {
 
 // ── growing ──────────────────────────────────────────────────────────────
 
-function mostRows(piece: Piece, short: boolean): number {
+function mostRows(piece: Piece, short: boolean, wide: boolean): number {
   if (piece.tiles.every((tile) => PICTURES.has(tile.face))) return Math.round(piece.rows * MOST_PICTURE);
+  if (wide) return Math.round(piece.rows * MOST_WIDE);
   if (short) return Math.round(piece.rows * MOST_SHORT);
   return Math.round(piece.rows * (piece.rows <= LOW_ROWS ? MOST_LOW : MOST));
 }
@@ -144,15 +148,16 @@ function scaled(piece: Piece, rows: number): Piece {
   };
 }
 
-/** A column whose pieces grow until it is `rows` high, or as far as each may. */
-function grown(column: Piece, rows: number, short: boolean): Piece {
+/** A column whose pieces grow until it is `rows` high, or as far as each may. A
+ * `wide` one is 24 columns. */
+function grown(column: Piece, rows: number, short: boolean, wide = false): Piece {
   const pieces = cut(column.tiles);
   const free = pieces.filter((piece) => !isHead(piece));
   const want = rows - sum(pieces.filter(isHead).map((piece) => piece.rows));
   // What is only a line gets a little less.
-  const weights = free.map((piece) => (piece.rows < 3 ? piece.rows * 0.8 : piece.rows));
+  const weights = free.map((piece) => piece.rows * (piece.rows < 3 ? 4 : 5));
   const total = sum(weights);
-  const most = free.map((piece) => mostRows(piece, short));
+  const most = free.map((piece) => mostRows(piece, short, wide));
   const high = free.map((piece, i) => good(piece, Math.max(piece.rows, Math.min(Math.round((weights[i]! / total) * want), most[i]!))));
   let left = want - sum(high);
   const order = free.map((_, i) => i).sort((a, b) => free[b]!.rows - free[a]!.rows);
@@ -173,16 +178,69 @@ function grown(column: Piece, rows: number, short: boolean): Piece {
 }
 
 /** The places of the `count` tiles of a page, in the page's order, with each
- * column `width` wide. */
-function placed(count: number, columns: readonly Piece[], width: number): PadPlace[] {
-  const by = width / PHONE_COLUMNS;
+ * column as wide as its one of `widths`, or all as the only one. */
+function placed(count: number, columns: readonly Piece[], ...widths: readonly number[]): PadPlace[] {
   const out = new Array<PadPlace>(count);
+  let start = 0;
   columns.forEach((column, place) => {
+    const width = widths[place % widths.length]!;
+    const by = width / PHONE_COLUMNS;
     for (const tile of column.tiles) {
       const left = Math.round(tile.col * by);
-      out[tile.at] = { col: place * width + left, row: tile.row, colSpan: Math.round((tile.col + tile.cols) * by) - left, rowSpan: tile.rows };
+      out[tile.at] = { col: start + left, row: tile.row, colSpan: Math.round((tile.col + tile.cols) * by) - left, rowSpan: tile.rows };
     }
+    start += width;
   });
+  return out;
+}
+
+// ── columns that are not equal ───────────────────────────────────────────
+
+/** A column with less side by side, for one of 12 that has rows to spare: a row
+ * of two or four that are alike in two rows, or with `alone` every tile in a
+ * row of its own. */
+function loosened(column: Piece, alone: boolean): Piece {
+  return joined(cut(column.tiles).flatMap((piece): Piece[] => {
+    const count = piece.tiles.length;
+    const width = Math.floor(PHONE_COLUMNS / count);
+    if (count === 1) return [piece];
+    if (alone) return piece.tiles.map((tile) => ({ rows: tile.rows, tiles: [{ ...tile, col: 0, row: 0, cols: PHONE_COLUMNS }] }));
+    if ((count !== 2 && count !== 4) || !piece.tiles.every((tile) => tile.cols === width && tile.rows === piece.rows)) return [piece];
+    const half = count / 2;
+    return [0, half].map((start) => ({ rows: piece.rows, tiles: piece.tiles.slice(start, start + half).map((tile, at) => ({ ...tile, col: at * 2 * width, cols: 2 * width })) }));
+  }));
+}
+
+/** What is wrong with a page of places that fit the screen, in millionths: what
+ * it leaves empty, and how far its tiles are out of shape. */
+function costOf(given: readonly Tile[], places: readonly PadPlace[], columns: number, rows: number): number {
+  const screen = columns * rows;
+  let bent = 0;
+  given.forEach((tile, i) => {
+    const place = places[i]!;
+    if (tile.face !== "head" && !PICTURES.has(tile.face)) bent += place.colSpan * place.rowSpan * Math.abs(Math.log(((place.rowSpan / tile.rows) * tile.cols) / place.colSpan));
+  });
+  return Math.round((1 - cellsOf(places) / screen + (SHAPE * bent) / screen) * 1_000_000);
+}
+
+const cellsOf = (places: readonly PadPlace[]): number => sum(places.map((place) => place.colSpan * place.rowSpan));
+
+/** The page in every way with a column of 24 and one of 12 after it, as far as
+ * both fit `rows`. */
+function uneven(given: readonly Tile[], rows: number): PadPlace[][] {
+  const found = groups(cut(given), false);
+  const out: PadPlace[][] = [];
+  for (let at = 1; at < found.length; at++) {
+    const wide = joined(found.slice(0, at)), side = joined(found.slice(at));
+    if (wide.rows > rows) break;
+    const tall = grown(wide, rows, false, true);
+    for (const low of [side, loosened(side, false), loosened(side, true)]) {
+      if (low.rows > rows) continue;
+      let high = grown(low, rows, false);
+      if (high.rows < rows) high = grown(low, rows, true);
+      out.push(placed(given.length, [tall, high], 2 * PHONE_COLUMNS, PHONE_COLUMNS));
+    }
+  }
   return out;
 }
 
@@ -207,7 +265,14 @@ export function fill(tiles: readonly PadTile[], columns = PAD_COLUMNS, rows = PA
   const { page, width } = best!;
   let done = page.map((column) => grown(column, rows, false));
   if (Math.max(...done.map((column) => column.rows)) < rows) done = page.map((column) => grown(column, rows, true));
-  return placed(given.length, done, width);
+  const out = placed(given.length, done, width);
+  if (columns !== PAD_COLUMNS || cellsOf(out) / (columns * rows) >= FULL || Math.max(...done.map((column) => column.rows)) > rows) return out;
+  let least = { places: out, cost: costOf(given, out, columns, rows) };
+  for (const places of uneven(given, rows)) {
+    const cost = costOf(given, places, columns, rows);
+    if (cost < least.cost) least = { places, cost };
+  }
+  return least.places;
 }
 
 /** The same tiles in columns of 12, each as big as it is: for a page whose

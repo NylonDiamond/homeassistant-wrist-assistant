@@ -228,6 +228,7 @@ from .library import (
     MENU_UNITS,
     ONLY_IPADS,
     PAD_COLUMNS,
+    PAD_LOOK,
     PAGE_KINDS,
     WATCH_KIND,
     WATCH_SKIPPED_TILE_KINDS,
@@ -5277,8 +5278,8 @@ class WatchConfigStore:
         page_kind = self.page_kind_for(owner_watch_id, device_kind)
         self._check_tiles_for(page_kind, content["items"])
         if page_kind == IPAD_KIND and page is None:
-            # An iPad's page fits its screen until somebody says otherwise.
-            content = with_key(content, "fitToScreen", True)
+            for key, value in PAD_LOOK.items():
+                content = with_key(content, key, value)
         self.library_add_page(
             owner_watch_id,
             {"schemaVersion": 1, "pages": [content]},

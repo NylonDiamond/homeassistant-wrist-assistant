@@ -30,7 +30,7 @@ import { type LibraryItem, sameId } from "../library/model.js";
 import type { IconProvider } from "../renderer.js";
 import { type UiIconName, uiIcon } from "../ui-icons.js";
 import { leftOutLines } from "./copy-to-kind.js";
-import { COLUMNS_KEY, PAD_COLUMNS, atStart, holdsKind, homePageKinds, kindIcon, ownPageKind, pageKindFor } from "../page-kind.js";
+import { COLUMNS_KEY, PAD_COLUMNS, PAD_LOOK, atStart, holdsKind, homePageKinds, isPad, kindIcon, ownPageKind, pageKindFor } from "../page-kind.js";
 import { type LinkDevice, hasBothKinds, joinWords, kindWord } from "./devices.js";
 import { newWatchPage, watchPageCopy } from "./edit.js";
 import { newMapWatchPage } from "./map-page.js";
@@ -102,8 +102,8 @@ export interface NewPageForm {
 export function startNewPage(form: NewPageForm, start: NewPageStart): NewPageForm {
   if (start === form.start) return form;
   const { ticksBeforePaste, ticksHint, ...had } = form;
-  // Only an iPhone draws the map as a page.
-  const rest = start === "map" && had.forKind !== undefined ? { ...had, forKind: "iphone" as const } : had;
+  // Only an iPhone and an iPad draw the map as a page.
+  const rest = start === "map" && had.forKind !== undefined && had.forKind !== "ipad" ? { ...had, forKind: "iphone" as const } : had;
   if (start === "shared") {
     return { ...rest, start, owners: [], ticksBeforePaste: { owners: form.owners, ...(ticksHint === undefined ? {} : { hint: ticksHint }) } };
   }
@@ -113,11 +113,11 @@ export function startNewPage(form: NewPageForm, start: NewPageStart): NewPageFor
   return { ...rest, start, ...(ticksHint === undefined ? {} : { ticksHint }) };
 }
 
-/** The form for another kind of device. A map page is an iPhone's, so any
- * other choice goes back to Empty. */
+/** The form for another kind of device. A map page is an iPhone's or an
+ * iPad's, so any other choice goes back to Empty. */
 export function newPageFor(form: NewPageForm, forKind: NewPageFor): NewPageForm {
   const { note: _note, made: _made, ...rest } = form;
-  return { ...rest, forKind, ...(form.start === "map" && forKind !== "iphone" ? { start: "empty" as const } : {}) };
+  return { ...rest, forKind, ...(form.start === "map" && forKind !== "iphone" && forKind !== "ipad" ? { start: "empty" as const } : {}) };
 }
 
 /** The selector the tab opens the sheet by (`openNewPageSheet`). */
@@ -319,10 +319,10 @@ export function newPageSource(form: Pick<NewPageForm, "fromPage">, ctx: Pick<New
  * is for, Both the iPhone's first. A form that does not say (a home with one
  * kind of device) goes by the devices ticked, the watch first; with none
  * ticked, the kind of the page it starts from, else the first kind the home
- * has. A map page is an iPhone's alone: no watch draws a map.
+ * has. A map page is an iPhone's or an iPad's: no watch draws a map.
  */
 export function newPageKinds(form: NewPageForm, ctx: Pick<NewPageContext, "pages">, devices: readonly LinkDevice[]): DeviceKind[] {
-  if (form.start === "map") return ["iphone"];
+  if (form.start === "map") return [form.forKind === "ipad" || (form.forKind === undefined && devices.length > 0 && devices.every(isPad)) ? "ipad" : "iphone"];
   if (form.forKind !== undefined) return form.forKind === "both" ? bothKinds(devices).filter((kind) => !form.made?.includes(kind)) : [form.forKind];
   const kinds = (list: readonly LinkDevice[]) => (["watch", "iphone", "ipad"] as const).filter((kind) => list.some((d) => ownPageKind(d) === kind));
   const ticked = kinds(devices.filter((d) => form.owners.some((o) => sameId(o, d.ownerId))));
@@ -406,7 +406,7 @@ export function newPageDocument(form: NewPageForm, ctx: NewPageContext, id: stri
   if (newPageRefusal(form, ctx) !== undefined) return undefined;
   const name = form.name.trim();
   const pageId = id.toUpperCase();
-  if (form.start === "map") return { schemaVersion: 1, pages: [newMapWatchPage(pageId, name, ctx.mapFloorId!)] };
+  if (form.start === "map") return { schemaVersion: 1, pages: [newMapWatchPage(pageId, name, ctx.mapFloorId!, undefined, deviceKind === "ipad")] };
   if (form.start === "shared") {
     const parsed = parsePageShare(form.shared ?? "");
     if (!parsed.ok) return undefined;
@@ -430,7 +430,7 @@ export function newPageDocument(form: NewPageForm, ctx: NewPageContext, id: stri
  * is made for. */
 export function newPageOfKind(pageId: string, name: string, kind: DeviceKind): WatchPage {
   const page = newWatchPage(pageId, name);
-  return kind === "ipad" ? { ...page, [COLUMNS_KEY]: PAD_COLUMNS, fitToScreen: true } : page;
+  return kind === "ipad" ? { ...page, [COLUMNS_KEY]: PAD_COLUMNS, ...PAD_LOOK } : page;
 }
 
 /** The footer's one line: what is missing, or what Create makes and where. */
@@ -509,14 +509,14 @@ export interface NewPageSheetInput extends NewPageContext {
 
 const START_TITLES: Record<NewPageStart, string> = { empty: "Empty", room: "Room", music: "Music", page: "From a page", auto: AUTO_PAGE_WORDS.kind, map: "Home map", shared: "Paste a page", ready: "Ready-made" };
 
-function startNote(start: NewPageStart, mapRefusal: string | undefined): string {
+function startNote(start: NewPageStart, mapRefusal: string | undefined, pad: boolean): string {
   switch (start) {
     case "empty": return "Add tiles yourself.";
     case "room": return "Everything in one room, already in place.";
     case "music": return "What plays, your speakers and search.";
     case "page": return "A copy of a page's tiles, to change on its own.";
     case "auto": return AUTO_PAGE_WORDS.note;
-    case "map": return mapRefusal ?? "On the iPhone the whole page is your home's live map. The watch shows it as one tile.";
+    case "map": return mapRefusal ?? (pad ? "The whole screen is your home's live map." : "On the iPhone the whole page is your home's live map. The watch shows it as one tile.");
     case "shared": return "A page someone shared with you.";
     case "ready": return "Filled with your own devices.";
   }
@@ -718,11 +718,11 @@ export function renderNewPageSheet(form: NewPageForm, input: NewPageSheetInput, 
               const on = form.start === start;
               const off = start === "map" && input.mapFloorId === undefined;
               return html`<button type="button" class="shape-card np-start ${on ? "on" : ""}" role="radio" aria-checked=${on ? "true" : "false"}
-                data-start=${start} ?disabled=${form.busy || off} title=${startNote(start, input.mapRefusal)} @click=${() => h.onStart(start)}>
+                data-start=${start} ?disabled=${form.busy || off} title=${startNote(start, input.mapRefusal, form.forKind === "ipad")} @click=${() => h.onStart(start)}>
                 ${start === "map" ? betaPill("ALPHA") : nothing}
                 <span class="shape-arts">${uiIcon(startIcon(start))}</span>
                 <span class="shape-card-name">${START_TITLES[start]}</span>
-                <span class="shape-card-note np-start-n">${startNote(start, start === "map" ? input.mapRefusal : undefined)}</span>
+                <span class="shape-card-note np-start-n">${startNote(start, start === "map" ? input.mapRefusal : undefined, form.forKind === "ipad")}</span>
                 ${pickTick(on)}
               </button>`;
             })}

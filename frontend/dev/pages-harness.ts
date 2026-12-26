@@ -50,6 +50,7 @@ import { answerLive } from "./live-answers.js";
 import { LIVE_HOME, LIVE_STATES } from "./live-home.js";
 import { LIVE_PAGES } from "../src/watch-pages/live-tiles.js";
 import { FLOORS, EXTRA_STATES, type HomeRegistries, StandInIcons, homeRegistries } from "./harness-home.js";
+import { forPanel, mountPanel } from "./harness-panel.js";
 import { type HarnessPage, HarnessLibrary, type Json, type WsError, clone, fail, isObject, pagesOf, sortedJson } from "./harness-library.js";
 import { SHOW_STATES, showPages } from "./harness-show.js";
 import { MISSING_PHOTO_ID, PAGE_IMAGES, SEEDED_PHOTO_ID, answerPagePhotos, seedPagePhotos } from "./harness-photos.js";
@@ -1315,7 +1316,7 @@ function answer(message: Json): unknown {
   const owner = message.owner_watch_id as string;
   switch (message.type) {
     case CMD.owners:
-      return { owners: clone(OWNERS), max_schema_version: 10, token: 0 };
+      return { owners: clone(OWNERS), max_schema_version: 10, token: 0, capabilities: ["phone_pages", "page_versions", ...(withPad ? ["ipad_pages"] : [])] };
     case `${LIB}/summary`:
       return library.summary();
     case `${LIB}/item`:
@@ -1613,7 +1614,7 @@ const HARNESS_SERVICES: Record<string, Record<string, unknown>> = {
 
 function makeHass(): HassLike {
   if (outer !== undefined) return { ...outer.hass(), connection, themes: { darkMode: dark } };
-  return {
+  const hass: HassLike = {
     connection,
     states,
     entities: registries.entities,
@@ -1627,6 +1628,7 @@ function makeHass(): HassLike {
     // service (part 3f batch 2); Home Assistant Cloud's is the one here.
     services: HARNESS_SERVICES,
   };
+  return params.has("panel") ? forPanel(hass) : hass;
 }
 
 // The panel hands the element its symbol provider and bumps `iconsTick` when
@@ -1754,6 +1756,12 @@ function mount(): void {
     rooms.narrow = prefs.narrow;
     frame.append(rooms);
     editor = rooms;
+    return;
+  }
+  if (params.has("panel")) {
+    strip.hidden = true;
+    const panel = mountPanel(frame, makeHass, params.get("panel") ?? "");
+    editor = panel as unknown as typeof editor;
     return;
   }
   if (boardShown) {

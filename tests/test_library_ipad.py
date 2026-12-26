@@ -335,11 +335,14 @@ def test_a_part_of_24_is_cut_again() -> None:
 
 def test_an_ipads_page_scrolls_on_an_iphone(home) -> None:
     """It fits the iPad's screen, and is three screens long there."""
-    held = {**home["pages"][WALL], "fitToScreen": True}
+    held = {**home["pages"][WALL], "fitToScreen": True, "tileGap": "large"}
     library = lib.replace_item(home, "pages", WALL, held, knows_kinds=True, knows_styles=True, knows_ipad=True).library
     for made in (lib.copy_to_kind(library, WALL, "iphone"), lib.copy_page(library, WALL, "iphone", NEW)):
         page = made.library["pages"][made.id]
-        assert "fitToScreen" not in page and "columns" not in page
+        assert not {"fitToScreen", "tileGap", "columns"} & page.keys()
+    own = lib.replace_item(library, "pages", WALL, {**held, "tileGap": "medium"}, knows_kinds=True, knows_styles=True, knows_ipad=True).library
+    made = lib.copy_to_kind(own, WALL, "iphone")
+    assert made.library["pages"][made.id]["tileGap"] == "medium", "a space somebody picked stays"
     same = lib.copy_page(library, WALL, "ipad", NEW)
     assert same.library["pages"][same.id]["fitToScreen"] is True
 
@@ -393,7 +396,7 @@ def test_three_pages_are_the_columns_of_one() -> None:
         "One": (0, 0, 12, 1), "Two": (12, 0, 12, 1), "Three": (24, 0, 12, 1),
         "light.a": (0, 1, 6, 4), "light.b": (6, 1, 6, 4), "light.c": (12, 1, 12, 3), "light.d": (24, 1, 4, 9),
     }
-    assert (page["name"], page["columns"], page["fitToScreen"], page["backgroundColor"]) == ("One", 36, True, "#111111")
+    assert [page[key] for key in ("name", "columns", "fitToScreen", "tileGap", "backgroundColor")] == ["One", 36, True, "large", "#111111"]
     ids = [tile["id"] for tile in page["items"]]
     assert len(set(ids)) == len(ids) and "T1" not in ids
     heading = page["items"][0]

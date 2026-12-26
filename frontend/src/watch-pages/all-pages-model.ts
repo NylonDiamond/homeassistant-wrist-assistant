@@ -24,9 +24,10 @@ export type CardKind = LibraryListKind;
 
 /** The second half of the Pages tab's line under its title: what the
  * library is, so the word means something where the delete and edit lines
- * use it. */
-export function allPagesLeadLine(): string {
-  return `Each watch and ${generalCopy("iPhone", "phone")} shows the pages ticked for it, and an edit shows everywhere.`;
+ * use it. In a home with an iPad (`pads`) the iPad has its word too. */
+export function allPagesLeadLine(pads = false): string {
+  const phone = generalCopy("iPhone", "phone");
+  return `Each ${pads ? `watch, ${phone} and iPad` : `watch and ${phone}`} shows the pages ticked for it, and an edit shows everywhere.`;
 }
 
 /** The same on the Status pages tab: what a status page is. */
@@ -57,9 +58,9 @@ export function cardsTitle(kind: CardKind): string {
 /** The line under the tab's title: how many the library holds, then the
  * one fact a newcomer needs (mock frames 1a and 1d). An empty library says
  * only that: the empty block under it says what to do. */
-export function allPagesLead(total: number, kind: CardKind = "pages"): string {
+export function allPagesLead(total: number, kind: CardKind = "pages", pads = false): string {
   if (total === 0) return `No ${cardNoun(kind, 2)} yet.`;
-  return `${total} ${cardNoun(kind, total)} in your home. ${kind === "status_pages" ? STATUS_PAGES_LEAD : allPagesLeadLine()}`;
+  return `${total} ${cardNoun(kind, total)} in your home. ${kind === "status_pages" ? STATUS_PAGES_LEAD : allPagesLeadLine(pads)}`;
 }
 
 /** The All tab's block when the library holds none of the kind: how a page

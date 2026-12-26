@@ -11,7 +11,12 @@ on a screen (app repo ``docs/ipad_plan_2026-12.md``). :func:`fill`:
    shape they have on the iPhone. A page of one piece is one column of 18;
 3. lets each column grow to the last row of the screen, but no tile gets
    higher than one looks good (:data:`_MOST`), so a column may end early. A
-   heading stays as it is, and a page longer than the screen scrolls.
+   heading stays as it is, and a page longer than the screen scrolls;
+4. when that leaves too much of the screen empty (:data:`_FULL`), also tries a
+   column of 24 beside one of 12 (:func:`_uneven`): a page that is one large
+   thing and a few small ones. Tiles side by side may go under each other in
+   the narrow one. Whichever leaves the least empty and pulls the tiles the
+   least out of shape is the page.
 
 :func:`share` does 1 and 2 with three columns and no growing, for a page
 whose tiles come and go (Right Now), and :func:`stretch` does 3 for a column
@@ -53,6 +58,13 @@ _PICTURES = frozenset({"map", "camera"})
 _MOST_PICTURE = 3.0
 # On a page of so little that no column gets to the end of the screen.
 _MOST_SHORT = 2.6
+# In a column of 24 a tile is twice as wide, so it may be this many times as
+# high and is no more out of shape than one of twice the height in 18.
+_MOST_WIDE = 8 / 3
+# A page that covers less of the screen looks unfinished.
+_FULL = 0.92
+# How much a tile pulled out of shape weighs beside a screen left empty.
+_SHAPE = 0.25
 # The next good height of a face that is drawn low: a player of 3 rows is
 # neither the line nor the picture, so it stays as it is until it gets 5.
 _NEXT_HEIGHT = {"player": 5, "scenes": 4, "cabin": 4, "climate": 6, "alarm": 4, "timer": 4}
@@ -162,9 +174,11 @@ def _shared(tiles: Sequence[_Tile], count: int) -> list[_Piece]:
 # ── growing ──────────────────────────────────────────────────────────────
 
 
-def _most(piece: _Piece, short: bool) -> int:
+def _most(piece: _Piece, short: bool, wide: bool = False) -> int:
     if all(tile.face in _PICTURES for tile in piece.tiles):
         return _round(piece.rows * _MOST_PICTURE)
+    if wide:
+        return _round(piece.rows * _MOST_WIDE)
     if short:
         return _round(piece.rows * _MOST_SHORT)
     return _round(piece.rows * (_MOST_LOW if piece.rows <= _LOW_ROWS else _MOST))
@@ -193,16 +207,17 @@ def _scaled(piece: _Piece, rows: int) -> _Piece:
     return _Piece(rows, tiles)
 
 
-def _grown(column: _Piece, rows: int, short: bool) -> _Piece:
+def _grown(column: _Piece, rows: int, short: bool, wide: bool = False) -> _Piece:
     """A column whose pieces grow until it is ``rows`` high, or as far as
-    each may."""
+    each may. A ``wide`` one is 24 columns."""
     pieces = _cut(column.tiles)
     free = [piece for piece in pieces if not piece.is_head]
     want = rows - sum(piece.rows for piece in pieces if piece.is_head)
-    # What is only a line gets a little less.
-    weights = [piece.rows * 0.8 if piece.rows < 3 else float(piece.rows) for piece in free]
+    # What is only a line gets a little less. In whole numbers: Python adds up
+    # fractions more exactly than JavaScript, and a page would differ by a row.
+    weights = [piece.rows * (4 if piece.rows < 3 else 5) for piece in free]
     total = sum(weights)
-    most = [_most(piece, short) for piece in free]
+    most = [_most(piece, short, wide) for piece in free]
     high = [
         _good(piece, max(piece.rows, min(_round(weight / total * want), limit)))
         for piece, weight, limit in zip(free, weights, most)
@@ -221,17 +236,80 @@ def _grown(column: _Piece, rows: int, short: bool) -> _Piece:
     return _joined(piece if piece.is_head else _scaled(piece, next(heights)) for piece in pieces)
 
 
-def _placed(count: int, columns: Iterable[_Piece], width: int) -> list[dict[str, int]]:
+def _placed(count: int, columns: Iterable[_Piece], *widths: int) -> list[dict[str, int]]:
     """The places of the ``count`` tiles of a page, in the page's order, with
-    each column ``width`` wide."""
-    by = width / _PHONE_COLUMNS
+    each column as wide as its one of ``widths``, or all as the only one."""
     out: list[dict[str, int]] = [{} for _ in range(count)]
+    start = 0
     for place, column in enumerate(columns):
+        width = widths[place % len(widths)]
+        by = width / _PHONE_COLUMNS
         for tile in column.tiles:
             left, right = _round(tile.col * by), _round((tile.col + tile.cols) * by)
-            out[tile.at] = {
-                "col": place * width + left, "row": tile.row, "colSpan": right - left, "rowSpan": tile.rows,
-            }
+            out[tile.at] = {"col": start + left, "row": tile.row, "colSpan": right - left, "rowSpan": tile.rows}
+        start += width
+    return out
+
+
+# ── columns that are not equal ───────────────────────────────────────────
+
+
+def _loosened(column: _Piece, alone: bool) -> _Piece:
+    """A column with less side by side, for one of 12 that has rows to spare: a
+    row of two or four that are alike in two rows, or with ``alone`` every tile
+    in a row of its own."""
+    out: list[_Piece] = []
+    for piece in _cut(column.tiles):
+        count = len(piece.tiles)
+        width = _PHONE_COLUMNS // count
+        if count == 1:
+            out.append(piece)
+        elif alone:
+            out += [_Piece(tile.rows, [tile._replace(col=0, row=0, cols=_PHONE_COLUMNS)]) for tile in piece.tiles]
+        elif count in (2, 4) and all(tile.cols == width and tile.rows == piece.rows for tile in piece.tiles):
+            half = count // 2
+            out += [
+                _Piece(piece.rows, [
+                    tile._replace(col=at * 2 * width, cols=2 * width) for at, tile in enumerate(piece.tiles[start : start + half])
+                ])
+                for start in (0, half)
+            ]
+        else:
+            out.append(piece)
+    return _joined(out)
+
+
+def _cost(given: Sequence[_Tile], places: Sequence[Mapping[str, int]], columns: int, rows: int) -> int:
+    """What is wrong with a page of places that fit the screen: what it leaves
+    empty, and how far its tiles are out of shape. In millionths, so that two
+    languages find the same page the best."""
+    screen = columns * rows
+    area = [place["colSpan"] * place["rowSpan"] for place in places]
+    bent = 0.0
+    for tile, place, cells in zip(given, places, area):
+        if tile.face != "head" and tile.face not in _PICTURES:
+            bent += cells * abs(math.log(place["rowSpan"] / tile.rows * tile.cols / place["colSpan"]))
+    return _round((1 - sum(area) / screen + _SHAPE * bent / screen) * 1_000_000)
+
+
+def _uneven(given: Sequence[_Tile], rows: int) -> list[list[dict[str, int]]]:
+    """The page in every way with a column of 24 and one of 12 after it, as
+    far as both fit ``rows``. What comes first on a page is what it is about,
+    so that is in the wide one."""
+    groups = _groups(_cut(given), sections=False)
+    out = []
+    for at in range(1, len(groups)):
+        wide, side = _joined(groups[:at]), _joined(groups[at:])
+        if wide.rows > rows:
+            break
+        tall = _grown(wide, rows, short=False, wide=True)
+        for low in (side, _loosened(side, alone=False), _loosened(side, alone=True)):
+            if low.rows > rows:
+                continue
+            high = _grown(low, rows, short=False)
+            if high.rows < rows:
+                high = _grown(low, rows, short=True)
+            out.append(_placed(len(given), (tall, high), 2 * _PHONE_COLUMNS, _PHONE_COLUMNS))
     return out
 
 
@@ -259,7 +337,12 @@ def fill(tiles: Iterable[Mapping[str, Any]], columns: int = PAD_COLUMNS, rows: i
     grown = [_grown(column, rows, short=False) for column in shared]
     if max(column.rows for column in grown) < rows:
         grown = [_grown(column, rows, short=True) for column in shared]
-    return _placed(len(given), grown, width)
+    out = _placed(len(given), grown, width)
+    full = sum(place["colSpan"] * place["rowSpan"] for place in out) / (columns * rows)
+    if columns != PAD_COLUMNS or full >= _FULL or max(column.rows for column in grown) > rows:
+        return out
+    # The first of the best, so the page above when no other is better.
+    return min([out, *_uneven(given, rows)], key=lambda places: _cost(given, places, columns, rows))
 
 
 def share(tiles: Iterable[Mapping[str, Any]], columns: int = PAD_COLUMNS) -> list[dict[str, int]]:

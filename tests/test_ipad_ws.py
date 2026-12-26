@@ -144,5 +144,4 @@ def test_the_ready_made_pages_of_an_ipad(pad, monkeypatch) -> None:
     assert ask(device_kind="ipad").errors == [] and asked == ["iphone", "iphone", "ipad"]
 
     page = _ok(pad, pad.ws.ws_ready_page_build, kind="home", page_id=WALL, device_kind="ipad")["page"]
-    assert page["kind"] == "ipad" and page["fitToScreen"] is True
-    assert "fitToScreen" not in _ok(pad, pad.ws.ws_ready_page_build, kind="home", page_id=WALL)["page"]
+    assert page["kind"] == "ipad"

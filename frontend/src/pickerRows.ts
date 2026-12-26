@@ -22,6 +22,8 @@ export interface PickerDevice {
   ownerId: string;
   label: string;
   kind: DeviceKind;
+  /** An iPad: its own mark. */
+  pad?: true;
 }
 
 /**
@@ -277,6 +279,8 @@ export interface PickerTab {
   key: string;
   label: string;
   kind: DeviceKind | "all";
+  /** An iPad's tab: its own mark. */
+  pad?: true;
   count: number;
 }
 
@@ -301,6 +305,7 @@ export function pickerTabs<T>(
       key: device.ownerId,
       label: isShelf(device) ? UNASSIGNED_LABEL : device.label,
       kind: device.kind,
+      ...(device.pad === true ? { pad: true as const } : {}),
       count: rowsOnDevice(rows, device.ownerId).length,
     });
   }
@@ -342,15 +347,17 @@ export function pickerSections<T>(
  * this module goes on knowing nothing about the websocket types. */
 export interface PickerPerson {
   label: string;
-  /** `android` marks an Android phone, which the who-line calls "phone". */
-  devices: readonly { ownerId: string; kind: DeviceKind; android?: boolean }[];
+  /** `android` marks an Android phone, which the who-line calls "phone", and
+   * `pad` an iPad. */
+  devices: readonly { ownerId: string; kind: DeviceKind; android?: boolean; pad?: boolean }[];
 }
 
 /** What one device is called inside the brackets after a person's name. The
  * short word, not the device's own name: "Jesse (watch, iPhone)" says whose
  * and which in five words, where "Jesse Apple Watch, Jesse's iPhone" says the
  * name twice and the useful part once. */
-function deviceWord(kind: DeviceKind, android = false): string {
+function deviceWord(kind: DeviceKind, android = false, pad = false): string {
+  if (kind === "iphone" && pad) return "iPad";
   if (kind === "iphone" && android) return "phone";
   return kind === "iphone" ? "iPhone" : "watch";
 }
@@ -381,7 +388,7 @@ export function rowWhoText(ownerIds: readonly string[], people: readonly PickerP
   for (const person of people) {
     const mine = person.devices.filter((d) => on.has(d.ownerId));
     if (mine.length === 0) continue;
-    parts.push(`${person.label} (${mine.map((d) => deviceWord(d.kind, d.android === true)).join(", ")})`);
+    parts.push(`${person.label} (${mine.map((d) => deviceWord(d.kind, d.android === true, d.pad === true)).join(", ")})`);
   }
   if (parts.length > 0) return parts.join(" · ");
   return on.has(LIBRARY_OWNER_ID) ? UNASSIGNED_LABEL : "On no device yet";

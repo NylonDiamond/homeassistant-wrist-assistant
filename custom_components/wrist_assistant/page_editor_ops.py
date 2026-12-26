@@ -103,11 +103,12 @@ from typing import Any
 from homeassistant.helpers import device_registry as dr
 
 from .device_lookup import page_changed_by, paired_device_name
+from .device_platform import entry_form
 from .library import new_item_id
 from .looks_store import LooksStoreError
 from .new_tile import DEFAULT_THEME, NewTileError, make_tiles
 from .notifications import is_iphone_entry, phone_watch_ids
-from .pad_pages import device_form, persons_devices
+from .pad_pages import persons_devices
 from .panel_access import device_may_take_item, owners_of_others
 from .ready_page import (
     ReadyPageError,
@@ -257,11 +258,11 @@ def _my_devices_get(call: _Call) -> dict[str, Any]:
                 "id": device_id,
                 "name": name,
                 "device_kind": "iphone" if is_iphone_entry(entry) else "watch",
-                "form": device_form(entry),
+                "form": entry_form(entry),
                 # What an app calls it: an Android phone is no iPhone.
                 "platform": getattr(entry, "platform", None),
                 "is_me": device_id == call.phone,
-                "ipad_pages": device_form(entry) == "ipad",
+                "ipad_pages": entry_form(entry) == "ipad",
             }
             for (device_id, entry), name in zip(entries, call.names(call.mine), strict=True)
         ]
@@ -288,7 +289,7 @@ def _pages_list(call: _Call) -> dict[str, Any]:
     return {
         "pages": pages,
         "device_kind": kind,
-        "form": device_form(entry),
+        "form": entry_form(entry),
         "screen_size": getattr(entry, "screen_size", None),
         "app_version": getattr(entry, "app_version", None),
         "draws_live": device_draws_live(entry, kind),
@@ -394,8 +395,6 @@ def _page_create(call: _Call) -> dict[str, Any]:
             newer=device_draws_live(entry, kind),
             looks=device_draws_looks(entry, kind),
         )
-        if page_kind == "ipad":
-            page.setdefault("fitToScreen", True)
         if call.preview:
             return {"page": page}
     elif call.preview:

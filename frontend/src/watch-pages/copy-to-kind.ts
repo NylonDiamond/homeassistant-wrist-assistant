@@ -325,7 +325,10 @@ export function copiedTilesOf(page: WatchPage, kind: DeviceKind, options: OtherK
  * still the page's own. */
 export function pageForOtherKind(page: WatchPage, kind: DeviceKind, options: OtherKindOptions = {}): { page: WatchPage; leftOut: LeftOutTile[] } {
   if (!Array.isArray(page.items)) return { page: withKindColumns(page, kind), leftOut: [] };
-  const from = isPadPage(page) ? pageFromPad(page) : page;
+  // Laid out once with every tile, and again without those left out, as Home
+  // Assistant does: a hole one leaves is closed as in any copy.
+  const narrow = isPadPage(page) ? pageFromPad(page) : undefined;
+  const from = narrow === undefined ? page : { ...narrow, items: laidOut(watchPageTiles(narrow), narrow, "iphone") };
   const { tiles, leftOut } = copiedTilesOf(from, kind, options);
   const made: WatchPage = { ...from, items: laidOut(tiles, from, kind) };
   return { page: kind === "ipad" ? pageFilledForPad(made) : made, leftOut };
@@ -345,6 +348,9 @@ export interface CopyPageForm {
   /** For an iPad: the pages it stands beside on the new one, by the library's
    * id. Undefined when the page fills the screen by itself. */
   beside?: readonly string[];
+  /** The joined page's name as typed. Undefined while it is the pages' names
+   * (`joinedName`). */
+  joinName?: string;
   busy: boolean;
   note?: WatchPagesNote;
   done?: CopyKindDone;
@@ -381,19 +387,37 @@ export function setCopyBeside(form: CopyPageForm, beside: readonly string[] | un
   return { ...rest, ...(beside === undefined ? {} : { beside }) };
 }
 
+/** The name a page made of several starts with: "Kitchen and Hall". */
+export function joinedName(names: readonly string[]): string {
+  return joinWords(names.map((name) => name.trim()).filter((name) => name !== "")).slice(0, 80).trim();
+}
+
+/** The form with the joined page's name typed. */
+export function nameJoined(form: CopyPageForm, joinName: string): CopyPageForm {
+  const { note: _note, ...rest } = form;
+  return { ...rest, joinName };
+}
+
 /** Why the copy cannot be made now, or undefined. A page no device has is an
  * administrator's. */
 export function copyPageRefusal(form: CopyPageForm, on: readonly LinkDevice[], admin: boolean): string | undefined {
   if (form.beside?.length === 0) return "Pick a page to put beside it.";
+  if (form.beside !== undefined && form.joinName?.trim() === "") return "Give the page a name.";
   if (form.owners.length > 0 || admin) return undefined;
   return on.length === 0 ? "Only a Home Assistant administrator can make a page no device has." : "Tick a device for the copy.";
 }
 
-/** Make the page's copy, and say how it went. */
-export async function runCopyPage(store: LibraryStore, form: CopyPageForm, devices: readonly LinkDevice[], admin: boolean): Promise<CopyPageForm> {
+/** Make the page's copy, and say how it went. `prefilled` names a joined page
+ * nobody typed a name for. */
+export async function runCopyPage(store: LibraryStore, form: CopyPageForm, devices: readonly LinkDevice[], admin: boolean, prefilled?: string): Promise<CopyPageForm> {
   const refusal = copyPageRefusal(form, copyKindDevices(form.kind, devices), admin);
   if (refusal !== undefined) return { ...form, busy: false, note: { kind: "warn", text: refusal } };
-  const made = await store.copyToKind(form.itemId, form.kind, { ownerIds: form.owners, ...(form.beside === undefined ? {} : { withItemIds: form.beside }) });
+  const name = form.beside === undefined ? undefined : form.joinName?.trim() ?? prefilled;
+  const made = await store.copyToKind(form.itemId, form.kind, {
+    ownerIds: form.owners,
+    ...(form.beside === undefined ? {} : { withItemIds: form.beside }),
+    ...(name ? { name } : {}),
+  });
   if (!made.ok) return { ...form, busy: false, note: { kind: "err", text: `Not copied. ${made.text}` } };
   const { note: _note, ...rest } = form;
   const names = devices.filter((d) => form.owners.some((o) => sameId(o, d.ownerId))).map((d) => d.name);
@@ -406,7 +430,9 @@ export async function runCopyPage(store: LibraryStore, form: CopyPageForm, devic
       itemId: made.reply.id,
       said: form.beside === undefined
         ? `${form.name} is now ${withArticle(word)} page too${where}.`
-        : `${form.name} and ${form.beside.length === 1 ? "the other page" : "the two others"} are side by side on a new ${word} page${where}.`,
+        : name
+          ? `${name} is a new ${word} page, with the ${form.beside.length === 1 ? "two" : "three"} pages side by side${where}.`
+          : `${form.name} and ${form.beside.length === 1 ? "the other page" : "the two others"} are side by side on a new ${word} page${where}.`,
       leftOut: leftOutLines(leftOutFrom(made.reply.left_out ?? []), form.kind, devices),
     },
   };

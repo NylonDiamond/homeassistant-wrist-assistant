@@ -10,6 +10,7 @@
 
 import { type DevicePlatform, platformModel, platformNoun, platformOf, generalCopy } from "./device-platform.js";
 import { type HomeDeviceRow, homeDeviceLabel } from "./home.js";
+import { ipadPagesHere } from "./page-kind.js";
 import { type PairMode, pairCodeStepsForAny } from "./watch-settings.js";
 
 /** The two answers to "What are you pairing?". */
@@ -56,8 +57,9 @@ export const PAIR_CHOICES: readonly { choice: PairChoice; label: string; line: s
   },
   {
     choice: "iphone",
-    get label() { return generalCopy("iPhone", "Phone"); },
-    get line() { return generalCopy("The panel shows a QR code. You scan it with the iPhone.", "The panel shows a QR code. You scan it with the phone."); },
+    // An iPad pairs as a phone, which nobody can guess from "Phone".
+    get label() { return ipadPagesHere() ? "Phone or iPad" : generalCopy("iPhone", "Phone"); },
+    get line() { return ipadPagesHere() ? "The panel shows a QR code. You scan it with the phone or iPad." : generalCopy("The panel shows a QR code. You scan it with the iPhone.", "The panel shows a QR code. You scan it with the phone."); },
   },
 ];
 
@@ -90,6 +92,7 @@ export const OLD_APP_PAIR_NOTE = "On the old 3.0 app (then called Wrist Assistan
 
 /** The line under the dialog's title, for the step on screen. */
 export function pairSubtitle(choosing: boolean, mode: PairMode, device: PairChoice | undefined): string {
+  if (choosing && ipadPagesHere()) return "A watch, a phone or an iPad, to this Home Assistant";
   if (choosing) return generalCopy("A watch or an iPhone, to this Home Assistant", "A watch or a phone, to this Home Assistant");
   if (mode === "qr") return generalCopy("iPhone, by a QR code", "Phone, by a QR code");
   if (device === "watch") return generalCopy("Apple Watch, by its code", "Watch, by its code");
