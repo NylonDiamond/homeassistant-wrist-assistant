@@ -13,6 +13,7 @@ import { HOME_MAP_PAGE_LINES, HomeMapPageStep, homeMapPageDocument } from "../sr
 import { libraryDeviceTabs, tabIcon } from "../src/library/device-tabs.js";
 import { noteIpadPages } from "../src/page-kind.js";
 import { ownerLabel, ownerLines } from "../src/panel.js";
+import { PAIR_CHOICES, pairSubtitle } from "../src/pair-flow.js";
 import { rowWhoText } from "../src/pickerRows.js";
 import { syncPillDevices } from "../src/sync-pill.js";
 import type { LinkDevice } from "../src/watch-pages/devices.js";
@@ -107,6 +108,15 @@ describe("pairing an iPad", () => {
     for (const line of ["Is this your iPad?", "Pair this iPad", "Whose iPad is this?", "This iPad is already paired.", "I expect this iPad", "an iPad you expect"]) expect(text, line).toContain(line);
     expect(text).not.toContain("iPhone");
     expect(card(found, false)).toContain("This iPad is paired to another person.");
+  });
+
+  it("is offered by name where Home Assistant keeps iPad pages, and nowhere else", () => {
+    const said = () => [pairSubtitle(true, "code", undefined), ...PAIR_CHOICES.flatMap((c) => [c.label, c.line])].filter((line) => line.includes("iPad"));
+    noteIpadPages([]);
+    expect(said()).toEqual([]);
+    noteIpadPages(["ipad_pages"]);
+    expect(said()).toEqual(["A watch, a phone or an iPad, to this Home Assistant", "Phone or iPad", "The panel shows a QR code. You scan it with the phone or iPad."]);
+    noteIpadPages([]);
   });
 
   it("calls an iPhone an iPhone", () => {
