@@ -1,0 +1,26 @@
+{
+  "note": "The faces only an iPad page has, in the shape of live-tiles.json. Home Assistant leads (live_pages_pad.py); the apps and the panel hold a copy.",
+  "faces": [
+    {
+      "id": "roompane",
+      "board": null,
+      "name": "The room you pick",
+      "for": "Beside the home map: the room picked there, with its own tiles.",
+      "icon": "square.grid.2x2.fill",
+      "color": "#a8763f",
+      "fits": [{ "none": true }],
+      "with": [],
+      "set": [{ "key": "area", "label": "Room before one is picked", "kind": "area", "default": null, "needed": true }],
+      "size": {
+        "iphone": { "least": [[12, 6]], "first": [12, 11], "drawn": [[12, 11], [12, 21]] },
+        "watch": { "least": [[12, 8]], "first": [12, 11], "drawn": [[12, 11]] }
+      },
+      "y": null,
+      "x": null,
+      "tap": "Each tile of the room does what it does anywhere. The room's name opens all of it.",
+      "hold": "The full controls of the tile under the finger.",
+      "gives": ["The room picked on the page's home map (homeMapLive), kept on the device and never saved; else the room in area", "Its tiles as the room face finds them"],
+      "lacks": [{ "what": "No home map on the page", "instead": "The room in area" }, { "what": "More than fits", "instead": "Whole rows that fit; the name opens the rest" }]
+    }
+  ]
+}

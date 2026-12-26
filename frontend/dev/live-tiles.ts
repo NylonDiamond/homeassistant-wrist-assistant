@@ -16,7 +16,7 @@
 
 import { html, render } from "lit";
 import { makeIconProvider } from "../src/icons.js";
-import { type LiveDevice, type LiveFace, LIVE_FACES, LIVE_KEY } from "../src/watch-pages/live-tiles.js";
+import { type LiveDevice, type LiveFace, LIVE_FACES, LIVE_KEY, PAD_FACES } from "../src/watch-pages/live-tiles.js";
 import { LIVE_DRESS_LIST } from "../src/watch-pages/live/dress/list.js";
 import { liveDressed, setLiveDressBase } from "../src/watch-pages/live/dress/load.js";
 import { LIVE_PLAIN_KINDS } from "../src/watch-pages/live/dress/plain.js";
@@ -61,11 +61,13 @@ let draws = 0;
 const icons = makeIconProvider(() => draw());
 
 function tileOf(face: LiveFace, index: number, colSpan: number, rowSpan: number): WatchPageTile {
+  // An iPad's own face has no example in its table: the home's living room.
+  const example: Partial<LiveFace["example"]> = face.example ?? { [LIVE_KEY]: { face: face.id, set: { area: "living_room" } } };
   const all = LIVE_ENTITIES[face.id];
-  const entityId = all !== undefined ? all[index % all.length]! : String(face.example.entityId ?? "live.X");
-  const live = { ...(face.example[LIVE_KEY] as object | undefined), ...(entityId.startsWith("live.") ? { face: face.id } : {}) };
+  const entityId = all !== undefined ? all[index % all.length]! : String(example.entityId ?? `live.${face.id}`);
+  const live = { ...(example[LIVE_KEY] as object | undefined), ...(entityId.startsWith("live.") ? { face: face.id } : {}) };
   const name = LIVE_STATES[entityId]?.attributes.friendly_name;
-  return { ...face.example, id: `T${index}`, entityId, colSpan, rowSpan, gridCol: 0, gridRow: 0, tileControl: "live", live, ...(typeof name === "string" ? { customLabel: name } : {}) } as WatchPageTile;
+  return { ...example, id: `T${index}`, entityId, colSpan, rowSpan, gridCol: 0, gridRow: 0, tileControl: "live", live, ...(typeof name === "string" ? { customLabel: name } : {}) } as WatchPageTile;
 }
 
 /** The page of a style behind its tiles. */
@@ -109,7 +111,8 @@ function pageSheet(device: LiveDevice, dress: string | undefined) {
 if (whole) document.head.append(Object.assign(document.createElement("style"), { textContent: `${watchPagePreviewStyles}${watchFrameStyles}${phoneFrameStyles}` }));
 
 function draw(): void {
-  const faces = LIVE_FACES.filter((face) => only === undefined || only.includes(face.id));
+  // The iPad's own faces only when one is asked for by its name.
+  const faces = only === undefined ? LIVE_FACES : [...LIVE_FACES, ...PAD_FACES].filter((face) => only.includes(face.id));
   const named = (dress: string | undefined) => (dress === undefined ? "" : LIVE_DRESS_LIST.find((one) => one.id === dress)?.name ?? dress);
   render(html`${dresses.map((dress) => html`${dress === undefined ? "" : html`<h1>${named(dress)} <small>${dress}</small></h1>`}${whole ? html`<section id="page" data-dress=${dress ?? ""}><div class="row">${devices.map((device) => pageSheet(device, dress))}</div></section>` : kinds && dress !== undefined
     ? LIVE_PLAIN_KINDS.map((kind) => html`<section id=${kind} data-dress=${dress}><h2>${kind}</h2><div class="row">${devices.map((device) => kindSheet(kind, device, dress))}</div></section>`)

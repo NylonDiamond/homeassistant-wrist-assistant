@@ -263,8 +263,10 @@ export function liveAsksRoom(face: LiveFace): boolean {
  * can do without a room, something for any of it. */
 export function liveRooms(hass: HassLike | undefined, face: LiveFace): { id: string; name: string }[] {
   const roles = face.with.filter((one) => one.find.includes("area")).slice(0, needsRoom(face) ? 1 : undefined);
-  const seen = roles.length === 0 ? [] : entitiesWhere(hass, "seen", () => true);
-  const things = roles.flatMap((role) => liveRoleFound({ ...role, many: true, find: ["home"] }, { home: role.all === true ? entitiesWhere(hass, "all", () => true) : seen }));
+  // The iPad's pane asks for nothing by itself: any room with something in it.
+  const any = face.with.length === 0;
+  const seen = roles.length === 0 && !any ? [] : entitiesWhere(hass, "seen", () => true);
+  const things = any ? seen.map((one) => one.entity_id) : roles.flatMap((role) => liveRoleFound({ ...role, many: true, find: ["home"] }, { home: role.all === true ? entitiesWhere(hass, "all", () => true) : seen }));
   const filled = new Set(things.map((id) => liveAreaOf(hass, id)));
   return Object.entries(hass?.areas ?? {}).filter(([id]) => filled.has(id)).map(([id, area]) => ({ id, name: area?.name ?? id }));
 }

@@ -9,6 +9,7 @@
 
 import type { HassEntityState } from "../ha-api.js";
 import liveTiles from "./live-tiles.json";
+import padFaces from "./pad-faces.json";
 import { type JsonObject, type WatchPageTile, type WatchPagesDocument, isJsonObject, tileEntityId, tileKind } from "./model.js";
 import { editTile, sameValue, withKey, withOptional } from "./tile-settings-model.js";
 
@@ -191,10 +192,13 @@ export const LIVE_CONTROL = TABLE.control;
 export const LIVE_KEY = TABLE.key;
 export const LIVE_ID_PREFIX = TABLE.idPrefix;
 export const LIVE_FACES: readonly LiveFace[] = TABLE.faces;
+/** The faces only an iPad page has, a copy of the integration's `pad_faces.json`:
+ * the table gives every face a size for the iPhone and the watch. */
+export const PAD_FACES: readonly LiveFace[] = padFaces.faces as unknown as LiveFace[];
 export const LIVE_PAGES: readonly LivePage[] = TABLE.pages;
 export const LIVE_OUTSIDE_WORDS: readonly string[] = TABLE.outsideWords;
 
-const BY_ID = new Map(LIVE_FACES.map((face) => [face.id, face]));
+const BY_ID = new Map([...LIVE_FACES, ...PAD_FACES].map((face) => [face.id, face]));
 
 export function liveFace(id: string): LiveFace | undefined {
   return BY_ID.get(id);
@@ -316,9 +320,10 @@ export function liveFacesFor(entity: LiveEntity, found: Iterable<string> = []): 
   return first === undefined ? all : [first, ...all.filter((face) => face !== first)];
 }
 
-/** The faces of a tile with no single entity, for Add tile. */
+/** The faces of a tile with no single entity, for Add tile. Those of an iPad
+ * page come first: Add tile leaves them out on any other page. */
 export function liveFacesWithoutEntity(): LiveFace[] {
-  return LIVE_FACES.filter((face) => face.fits.some((fit) => fit.none));
+  return [...PAD_FACES, ...LIVE_FACES].filter((face) => face.fits.some((fit) => fit.none));
 }
 
 // ── how big ──────────────────────────────────────────────────────────────
