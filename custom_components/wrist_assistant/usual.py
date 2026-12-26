@@ -56,23 +56,29 @@ def _hours_of(day: Any, tz: tzinfo) -> int:
     return round((datetime(after.year, after.month, after.day, tzinfo=tz).timestamp() - start.timestamp()) / 3600)
 
 
+def _clock(at: datetime) -> int:
+    """Seconds into the day, as the clock on the wall says."""
+    return at.hour * 3600 + at.minute * 60 + at.second
+
+
 def usual(rows: Iterable[tuple[float, float]], now: datetime) -> tuple[float, float, int]:
     """The mean up to this time of day, the mean of a day and how many days,
     from ``(start of an hour, what was used in it)``. ``now`` has the home's
     time zone; its own day is left out."""
     tz = now.tzinfo
     assert tz is not None
-    today, hour, part = now.date(), now.hour, (now.minute * 60 + now.second) / 3600
+    today, until = now.date(), _clock(now)
     days: dict[Any, list[tuple[int, float]]] = {}
     for start, used in rows:
         at = datetime.fromtimestamp(start, tz)
         if at.date() < today:
-            days.setdefault(at.date(), []).append((at.hour, used))
+            days.setdefault(at.date(), []).append((_clock(at), used))
     kept = [hours for day, hours in days.items() if len(hours) >= _hours_of(day, tz) - MOST_GONE]
     if not kept:
         return 0.0, 0.0, 0
     whole = sum(used for hours in kept for _, used in hours)
-    by_now = sum(used if at < hour else used * part for hours in kept for at, used in hours if at <= hour)
+    # Home Assistant's hours may start at half past.
+    by_now = sum(used * min(1.0, max(0.0, (until - at) / 3600)) for hours in kept for at, used in hours)
     return by_now / len(kept), whole / len(kept), len(kept)
 
 

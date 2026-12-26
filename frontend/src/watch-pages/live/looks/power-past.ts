@@ -34,7 +34,8 @@ const TAGS = [[47, "Kettle"], [17, "TV"], [139, "Oven"], [207, "Kettle"]] as con
 
 interface Ink { off: boolean; now: number; words: string; unit: string; line: readonly number[]; least: number; low?: number; high?: number }
 function inkOf(t: LiveDraw): Ink {
-  if (t.sample) return { off: false, now: 1.4, words: "1.4", unit: "kW", line: INK, least: 0.5, low: 0.2, high: 3.2 };
+  const good = { off: false, now: 1.4, words: "1.4", unit: "kW", line: INK, least: 0.5, low: 0.2, high: 3.2 };
+  if (t.sample) return good;
   const off = { off: true, now: 0, words: "", unit: "", line: INK, least: 0.5 };
   const kind = t.entity?.attributes?.device_class;
   if (t.entity !== undefined && kind !== "power") {
@@ -48,6 +49,8 @@ function inkOf(t: LiveDraw): Ink {
   // The house uses what comes from the grid, the roof and the battery.
   const parts = ["grid", "solar", "battery"].map((role) => powerOf(t, role));
   const now = t.entity !== undefined ? kilowatts(t.entity) : parts.some((one) => one !== undefined) ? Math.max(0, parts.reduce<number>((sum, one) => sum + (one ?? 0), 0)) : undefined;
+  // A card of the kind shows its line, also in a home that uses nothing now.
+  if (t.card === true && t.entity === undefined && (now ?? 0) === 0) return good;
   if (now === undefined) return off;
   return { off: false, now, words: kw(now), unit: "kW", line: INK.map((v) => (v * now) / 1.4), least: 0.5 };
 }

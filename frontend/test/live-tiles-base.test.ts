@@ -8,7 +8,7 @@ import type { HassLike } from "../src/ha-api.js";
 import { copiedTileSize, pageForOtherKind } from "../src/watch-pages/copy-to-kind.js";
 import { withNewTileIds } from "../src/watch-pages/edit.js";
 import { goneTileIds } from "../src/watch-pages/gone-tiles.js";
-import { liveBeside, liveFoundRoles, livePickedEntities, liveRoleEntities } from "../src/watch-pages/live-home.js";
+import { liveBeside, liveFaceOffered, liveFoundRoles, livePickedEntities, liveRoleEntities } from "../src/watch-pages/live-home.js";
 import { LIVE_MAX_BYTES, LIVE_MAX_LIST, LIVE_MAX_TEXT, liveTileProblems } from "../src/watch-pages/live-limits.js";
 import { LIVE_FACES, type LiveEntity, liveFace, liveFacesFor, liveFirstFace, liveChanged, resetLive } from "../src/watch-pages/live-tiles.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, tileLabel, tileSymbol, watchPageTiles } from "../src/watch-pages/model.js";
@@ -36,6 +36,32 @@ function home(entities: (ReturnType<typeof e> & { device?: string; area?: string
     devices: {}, areas: { kitchen: { name: "Kitchen" } },
   } as unknown as HassLike;
 }
+
+describe("the devices of the later looks", () => {
+  const of = (hass: HassLike, face: string, role: string, held: Record<string, unknown> = {}) => liveRoleEntities(hass, live(ROOM, { face, ...held }), liveFace(face)!, liveFace(face)!.with.find((r) => r.role === role)!).ids;
+
+  it("give a picked pet its own flap", () => {
+    const pet = (id: string, device: string) => ({ ...e(`device_tracker.${id}`, "home", { friendly_name: `${id} cat` }), device });
+    const flap = (id: string, device: string) => ({ ...e(`lock.${id}`, "unlocked", { friendly_name: `${id} cat flap` }), device });
+    const hass = home([pet("ada", "d1"), flap("front", "d1"), pet("bo", "d2"), flap("back", "d2")]);
+    expect(of(hass, "catflap", "flap", { with: { pet: ["device_tracker.bo"] } })).toEqual(["lock.back"]);
+    expect(of(hass, "catflap", "flap", { with: { pet: ["device_tracker.ada"] } })).toEqual(["lock.front"]);
+  });
+
+  it("find the fridge's own temperature in its room", () => {
+    const warm = { device_class: "temperature", unit_of_measurement: "°F" };
+    const hass = home([{ ...e("sensor.fridge_temperature", "37", { ...warm, friendly_name: "Fridge Temperature" }), area: "kitchen", device: "d1" }, { ...e("light.kitchen"), area: "kitchen" }]);
+    const face = liveFace("magnetdoor")!;
+    expect(liveRoleEntities(hass, live("light.kitchen", { face: "magnetdoor" }), face, face.with.find((r) => r.role === "temperature")!).ids).toEqual(["sensor.fridge_temperature"]);
+  });
+
+  it("offer the hooks for trackers, which are diagnostic by themselves", () => {
+    const hass = home([e("device_tracker.keys", "home")]);
+    (hass.entities as unknown as Record<string, Record<string, unknown>>)["device_tracker.keys"]!.entity_category = "diagnostic";
+    expect(liveFaceOffered(hass, liveFace("doorhooks")!)).toBe(true);
+    expect(liveFaceOffered(home([e("light.a")]), liveFace("doorhooks")!)).toBe(false);
+  });
+});
 
 describe("a live tile of its own", () => {
   it("takes a new id in a copy, and is called and drawn as its face", () => {

@@ -74,6 +74,20 @@ describe("a page for the other kind", () => {
   });
 });
 
+describe("the style of a page", () => {
+  const dressOf = (source: Record<string, unknown>, target: Record<string, unknown>, more: Record<string, unknown> = {}) =>
+    watchPageTiles(copyTilesToPage(page([tile("1", "light.a", 0, 0, 4, 2, more)], source), ["1"], page([], target), "watch").page)[0]!.dress;
+  it("goes with a tile to a page of another one", () => {
+    expect(dressOf({ dress: "paper" }, {})).toBe("paper");
+    expect(dressOf({}, { dress: "paper" })).toBe("none");
+    expect(dressOf({ dress: "paper" }, { dress: "ink" }, { dress: "brass" })).toBe("brass");
+  });
+  it("is not written where both pages have the same", () => {
+    expect(dressOf({ dress: "paper" }, { dress: "paper" })).toBeUndefined();
+    expect(dressOf({}, { dress: "none" })).toBeUndefined();
+  });
+});
+
 describe("the words", () => {
   it("names a kind as the home's devices are", () => {
     expect([kindWord("watch", DEVICES), kindWord("iphone", DEVICES), kindWords("iphone", DEVICES), kindWords("watch", DEVICES)]).toEqual(["watch", "iPhone", "iPhones", "watches"]);
@@ -228,13 +242,13 @@ describe("the copy of a page", () => {
 });
 
 describe("the dialogs", () => {
-  function stand() {
+  function stand(devices: readonly LinkDevice[] = DEVICES) {
     const home = fakeHome(true, kindSummary());
     const store = libraryStore(home.hass);
     const opened: string[] = [];
     let library: Library = libraryOf(home.lib);
     const host = { addController: () => {}, removeController: () => {}, requestUpdate: () => {}, updateComplete: Promise.resolve(true) };
-    const dialogs = new CopyToKindDialogs(host, () => ({ store, library, devices: DEVICES, admin: true, onOpen: (id) => opened.push(id) }));
+    const dialogs = new CopyToKindDialogs(host, () => ({ store, library, devices, admin: true, onOpen: (id) => opened.push(id) }));
     const entry = (id: string): LibraryItem => library.pages.find((p) => p.id === id)!;
     return { home, dialogs, opened, entry, read: () => { library = libraryOf(home.lib); } };
   }
@@ -284,6 +298,16 @@ describe("the dialogs", () => {
     expect(flat(s.dialogs.render())).toContain("Sofa Lamp is on Lights too.");
     click(s.dialogs.render(), "ck-open");
     expect(s.opened).toEqual([LIGHTS]);
+  });
+
+  it("say what a watch with an older app does not draw of a copy", async () => {
+    const s = stand(DEVICES.map((d) => (d.kind === "watch" ? { ...d, name: "Old Watch", appVersion: "3.3.0", appBuild: "6" } : d)));
+    const live = (face: string) => page([tile("1", "light.sofa", 0, 0, 6, 6, { tileControl: "live", live: { face } })], { dress: "paper" });
+    s.dialogs.openTiles(live("waxcandle"), "iphone", ["1"]);
+    const text = flat(s.dialogs.render());
+    expect(text).toMatch(/Old Watch needs? a newer HouseLit for the newer looks\. Those tiles are buttons there\./);
+    s.dialogs.openTiles(page([tile("1", "light.sofa", 0, 0)]), "iphone", ["1"]);
+    expect(flat(s.dialogs.render())).not.toContain("newer HouseLit");
   });
 
   it("say it when the watch can show none of the tiles", () => {

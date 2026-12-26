@@ -49,3 +49,11 @@ def test_the_day_the_clock_goes_back_has_25_hours() -> None:
     assert (by_now, whole, days) == (4.0, 25.0, 1)
     assert us._hours_of(datetime(2026, 11, 1).date(), HOME) == 25
     assert us._hours_of(datetime(2026, 3, 8).date() + timedelta(days=0), HOME) == 23
+
+
+def test_hours_that_start_at_half_past() -> None:
+    # Home Assistant counts in hours of UTC, and India is half an hour off.
+    india = ZoneInfo("Asia/Kolkata")
+    first = datetime(2026, 12, 24, 0, 30, tzinfo=india).timestamp()
+    rows = [(first + hour * 3600, 1.0) for hour in range(23)]
+    assert us.usual(rows, datetime(2026, 12, 25, 10, 15, tzinfo=india)) == (pytest.approx(9.75), 23.0, 1)

@@ -37,7 +37,7 @@ export const ANDROID_FEATURE_BUILD = { version: "0.2.0", build: 6 } as const;
 export const ANDROID_OLDER_VERSION = "3.2.0";
 
 /** A Wear OS build number is the phone's plus this. */
-const WEAR_BUILD_OFFSET = 100_000_000;
+export const WEAR_BUILD_OFFSET = 100_000_000;
 
 const PLATFORMS: readonly DevicePlatform[] = ["ios", "watchos", "android", "wearos"];
 

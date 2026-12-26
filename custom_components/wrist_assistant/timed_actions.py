@@ -15,7 +15,8 @@ its end state does nothing.
 
 An ending whose call fails (a mesh hiccup, a cloud light offline) is tried
 again after 10 s, 1 min and 5 min, each time only while the entity is not in
-its end state and no new timer took its place. The ring goes at the first try.
+its end state and no new timer took its place. A button or a script is not: the
+first call may have got through. The ring goes at the first try.
 Once every try failed, the event says ``failed``. The tries are kept in memory
 only, so a restart drops the ones left.
 
@@ -527,6 +528,8 @@ class TimedActions:
         self._cancels: dict[str, Callable[[], None]] = {}
         # Endings that failed and wait for their next try, by entity.
         self._retries: dict[str, Callable[[], None]] = {}
+        # Their timers.
+        self._waiting: dict[str, Timer] = {}
         # Players that are idle, and the next step of a softer end.
         self._idles: dict[str, Callable[[], None]] = {}
         self._fades: dict[str, Callable[[], None]] = {}
@@ -534,6 +537,7 @@ class TimedActions:
         # Called with the timer and its reason whenever one ends.
         self._end_listeners: list[Callable[[Timer, str], None]] = []
         self.rev = 0
+        self._closed = False
 
     # ── loading and listeners ─────────────────────────────────────────
 
@@ -600,6 +604,7 @@ class TimedActions:
     @callback
     def async_shutdown(self) -> None:
         """Cancel the scheduled endings; the timers stay on disk."""
+        self._closed = True
         for cancels in (self._cancels, self._retries, self._idles, self._fades):
             for cancel in cancels.values():
                 cancel()
@@ -687,6 +692,7 @@ class TimedActions:
         # The old timer goes first, so the state change below cannot drop the
         # new one. A failed call puts it back: the disk still holds it.
         old = self._timers.get(entity_id)
+        faded = old or self._waiting.get(entity_id)
         self._drop(entity_id)
         if act_now:
             try:
@@ -696,13 +702,13 @@ class TimedActions:
                     self._timers[entity_id] = old
                     self._schedule(entity_id)
                 raise
-        if old is not None:
-            self._volume_back(old, at_once=True)
         now = self._hooks.now()
         if ends_at is None:
             ends_at = float(round(now + minutes * 60))
         timer = Timer(entity_id, ends_at, end, user_id, now, until is not None)
         timer.softer = softer and _domain(entity_id) == "media_player"
+        if faded is not None:
+            self._keep_or_give_back(faded, timer)
         timer.was_at = _is_at(entity_id, end, self._hooks.state_of(entity_id))
         self._timers[entity_id] = timer
         self._schedule(entity_id)
@@ -846,7 +852,7 @@ class TimedActions:
             timer.at = False
         # The ring's length starts again from here.
         timer.started_at = now
-        self._volume_back(timer, at_once=True)
+        self._keep_or_give_back(timer, timer)
         self._schedule(entity_id)
         await self._changed()
         return int(timer.ends_at)
@@ -956,7 +962,7 @@ class TimedActions:
             else:
                 await self._hooks.call(entity_id, self._service(timer), timer.user_id)
         except TimedActionError as err:
-            if err.code == "failed" and attempt < len(END_RETRY_DELAYS):
+            if err.code == "failed" and timer.end not in RUN_ENDS and attempt < len(END_RETRY_DELAYS):
                 _LOGGER.info("A timer could not %s %s (%s); trying again", timer.end, entity_id, err.message)
                 self._retry(timer, attempt + 1)
                 return
@@ -967,9 +973,12 @@ class TimedActions:
 
     def _retry(self, timer: Timer, attempt: int) -> None:
         entity_id = timer.entity_id
+        if self._closed:
+            return
 
         async def again() -> None:
             self._retries.pop(entity_id, None)
+            self._waiting.pop(entity_id, None)
             # A new timer took its place, or the entity got there.
             if entity_id in self._timers:
                 return
@@ -980,6 +989,7 @@ class TimedActions:
 
         when = self._hooks.now() + END_RETRY_DELAYS[attempt - 1]
         self._retries[entity_id] = self._hooks.schedule(when, again)
+        self._waiting[entity_id] = timer
 
     # ── a softer end ──────────────────────────────────────────────────
 
@@ -1003,7 +1013,13 @@ class TimedActions:
         entity_id = timer.entity_id
         self._fades.pop(entity_id, None)
         left = timer.ends_at - self._hooks.now()
-        if self._timers.get(entity_id) is not timer or left <= 0:
+        planned = (timer.ends_at, timer.started_at)
+
+        def is_over() -> bool:
+            """Whether it ended or was changed, also during a call."""
+            return self._closed or self._timers.get(entity_id) is not timer or (timer.ends_at, timer.started_at) != planned
+
+        if is_over() or left <= 0:
             return
         if not _is_at(entity_id, timer.end, self._hooks.state_of(entity_id)):
             if timer.volume is None:
@@ -1013,6 +1029,8 @@ class TimedActions:
                     return
                 # On disk, so a restart now still gives it back.
                 await self._save()
+                if is_over():
+                    return
             elif not self._is_ours(timer):
                 # Somebody set another: it stays.
                 timer.volume, timer.sent, timer.softer = None, None, False
@@ -1021,10 +1039,11 @@ class TimedActions:
             level = round(timer.volume * max(SOFTER_LEFT, min(1.0, (left - SOFTER_STEP_S) / SOFTER_S)), 3)
             try:
                 await self._hooks.call_with(entity_id, "volume_set", {"volume_level": level}, timer.user_id)
-                timer.sent = level
+                if not is_over():
+                    timer.sent = level
             except TimedActionError:
                 _LOGGER.debug("The volume of %s could not go down", entity_id)
-        if self._timers.get(entity_id) is timer:
+        if not is_over():
             self._plan_softer(timer, self._hooks.now() + SOFTER_STEP_S)
 
     def _plan_softer(self, timer: Timer, when: float) -> None:
@@ -1035,6 +1054,17 @@ class TimedActions:
             await self._soften(timer)
 
         self._fades[timer.entity_id] = self._hooks.schedule(when, step)
+
+    def _keep_or_give_back(self, old: Timer, new: Timer) -> None:
+        """What a new end does with the volume of a player that goes softer.
+        One that softens at once goes on from the full volume: the player may
+        be late to say that it has it back."""
+        if new.softer and new.ends_at - self._hooks.now() <= SOFTER_S + SOFTER_STEP_S:
+            if self._is_ours(old):
+                new.volume, new.sent = old.volume, None
+                return
+            old.volume = None
+        self._volume_back(old, at_once=True)
 
     def _volume_back(self, timer: Timer, *, at_once: bool = False) -> None:
         """Gives a player its volume back, a moment after it stopped so
@@ -1080,6 +1110,7 @@ class TimedActions:
             cancel = cancels.pop(entity_id, None)
             if cancel is not None:
                 cancel()
+        self._waiting.pop(entity_id, None)
         self._timers.pop(entity_id, None)
 
     def _ended(self, timer: Timer, reason: str) -> None:

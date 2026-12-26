@@ -139,6 +139,11 @@ describe("the neon name", () => {
     expect(drawn("neonname", [one("light.a", "on", { ...WHITE, friendly_name: "Σαλόνι" })], false)).toContain("<span>Σαλόνι</span>");
   });
   it("goes on two lines over 16 letters", () => {
+    // Accents stand over their letters, and i loses its dot under one.
+    expect(signOf("Küche").tall).toBe(19);
+    expect(signOf("Café").drawn.match(/<path/g)).toHaveLength(5);
+    expect(signOf("Dîner").drawn).not.toContain("v.2");
+    expect(hasLetters("Größe") && hasLetters("Phở")).toBe(true);
     expect(signOf("Living Room Sign").tall).toBeLessThan(30);
     expect(signOf("Living Room Neon Sign").tall).toBeGreaterThan(40);
     expect(signOf("Living Room Neon Sign").wide).toBeLessThan(signOf("Living Room Sign").wide);

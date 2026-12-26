@@ -118,6 +118,10 @@ describe("the apps that draw them", () => {
     expect([["3.3.0", "6"], ["3.3.0", "7"], ["3.3.0", null], ["3.3.1", "1"], ["3.2.9", "40"], [null, null]].map(([v, b]) => looksFor(v, b))).toEqual([false, true, false, true, false, true]);
   });
 
+  it("are read the same from a Wear OS build, which counts from a hundred million", () => {
+    expect(["100000006", "100000007", "100000012"].map((build) => looksFor("3.3.0", build))).toEqual([false, true, true]);
+  });
+
   it("are asked for by name where a page needs them", () => {
     const now: LinkDevice = { ownerId: "A", name: "Alex's iPhone", kind: "iphone", appVersion: "3.3.0", appBuild: "7" };
     const before: LinkDevice = { ...now, name: "Old iPhone", appBuild: "6" };

@@ -40,7 +40,7 @@ import { AUTO_PAGE_WORDS, convertToSmartPage } from "./smart-model.js";
 import { type WatchPage, type WatchPagesDocument, pageAsKind, tileKind, tileKindLabel } from "./model.js";
 import type { WatchPagesNote } from "./save-note.js";
 import { type ReadyLivePage, type ReadyPageAsk, type ReadySpeaker, dressReadyPage } from "./ready-page.js";
-import { deviceDrawsLive, liveRefusal, readyAsk, readyPagesStyles, renderReadyPages } from "./ready-pages.js";
+import { copyOffLines, deviceDrawsLive, liveRefusal, readyAsk, readyPagesStyles, renderReadyPages } from "./ready-pages.js";
 import type { WatchHassView } from "./tile-new.js";
 import { generalCopy } from "../device-platform.js";
 import { type MissingEntity, missingEntities, pageForShare, pageFromShare, pageShareFacts, pageShareFactsText, parsePageShare } from "./page-share.js";
@@ -380,6 +380,13 @@ export function newPageRefusal(form: NewPageForm, ctx: NewPageContext): string |
     if (!parsed.ok) return parsed.error;
   }
   return undefined;
+}
+
+/** What the devices ticked do not draw of the page it starts from. */
+export function newPageOffLines(form: NewPageForm, ctx: NewPageContext): string[] {
+  const shared = form.start === "shared" ? parsePageShare(form.shared ?? "") : undefined;
+  const page = form.start === "page" ? newPageSource(form, ctx)?.item as WatchPage | undefined : shared?.ok === true ? shared.share.page : undefined;
+  return page === undefined ? [] : copyOffLines(page, newPageOn(form, ctx, ctx.devices ?? []));
 }
 
 /** What Home Assistant is asked to lay out for a Room or Music page under
@@ -734,6 +741,7 @@ export function renderNewPageSheet(form: NewPageForm, input: NewPageSheetInput, 
             ...(input.readyPictureKey === undefined ? {} : { pictureKey: input.readyPictureKey }),
           })}
         </section>
+        ${newPageOffLines(form, input).map((line) => html`<p class="lt-line warn" role="status">${line}</p>`)}
         ${form.note === undefined ? nothing : html`<p class="lt-line ${form.note.kind}" role="status">${form.note.text}</p>`}
       </div>
       <div class="new-foot">

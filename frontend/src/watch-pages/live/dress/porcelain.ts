@@ -6,9 +6,9 @@ import { type SVGTemplateResult, type TemplateResult, html, nothing, svg } from 
 import { clamp } from "../kit.js";
 import type { LiveDressDraw, LiveDressStill } from "./index.js";
 import {
-  type Craft, F, type Spot, aims, arc, art, barsOf, craftCss, craftTile, curve, glyph, heatOf, isFull, isMove, keysFor, lastBar, lastOf, levelOf, marksOf, pick, put, runsOf, said, spot, stack, turn,
+  type Craft, F, type Spot, aims, arc, art, barsOf, craftCss, craftTile, curve, glyph, heatOf, isFull, isMove, keysFor, lastBar, lastOf, levelOf, marksOf, pick, put, runsOf, said, spot, stack, turn, whole,
 } from "./craft.js";
-import { basicGround, sizeOf } from "./parts.js";
+import { basicGround, sizeOf, wide } from "./parts.js";
 import type { LivePlain } from "./plain.js";
 
 const BLUE = "#1b3f9c";
@@ -134,15 +134,28 @@ function glazeLevel(plain: LivePlain, d: LiveDressDraw): TemplateResult {
   const keySide = pick(d, 38, 31);
   const keys = h >= pick(d, 145, 96) && W - pad * 2 >= pick(d, 130, 78) ? keysFor(plain, W * 0.5, keySide, 8, 2) : [];
   const room = W - pad * 2 - (keys.length === 0 ? 0 : keys.length * (keySide + 8));
+  const high = H * share;
+  const foot = pad - 1;
+  // On a flat tile the edge of the glaze would run through the words: they
+  // stand whole on its larger side, the value beside the name if it is thin.
+  const flat = w > h * 1.5 && h < pick(d, 100, 80) && share > 0 && share < 1;
+  const under = share >= 0.5;
+  const clear = (under ? high : H - high) - pick(d, 9, 6);
   const said2 = (color: string) => {
     const tone = plain.tone === "bad" || plain.tone === "open" ? d.color(plain.tone) : undefined;
-    const block = stack(PORCELAIN, d, [
-      { part: "value", text: s.value, unit: s.unit, size: Math.min(sizeOf(d, "value") * (h > pick(d, 170, 105) && w > pick(d, 140, 90) ? 1.4 : 1), h * 0.3), color: color === "#fff" ? color : tone ?? color, least: 0.45 },
-      { part: "name", text: s.name, color, two: h > w * 0.9, rank: 1 }, { part: "small", text: h > pick(d, 120, 84) ? s.line : "", color, rank: 2 },
-    ], room, H * 0.7);
-    return put(pad, H - pad + 1 - block.high, room, block.high, block.body);
+    const value = { part: "value" as const, text: s.value, unit: s.unit, size: Math.min(sizeOf(d, "value") * (h > pick(d, 170, 105) && w > pick(d, 140, 90) ? 1.4 : 1), h * 0.3), color: color === "#fff" ? color : tone ?? color, least: 0.45 };
+    const name = { part: "name" as const, text: s.name, color, two: h > w * 0.9, rank: 1 };
+    const block = stack(PORCELAIN, d, [value, name, { part: "small", text: h > pick(d, 120, 84) ? s.line : "", color, rank: 2 }], room, H * 0.7);
+    if (!flat || high <= foot || high >= foot + block.high + 2) return put(pad, H - foot - block.high, room, block.high, block.body);
+    const at = (one: number) => (under ? H - high + (high - one) / 2 + 1 : (H - high - one) / 2);
+    if (clear >= block.high * 0.85) {
+      const both = stack(PORCELAIN, d, [value, name], room, clear);
+      return put(pad, at(both.high), room, both.high, both.body);
+    }
+    const wideValue = Math.min(room * 0.55, wide(d, whole(s), value.size, "value") + 8);
+    const [left, right] = [stack(PORCELAIN, d, [name], room - wideValue, clear), stack(PORCELAIN, d, [value], wideValue, clear)];
+    return html`${put(pad, at(left.high), room - wideValue, left.high, left.body)}${put(pad + room - wideValue, at(right.high), wideValue, right.high, html`<div class="f" style="justify-content:flex-end">${right.body}</div>`)}`;
   };
-  const high = H * share;
   return html`${put(m, m, W, H, html`${said2(BLUE)}<div class="d" style=${`left:0;right:0;bottom:0;height:${F(high)}px;overflow:hidden`}><div class="d" style=${`left:0;right:0;bottom:0;height:${F(H)}px;background:linear-gradient(#5d83d6,#2f58b8 50%,#173a92)`}>${said2("#fff")}</div>
       ${share <= 0 ? nothing : html`<i class="d" style="left:0;right:0;top:0;height:12px;background:linear-gradient(#12307ecc,#12307e55 25%,#12307e00)"></i><svg class="d" style="left:0;top:0" width=${F(W)} height="6" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><path d="M0-1V2.5Q12 .6 26 2.2T52 1.5T78 2.9T100 1.2V-1z" fill="#f8fafc" /></svg>`}</div>`, `border-radius:${F(r)}px;overflow:hidden`)}
     ${art(w, h, rim(d, m - 1, r + 1))}${keys.map((one, i) => put(w - m - pad - (keys.length - i) * (keySide + 8) + 8, m + pad, keySide, keySide, PORCELAIN.key(d, one, keySide)))}`;

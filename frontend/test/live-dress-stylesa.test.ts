@@ -43,6 +43,22 @@ const sizes = (step = 1): [number, number][] => {
   return all;
 };
 
+describe("the glaze of a flat porcelain tile", () => {
+  it("does not run through the words", () => {
+    const light = STATES.on?.(KINDS.level) ?? KINDS.level;
+    for (const cols of [5, 6, 9, 12]) for (const share of [0.1, 0.29, 0.46, 0.5, 0.71, 0.9]) {
+      const plain = { ...light, kind: { ...light.kind, share } } as LivePlain;
+      const drawn = draw("porcelain", plain, cols, 3);
+      const H = Number(/height:([\d.]+)px;border-radius/.exec(drawn)?.[1] ?? /height:([\d.]+)px;background:linear/.exec(drawn)![1]);
+      const line = H * (1 - share);
+      const inner = drawn.slice(drawn.indexOf("background:linear-gradient(#5d83d6"));
+      const blocks = [...inner.slice(0, inner.indexOf("#12307ecc")).matchAll(/top:([\d.]+)px;width:[\d.]+px;height:([\d.]+)px/g)].map((one) => [Number(one[1]), Number(one[1]) + Number(one[2])]);
+      expect(blocks.length, `${cols} ${share}`).toBeGreaterThan(0);
+      for (const [top, end] of blocks) expect(top! >= line - 0.5 || end! <= line + 0.5, `${cols} x 3 at ${share}: ${top} to ${end}, edge ${line}`).toBe(true);
+    }
+  });
+});
+
 describe("the styles made by hand", () => {
   for (const id of IDS) {
     it(`${id} draws every kind and state from 3 x 2 to 12 x 9`, () => {

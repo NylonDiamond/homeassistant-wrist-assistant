@@ -295,9 +295,24 @@ def test_a_slow_folder_costs_only_itself(mod, picks, hooks, monkeypatch) -> None
     _browser(mod, hooks)
     hooks.tree["lists"] = "never"
     assert names(run(picks.async_picks(SPEAKER, None))) == ["Jazz24", "Sunday", "Night"]
-    # It is not taken for the whole answer: the next ask looks again.
+    # It is not taken for the whole answer: one a little later looks again.
     _browser(mod, hooks)
+    hooks.clock += 11
     assert "Monday" in names(run(picks.async_picks(SPEAKER, None)))
+
+
+@pytest.mark.parametrize("sources", [None, ["Jazz24"]])
+def test_one_look_serves_all_who_waited_for_it(mod, picks, hooks, monkeypatch, sources) -> None:
+    monkeypatch.setattr(mod, "TIME_LIMIT", 0.05)
+    hooks.states[SPEAKER] = ("idle", {"supported_features": 512 | 2048 | 131072, "source_list": sources})
+    hooks.tree[None] = "never"
+
+    async def five():
+        return await asyncio.gather(*(picks.async_picks(SPEAKER, None) for _ in range(5)), return_exceptions=True)
+
+    replies = run(five())
+    assert hooks.browsed == [None]
+    assert all(names(one) == ["Jazz24"] if sources else one.code == "failed" for one in replies)
 
 
 def test_nothing_at_all_is_told_as_a_failure(mod, picks, hooks) -> None:
@@ -307,6 +322,7 @@ def test_nothing_at_all_is_told_as_a_failure(mod, picks, hooks) -> None:
         run(picks.async_picks(SPEAKER, None))
     assert refusal.value.code == "failed"
     # A player that has nothing says so.
+    hooks.clock += 11
     hooks.tree[None] = folder(mod, "Player", "")
     assert run(picks.async_picks(SPEAKER, None))["picks"] == []
 
@@ -488,6 +504,16 @@ def test_no_music_no_timer(mod, picks, hooks) -> None:
     with pytest.raises(mod.MediaPickError):
         run(picks.async_start(SPEAKER, jazz, None, minutes=30))
     assert timers.timers[SPEAKER].ends_at == ends_at
+
+
+def test_what_plays_on_still_ends_when_its_timer_was_about_over(mod, picks, hooks) -> None:
+    jazz, timers = _id(picks, "Jazz24"), hooks.home_timers
+    run(picks.async_start(SPEAKER, jazz, None, minutes=30))
+    hooks.clock += 1800 - 40
+    hooks.fails = mod.MediaPickError("failed", "no")
+    with pytest.raises(mod.MediaPickError):
+        run(picks.async_start(SPEAKER, jazz, None, minutes=30))
+    assert timers.timers[SPEAKER].ends_at == hooks.clock + 61
 
 
 def test_a_timer_lost_while_the_music_changed_is_set_again(mod, picks, hooks) -> None:

@@ -6,7 +6,7 @@ door, a gate or water, unlocks, disarms or sounds a siren. :func:`opens` says
 whether one may, from:
 
 * its name and id, by the words that keep such a thing off a one touch tile;
-* its device: a button of a lock, a siren, an alarm or a garage door;
+* its device: a button of a lock, a siren, an alarm, a valve or a door;
 * what the script does, step by step, with the scripts, automations, scenes
   and buttons it starts;
 * the automations that name a button, since a press may be what they wait for.
@@ -17,6 +17,7 @@ opening when it could be one. Better a refusal too many than an open door.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
@@ -25,13 +26,11 @@ from .live_tiles import has_word
 
 _MORE_WORDS = (
     "siren", "sirens", "sirene", "sirenes", "sirena", "sirenas", "sirenen", "sireen", "syrena", "panic", "sos", "valve",
-    "unlatch", "strike", "buzzer",
+    "unlatch", "strike", "buzzer", "keypress", "squawk", "warning device",
 )
 # The covers that only shade a room. Every other one may be a way in.
 SHADE_CLASSES = frozenset({"shade", "blind", "curtain", "shutter", "awning"})
-# What the device of a button may not have.
-_GUARDS = frozenset({"lock", "siren", "alarm_control_panel"})
-_GATE_CLASSES = frozenset({"garage", "gate", "door"})
+_GUARDS = frozenset({"lock", "siren", "alarm_control_panel", "valve"})
 
 _OPENING: dict[str, frozenset[str]] = {
     "lock": frozenset({"unlock", "open"}),
@@ -39,12 +38,18 @@ _OPENING: dict[str, frozenset[str]] = {
     "siren": frozenset({"turn_on", "toggle"}),
     "valve": frozenset({"open_valve", "toggle", "set_valve_position"}),
 }
+# Those whose other services do no harm.
+_OURS = frozenset({*_OPENING, "cover", "homeassistant", "group", "scene", "script", "automation"})
 _COVER_OPENS = frozenset({"open_cover", "toggle", "set_cover_position"})
 _STARTS = frozenset({"turn_on", "toggle", "press", "trigger"})
 # Actions that are a script of their own, known by their name alone.
 _NAMED_ACTIONS = frozenset({"rest_command", "shell_command", "python_script", "pyscript", "esphome"})
 # Actions that send something as it is: only its words say what for.
-_RAW_ACTIONS = frozenset({"mqtt", "zwave_js", "zha", "knx", "modbus", "remote", "ifttt", "number", "select", "input_select"})
+_RAW_ACTIONS = frozenset({"mqtt", "zwave_js", "zha", "knx", "modbus", "remote", "ifttt", "number", "select", "input_select", "conversation"})
+# Actions that only tell somebody something, whatever their text says.
+_TELLING = frozenset({"notify", "tts", "persistent_notification", "assist_satellite", "logbook", "system_log"})
+# What any integration may do to a door or an alarm.
+_SAFE_SERVICE = re.compile(r"(alarm_)?arm(_\w+)?|lock|close(_\w+)?")
 _TARGETS = ("entity_id", "device_id", "area_id", "floor_id", "label_id")
 _DEVICE_OPENS = frozenset({"unlock", "open", "disarm", "trigger", "toggle", "turn_on", "set_position"})
 
@@ -89,16 +94,16 @@ def _named(home: Home, entity_id: str) -> bool:
 
 
 def _is_guard(home: Home, entity_id: str) -> bool:
-    """A lock, a siren, an alarm or a door that moves."""
+    """A lock, a siren, an alarm, a valve or a cover that is no shade."""
     domain = _domain(entity_id)
-    return domain in _GUARDS or domain == "cover" and home.class_of(entity_id) in _GATE_CLASSES
+    return domain in _GUARDS or domain == "cover" and home.class_of(entity_id) not in SHADE_CLASSES
 
 
-def _set_by_a_scene(home: Home, entity_id: str) -> bool:
-    domain = _domain(entity_id)
-    if domain == "cover":
-        return home.class_of(entity_id) not in SHADE_CLASSES
-    return domain in _GUARDS or domain == "valve"
+def _is_moved(home: Home, entity_id: str, seen: frozenset[str]) -> bool:
+    """Whether to turn it on, or to set it from a scene, may open."""
+    if _domain(entity_id) == "cover" or _domain(entity_id) in _GUARDS:
+        return _is_guard(home, entity_id)
+    return _started(home, entity_id, seen)
 
 
 def opens(home: Home, entity_id: str, _seen: frozenset[str] = frozenset()) -> bool:
@@ -110,7 +115,7 @@ def opens(home: Home, entity_id: str, _seen: frozenset[str] = frozenset()) -> bo
         return True
     domain = _domain(entity_id)
     if domain == "scene":
-        return any(_set_by_a_scene(home, one) for one in home.members_of(entity_id))
+        return any(_is_moved(home, one, seen) for one in home.members_of(entity_id))
     if domain in ("button", "input_button"):
         return any(_is_guard(home, one) for one in home.siblings_of(entity_id)) or any(
             opens(home, one, seen) for one in home.heard_by(entity_id)
@@ -126,7 +131,7 @@ def _walk(home: Home, held: Any, seen: frozenset[str]) -> bool:
         if action is not None and not isinstance(action, Mapping | list | tuple):
             return _step(home, action, held, seen)
         if "device_id" in held and "type" in held:
-            return _device_step(home, held)
+            return _device_step(home, held, seen)
         if isinstance(held.get("scene"), str):
             return opens(home, held["scene"], seen)
         return any(_walk(home, one, seen) for one in held.values())
@@ -169,11 +174,11 @@ def _step(home: Home, action: Any, step: Mapping[str, Any], seen: frozenset[str]
     if domain == "cover" and service in _COVER_OPENS:
         return unknown or not ids or any(home.class_of(one) not in SHADE_CLASSES for one in ids)
     if domain in ("homeassistant", "group") and service in _STARTS:
-        return unknown or any(_set_by_a_scene(home, one) or _started(home, one, seen) for one in ids)
+        return unknown or any(_is_moved(home, one, seen) for one in ids)
     if domain == "scene" and service == "apply":
         data = step.get("data")
         held = data.get("entities") if isinstance(data, Mapping) else None
-        return not isinstance(held, Mapping) or any(_set_by_a_scene(home, str(one)) for one in held)
+        return not isinstance(held, Mapping) or any(_is_moved(home, str(one), seen) for one in held)
     if domain == "script" and service not in ("turn_on", "turn_off", "toggle", "reload"):
         return opens(home, action.lower(), seen)
     if domain in ("script", "scene", "automation", "button", "input_button", "switch", "input_boolean") and service in _STARTS:
@@ -182,11 +187,27 @@ def _step(home: Home, action: Any, step: Mapping[str, Any], seen: frozenset[str]
         return (unknown and domain not in ("switch", "input_boolean")) or any(_started(home, one, seen) for one in ids)
     if domain in _NAMED_ACTIONS:
         return _named(home, action.lower())
-    return domain in _RAW_ACTIONS and _says_so(" ".join(_texts(step)))
+    if domain in _RAW_ACTIONS:
+        # A number set from a template is still a number.
+        return domain != "number" and _has_template([step.get("data"), step.get("target")]) or _says_so(" ".join(_texts(step)))
+    if domain in _OURS or domain in _TELLING or _SAFE_SERVICE.fullmatch(service):
+        return False
+    # Another integration's own action.
+    return _says_so(action) or any(_is_guard(home, one) for one in ids)
+
+
+def _has_template(held: Any) -> bool:
+    if isinstance(held, Mapping):
+        return any(_has_template(one) for one in held.values())
+    if isinstance(held, list | tuple | set):
+        return any(_has_template(one) for one in held)
+    # A script that was checked holds an object for each.
+    return "{{" in held or "{%" in held if isinstance(held, str) else hasattr(held, "template")
 
 
 def _texts(held: Any) -> list[str]:
     """Every text of a step, the names and ids it holds."""
+    held = getattr(held, "template", held)
     if isinstance(held, Mapping):
         return [text for one in held.values() for text in _texts(one)]
     if isinstance(held, list | tuple | set):
@@ -197,24 +218,28 @@ def _texts(held: Any) -> list[str]:
 def _started(home: Home, entity_id: str, seen: frozenset[str]) -> bool:
     if entity_id in seen:
         return False
+    # A group may hold another, or a script.
+    inside = seen | {entity_id}
+    if any(_is_moved(home, one, inside) for one in home.members_of(entity_id)):
+        return True
     if _domain(entity_id) in ("light", "fan", "climate", "media_player", "humidifier", "group"):
-        # A group may hold another, or a script.
-        inside = seen | {entity_id}
-        return any(_set_by_a_scene(home, one) or _started(home, one, inside) for one in home.members_of(entity_id))
+        return False
     return opens(home, entity_id, seen)
 
 
-def _device_step(home: Home, step: Mapping[str, Any]) -> bool:
+def _device_step(home: Home, step: Mapping[str, Any], seen: frozenset[str]) -> bool:
     domain, kind = str(step.get("domain", "")), str(step.get("type", ""))
     held = step.get("entity_id")
     entity_id = home.entity_of(held) if isinstance(held, str) else None
-    if domain in ("lock", "alarm_control_panel", "siren", "valve"):
+    if domain in _GUARDS:
         return kind in _DEVICE_OPENS
     if domain == "cover":
         return kind in _DEVICE_OPENS and (entity_id is None or home.class_of(entity_id) not in SHADE_CLASSES)
     if kind in ("press", "turn_on", "toggle") and domain in ("button", "switch"):
-        return entity_id is None or opens(home, entity_id)
-    return False
+        return entity_id is None or _started(home, entity_id, seen)
+    if domain in _RAW_ACTIONS and _says_so(" ".join(_texts(step))):
+        return True
+    return kind == "warn" or _says_so(kind)
 
 
 # ── on a real Home Assistant ──────────────────────────────────────────

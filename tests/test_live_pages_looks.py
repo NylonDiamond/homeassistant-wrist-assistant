@@ -235,7 +235,7 @@ def test_no_tap_opens_the_house(lib, house: str) -> None:  # noqa: F811
     [
         ("Garage Machines", True), ("Garage Light", True), ("Garage Fan", True), ("Garage Charger", True), ("Garage Power", True),
         ("Garage", False), ("Garage 1", False), ("Garage Opener", False), ("Garage Door", False), ("Garage Door Power", False),
-        ("Garage Heater", False), ("Garage Relay", False), ("Garage Gate Light", False), ("Garagentor Licht Power", False),
+        ("Garage Freezer Power", False), ("Garage Pump Power", False), ("Garage Heater", False), ("Garage Relay", False), ("Garage Gate Light", False), ("Garagentor Licht Power", False),
     ],
 )
 def test_the_relay_of_a_garage_door_is_no_lever(lib, name: str, fine: bool) -> None:  # noqa: F811
@@ -368,6 +368,61 @@ def test_a_tag_is_found_among_the_diagnostic_ones(lib) -> None:  # noqa: F811
     home = _of(lib, lamp, keys, phone, areas=areas)
     hooks = _tiles(lib, home, _page(lib, home, "hallway", "iphone"), "doorhooks")[0]
     assert hooks["live"]["with"] == {"things": ["device_tracker.keys"]}
+
+
+def test_the_garage_is_the_one_with_something_in_it(lib) -> None:  # noqa: F811
+    areas = [{"id": one, "name": one.title()} for one in ("shed", "workshop", "garage")]
+    lights = [thing(f"light.{n}", f"Lamp {n}", "garage", attributes=dict(DIM)) for n in "ab"]
+    home = _of(lib, *lights, areas=areas)
+    assert lib.looks._garages(home) == ["garage"] and _page(lib, home, "garage", "iphone")["items"]
+    tools = [thing(f"switch.{n}", f"Saw {n}", "workshop") for n in "abcd"]
+    assert lib.looks._garages(_of(lib, *lights, *tools, areas=areas)) == ["garage", "workshop"]
+    # The door says which one it is, whatever they are called.
+    door = thing("cover.a", "Door", "workshop", "closed", device_class="garage")
+    assert lib.looks._garages(_of(lib, *lights, door, areas=areas)) == ["workshop", "garage"]
+
+
+def test_the_big_switch_is_that_of_the_machines(lib) -> None:  # noqa: F811
+    areas = [{"id": "garage", "name": "Garage"}]
+    switches = [thing("switch.b", "All Power", "garage"), thing("switch.c", "Machines", "garage")]
+    home = _of(lib, *switches, thing("light.a", "Lamp", "garage", attributes=dict(DIM)), areas=areas)
+    assert _tiles(lib, home, _page(lib, home, "garage", "iphone"), "knifeswitch")[0]["entityId"] == "switch.c"
+
+
+def test_each_child_has_a_jar_and_each_player_a_count(lib) -> None:  # noqa: F811
+    lamps = [thing(f"light.{one}", "Lamp", one, attributes=dict(DIM)) for one in ("ann", "ben")]
+    areas = [{"id": "ann", "name": "Ann Kids Room"}, {"id": "ben", "name": "Ben Kids Room"}]
+
+    def jar(home, room: str) -> str:
+        return _tiles(lib, home, _page(lib, home, "kids", "iphone", pick=room), "marblejar")[0]["live"]["set"]["name"]
+
+    home = _of(lib, *lamps, areas=areas)
+    assert (jar(home, "ann"), jar(home, "ben")) == ("Ann Kids Room chores", "Ben Kids Room chores")
+    assert jar(_of(lib, lamps[0], areas=areas[:1]), "ann") == "My chores"
+    people = [thing(f"person.{n}", name, None, "home") for n, name in enumerate(("Ann A", "Ann B", "Ben C"))]
+    home = _of(lib, lamps[0], *people, areas=areas)
+    for kind, face, names in (("iphone", "handtally", ["Ann A", "Ann B", "Ben"]), ("watch", "count", ["Ann A", "Ann B"])):
+        assert [tile["live"]["set"]["name"] for tile in _tiles(lib, home, _page(lib, home, "game", kind), face)] == names
+    assert lib.looks._short_names(["Ann", "Ann", "Ben"]) == ["Ann", "Ann 2", "Ben"]
+
+
+def test_no_vacation_mode_among_the_holiday_lights(lib) -> None:  # noqa: F811
+    names = ("Holiday Mode", "Holiday", "Christmas Vacation Mode", "Holiday Lights", "Christmas Tree")
+    home = _of(lib, *(thing(f"input_boolean.s{n}", name) for n, name in enumerate(names)), thing("scene.a", "Cozy"))
+    plate = _tiles(lib, home, _page(lib, home, "holidays", "iphone"), "brassplate")[0]
+    assert {plate["entityId"], *plate["live"]["with"]["more"]} == {"input_boolean.s3", "input_boolean.s4"}
+
+
+def test_the_bathrooms_water_is_no_kettles(lib) -> None:  # noqa: F811
+    areas = [{"id": "bath", "name": "Bathroom"}, {"id": "kitchen", "name": "Kitchen"}]
+    warm = {"unit_of_measurement": "°C"}
+    lamp = thing("light.a", "Lamp", "bath", attributes=dict(DIM))
+    kettle = thing("sensor.kettle", "Kettle Temperature", "kitchen", "20", dict(warm), device_class="temperature")
+    heater = thing("water_heater.boiler", "Water Heater", None, "eco", {"current_temperature": 50})
+    tank = thing("sensor.tank", "Hot Water", None, "50", dict(warm), device_class="temperature")
+    for more, found in (([], []), ([heater], ["water_heater.boiler"]), ([tank], ["sensor.tank"])):
+        home = _of(lib, lamp, kettle, *more, areas=areas)
+        assert [tile["entityId"] for tile in _tiles(lib, home, _page(lib, home, "bathroom", "iphone"), "glasskettle")] == found
 
 
 # ── other homes ──────────────────────────────────────────────────────────

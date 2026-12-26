@@ -1187,3 +1187,85 @@ def test_a_button_pressed_by_hand_is_not_pressed_again(env):
     _note(env, "script.coffee", "on")
     env.hooks.run_due(NOW + 3600)
     assert env.hooks.calls == [] and _reasons(env) == ["already_there"] * 2
+
+
+def _slow_to_say(env, seconds: float = 1) -> None:
+    """The player says its new volume a little later."""
+    hooks, sends = env.hooks, env.hooks.call_with
+
+    async def late(entity_id, service, data, user_id):
+        held = hooks.attrs[entity_id]["volume_level"]
+        await sends(entity_id, service, data, user_id)
+        hooks.attrs[entity_id]["volume_level"] = held
+
+        async def says() -> None:
+            hooks.attrs[entity_id]["volume_level"] = data["volume_level"]
+
+        hooks.schedule(hooks.t + seconds, says)
+
+    hooks.call_with = late
+
+
+@pytest.mark.parametrize("how", ["start", "change"])
+def test_a_short_new_end_still_knows_the_full_volume(env, how):
+    _player(env, volume_level=0.5)
+    _slow_to_say(env)
+    env.start(PLAYER, 10, "off", softer=True)
+    env.hooks.t = NOW + 479
+    _walk_to(env, NOW + 570)
+    assert env.hooks.attrs[PLAYER]["volume_level"] < 0.2
+    if how == "start":
+        env.start(PLAYER, 1, "off", softer=True)
+    else:
+        env.change(PLAYER, minutes=1)
+    assert max(_walk_to(env, NOW + 629)[10:]) < 0.3
+    _walk_to(env, NOW + 640)
+    assert env.hooks.attrs[PLAYER]["volume_level"] == 0.5
+    assert env.hooks.calls == [(PLAYER, "media_stop", "u1")]
+
+
+def test_a_new_timer_takes_the_volume_of_one_that_waits_to_stop(env):
+    _player(env, volume_level=0.5)
+    env.start(PLAYER, 10, "off", softer=True)
+    env.hooks.t = NOW + 479
+    _walk_to(env, NOW + 599)
+    env.hooks.fail_calls = True
+    env.hooks.run_due(NOW + 600)
+    env.hooks.fail_calls = False
+    env.start(PLAYER, 30, "off")
+    assert _walk_to(env, NOW + 601)[-1] == 0.5
+
+
+@pytest.mark.parametrize("how", ["change", "shutdown"])
+def test_a_step_on_its_way_does_not_go_on_after_a_change(env, how):
+    _player(env, volume_level=0.5)
+    env.start(PLAYER, 10, "off", softer=True)
+    env.hooks.t = NOW + 479
+    _walk_to(env, NOW + 500)
+    sends = env.hooks.call_with
+
+    async def meanwhile(entity_id, service, data, user_id):
+        env.hooks.call_with = sends
+        if how == "change":
+            await env.timers.async_change(PLAYER, "u1", minutes=30)
+        else:
+            env.timers.async_shutdown()
+        await sends(entity_id, service, data, user_id)
+
+    env.hooks.call_with = meanwhile
+    _walk_to(env, NOW + 511)
+    before = len(env.hooks.data_calls)
+    _walk_to(env, NOW + 580)
+    assert len(env.hooks.data_calls) == before
+
+
+@pytest.mark.parametrize(("entity", "end"), [("button.feeder", "press"), ("script.coffee", "run")])
+def test_a_press_that_failed_is_not_done_again(env, entity, end):
+    # The feeder may have had it all the same.
+    env.hooks.states[entity] = "off"
+    env.start(entity, None, end, until=NOW + 3600)
+    env.hooks.fail_calls = True
+    env.hooks.run_due(NOW + 3600)
+    env.hooks.fail_calls = False
+    env.hooks.run_due(NOW + 3700)
+    assert env.hooks.calls == [] and _reasons(env) == ["failed"]

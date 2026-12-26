@@ -19,11 +19,22 @@ if _PKG not in sys.modules:
     sys.modules[_PKG] = _package
 un = importlib.import_module(f"{_PKG}.unattended")
 
-CLASSES = {"cover.garage": "garage", "cover.blind": "blind", "cover.gate": "gate"}
+GARAGE = "switch.garage_door"
+CLASSES = {"cover.garage": "garage", "cover.blind": "blind", "cover.gate": "gate", "cover.door_blind": "blind"}
 HEARD = {"input_button.guest": ["automation.other"], "input_button.tea": ["automation.kettle"]}
-MEMBERS = {"group.house": ["group.all"], "group.tasks": ["script.other"], "group.lamps": ["light.a"], "scene.film": ["light.a", "cover.blind"], "scene.away": ["light.a", "lock.front"], "group.all": ["lock.front"]}
+MEMBERS = {"group.house": ["group.all"], "group.tasks": ["script.other"], "group.lamps": ["light.a"], "scene.film": ["light.a", "cover.blind"], "scene.away": ["light.a", "lock.front"], "group.all": ["lock.front"],
+           "scene.evening": ["light.a", GARAGE], "switch.outside": ["switch.pump", GARAGE], "switch.both": ["switch.a", "switch.b"],
+           "scene.day": ["light.a", "cover.door_blind", "switch.coffee"]}
 SIBLINGS = {"button.identify": ["button.identify", "lock.front"], "button.lamp": ["button.lamp", "light.a"],
-            "button.toggle": ["button.toggle", "cover.garage"]}
+            "button.toggle": ["button.toggle", "cover.garage"], "button.ten_minutes": ["valve.lawn"],
+            "button.pulse": ["cover.main"], "button.tilt": ["cover.blind"]}
+
+
+class Template:
+    """What Home Assistant makes of a templated text."""
+
+    def __init__(self, template: str) -> None:
+        self.template = template
 
 
 def _opens(entity_id: str, steps: dict | None = None, name: str = "") -> bool:
@@ -42,6 +53,7 @@ def test_a_name_that_says_so(name) -> None:
 
 def test_the_device_of_a_button() -> None:
     assert _opens("button.identify") and _opens("button.toggle")
+    assert _opens("button.ten_minutes") and _opens("button.pulse") and not _opens("button.tilt")
     assert not _opens("button.lamp") and not _opens("input_button.feed_the_cat", name="Feed the cat")
 
 
@@ -85,6 +97,23 @@ def test_a_button_an_automation_waits_for() -> None:
         {"action": "input_select.select_option", "data": {"option": "Disarm"}, "target": {"entity_id": "input_select.mode"}},
         {"device_id": "abc", "domain": "lock", "type": "unlock", "entity_id": "lock.front"},
         {"device_id": "abc", "domain": "cover", "type": "open", "entity_id": "a1b2"},
+        {"action": "alarmo.disarm", "data": {"entity_id": "alarm_control_panel.alarmo", "code": "1234"}},
+        {"action": "nuki.lock_n_go", "target": {"entity_id": "lock.front"}},
+        {"action": "envisalink.alarm_keypress", "data": {"keypress": "1234"}},
+        {"action": "vendor.pulse", "target": {"entity_id": "cover.main"}},
+        {"action": "zha.warning_device_warn", "data": {"ieee": "00:11"}},
+        {"action": "conversation.process", "data": {"text": "unlock it"}},
+        {"device_id": "abc", "domain": "zha", "type": "squawk"},
+        {"device_id": "abc", "domain": "zha", "type": "warn"},
+        {"device_id": "abc", "domain": "select", "type": "select_option", "option": "Disarm"},
+        {"device_id": "abc", "domain": "switch", "type": "turn_on", "entity_id": "switch.outside"},
+        {"scene": "scene.evening"},
+        {"action": "scene.turn_on", "target": {"entity_id": "scene.evening"}},
+        {"action": "scene.apply", "data": {"entities": {GARAGE: "on"}}},
+        {"action": "switch.turn_on", "target": {"entity_id": "switch.outside"}},
+        {"action": "homeassistant.turn_on", "target": {"entity_id": "switch.outside"}},
+        {"action": "mqtt.publish", "data": {"topic": Template("{{ which }}/set"), "payload": "ON"}},
+        {"action": "select.select_option", "data": {"option": "{{ mode }}"}, "target": {"entity_id": "select.mode"}},
         {"if": [], "then": [{"action": "lock.unlock"}]},
         {"choose": [{"conditions": [], "sequence": [{"action": "lock.unlock"}]}]},
         {"repeat": {"count": 2, "sequence": [{"parallel": [{"action": "siren.turn_on"}]}]}},
@@ -113,6 +142,13 @@ def test_a_step_that_opens(step) -> None:
         {"action": "mqtt.publish", "data": {"topic": "kitchen/lamp/set", "payload": "ON"}},
         {"action": "number.set_value", "data": {"value": 40}, "target": {"entity_id": "number.fish_light"}},
         {"wait_template": "{{ true }}"},
+        {"action": "number.set_value", "data": {"value": Template("{{ 4 }}")}, "target": {"entity_id": "number.fish_light"}},
+        {"action": "alarmo.arm", "data": {"entity_id": "alarm_control_panel.alarmo"}},
+        {"action": "nuki.lock", "target": {"entity_id": "lock.front"}},
+        {"action": "tts.speak", "data": {"message": "Unlock the door"}},
+        {"action": "climate.set_temperature", "data": {"temperature": 20}, "target": {"entity_id": "climate.hall"}},
+        {"action": "scene.turn_on", "target": {"entity_id": "scene.day"}},
+        {"action": "switch.turn_on", "target": {"entity_id": "switch.both"}},
         {"device_id": "abc", "domain": "light", "type": "turn_on", "entity_id": "light.a"},
     ],
 )

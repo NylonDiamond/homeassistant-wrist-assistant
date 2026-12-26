@@ -66,6 +66,9 @@ export interface LiveDraw {
   color: string | undefined;
   /** Nothing of the home stands behind the tile: draw good samples. */
   sample: boolean;
+  /** Only a picture of the kind, as on the cards of Add tile. What is only in
+   * the history has good values there. */
+  card?: boolean | undefined;
   /** The name of an entity, short of the room it is in. */
   nameOf: (entity: LiveEntity) => string;
   /** The name of an area of the home. */

@@ -48,6 +48,14 @@ describe("tiles on another page", () => {
     for (const p of [same, other]) expect(resolveTileStyles(byEntity(p, "light.a"), p).color).toBe(resolveTileStyles(byEntity(from, "light.a"), from).color);
   });
 
+  it("keep the style of the page they come from", () => {
+    const dressOf = (from: Record<string, unknown>, to: Record<string, unknown>) =>
+      byEntity(tilesToPage(page("HERE", [tile("A", "light.a", 0, 0)], from), ["A"], page("T", [], to), "iphone", "move", options).page, "light.a").dress;
+    expect(dressOf({ dress: "paper" }, {})).toBe("paper");
+    expect(dressOf({}, { dress: "paper" })).toBe("none");
+    expect(dressOf({ dress: "paper" }, { dress: "paper" })).toBeUndefined();
+  });
+
   it("leave out, by name, one the page may hold only once and has", () => {
     const map = (id: string) => tile(id, "home_map.7B1E0C2A", 0, 0, 4, 2);
     const nameOf = () => "Home map";

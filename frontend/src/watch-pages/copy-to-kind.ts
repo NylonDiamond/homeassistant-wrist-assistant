@@ -22,6 +22,7 @@ import { type WatchPage, type WatchPageTile, isJsonObject, tileDrawsOn, tileEnti
 import { liveTileFaces, liveWithoutPages } from "./live-tiles.js";
 import { pageFilledForPad, pageFromPad } from "./pad-copy.js";
 import { moveNewSize, moveTileWorks } from "./page-moves.js";
+import { keepTileDress } from "./live/dress/list.js";
 import { keepTileLook, resolveTileStyles } from "./page-styles.js";
 import type { WatchPagesNote } from "./save-note.js";
 import { watchTileControl } from "./tile-control-model.js";
@@ -476,7 +477,7 @@ export function copyTilesToPage(source: WatchPage, tileIds: readonly string[], t
     }
     const { groupId: _group, ...drawn } = resolveTileStyles(tile, source);
     const copy = withNewTileIds({ ...withoutLostPages(drawn as WatchPageTile, options), ...sizeThere(drawn as WatchPageTile, kind) } as WatchPageTile);
-    out.page = placeNewWatchTile(out.page, keepTileLook(copy, out.page), true);
+    out.page = placeNewWatchTile(out.page, keepTileLook(keepTileDress(copy, source, out.page), out.page), true);
     out.added.push(String(copy.id));
   }
   return out;

@@ -10,6 +10,7 @@ import type { LibraryStore } from "../library/store.js";
 import { kindIcon } from "../page-kind.js";
 import { uiIcon } from "../ui-icons.js";
 import { pickedTiles } from "./copy-to-kind.js";
+import { offLine, tilesOffLines } from "./copy-to-kind-dialog.js";
 import { type LinkDevice, kindWord } from "./devices.js";
 import type { WatchPage } from "./model.js";
 import { type TilesGone, type ToPageAct, type ToPageOptions, TilesTrip, toPageHint, toPageSaid, toPageTargets, toPageTitle } from "./to-page.js";
@@ -130,7 +131,8 @@ export class ToPageDialog implements ReactiveController {
           ${targets === undefined ? html`<div class="ck-list" aria-hidden="true">${[0, 1, 2].map(() => html`<span class="ck-to ck-wait"></span>`)}</div>`
             : targets.length === 0 ? html`<p class="ck-left">There is no other ${kindWord(form.kind, input.devices)} page they can go to. Make one with New page.</p>`
             : html`<div class="ck-list">${targets.map((t) => html`<button type="button" class="ck-to" data-to=${t.itemId} ?disabled=${t.off || busy} @click=${() => void this.send(form, t.itemId)}>
-                ${uiIcon(kindIcon(form.kind))}<span>${t.name}</span><small>${form.busy === t.itemId ? (form.act === "move" ? "Moving…" : "Copying…") : t.where}</small></button>`)}</div>`}
+                ${uiIcon(kindIcon(form.kind))}<span>${t.name}</span><small>${form.busy === t.itemId ? (form.act === "move" ? "Moving…" : "Copying…") : t.where}</small></button>`)}</div>
+              ${tilesOffLines(form.page, form.tileIds, input.library, targets, input.devices).map(offLine)}`}
           ${form.problem === undefined ? nothing : html`<p class="lt-line err" role="alert">${form.problem}</p>`}
         </div>
       </div>

@@ -6,7 +6,8 @@ import { SymbolBrowser } from "../src/symbols.js";
 import { renderAddTile } from "../src/watch-pages/add-tile.js";
 import { WatchPagesDraft } from "../src/watch-pages/draft.js";
 import { type AddTileHost, NO_ICONS, type TileSettingsHost } from "../src/watch-pages/editor-host.js";
-import { renderLive } from "../src/watch-pages/live-settings.js";
+import { renderLive, renderLooks } from "../src/watch-pages/live-settings.js";
+import { LIVE_FACES, liveFaceFits, liveIsLook } from "../src/watch-pages/live-tiles.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
 import { renderTileSettings } from "../src/watch-pages/tile-settings.js";
 
@@ -125,6 +126,21 @@ describe("a live tile's settings", () => {
     const drawn = (more: Record<string, unknown>) => flat(renderTileSettings(hostOf([tile("light.sofa")], more).host));
     expect(drawn({ liveOff: why })).toContain(`${why} It is drawn as a button there.`);
     expect(drawn({})).not.toContain("It is drawn as a button there.");
+  });
+
+  it("say where a newer look is only a button, and offer no other of them", () => {
+    const why = "Old iPhone needs a newer HouseLit for the newer looks.";
+    const later = LIVE_FACES.filter((face) => liveIsLook(face) && liveFaceFits(face, HASS.states["light.sofa"]!));
+    const drawn = (face: string, more: Record<string, unknown>) => flat(renderTileSettings(hostOf([tile("light.sofa", { live: { face } })], more).host));
+    expect(drawn(later[0]!.id, { looksOff: why })).toContain(`${why} It is drawn as a button there.`);
+    expect(drawn("light", { looksOff: why })).not.toContain("It is drawn as a button there.");
+    const cards = (more: Record<string, unknown>) => {
+      const text = flat(renderLooks(hostOf([tile("light.sofa", { live: { face: "light" } })], { ...more, uiState: new Map([["lv:looks:T", { all: true }]]) }).host, "Works as"));
+      return { text, names: later.filter((face) => text.includes(face.name)).length };
+    };
+    expect(cards({}).names).toBeGreaterThan(0);
+    expect(cards({ looksOff: why }).names).toBe(0);
+    expect(cards({ looksOff: why }).text).toContain(why);
   });
 });
 
