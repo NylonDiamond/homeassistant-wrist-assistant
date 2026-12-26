@@ -247,6 +247,31 @@ export function setWatchHomeMapTapLights(document: WatchPagesDocument, pageId: s
   });
 }
 
+/** The tile key that makes an iPad draw the Home map tile as the live 3D map,
+ * on the page itself: its floors to pick, its rooms' names and lights, and it
+ * takes its own touches. Only on an iPad page; every other device draws the
+ * still map. */
+export const WATCH_HOME_MAP_LIVE_KEY = "homeMapLive";
+
+/** The line under the Live map switch. */
+export const WATCH_HOME_MAP_LIVE_HINT =
+  "The house in 3D on the page itself. Drag it to turn it, tap a bulb for the room's lights, and tap a room to pick it.";
+
+/** Whether the tile is the live map (`homeMapLive`). One room alone never is. */
+export function watchHomeMapIsLive(tile: Pick<WatchPageTile, "entityId"> & Record<string, unknown>): boolean {
+  return tile[WATCH_HOME_MAP_LIVE_KEY] === true && typeof tile.homeMapRoomId !== "string";
+}
+
+/** Turn the live map on (stores true) or off (removes the key). A tile of
+ * another kind changes nothing. */
+export function setWatchHomeMapLive(document: WatchPagesDocument, pageId: string, tileId: string, on: boolean): WatchPagesDocument {
+  if (typeof on !== "boolean") return document;
+  return editTile(document, pageId, tileId, (tile) => {
+    if (!isWatchHomeMapTile(tile) || (tile[WATCH_HOME_MAP_LIVE_KEY] === true) === on) return tile;
+    return on ? withKey(tile, WATCH_HOME_MAP_LIVE_KEY, true) : withoutKey(tile, WATCH_HOME_MAP_LIVE_KEY);
+  });
+}
+
 /** The tile key that holds a Home map tile's look, on both devices. Absent
  * is the home style's look (plan when the map has none). */
 export const WATCH_HOME_MAP_LOOK_KEY = "homeMapLook";

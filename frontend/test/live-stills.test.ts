@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { LIVE_HOME, LIVE_STATES } from "../dev/live-home.js";
-import { LIVE_FACES, type LiveFace, liveFace } from "../src/watch-pages/live-tiles.js";
+import { LIVE_FACES, type LiveFace, PAD_FACES, liveFace } from "../src/watch-pages/live-tiles.js";
 import { fillColor, kelvinRgb } from "../src/watch-pages/live/kit.js";
 import { LOOKS_BOARDS, isLooksBoard, loadAllLooks, loadedLooks } from "../src/watch-pages/live/looks/index.js";
 import { LIVE_FAMILIES } from "../src/watch-pages/live/registry.js";
@@ -30,7 +30,7 @@ const light = liveFace("light")!;
 describe("the drawers", () => {
   it("are one for every face of the table, each in one family", () => {
     const drawn = Object.values(LIVE_FAMILIES).flatMap((family) => Object.keys(family.stills));
-    expect([...drawn].sort()).toEqual(LIVE_FACES.filter((face) => !isLooksBoard(face.board)).map((face) => face.id).sort());
+    expect([...drawn].sort()).toEqual([...LIVE_FACES, ...PAD_FACES].filter((face) => !isLooksBoard(face.board)).map((face) => face.id).sort());
   });
 
   it("are the newer looks' in the file of their board, which comes later", async () => {

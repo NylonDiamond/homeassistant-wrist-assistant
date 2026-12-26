@@ -21,13 +21,13 @@ const FIXTURE = JSON.parse(read("tests", "fixtures", "live_pages", "pages.json")
 };
 const PAGES = [FIXTURE.pages, FIXTURE.rooms, FIXTURE.pad_pages].flatMap((both) =>
   Object.entries(both).flatMap(([name, page]) => Object.entries(page).map(([kind, one]) => [`${name} ${kind}`, one] as [string, WatchPage])));
-// The faces only an iPad page has, which the panel's own table has not.
-const PAD_FACES = (JSON.parse(read("custom_components", "wrist_assistant", "pad_faces.json")) as { faces: { id: string }[] }).faces.map((face) => face.id);
 
 describe("the pages of live tiles", () => {
   it("are laid out by the panel's own table", () => {
     expect(read("custom_components", "wrist_assistant", "live_tiles.json"))
       .toBe(read("frontend", "src", "watch-pages", "live-tiles.json"));
+    // Home Assistant leads for the faces only an iPad page has.
+    expect(read("frontend", "src", "watch-pages", "pad-faces.json")).toBe(read("custom_components", "wrist_assistant", "pad_faces.json"));
   });
 
   it.each(PAGES)("%s keeps every tile when the panel dresses it", (_name, page) => {
@@ -37,7 +37,7 @@ describe("the pages of live tiles", () => {
   it.each(PAGES)("%s holds only tiles of the table, none under its face's smallest size", (name, page) => {
     const device = name.endsWith("watch") ? "watch" : "iphone";
     for (const tile of page.items as WatchPageTile[]) {
-      if (name.endsWith("ipad") && (tile.homeMapLive === true || PAD_FACES.includes(readLive(tile).face ?? ""))) continue;
+      if (name.endsWith("ipad") && tile.homeMapLive === true) continue;
       if (!isLiveTile(tile)) {
         expect(tile.tileControl, tileEntityId(tile)).toBe("player");
         continue;

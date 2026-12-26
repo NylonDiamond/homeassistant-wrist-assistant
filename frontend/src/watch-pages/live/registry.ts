@@ -13,6 +13,7 @@ import { liveFace } from "../live-tiles.js";
 import { isLooksBoard, loadedLooks } from "./looks/index.js";
 import { plainStill, quietStill } from "./plain.js";
 import { roomFamily } from "./room.js";
+import { roompaneFamily } from "./roompane.js";
 import { timeFamily } from "./time.js";
 import { weatherFamily } from "./weather.js";
 import { shadesFamily } from "./shades.js";
@@ -27,6 +28,7 @@ import { upkeepFamily } from "./upkeep.js";
 
 export const LIVE_FAMILIES: Readonly<Record<string, LiveFamily>> = {
   room: roomFamily,
+  roompane: roompaneFamily,
   climate: climateFamily,
   camera: cameraFamily,
   weather: weatherFamily,

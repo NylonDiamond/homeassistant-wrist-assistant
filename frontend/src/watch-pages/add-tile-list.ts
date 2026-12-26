@@ -381,7 +381,7 @@ export const WATCH_ADD_GROUP_TITLES: Readonly<Record<WatchAddGroupKey, string>> 
  * apart from the rest of their board. One the table gains later stands with the
  * things. */
 const LIVE_GROUPS: readonly { key: WatchLiveGroupKey; boards: readonly number[]; faces?: readonly string[] }[] = [
-  { key: "rooms", boards: [1, 10, 23], faces: ["nursery"] },
+  { key: "rooms", boards: [1, 10, 23], faces: ["nursery", "roompane"] },
   { key: "lights", boards: [31, 32, 41] },
   { key: "doors", boards: [35, 42] },
   { key: "warm", boards: [9, 34, 43] },

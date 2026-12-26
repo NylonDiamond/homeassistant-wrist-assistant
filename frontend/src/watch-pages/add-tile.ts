@@ -106,7 +106,7 @@ import {
 } from "./catalog.js";
 import { type AddTileHost, hostDevice, hostDeviceNoun, phoneWordsFor, watchLinkDocument } from "./editor-host.js";
 import { type LiveCar, liveAsksRoom, liveEntityOf, liveOffers } from "./live-home.js";
-import { type LiveFace, isLiveEntityId, isLiveTile, liveIsLook, liveTileFace, readLive } from "./live-tiles.js";
+import { type LiveFace, PAD_FACES, isLiveEntityId, isLiveTile, liveIsLook, liveTileFace, readLive } from "./live-tiles.js";
 import { type HomeMapFloor, homeMapFloorName } from "../home-map/model.js";
 import { WATCH_HOME_MAP_ADD_WORDS, watchHomeMapAddFloors, watchHomeMapAddedText } from "./home-map-tile.js";
 import { WATCH_MAP_PAGE_WORDS, makeWatchMapPage, watchMapPageAddRemovedCount } from "./map-page.js";
@@ -689,6 +689,8 @@ function otherTiles(host: AddTileViewHost, view: AddTileView, pool: WatchAddPool
   const liveSpec = (key: WatchAddCardKey, face: LiveFace, found: (w: { label: string; hint: string }) => boolean): Spec | undefined => {
     const words = { label: face.name, hint: face.for };
     if (!found(words) || !home.faces.has(face.id)) return undefined;
+    // Beside the live map of an iPad page: no other device draws it.
+    if (PAD_FACES.includes(face) && host.form !== "ipad") return undefined;
     // A device of the page that does not draw it would show a button that does
     // nothing: the card stays, off, and says why.
     const why = host.liveOff ?? (liveIsLook(face) ? host.looksOff : undefined);

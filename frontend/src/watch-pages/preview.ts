@@ -35,7 +35,7 @@ import type { HassEntityState, HassLike } from "../ha-api.js";
 import "./camera-live.js";
 import { type IconProvider, renderLayout } from "../renderer.js";
 import type { ResolvedLayout } from "../resolver.js";
-import { pageColumns, pageZoomCap } from "../page-kind.js";
+import { isPadPage, pageColumns, pageZoomCap } from "../page-kind.js";
 import { PAD_BAR_HEIGHT, renderPadBar } from "../pad-frame.js";
 import { padReflowPage } from "./pad-grid.js";
 import { DESIGNER_KIND, designerBoxOf, designerConfigOf, designerLayout, designerStoredTemplate, designerTemplateKey } from "./designer-tile.js";
@@ -78,9 +78,9 @@ import {
 import { uiIcon } from "../ui-icons.js";
 import { watchPageTheme, watchPageValue } from "./page-settings-model.js";
 import { watchTextPlaceholder, watchTextSubmit, watchWebURL } from "./phone-tiles-model.js";
-import { type HomeMapDocument, homeMapLightsOn } from "../home-map/model.js";
+import { type HomeMapDocument, homeMapFloorName, homeMapLightsOn } from "../home-map/model.js";
 import { HOME_TILE_DEFAULT_TURN, homeTileArt, homeTileGround, homeTileLightsColor, homeTilePlanRect, homeTileTitleColor } from "../home-map/tile-art.js";
-import { watchHomeMapArtOptions, watchHomeMapDrawnFloor, watchHomeMapRoomOf, watchHomeMapTileTitle, watchHomeMapTileWords } from "./home-map-tile.js";
+import { watchHomeMapArtOptions, watchHomeMapDrawnFloor, watchHomeMapIsLive, watchHomeMapRoomOf, watchHomeMapTileTitle, watchHomeMapTileWords } from "./home-map-tile.js";
 import { watchPagePhoto, watchPagePhotoStyle } from "./page-photo.js";
 import { liveTileFaceIn } from "./live-home.js";
 import { isLiveTile } from "./live-tiles.js";
@@ -3916,7 +3916,10 @@ function homeMapFace(tile: WatchPageTile, width: number, height: number, box: st
   const side = Math.min(width, height);
   // The look keys by the tile rule: the tile's own, else the map's home
   // style, else the defaults.
-  const options = watchHomeMapArtOptions(keyed, input.homeMap);
+  // An iPad's live map (`homeMapLive`) is the 3D view, as a map page is.
+  const live = isPadPage(input.page) && watchHomeMapIsLive(keyed);
+  const stored = watchHomeMapArtOptions(keyed, input.homeMap);
+  const options: typeof stored = live ? { ...stored, look: MAP_PAGE_PREVIEW_LOOK, turn: HOME_TILE_DEFAULT_TURN, names: true, devices: "all", glow: true, tapLights: false } : stored;
   const look = options.look;
   const phone = input.phone !== undefined;
   // A short tile keeps the picture and drops the line.
@@ -3945,11 +3948,14 @@ function homeMapFace(tile: WatchPageTile, width: number, height: number, box: st
   // The iPhone's words, or the watch's smaller ones. The title shows only
   // where the picture leaves it room, on a tile taller than 90 points.
   const inset = (phone ? 10 : 5) * s;
-  const showTitle = tileShowsLabel(tile) && height > 90;
+  const showTitle = !live && tileShowsLabel(tile) && height > 90;
+  // Its floors stand over it, the one shown in white.
+  const floors = live && (input.homeMap?.floors.length ?? 0) > 1 ? [...input.homeMap!.floors].sort((a, b) => b.story - a.story) : [];
   return html`<div class="wp-tile wp-hm-face" data-home-map=${floor.id} data-home-map-room=${room?.id ?? nothing} data-look=${look}
     style=${`${box}border-radius:${radius}px;background:${homeTileGround(look, s)}`} title=${title ?? nothing}>
     <svg class="wp-hm-plan" data-look=${look} viewBox=${`0 0 ${rect.width} ${rect.height}`} aria-hidden="true"
       style=${`left:${rect.x * s}px;top:${rect.y * s}px;width:${rect.width * s}px;height:${rect.height * s}px`}>${art}</svg>
+    ${floors.length > 0 ? html`<span class="wp-hm-floors" style=${`left:${15 * s}px;top:${15 * s}px;gap:${6 * s}px;font-size:${13 * s}px`}>${floors.map((one) => html`<b class=${one.id === floor.id ? "on" : ""} style=${`padding:0 ${13 * s}px;height:${31 * s}px`}>${homeMapFloorName(one)}</b>`)}</span>` : nothing}
     ${showTitle ? html`<span class="wp-hm-title" style=${`left:${inset}px;top:${inset}px;right:${inset}px;font-size:${(phone ? 13 : 11) * s}px;color:${homeTileTitleColor(look)}`}>${name}</span>` : nothing}
     ${showWords ? html`<span class="wp-hm-words" style=${`left:${inset}px;bottom:${inset}px;right:${inset}px;font-size:${(phone ? 12 : 10) * s}px;color:${homeTileLightsColor(look, lit)}`}>${words}</span>` : nothing}
   </div>`;
@@ -4777,6 +4783,9 @@ export const watchPagePreviewStyles = css`
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .wp-hm-title { font-weight: 600; }
+  .wp-hm-floors { position: absolute; display: flex; pointer-events: none; }
+  .wp-hm-floors b { display: inline-flex; align-items: center; border-radius: 99px; font-weight: 600; color: #fff; background: rgba(61, 61, 61, 0.86); white-space: nowrap; }
+  .wp-hm-floors b.on { color: #000; background: #fff; }
   .wp-hm-words { font-weight: 500; }
   .wp-hm-empty .wp-hm-words { position: static; flex: none; text-align: center; font-weight: 600; }
   /* A map page on the iPhone: the whole pages area is the map. */
