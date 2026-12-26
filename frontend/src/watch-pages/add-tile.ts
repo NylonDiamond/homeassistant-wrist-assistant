@@ -105,7 +105,7 @@ import {
   watchNoPhoneLibraryText,
 } from "./catalog.js";
 import { type AddTileHost, hostDevice, hostDeviceNoun, watchLinkDocument } from "./editor-host.js";
-import { type LiveCar, liveAsksRoom, liveEntityOf, liveOffers } from "./live-home.js";
+import { type LiveCar, liveAsksCar, liveAsksRoom, liveEntityOf, liveOffers } from "./live-home.js";
 import { type LiveFace, isLiveEntityId, isLiveTile, liveIsLook, liveTileFace, readLive } from "./live-tiles.js";
 import { type HomeMapFloor, homeMapFloorName } from "../home-map/model.js";
 import { WATCH_HOME_MAP_ADD_WORDS, watchHomeMapAddFloors, watchHomeMapAddedText } from "./home-map-tile.js";
@@ -697,7 +697,7 @@ function otherTiles(host: AddTileViewHost, view: AddTileView, pool: WatchAddPool
     const asksRoom = liveAsksRoom(face);
     const offers = asksRoom
       ? [...(home.rooms.get(face.id) ?? [])].sort((a, b) => Number(b.id === own) - Number(a.id === own)).map((room) => ({ offer: liveOffer(host, view, face, { room }), tag: room.id === own ? "This page's room" : undefined }))
-      : face.id === "car" ? home.cars.map((car) => ({ offer: liveOffer(host, view, face, { car }), tag: undefined }))
+      : liveAsksCar(face) ? home.cars.map((car) => ({ offer: liveOffer(host, view, face, { car }), tag: undefined }))
       : [{ offer: liveOffer(host, view, face), tag: undefined }];
     if (offers.length === 1 || why !== undefined) return { ...base, options: { does: offers[0]!.offer, disabled: why !== undefined, why, whyId: "at-live-off" } };
     const list = `live:${face.id}` as const;

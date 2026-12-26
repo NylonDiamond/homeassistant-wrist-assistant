@@ -6,7 +6,7 @@ import { clamp, rgbCss } from "../kit.js";
 import { type Mood, type Rect, type Skin, type Svg, arc, box, compose, cover, curveOf, disc, isBar, isFigures, isLamp, mix, moodOf, pick, placesIn, polar, r1, round, say, shape, shareOf, sheet, shownValue, sign, thin, written, sayKey } from "./draw.js";
 import type { LiveDressDraw, LiveDressStill } from "./index.js";
 import { groundCss, rimCss, sizeOf, toneColor } from "./parts.js";
-import type { LivePlain } from "./plain.js";
+import { wholeKeys, type LivePlain } from "./plain.js";
 
 /** Each ring of the glow: how wide beside the tube, and how strong. */
 const GLOW: readonly (readonly [number, number])[] = [[7, 0.035], [5.6, 0.045], [4.4, 0.06], [3.3, 0.09], [2.4, 0.14], [1.7, 0.24]];
@@ -161,7 +161,7 @@ function clockTile(plain: LivePlain, d: LiveDressDraw, skin: Skin): Svg {
     return svg`${ring}<g transform=${`translate(${i} ${i})`}>${compose({ ...neonSkin(plain, inner), pad: pick(d, 11, 7), badge: (bx, by, br) => sign(d, plain.icon, bx, by, br * 1.4, isOn ? d.color("ink", mood) : "#8f868b") })}</g>`;
   }
   const pad = i + pick(d, 11, 6), room = w - pad * 2;
-  const keyR = pick(d, 20, 13.5), hasKeys = plain.buttons.length > 0 && h >= pick(d, 150, 92) && w >= pick(d, 105, 60);
+  const keyR = pick(d, 20, 13.5), keys = h < pick(d, 150, 92) || w < pick(d, 105, 60) ? [] : wholeKeys(plain.buttons, plain.buttons.slice(0, Math.floor((room + keyR * 0.6) / (keyR * 2.6)))), hasKeys = keys.length > 0;
   const keyRoom = hasKeys ? keyR * 2 + pick(d, 12, 6) : 0, free = h - pad * 1.6 - keyRoom;
   const ns = sizeOf(d, "name"), ss = sizeOf(d, "small");
   const names = free >= pick(d, 50, 34) ? 1 : 0, lines = plain.line !== "" && free >= pick(d, 78, 54) ? 1 : 0;
@@ -169,8 +169,7 @@ function clockTile(plain: LivePlain, d: LiveDressDraw, skin: Skin): Svg {
   const size = Math.min(isFigures(value) ? room / 2.1 : room / 2.6, (free - under) * 1.05, pick(d, 74, 44));
   const said = skin.word("big", value, 0, 0, room, { at: "middle", size, lit: true });
   const high = said.size * 0.69 + under, top = (h - keyRoom - high) / 2, base = top + said.size * 0.69;
-  const count = Math.min(plain.buttons.length, Math.floor((room + keyR * 0.6) / (keyR * 2.6)));
-  return svg`${ring}${skin.word("big", value, x, base, room, { at: "middle", size, lit: true }).body}${names === 0 ? nothing : skin.word("name", plain.name, x, base + ns * 1.3, room, { at: "middle" }).body}${lines === 0 ? nothing : skin.word("small", plain.line, x, base + ns * 1.3 + ss * 1.3, room, { at: "middle" }).body}${hasKeys ? plain.buttons.slice(0, count).map((key, n) => skin.key(key, x + (n - (count - 1) / 2) * keyR * 2.6, h - i - pick(d, 11, 6) - keyR, keyR)) : nothing}`;
+  return svg`${ring}${skin.word("big", value, x, base, room, { at: "middle", size, lit: true }).body}${names === 0 ? nothing : skin.word("name", plain.name, x, base + ns * 1.3, room, { at: "middle" }).body}${lines === 0 ? nothing : skin.word("small", plain.line, x, base + ns * 1.3 + ss * 1.3, room, { at: "middle" }).body}${hasKeys ? keys.map((key, n) => skin.key(key, x + (n - (keys.length - 1) / 2) * keyR * 2.6, h - i - pick(d, 11, 6) - keyR, keyR)) : nothing}`;
 }
 
 export const neonDress: LiveDressStill = {

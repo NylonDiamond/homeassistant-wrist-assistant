@@ -45,8 +45,10 @@ export const canary: LiveStill = (t) => {
   const notes = bad || some || gone ? nothing : [[29, 6, 13, 0.9], [40, -2, 10, 0.5]].map(([x, y, z, o]) => html`<div class="nt" style=${`left:${f1(cx + x! * k)}px;top:${f1((w ? 3 : 7) + y! * k)}px;opacity:${o}`}>${t.symbol("music.note", Math.max(6, Math.round(z! * k)))}</div>`);
   const wide = w0 > 130;
   const shown = ppm === undefined ? undefined : digits(ppm, ppm < 10 && ppm % 1 !== 0 ? 1 : 0);
+  // What a gas sensor found is no number of carbon monoxide.
+  const byGas = gas && isOn(says);
   const [name, sub]: [string | string[], string[]] = gone ? ["Not sure", [...SILENT]]
-    : bad ? [w ? "Go out" : "Go outside", shown === undefined ? [gas ? "Gas" : "Carbon monoxide", gas ? "Gas" : "CO"] : [`Carbon monoxide ${shown}`, `CO ${shown} ppm`, `${shown} ppm`]]
+    : bad ? [w ? "Go out" : "Go outside", shown === undefined || byGas ? [gas ? "Gas" : "Carbon monoxide", gas ? "Gas" : "CO"] : [`Carbon monoxide ${shown}`, `CO ${shown} ppm`, `${shown} ppm`]]
       : some ? [[`CO ${shown} ppm`, `${shown} ppm`], ["Not dangerous yet, air the room", "Air the room", "Open up"]]
         : [w ? "Good air" : wide ? "The air is safe" : "Air is safe", shown === undefined ? [gas ? "No gas found" : "No CO found", gas ? "No gas" : "No CO"] : [...(wide ? [`Carbon monoxide ${shown}`] : []), `CO ${shown} ppm`, `${shown} ppm`]];
   return { cls: cls(gone, bad && "bad"), body: html`${picture}${notes}<div class="foot" style="opacity:.8"></div>${middle(t, name, sub)}` };

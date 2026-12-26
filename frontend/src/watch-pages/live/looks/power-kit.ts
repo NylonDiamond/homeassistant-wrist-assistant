@@ -12,7 +12,7 @@ import type { LiveEntity } from "../../live-tiles.js";
 import { kilowatts, wordsOf } from "../art.js";
 import { sizeFor, wholeWords, wordsWidth } from "../fit.js";
 import { type LiveDraw, type LivePicture, artId, clamp, isGone, numberOf } from "../kit.js";
-import { art, hourNow } from "../words.js";
+import { art, digits, hourNow } from "../words.js";
 
 export const SUN = "#ffc53d";
 export const BAT = "#3ecf7c";
@@ -126,6 +126,8 @@ export function powerOf(t: LiveDraw, role: string): number | undefined {
   const known = t.role(role).map(kilowatts).filter((one) => one !== undefined);
   return known.length === 0 ? undefined : known.reduce((sum, one) => sum + one, 0);
 }
+/** An amount in few digits: a small one of a large unit is not nothing. */
+export const amountOf = (v: number): string => (Math.abs(v) < 1 ? String(Number(v.toPrecision(2))) : digits(v, Math.abs(v) < 9.95 ? 1 : 0));
 export const kw = (v: number): string => (Math.abs(v) >= 99.5 ? v.toFixed(0) : v.toFixed(1));
 
 const inKwh = (entity: LiveEntity | undefined, value: number): number => {

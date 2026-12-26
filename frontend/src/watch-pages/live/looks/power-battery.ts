@@ -50,12 +50,19 @@ ${keep ? `<g transform="translate(0 ${f(ky)})"><path d="M${f(l - 1)} 0Q${f(cx)} 
 // ── a candle ─────────────────────────────────────────────────────────────
 
 interface Wax { off: boolean; v: number; hours: number | undefined; words: string; sub: string }
+/** The day it ends: a weekday, and from a week on a date, for the same weekday
+ * is then also a nearer one. */
+export function lastDay(end: Date, now = new Date()): string {
+  const midnight = (day: Date) => new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
+  const days = Math.round((midnight(end) - midnight(now)) / 86_400_000);
+  return end.toLocaleDateString(undefined, days > 6 ? { month: "short", day: "numeric" } : { weekday: "long" });
+}
 /** How long the battery lasts: what it says itself, else what is in it over what
  * the house takes out now. While it fills or rests it has no end. */
 function waxOf(t: LiveDraw): Wax {
   const until = (v: number, hours: number): Wax => {
     const end = hourOf(t) + hours;
-    const words = hours > 24 ? `Until ${new Date(Date.now() + hours * 3_600_000).toLocaleDateString(undefined, { weekday: "long" })}` : `Until ${hours < 3 ? hourWords(Math.round(end * 6) / 6) : hourWords(Math.round(end))}`;
+    const words = hours > 24 ? `Until ${lastDay(new Date(Date.now() + hours * 3_600_000))}` : `Until ${hours < 3 ? hourWords(Math.round(end * 6) / 6) : hourWords(Math.round(end))}`;
     return { off: false, v, hours, words, sub: `${Math.round(v)}% left` };
   };
   if (t.sample) return until(68, 6.5);
@@ -134,13 +141,14 @@ export function pumpOf(t: LiveDraw): Pump {
   const known = [charging, start].filter((one) => !isGone(one));
   const power = powerOf(t, "power");
   const v = percentOf(t.role("level")[0]);
-  const limit = percentOf(t.role("limit")[0]);
+  // "Charging target current" is a number of amps and no limit in percent.
+  const limit = /^%?$/.test(String(t.role("limit")[0]?.attributes?.unit_of_measurement ?? "").trim()) ? percentOf(t.role("limit")[0]) : undefined;
   const plug = t.role("plug")[0];
   const here = isGone(plug) || plug?.state !== "off";
   const says = isGone(charging) ? undefined : String(charging!.state);
   const watts = charging?.attributes?.device_class === "power" ? numberOf(charging) : undefined;
   const flows = power === undefined ? undefined : power > 0.05;
-  const on = here && (watts !== undefined ? watts > 0 : says !== undefined ? CHARGES.test(says) : flows ?? start?.state === "on");
+  const on = here && (watts !== undefined ? watts > 0 : says !== undefined ? CHARGES.test(says) || (charging!.entity_id.startsWith("sensor.") && !DONE.test(says) && (power ?? 0) > 0.1) : flows ?? start?.state === "on");
   const full = here && ((says !== undefined && DONE.test(says)) || (v !== undefined && limit !== undefined && v >= limit));
   const kwh = readingOf(t.role("energy")[0]);
   // The price of each hour it charged is in the history: by the price now.

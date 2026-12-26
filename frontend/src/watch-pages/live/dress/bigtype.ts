@@ -7,7 +7,7 @@ import { clamp, rgbCss } from "../kit.js";
 import { type Mood, type Rect, type Svg, box, cover, curveOf, disc, growth, isBar, isFigures, mix, moodOf, pick, placesIn, r1, say, shape, shareOf, sheet, shownValue, sign, thin, unitOf, sayKey } from "./draw.js";
 import type { LiveDressDraw, LiveDressStill } from "./index.js";
 import { fitWords, halves, sizeOf, toneColor, wide } from "./parts.js";
-import type { LivePlain, LivePlainButton } from "./plain.js";
+import { isHalfWay, wholeKeys, type LivePlain, type LivePlainButton } from "./plain.js";
 
 /** A capital of its size. */
 const CAP = 0.86;
@@ -94,7 +94,7 @@ function poster(plain: LivePlain, d: LiveDressDraw): Svg {
   const ns = sizeOf(d, "name") * grow, value = shownValue(plain), unit = unitOf(plain);
   const everything = `M0 0H${r1(w + 1)}V${r1(h + 1)}H0z`;
   const share = plain.isGone || plain.tone === "rest" ? 0 : (shareOf(plain) ?? (kind.is === "level" || kind.is === "clock" ? 1 : 0));
-  const main = [...plain.buttons].sort((a, b) => Number(b.isMain === true) - Number(a.isMain === true));
+  const main = [...plain.buttons].sort((a, b) => Number(b.isMain === true) - Number(a.isMain === true)), first = (most: number) => wholeKeys(main, main.slice(0, most));
 
   if (kind.is === "slide") return slide(plain, d, inks);
   if (isBar(d, 1.25)) return bar(plain, d, inks, share);
@@ -116,7 +116,7 @@ function poster(plain: LivePlain, d: LiveDressDraw): Svg {
     const at = isFinite(share) && kind.share !== undefined ? w * share : 0;
     const R = Math.min(p(22, 14) * grow, h * 0.17, w * 0.2), keyY = h - m - R;
     const sub = plain.line === "" ? plain.name : plain.line, ss = sizeOf(d, "small") * grow;
-    const keys = main.slice(0, w >= p(240, 130) ? 2 : 1), keyRoom = keys.length === 0 ? 0 : keys.length * R * 2.35;
+    const keys = first(w >= p(240, 130) ? 2 : 1), keyRoom = keys.length === 0 ? 0 : keys.length * R * 2.35;
     const subRoom = room - keyRoom - 4, hasSub = subRoom >= p(50, 30) && small2(d, sub, subRoom, ss).words === sub;
     const top: Rect = { x: m, y: m, w: room, h: h - m * 2 - (keys.length > 0 || hasSub ? Math.max(R * 2, ss) + p(9, 5) : 0) };
     // The cover is a print of its own at the right of a wide poster.
@@ -136,7 +136,7 @@ function poster(plain: LivePlain, d: LiveDressDraw): Svg {
       const hasKeys = plain.buttons.length > 0 && h > w * 1.42 && h >= p(175, 105), foot = hasKeys ? keyR * 2 + p(9, 5) : 0;
       const high = (h - m * 2 - gap - foot) / 2, wideRoom = room - side;
       const name = small2(d, plain.name, h - m * 2 - foot, ns);
-      return twice(d, inks, edge, (ink, paper) => svg`${fit(d, parts[0]!.padStart(2, "0"), { x: m, y: m, w: wideRoom, h: high }, ink, { pull: 1.3 }).body}${fit(d, parts[1]!, { x: m, y: m + high + gap, w: wideRoom, h: high }, ink, { pull: 1.3 }).body}<text class="w-name" transform=${`translate(${r1(w - m)} ${r1(h - m - foot)}) rotate(-90)`} font-size=${r1(name.size)} style=${`fill:${ink}`}>${name.words}</text>${hasKeys ? main.slice(0, Math.max(1, Math.floor(room / (keyR * 2.35)))).map((one, i) => key(d, one, m + keyR + i * keyR * 2.35, h - m - keyR, keyR, ink, paper)) : nothing}`);
+      return twice(d, inks, edge, (ink, paper) => svg`${fit(d, parts[0]!.padStart(2, "0"), { x: m, y: m, w: wideRoom, h: high }, ink, { pull: 1.3 }).body}${fit(d, parts[1]!, { x: m, y: m + high + gap, w: wideRoom, h: high }, ink, { pull: 1.3 }).body}<text class="w-name" transform=${`translate(${r1(w - m)} ${r1(h - m - foot)}) rotate(-90)`} font-size=${r1(name.size)} style=${`fill:${ink}`}>${name.words}</text>${hasKeys ? first(Math.max(1, Math.floor(room / (keyR * 2.35)))).map((one, i) => key(d, one, m + keyR + i * keyR * 2.35, h - m - keyR, keyR, ink, paper)) : nothing}`);
     }
     const keys = main.slice(0, 2), keyRoom = keys.length * keyR * 2.35;
     const top = nameAt(plain.name, h >= p(110, 62) ? keyRoom : 0), line = clear(y, m + (h >= p(110, 62) && keys.length > 0 ? keyR * 2 : top.h));
@@ -147,7 +147,9 @@ function poster(plain: LivePlain, d: LiveDressDraw): Svg {
     // The unit stands over the value, at the end of the name's line.
     const top = nameAt(plain.name, unit === "" || isTight ? 0 : wide(d, unit, ns) + 8), y = clear(h * (1 - share), m + top.h);
     const line = plain.line !== "" && h >= p(150, 90) ? ns * 0.92 : 0;
-    return twice(d, inks, share > 0 ? `M0 ${r1(y)}H${r1(w + 1)}V${r1(h + 1)}H0z` : "", (ink) => svg`${top.print(ink)}${unit === "" || isTight ? nothing : small(d, unit, w - m, m + ns * CAP, room, ink, "end", ns)}${block(d, value, { x: m - 1, y: m + top.h + p(5, 3), w: room + 2, h: h - m * 2 - top.h - p(5, 3) - (line === 0 ? 0 : line + p(6, 3)) }, ink, { pull: 1.45, foot: true, ...(isTight ? { unit } : {}) }).body}${line === 0 ? nothing : small(d, plain.line, m, h - m, room, ink, "start", line)}`);
+    // "Open" and "Opening" hang under their line, so they keep off the words there.
+    const free = h - m * 2 - top.h - p(5, 3) - (line === 0 ? 0 : line + p(6, 3)), high = line > 0 && /[gjpqy]/.test(value) ? free * 0.88 : free;
+    return twice(d, inks, share > 0 ? `M0 ${r1(y)}H${r1(w + 1)}V${r1(h + 1)}H0z` : "", (ink) => svg`${top.print(ink)}${unit === "" || isTight ? nothing : small(d, unit, w - m, m + ns * CAP, room, ink, "end", ns)}${block(d, value, { x: m - 1, y: m + top.h + p(5, 3), w: room + 2, h: high }, ink, { pull: 1.45, foot: true, ...(isTight ? { unit } : {}) }).body}${line === 0 ? nothing : small(d, plain.line, m, h - m, room, ink, "start", line)}`);
   }
 
   if (kind.is === "button") {
@@ -186,7 +188,7 @@ function bar(plain: LivePlain, d: LiveDressDraw, inks: Inks, share: number): Svg
   const m = p(12, 7), ns = sizeOf(d, "name"), value = shownValue(plain), unit = unitOf(plain), { kind } = plain;
   const isSong = kind.is === "player", isOn = plain.tone !== "rest" && !plain.isGone;
   const R = Math.min(h / 2 - p(9, 6), p(27, 17)), most = w >= p(300, 170) ? 2 : w >= p(200, 120) ? 1 : 0;
-  const keys = [...plain.buttons].sort((a, b) => Number(b.isMain === true) - Number(a.isMain === true)).slice(0, most), keyRoom = keys.length === 0 ? 0 : keys.length * R * 2.3 + p(6, 4);
+  const keys = wholeKeys(plain.buttons, [...plain.buttons].sort((a, b) => Number(b.isMain === true) - Number(a.isMain === true)).slice(0, most)), keyRoom = keys.length === 0 ? 0 : keys.length * R * 2.3 + p(6, 4);
   const room = w - m * 2 - keyRoom;
   if (kind.is === "chart" && w >= p(150, 90) && kind.values.length > 0) return chart(plain, d, inks);
   const isFull = kind.is === "button" && isOn;
@@ -258,7 +260,7 @@ function slide(plain: LivePlain, d: LiveDressDraw, inks: Inks): Svg {
   const { w, h, watch } = d.box;
   const p = (phone: number, second: number) => (watch ? second : phone);
   const low = isBar(d, 1.25), m = p(12, 8), isOver = kind.share > 0.5, value = shownValue(plain), grow = growth(d);
-  if (low && w - h < p(56, 44)) return bar({ ...plain, kind: { is: "words" } }, d, inks, 0);
+  if (low && (w - h < p(56, 44) || isHalfWay(kind))) return bar({ ...plain, kind: { is: "words" } }, d, inks, 0);
   const soft = mix(inks.ink, inks.paper, plain.tone === "good" ? 0.24 : 0.12);
   const rail = low ? h : clamp(h * 0.34, p(38, 22), p(70, 42)), y = h - rail, z = rail * 0.15;
   const R: Rect = { x: 0, y, w, h: rail }, x = (w - rail) * kind.share;
@@ -267,7 +269,7 @@ function slide(plain: LivePlain, d: LiveDressDraw, inks: Inks): Svg {
   // The groove is the poster in a deeper print, so the knob has a place to go.
   const groove = low ? nothing : shape(`M0 ${r1(y)}H${r1(w + 1)}V${r1(h + 1)}H0z`, mix(inks.paper, isOver ? "#ffffff" : "#000000", isOver ? 0.22 : 0.26));
   const knob = svg`${shape(isOver ? nobOver : nob, inks.ink)}${sign(d, plain.icon, x + rail / 2 - (isOver ? 0 : z * 0.4), y + rail / 2, rail * 0.44, inks.paper)}`;
-  const free = low ? w - rail - m * 2 : w - rail - m, hint = low || plain.isGone ? "" : kind.hint;
+  const free = low ? w - rail - m * 2 : w - rail - m, hint = low || plain.isGone || isHalfWay(kind) ? "" : kind.hint;
   const zone: Rect = low ? { x: isOver ? m : rail + m, y: p(12, 7), w: free, h: h - p(24, 14) } : { x: m, y: m, w: w - m * 2, h: y - m * 2 };
   const chevrons = (from: number, count: number, s: number) => Array.from({ length: count }, (_, i) => svg`<path d=${`M${r1(from + i * s * 1.55)} ${r1(y + rail / 2 - s)}l${r1(s)} ${r1(s)}l${r1(-s)} ${r1(s)}`} fill="none" stroke=${low ? soft : inks.ink} stroke-width=${r1(s * 0.5)} opacity=${low ? 1 : 0.85} />`);
   if (low) {
@@ -284,7 +286,7 @@ function slide(plain: LivePlain, d: LiveDressDraw, inks: Inks): Svg {
   const top = ns * 1.02 + p(6, 3);
   const s = rail * 0.17, hs = Math.min(ns, rail * 0.34);
   const fitsHint = hint !== "" && wide(d, hint, hs) * 0.8 <= hintRoom && !isOver;
-  return svg`${shape(`M0 0H${r1(w + 1)}V${r1(h + 1)}H0z`, inks.paper)}${groove}${small(d, plain.name, m, m + ns * CAP, w - m * 2, inks.ink, "start", ns)}${block(d, value, { ...zone, y: m + top, h: zone.h + m - top - p(4, 2) }, inks.ink, { pull: 1.35, foot: true }).body}${fitsHint ? small(d, hint, R.x + rail + m, y + rail / 2 + hs * CAP * 0.5, hintRoom, inks.ink, "start", hs) : isOver || plain.isGone ? nothing : chevrons(w - m - 2 * s * 1.55, Math.min(2, Math.floor((w - rail - m) / (s * 1.6))), s)}${knob}`;
+  return svg`${shape(`M0 0H${r1(w + 1)}V${r1(h + 1)}H0z`, inks.paper)}${groove}${small(d, plain.name, m, m + ns * CAP, w - m * 2, inks.ink, "start", ns)}${block(d, value, { ...zone, y: m + top, h: zone.h + m - top - p(4, 2) }, inks.ink, { pull: 1.35, foot: true }).body}${fitsHint ? small(d, hint, R.x + rail + m, y + rail / 2 + hs * CAP * 0.5, hintRoom, inks.ink, "start", hs) : isOver || plain.isGone ? nothing : chevrons(w - m - 2 * s * 1.55, Math.min(2, Math.floor((w - x - rail - m) / (s * 1.6))), s)}${knob}`;
 }
 
 /** A bill of stripes, one for each. */

@@ -146,6 +146,13 @@ export function picksOf(t: LiveDraw, key: string, most: number): string[] {
   return [...new Set(list)].slice(0, most);
 }
 
+/** Whether the player's own answer is here and knows nothing of this name. */
+export function isUnknownPick(t: LiveDraw, name: string): boolean {
+  if (t.entity === undefined || listOf(t.entity, "source_list").includes(name)) return false;
+  const answer = t.answers.picks(t.entity.entity_id);
+  return answer !== undefined && !answer.picks.some((one) => one.name === name || one.id === name);
+}
+
 /** Which of them plays: the one whose name the player says. */
 export function playingPick(entity: LiveEntity | undefined, list: readonly string[]): number {
   if (!soundOf(entity).on) return -1;

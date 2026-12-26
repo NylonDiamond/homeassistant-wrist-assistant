@@ -8,7 +8,7 @@ import { wordsWidth } from "../fit.js";
 import { type LiveBox, clamp, kitSymbol, rgbCss } from "../kit.js";
 import type { LiveDressDraw, LiveDressGround, LiveDressLine, LiveDressLook, LiveDressPaint, LiveLetters } from "./index.js";
 import { dressFamily, dressFile } from "./load.js";
-import type { LivePlain, LivePlainButton, LiveTone } from "./plain.js";
+import { wholeKeys, type LivePlain, type LivePlainButton, type LiveTone } from "./plain.js";
 
 const n = (value: number): string => String(Number(value.toFixed(2)));
 
@@ -390,7 +390,7 @@ export function basicTile(plain: LivePlain, d: LiveDressDraw): TemplateResult {
   const value = plain.isGone && plain.value === "" ? "?" : plain.value;
   if (box.low) {
     const mark = box.w < (box.watch ? 84 : 118) ? 0 : box.watch ? 17 : 23;
-    const keys = box.w > (box.watch ? 120 : 200) ? plain.buttons.slice(0, box.w > (box.watch ? 170 : 300) ? 2 : 1) : [];
+    const keys = box.w > (box.watch ? 120 : 200) ? wholeKeys(plain.buttons, plain.buttons.slice(0, box.w > (box.watch ? 170 : 300) ? 2 : 1)) : [];
     const side = Math.min(box.h - pad, box.watch ? 30 : 40);
     const rest = room - (mark === 0 ? 0 : mark + 8) - keys.length * (side + 8);
     const full = value === "" ? 0 : wide(d, value + plain.unit, sizeOf(d, "value"), "value") + 4;
@@ -417,7 +417,7 @@ export function basicTile(plain: LivePlain, d: LiveDressDraw): TemplateResult {
   }
   const mark = box.watch ? 18 : 24;
   const side = Math.min(box.watch ? 28 : 38, box.h * 0.34);
-  const keys = plain.buttons.slice(0, Math.max(0, Math.min(3, Math.floor((room - mark - 6) / (side + 6)))));
+  const keys = wholeKeys(plain.buttons, plain.buttons.slice(0, Math.max(0, Math.min(3, Math.floor((room - mark - 6) / (side + 6))))));
   const top = keys.length > 0 ? side : mark;
   const spare = box.h - pad * 2 - top - line("value") - line("name") - 4;
   const name = spare > line("name") ? twoLines(d, "name", plain.name, room) : { body: words(d, "name", plain.name, room), lines: 1 };

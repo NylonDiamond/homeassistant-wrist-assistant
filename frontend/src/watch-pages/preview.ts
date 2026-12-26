@@ -986,6 +986,11 @@ export function watchPageHasDefaultBlackBackground(page: WatchPage): boolean {
   if (hex.startsWith("#")) hex = hex.slice(1);
   if (hex !== "000000" && hex !== "000") return false;
   if (numberOr(watchPageValue(page, "backgroundBrightness"), 0.6) > 1) return false;
+  return hasBareBackground(page);
+}
+
+/** No photo, no pattern and no animation on a page. */
+function hasBareBackground(page: WatchPage): boolean {
   if (typeof page.backgroundImageId === "string" && page.backgroundImageId !== "") return false;
   const pattern = watchPageValue(page, "backgroundPattern");
   if (typeof pattern === "string" && pattern !== "none") return false;
@@ -996,7 +1001,7 @@ export function watchPageHasDefaultBlackBackground(page: WatchPage): boolean {
 /** The style that draws what is behind the tiles: a page's, when it has no
  * color, photo, pattern or motion of its own (`backdropIsItsStyles`). */
 export function watchPageBackdropDress(page: WatchPage): LiveDressEntry | undefined {
-  const isPlain = page.backgroundColor === undefined || page.backgroundColor === null || watchPageHasDefaultBlackBackground(page);
+  const isPlain = ((page.backgroundColor === undefined || page.backgroundColor === null) && hasBareBackground(page)) || watchPageHasDefaultBlackBackground(page);
   return isPlain ? pageDress(page) : undefined;
 }
 

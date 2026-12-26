@@ -56,7 +56,7 @@ export const laserbeams: LiveStill = (t) => {
   const across = [2, 0, 4, 1, 6, 3, 5].filter((x) => x < n);
   const at = (k: number) => (n === 1 ? (top + bot) / 2 : top + ((bot - top) * k) / (n - 1));
   // With the alarm off all beams are out; while leaving they come on one by one.
-  const op = s.gone || s.mode === "off" ? 1 : s.mode === "wait" ? (s.left === undefined ? 0.6 : (s.left / s.all) * 0.96) : 0;
+  const op = s.gone || s.mode === "off" ? 1 : s.mode === "wait" ? (s.share === undefined ? 0.6 : s.share * 0.96) : 0;
   const beam = (d: Beam, i: number): string => {
     const y1 = at(i);
     const y2 = at(across[i]!);

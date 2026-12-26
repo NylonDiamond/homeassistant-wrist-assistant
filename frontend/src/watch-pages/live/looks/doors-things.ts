@@ -159,7 +159,8 @@ export function sealWords(house: House, now = new Date()): string[] {
   if (all.length === 0) return ["No doors here", "No doors"];
   const locks = hasLock(house);
   if (isWhole(house)) {
-    const word = locks ? "Sealed" : "Shut";
+    // With a lock left out nobody says that all is locked.
+    const word = locks && !house.others ? "Sealed" : "Shut";
     // The last of them to be shut or locked.
     const at = Math.max(...all.flatMap((one) => [one.entity, one.sensor]).map((one) => changedAt(one)?.getTime() ?? -Infinity));
     const when = new Date(at);

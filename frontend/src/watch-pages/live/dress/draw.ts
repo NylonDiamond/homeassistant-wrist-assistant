@@ -7,7 +7,7 @@ import { type SVGTemplateResult, type TemplateResult, html, nothing, svg } from 
 import { clamp } from "../kit.js";
 import type { LiveDressDraw, LiveLetters } from "./index.js";
 import { halves, fitWords, sizeOf, toneColor, wide, keyWords } from "./parts.js";
-import type { LivePlain, LivePlainButton, LivePlainRow } from "./plain.js";
+import { isHalfWay, wholeKeys, type LivePlain, type LivePlainButton, type LivePlainRow } from "./plain.js";
 
 export type Svg = SVGTemplateResult | typeof nothing;
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -272,8 +272,9 @@ export function compose(s: Skin): Svg {
   const is = s.plain.kind.is;
   if (isBar(s.d)) {
     const free = s.d.box.w - s.d.box.h;
-    if (is === "slide" && free >= pick(s.d, 56, 44)) return slideBar(s);
-    if (is === "slide" && s.d.box.h >= pick(s.d, 80, 56)) return slideCard(s);
+    const isHalf = isHalfWay(s.plain.kind);
+    if (is === "slide" && !isHalf && free >= pick(s.d, 56, 44)) return slideBar(s);
+    if (is === "slide" && !isHalf && s.d.box.h >= pick(s.d, 80, 56)) return slideCard(s);
     if (is === "chart" && s.d.box.w >= pick(s.d, 150, 90)) return chartBar(s);
     return wordBar(s);
   }
@@ -297,10 +298,13 @@ function linesOf(s: Skin, held: boolean, grow = growth(s.d)): Ranked[] {
   return s.at === "start" ? [name, value, small] : [value, name, small];
 }
 
+/** The keys that have room in a row, three at the most. */
+const keysThatFit = (all: readonly LivePlainButton[], w: number, r: number): LivePlainButton[] =>
+  wholeKeys(all, all.slice(0, Math.max(0, Math.min(3, Math.floor((w + r * 0.55) / (2.55 * r))))));
 /** Room for a row of keys, and how they stand in it. */
 function keysIn(s: Skin, x: number, y: number, w: number, r: number, at: "start" | "middle" | "end", of = s.plain.buttons): Svg {
   const gap = r * 0.55;
-  const keys = of.slice(0, Math.max(0, Math.min(3, Math.floor((w + gap) / (2 * r + gap)))));
+  const keys = keysThatFit(of, w, r);
   const all = keys.length * (2 * r + gap) - gap;
   const from = at === "start" ? x : at === "middle" ? x + (w - all) / 2 : x + w - all;
   return svg`${keys.map((key, i) => s.key(key, from + r + i * (2 * r + gap), y, r))}`;
@@ -312,7 +316,7 @@ function highCard(s: Skin): Svg {
   const { w, h } = d.box;
   const grow = growth(d);
   const keyR = pick(d, 19, 14) * Math.min(grow, 1.2);
-  const hasKeys = plain.buttons.length > 0 && h >= pick(d, 215, 118);
+  const hasKeys = h >= pick(d, 215, 118) && keysThatFit(plain.buttons, w - s.pad * 2, keyR).length > 0;
   const keyRoom = hasKeys ? keyR * 2 + pick(d, 12, 7) : 0;
   const least = pick(d, 40, 21);
   const foot = pick(d, 10, s.bleeds === true ? 6 : 5);
@@ -367,7 +371,7 @@ function wideCard(s: Skin): Svg {
     const side = Math.min(h - inset * 2, w * share!);
     const held = s.holds && side >= pick(d, 58, 34);
     const x = inset + side + pick(d, 14, 8), room = w - x - s.pad;
-    const hasKeys = plain.buttons.length > 0 && h >= pick(d, 112, 66) && room >= keyR * 2;
+    const hasKeys = h >= pick(d, 112, 66) && keysThatFit(plain.buttons, room, keyR).length > 0;
     const words = stack(s, linesOf(s, held, grow).map((one) => (one.lit === true ? { ...one, size: one.size * large! } : one)), room, h - s.pad * rim! - (hasKeys ? keyR * 2 + pick(d, 10, 6) : 0));
     const isCut = words.lines.some((one) => one.part === "name" && fitSaid(d, "name", one.text, room, one.size).words !== one.text);
     return { side, held, x, room, hasKeys, words, isCut };
@@ -394,7 +398,7 @@ function wordBar(s: Skin): Svg {
   const keyR = Math.min(h / 2 - pick(d, 8, 5), pick(d, 20, 15));
   const most = w >= pick(d, 300, 170) ? 2 : w >= pick(d, 200, 120) ? 1 : 0;
   const main = [...plain.buttons].sort((a, b) => Number(b.isMain === true) - Number(a.isMain === true)).slice(0, most);
-  const keys = plain.buttons.filter((one) => main.includes(one));
+  const keys = wholeKeys(plain.buttons, plain.buttons.filter((one) => main.includes(one)));
   const keyRoom = keys.length === 0 ? 0 : keys.length * (keyR * 2.3 + 2 * big) + 5 * big;
   const room = w - x - inset * 0.8 - keyRoom;
   const value = shownValue(plain), unit = unitOf(plain);
@@ -562,7 +566,9 @@ function slideCard(s: Skin): Svg {
   const shows = free - all.h >= least;
   const top = shows ? rail.y - pick(d, 4, 2) - all.h : s.pad * 0.6 + (free - all.h) / 2;
   const x = s.at === "middle" ? w / 2 : s.pad;
-  const arrows: Rect | undefined = kind.share > 0.5 || plain.isGone || rail.w < high * 1.7 ? undefined : { x: rail.x + high + 4, y: rail.y, w: rail.w - high - high * 0.35, h: high };
+  // The arrows start after the knob, wherever it is.
+  const way = (rail.w - high) * clamp(kind.share, 0, 1), left = rail.w - way - high - high * 0.35;
+  const arrows: Rect | undefined = kind.share > 0.5 || plain.isGone || rail.w < high * 1.7 || left < high * 0.35 ? undefined : { x: rail.x + way + high + 4, y: rail.y, w: left, h: high };
   return svg`${s.under?.({ x: 0, y: 0, w, h }) ?? nothing}${shows ? s.badge(w / 2, s.pad * 0.6 + (free - all.h) / 2, Math.min((free - all.h) / 2 - 2, pick(d, 44, 26))) : nothing}${writeAll(s, all.lines, x, top, w - s.pad * 2, s.at)}${s.slide(rail, arrows)}`;
 }
 

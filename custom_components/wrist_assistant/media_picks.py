@@ -553,7 +553,8 @@ class MediaPicks:
                 # The timers let one at rest pass, but this one is about to play.
                 raise MediaPickError("invalid", "this player cannot be stopped")
             old = timers.get(entity_id)
-            ends_at = await self._set_timer(timers, entity_id, user_id, softer, minutes=minutes)
+            sound = pick.kind == "sound" and self._is_free_to_repeat(entity_id, now[1])
+            ends_at = await self._set_timer(timers, entity_id, user_id, softer, sound, minutes=minutes)
 
             async def undo() -> None:
                 """Nothing plays, so its end goes too and an older one is back."""
@@ -566,7 +567,9 @@ class MediaPicks:
                         # What played may still play, so an old one that is
                         # about over ends it as soon as a timer can.
                         until = max(int(old.ends_at), soonest)
-                        await timers.async_start(entity_id, None, old.end, old.user_id, until=until, softer=old.softer)
+                        await timers.async_start(
+                            entity_id, None, old.end, old.user_id, until=until, softer=old.softer, sound=old.sound
+                        )
                     elif mine is not None:
                         await timers.async_change(entity_id, user_id, end="cancel")
                 except Exception:  # noqa: BLE001 (the start's own error is the one to tell)
@@ -581,18 +584,31 @@ class MediaPicks:
                 # A player is idle for a moment between two things, and a timer
                 # goes when its player stops. It is set once more.
                 try:
-                    await self._set_timer(timers, entity_id, user_id, softer, until=ends_at)
+                    await self._set_timer(timers, entity_id, user_id, softer, sound, until=ends_at)
                 except MediaPickError:
                     await self._stop(entity_id, user_id, context)
                     await self._note(entity_id, None)
                     raise
             return {**self._last(entity_id, {}), "ends_at": ends_at}
 
+    def _is_free_to_repeat(self, entity_id: str, attrs: dict[str, Any]) -> bool:
+        """Whether a sound that starts now is what makes the player go round.
+        One on repeat already is so by its owner's wish, unless a sound that
+        HouseLit started before did it."""
+        if attrs.get("repeat") != "one":
+            return True
+        known, last = self._known.get(entity_id), self._started.get(entity_id)
+        before = known.find(last[1]) if known is not None and last is not None else None
+        return before is not None and before.kind == "sound"
+
     async def _set_timer(
-        self, timers: Any, entity_id: str, user_id: str | None, softer: bool, *, minutes: Any = None, until: Any = None
+        self, timers: Any, entity_id: str, user_id: str | None, softer: bool, sound: bool, *,
+        minutes: Any = None, until: Any = None,
     ) -> int:
         try:
-            return int(await timers.async_start(entity_id, minutes, "off", user_id, until=until, softer=softer))
+            return int(await timers.async_start(
+                entity_id, minutes, "off", user_id, until=until, softer=softer, sound=sound
+            ))
         except Exception as err:
             code = getattr(err, "code", None)
             if not isinstance(code, str):

@@ -175,3 +175,27 @@ describe("the styles made by hand", () => {
     for (const [ink, ground] of pairs) expect(contrast(ink, ground), `${ink} on ${ground}`).toBeGreaterThan(ground === large ? 3 : 4.5);
   });
 });
+
+describe("a bolt that is half way", () => {
+  // Jammed, its knob stands where a low tile keeps its words.
+  it("still says what it is and how it is, at every size that says it at rest", () => {
+    const plain = (text: string) => text.toUpperCase().replace(/[^A-Z]/g, "");
+    const bolt = STATES.half!(KINDS.slide), lost: string[] = [];
+    for (const id of IDS) for (const watch of [false, true]) for (const [cols, rows] of sizes()) {
+      const where = `${id} ${watch ? "watch" : "iphone"} ${cols}x${rows}`;
+      const rest = plain(words(draw(id, KINDS.slide, cols, rows, watch))), now = plain(words(draw(id, bolt, cols, rows, watch)));
+      for (const [before, after] of [["LOCKED", "JAMMED"], ["FRONT", "FRONT"]] as const) if (rest.includes(before) && !now.includes(after)) lost.push(`${where} ${after}`);
+    }
+    expect(lost).toEqual([]);
+  });
+
+  it("has both keys of a pair or neither", () => {
+    const keys = [{ id: "less", icon: "minus" }, { id: "more", icon: "plus" }];
+    let whole = 0;
+    for (const id of IDS) for (const watch of [false, true]) for (const [cols, rows] of sizes(2)) {
+      const [none, both, ...halves] = [[], keys, [keys[0]!], [keys[1]!]].map((buttons) => draw(id, { ...KINDS.dial, buttons }, cols, rows, watch).replace(/\b[a-z]+-?\d+[a-z]*(?=[")])/g, "id"));
+      if (both !== none) { whole++; expect(halves, `${id} ${cols}x${rows}`).not.toContain(both); }
+    }
+    expect(whole).toBeGreaterThan(50);
+  });
+});

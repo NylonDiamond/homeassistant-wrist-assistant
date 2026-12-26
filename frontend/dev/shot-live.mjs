@@ -6,8 +6,9 @@
 //   --sample   with no home   --zoom 2   --width 1500   --sizes 12x9,3x2
 //   node dev/shot-live.mjs --dress paper light,lock   some faces in a style
 //   node dev/shot-live.mjs --dress paper --kinds      the nine kinds of plain
-//                       facts in it, at five sizes; --state rest, gone or long
-//                       (--dress takes several, or all)
+//                       facts in it, at five sizes; --state rest, half, gone or long
+//                       (--dress takes several, or all; slide,dial --kinds
+//                       draws only those)
 //   node dev/shot-live.mjs --dress paper --page       one whole page in it, on
 //                       both devices; --light for an iPhone in light mode
 //   --words  only says which words are cut, with no picture

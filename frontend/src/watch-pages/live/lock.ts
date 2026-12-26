@@ -88,6 +88,9 @@ export interface Alarm {
   /** Seconds left to leave, of how many, where that is known. */
   left: number | undefined;
   all: number;
+  /** What is left of the time to leave, 1 to 0: 0 when it is over and Home
+   * Assistant has not said so yet. Undefined where it is not known. */
+  share: number | undefined;
   since: Date | undefined;
   /** What set it off. */
   what: string | undefined;
@@ -115,6 +118,7 @@ export function alarmOf(entity: LiveEntity | undefined, leave: number | undefine
     icon: way?.icon ?? "shield.fill",
     left: wait && left !== undefined && left > 0 ? Math.min(left, Math.ceil(all!)) : undefined,
     all: Math.max(1, all ?? 30),
+    share: wait && left !== undefined ? clamp(left / Math.max(1, all!), 0, 1) : undefined,
     since: changed,
     what: ring ? names[0] : undefined,
     ways: can.length === 0 ? WAYS : can,
@@ -132,7 +136,7 @@ function culprits(t: LiveDraw): string[] {
 const SHIELD = "M50 4c12 9 25 13 40 13v32c0 25-17 40-40 49C27 89 10 74 10 49V17c15 0 28-4 40-13z";
 const shield = (size: number): TemplateResult => html`<div class="shd0" style=${`width:${size}px;height:${size}px`}>${art(`<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true"><defs>${lg("ash1", [0, "#fff", 0.34], [1, "#fff", 0.1])}</defs><path d="${SHIELD}" class="s1"/><path d="${SHIELD}" class="s2" transform="translate(50 50) scale(.8) translate(-50 -50)"/></svg>`)}</div>`;
 
-const PLAIN: Alarm = { state: "off", gone: false, way: "", icon: "shield.fill", left: undefined, all: 30, since: undefined, what: undefined, ways: WAYS };
+const PLAIN: Alarm = { state: "off", gone: false, way: "", icon: "shield.fill", left: undefined, all: 30, share: undefined, since: undefined, what: undefined, ways: WAYS };
 
 export const alarm: LiveStill = (t) => {
   const b = t.box;
@@ -171,7 +175,7 @@ export const alarm: LiveStill = (t) => {
     return { ...picture, body: html`${roomy ? html`<div class="bgs">${shield(w ? 90 : 126)}</div>` : nothing}<div class="pad" style=${w && !roomy ? "padding-top:5px" : ""}>${head}</div>${slide}` };
   }
   if (s.state === "wait") {
-    const part = s.left === undefined ? 100 : clamp((s.left / s.all) * 100, 0, 100);
+    const part = (s.share ?? 1) * 100;
     const circle = (d: number, inside: unknown) => html`<div class="cr" style=${`width:${d}px;height:${d}px`}>${art(`<svg viewBox="0 0 100 100" width="${d}" height="${d}" aria-hidden="true"><circle cx="50" cy="50" r="45"/><circle cx="50" cy="50" r="45" pathLength="100" stroke-dasharray="100 200" stroke-dashoffset="${(100 - part).toFixed(1)}"/></svg>`)}${inside}</div>`;
     const leaving = s.left === undefined ? "Leaving" : `Leaving in ${s.left} s`;
     const walk = (n: number) => t.symbol("figure.walk.departure", n);

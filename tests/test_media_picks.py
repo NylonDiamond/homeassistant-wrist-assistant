@@ -42,14 +42,16 @@ class FakeTimers:
     def get(self, entity_id):
         return self.timers.get(entity_id)
 
-    async def async_start(self, entity_id, minutes, end, user_id, *, until=None, softer=False):
+    async def async_start(self, entity_id, minutes, end, user_id, *, until=None, softer=False, sound=None):
         if self.refuses:
             error = RuntimeError("no")
             error.code, error.message = "failed", "no"
             raise error
         ends_at = until if until is not None else self.hooks.clock + minutes * 60
         self.softer = softer
-        self.timers[entity_id] = SimpleNamespace(ends_at=float(ends_at), end=end, user_id=user_id, softer=softer)
+        self.timers[entity_id] = SimpleNamespace(
+            ends_at=float(ends_at), end=end, user_id=user_id, softer=softer, sound=sound
+        )
         return int(ends_at)
 
     async def async_change(self, entity_id, user_id, *, end=None):
@@ -550,6 +552,40 @@ def test_a_slow_start_counts_until_it_fails(mod, picks, hooks, monkeypatch) -> N
 
     assert run(go())["now"] is None
     assert timers.timers == {}
+
+
+def _repeats(hooks, repeat: str | None) -> None:
+    hooks.states[SPEAKER] = (hooks.states[SPEAKER][0], {**hooks.states[SPEAKER][1], "repeat": repeat})
+
+
+def test_a_timer_knows_that_its_pick_is_a_sound_that_goes_round(mod, picks, hooks) -> None:
+    root = "media-source://media_source"
+    hooks.files = {root: folder(mod, "My media", root, [
+        thing(mod, f"{name}.mp3", f"{root}/{name}.mp3", content_type="audio/mpeg") for name in ("rain", "waves")
+    ])}
+    hooks.states[SPEAKER] = (
+        "idle", {"supported_features": ALL, "device_class": "speaker", "source_list": ["Jazz24"], "repeat": "off"}
+    )
+    hooks.tree[None] = folder(mod, "Player", "", [folder(mod, "My media", root)])
+    jazz, rain, waves = _id(picks, "Jazz24"), _id(picks, "Rain"), _id(picks, "Waves")
+
+    def start(pick: str) -> bool:
+        run(picks.async_start(SPEAKER, pick, None, minutes=30))
+        return hooks.home_timers.timers[SPEAKER].sound
+
+    assert start(rain) is True
+    # The next one finds the repeat that the first had set.
+    _repeats(hooks, "one")
+    assert start(waves) is True
+    # A start that fails has the old one's end back, with its sound.
+    hooks.fails = mod.MediaPickError("failed", "no")
+    with pytest.raises(mod.MediaPickError):
+        start(jazz)
+    assert hooks.home_timers.timers[SPEAKER].sound is True
+    hooks.fails = None
+    # Music goes round because its owner wanted it, so also a sound after it.
+    assert start(jazz) is False
+    assert start(rain) is False
 
 
 # ── pictures ──────────────────────────────────────────────────────────

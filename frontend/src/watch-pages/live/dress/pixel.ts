@@ -8,7 +8,7 @@ import { clamp } from "../kit.js";
 import { type Svg, box as boxPath, cover, isLamp as lampOf, r1, sheet, thin } from "./draw.js";
 import type { LiveDressDraw, LiveDressStill } from "./index.js";
 import { fitWords, wide } from "./parts.js";
-import type { LivePlain, LivePlainButton, LiveTone } from "./plain.js";
+import { isHalfWay, wholeKeys, type LivePlain, type LivePlainButton, type LiveTone } from "./plain.js";
 
 type Color = number;
 type Side = "start" | "middle" | "end";
@@ -233,6 +233,9 @@ class Pen {
       : [[true, true, true], [true, false, true], [true, true, false], [true, false, false], [false, true, false], [false, false, false]];
     for (const [name, isBig, line] of ways) { const one = this.stack(plain, name, isBig, line, x, at, room, top, limit); if (one !== undefined) return one; }
     const text = this.whole(plain) || plain.name;
+    // A value a little too wide is set smaller, under the name where that fits.
+    const named = plain.name === "" || text === plain.name ? undefined : this.stack({ ...plain, value: "", unit: "", line: "", isGone: false }, true, false, false, x, at, room, top, limit - 12);
+    if (named !== undefined) return { says: [...named.says, this.say(text, x, named.foot + 12, at, this.d.color("mark"), this.little, room, "value")], foot: named.foot + 12 };
     return { says: [this.say(text, x, top + 9, at, this.d.color("mark"), this.little, room, "value")], foot: top + 9 };
   }
   /** One of its ways, where that has room. */
@@ -274,6 +277,7 @@ class Pen {
     const total = (list: readonly LivePlainButton[]) => list.reduce((sum, one) => sum + size(one) + 3, -3);
     let buttons = height < 19 || plain.isGone ? [] : plain.buttons.slice(0, 5);
     while (buttons.length > 0 && total(buttons) > room) { const at = buttons.reduce((found, one, i) => (one.isMain === true ? found : i), -1); buttons = buttons.filter((_, i) => i !== (at < 0 ? buttons.length - 1 : at)); }
+    buttons = wholeKeys(plain.buttons, buttons);
     return { buttons, widths: buttons.map(size) };
   }
   /** A row of keys, its middle or its right end at `x`. */
@@ -325,7 +329,7 @@ function low(pen: Pen, plain: LivePlain): Plan {
 }
 function lowWay(pen: Pen, plain: LivePlain, hasKeys: boolean, hasMeter: boolean, hasSign: boolean): Plan {
   const { w, h, pad, row, finger, little } = pen, { kind } = plain;
-  const level = plain.isGone ? undefined : kind.is === "level" || kind.is === "player" ? kind.share : kind.is === "clock" ? kind.left : kind.is === "dial" ? kind.now : undefined;
+  const level = plain.isGone ? undefined : kind.is === "level" || kind.is === "player" ? kind.share : kind.is === "clock" ? kind.left : kind.is === "dial" ? kind.now ?? kind.target : undefined;
   const meter = level === undefined || h < 28 || !hasMeter ? 0 : pen.pick(4, 3), meterY = h - (h < 34 ? 8 : h < 44 ? 11 : 13), foot = meter > 0 ? meterY - 1 : h;
   const text = pen.whole(plain), { name } = plain;
   const main = kind.is === "player" ? [text, plain.line === "" ? name : plain.line] : [name, plain.line];
@@ -861,7 +865,7 @@ function clockTile(pen: Pen, plain: LivePlain): Plan {
 
 function planOf(pen: Pen, plain: LivePlain): Plan {
   const { kind } = plain;
-  if (kind.is === "slide" && pen.w >= 68 && pen.h >= 30) return slideTile(pen, plain);
+  if (kind.is === "slide" && pen.w >= 68 && pen.h >= 30 && !(isHalfWay(kind) && (pen.isLow || pen.h < pen.pick(62, 66)))) return slideTile(pen, plain);
   if (kind.is === "slide") return pen.isLow ? low(pen, plain) : wordsTile(pen, plain);
   if (kind.is === "chart" && (!pen.isLow || (pen.w >= pen.pick(130, 110) && pen.h >= 28)) && pen.h >= pen.pick(28, 26)) return chartTile(pen, plain);
   if (kind.is === "player" && !(pen.isLow || pen.h < 44)) return playerTile(pen, plain);
