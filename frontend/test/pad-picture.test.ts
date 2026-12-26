@@ -109,6 +109,12 @@ describe("a page of 36 columns", () => {
     expect(fitRowTop(rows, 9, 2)).toBeLessThanOrEqual(203);
   });
 
+  it("fits a page whose heading alone is under the least height of a tile", () => {
+    const head = { ...tile("h", 0, 0, 12, 1), live: { face: "head" } };
+    expect(fitPageRows(padPage([head, tile("a", 0, 1, 12, 20)]), 40, 600)).toBeDefined();
+    expect(fitPageRows(padPage([tile("h", 0, 0, 12, 1), tile("a", 0, 1, 12, 20)]), 40, 600)).toBeUndefined();
+  });
+
   it("clamps a tile to the page, and an iPhone's to 12 as before", () => {
     expect(tileRectIn(tile("a", 30, 0, 12, 4) as never, 36)).toEqual({ col: 24, row: 0, colSpan: 12, rowSpan: 4 });
     expect(watchTileRect(tile("a", 30, 0, 12, 4) as never)).toEqual({ col: 0, row: 0, colSpan: 12, rowSpan: 4 });

@@ -61,8 +61,7 @@ export function joinedPadPage(pages: readonly WatchPage[], options: OtherKindOpt
     const column = withOwnDress(grouped, pages[0]!.dress);
     const left = at * width;
     items.push({ ...heading(page), gridCol: left, gridRow: 0, colSpan: width, rowSpan: 1 });
-    for (const tile of watchPageTiles(column)) {
-      const g = tileGeometry(tile);
+    for (const [tile, g] of withLowHeadings(watchPageTiles(column))) {
       const [start, end] = [g.col, g.col + g.colSpan].map((edge) => Math.floor((edge * width) / PHONE_COLUMNS + 0.5)) as [number, number];
       items.push({ ...withNewTileIds(tile), gridCol: left + start, colSpan: end - start, gridRow: g.row + 1, rowSpan: g.rowSpan } as WatchPageTile);
     }
@@ -73,13 +72,29 @@ export function joinedPadPage(pages: readonly WatchPage[], options: OtherKindOpt
   return { page: withKindColumns({ ...first, ...(name ? { name } : {}), groups, items, ...PAD_LOOK } as WatchPage, "ipad"), leftOut };
 }
 
+const isHeading = (tile: WatchPageTile): boolean => tileKind(tileEntityId(tile)) === "divider" || liveTileFace(tile)?.id === "head";
+
+/** The tiles and their places, with each heading one row high, as on the
+ * ready-made iPad pages: an iPhone's has two, which an iPad's rows make an
+ * empty line over it. What is under it comes up. One with a tile beside it stays. */
+function withLowHeadings(tiles: readonly WatchPageTile[]): [WatchPageTile, ReturnType<typeof tileGeometry>][] {
+  const out = tiles.map((tile): [WatchPageTile, ReturnType<typeof tileGeometry>] => [tile, { ...tileGeometry(tile) }]);
+  for (const [head, g] of out) {
+    const end = g.row + g.rowSpan;
+    const others = out.map(([, o]) => o).filter((o) => o !== g);
+    if (g.rowSpan === 1 || !isHeading(head) || others.some((o) => o.row < end && o.row + o.rowSpan > g.row)) continue;
+    for (const o of others) if (o.row >= end) o.row -= g.rowSpan - 1;
+    g.rowSpan = 1;
+  }
+  return out;
+}
+
 /** A page with its whole style on each tile, for one of the style `there`. A
  * heading has no ground of its own, so it takes the one it stands on. */
 function withOwnDress(page: WatchPage, there: unknown): WatchPage {
   if (page.dress === there) return page;
   const own = (tile: WatchPageTile): WatchPageTile => {
-    const isHead = tileKind(tileEntityId(tile)) === "divider" || liveTileFace(tile)?.id === "head";
-    return "dress" in tile || isHead ? tile : { ...tile, dress: page.dress || "none" } as WatchPageTile;
+    return "dress" in tile || isHeading(tile) ? tile : { ...tile, dress: page.dress || "none" } as WatchPageTile;
   };
   return { ...page, items: watchPageTiles(page).map(own) };
 }

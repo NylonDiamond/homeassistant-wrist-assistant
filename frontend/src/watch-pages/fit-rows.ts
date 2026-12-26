@@ -110,10 +110,13 @@ export function fitRowsOf(
 
 /** A page's rows fitted in `height`, at a normal row of `natural`. */
 export function fitPageRows(page: WatchPage, natural: number, height: number, smallestTile = FIT_SMALLEST_TILE_HEIGHT): FitRows | undefined {
-  const tiles = watchPageTiles(page).map((tile) => ({ g: tileGeometry(tile), kind: tileKind(tileEntityId(tile)) }));
-  const spans = tiles.filter((t) => t.kind !== "spacer" && t.kind !== "divider").map((t) => t.g.rowSpan);
+  const isPad = pageColumns(page) !== PHONE_COLUMNS;
+  // An iPad page's heading is a line of words, one row high, and no button.
+  const isLine = (tile: WatchPageTile): boolean => isPad && (tile.live as { face?: unknown } | undefined)?.face === "head";
+  const tiles = watchPageTiles(page).map((tile) => ({ g: tileGeometry(tile), kind: tileKind(tileEntityId(tile)), isLine: isLine(tile) }));
+  const spans = tiles.filter((t) => t.kind !== "spacer" && t.kind !== "divider" && !t.isLine).map((t) => t.g.rowSpan);
   // A header pulls nothing up on an iPad page.
-  const headerCount = pageColumns(page) !== PHONE_COLUMNS ? 0 : new Set(tiles.filter((t) => t.kind === "divider").map((t) => t.g.row)).size;
+  const headerCount = isPad ? 0 : new Set(tiles.filter((t) => t.kind === "divider").map((t) => t.g.row)).size;
   return fitRowsOf(fitRowKinds(page), spans.length === 0 ? undefined : Math.min(...spans), headerCount, natural, height, WATCH_GRID_SPACING, smallestTile);
 }
 

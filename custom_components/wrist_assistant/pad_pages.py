@@ -163,20 +163,43 @@ def without_pad_parts(tiles: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
 def beside(pages: Sequence[tuple[str, Sequence[dict[str, Any]]]], new_id: Callable[[], str]) -> list[dict[str, Any]]:
     """The tiles of ``pages``, each a name and tiles in their places on 12
     columns, as the columns of an iPad's page, in reading order: three of 12, or
-    two of 18. Over each stands its page's name. No tile gets higher or lower,
-    so the page is as long as its longest column."""
+    two of 18. Over each stands its page's name. Only a heading gets lower
+    (:func:`_low_headings`), so the page is as long as its longest column."""
     width = _COLUMNS // len(pages)
     out: list[dict[str, Any]] = []
     for at, (name, tiles) in enumerate(pages):
         left = at * width
         out.append({**_heading(name, new_id), "gridCol": left, "gridRow": 0, "colSpan": width, "rowSpan": 1})
-        for tile in tiles:
+        for tile in _low_headings(tiles):
             start, end = (
                 math.floor(edge * width / _PHONE_COLUMNS + 0.5)
                 for edge in (tile["gridCol"], tile["gridCol"] + tile["colSpan"])
             )
             out.append({**tile, "gridCol": left + start, "colSpan": end - start, "gridRow": tile["gridRow"] + 1})
     out.sort(key=lambda tile: (tile["gridRow"], tile["gridCol"]))
+    return out
+
+
+def _low_headings(tiles: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The tiles with each heading one row high, as on the ready-made iPad
+    pages: an iPhone's has two, which an iPad's rows make an empty line over
+    it. What is under it comes up. One with a tile beside it stays."""
+    from .live_tiles import domain_of, tile_face
+
+    out = [dict(tile) for tile in tiles]
+    for head in out:
+        end = head["gridRow"] + head["rowSpan"]
+        others = [tile for tile in out if tile is not head]
+        if (
+            head["rowSpan"] == 1
+            or not (domain_of(head.get("entityId")) == "divider" or tile_face(head) == "head")
+            or any(tile["gridRow"] < end and tile["gridRow"] + tile["rowSpan"] > head["gridRow"] for tile in others)
+        ):
+            continue
+        for tile in others:
+            if tile["gridRow"] >= end:
+                tile["gridRow"] -= head["rowSpan"] - 1
+        head["rowSpan"] = 1
     return out
 
 
