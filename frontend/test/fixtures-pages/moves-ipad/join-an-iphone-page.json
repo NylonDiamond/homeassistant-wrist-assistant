@@ -1,0 +1,28 @@
+{
+  "name": "join an iphone page",
+  "device": "iphone",
+  "rows": 22,
+  "one": false,
+  "tiles": [
+    {"id":"a","kind":"tv","control":"live","live":"tv","col":0,"row":0,"colSpan":12,"rowSpan":5},
+    {"id":"b","kind":"room","control":"live","live":"room","col":0,"row":5,"colSpan":12,"rowSpan":5}
+  ],
+  "move": {
+    "do": "join",
+    "tiles": [
+      {"id":"j1","kind":"camera","control":"live","live":"camera","col":0,"row":0,"colSpan":24,"rowSpan":8},
+      {"id":"j2","kind":"light","control":"live","live":"light","col":0,"row":8,"colSpan":6,"rowSpan":4},
+      {"id":"j3","kind":"light","control":"live","live":"light","col":12,"row":8,"colSpan":6,"rowSpan":4}
+    ]
+  },
+  "expected": {
+    "places": {
+      "a": {"col":0,"row":0,"colSpan":12,"rowSpan":5},
+      "b": {"col":0,"row":5,"colSpan":12,"rowSpan":5},
+      "j1": {"col":0,"row":10,"colSpan":12,"rowSpan":5},
+      "j2": {"col":0,"row":15,"colSpan":6,"rowSpan":4},
+      "j3": {"col":0,"row":19,"colSpan":6,"rowSpan":4}
+    },
+    "scrolls": false
+  }
+}

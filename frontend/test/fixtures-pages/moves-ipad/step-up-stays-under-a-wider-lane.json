@@ -1,0 +1,42 @@
+{
+  "name": "step up stays under a wider lane",
+  "device": "iphone",
+  "columns": 36,
+  "rows": 21,
+  "one": false,
+  "tiles": [
+    {"id":"energy.now","kind":"energy","control":"live","live":"energy","col":0,"row":0,"colSpan":24,"rowSpan":11},
+    {"id":"energy.today","kind":"energy","control":"live","live":"energy","col":0,"row":11,"colSpan":12,"rowSpan":10},
+    {"id":"energy.top","kind":"energy","control":"live","live":"usebar","col":12,"row":11,"colSpan":12,"rowSpan":10},
+    {"id":"car.full","kind":"car","control":"live","live":"car","col":24,"row":0,"colSpan":12,"rowSpan":5},
+    {"id":"heater.full","kind":"heater","control":"live","live":"heater","col":24,"row":5,"colSpan":12,"rowSpan":4},
+    {"id":"head.plugs","kind":"divider","col":24,"row":9,"colSpan":12,"rowSpan":1},
+    {"id":"plug.screen","kind":"plug","control":"live","live":"plug","col":24,"row":10,"colSpan":6,"rowSpan":4},
+    {"id":"plug.desk","kind":"plug","control":"live","live":"plug","col":30,"row":10,"colSpan":6,"rowSpan":4},
+    {"id":"plug.warmer","kind":"plug","control":"live","live":"plug","col":24,"row":14,"colSpan":6,"rowSpan":3},
+    {"id":"plug.brewer","kind":"plug","control":"live","live":"plug","col":30,"row":14,"colSpan":6,"rowSpan":3},
+    {"id":"weather.home","kind":"weather","control":"live","live":"weather","col":24,"row":17,"colSpan":12,"rowSpan":4}
+  ],
+  "move": {
+    "do": "step",
+    "ids": ["energy.today"],
+    "to": "up"
+  },
+  "expected": {
+    "how": "none",
+    "places": {
+      "energy.now": {"col":0,"row":0,"colSpan":24,"rowSpan":11},
+      "energy.today": {"col":0,"row":11,"colSpan":12,"rowSpan":10},
+      "energy.top": {"col":12,"row":11,"colSpan":12,"rowSpan":10},
+      "car.full": {"col":24,"row":0,"colSpan":12,"rowSpan":5},
+      "heater.full": {"col":24,"row":5,"colSpan":12,"rowSpan":4},
+      "head.plugs": {"col":24,"row":9,"colSpan":12,"rowSpan":1},
+      "plug.screen": {"col":24,"row":10,"colSpan":6,"rowSpan":4},
+      "plug.desk": {"col":30,"row":10,"colSpan":6,"rowSpan":4},
+      "plug.warmer": {"col":24,"row":14,"colSpan":6,"rowSpan":3},
+      "plug.brewer": {"col":30,"row":14,"colSpan":6,"rowSpan":3},
+      "weather.home": {"col":24,"row":17,"colSpan":12,"rowSpan":4}
+    },
+    "changed": []
+  }
+}

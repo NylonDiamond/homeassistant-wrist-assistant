@@ -1,0 +1,45 @@
+{
+  "name": "drop a wide tile under the columns",
+  "device": "iphone",
+  "columns": 36,
+  "rows": 21,
+  "one": true,
+  "tiles": [
+    {"id":"timer.big","kind":"timer","control":"live","live":"timer","col":0,"row":0,"colSpan":24,"rowSpan":7},
+    {"id":"timer.tea","kind":"timer","control":"live","live":"timer","col":0,"row":7,"colSpan":12,"rowSpan":2},
+    {"id":"todo.shopping","kind":"todo","control":"live","live":"todo","col":0,"row":9,"colSpan":12,"rowSpan":12},
+    {"id":"appliance.oven","kind":"appliance","control":"live","live":"appliance","col":12,"row":7,"colSpan":4,"rowSpan":5},
+    {"id":"appliance.dish","kind":"appliance","control":"live","live":"appliance","col":16,"row":7,"colSpan":4,"rowSpan":5},
+    {"id":"sensor.freezer","kind":"sensor","control":"live","live":"sensor","col":20,"row":7,"colSpan":4,"rowSpan":5},
+    {"id":"calendar.family","kind":"calendar","control":"live","live":"calendar","col":12,"row":12,"colSpan":12,"rowSpan":4},
+    {"id":"player.kitchen","kind":"media_player","control":"live","live":"tv","col":12,"row":16,"colSpan":12,"rowSpan":5},
+    {"id":"camera.door","kind":"camera","control":"live","live":"camera","col":24,"row":0,"colSpan":12,"rowSpan":7},
+    {"id":"light.island","kind":"light","control":"live","live":"light","col":24,"row":7,"colSpan":6,"rowSpan":6},
+    {"id":"light.kitchen","kind":"light","control":"live","live":"light","col":30,"row":7,"colSpan":6,"rowSpan":6},
+    {"id":"cover.kitchen","kind":"cover","control":"live","live":"shade","col":24,"row":13,"colSpan":6,"rowSpan":4},
+    {"id":"climate.kit","kind":"climate","control":"live","live":"climate","col":30,"row":13,"colSpan":6,"rowSpan":4},
+    {"id":"weather.home","kind":"weather","control":"live","live":"weather","col":24,"row":17,"colSpan":12,"rowSpan":4}
+  ],
+  "move": {"do":"drop","id":"timer.big","x":6,"y":15,"left":-6,"top":11.5},
+  "expected": {
+    "how": "swap",
+    "places": {
+      "timer.big": {"col":0,"row":14,"colSpan":24,"rowSpan":7},
+      "timer.tea": {"col":0,"row":0,"colSpan":12,"rowSpan":2},
+      "todo.shopping": {"col":0,"row":2,"colSpan":12,"rowSpan":12},
+      "appliance.oven": {"col":12,"row":0,"colSpan":4,"rowSpan":5},
+      "appliance.dish": {"col":16,"row":0,"colSpan":4,"rowSpan":5},
+      "sensor.freezer": {"col":20,"row":0,"colSpan":4,"rowSpan":5},
+      "calendar.family": {"col":12,"row":5,"colSpan":12,"rowSpan":4},
+      "player.kitchen": {"col":12,"row":9,"colSpan":12,"rowSpan":5},
+      "camera.door": {"col":24,"row":0,"colSpan":12,"rowSpan":7},
+      "light.island": {"col":24,"row":7,"colSpan":6,"rowSpan":6},
+      "light.kitchen": {"col":30,"row":7,"colSpan":6,"rowSpan":6},
+      "cover.kitchen": {"col":24,"row":13,"colSpan":6,"rowSpan":4},
+      "climate.kit": {"col":30,"row":13,"colSpan":6,"rowSpan":4},
+      "weather.home": {"col":24,"row":17,"colSpan":12,"rowSpan":4}
+    },
+    "changed": ["timer.big","timer.tea","todo.shopping","appliance.oven","appliance.dish","sensor.freezer","calendar.family","player.kitchen"],
+    "with": "todo.shopping"
+  }
+}

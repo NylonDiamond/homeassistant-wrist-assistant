@@ -1,0 +1,35 @@
+{
+  "name": "join tiles of three columns",
+  "device": "iphone",
+  "columns": 36,
+  "rows": 21,
+  "one": true,
+  "tiles": [
+    {"id":"tv","kind":"tv","control":"live","live":"tv","col":0,"row":0,"colSpan":12,"rowSpan":6},
+    {"id":"room","kind":"room","control":"live","live":"room","col":0,"row":6,"colSpan":12,"rowSpan":5},
+    {"id":"weather","kind":"weather","control":"live","live":"weather","col":12,"row":0,"colSpan":12,"rowSpan":5},
+    {"id":"lamp1","kind":"light","control":"live","live":"light","col":12,"row":5,"colSpan":6,"rowSpan":6},
+    {"id":"lamp2","kind":"light","control":"live","live":"light","col":18,"row":5,"colSpan":6,"rowSpan":6}
+  ],
+  "move": {
+    "do": "join",
+    "tiles": [
+      {"id":"j1","kind":"camera","control":"live","live":"camera","col":0,"row":0,"colSpan":24,"rowSpan":8},
+      {"id":"j2","kind":"light","control":"live","live":"light","col":0,"row":8,"colSpan":6,"rowSpan":4},
+      {"id":"j3","kind":"light","control":"live","live":"light","col":12,"row":8,"colSpan":6,"rowSpan":4}
+    ]
+  },
+  "expected": {
+    "places": {
+      "tv": {"col":0,"row":0,"colSpan":12,"rowSpan":6},
+      "room": {"col":0,"row":6,"colSpan":12,"rowSpan":5},
+      "weather": {"col":12,"row":0,"colSpan":12,"rowSpan":5},
+      "lamp1": {"col":12,"row":5,"colSpan":6,"rowSpan":6},
+      "lamp2": {"col":18,"row":5,"colSpan":6,"rowSpan":6},
+      "j1": {"col":0,"row":11,"colSpan":24,"rowSpan":8},
+      "j2": {"col":24,"row":0,"colSpan":6,"rowSpan":4},
+      "j3": {"col":24,"row":4,"colSpan":6,"rowSpan":4}
+    },
+    "scrolls": false
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "name": "close under a short column of a long page",
+  "device": "iphone",
+  "columns": 36,
+  "rows": 21,
+  "one": false,
+  "tiles": [
+    {"id":"map.family","kind":"map","control":"live","live":"map","col":0,"row":0,"colSpan":12,"rowSpan":17},
+    {"id":"light.0","kind":"light","control":"live","live":"light","col":12,"row":0,"colSpan":12,"rowSpan":5},
+    {"id":"light.1","kind":"light","control":"live","live":"light","col":12,"row":5,"colSpan":12,"rowSpan":5},
+    {"id":"light.2","kind":"light","control":"live","live":"light","col":12,"row":10,"colSpan":12,"rowSpan":5},
+    {"id":"light.3","kind":"light","control":"live","live":"light","col":12,"row":15,"colSpan":12,"rowSpan":5},
+    {"id":"light.4","kind":"light","control":"live","live":"light","col":12,"row":20,"colSpan":12,"rowSpan":5},
+    {"id":"light.5","kind":"light","control":"live","live":"light","col":12,"row":25,"colSpan":12,"rowSpan":5},
+    {"id":"light.6","kind":"light","control":"live","live":"light","col":12,"row":30,"colSpan":12,"rowSpan":5},
+    {"id":"light.7","kind":"light","control":"live","live":"light","col":12,"row":35,"colSpan":12,"rowSpan":5},
+    {"id":"light.8","kind":"light","control":"live","live":"light","col":12,"row":40,"colSpan":12,"rowSpan":5},
+    {"id":"tv.den","kind":"media_player","control":"live","live":"tv","col":24,"row":0,"colSpan":12,"rowSpan":8}
+  ],
+  "move": {
+    "do": "close",
+    "at": {"col":0,"row":17,"colSpan":12,"rowSpan":28}
+  },
+  "expected": {
+    "how": "page",
+    "places": {
+      "map.family": {"col":0,"row":0,"colSpan":12,"rowSpan":21},
+      "light.0": {"col":12,"row":0,"colSpan":12,"rowSpan":5},
+      "light.1": {"col":12,"row":5,"colSpan":12,"rowSpan":5},
+      "light.2": {"col":12,"row":10,"colSpan":12,"rowSpan":5},
+      "light.3": {"col":12,"row":15,"colSpan":12,"rowSpan":5},
+      "light.4": {"col":12,"row":20,"colSpan":12,"rowSpan":5},
+      "light.5": {"col":12,"row":25,"colSpan":12,"rowSpan":5},
+      "light.6": {"col":12,"row":30,"colSpan":12,"rowSpan":5},
+      "light.7": {"col":12,"row":35,"colSpan":12,"rowSpan":5},
+      "light.8": {"col":12,"row":40,"colSpan":12,"rowSpan":5},
+      "tv.den": {"col":24,"row":0,"colSpan":12,"rowSpan":8}
+    },
+    "changed": ["map.family"]
+  }
+}

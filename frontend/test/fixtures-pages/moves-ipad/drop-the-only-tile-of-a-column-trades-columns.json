@@ -1,0 +1,28 @@
+{
+  "name": "drop the only tile of a column trades columns",
+  "device": "iphone",
+  "columns": 36,
+  "rows": 21,
+  "one": true,
+  "tiles": [
+    {"id":"photo","kind":"map","control":"live","live":"map","col":0,"row":0,"colSpan":18,"rowSpan":21},
+    {"id":"room","kind":"room","control":"live","live":"room","col":18,"row":0,"colSpan":18,"rowSpan":7},
+    {"id":"lamp1","kind":"light","control":"live","live":"light","col":18,"row":7,"colSpan":9,"rowSpan":7},
+    {"id":"lamp2","kind":"light","control":"live","live":"light","col":27,"row":7,"colSpan":9,"rowSpan":7},
+    {"id":"tv","kind":"tv","control":"live","live":"tv","col":18,"row":14,"colSpan":18,"rowSpan":7}
+  ],
+  "move": {"do":"drop","id":"photo","x":27,"y":10,"left":18,"top":-0.5},
+  "expected": {
+    "how": "swap",
+    "places": {
+      "photo": {"col":18,"row":0,"colSpan":18,"rowSpan":21},
+      "room": {"col":0,"row":0,"colSpan":18,"rowSpan":7},
+      "lamp1": {"col":0,"row":7,"colSpan":9,"rowSpan":7},
+      "lamp2": {"col":9,"row":7,"colSpan":9,"rowSpan":7},
+      "tv": {"col":0,"row":14,"colSpan":18,"rowSpan":7}
+    },
+    "changed": ["photo","room","lamp1","lamp2","tv"],
+    "with": "lamp2",
+    "sides": true
+  }
+}

@@ -49,6 +49,9 @@ export interface MoveTile extends MoveTraits, MovePlace {}
 
 export interface MovePage {
   device: MoveDevice;
+  /** Columns across, 12 when absent. An iPad page has 36, and is moved lane by
+   * lane (`pad-moves.ts`): in here the tiles are always one lane, this wide. */
+  columns?: number;
   /** Rows on one screen of the real device. */
   rows: number;
   /** One screen: the page never gets longer than `rows`. */
@@ -67,6 +70,9 @@ export interface MoveNewTile extends MoveTraits {
   /** A copy of another tile: in a row of its own it is as wide as it asks for,
    * and not as wide as the page. */
   keepsWidth?: boolean;
+  /** The tile picked when it was asked for: on an iPad page the new one goes to
+   * its lane. */
+  near?: string;
 }
 
 /** Where a dragged tile is, in cells from the page's top left. The line
@@ -156,6 +162,13 @@ function sizeFor(tile: Pick<MoveTraits, "kind" | "control" | "live">, device: Mo
   return (tile.live === undefined ? undefined : LIVE_SIZES.get(tile.live)?.[device].size) ?? SIZES[device][moveSizeName(tile)]!;
 }
 
+/** The size as it is for a tile that is wider than a phone, in a lane that is:
+ * a picture or a list may be as much taller. */
+function wideSize(size: Size, w: number, columns: number): Size {
+  if (columns <= COLUMNS || w <= COLUMNS || size.snug < 6) return size;
+  return { ...size, max: Math.floor((size.max * w) / COLUMNS), weight: Math.floor((size.weight * w) / COLUMNS) };
+}
+
 /** Whether a tile has room at this size for what it is, a live tile's face
  * too; under it the tile is drawn as a button. */
 export function moveTileWorks(tile: Pick<MoveTraits, "control" | "live">, device: MoveDevice, cols: number, rows: number): boolean {
@@ -176,11 +189,11 @@ export function moveControlWorks(control: string | undefined, cols: number, rows
   return WORKS[control]!.some((w) => cols >= w.cols && rows >= w.rows && (w.to === undefined || rows <= w.to));
 }
 
-/** The size a new tile of this kind has. */
-export function moveNewSize(tile: MoveNewTile, device: MoveDevice): { colSpan: number; rowSpan: number } {
+/** The size a new tile of this kind has, on a page or in a lane so wide. */
+export function moveNewSize(tile: MoveNewTile, device: MoveDevice, columns = COLUMNS): { colSpan: number; rowSpan: number } {
   const size = sizeFor(tile, device);
   return {
-    colSpan: isHeader(tile) ? COLUMNS : clamp(whole(tile.colSpan, size.cols, 1), 1, COLUMNS),
+    colSpan: isHeader(tile) ? columns : clamp(whole(tile.colSpan, size.cols, 1), 1, columns),
     rowSpan: whole(tile.rowSpan, size.short, 1),
   };
 }
@@ -252,10 +265,15 @@ function shareOut(total: number, weights: readonly number[], least: readonly num
 
 interface Board {
   page: MovePage;
+  /** How wide it is. */
+  columns: number;
   tiles: readonly MoveTraits[];
   sizes: Size[];
   /** The places as they were. */
   start: Cells;
+  /** The size each had before the move: another than its place says for a tile
+   * that comes from another lane. */
+  had: Cells;
   /** The tiles that go up and down together: a group, and tiles that lie on
    * each other since before (they stay as they are until one is moved). */
   blocks: number[][];
@@ -306,14 +324,16 @@ function openBoard(page: MovePage, tiles: readonly (MoveTraits & Partial<MovePla
   blockOf.forEach((b, i) => blocks[b]!.push(i));
   const was = bottomOf(start);
   return {
-    page, tiles, start, blocks, blockOf, was, full: false, closing: options.closing === true,
-    sizes: tiles.map((t) => sizeFor(t, page.device)),
+    page, columns: page.columns ?? COLUMNS, tiles, start, had: start, blocks, blockOf, was, full: false, closing: options.closing === true,
+    sizes: tiles.map((t, i) => wideSize(sizeFor(t, page.device), start[i]?.w ?? 0, page.columns ?? COLUMNS)),
     groups: [...groups.values()].filter((g) => g.length > 1 && touching(start, g)),
     limit: page.one ? Math.max(page.rows, was) : Infinity,
   };
 }
 
 const isWatch = (b: Board): boolean => b.page.device === "watch";
+/** The most tiles beside each other in a row: 4 on 12 columns. */
+const mostInRow = (b: Board): number => Math.floor((4 * b.columns) / COLUMNS);
 const works = (b: Board, i: number, w: number, h: number): boolean => moveTileWorks(b.tiles[i]!, b.page.device, w, h);
 const groupsHold = (b: Board, C: Cells): boolean => b.groups.every((g) => touching(C, g));
 
@@ -322,16 +342,16 @@ const groupsHold = (b: Board, C: Cells): boolean => b.groups.every((g) => touchi
  * its own move pulls in. */
 function isLocked(b: Board, C: Cells, i: number): boolean {
   const t = b.tiles[i]!;
-  return t.fixed === true || isHeader(t) || isDesigner(t) || right(C[i]!) > COLUMNS;
+  return t.fixed === true || isHeader(t) || isDesigner(t) || right(C[i]!) > b.columns;
 }
 
-/** The place a tile has once it is moved: inside the 12 columns, and the
+/** The place a tile has once it is moved: inside the columns, and the
  * whole width for a header. */
 function pulledIn(b: Board, C: Cells, i: number): Cell {
   const t = C[i]!;
-  if (isHeader(b.tiles[i]!)) return { ...t, c: 0, w: COLUMNS };
-  const w = Math.min(t.w, COLUMNS);
-  return { ...t, w, c: Math.min(t.c, COLUMNS - w) };
+  if (isHeader(b.tiles[i]!)) return { ...t, c: 0, w: b.columns };
+  const w = Math.min(t.w, b.columns);
+  return { ...t, w, c: Math.min(t.c, b.columns - w) };
 }
 
 /** The narrowest a tile may get here: its kind's least, and never so narrow
@@ -358,7 +378,7 @@ function leastRows(b: Board, C: Cells, i: number, field: "min" | "give" | "hard"
 /** Whether a size is one the tile should not be given: under its kind's
  * least, or too small for a control that worked before. */
 function tooSmall(b: Board, i: number, t: Cell): boolean {
-  const before = b.start[i], size = b.sizes[i]!;
+  const before = b.had[i], size = b.sizes[i]!;
   if (before === undefined) return t.w < size.minCols || t.h < size.hard || !works(b, i, t.w, t.h);
   return t.w < Math.min(before.w, size.minCols) || t.h < Math.min(before.h, size.hard) || (works(b, i, before.w, before.h) && !works(b, i, t.w, t.h));
 }
@@ -480,10 +500,11 @@ const stretches = (C: Cells): number[] =>
 /** One screen gives rows back until the page fits: empty rows first, then
  * the row whose tiles have the most to spare. `safe` tiles are spared as long
  * as others have any. `gentle` never goes under what still reads well. */
-function fit(b: Board, C: Cells, safe: readonly number[], gentle = false): boolean {
+function fit(b: Board, C: Cells, safe: readonly number[], gentle = false, most = 3): boolean {
   if (!b.page.one) return true;
   if (bottomOf(C) - b.limit > LAST_ROW) { b.full = true; return false; }
   const passes: ["min" | "give" | "hard", boolean][] = gentle ? [["give", true]] : [["min", true], ["hard", true], ["hard", false]];
+  passes.length = Math.min(passes.length, Math.max(1, most));
   while (bottomOf(C) > b.limit) {
     let best = -1, spare = 0;
     for (const [field, sparing] of passes) {
@@ -607,7 +628,7 @@ function finished(b: Board, C0: Cells, safe: readonly number[]): Cells | undefin
     if (t === undefined) return false;
     const was = b.start[i];
     if (t.r < 0 || (under(t) > LAST_ROW && (was === undefined || under(t) > under(was)))) return true;
-    return (t.c < 0 || right(t) > COLUMNS) && !(was !== undefined && was.c === t.c && was.w === t.w);
+    return (t.c < 0 || right(t) > b.columns) && !(was !== undefined && was.c === t.c && was.w === t.w);
   });
   return outside || !isSound(b, C) ? undefined : C;
 }
@@ -649,7 +670,7 @@ function ownLine(b: Board, C0: Cells, i: number, cut: number, keep: boolean): Ce
   const at = closed !== undefined && cut >= closed.from ? cut - closed.by : cut;
   const h = same ? t.h : Math.min(t.h, b.sizes[i]!.short);
   shift(C, at, h);
-  C[i] = same ? { ...t, r: at } : { c: 0, r: at, w: COLUMNS, h };
+  C[i] = same ? { ...t, r: at } : { c: 0, r: at, w: b.columns, h };
   return fit(b, C, [i]) ? fill(b, C, []) : undefined;
 }
 
@@ -660,12 +681,12 @@ function beside(b: Board, C0: Cells, i: number, o: number, atRight: boolean, lea
   if (isLocked(b, C, o) || (C[i] !== undefined && isLocked(b, C, i)) || isHeader(b.tiles[i]!) || isDesigner(b.tiles[i]!) || b.tiles[i]!.fixed === true) return undefined;
   if (C[i] !== undefined) takeOut(b, C, i);
   const row = matesOf(b, C, o), count = row.length, widths = row.map((j) => C[j]!.w), all = sum(widths), c = C[row[0]!]!.c;
-  if (count > 3 || all < (count + 1) * least) return undefined;
+  if (count >= mostInRow(b) || all < (count + 1) * least) return undefined;
   const at = row.indexOf(o) + (atRight ? 1 : 0), weights = widths.map((w) => w * count);
   row.splice(at, 0, i);
   weights.splice(at, 0, all);
   C[i] = { ...C[o]! };
-  const small = row.map((j) => Math.min(b.start[j]?.w ?? COLUMNS, b.sizes[j]!.minCols));
+  const small = row.map((j) => Math.min(b.had[j]?.w ?? b.columns, b.sizes[j]!.minCols));
   if (!spread(C, row, c, all, weights, small)) return undefined;
   const D = tallEnough(b, C, i);
   return D === undefined || row.some((j) => tooSmall(b, j, D[j]!)) ? undefined : fill(b, D, []);
@@ -690,12 +711,12 @@ function tallEnough(b: Board, C: Cells, i: number): Cells | undefined {
 function holeAt(b: Board, C: Cells, i: number, c: number, r: number, most: { w: number; h: number }): Cell | undefined {
   const end = b.page.one ? b.limit : bottomOf(C) + 8;
   let t: Cell = { c, r, w: 1, h: 1 };
-  if (c < 0 || c >= COLUMNS || r < 0 || r >= end || !isFree(C, t, i)) return undefined;
+  if (c < 0 || c >= b.columns || r < 0 || r >= end || !isFree(C, t, i)) return undefined;
   for (let grew = true; grew;) {
     grew = false;
     for (const [dc, dr, dw, dh] of [[0, 0, 1, 0], [0, 0, 0, 1], [-1, 0, 1, 0], [0, -1, 0, 1]] as const) {
       const u = { c: t.c + dc, r: t.r + dr, w: t.w + dw, h: t.h + dh };
-      if (u.w > most.w || u.h > most.h || u.c < 0 || u.r < 0 || right(u) > COLUMNS || under(u) > end || !isFree(C, u, i)) continue;
+      if (u.w > most.w || u.h > most.h || u.c < 0 || u.r < 0 || right(u) > b.columns || under(u) > end || !isFree(C, u, i)) continue;
       t = u;
       grew = true;
     }
@@ -707,7 +728,7 @@ function holeAt(b: Board, C: Cells, i: number, c: number, r: number, most: { w: 
 
 /** Whether these are the only tiles in their rows and as wide as the page. */
 const isAlone = (b: Board, C: Cells, ids: readonly number[]): boolean =>
-  boxOf(C, ids).w === COLUMNS && bandOf(b, C, ids).ids.length === ids.length;
+  boxOf(C, ids).w === b.columns && bandOf(b, C, ids).ids.length === ids.length;
 
 /** Two parts of the page trade places whole, with all that is in them. */
 function tradeBands(C0: Cells, a: Band, z: Band): Cells {
@@ -745,16 +766,16 @@ function tradeKeeping(b: Board, C0: Cells, A: readonly number[], Z: readonly num
   }
   const a = boxOf(C0, A), z = boxOf(C0, Z), empty = emptyRows(C0).length;
   let C = copyOf(C0);
-  for (const i of A) { C[i]!.c += Math.min(z.c, COLUMNS - a.w) - a.c; C[i]!.r += z.r - a.r; }
-  for (const i of Z) { C[i]!.c += Math.min(a.c, COLUMNS - z.w) - z.c; C[i]!.r += a.r - z.r; }
+  for (const i of A) { C[i]!.c += Math.min(z.c, b.columns - a.w) - a.c; C[i]!.r += z.r - a.r; }
+  for (const i of Z) { C[i]!.c += Math.min(a.c, b.columns - z.w) - z.c; C[i]!.r += a.r - z.r; }
   C = settled(b, C, [...A, ...Z]);
   for (let l = emptyRows(C); l.length > empty; l = emptyRows(C)) dropRow(C, l[l.length - 1]!);
   const far = C.some((t, i) => t !== undefined && !A.includes(i) && !Z.includes(i) && t.r - C0[i]!.r > Math.max(a.h, z.h));
   if (!(strict && bottomOf(C) - was > 2) && !far && isSound(b, C) && fit(b, C, [...A, ...Z])) return { C: fill(b, C, [...A, ...Z]), sides: false };
   const band = bandOf(b, C0, A);
-  if (!Z.every((i) => band.ids.includes(i)) || colsMeet(a, z) || band.ids.some((i) => right(C0[i]!) > COLUMNS)) return undefined;
+  if (!Z.every((i) => band.ids.includes(i)) || colsMeet(a, z) || band.ids.some((i) => right(C0[i]!) > b.columns)) return undefined;
   const X = copyOf(C0);
-  for (const i of band.ids) X[i]!.c = COLUMNS - right(X[i]!);
+  for (const i of band.ids) X[i]!.c = b.columns - right(X[i]!);
   return { C: X, sides: true };
 }
 
@@ -792,7 +813,7 @@ function trade(b: Board, C: Cells, A: readonly number[], Z: readonly number[], o
 /** They go together by whole cells, no further than the page's edges. */
 function shifted(b: Board, C0: Cells, ids: readonly number[], dc: number, dr: number): Cells | undefined {
   const C = copyOf(C0), box = boxOf(C, ids), low = b.page.one ? b.limit : bottomOf(C) + 6 + box.h;
-  const c = clamp(dc, -box.c, COLUMNS - right(box)), r = clamp(dr, -box.r, Math.max(0, low - under(box)));
+  const c = clamp(dc, -box.c, b.columns - right(box)), r = clamp(dr, -box.r, Math.max(0, low - under(box)));
   if (c === 0 && r === 0) return undefined;
   for (const i of ids) { C[i]!.c += c; C[i]!.r += r; }
   return present(C).every((i) => ids.includes(i) || ids.every((j) => !meet(C[i]!, C[j]!))) ? C : undefined;
@@ -839,14 +860,14 @@ function widened(b: Board, C0: Cells, i: number, toLeft: boolean, by: number): C
     const next = present(C).filter((j) => C[j]!.r === y && !out.includes(j)).sort((a, z) => C[a]!.c - C[z]!.c || a - z), all = [...out, ...next];
     const ones = (l: readonly number[]): number[] => l.map(() => 1), small = (l: readonly number[]): number[] => l.map((j) => Math.min(C0[j]!.w, b.sizes[j]!.minCols));
     const joins = next.length > 0 && next.every((j) => !isLocked(b, C, j) && b.tiles[j]!.kind === b.tiles[out[0]!]!.kind && C[j]!.h === C[next[0]!]!.h) &&
-      matesOf(b, C, next[0]!).length === next.length && all.length * b.sizes[out[0]!]!.snug <= COLUMNS;
+      matesOf(b, C, next[0]!).length === next.length && all.length * b.sizes[out[0]!]!.snug <= b.columns;
     if (joins) {
       for (const j of out) C[j] = { ...C[j]!, r: y, h: C[next[0]!]!.h };
-      if (!spread(C, all, 0, COLUMNS, ones(all), small(all))) return "stuck";
+      if (!spread(C, all, 0, b.columns, ones(all), small(all))) return "stuck";
     } else {
       for (const j of present(C)) if (!row.includes(j) && C[j]!.r >= y) C[j]!.r += t.h;
       for (const j of out) C[j]!.r = y;
-      if (!spread(C, out, 0, out.length > 1 ? COLUMNS : Math.max(6, C0[out[0]!]!.w), ones(out), small(out)) || !fit(b, C, [i], true)) return "stuck";
+      if (!spread(C, out, 0, out.length > 1 ? b.columns : Math.max(6, C0[out[0]!]!.w), ones(out), small(out)) || !fit(b, C, [i], true)) return "stuck";
     }
     if (all.some((j) => tooSmall(b, j, C[j]!))) return "stuck";
   }
@@ -868,7 +889,7 @@ function pulledWide(b: Board, C0: Cells, i: number, toLeft: boolean, dc: number)
     t.w += edge - to;
     t.c = to;
   } else {
-    const to = clamp(edge + dc, edge - least, Math.max(edge, Math.min(COLUMNS, ...side.map((j) => right(C[j]!) - leastCols(b, C, j)))));
+    const to = clamp(edge + dc, edge - least, Math.max(edge, Math.min(b.columns, ...side.map((j) => right(C[j]!) - leastCols(b, C, j)))));
     for (const j of to < edge ? follow : side.filter((k) => C[k]!.c < to)) { C[j]!.w += C[j]!.c - to; C[j]!.c = to; }
     t.w += to - edge;
   }
@@ -954,11 +975,11 @@ function inShape(b: Board, C: Cells, i: number, side: MoveSide, dc: number, dr: 
   const t = C[i]!, unit = gcd(t.w, t.h), w = t.w / unit, h = t.h / unit;
   const byRows = side === "top" || side === "bottom" || (side === "corner" && Math.abs(dr) * t.w > Math.abs(dc) * t.h);
   const [one, want] = byRows ? [h, t.h + (side === "top" ? -dr : dr)] : [w, t.w + (side === "left" ? -dc : dc)];
-  const size = b.sizes[i]!, most = Math.max(unit, Math.floor(COLUMNS / w));
+  const size = b.sizes[i]!, most = Math.max(unit, Math.floor(b.columns / w));
   const least = Math.min(unit, Math.max(Math.ceil(size.minCols / w), Math.ceil(size.hard / h)));
   for (let k = clamp(Math.floor((2 * want + one) / (2 * one)), least, most); k !== unit; k += Math.sign(unit - k)) {
     const u = { c: side === "left" ? right(t) - w * k : t.c, r: side === "top" ? under(t) - h * k : t.r, w: w * k, h: h * k };
-    u.c = clamp(u.c, 0, COLUMNS - u.w);
+    u.c = clamp(u.c, 0, b.columns - u.w);
     const D = u.r < 0 ? C : onlyThis(b, C, i, u);
     if (sameCell(D[i], t)) continue;
     const E = copyOf(D);
@@ -976,13 +997,13 @@ function pulled(b: Board, C0: Cells, i: number, side: MoveSide, cols: number, ro
   if (isDesigner(tile)) return inShape(b, C0, i, side, dc, dr);
   if (side === "top") return pulledTop(b, C0, i, dr, own);
   if (own) {
-    const w = clamp(side === "left" ? t.w - dc : t.w + dc, leastCols(b, C0, i), side === "left" ? right(t) : COLUMNS - t.c);
+    const w = clamp(side === "left" ? t.w - dc : t.w + dc, leastCols(b, C0, i), side === "left" ? right(t) : b.columns - t.c);
     return onlyThis(b, C0, i, { c: side === "left" ? right(t) - w : t.c, r: t.r, w, h: Math.max(leastRows(b, C0, i, "hard"), t.h + dr) });
   }
   const toLeft = side === "left", wider = toLeft ? -dc : dc;
   let C = copyOf(C0);
   if (wider > 0) {
-    for (let by = Math.min(wider, COLUMNS); by > 0; by--) {
+    for (let by = Math.min(wider, b.columns); by > 0; by--) {
       const D = widened(b, C0, i, toLeft, by);
       if (D === "stuck") continue;
       C = D === "alone" ? pulledWide(b, C0, i, toLeft, dc) : D;
@@ -1001,10 +1022,10 @@ function groupWide(b: Board, C0: Cells, ids: readonly number[], value: number, b
     const row = matesOf(b, C, i), picked = row.filter((j) => ids.includes(j)), others = row.filter((j) => !ids.includes(j));
     const old = (l: readonly number[]): number => sum(l.map((j) => C0[j]!.w));
     const least = others.map((j) => Math.max(Math.min(b.sizes[j]!.snug, C0[j]!.w), leastCols(b, C0, j)));
-    const want = new Map(picked.map((j) => [j, clamp(by ? C0[j]!.w + value : value, leastCols(b, C0, j), COLUMNS)]));
+    const want = new Map(picked.map((j) => [j, clamp(by ? C0[j]!.w + value : value, leastCols(b, C0, j), b.columns)]));
     for (const j of picked) seen.add(j);
     const from = C[row[0]!]!.c, end = from + old(row), wanted = sum([...want.values()]), more = wanted > old(picked);
-    const edge = Math.min(COLUMNS, ...present(C).filter((j) => !row.includes(j) && C[j]!.c >= end && rowsMeet(C[j]!, C[i]!)).map((j) => C[j]!.c));
+    const edge = Math.min(b.columns, ...present(C).filter((j) => !row.includes(j) && C[j]!.c >= end && rowsMeet(C[j]!, C[i]!)).map((j) => C[j]!.c));
     const room = edge - from - wanted;
     if (more && room < sum(least)) return undefined;
     const rest = more ? Math.min(old(others), room) : end - from - wanted;
@@ -1034,7 +1055,7 @@ function groupTall(b: Board, C0: Cells, ids: readonly number[], value: number, b
 interface Wanted { w: number; h: number; locked: boolean; wide: boolean; keeps: boolean }
 
 /** A row of its own for a new tile, at `cut`. */
-function newLine(b: Board, i: number, want: Wanted, cut: number, w = COLUMNS): Cells | undefined {
+function newLine(b: Board, i: number, want: Wanted, cut: number, w = b.columns): Cells | undefined {
   const C = copyOf(b.start);
   shift(C, cut, want.h);
   C[i] = { c: 0, r: cut, w: want.locked || want.keeps ? want.w : w, h: want.h };
@@ -1048,7 +1069,7 @@ function newLine(b: Board, i: number, want: Wanted, cut: number, w = COLUMNS): C
 function addBest(b: Board, i: number, want: Wanted, mates: readonly string[] = []): MoveResult | undefined {
   const end = Math.min(LAST_ROW, b.page.one ? b.limit : bottomOf(b.start)) - want.h;
   for (let r = 0; r <= end; r++) {
-    for (let c = 0; c + want.w <= COLUMNS; c++) {
+    for (let c = 0; c + want.w <= b.columns; c++) {
       const t = { c, r, w: want.w, h: want.h };
       if (!isFree(b.start, t)) continue;
       const C = copyOf(b.start);
@@ -1060,25 +1081,30 @@ function addBest(b: Board, i: number, want: Wanted, mates: readonly string[] = [
   const kin = present(b.start).filter((j) => b.tiles[j]!.kind === b.tiles[i]!.kind).sort((a, z) => b.start[z]!.r - b.start[a]!.r || b.start[z]!.c - b.start[a]!.c || z - a);
   for (const j of kin) {
     const row = matesOf(b, b.start, j);
-    if (row.length >= b.sizes[i]!.perRow || !row.every((k) => mates.includes(b.tiles[k]!.id))) continue;
+    if (row.length >= Math.floor((b.sizes[i]!.perRow * b.columns) / COLUMNS) || !row.every((k) => mates.includes(b.tiles[k]!.id))) continue;
     const r = done(b, "beside", beside(b, b.start, i, row[row.length - 1]!, true), [i], { with: b.tiles[row[row.length - 1]!]!.id });
     if (r !== undefined) return r;
   }
-  return done(b, "line", newLine(b, i, want, kin.length > 0 ? bandOf(b, b.start, [kin[0]!]).end : bottomOf(b.start)), [i]);
+  const cut = kin.length > 0 ? bandOf(b, b.start, [kin[0]!]).end : bottomOf(b.start);
+  return done(b, "line", newLine(b, i, want, cut, cut === bottomOf(b.start) ? endWide(b) : b.columns), [i]);
 }
+
+/** How wide a new tile is under all others: one iPhone, also in a lane that is
+ * two or three, so the next one goes beside it. */
+const endWide = (b: Board): number => (b.columns >= 2 * COLUMNS ? COLUMNS : b.columns);
 
 /** Where a new tile lands when it is dragged from the list: between rows and
  * over a row that is full, a row of its own; over a tile, beside it; on free
  * room, there. */
 function addAt(b: Board, i: number, want: Wanted, x: number, y: number): MoveResult | undefined {
   const C = b.start, cuts = cutsOf(b, C), cut = nearestCut(cuts, y);
-  if (x < -1 || x > COLUMNS + 1 || y < -1 || y > Math.max(b.page.rows, bottomOf(C)) + 2) return undefined;
+  if (x < -1 || x > b.columns + 1 || y < -1 || y > Math.max(b.page.rows, bottomOf(C)) + 2) return undefined;
   const line = (): MoveResult | undefined => done(b, "line", newLine(b, i, want, cut), [i]);
   if (cuts.some((k) => Math.abs(k - y) < table.lineReach)) return line();
   const c = Math.floor(x), r = Math.floor(y), over = tileAt(C, c, r);
   if (over >= 0) {
     const row = matesOf(b, C, over), t = C[over]!, snug = b.sizes[i]!.snug;
-    if (!want.wide && (row.length + 1) * snug <= COLUMNS && row.every((j) => b.sizes[j]!.snug < 6)) {
+    if (!want.wide && (row.length + 1) * snug <= b.columns && row.every((j) => b.sizes[j]!.snug < 6)) {
       const D = done(b, "beside", beside(b, C, i, over, x > t.c + t.w / 2, 2), [i], { with: b.tiles[over]!.id });
       if (D !== undefined) return D;
     }
@@ -1100,15 +1126,17 @@ function tileAt(C: Cells, c: number, r: number, but = -1): number {
 
 /** Whole rows with no gaps, in the order the tiles are in now: tiles more
  * than half beside each other share a row, their widths keep their shares,
- * and all in a row are as tall. Groups and locked tiles keep their size. */
-function tidied(b: Board): Cells | undefined {
+ * and all in a row are as tall. Groups and locked tiles keep their size. With
+ * `asTall` a row stays as tall as it is, however tall its kind gets, but on one
+ * screen that is too short for them all. */
+function tidied(b: Board, asTall = false): Cells | undefined {
   interface Unit { ids: number[]; box: Cell; flex: boolean }
   const from: Cells = b.start.map((t, i) => t && pulledIn(b, b.start, i));
   const units: Unit[] = b.blocks.filter((l) => l.length > 0).map((ids) => ({ ids, box: boxOf(from, ids), flex: ids.length === 1 && !isLocked(b, from, ids[0]!) }));
   units.sort((a, z) => 2 * a.box.r + a.box.h - 2 * z.box.r - z.box.h || a.ids[0]! - z.ids[0]!);
   const rows: Unit[][] = [];
   for (const u of units) {
-    const row = rows.find((l) => l.length < 4 && l.every((o) =>
+    const row = rows.find((l) => l.length < mostInRow(b) && l.every((o) =>
       2 * (Math.min(under(o.box), under(u.box)) - Math.max(o.box.r, u.box.r)) > Math.min(o.box.h, u.box.h) && !colsMeet(o.box, u.box)));
     if (row === undefined) rows.push([u]);
     else row.push(u);
@@ -1116,17 +1144,20 @@ function tidied(b: Board): Cells | undefined {
   const plans = rows.map((row) => {
     row.sort((a, z) => a.box.c - z.box.c);
     const flex = row.filter((u) => u.flex), size = flex.map((u) => b.sizes[u.ids[0]!]!), held = row.filter((u) => !u.flex);
-    const widths = shareOut(COLUMNS - sum(held.map((u) => u.box.w)), flex.map((u) => u.box.w), flex.map((u, k) => Math.min(u.box.w, size[k]!.minCols))) ?? [];
+    const widths = shareOut(b.columns - sum(held.map((u) => u.box.w)), flex.map((u) => u.box.w), flex.map((u, k) => Math.min(u.box.w, size[k]!.minCols))) ?? [];
     const least = Math.max(0, ...held.map((u) => u.box.h)), of = (field: "min" | "hard" | "max" | "weight"): number => Math.max(least, ...size.map((s) => s[field]));
-    const max = of("max");
+    const now = Math.max(0, ...flex.map((u) => u.box.h)), max = asTall ? Math.max(of("max"), now) : of("max");
     // A height at which every control works, where there is one.
     const fits = (h: number): boolean => flex.every((u, k) => works(b, u.ids[0]!, widths[k]!, h));
     const good = (h: number): number => { for (let up = h; up <= max; up++) if (fits(up)) return up; return h; };
-    const now = Math.max(0, ...flex.map((u) => u.box.h));
-    const h = flex.length === 0 ? least : good(b.page.one ? of("min") : clamp(now, of("hard"), max));
-    return { row, widths, h, hard: flex.length === 0 ? least : of("hard"), max: flex.length === 0 ? least : max, weight: Math.max(1, ...size.map((s) => s.weight)), fits };
+    const asIs = flex.length === 0 ? least : good(clamp(now, of("hard"), max));
+    const h = flex.length === 0 || !b.page.one ? asIs : good(of("min"));
+    return { row, widths, h, asIs, hard: flex.length === 0 ? least : of("hard"), max: flex.length === 0 ? least : max, weight: Math.max(1, ...size.map((s) => s.weight)), fits };
   });
   if (b.page.one) {
+    // A lane that is not too long is as somebody made it: a map stays large and
+    // the scenes under it low, and only free rows are given out.
+    if (asTall && sum(plans.map((p) => p.asIs)) <= b.page.rows) for (const p of plans) p.h = p.asIs;
     const length = (): number => sum(plans.map((p) => p.h));
     while (length() > b.page.rows) {
       const p = plans.filter((x) => x.h > x.hard && x.fits(x.h - 1)).reduce<(typeof plans)[number] | undefined>((a, z) => (a === undefined || z.h > a.h ? z : a), undefined);
@@ -1158,13 +1189,13 @@ function tidied(b: Board): Cells | undefined {
 
 /** Every empty place down to row `end`, from the top: each free cell grows to
  * the right, then down, and is taken. */
-function emptyPlaces(C0: Cells, end: number): Cell[] {
+function emptyPlaces(C0: Cells, end: number, columns: number): Cell[] {
   const C = [...C0], out: Cell[] = [];
   for (let r = 0; r < end; r++) {
-    for (let c = 0; c < COLUMNS; c++) {
+    for (let c = 0; c < columns; c++) {
       const t = { c, r, w: 1, h: 1 };
       if (!isFree(C, t)) continue;
-      while (right(t) < COLUMNS && isFree(C, { ...t, w: t.w + 1 })) t.w++;
+      while (right(t) < columns && isFree(C, { ...t, w: t.w + 1 })) t.w++;
       while (under(t) < end && isFree(C, { ...t, h: t.h + 1 })) t.h++;
       C.push(t);
       out.push(t);
@@ -1174,7 +1205,7 @@ function emptyPlaces(C0: Cells, end: number): Cell[] {
 }
 
 /** How many cells no tile is on, down to the last tile. */
-const emptyCells = (C: Cells): number => sum(emptyPlaces(C, Math.min(LAST_ROW, bottomOf(C))).map((t) => t.w * t.h));
+const emptyCells = (C: Cells, columns: number): number => sum(emptyPlaces(C, Math.min(LAST_ROW, bottomOf(C)), columns).map((t) => t.w * t.h));
 
 /** The ways the tiles around an empty place can take it, the best first: the
  * row it is in shares it, the tiles along one of its sides grow into it, or
@@ -1246,7 +1277,7 @@ export function dropTile(page: MovePage, id: string, at: MovePoint, keepSizes = 
 
   if (one) {
     const low = page.one ? b.limit - t.h : bottomOf(C) + 6;
-    const free = { ...t, c: clamp(Math.round(at.left), 0, COLUMNS - t.w), r: clamp(Math.round(at.top), 0, Math.max(0, low)) };
+    const free = { ...t, c: clamp(Math.round(at.left), 0, b.columns - t.w), r: clamp(Math.round(at.top), 0, Math.max(0, low)) };
     if (!sameCell(free, b.start[i]) && isFree(C, free, i)) {
       const D = copyOf(C);
       D[i] = free;
@@ -1259,7 +1290,7 @@ export function dropTile(page: MovePage, id: string, at: MovePoint, keepSizes = 
   }
 
   const rest = one ? C : without(C, ids), cut = nearestCut(cutsOf(b, rest), y);
-  if (Math.abs(cut - y) < table.lineReach && x > -1 && x < COLUMNS + 1) {
+  if (Math.abs(cut - y) < table.lineReach && x > -1 && x < b.columns + 1) {
     const got = done(b, "line", one ? ownLine(b, C, i, cut, keepSizes) : ownLines(b, C, ids, cut), ids);
     if (got !== undefined) return got;
   }
@@ -1329,7 +1360,7 @@ export function sizeTiles(page: MovePage, ids: readonly string[], to: { cols?: n
     const i = picked[0]!;
     let C = roomFor(b, i);
     if (to.cols !== undefined) {
-      const t = C[i]!, more = by ? to.cols : to.cols - t.w, toLeft = right(t) === COLUMNS && t.c > 0;
+      const t = C[i]!, more = by ? to.cols : to.cols - t.w, toLeft = right(t) === b.columns && t.c > 0;
       C = pulled(b, C, i, toLeft ? "left" : "right", toLeft ? -more : more, 0, false);
     }
     if (to.rows !== undefined) C = pulled(b, C, i, "bottom", 0, by ? to.rows : to.rows - C[i]!.h, false);
@@ -1370,7 +1401,7 @@ export function stepTiles(page: MovePage, ids: readonly string[], to: MoveDirect
     if (got !== undefined) return got;
   }
   const u = across ? { ...t, c: t.c + by } : { ...t, r: t.r + by };
-  const inside = u.c >= 0 && right(u) <= COLUMNS && u.r >= 0 && (to !== "down" || under(u) <= bottomOf(C)) && under(u) <= b.limit;
+  const inside = u.c >= 0 && right(u) <= b.columns && u.r >= 0 && (to !== "down" || under(u) <= bottomOf(C)) && under(u) <= b.limit;
   if (canStep && inside && isFree(C, u, i)) {
     const D = copyOf(C);
     D[i] = u;
@@ -1393,11 +1424,11 @@ export function stepTiles(page: MovePage, ids: readonly string[], to: MoveDirect
 /** A new tile: at a point (dragged from the list), in a gap (a place from
  * `pageGaps`), at the end of the page, or where it fits best. */
 export function addTile(page: MovePage, tile: MoveNewTile, at?: { x: number; y: number } | MovePlace | "end"): MoveResult {
-  const i = page.tiles.length, { colSpan: _w, rowSpan: _h, mates, keepsWidth, ...traits } = tile, b = openBoard(page, [...page.tiles, traits]);
+  const i = page.tiles.length, { colSpan: _w, rowSpan: _h, mates, keepsWidth, near: _near, ...traits } = tile, b = openBoard(page, [...page.tiles, traits]);
   if (indexOf(page, tile.id) >= 0) return nothing(b);
-  const size = moveNewSize(tile, page.device), kind = b.sizes[i]!;
+  const size = moveNewSize(tile, page.device, b.columns), kind = b.sizes[i]!;
   const want: Wanted = { w: size.colSpan, h: size.rowSpan, locked: tile.fixed === true || isDesigner(tile) || isHeader(tile), wide: kind.snug >= 6, keeps: keepsWidth === true };
-  if (at === "end") return done(b, "line", newLine(b, i, want, bottomOf(b.start), want.wide ? COLUMNS : 6), [i]) ?? nothing(b);
+  if (at === "end") return done(b, "line", newLine(b, i, want, bottomOf(b.start), want.wide ? endWide(b) : 6), [i]) ?? nothing(b);
   if (at !== undefined && "x" in at) return addAt(b, i, want, at.x, at.y) ?? nothing(b);
   if (at !== undefined) {
     const gap = { c: at.col, r: at.row, w: at.colSpan, h: Math.min(at.rowSpan, kind.rows + 2) };
@@ -1432,26 +1463,27 @@ export function removeTiles(page: MovePage, ids: readonly string[]): MoveResult 
 export function closeGap(page: MovePage, at: MovePlace): MoveResult {
   const b = openBoard(page, page.tiles, { closing: true }), C = copyOf(b.start), end = bottomOf(C);
   const g: Cell = { c: whole(at.col, 0, 0), r: whole(at.row, 0, 0), w: whole(at.colSpan, 1, 1), h: whole(at.rowSpan, 1, 1) };
-  if (right(g) > COLUMNS || !isFree(C, g)) return nothing(b);
+  if (right(g) > b.columns || !isFree(C, g)) return nothing(b);
   if (g.r >= end) return done(b, "page", fill(b, C, [], true), []) ?? nothing(b);
   g.h = Math.min(under(g), end) - g.r;
   g.h -= closeRows(C, g.r, under(g));
-  const was = emptyCells(b.start);
+  const was = emptyCells(b.start, b.columns);
   for (const D of takers(b, C, g)) {
     if (D === undefined || D.some((t, i) => t !== undefined && !sameCell(t, C[i]) && tooSmall(b, i, t))) continue;
     if (!fit(b, fill(b, D, []), [])) continue;
     const r = done(b, "page", D, []);
-    if (r !== undefined && emptyCells(b.tiles.map((t) => cellOf(r.places[t.id]!))) < was) return r;
+    if (r !== undefined && emptyCells(b.tiles.map((t) => cellOf(r.places[t.id]!)), b.columns) < was) return r;
   }
   // It is not for want of rows: another way was tried.
   b.full = false;
   return nothing(b);
 }
 
-/** "Tidy up": whole rows, no gaps. Only ever a button. */
-export function tidyPage(page: MovePage): MoveResult {
+/** "Tidy up": whole rows, no gaps. Only ever a button. A lane of an iPad page
+ * asks with `asTall`: a photo as tall as the screen is meant to be. */
+export function tidyPage(page: MovePage, asTall = false): MoveResult {
   const b = openBoard(page, page.tiles, { lying: () => false, closing: true });
-  return done(b, "page", tidied(b), []) ?? nothing(b);
+  return done(b, "page", tidied(b, asTall), []) ?? nothing(b);
 }
 
 /** Whether the tiles run past the one screen. */
@@ -1508,7 +1540,7 @@ const cellOf = (t: MovePlace): Cell => ({ c: t.col, r: t.row, w: t.colSpan, h: t
 
 const isRoomy = (t: Cell): boolean => t.w >= 3 && t.h >= 2;
 const placeOf = (t: Cell): MovePlace => ({ col: t.c, row: t.r, colSpan: t.w, rowSpan: t.h });
-const allGaps = (page: MovePage, C: Cells): Cell[] => emptyPlaces(C, Math.min(LAST_ROW, page.one ? page.rows : bottomOf(C)));
+const allGaps = (page: MovePage, C: Cells): Cell[] => emptyPlaces(C, Math.min(LAST_ROW, page.one ? page.rows : bottomOf(C)), page.columns ?? COLUMNS);
 
 /** The empty places a new tile could take, from the top: 3 by 2 or more. */
 export function pageGaps(page: MovePage): MovePlace[] {
@@ -1549,7 +1581,149 @@ export function makeItScroll(page: MovePage, move: PageMove): MoveResult {
 
 /** The page after a move, to go on from. An added tile comes last. */
 export function pageAfter(page: MovePage, result: MoveResult, added?: MoveNewTile): MovePage {
-  const { mates: _mates, keepsWidth: _keeps, ...tile } = added ?? { id: "", kind: "" };
+  const { mates: _mates, keepsWidth: _keeps, near: _near, ...tile } = added ?? { id: "", kind: "" };
   const all: readonly (MoveTraits & Partial<MovePlace>)[] = added === undefined ? page.tiles : [...page.tiles, tile];
   return { ...page, tiles: all.flatMap((t) => (Object.hasOwn(result.places, t.id) ? [{ ...t, ...result.places[t.id]! }] : [])) };
+}
+
+// ── what the lanes of an iPad page ask ───────────────────────────────────
+//
+// `pad-moves.ts` hands in one lane as a page of its own, as wide as it is. A
+// tile that stays in its lane is moved by the rules above. These are the parts
+// of them for one that comes from another lane, and for the rows lanes share.
+
+/** What a tile was in the lane it comes from. */
+export interface ComesFrom {
+  /** Nothing else was in its rows. */
+  alone: boolean;
+  /** And it was as wide as that lane: so it will be in this one. */
+  whole: boolean;
+  keepSizes: boolean;
+}
+
+/** The lane with a tile more that has no place yet, and its size so far. */
+function boardWith(page: MovePage, tile: MoveTile): { b: Board; i: number; t: Cell } {
+  const { col: _c, row: _r, colSpan: _w, rowSpan: _h, ...traits } = tile, i = page.tiles.length;
+  const b = openBoard(page, [...page.tiles, traits]), own = cellOf(tile);
+  b.had = [...b.start.slice(0, i), own];
+  return { b, i, t: { ...own, c: 0, w: isHeader(tile) ? b.columns : Math.min(own.w, b.columns) } };
+}
+
+/** A row of its own at `cut` for a tile that comes: as wide as the lane, but
+ * for one that keeps its size. */
+function comesAsLine(b: Board, i: number, t: Cell, cut: number, left: number, from: ComesFrom): MoveResult | undefined {
+  const C = copyOf(b.start), had = b.had[i]!, tile = b.tiles[i]!;
+  const same = isDesigner(tile) || isHeader(tile) || tile.fixed === true || (!from.whole && (from.alone || from.keepSizes));
+  const h = same || (from.whole && b.columns >= had.w) ? t.h : Math.min(t.h, b.sizes[i]!.short);
+  shift(C, cut, h);
+  C[i] = same ? { ...t, r: cut, c: clamp(Math.round(left), 0, b.columns - t.w) } : { c: 0, r: cut, w: b.columns, h };
+  return done(b, "line", fit(b, C, [i]) ? fill(b, C, []) : undefined, [i]);
+}
+
+/** Where a tile from another lane lands, by the first of the ways `dropTile`
+ * has that need no other tile's place: free room, a row of its own, beside, a
+ * smaller hole. */
+export function tileComes(page: MovePage, tile: MoveTile, at: MovePoint, from: ComesFrom): MoveResult | undefined {
+  const { b, i, t } = boardWith(page, tile), C = b.start;
+  const low = page.one ? b.limit - t.h : bottomOf(C) + 6;
+  const free = { ...t, c: clamp(Math.round(at.left), 0, b.columns - t.w), r: clamp(Math.round(at.top), 0, Math.max(0, low)) };
+  const put = (u: Cell): MoveResult | undefined => {
+    const D = copyOf(C);
+    D[i] = u;
+    return done(b, "free", D, [i]);
+  };
+  if (isFree(C, free)) {
+    const got = put(free);
+    if (got !== undefined) return got;
+  }
+  const cut = nearestCut(cutsOf(b, C), at.y);
+  if (Math.abs(cut - at.y) < table.lineReach) {
+    const got = comesAsLine(b, i, t, cut, at.left, from);
+    if (got !== undefined) return got;
+  }
+  const over = tileAt(C, Math.floor(at.x), Math.floor(at.y));
+  if (over >= 0) {
+    const o = C[over]!, reach = Math.min(table.sideReach, o.w * table.sideShare), left = at.x < o.c + reach;
+    if (!(left || at.x > right(o) - reach) || (from.whole && o.h > table.tallForBeside[page.device])) return undefined;
+    return done(b, "beside", beside(b, C, i, over, !left), [i], { with: b.tiles[over]!.id });
+  }
+  if (from.keepSizes || isHeader(tile) || isDesigner(tile) || tile.fixed === true) return undefined;
+  const u = holeAt(b, C, i, Math.floor(at.x), Math.floor(at.y), t);
+  return u === undefined || tooSmall(b, i, u) ? undefined : put(u);
+}
+
+/** A row of its own at the nearest line, however far that is. */
+export function tileComesAsLine(page: MovePage, tile: MoveTile, y: number, left: number, from: ComesFrom): MoveResult {
+  const { b, i, t } = boardWith(page, tile);
+  return comesAsLine(b, i, t, nearestCut(cutsOf(b, b.start), y), left, from) ?? nothing(b);
+}
+
+/** Several tiles from other lanes, as they are to each other: with the box
+ * round them at `left`, `top` when that is free, else in rows of their own at
+ * the line nearest to `y`. */
+export function tilesCome(page: MovePage, tiles: readonly MoveTile[], left: number, top: number, y: number): MoveResult {
+  const from = page.tiles.length, b = openBoard(page, [...page.tiles, ...tiles.map(({ col: _c, row: _r, colSpan: _w, rowSpan: _h, ...traits }) => traits)]);
+  const own = tiles.map(cellOf), box = boxOf(own, own.map((_, n) => n)), ids = own.map((_, n) => from + n);
+  b.had = [...b.start.slice(0, from), ...own];
+  const c = clamp(Math.round(left), 0, Math.max(0, b.columns - box.w)), low = page.one ? b.limit - box.h : bottomOf(b.start) + 6;
+  const put = (C: Cells, r: number): Cells => { own.forEach((t, n) => { C[from + n] = { ...t, c: t.c - box.c + c, r: t.r - box.r + r }; }); return C; };
+  const C = put(copyOf(b.start), clamp(Math.round(top), 0, Math.max(0, low)));
+  const got = ids.every((i) => isFree(b.start, C[i]!)) ? done(b, "free", C, ids) : undefined;
+  if (got !== undefined) return got;
+  const D = copyOf(b.start), cut = nearestCut(cutsOf(b, b.start), y);
+  shift(D, cut, box.h);
+  return done(b, "line", fit(b, put(D, cut), ids) ? fill(b, D, ids) : undefined, ids) ?? nothing(b);
+}
+
+/** The tile `id` stands where another did, which went to another lane, and had
+ * the size `had` there. With `keep` it takes only the other's corner, else its
+ * size too. Nothing when that is no size for it, or no place. */
+export function tileStandsIn(page: MovePage, id: string, had: MovePlace, keep: boolean): MoveResult | undefined {
+  const i = indexOf(page, id), b = openBoard(page, page.tiles), s = b.start[i]!, w = Math.min(had.colSpan, b.columns);
+  b.had = b.start.map((t, j) => (j === i ? { ...cellOf(had), w } : t));
+  let C: Cells | undefined = b.start;
+  if (keep) {
+    const empty = emptyRows(b.start).length;
+    C = copyOf(b.start);
+    C[i] = { c: Math.min(s.c, b.columns - w), r: s.r, w, h: had.rowSpan };
+    C = settled(b, C, [i]);
+    for (let l = emptyRows(C); l.length > empty; l = emptyRows(C)) dropRow(C, l[l.length - 1]!);
+    const most = Math.max(had.rowSpan, s.h);
+    if (bottomOf(C) - b.was > 2 || C.some((t, j) => t !== undefined && j !== i && t.r - b.start[j]!.r > most) || !fit(b, C, [i])) return undefined;
+    C = fill(b, C, [i]);
+  } else C = tallEnough(b, b.start, i);
+  if (C === undefined) return undefined;
+  if (C.every((t, j) => sameCell(t, b.start[j]))) return { how: "swap", places: placesOf(b, C), changed: [] };
+  return done(b, "swap", C, [i]);
+}
+
+/** The rows between the nearest lines over and under a tile, who is in them,
+ * and whether it is alone there. */
+export function tileBand(page: MovePage, id: string): { top: number; end: number; ids: string[]; alone: boolean } {
+  const i = indexOf(page, id), b = openBoard(page, page.tiles, { moving: [i] }), band = bandOf(b, b.start, [i]);
+  return { top: band.top, end: band.end, ids: band.ids.map((j) => b.tiles[j]!.id), alone: band.ids.length === 1 };
+}
+
+/** The least width and height a tile may be given by its neighbors. */
+export function tileLeast(page: MovePage, id: string): { cols: number; rows: number } {
+  const i = indexOf(page, id), b = openBoard(page, page.tiles);
+  return { cols: leastCols(b, b.start, i), rows: leastRows(b, b.start, i, "give") };
+}
+
+/** How far a lane goes down to `rows`: `least` by the pass that is asked, 0 the
+ * gentle one, 1 to 3 those of `fit`, each with the ones before it. */
+export function lanePressed(page: MovePage, rows: number, safe: readonly string[], pass: number): { places: Record<string, MovePlace>; end: number } {
+  const b = openBoard({ ...page, one: true }, page.tiles), C = copyOf(b.start), ids = safe.map((id) => indexOf(page, id)).filter((i) => i >= 0);
+  b.limit = rows;
+  fit(b, C, ids, pass === 0, pass);
+  return { places: placesOf(b, C), end: bottomOf(C) };
+}
+
+/** A lane grown down to `rows`, or as far as its tiles go. One that is taller
+ * than its kind gets was made so, and grows on, to the length of the screen. */
+export function laneFilled(page: MovePage, rows: number, safe: readonly string[]): { places: Record<string, MovePlace>; end: number } {
+  const b = openBoard({ ...page, rows, one: true }, page.tiles);
+  b.sizes = b.sizes.map((size, i) => (b.start[i]!.h > size.max ? { ...size, max: Math.max(b.start[i]!.h, page.rows) } : size));
+  const C = fill(b, copyOf(b.start), safe.map((id) => indexOf(page, id)).filter((i) => i >= 0), true);
+  return { places: placesOf(b, C), end: bottomOf(C) };
 }

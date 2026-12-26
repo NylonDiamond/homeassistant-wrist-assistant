@@ -1,0 +1,48 @@
+{
+  "name": "remove a wide tile on one screen",
+  "device": "iphone",
+  "columns": 36,
+  "rows": 21,
+  "one": true,
+  "tiles": [
+    {"id":"tv.living","kind":"tv","control":"live","live":"tv","col":0,"row":0,"colSpan":24,"rowSpan":9},
+    {"id":"keys.living","kind":"keys","control":"live","live":"keys","col":0,"row":9,"colSpan":6,"rowSpan":6},
+    {"id":"m.rk","kind":"media_player","control":"live","live":"tvrockers","col":6,"row":9,"colSpan":6,"rowSpan":6},
+    {"id":"apps.living","kind":"apps","control":"live","live":"apps","col":0,"row":15,"colSpan":12,"rowSpan":2},
+    {"id":"number.sound","kind":"number","control":"live","live":"number","col":0,"row":17,"colSpan":12,"rowSpan":2},
+    {"id":"routine.movie","kind":"routine","control":"live","live":"routine","col":0,"row":19,"colSpan":12,"rowSpan":2},
+    {"id":"player.x","kind":"media_player","control":"live","live":"tv","col":12,"row":9,"colSpan":12,"rowSpan":6},
+    {"id":"m.spk","kind":"media_player","control":"live","live":"speakers","col":12,"row":15,"colSpan":12,"rowSpan":6},
+    {"id":"scenes.living","kind":"scenes","control":"live","live":"scenes","col":24,"row":0,"colSpan":12,"rowSpan":4},
+    {"id":"light.ceiling","kind":"light","control":"live","live":"light","col":24,"row":4,"colSpan":4,"rowSpan":6},
+    {"id":"light.sofa","kind":"light","control":"live","live":"light","col":28,"row":4,"colSpan":4,"rowSpan":6},
+    {"id":"light.shelf","kind":"light","control":"live","live":"light","col":32,"row":4,"colSpan":4,"rowSpan":6},
+    {"id":"cover.left","kind":"cover","control":"live","live":"curtain","col":24,"row":10,"colSpan":6,"rowSpan":5},
+    {"id":"cover.right","kind":"cover","control":"live","live":"curtain","col":30,"row":10,"colSpan":6,"rowSpan":5},
+    {"id":"cl.a","kind":"cl","control":"live","live":"climate","col":24,"row":15,"colSpan":12,"rowSpan":6}
+  ],
+  "move": {
+    "do": "remove",
+    "ids": ["tv.living"]
+  },
+  "expected": {
+    "how": "page",
+    "places": {
+      "keys.living": {"col":0,"row":0,"colSpan":6,"rowSpan":8},
+      "m.rk": {"col":6,"row":0,"colSpan":6,"rowSpan":8},
+      "apps.living": {"col":0,"row":8,"colSpan":12,"rowSpan":3},
+      "number.sound": {"col":0,"row":11,"colSpan":12,"rowSpan":3},
+      "routine.movie": {"col":0,"row":14,"colSpan":12,"rowSpan":7},
+      "player.x": {"col":12,"row":0,"colSpan":12,"rowSpan":7},
+      "m.spk": {"col":12,"row":7,"colSpan":12,"rowSpan":8},
+      "scenes.living": {"col":24,"row":0,"colSpan":12,"rowSpan":4},
+      "light.ceiling": {"col":24,"row":4,"colSpan":4,"rowSpan":6},
+      "light.sofa": {"col":28,"row":4,"colSpan":4,"rowSpan":6},
+      "light.shelf": {"col":32,"row":4,"colSpan":4,"rowSpan":6},
+      "cover.left": {"col":24,"row":10,"colSpan":6,"rowSpan":5},
+      "cover.right": {"col":30,"row":10,"colSpan":6,"rowSpan":5},
+      "cl.a": {"col":24,"row":15,"colSpan":12,"rowSpan":6}
+    },
+    "changed": ["keys.living","m.rk","apps.living","number.sound","routine.movie","player.x","m.spk"]
+  }
+}

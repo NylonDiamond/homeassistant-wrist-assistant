@@ -14,13 +14,14 @@ import { type DeviceKind, type LibraryObject, libraryErrorCode, libraryErrorText
 import { type Library, sameId } from "../library/model.js";
 import type { LibraryStore } from "../library/store.js";
 import { type OtherKindOptions, type TileTarget, pickedTiles, tileTargets, tilesWord } from "./copy-to-kind.js";
-import { PAD_COLUMNS, drawnAs, isPadPage } from "../page-kind.js";
+import { drawnAs, isPadPage } from "../page-kind.js";
 import { type LinkDevice, joinWords } from "./devices.js";
-import { deleteWatchTile, randomWatchId, sameWatchId, withNewTileIds } from "./edit.js";
+import { deleteWatchTile, randomWatchId, sameWatchId, setWatchTilePlaces, withNewTileIds } from "./edit.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, isJsonObject, tileEntityId, tileGeometry, tileKind, tileKindLabel, tileLabel, watchPageId, watchPageTiles } from "./model.js";
 import { moveIdOf, movePageOf, withMove } from "./page-moving.js";
 import { sameWatchPagesJson } from "./merge.js";
 import { fitPage, moveNeedsRows } from "./page-moves.js";
+import { joinPage } from "./pad-moves.js";
 import { setWatchPageFitToScreen } from "./page-settings-model.js";
 import { keepTileLook, resolveTileStyles } from "./page-styles.js";
 import { watchOnceTile } from "./tile-new.js";
@@ -77,7 +78,7 @@ export function tilesToPage(source: WatchPage, tileIds: readonly string[], targe
   }
 
   const left = Math.min(...going.map((t) => tileGeometry(t).col));
-  const { row: foot, col: across } = endFor(target, Math.max(...going.map((t) => tileGeometry(t).col + tileGeometry(t).colSpan)) - left);
+  const foot = Math.max(0, ...watchPageTiles(target).map((t) => tileGeometry(t).row + tileGeometry(t).rowSpan)), pad = isPadPage(target);
   const rows = closedRows(going);
   const there = watchPageTiles(target);
   const tiles = going.map((tile) => {
@@ -88,39 +89,29 @@ export function tilesToPage(source: WatchPage, tileIds: readonly string[], targe
     const own = clash ? withNewTileIds(drawn as WatchPageTile) : structuredClone(drawn) as WatchPageTile;
     out.added.push(String(own.id));
     if (typeof tile.id === "string") out.went.push(tile.id);
-    return keepTileLook({ ...own, gridCol: across + g.col - left, gridRow: foot + rows.get(g.row)!, colSpan: g.colSpan, rowSpan: g.rowSpan, ...(group === undefined ? {} : { groupId: group }) } as WatchPageTile, target);
+    return keepTileLook({ ...own, gridCol: pad ? g.col : g.col - left, gridRow: foot + rows.get(g.row)!, colSpan: g.colSpan, rowSpan: g.rowSpan, ...(group === undefined ? {} : { groupId: group }) } as WatchPageTile, target);
   });
   out.page = { ...target, items: [...(Array.isArray(target.items) ? target.items : []), ...tiles], ...(newGroups.length === 0 ? {} : { groups: [...groups(target), ...newGroups] }) } as WatchPage;
   out.page = roomFor(out.page, out.added, kind, options);
   return out;
 }
 
-/** Where tiles `width` columns wide go at the end of a page: under its last one,
- * and on an iPad page under the column of tiles that ends first. */
-function endFor(page: WatchPage, width: number): { row: number; col: number } {
-  const places = watchPageTiles(page).map((t) => tileGeometry(t));
-  const under = (from: number, to: number) => Math.max(0, ...places.filter((g) => g.col < to && from < g.col + g.colSpan).map((g) => g.row + g.rowSpan));
-  let best = { row: under(0, Infinity), col: 0 };
-  if (!isPadPage(page)) return best;
-  for (let col = 0; col + width <= PAD_COLUMNS; col += 1) {
-    const row = under(col, col + width);
-    if (row < best.row) best = { row, col };
-  }
-  return best;
-}
-
-/** A one screen page the new tiles ran over: the others give rows, then the
- * new ones too, else the page scrolls. */
+/** The new tiles in their places. On a one screen page that they ran over the
+ * others give rows, then the new ones too, else the page scrolls. */
 function roomFor(page: WatchPage, added: readonly string[], kind: DeviceKind, options: ToPageOptions): WatchPage {
   const on = movePageOf(page, drawnAs(kind), options.rowsOf(page), options.states);
-  if (!on.one || !moveNeedsRows(on)) return page;
+  if (!isPadPage(page) && (!on.one || !moveNeedsRows(on))) return page;
   const mine = new Set(added.map(moveIdOf));
   const pageId = watchPageId(page);
   const alone: WatchPagesDocument = { schemaVersion: 1, pages: [page] };
   const read = (d: WatchPagesDocument) => (d.pages as WatchPage[])[0]!;
-  // An iPad page gives no rows here: its tiles stand in columns, and the rule
-  // for giving rows is a whole page's.
-  for (const tiles of isPadPage(page) ? [] : [on.tiles.map((t) => (mine.has(t.id) ? { ...t, fixed: true } : t)), on.tiles]) {
+  if (isPadPage(page)) {
+    // Under the column that ends first, which gives the rows.
+    const { places, scrolls } = joinPage({ ...on, tiles: on.tiles.filter((t) => !mine.has(t.id)) }, on.tiles.filter((t) => mine.has(t.id)));
+    const placed = setWatchTilePlaces(alone, pageId, places);
+    return read(scrolls ? setWatchPageFitToScreen(placed, pageId, false, drawnAs(kind)) : placed);
+  }
+  for (const tiles of [on.tiles.map((t) => (mine.has(t.id) ? { ...t, fixed: true } : t)), on.tiles]) {
     const fitted = fitPage({ ...on, tiles });
     if (fitted.how !== "full" && fitted.how !== "none") return read(withMove(alone, pageId, fitted));
   }

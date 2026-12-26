@@ -1,0 +1,27 @@
+{
+  "name": "join on one screen scrolls",
+  "device": "iphone",
+  "columns": 36,
+  "rows": 21,
+  "one": true,
+  "tiles": [
+    {"id":"a","kind":"tv","control":"live","live":"tv","col":0,"row":0,"colSpan":12,"rowSpan":21,"fixed":true},
+    {"id":"b","kind":"tv","control":"live","live":"tv","col":12,"row":0,"colSpan":12,"rowSpan":21,"fixed":true},
+    {"id":"c","kind":"tv","control":"live","live":"tv","col":24,"row":0,"colSpan":12,"rowSpan":21,"fixed":true}
+  ],
+  "move": {
+    "do": "join",
+    "tiles": [
+      {"id":"j1","kind":"map","control":"live","live":"map","col":0,"row":0,"colSpan":24,"rowSpan":9}
+    ]
+  },
+  "expected": {
+    "places": {
+      "a": {"col":0,"row":0,"colSpan":12,"rowSpan":21},
+      "b": {"col":12,"row":0,"colSpan":12,"rowSpan":21},
+      "c": {"col":24,"row":0,"colSpan":12,"rowSpan":21},
+      "j1": {"col":0,"row":21,"colSpan":24,"rowSpan":9}
+    },
+    "scrolls": true
+  }
+}
