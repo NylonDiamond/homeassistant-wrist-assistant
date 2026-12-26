@@ -33,6 +33,11 @@ The editor opens one page of the library:
 - `?board` for the Pages tab, on the same library: New page, and a click on a
   page opens it in the editor.
 
+- `?panel=/all-pages` for the whole panel on the same library, at that path
+  (`/devices`, `/devices/<owner>`). Its commands are answered in
+  `harness-panel.ts`; the code `PAD234` pairs an iPad.
+- `?ipad` with any of them for a home that has an iPad with pages of its own.
+
 The build never touches the panel's bundle or `build.mjs`. `dev/dist/` is
 ignored by git.
 
