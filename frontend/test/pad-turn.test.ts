@@ -8,7 +8,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { MovePlace } from "../src/watch-pages/page-moves.js";
-import { padLaneAt, padLaneOf, padLanes, padParts, padShifts, type PadTile } from "../src/watch-pages/pad-lanes.js";
+import { padLaneAt, padLaneOf, padLanes, padParts, type PadTile } from "../src/watch-pages/pad-lanes.js";
 import { padTurn } from "../src/watch-pages/pad-turn.js";
 
 interface TurnCase {
@@ -24,7 +24,6 @@ interface LaneCase {
   tiles: PadTile[];
   parts: { col: number; width: number; row: number; height: number; used: number; tiles: string[]; parent: number | null; cut: string | null }[];
   /** The lane that got so many rows, and what moves for it. */
-  longer: { lane: number; used: number; shifts: number[] }[];
 }
 
 const CASES = new URL("./fixtures-pages/columns/", import.meta.url);
@@ -46,14 +45,9 @@ const turned = ({ name, tiles }: Pick<TurnCase, "name" | "tiles">): TurnCase => 
 
 function laned({ name, columns, tiles }: Pick<LaneCase, "name" | "columns" | "tiles">): LaneCase {
   const parts = padParts(tiles, columns);
-  const lanes = parts.flatMap((p, i) => (p.cut === null && p.tiles.length > 0 ? [i] : []));
   return {
     name, columns, tiles,
     parts: parts.map((p) => ({ ...p, tiles: p.tiles.map((i) => tiles[i]!.id) })),
-    longer: lanes.map((lane, n) => {
-      const used = parts[lane]!.used + (n % 3 === 2 ? -1 : 2);
-      return { lane, used, shifts: padShifts(parts, lane, used) };
-    }),
   };
 }
 
@@ -245,24 +239,6 @@ describe("any page", () => {
 
   it("makes one lane of a page as wide as an iPhone", () => {
     for (const tiles of pages.slice(0, 500)) expect(padParts(tiles.filter((t) => t.col + t.colSpan <= 12), 12)).toHaveLength(1);
-  });
-
-  it("moves down what is under a lane that got longer, and nothing runs into it", () => {
-    const bad: string[] = [];
-    pages.forEach((tiles, n) => {
-      const parts = padParts(tiles, 36);
-      parts.forEach((lane, at) => {
-        if (lane.cut !== null || lane.tiles.length === 0) return;
-        const shifts = padShifts(parts, at, lane.used + 3);
-        // The lowest tile of the lane gets three rows more.
-        const low = lane.tiles.reduce((a, b) => (tiles[b]!.row + tiles[b]!.rowSpan > tiles[a]!.row + tiles[a]!.rowSpan ? b : a));
-        const after = tiles.map((t, i) => ({ ...t, row: t.row + shifts[i]!, rowSpan: t.rowSpan + (i === low ? 3 : 0) }));
-        if (after.some((t, i) => i !== low && overlap(t, after[low]!))) bad.push(`page ${n}, lane ${at}: something is in the way`);
-        if (shifts.some((s) => s < 0 || s > 3)) bad.push(`page ${n}, lane ${at}: a tile moved too far`);
-        if (padShifts(parts, at, lane.used).some((s) => s !== 0)) bad.push(`page ${n}, lane ${at}: a tile moved for nothing`);
-      });
-    });
-    expect(bad.slice(0, 5)).toEqual([]);
   });
 
   it("is quick", () => {

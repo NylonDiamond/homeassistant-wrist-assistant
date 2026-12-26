@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_PAD_SCREEN, padBarWindow, padDrawnSize, padModel, padPageArea, padPagesLayout, padScreen, renderPadBar } from "../src/pad-frame.js";
+import { DEFAULT_PAD_SCREEN, padBarWindow, padDrawnSize, padModel, padPagesLayout, padScreen, renderPadBar } from "../src/pad-frame.js";
 import { pageZoomCap } from "../src/page-kind.js";
 import { phonePagesLayout } from "../src/phone-frame.js";
 import { renderPageRowPicture } from "../src/library/row-picture.js";
@@ -49,7 +49,7 @@ describe("the iPad's frame", () => {
     expect(layout.area).toEqual({ x: 20, y: 32, width: 1140, height: 716 });
     expect(layout.bottomBar.y).toBe(748);
     expect(watchPageLayout(padPage([tile("a", 24, 0, 12, 4)]), layout.area).unit).toBeCloseTo(29.7, 1);
-    expect(padPageArea(undefined, true)).toEqual({ width: 780, height: 1076 });
+    expect(padPagesLayout(padModel(undefined, true)).area).toMatchObject({ width: 780, height: 1076 });
   });
 
   it("has a border as wide on every side, whichever way it is held", () => {

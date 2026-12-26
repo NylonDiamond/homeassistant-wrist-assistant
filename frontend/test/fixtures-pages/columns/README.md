@@ -22,7 +22,7 @@ the folder to the app (`scripts/sync-complication-fixtures.sh --pull`), and run 
 - `mocks.json`: the six pages of the mocks. `filled.json`: ready-made iPhone pages made to fill an iPad.
   `joined.json`: two or three iPhone pages side by side. `hand.json`: odd pages people make. `many.json`: rolled pages.
   Each case has the `tiles`, and where they stand `upright` and `narrow`.
-- `lanes.json`: the `parts` of a page, and in `longer` how many rows each tile moves when one lane gets so many rows.
+- `lanes.json`: the `parts` of a page.
 - `hidden.json`: the `tiles` of a page of which some are `hidden`, and where the others stand (`expected`, null for a
   hidden one). Run by `PadPageModelTests` (`PadGrid.pack`) and `test/pad-hidden.test.ts` (`padReflowPage`), written by
   `WRITE_PAD_CASES=1 npx vitest run test/pad-hidden.test.ts`.

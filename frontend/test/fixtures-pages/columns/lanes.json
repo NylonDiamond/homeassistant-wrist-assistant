@@ -11,9 +11,6 @@
     ],
     "parts": [
       { "col": 0, "width": 12, "row": 0, "height": 21, "tiles": ["weather.home", "calendar.family", "map.family", "house.leaving", "house.lockup"], "parent": null, "used": 21, "cut": null }
-    ],
-    "longer": [
-      { "lane": 0, "used": 23, "shifts": [0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -35,11 +32,6 @@
       { "col": 0, "width": 24, "row": 9, "height": 12, "tiles": ["keys.living", "m.rk", "apps.living", "number.sound", "routine.movie", "player.x", "m.spk"], "parent": 0, "used": 12, "cut": "columns" },
       { "col": 0, "width": 12, "row": 9, "height": 12, "tiles": ["keys.living", "m.rk", "apps.living", "number.sound", "routine.movie"], "parent": 2, "used": 12, "cut": null },
       { "col": 12, "width": 12, "row": 9, "height": 12, "tiles": ["player.x", "m.spk"], "parent": 2, "used": 12, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 11, "shifts": [0, 2, 2, 2, 2, 2, 2, 2] },
-      { "lane": 3, "used": 14, "shifts": [0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 4, "used": 11, "shifts": [0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -70,11 +62,6 @@
       { "col": 0, "width": 12, "row": 0, "height": 21, "tiles": ["weather.home", "calendar.family", "map.family", "house.leaving", "house.lockup"], "parent": 0, "used": 21, "cut": null },
       { "col": 12, "width": 12, "row": 0, "height": 21, "tiles": ["room.living", "room.kitchen", "room.bedroom", "room.office", "room.hall", "room.outside", "climate.home"], "parent": 0, "used": 21, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 21, "tiles": ["camera.all", "lock.front", "lock.back", "cover.garage", "player.living", "todo.shopping"], "parent": 0, "used": 21, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 23, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 2, "used": 23, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 3, "used": 20, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -99,10 +86,6 @@
       { "col": 0, "width": 36, "row": 0, "height": 21, "tiles": ["camera.door", "camera.drive", "camera.yard", "camera.living", "still.security", "alarm.home", "lock.front", "lock.back", "cover.garage", "camlog.pad", "window.kitchen", "window.bedroom", "door.patio"], "parent": null, "used": 21, "cut": "columns" },
       { "col": 0, "width": 24, "row": 0, "height": 21, "tiles": ["camera.door", "camera.drive", "camera.yard", "camera.living"], "parent": 0, "used": 21, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 21, "tiles": ["still.security", "alarm.home", "lock.front", "lock.back", "cover.garage", "camlog.pad", "window.kitchen", "window.bedroom", "door.patio"], "parent": 0, "used": 21, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 23, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 2, "used": 23, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -133,12 +116,6 @@
       { "col": 0, "width": 12, "row": 9, "height": 12, "tiles": ["keys.living", "m.rk", "apps.living", "number.sound", "routine.movie"], "parent": 3, "used": 12, "cut": null },
       { "col": 12, "width": 12, "row": 9, "height": 12, "tiles": ["player.x", "m.spk"], "parent": 3, "used": 12, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 21, "tiles": ["scenes.living", "light.ceiling", "light.sofa", "light.shelf", "cover.left", "cover.right", "cl.a"], "parent": 0, "used": 21, "cut": null }
-    ],
-    "longer": [
-      { "lane": 2, "used": 11, "shifts": [0, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 4, "used": 14, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 5, "used": 11, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 6, "used": 23, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -168,12 +145,6 @@
       { "col": 0, "width": 12, "row": 7, "height": 14, "tiles": ["timer.tea", "todo.shopping"], "parent": 3, "used": 14, "cut": null },
       { "col": 12, "width": 12, "row": 7, "height": 14, "tiles": ["appliance.oven", "appliance.dish", "sensor.freezer", "calendar.family", "player.kitchen"], "parent": 3, "used": 14, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 21, "tiles": ["camera.door", "light.island", "light.kitchen", "cover.kitchen", "climate.kit", "weather.home"], "parent": 0, "used": 21, "cut": null }
-    ],
-    "longer": [
-      { "lane": 2, "used": 9, "shifts": [0, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0] },
-      { "lane": 4, "used": 16, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 5, "used": 13, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 6, "used": 23, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -200,12 +171,6 @@
       { "col": 0, "width": 12, "row": 11, "height": 10, "tiles": ["energy.today"], "parent": 3, "used": 10, "cut": null },
       { "col": 12, "width": 12, "row": 11, "height": 10, "tiles": ["energy.top"], "parent": 3, "used": 10, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 21, "tiles": ["car.full", "heater.full", "head.plugs", "plug.screen", "plug.desk", "plug.warmer", "plug.brewer", "weather.home"], "parent": 0, "used": 21, "cut": null }
-    ],
-    "longer": [
-      { "lane": 2, "used": 13, "shifts": [0, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 4, "used": 12, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 5, "used": 9, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 6, "used": 23, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -224,10 +189,6 @@
       { "col": 0, "width": 36, "row": 0, "height": 21, "tiles": ["house.map", "scenes.home", "head.room", "roompane.pane", "head.up", "climate.up", "routine.night"], "parent": null, "used": 21, "cut": "columns" },
       { "col": 0, "width": 24, "row": 0, "height": 21, "tiles": ["house.map", "scenes.home"], "parent": 0, "used": 21, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 21, "tiles": ["head.room", "roompane.pane", "head.up", "climate.up", "routine.night"], "parent": 0, "used": 21, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 23, "shifts": [0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 2, "used": 23, "shifts": [0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -250,10 +211,6 @@
       { "col": 0, "width": 36, "row": 0, "height": 21, "tiles": ["weather.0", "map.1", "room.2", "room.3", "room.4", "room.5", "room.6", "room.7", "media_player.8", "house.9", "house.10"], "parent": null, "used": 21, "cut": "columns" },
       { "col": 0, "width": 18, "row": 0, "height": 21, "tiles": ["weather.0", "map.1", "room.2"], "parent": 0, "used": 21, "cut": null },
       { "col": 18, "width": 18, "row": 0, "height": 21, "tiles": ["room.3", "room.4", "room.5", "room.6", "room.7", "media_player.8", "house.9", "house.10"], "parent": 0, "used": 21, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 23, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 2, "used": 23, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -281,10 +238,6 @@
       { "col": 0, "width": 36, "row": 0, "height": 21, "tiles": ["scenes.0", "head.1", "light.2", "light.3", "light.4", "head.5", "light.6", "light.7", "head.8", "light.9", "light.10", "head.11", "light.12", "light.13", "light.14", "light.15"], "parent": null, "used": 21, "cut": "columns" },
       { "col": 0, "width": 18, "row": 0, "height": 21, "tiles": ["scenes.0", "head.1", "light.2", "light.3", "light.4"], "parent": 0, "used": 21, "cut": null },
       { "col": 18, "width": 18, "row": 0, "height": 21, "tiles": ["head.5", "light.6", "light.7", "head.8", "light.9", "light.10", "head.11", "light.12", "light.13", "light.14", "light.15"], "parent": 0, "used": 21, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 23, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 2, "used": 23, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -322,11 +275,6 @@
       { "col": 0, "width": 12, "row": 0, "height": 22, "tiles": ["cover.0", "cover.1", "lock.2", "lock.3", "lock.4", "lock.5", "lock.6", "binary_sensor.7", "binary_sensor.8", "binary_sensor.9"], "parent": 0, "used": 21, "cut": null },
       { "col": 12, "width": 12, "row": 0, "height": 22, "tiles": ["binary_sensor.10", "binary_sensor.11", "camera.12", "timer.13", "timer.14", "appliance.15", "appliance.16"], "parent": 0, "used": 22, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 22, "tiles": ["appliance.17", "appliance.18", "media_player.19", "media_player.20", "media_player.21", "packages.22", "trashday.23", "house.24"], "parent": 0, "used": 21, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 23, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 2, "used": 24, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 3, "used": 20, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -377,11 +325,6 @@
       { "col": 0, "width": 12, "row": 0, "height": 27, "tiles": ["head.home", "weather.0.home", "map.1.home", "room.2.home", "room.3.home", "room.4.home", "room.5.home", "room.6.home", "room.7.home", "media_player.8.home", "house.9.home", "house.10.home"], "parent": 0, "used": 22, "cut": null },
       { "col": 12, "width": 12, "row": 0, "height": 27, "tiles": ["head.lights", "scenes.0.lights", "head.1.lights", "light.2.lights", "light.3.lights", "light.4.lights", "head.5.lights", "light.6.lights", "light.7.lights", "head.8.lights", "light.9.lights", "light.10.lights", "head.11.lights", "light.12.lights", "light.13.lights", "light.14.lights", "light.15.lights"], "parent": 0, "used": 23, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 27, "tiles": ["head.climate", "climate.0.climate", "temps.1.climate", "sensor.2.climate", "humidifier.3.climate", "fan.4.climate", "fan.5.climate", "cover.6.climate", "cover.7.climate"], "parent": 0, "used": 27, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 24, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 2, "used": 25, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 3, "used": 26, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -414,10 +357,6 @@
       { "col": 0, "width": 36, "row": 0, "height": 27, "tiles": ["head.home", "weather.0.home", "map.1.home", "room.2.home", "room.3.home", "room.4.home", "room.5.home", "room.6.home", "room.7.home", "media_player.8.home", "house.9.home", "house.10.home", "head.climate", "climate.0.climate", "temps.1.climate", "sensor.2.climate", "humidifier.3.climate", "fan.4.climate", "fan.5.climate", "cover.6.climate", "cover.7.climate"], "parent": null, "used": 27, "cut": "columns" },
       { "col": 0, "width": 18, "row": 0, "height": 27, "tiles": ["head.home", "weather.0.home", "map.1.home", "room.2.home", "room.3.home", "room.4.home", "room.5.home", "room.6.home", "room.7.home", "media_player.8.home", "house.9.home", "house.10.home"], "parent": 0, "used": 22, "cut": null },
       { "col": 18, "width": 18, "row": 0, "height": 27, "tiles": ["head.climate", "climate.0.climate", "temps.1.climate", "sensor.2.climate", "humidifier.3.climate", "fan.4.climate", "fan.5.climate", "cover.6.climate", "cover.7.climate"], "parent": 0, "used": 27, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 24, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 2, "used": 29, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -441,10 +380,6 @@
       { "col": 0, "width": 36, "row": 0, "height": 15, "tiles": ["light.00", "light.01", "light.02", "light.03", "light.10", "light.11", "light.12", "light.13", "light.20", "light.21", "light.22", "light.23"], "parent": null, "used": 15, "cut": "columns" },
       { "col": 0, "width": 18, "row": 0, "height": 15, "tiles": ["light.00", "light.01", "light.10", "light.11", "light.20", "light.21"], "parent": 0, "used": 15, "cut": null },
       { "col": 18, "width": 18, "row": 0, "height": 15, "tiles": ["light.02", "light.03", "light.12", "light.13", "light.22", "light.23"], "parent": 0, "used": 15, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 17, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 2, "used": 17, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -473,14 +408,6 @@
       { "col": 0, "width": 12, "row": 12, "height": 9, "tiles": ["player.a"], "parent": 6, "used": 5, "cut": null },
       { "col": 12, "width": 12, "row": 12, "height": 9, "tiles": ["climate.a"], "parent": 6, "used": 6, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 21, "tiles": ["lock.a", "todo.a", "map.a"], "parent": 0, "used": 21, "cut": null }
-    ],
-    "longer": [
-      { "lane": 3, "used": 9, "shifts": [0, 0, 0, 2, 2, 2, 0, 2, 2, 0] },
-      { "lane": 4, "used": 9, "shifts": [0, 0, 0, 2, 2, 2, 0, 2, 2, 0] },
-      { "lane": 5, "used": 4, "shifts": [0, 0, 0, 0, 0, 0, 0, -1, -1, 0] },
-      { "lane": 7, "used": 7, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 8, "used": 8, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 9, "used": 20, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -499,11 +426,6 @@
       { "col": 0, "width": 12, "row": 0, "height": 19, "tiles": ["weather.a", "light.a", "light.b"], "parent": 0, "used": 15, "cut": null },
       { "col": 12, "width": 12, "row": 0, "height": 19, "tiles": ["camera.a"], "parent": 0, "used": 11, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 19, "tiles": ["todo.a", "player.a"], "parent": 0, "used": 19, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 17, "shifts": [0, 0, 0, 0, 0, 0] },
-      { "lane": 2, "used": 13, "shifts": [0, 0, 0, 0, 0, 0] },
-      { "lane": 3, "used": 18, "shifts": [0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -517,9 +439,6 @@
       { "col": 0, "width": 12, "row": 0, "height": 8, "tiles": [], "parent": 0, "used": 0, "cut": null },
       { "col": 12, "width": 12, "row": 0, "height": 8, "tiles": [], "parent": 0, "used": 0, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 8, "tiles": ["light.a"], "parent": 0, "used": 8, "cut": null }
-    ],
-    "longer": [
-      { "lane": 3, "used": 10, "shifts": [0] }
     ]
   },
   {
@@ -531,8 +450,7 @@
       { "col": 0, "width": 12, "row": 0, "height": 0, "tiles": [], "parent": 0, "used": 0, "cut": null },
       { "col": 12, "width": 12, "row": 0, "height": 0, "tiles": [], "parent": 0, "used": 0, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 0, "tiles": [], "parent": 0, "used": 0, "cut": null }
-    ],
-    "longer": []
+    ]
   },
   {
     "name": "map alone",
@@ -542,9 +460,6 @@
     ],
     "parts": [
       { "col": 0, "width": 36, "row": 0, "height": 21, "tiles": ["map.a"], "parent": null, "used": 21, "cut": null }
-    ],
-    "longer": [
-      { "lane": 0, "used": 23, "shifts": [0] }
     ]
   },
   {
@@ -565,11 +480,6 @@
       { "col": 0, "width": 12, "row": 0, "height": 36, "tiles": ["todo.a", "camera.a", "light.a", "light.b", "player.a", "climate.a"], "parent": 0, "used": 36, "cut": null },
       { "col": 12, "width": 12, "row": 0, "height": 36, "tiles": ["weather.a"], "parent": 0, "used": 5, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 36, "tiles": ["lock.a"], "parent": 0, "used": 4, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 38, "shifts": [0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 2, "used": 7, "shifts": [0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 3, "used": 3, "shifts": [0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -594,14 +504,6 @@
       { "col": 0, "width": 36, "row": 15, "height": 6, "tiles": ["camera.a", "camera.b"], "parent": 0, "used": 6, "cut": "columns" },
       { "col": 0, "width": 18, "row": 15, "height": 6, "tiles": ["camera.a"], "parent": 6, "used": 6, "cut": null },
       { "col": 18, "width": 18, "row": 15, "height": 6, "tiles": ["camera.b"], "parent": 6, "used": 6, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 11, "shifts": [0, 0, 2, 2, 2, 2, 2] },
-      { "lane": 3, "used": 8, "shifts": [0, 0, 0, 0, 0, 2, 2] },
-      { "lane": 4, "used": 5, "shifts": [0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 5, "used": 8, "shifts": [0, 0, 0, 0, 0, 2, 2] },
-      { "lane": 7, "used": 8, "shifts": [0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 8, "used": 5, "shifts": [0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -622,10 +524,6 @@
       { "col": 0, "width": 36, "row": 0, "height": 21, "tiles": ["lock.a", "light.a", "light.b", "player.a", "scenes.a", "camera.a", "camera.b", "camera.c", "camera.d"], "parent": null, "used": 21, "cut": "columns" },
       { "col": 0, "width": 12, "row": 0, "height": 21, "tiles": ["lock.a", "light.a", "light.b", "player.a", "scenes.a"], "parent": 0, "used": 21, "cut": null },
       { "col": 12, "width": 24, "row": 0, "height": 21, "tiles": ["camera.a", "camera.b", "camera.c", "camera.d"], "parent": 0, "used": 21, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 23, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 2, "used": 23, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -650,14 +548,6 @@
       { "col": 0, "width": 36, "row": 16, "height": 6, "tiles": ["camera.c", "light.c"], "parent": 0, "used": 6, "cut": "columns" },
       { "col": 0, "width": 24, "row": 16, "height": 6, "tiles": ["camera.c"], "parent": 7, "used": 6, "cut": null },
       { "col": 24, "width": 12, "row": 16, "height": 6, "tiles": ["light.c"], "parent": 7, "used": 6, "cut": null }
-    ],
-    "longer": [
-      { "lane": 2, "used": 10, "shifts": [0, 0, 2, 2, 2, 2] },
-      { "lane": 3, "used": 10, "shifts": [0, 0, 2, 2, 2, 2] },
-      { "lane": 5, "used": 7, "shifts": [0, 0, 0, 0, 0, 0] },
-      { "lane": 6, "used": 10, "shifts": [0, 0, 0, 0, 2, 2] },
-      { "lane": 8, "used": 8, "shifts": [0, 0, 0, 0, 0, 0] },
-      { "lane": 9, "used": 5, "shifts": [0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -706,11 +596,6 @@
       { "col": 0, "width": 12, "row": 0, "height": 12, "tiles": ["switch.00", "switch.01", "switch.02", "switch.10", "switch.11", "switch.12", "switch.20", "switch.21", "switch.22", "switch.30", "switch.31", "switch.32"], "parent": 0, "used": 12, "cut": null },
       { "col": 12, "width": 12, "row": 0, "height": 12, "tiles": ["switch.03", "switch.04", "switch.05", "switch.13", "switch.14", "switch.15", "switch.23", "switch.24", "switch.25", "switch.33", "switch.34", "switch.35"], "parent": 0, "used": 12, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 12, "tiles": ["switch.06", "switch.07", "switch.08", "switch.16", "switch.17", "switch.18", "switch.26", "switch.27", "switch.28", "switch.36", "switch.37", "switch.38"], "parent": 0, "used": 12, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 14, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 2, "used": 14, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 3, "used": 11, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -725,9 +610,6 @@
     ],
     "parts": [
       { "col": 0, "width": 36, "row": 0, "height": 20, "tiles": ["map.a", "light.a", "camera.a", "todo.a", "sensor.a"], "parent": null, "used": 20, "cut": null }
-    ],
-    "longer": [
-      { "lane": 0, "used": 22, "shifts": [0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -757,13 +639,6 @@
       { "col": 12, "width": 12, "row": 1, "height": 6, "tiles": ["climate.a"], "parent": 3, "used": 6, "cut": null },
       { "col": 0, "width": 24, "row": 7, "height": 14, "tiles": ["head.b", "camera.a", "light.a", "light.b", "light.c"], "parent": 1, "used": 14, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 21, "tiles": ["head.c", "todo.a", "head.d", "player.a", "scenes.a"], "parent": 0, "used": 21, "cut": null }
-    ],
-    "longer": [
-      { "lane": 2, "used": 3, "shifts": [0, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0] },
-      { "lane": 4, "used": 8, "shifts": [0, 0, 0, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0] },
-      { "lane": 5, "used": 5, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 6, "used": 16, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 7, "used": 23, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -782,11 +657,6 @@
       { "col": 0, "width": 18, "row": 11, "height": 2, "tiles": [], "parent": 2, "used": 0, "cut": null },
       { "col": 18, "width": 18, "row": 11, "height": 2, "tiles": ["tile.2"], "parent": 2, "used": 2, "cut": null },
       { "col": 0, "width": 36, "row": 13, "height": 2, "tiles": ["tile.3"], "parent": 0, "used": 2, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 13, "shifts": [0, 0, 2, 2] },
-      { "lane": 4, "used": 4, "shifts": [0, 0, 0, 2] },
-      { "lane": 5, "used": 1, "shifts": [0, 0, 0, 0] }
     ]
   },
   {
@@ -812,13 +682,6 @@
       { "col": 0, "width": 12, "row": 15, "height": 3, "tiles": ["tile.1"], "parent": 8, "used": 3, "cut": null },
       { "col": 12, "width": 12, "row": 15, "height": 3, "tiles": [], "parent": 8, "used": 0, "cut": null },
       { "col": 24, "width": 12, "row": 11, "height": 7, "tiles": [], "parent": 5, "used": 0, "cut": null }
-    ],
-    "longer": [
-      { "lane": 2, "used": 5, "shifts": [0, 0, 0, 0, 0] },
-      { "lane": 3, "used": 8, "shifts": [0, 2, 0, 2, 2] },
-      { "lane": 4, "used": 0, "shifts": [0, -1, 0, -1, 0] },
-      { "lane": 7, "used": 5, "shifts": [0, 2, 0, 0, 0] },
-      { "lane": 9, "used": 5, "shifts": [0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -860,11 +723,6 @@
       { "col": 0, "width": 12, "row": 0, "height": 41, "tiles": ["header.0", "tile.1", "tile.2", "tile.3", "tile.4", "tile.5", "header.6", "tile.7", "tile.8", "tile.9"], "parent": 0, "used": 19, "cut": null },
       { "col": 12, "width": 12, "row": 0, "height": 41, "tiles": ["tile.10", "tile.11", "tile.12", "tile.13", "tile.14", "tile.15", "header.16", "tile.17", "tile.18", "tile.19", "tile.20"], "parent": 0, "used": 41, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 41, "tiles": ["tile.21", "tile.22", "tile.23", "tile.24", "tile.25", "tile.26", "header.27", "tile.28"], "parent": 0, "used": 41, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 21, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 2, "used": 43, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 3, "used": 40, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -904,11 +762,6 @@
       { "col": 0, "width": 36, "row": 6, "height": 39, "tiles": ["tile.1", "tile.2", "tile.3", "tile.4", "tile.5", "tile.6", "tile.7", "tile.8", "tile.9", "tile.10", "header.11", "tile.12", "tile.13", "tile.14", "tile.15", "tile.16", "tile.17", "header.18", "tile.19", "tile.20", "tile.21", "tile.22", "tile.23", "header.24", "tile.25"], "parent": 0, "used": 39, "cut": "columns" },
       { "col": 0, "width": 18, "row": 6, "height": 39, "tiles": ["tile.1", "tile.2", "tile.3", "tile.4", "tile.5", "tile.6", "tile.7", "tile.8", "tile.9", "tile.10", "header.11", "tile.12", "tile.13", "tile.14", "tile.15"], "parent": 2, "used": 39, "cut": null },
       { "col": 18, "width": 18, "row": 6, "height": 39, "tiles": ["tile.16", "tile.17", "header.18", "tile.19", "tile.20", "tile.21", "tile.22", "tile.23", "header.24", "tile.25"], "parent": 2, "used": 29, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 8, "shifts": [0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2] },
-      { "lane": 3, "used": 41, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 4, "used": 28, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -935,13 +788,6 @@
       { "col": 0, "width": 36, "row": 7, "height": 4, "tiles": ["tile.5", "tile.6", "tile.7", "header.8", "tile.9"], "parent": 0, "used": 4, "cut": "columns" },
       { "col": 0, "width": 18, "row": 7, "height": 4, "tiles": ["tile.5", "tile.6"], "parent": 5, "used": 4, "cut": null },
       { "col": 18, "width": 18, "row": 7, "height": 4, "tiles": ["tile.7", "header.8", "tile.9"], "parent": 5, "used": 4, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 6, "shifts": [0, 0, 2, 2, 2, 2, 2, 2, 2, 2] },
-      { "lane": 3, "used": 5, "shifts": [0, 0, 0, 0, 0, 2, 2, 2, 2, 2] },
-      { "lane": 4, "used": 2, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 6, "used": 6, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 7, "used": 6, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -955,9 +801,6 @@
       { "col": 0, "width": 12, "row": 0, "height": 17, "tiles": [], "parent": 0, "used": 0, "cut": null },
       { "col": 12, "width": 12, "row": 0, "height": 17, "tiles": [], "parent": 0, "used": 0, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 17, "tiles": ["tile.0"], "parent": 0, "used": 17, "cut": null }
-    ],
-    "longer": [
-      { "lane": 3, "used": 19, "shifts": [0] }
     ]
   },
   {
@@ -995,11 +838,6 @@
       { "col": 0, "width": 12, "row": 0, "height": 39, "tiles": ["tile.0", "tile.1", "tile.2", "tile.3", "tile.4", "tile.5", "header.6", "tile.7", "tile.8", "tile.9"], "parent": 0, "used": 29, "cut": null },
       { "col": 12, "width": 12, "row": 0, "height": 39, "tiles": ["tile.10", "tile.11", "tile.12"], "parent": 0, "used": 2, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 39, "tiles": ["tile.13", "tile.14", "tile.15", "tile.16", "header.17", "tile.18", "tile.19", "tile.20", "header.21", "tile.22", "tile.23", "tile.24"], "parent": 0, "used": 39, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 31, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 2, "used": 4, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 3, "used": 38, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -1030,13 +868,6 @@
       { "col": 12, "width": 24, "row": 9, "height": 22, "tiles": ["tile.5", "tile.6", "tile.7", "tile.8", "tile.9", "tile.10", "tile.11"], "parent": 2, "used": 22, "cut": "columns" },
       { "col": 12, "width": 12, "row": 9, "height": 22, "tiles": ["tile.6", "tile.9"], "parent": 7, "used": 22, "cut": null },
       { "col": 24, "width": 12, "row": 9, "height": 22, "tiles": ["tile.5", "tile.7", "tile.8", "tile.10", "tile.11"], "parent": 7, "used": 21, "cut": null }
-    ],
-    "longer": [
-      { "lane": 4, "used": 9, "shifts": [0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2] },
-      { "lane": 5, "used": 9, "shifts": [0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2] },
-      { "lane": 6, "used": 1, "shifts": [0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1] },
-      { "lane": 8, "used": 24, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 9, "used": 23, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -1061,10 +892,6 @@
       { "col": 0, "width": 36, "row": 0, "height": 24, "tiles": ["header.0", "tile.1", "tile.2", "tile.3", "tile.4", "tile.5", "tile.6", "tile.7", "tile.8", "tile.9", "tile.10", "tile.11", "tile.12"], "parent": null, "used": 24, "cut": "columns" },
       { "col": 0, "width": 12, "row": 0, "height": 24, "tiles": ["header.0", "tile.1", "tile.2", "tile.3", "tile.4"], "parent": 0, "used": 24, "cut": null },
       { "col": 12, "width": 24, "row": 0, "height": 24, "tiles": ["tile.5", "tile.6", "tile.7", "tile.8", "tile.9", "tile.10", "tile.11", "tile.12"], "parent": 0, "used": 24, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 26, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 2, "used": 26, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -1091,13 +918,6 @@
       { "col": 12, "width": 12, "row": 16, "height": 5, "tiles": ["tile.1"], "parent": 8, "used": 3, "cut": null },
       { "col": 24, "width": 12, "row": 16, "height": 5, "tiles": [], "parent": 8, "used": 0, "cut": null },
       { "col": 12, "width": 24, "row": 21, "height": 11, "tiles": ["tile.3"], "parent": 7, "used": 2, "cut": null }
-    ],
-    "longer": [
-      { "lane": 2, "used": 13, "shifts": [2, 2, 2, 2, 0, 2] },
-      { "lane": 4, "used": 3, "shifts": [0, 2, 2, 2, 0, 2] },
-      { "lane": 6, "used": 15, "shifts": [0, 0, 0, 0, 0, 0] },
-      { "lane": 9, "used": 5, "shifts": [0, 0, 0, 2, 0, 0] },
-      { "lane": 11, "used": 4, "shifts": [0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -1132,11 +952,6 @@
       { "col": 0, "width": 12, "row": 0, "height": 31, "tiles": ["tile.0", "tile.1", "header.2", "tile.3", "tile.4", "tile.5", "tile.6", "tile.7", "tile.8"], "parent": 0, "used": 31, "cut": null },
       { "col": 12, "width": 12, "row": 0, "height": 31, "tiles": ["tile.9", "tile.10", "tile.11", "tile.12", "tile.13", "tile.14", "tile.15", "tile.16", "tile.17"], "parent": 0, "used": 22, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 31, "tiles": ["tile.18", "tile.19", "tile.20", "tile.21"], "parent": 0, "used": 7, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 33, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 2, "used": 24, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 3, "used": 6, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -1166,11 +981,6 @@
       { "col": 0, "width": 36, "row": 1, "height": 36, "tiles": ["tile.1", "tile.2", "tile.3", "tile.4", "tile.5", "header.6", "tile.7", "tile.8", "tile.9", "tile.10", "tile.11", "tile.12", "header.13", "tile.14", "tile.15"], "parent": 0, "used": 36, "cut": "columns" },
       { "col": 0, "width": 18, "row": 1, "height": 36, "tiles": ["tile.1", "tile.2", "tile.3", "tile.4"], "parent": 2, "used": 17, "cut": null },
       { "col": 18, "width": 18, "row": 1, "height": 36, "tiles": ["tile.5", "header.6", "tile.7", "tile.8", "tile.9", "tile.10", "tile.11", "tile.12", "header.13", "tile.14", "tile.15"], "parent": 2, "used": 36, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 3, "shifts": [0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2] },
-      { "lane": 3, "used": 19, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 4, "used": 35, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -1206,12 +1016,6 @@
       { "col": 0, "width": 12, "row": 4, "height": 9, "tiles": ["tile.5", "tile.6", "tile.7"], "parent": 3, "used": 9, "cut": null },
       { "col": 12, "width": 12, "row": 4, "height": 9, "tiles": ["tile.8", "tile.9", "tile.10", "tile.11"], "parent": 3, "used": 9, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 13, "tiles": ["tile.12", "tile.13", "header.14", "tile.15", "tile.16", "tile.17", "tile.18", "tile.19"], "parent": 0, "used": 13, "cut": null }
-    ],
-    "longer": [
-      { "lane": 2, "used": 6, "shifts": [0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 4, "used": 11, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 5, "used": 8, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 6, "used": 15, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -1232,11 +1036,6 @@
       { "col": 12, "width": 24, "row": 12, "height": 19, "tiles": ["tile.3"], "parent": 2, "used": 8, "cut": "columns" },
       { "col": 12, "width": 12, "row": 12, "height": 19, "tiles": [], "parent": 4, "used": 0, "cut": null },
       { "col": 24, "width": 12, "row": 12, "height": 19, "tiles": ["tile.3"], "parent": 4, "used": 8, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 33, "shifts": [0, 0, 0, 0, 0] },
-      { "lane": 3, "used": 13, "shifts": [0, 0, 0, 2, 0] },
-      { "lane": 6, "used": 7, "shifts": [0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -1275,10 +1074,6 @@
       { "col": 0, "width": 12, "row": 0, "height": 49, "tiles": ["tile.0", "tile.1", "tile.2", "tile.3", "tile.4", "tile.5", "tile.6", "tile.7", "tile.8"], "parent": 0, "used": 39, "cut": null },
       { "col": 12, "width": 12, "row": 0, "height": 49, "tiles": ["header.9", "tile.10", "tile.11", "tile.12", "tile.13", "tile.14", "tile.15", "tile.16", "tile.17", "header.18", "tile.19", "tile.20", "tile.21", "tile.22", "tile.23", "tile.24", "tile.25"], "parent": 0, "used": 49, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 49, "tiles": [], "parent": 0, "used": 0, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 41, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 2, "used": 51, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -1299,10 +1094,6 @@
       { "col": 0, "width": 36, "row": 0, "height": 19, "tiles": ["tile.0", "tile.1", "tile.2", "tile.3", "tile.4", "tile.5", "tile.6", "tile.7", "tile.8"], "parent": null, "used": 19, "cut": "columns" },
       { "col": 0, "width": 18, "row": 0, "height": 19, "tiles": ["tile.0", "tile.1", "tile.2"], "parent": 0, "used": 12, "cut": null },
       { "col": 18, "width": 18, "row": 0, "height": 19, "tiles": ["tile.3", "tile.4", "tile.5", "tile.6", "tile.7", "tile.8"], "parent": 0, "used": 19, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 14, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 2, "used": 21, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -1338,11 +1129,6 @@
       { "col": 0, "width": 36, "row": 4, "height": 5, "tiles": ["tile.7", "header.8", "tile.9", "tile.10", "tile.11", "header.12", "tile.13", "tile.14", "tile.15", "tile.16", "tile.17", "tile.18", "tile.19"], "parent": 0, "used": 5, "cut": "columns" },
       { "col": 0, "width": 12, "row": 4, "height": 5, "tiles": ["tile.7", "header.8", "tile.9", "tile.10", "tile.11", "header.12", "tile.13"], "parent": 4, "used": 5, "cut": null },
       { "col": 12, "width": 24, "row": 4, "height": 5, "tiles": ["tile.14", "tile.15", "tile.16", "tile.17", "tile.18", "tile.19"], "parent": 4, "used": 5, "cut": null }
-    ],
-    "longer": [
-      { "lane": 2, "used": 6, "shifts": [0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2] },
-      { "lane": 5, "used": 7, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 6, "used": 4, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -1356,9 +1142,6 @@
       { "col": 0, "width": 12, "row": 0, "height": 20, "tiles": [], "parent": 0, "used": 0, "cut": null },
       { "col": 12, "width": 12, "row": 0, "height": 20, "tiles": [], "parent": 0, "used": 0, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 20, "tiles": ["tile.0"], "parent": 0, "used": 20, "cut": null }
-    ],
-    "longer": [
-      { "lane": 3, "used": 22, "shifts": [0] }
     ]
   },
   {
@@ -1413,12 +1196,6 @@
       { "col": 0, "width": 12, "row": 5, "height": 46, "tiles": ["tile.1", "tile.2", "tile.3", "tile.4", "tile.5", "tile.6", "header.7", "tile.8", "tile.9", "header.10", "tile.11", "tile.12", "tile.13", "tile.14", "tile.15"], "parent": 2, "used": 46, "cut": null },
       { "col": 12, "width": 12, "row": 5, "height": 46, "tiles": ["tile.16", "tile.17", "tile.18", "tile.19", "tile.20", "tile.21", "header.22", "tile.23", "tile.24", "tile.25", "tile.26", "tile.27", "tile.28", "tile.29", "tile.30"], "parent": 2, "used": 34, "cut": null },
       { "col": 24, "width": 12, "row": 5, "height": 46, "tiles": ["tile.31", "tile.32", "tile.33", "tile.34", "tile.35", "tile.36", "tile.37", "tile.38", "tile.39"], "parent": 2, "used": 24, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 7, "shifts": [0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2] },
-      { "lane": 3, "used": 48, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 4, "used": 33, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 5, "used": 26, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -1434,10 +1211,6 @@
       { "col": 0, "width": 36, "row": 0, "height": 18, "tiles": ["tile.0", "tile.1", "tile.2", "tile.3"], "parent": null, "used": 18, "cut": "columns" },
       { "col": 0, "width": 18, "row": 0, "height": 18, "tiles": ["tile.0", "tile.1", "tile.2"], "parent": 0, "used": 18, "cut": null },
       { "col": 18, "width": 18, "row": 0, "height": 18, "tiles": ["tile.3"], "parent": 0, "used": 9, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 20, "shifts": [0, 0, 0, 0] },
-      { "lane": 2, "used": 11, "shifts": [0, 0, 0, 0] }
     ]
   },
   {
@@ -1481,16 +1254,6 @@
       { "col": 0, "width": 36, "row": 20, "height": 2, "tiles": ["tile.19", "tile.20", "tile.21", "tile.22"], "parent": 0, "used": 2, "cut": "columns" },
       { "col": 0, "width": 24, "row": 20, "height": 2, "tiles": ["tile.19"], "parent": 9, "used": 2, "cut": null },
       { "col": 24, "width": 12, "row": 20, "height": 2, "tiles": ["tile.20", "tile.21", "tile.22"], "parent": 9, "used": 2, "cut": null }
-    ],
-    "longer": [
-      { "lane": 2, "used": 10, "shifts": [0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2] },
-      { "lane": 3, "used": 10, "shifts": [0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2] },
-      { "lane": 4, "used": 2, "shifts": [0, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1] },
-      { "lane": 6, "used": 6, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2] },
-      { "lane": 7, "used": 6, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2] },
-      { "lane": 8, "used": 2, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1] },
-      { "lane": 10, "used": 4, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 11, "used": 4, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -1510,10 +1273,6 @@
       { "col": 0, "width": 36, "row": 6, "height": 16, "tiles": ["tile.0", "tile.2", "tile.3"], "parent": 0, "used": 16, "cut": "columns" },
       { "col": 0, "width": 24, "row": 6, "height": 16, "tiles": ["tile.0", "tile.2", "tile.3"], "parent": 4, "used": 16, "cut": null },
       { "col": 24, "width": 12, "row": 6, "height": 16, "tiles": [], "parent": 4, "used": 0, "cut": null }
-    ],
-    "longer": [
-      { "lane": 3, "used": 6, "shifts": [2, 0, 2, 2] },
-      { "lane": 5, "used": 18, "shifts": [0, 0, 0, 0] }
     ]
   },
   {
@@ -1563,11 +1322,6 @@
       { "col": 0, "width": 12, "row": 0, "height": 53, "tiles": ["tile.0", "header.1", "tile.2", "tile.3", "tile.4", "tile.5", "tile.6", "tile.7", "tile.8", "tile.9", "tile.10", "tile.11", "tile.12", "tile.13"], "parent": 0, "used": 53, "cut": null },
       { "col": 12, "width": 12, "row": 0, "height": 53, "tiles": ["tile.14", "tile.15", "tile.16", "tile.17", "tile.18", "tile.19", "tile.20", "tile.21", "tile.22", "tile.23", "tile.24", "tile.25", "tile.26", "tile.27", "tile.28"], "parent": 0, "used": 51, "cut": null },
       { "col": 24, "width": 12, "row": 0, "height": 53, "tiles": ["tile.29", "tile.30", "tile.31", "tile.32", "header.33", "tile.34", "tile.35", "tile.36"], "parent": 0, "used": 14, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 55, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 2, "used": 53, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 3, "used": 13, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   },
   {
@@ -1602,11 +1356,6 @@
       { "col": 0, "width": 36, "row": 1, "height": 54, "tiles": ["tile.1", "tile.2", "tile.3", "tile.4", "tile.5", "tile.6", "tile.7", "tile.8", "tile.9", "tile.10", "tile.11", "tile.12", "tile.13", "tile.14", "tile.15", "tile.16", "tile.17", "header.18", "tile.19", "tile.20"], "parent": 0, "used": 54, "cut": "columns" },
       { "col": 0, "width": 18, "row": 1, "height": 54, "tiles": ["tile.1", "tile.2", "tile.3", "tile.4", "tile.5", "tile.6", "tile.7", "tile.8", "tile.9", "tile.10", "tile.11", "tile.12", "tile.13", "tile.14", "tile.15", "tile.16", "tile.17"], "parent": 2, "used": 54, "cut": null },
       { "col": 18, "width": 18, "row": 1, "height": 54, "tiles": ["header.18", "tile.19", "tile.20"], "parent": 2, "used": 10, "cut": null }
-    ],
-    "longer": [
-      { "lane": 1, "used": 3, "shifts": [0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2] },
-      { "lane": 3, "used": 56, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-      { "lane": 4, "used": 9, "shifts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     ]
   }
 ]

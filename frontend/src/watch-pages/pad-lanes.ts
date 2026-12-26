@@ -144,25 +144,3 @@ export function padLaneAt(parts: readonly PadPart[], col: number, row: number): 
   });
   return found;
 }
-
-/** A lane got longer or shorter: how many rows each tile of the page moves, in
- * the order the tiles were handed in. Only what is under the lane moves, and
- * only when no lane beside it still reaches further down. Tiles in the lane
- * itself get 0: whoever moved them knows where they are. */
-export function padShifts(parts: readonly PadPart[], lane: number, used: number): number[] {
-  const shifts: number[] = parts[0]!.tiles.map(() => 0);
-  let child = lane;
-  let now = used;
-  for (let up = parts[child]!.parent; up !== null; up = parts[child]!.parent) {
-    const more = now - parts[child]!.used;
-    const beside = parts.filter((p) => p.parent === up);
-    if (parts[up]!.cut === "columns") {
-      now = beside.reduce((most, p) => Math.max(most, p === parts[child] ? now : p.used), 0);
-    } else {
-      for (const p of beside) if (p.row > parts[child]!.row) for (const i of p.tiles) shifts[i] = shifts[i]! + more;
-      now = beside.at(-1) === parts[child] ? parts[child]!.row - parts[up]!.row + now : parts[up]!.used + more;
-    }
-    child = up;
-  }
-  return shifts;
-}

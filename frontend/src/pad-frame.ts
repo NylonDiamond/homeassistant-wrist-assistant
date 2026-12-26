@@ -65,13 +65,6 @@ export function padPagesLayout(model: PhoneModel, light = false): PhonePagesLayo
   };
 }
 
-/** A small iPad's shape for a picture of a page alone: what the page's own area
- * is, without the frame. */
-export function padPageArea(screenSize?: string | null, upright = false): { width: number; height: number } {
-  const { area } = padPagesLayout(padModel(screenSize, upright));
-  return { width: area.width, height: area.height };
-}
-
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 
 /** The status bar of an iPad: the time and the date at the left, the Wi-Fi and
