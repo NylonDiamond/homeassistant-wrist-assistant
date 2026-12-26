@@ -121,8 +121,10 @@ import {
   setWatchHomeMapFurniture,
   setWatchHomeMapGlow,
   setWatchHomeMapNames,
+  setWatchHomeMapLive,
   setWatchHomeMapTapLights,
   setWatchHomeMapTurn,
+  WATCH_HOME_MAP_LIVE_HINT,
   WATCH_HOME_MAP_TAP_LIGHTS_HINT,
   WATCH_HOME_MAP_LOOKS,
   WATCH_HOME_MAP_LOOK_HINTS,
@@ -136,6 +138,7 @@ import {
   WATCH_HOME_MAP_HOME_STYLE_HINT,
   WATCH_HOME_MAP_USE_HOME_STYLE_TEXT,
   watchHomeMapDrawnFloor,
+  watchHomeMapIsLive,
   watchHomeMapRoomMenu,
   watchHomeMapTapsLights,
   watchHomeMapFloorMenu,
@@ -2512,7 +2515,13 @@ export function renderHomeMapLooks(host: TileSettingsHost, opts: { tapLights?: b
   const at = () => [host.pageId, host.tileId] as const;
   const iphone = hostDevice(host) === "iphone";
   // Only the iPhone's tile takes a tap on a light; the watch's is too small.
-  const tapLights = iphone && opts.tapLights !== false
+  // An iPad page has room for the map itself; one room alone stays a picture.
+  const isLive = watchHomeMapIsLive(keyed);
+  const liveMap = host.form === "ipad" && opts.tapLights !== false && typeof keyed.homeMapRoomId !== "string"
+    ? html`${checkField("Live map", isLive, (on) => commit(host, "homeMapLive", (d) => setWatchHomeMapLive(d, ...at(), on)))}
+      <div class="hint ts-under">${WATCH_HOME_MAP_LIVE_HINT}</div>`
+    : nothing;
+  const tapLights = iphone && opts.tapLights !== false && !(liveMap !== nothing && isLive)
     ? html`${checkField("Tap lights", watchHomeMapTapsLights(keyed), (on) =>
         commit(host, "homeMapTapLights", (d) => setWatchHomeMapTapLights(d, ...at(), on)))}
       <div class="hint ts-under">${WATCH_HOME_MAP_TAP_LIGHTS_HINT}</div>`
@@ -2568,6 +2577,7 @@ export function renderHomeMapLooks(host: TileSettingsHost, opts: { tapLights?: b
     ${checkField("Light glow", options.glow, (on) =>
       commit(host, "homeMapGlow", (d) => setWatchHomeMapGlow(d, ...at(), on, home)), style.glow)}
     <div class="hint ts-under">${WATCH_HOME_MAP_OPTION_HINTS.glow}</div>
+    ${liveMap}
     ${tapLights}`;
 }
 
