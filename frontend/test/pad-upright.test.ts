@@ -12,6 +12,7 @@ import { type WatchPage, type WatchPagesDocument, tileGeometry, watchPageTiles }
 import { sheetOn } from "../src/watch-pages/editor-sheet.js";
 import { uprightPage } from "../src/watch-pages/pad-upright.js";
 import { flat } from "./library-editor-home.js";
+import livePages from "../../tests/fixtures/live_pages/pages.json" with { type: "json" };
 
 const PAGE = "AB0E0000-0000-4000-8000-000000000001";
 const tile = (n: number, gridCol: number, gridRow: number, colSpan: number, rowSpan: number) =>
@@ -30,6 +31,13 @@ describe("an iPad page upright", () => {
     }
     // The stored page is as it was.
     expect(watchPageTiles(THREE).map((t) => tileGeometry(t).col)).toEqual([0, 12, 24]);
+  });
+
+  it("keeps a live heading over what is under it, as the iPad does", () => {
+    const page = (livePages as unknown as { pages: { energy: { ipad: WatchPage } } }).pages.energy.ipad;
+    const now = watchPageTiles(uprightPage(page)).map((t) => ({ face: (t.live as { face?: string } | undefined)?.face, ...tileGeometry(t) }));
+    const at = now.findIndex((t) => t.face === "head"), head = now[at]!, plug = now[at + 1]!;
+    expect([head.col, head.row + 1]).toEqual([plug.col, plug.row]);
   });
 });
 

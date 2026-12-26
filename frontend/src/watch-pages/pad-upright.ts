@@ -4,7 +4,7 @@
 // what is wrong upright is put right there.
 
 import { PAD_COLUMNS_UPRIGHT } from "../page-kind.js";
-import { type WatchPage, type WatchPageTile, watchPageTiles } from "./model.js";
+import { type WatchPage, type WatchPageTile, isJsonObject, watchPageTiles } from "./model.js";
 import { padTilesOf } from "./pad-grid.js";
 import { padTurn } from "./pad-turn.js";
 
@@ -16,6 +16,8 @@ export const PAD_WAYS = [
 
 export const UPRIGHT_TEXT = "Held upright, the iPad arranges the page by itself. Go back to On its side to change it.";
 
+const isHeading = (tile: WatchPageTile): boolean => isJsonObject(tile.live) && tile.live.face === "head";
+
 const turned = new WeakMap<WatchPage, WatchPage>();
 
 /** The page with its tiles where the iPad puts them upright. A page that makes
@@ -26,7 +28,8 @@ export function uprightPage(page: WatchPage): WatchPage {
   const made: WatchPage = { ...page, columns: PAD_COLUMNS_UPRIGHT };
   if (Array.isArray(page.items)) {
     const tiles = watchPageTiles(page);
-    const places = padTurn(padTilesOf(tiles), PAD_COLUMNS_UPRIGHT);
+    // A live heading stays over what is under it, as a header does (`PageConfig.turned`).
+    const places = padTurn(padTilesOf(tiles).map((at, i) => (isHeading(tiles[i]!) ? { ...at, isHeader: true } : at)), PAD_COLUMNS_UPRIGHT);
     made.items = tiles.map((tile, i): WatchPageTile => {
       const { col, row, colSpan, rowSpan } = places[i]!;
       return { ...tile, gridCol: col, gridRow: row, colSpan, rowSpan };
