@@ -266,6 +266,12 @@ describe("health", () => {
     expect(taken.words).toMatch(/^Taken at 7:05/);
     expect(pills("on", new Date(2026, 11, 22, 19, 5), evening)).toMatchObject({ done: false, words: "Take them now" });
   });
+  it("shows a week of lids on a card of the kind, not on a tile", () => {
+    const card = (own?: LiveEntity) => pillsOf(liveDraw({ ...input("weeklids", own), kindOnly: true }), evening);
+    expect(card().taken.filter((day) => day === true)).toHaveLength(2);
+    expect(card(one("input_boolean.p", "off", {}, 9_999)).taken.slice(0, 3)).toEqual([true, true, false]);
+    expect(pillsOf(draw("weeklids", undefined), evening).taken.some((day) => day === true)).toBe(false);
+  });
   it("knows the words of a sleep tracker", () => {
     expect(["deep", "REM", "light", "awake", "AsleepCore", "on_leave", "7.5"].map(isStage)).toEqual([true, true, true, true, true, false, false]);
     expect(said("nightdive", one("sensor.s", "7.5"))).toContain("No stages here");

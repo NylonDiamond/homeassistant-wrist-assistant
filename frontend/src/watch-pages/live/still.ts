@@ -122,6 +122,7 @@ export function liveDraw(input: LiveStillInput, wants?: LiveWants): LiveDraw {
     // A typed network is nobody's device, and a card of the kind shows its good
     // example where the kind has no devices at all.
     sample: states === undefined || (none && !says && !(face.id === "guestwifi" && input.kindOnly !== true)) || (input.kindOnly === true && own && face.with.length === 0),
+    card: input.kindOnly === true,
     energy: says ? { settings: prefs && liveEnergySettings(prefs), past: (need) => { wants?.past.push(need); return liveEnergyPast(connection, need); }, now: new Date() } : undefined,
     answers: liveAnswersOf(states === undefined ? undefined : input.home?.connection, (ask) => wants?.asks.set(ask.key, ask)),
     deviceOf: (one) => deviceName(input.home, one.entity_id),

@@ -329,7 +329,7 @@ export function marksFrom(text: string): string[] | undefined {
 /** The looks the tile's device has, with the one the tile has when it fits no
  * more: offline, say. */
 function looksOf(host: TileSettingsHost): TileLooks {
-  const looks = tileLooksFor(host.hass, tileEntityId(host.tile));
+  const looks = tileLooksFor(host.hass, tileEntityId(host.tile), host.looksOff === undefined);
   const now = hostLiveFace(host);
   return now === undefined || looks.live.some((look) => look.face === now) ? looks : { ...looks, live: [liveLook(now), ...looks.live] };
 }
@@ -352,7 +352,7 @@ export function renderLooks(host: TileSettingsHost, title: string): TemplateResu
     applyMoved(host, withTileLook(host.hass, host.document, host.pageId, host.tileId, look), { sizes: size === undefined ? [] : [size] });
   };
   return html`<div class="lv-looks"><div class="ts-sub-h"><span>${title}</span><small>${[...looks.live, ...looks.plain].find((look) => look.key === now)?.name}</small></div>${renderLookCards({
-    looks, device, kind: tileKind(entityId), frame: host.pictureFrame, role: "radio", label: title, disabled: host.busy,
+    looks, device, kind: tileKind(entityId), frame: host.pictureFrame, role: "radio", label: title, disabled: host.busy, note: host.liveOff === undefined ? host.looksOff : undefined,
     deps: [entity, host.tile, host.icons, host.pictureKey],
     open: {
       now: (host.uiState.get(openKey) as LooksOpen | undefined) ?? TILE_LOOKS_CLOSED,

@@ -70,6 +70,8 @@ MAX_FOLDERS = 14
 TIME_LIMIT = 8.0
 # Several tiles and devices ask at once: one look at the player serves them.
 FRESH_FOR = 60.0
+# The same for a look that did not get all.
+PARTLY_FRESH_FOR = 10.0
 STARTED_FOR = 24 * 3600
 # A start still running after this long is taken for one that works.
 START_WAIT = 8.0
@@ -145,6 +147,7 @@ class _Known:
     parts: dict[str, list[Pick]]
     picks: list[Pick]
     at: float
+    is_whole: bool = True
 
     def find(self, pick_id: str) -> Pick | None:
         return next((pick for pick in self.picks if pick.id == pick_id), None)
@@ -558,10 +561,12 @@ class MediaPicks:
                 if mine is not None and int(mine.ends_at) != ends_at:
                     return
                 try:
-                    if old is not None and old.ends_at > self._hooks.now() + 61:
-                        await timers.async_start(
-                            entity_id, None, old.end, old.user_id, until=int(old.ends_at), softer=old.softer
-                        )
+                    soonest = int(self._hooks.now()) + 61
+                    if old is not None and (mine is not None or old.ends_at > soonest):
+                        # What played may still play, so an old one that is
+                        # about over ends it as soon as a timer can.
+                        until = max(int(old.ends_at), soonest)
+                        await timers.async_start(entity_id, None, old.end, old.user_id, until=until, softer=old.softer)
                     elif mine is not None:
                         await timers.async_change(entity_id, user_id, end="cancel")
                 except Exception:  # noqa: BLE001 (the start's own error is the one to tell)
@@ -675,22 +680,28 @@ class MediaPicks:
         async with self._looks.setdefault(entity_id, asyncio.Lock()):
             known = self._known.get(entity_id)
             # Another ask may have looked while this one waited.
-            if known is not None and known.at > (asked if anew else asked - FRESH_FOR):
-                return known
+            if known is not None and known.at > (
+                asked if anew else asked - (FRESH_FOR if known.is_whole else PARTLY_FRESH_FOR)
+            ):
+                return self._told(known)
             if now[0] == "unavailable":
                 if known is None:
                     raise MediaPickError("unavailable", "the player has no state now")
-                return known
+                return self._told(known)
             parts, is_whole = await self._ask(entity_id, now[1])
             for part, items in (known.parts if known is not None else {}).items():
                 # What could not be read this time is as it was.
                 parts.setdefault(part, items)
             picks = join_parts(parts)
-            if not picks and not is_whole:
-                raise MediaPickError("failed", "the player did not say what it has")
-            known = _Known(parts, picks, self._hooks.now() if is_whole else 0.0)
+            known = _Known(parts, picks, self._hooks.now(), is_whole)
             self._known[entity_id] = known
-            return known
+            return self._told(known)
+
+    @staticmethod
+    def _told(known: _Known) -> _Known:
+        if not known.picks and not known.is_whole:
+            raise MediaPickError("failed", "the player did not say what it has")
+        return known
 
     async def _ask(self, entity_id: str, attributes: dict[str, Any]) -> tuple[dict[str, list[Pick]], bool]:
         """The picks by where they are from, and whether all could be read. A

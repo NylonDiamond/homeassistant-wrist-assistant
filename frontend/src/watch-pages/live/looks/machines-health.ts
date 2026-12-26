@@ -19,8 +19,8 @@ export function pillsOf(t: LiveDraw, now = new Date()): Pills {
     return i === today ? day.slice(0, 3) : [...day][0]!.toUpperCase();
   };
   const letters = (today: number) => times(7, (i) => name(i, today));
-  if (t.sample) return { today: 2, taken: [true, true], words: w ? "Take now" : "Take them now", done: false, gone: false, letters: letters(2) };
   const flip = sensorOf(t, "input_boolean") ?? t.role("taken")[0];
+  if (t.sample || (t.card === true && flip === undefined)) return { today: 2, taken: [true, true], words: w ? "Take now" : "Take them now", done: false, gone: false, letters: letters(2) };
   const time = String(t.option("when") ?? "any");
   // Until 3 at night a tile for bedtime is still about the day before.
   const late = time === "night" ? 3 : 0;
@@ -39,7 +39,7 @@ export function pillsOf(t: LiveDraw, now = new Date()): Pills {
   const first = marks.findIndex((mark) => mark?.at !== undefined);
   const before = (i: number) => (marks[i] === undefined ? undefined : marks[i]!.n > 0 ? true : marks[i]!.at !== undefined || (first >= 0 && i > first) ? false : undefined);
   const words = gone ? "Offline" : flip === undefined && own === undefined ? "" : done ? (taken === undefined ? "Taken" : w ? clockWords(taken) : `Taken at ${clockWords(taken)}`) : !due ? "Later today" : w ? "Take now" : "Take them now";
-  return { today, taken: times(7, (i) => (i === today ? done : before(i))), words, done, gone, letters: letters(today) };
+  return { today, taken: times(7, (i) => (i === today ? done : t.card === true && i < today ? true : before(i))), words, done, gone, letters: letters(today) };
 }
 
 const PILLS = `<svg class="pi" viewBox="0 0 40 50" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><g transform="translate(0 4)"><rect x="6" y="28" width="19" height="9" rx="4.500" fill="#ff6b5e" transform="rotate(-24 15 32)"/><path d="M15.500 27.700h5a4.500 4.500 0 0 1 0 9h-5z" fill="#fff6e8" transform="rotate(-24 15 32)"/><circle cx="29" cy="35" r="5.800" fill="#fff6e8"/><path d="M25 35h8" stroke="#c9bda6" stroke-width="1.300"/></g></svg>`;

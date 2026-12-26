@@ -107,7 +107,7 @@ export function livePlacesOf(hass: HassLike | undefined, tile: WatchPageTile, fa
   const device = once(() => {
     const anchor = !isLiveEntityId(entityId) ? entityId
       : liveWhichRoles(face, tile).map((role) => readLive(tile).with[role.role]?.[0]).find((id) => id !== undefined)
-        ?? foundByItself(hass, face);
+        ?? foundByItself(hass, face, tile);
     return anchor === undefined ? [] : liveBeside(hass, anchor, all);
   });
   const inArea = once(() => (area === undefined ? [] : entitiesWhere(hass, all ? "all" : "seen", (id) => id !== entityId && liveAreaOf(hass, id) === area)));
@@ -115,10 +115,13 @@ export function livePlacesOf(hass: HassLike | undefined, tile: WatchPageTile, fa
   return { get device() { return device(); }, get area() { return inArea(); }, get home() { return home(); } };
 }
 
-/** What a tile with no entity found for its one needed role, so that the rest
+/** What a tile with no entity has, or found, for its one needed role, so that the rest
  * of the same device is found too: a pet feeder's button, then its meals; a
  * cat, then the flap that knows it. */
-function foundByItself(hass: HassLike | undefined, face: LiveFace): string | undefined {
+function foundByItself(hass: HassLike | undefined, face: LiveFace, tile: WatchPageTile): string | undefined {
+  const held = readLive(tile).with;
+  const picked = face.with.filter((role) => role.needed).map((role) => held[role.role]?.[0]).find((id) => id !== undefined);
+  if (picked !== undefined) return picked;
   const needed = face.with.filter((role) => role.needed && !role.many && role.find.includes("home"));
   const role = needed.length === 1 && face.with.some((one) => one !== needed[0] && one.find.includes("device")) ? needed[0] : undefined;
   return role && liveRoleFound({ ...role, find: ["home"] }, { home: entitiesWhere(hass, role.all === true ? "all" : "seen", () => true) })[0];
@@ -156,7 +159,8 @@ export function liveRoleEntities(hass: HassLike | undefined, tile: WatchPageTile
     return { ids: all.filter(placed), picked: false, ...(leftOut ? { leftOut } : {}) };
   }
   if (role.role === "scenes") return { ids: ownScenes(liveRoleFound(role, places), places.area), picked: false };
-  const own = role.role === "temperature" && role.find.includes("area") ? { device: places.device, area: places.area?.filter((entity) => !liveIsOfThing(entity)), home: places.home } : places;
+  // A role that has to be named is of the thing itself: a fridge's own.
+  const own = role.role === "temperature" && role.named !== true && role.find.includes("area") ? { device: places.device, area: places.area?.filter((entity) => !liveIsOfThing(entity)), home: places.home } : places;
   return { ids: liveRoleFound(role, own, liveEntityOf(hass, tileEntityId(tile))), picked: false };
 }
 
@@ -316,8 +320,11 @@ export function liveFaceOffered(hass: HassLike | undefined, face: LiveFace): boo
   const whole = face.with.filter((role) => role.find.includes("home") || role.find.includes("energy"));
   const asked = needed.length > 0 ? needed : whole.length > 0 ? whole : face.with;
   const seen = entitiesWhere(hass, "seen", () => true);
-  // What the person has to pick must be there to pick.
-  if (asked.every((role) => role.find.every((where) => where === "ask"))) return needed.every((role) => seen.some((entity) => liveRoleOffers(role, entity)));
+  // What the person has to pick must be there to pick. Home Assistant calls
+  // every tracker a diagnostic one by itself.
+  if (asked.every((role) => role.find.every((where) => where === "ask"))) {
+    return needed.every((role) => (role.domains.includes("device_tracker") ? entitiesWhere(hass, "all", () => true) : seen).some((entity) => liveRoleOffers(role, entity)));
+  }
   const every = asked.some((role) => role.all) ? entitiesWhere(hass, "all", () => true) : seen;
   return asked.some((role) => liveRoleFound({ ...role, find: ["home"] }, { home: role.all ? every : seen }).length > 0);
 }

@@ -9,7 +9,9 @@ import type { DeviceKind } from "../library/client.js";
 import type { IconProvider } from "../renderer.js";
 import { MIN_VERSION_FOR_LIVE_TILES, liveTilesFor, looksFor, oneLookAtVersion, versionForCopy } from "../version.js";
 import { type LinkDevice, joinWords } from "./devices.js";
-import { livePage } from "./live-tiles.js";
+import { DRESS_KEY, DRESS_NONE } from "./live/dress/list.js";
+import { liveIsLook, livePage, liveTileFaces } from "./live-tiles.js";
+import { type WatchPage, watchPageTiles } from "./model.js";
 import type { ReadyLivePage, ReadyPageAsk } from "./ready-page.js";
 import { symbolChip } from "./tile-chip.js";
 import { stepThroughCards } from "./tile-look-cards.js";
@@ -49,6 +51,23 @@ export function looksOffText(devices: readonly LinkDevice[], what = "the newer l
   const old = devices.filter((device) => !deviceDrawsLooks(device));
   if (old.length === 0) return undefined;
   return `${joinWords(old.map((device) => device.name))} ${old.length === 1 ? "needs" : "need"} ${neededApp(old)} for ${what}.`;
+}
+
+/** What devices with an older app do not draw of a page, or of tiles on their
+ * way to one, a line for each reason. What needs an app with the later looks is
+ * what `needs_looks` in live_tiles.py says. */
+export function copyOffLines(page: WatchPage, devices: readonly LinkDevice[]): string[] {
+  const tiles = watchPageTiles(page);
+  const faces = tiles.map(liveTileFaces).filter((of) => of.length > 0);
+  const live = faces.length === 0 ? undefined : liveOffText(devices);
+  const looks = faces.some((of) => of.every(liveIsLook)) ? looksOffText(devices.filter(deviceDrawsLive)) : undefined;
+  const styled = [page, ...tiles].some((held) => typeof held[DRESS_KEY] === "string" && held[DRESS_KEY] !== "" && held[DRESS_KEY] !== DRESS_NONE);
+  const style = styled ? looksOffText(devices, "the style") : undefined;
+  return [
+    ...(live === undefined ? [] : [`${live} Live tiles are buttons there.`]),
+    ...(looks === undefined ? [] : [`${looks} Those tiles are buttons there.`]),
+    ...(style === undefined ? [] : [`${style} The app's own look is drawn there.`]),
+  ];
 }
 
 /** The first board of the pages made of the later looks. */

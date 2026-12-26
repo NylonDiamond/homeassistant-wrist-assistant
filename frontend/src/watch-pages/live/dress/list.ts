@@ -55,6 +55,13 @@ export const liveDressEntry = (id: unknown): LiveDressEntry | undefined => (type
 /** What a page wears. */
 export const pageDress = (page: WatchPage | undefined): LiveDressEntry | undefined => liveDressEntry(page?.[DRESS_KEY]);
 
+/** A copy of a tile of `source`, on `target`, in the style it had: written on
+ * the tile where the two pages have not the same. */
+export function keepTileDress(copy: WatchPageTile, source: WatchPage, target: WatchPage): WatchPageTile {
+  const worn = (page: WatchPage) => (typeof page[DRESS_KEY] === "string" && page[DRESS_KEY] !== "" ? page[DRESS_KEY] : DRESS_NONE);
+  return copy[DRESS_KEY] !== undefined || worn(source) === worn(target) ? copy : { ...copy, [DRESS_KEY]: worn(source) };
+}
+
 /** What a tile wears: its own, else its page's. */
 export function tileDress(tile: WatchPageTile, page: WatchPage | undefined): LiveDressEntry | undefined {
   const own = tile[DRESS_KEY];

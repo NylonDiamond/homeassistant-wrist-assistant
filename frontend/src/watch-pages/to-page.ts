@@ -21,6 +21,7 @@ import { moveIdOf, movePageOf, withMove } from "./page-moving.js";
 import { sameWatchPagesJson } from "./merge.js";
 import { fitPage, moveNeedsRows } from "./page-moves.js";
 import { setWatchPageFitToScreen } from "./page-settings-model.js";
+import { keepTileDress } from "./live/dress/list.js";
 import { keepTileLook, resolveTileStyles } from "./page-styles.js";
 import { watchOnceTile } from "./tile-new.js";
 
@@ -87,7 +88,7 @@ export function tilesToPage(source: WatchPage, tileIds: readonly string[], targe
     const own = clash ? withNewTileIds(drawn as WatchPageTile) : structuredClone(drawn) as WatchPageTile;
     out.added.push(String(own.id));
     if (typeof tile.id === "string") out.went.push(tile.id);
-    return keepTileLook({ ...own, gridCol: g.col - left, gridRow: foot + rows.get(g.row)!, colSpan: g.colSpan, rowSpan: g.rowSpan, ...(group === undefined ? {} : { groupId: group }) } as WatchPageTile, target);
+    return keepTileLook(keepTileDress({ ...own, gridCol: g.col - left, gridRow: foot + rows.get(g.row)!, colSpan: g.colSpan, rowSpan: g.rowSpan, ...(group === undefined ? {} : { groupId: group }) } as WatchPageTile, source, target), target);
   });
   out.page = { ...target, items: [...(Array.isArray(target.items) ? target.items : []), ...tiles], ...(newGroups.length === 0 ? {} : { groups: [...groups(target), ...newGroups] }) } as WatchPage;
   out.page = roomFor(out.page, out.added, kind, options);

@@ -11,7 +11,7 @@
 // watch reads as `ANDROID_FEATURE_VERSION` instead of the version it reports
 // (`gateVersion` in device-platform.ts), so it gets the current feature set.
 
-import { gateVersion, platformNoun, platformOf } from "./device-platform.js";
+import { WEAR_BUILD_OFFSET, gateVersion, platformNoun, platformOf } from "./device-platform.js";
 
 /** First watch app version the panel works with: the per-shape release.
  * Bump only when the app's marketing version for that release is known.
@@ -157,7 +157,7 @@ function fromBuild(appVersion: string | null | undefined, appBuild: string | nul
   const order = compareVersions(have, need);
   if (order !== 0) return order > 0;
   const build = Number.parseInt(String(appBuild ?? ""), 10);
-  return Number.isFinite(build) && build >= least;
+  return Number.isFinite(build) && build % WEAR_BUILD_OFFSET >= least;
 }
 
 /** First app version, on either device, that draws a tile's icon photo

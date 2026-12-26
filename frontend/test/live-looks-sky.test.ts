@@ -49,6 +49,15 @@ beforeAll(() => loadLooks(49));
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 11, 16, 12)); });
 afterEach(() => vi.useRealTimers());
 
+describe("a year in wool", () => {
+  const threads = (more: Record<string, unknown>, kindOnly: boolean) =>
+    new Set(text(livePicture({ ...input("woolyear", [one("sensor.out", "50", { device_class: "temperature", unit_of_measurement: "°F", ...more })], "sensor.out"), kindOnly }).body).match(/stroke="#[0-9a-f]{6}"/g)).size;
+  it("has its colors on a card of the kind, also of a sensor with no past", () => {
+    expect(threads({}, true)).toBe(threads({ state_class: "measurement" }, false));
+    expect(threads({}, false)).toBeLessThan(threads({}, true));
+  });
+});
+
 describe("the family", () => {
   it("has a drawing for each look of the board, and no other", () => {
     expect(FACES).toHaveLength(16);

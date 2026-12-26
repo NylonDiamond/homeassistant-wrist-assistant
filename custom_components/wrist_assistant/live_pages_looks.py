@@ -75,6 +75,10 @@ _LEVERS = (
     "light", "lights", "lamp", "fan", "dust collector", "extractor", "compressor", "charger", "chargers", "radio", "vacuum",
     *_MACHINES,
 )
+# What a machine is called before the word that only says it runs on power.
+_NAMED_MACHINES = tuple(word for word in _MACHINES if word != "power")
+# What has to stay on.
+_KEEPS_ON = ("freezer", "fridge", "refrigerator", "pump", "sump", "server", "router")
 _HOT = ("heater", "heating", "heat", "forge", "oven", "kiln", "welder", "stove")
 _CARRIED = (
     "keys", "key", "wallet", "purse", "backpack", "bag", "handbag", "umbrella", "helmet", "leash", "jacket", "suitcase",
@@ -93,6 +97,12 @@ _FESTIVE = (
     "christmas", "xmas", "christmas tree", "tree", "fairy lights", "string lights", "garland", "garlands", "holiday", "advent",
     "wreath", "candles", "star", "menorah",
 )
+# "Holiday Mode" is as often the switch of a home that is left alone.
+_FESTIVE_SWITCH = (
+    *(word for word in _FESTIVE if word != "holiday"),
+    *(f"holiday {word}" for word in ("light", "lights", "lamp", "lamps", "tree", "decoration", "decorations")),
+)
+_NO_LIGHT = ("mode", "away", "vacation")
 _FIRE = ("fireplace", "fireplaces", "fire place", "gas fire", "hearth", "fire")
 _HELP = ("help", "emergency", "sos", "panic")
 _AWAY = ("goodbye", "away", "off", "night", "leaving", "vacation", "sleep", "bedtime")
@@ -310,7 +320,14 @@ def _laundries(home: Home) -> list[str]:
 
 
 def _garages(home: Home) -> list[str]:
-    return [room for room in home.rooms if has_word(home.area_names[room], _GARAGE)]
+    """The rooms named for it with something in them: one with its door
+    first, then a garage, then the busiest."""
+    held = [row["area_id"] for row in home.rows]
+    doors = {row["area_id"] for row in home.gates("garage")}
+    rooms = [room for room in home.rooms if room in held and has_word(home.area_names[room], _GARAGE)]
+    return sorted(
+        rooms, key=lambda room: (room not in doors, not has_word(home.area_names[room], ("garage", "carport")), -held.count(room))
+    )
 
 
 def _rooms(home: Home, page: str) -> list[str]:
@@ -405,7 +422,9 @@ def _bathroom(m: Maker, pick: str | None) -> list[Band]:
     towels = _first(
         row for row in home.of("switch", "input_boolean", "fan", area=room) if has_word(name_text(row), ("towel", "towels", "towel rail"))
     )
-    boiler = _first([row for row in home.of("water_heater", "sensor") if face_fits("glasskettle", row)]) if m.phone else None
+    # A kettle has the same look, and is no part of the bathroom.
+    boilers = [*home.of("water_heater"), *_by_name(home.of("sensor"), ("boiler", "water heater", "hot water"))]
+    boiler = _first(row for row in boilers if face_fits("glasskettle", row)) if m.phone else None
     scale = [row for row in home.of("sensor", "input_number") if face_fits("stepscale", row) and row["area_id"] in (room, None)]
     scale.sort(key=lambda row: row["area_id"] is None)
     leak = _first(home.of("binary_sensor", classes={"moisture"}, area=room))
@@ -567,7 +586,7 @@ def _harmless(home: Home, row: Row) -> bool:
     for, and beside the room's own name nothing of a door."""
     room = set(plain_words(home.area_names.get(row["area_id"] or "", "")).split())
     name = " ".join(word for word in plain_words(name_text(row)).split() if word not in room)
-    return has_word(name, _LEVERS) and not has_word(name, _HOT) and not _opens({"id": "", "name": name})
+    return has_word(name, _LEVERS) and not has_word(name, (*_HOT, *_KEEPS_ON)) and not _opens({"id": "", "name": name})
 
 
 def _garage(m: Maker, pick: str | None) -> list[Band]:
@@ -586,7 +605,7 @@ def _garage(m: Maker, pick: str | None) -> list[Band]:
     else:
         out += spread(m.locks(doors[:4]), {1: 2, 2: 5} if m.phone else {1: 3, 2: 6}, 2)
     switches = [row for row in home.of("switch", "input_boolean", area=room) if _harmless(home, row)] if room is not None else []
-    knife = _first(_by_name(switches, _MACHINES))
+    knife = _first([*_by_name(switches, _NAMED_MACHINES), *_by_name(switches, _MACHINES)])
     lights = home.lights(room) if room is not None else []
     levers = [*lights, *home.of("fan", area=room), *(row for row in switches if row is not knife)] if room is not None else []
     levers = [row for row in levers if face_fits("brassplate", row)][:MAX_LEVERS]
@@ -799,6 +818,16 @@ def _console(home: Home) -> tuple[Row | None, Row | None]:
     return remote, _first(players)
 
 
+def _short_names(names: Sequence[str]) -> list[str]:
+    """First names, each once: tiles of one name count together."""
+    first = [name.split()[0] for name in names]
+    out: list[str] = []
+    for name, short in zip(names, first, strict=True):
+        name = name[:27] if first.count(short) > 1 else short
+        out.append(next(one for one in (name, *(f"{name} {n}" for n in range(2, 9))) if one not in out))
+    return out
+
+
 def _game(m: Maker, _pick: Any) -> list[Band]:
     home = m.home
     remote, player = _console(home)
@@ -809,7 +838,7 @@ def _game(m: Maker, _pick: Any) -> list[Band]:
     if place is None and room is None:
         return []
     out = _rows(m, _of(m, remote, "gamepad", phone=((12, 6),), watch=((12, 7),), in_room=False))
-    names = [str(row["name"]).split()[0] for row in home.people()[: 4 if m.phone else 2]]
+    names = _short_names([str(row["name"]) for row in home.people()[: 4 if m.phone else 2]])
     names = names if len(names) >= 2 else ["Player 1", "Player 2"]
     if m.phone:
         tally = [m.free("handtally", name, options={"name": name, "every": "never"}) for name in names]
@@ -915,7 +944,8 @@ def _holidays(m: Maker, _pick: Any) -> list[Band]:
     lit = [
         row
         for row in _by_name(home.of("switch", "input_boolean", "light"), _FESTIVE)
-        if not _opens(row) and face_fits("brassplate", row) and home.of(domain_of(row["id"]))
+        if (domain_of(row["id"]) == "light" or (has_word(name_text(row), _FESTIVE_SWITCH) and not has_word(name_text(row), _NO_LIGHT)))
+        and not _opens(row) and face_fits("brassplate", row) and home.of(domain_of(row["id"]))
     ][:MAX_LEVERS]
     plate = None
     if lit:
@@ -1015,7 +1045,9 @@ def _kids(m: Maker, pick: str | None) -> list[Band]:
         home.lights(room),
         key=lambda row: (not has_word(name_text(row), ("night light", "nightlight", "night", "owl")), not face_fits("nightowl", row)),
     )
-    jar = _free(m, "marblejar", lambda: m.free("marblejar", "My Chores", options={"name": "My chores"}), ((6, 6),), ((6, 6),))
+    # A count is kept by its name, so each child of several has their own.
+    chores = f"{home.area_names[room][:23].strip()} chores" if len(_rooms(home, "kids")) > 1 else "My chores"
+    jar = _free(m, "marblejar", lambda: m.free("marblejar", "My Chores", options={"name": chores}), ((6, 6),), ((6, 6),))
     out += _rows(m, jar, _lamp(m, _first(lights), "nightowl", phone=((6, 6),), watch=((6, 6), (6, 7))))
     brush = _timer(home, "brush", "brushing", "teeth", "toothbrush")
     out += _rows(

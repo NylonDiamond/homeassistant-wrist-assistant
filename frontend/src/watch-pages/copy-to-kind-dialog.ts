@@ -18,11 +18,12 @@ import type { LibraryStore } from "../library/store.js";
 import { deviceCheckChips, renderTickChip } from "../library/ticks.js";
 import { uiIcon } from "../ui-icons.js";
 import {
-  type CopyKindDone, type CopyPageForm, type OtherKindOptions, copiedTilesText, copyKindDevices, copyPageRefusal, copyTilesToKind, kindHasPage,
+  type CopyKindDone, type CopyPageForm, type OtherKindOptions, type TileTarget, copiedTilesText, copyKindDevices, copyPageRefusal, copyTilesToKind, kindHasPage,
   leftOutLines, newCopyPageForm, otherKind, pageForOtherKind, pickedTiles, runCopyPage, tickCopyPageForm, tileTargets, tilesWord,
 } from "./copy-to-kind.js";
 import { type LinkDevice, kindWord } from "./devices.js";
 import type { WatchPage } from "./model.js";
+import { copyOffLines } from "./ready-pages.js";
 import type { WatchPagesNote } from "./save-note.js";
 
 /** What the dialogs read from their host, at each drawing. */
@@ -59,6 +60,14 @@ export const COPY_TO_KIND_DIALOG = "dialog.lib-copy-kind";
 /** "a watch", "an iPhone", "a phone". */
 function aKind(word: string): string {
   return `${word === "iPhone" ? "an" : "a"} ${word}`;
+}
+
+export const offLine = (line: string) => html`<p class="lt-line warn" role="status">${line}</p>`;
+
+/** What the devices of the pages the tiles can go to do not draw of them. */
+export function tilesOffLines(page: WatchPage, tileIds: readonly string[], library: Library | undefined, targets: readonly TileTarget[], devices: readonly LinkDevice[]): string[] {
+  const owners = targets.flatMap((t) => (t.off ? [] : library?.pages.find((p) => sameId(p.id, t.itemId))?.owners ?? []));
+  return copyOffLines({ ...page, items: pickedTiles(page, tileIds) }, devices.filter((d) => owners.some((o) => sameId(o, d.ownerId))));
 }
 
 export class CopyToKindDialogs implements ReactiveController {
@@ -148,6 +157,7 @@ export class CopyToKindDialogs implements ReactiveController {
               ownerId: d.ownerId, name: d.name, kind: d.kind, color: input.colorOf?.(d.ownerId),
               on: form.owners.some((o) => sameId(o, d.ownerId)), title: `Show the copy on ${d.name}`, busy: form.busy,
             }))).map((chip) => renderTickChip(chip, (ownerId, tick) => this.set(tickCopyPageForm(form, on, ownerId, tick))))}</div>`}
+          ${this.pageOff(form, input).map(offLine)}
           ${form.note === undefined ? nothing : html`<p class="lt-line ${form.note.kind}" role="alert">${form.note.text}</p>`}
         </div>
       </div>
@@ -159,13 +169,19 @@ export class CopyToKindDialogs implements ReactiveController {
       </div>`;
   }
 
+  /** What the devices ticked do not draw of the copy. */
+  private pageOff(form: CopyPageForm, input: CopyToKindInput): string[] {
+    return this.seen === undefined ? [] : copyOffLines(this.seen.page, input.devices.filter((d) => form.owners.some((o) => sameId(o, d.ownerId))));
+  }
+
   private async makePage(form: CopyPageForm): Promise<void> {
     const input = this.input();
     if (input.store === undefined || form.busy) return;
     const busy: CopyPageForm = { ...form, busy: true };
     this.set(busy);
     const after = await runCopyPage(input.store, form, input.devices, input.admin);
-    if (this.form === busy) this.set(after);
+    const off = this.pageOff(form, input);
+    if (this.form === busy) this.set(after.done === undefined ? after : { ...after, done: { ...after.done, leftOut: [...after.done.leftOut, ...off] } });
   }
 
   // ── tiles ──────────────────────────────────────────────────────────────
@@ -181,7 +197,8 @@ export class CopyToKindDialogs implements ReactiveController {
         ${none ? nothing : targets.length === 0
           ? html`<p class="ck-left">Your home has no ${word} page these can go on yet. Make one with New page, or copy the whole page.</p>`
           : html`<div class="ck-list">${targets.map((t) => html`<button type="button" class="ck-to" ?disabled=${t.off || form.busy} @click=${() => void this.makeTiles(form, t.itemId)}>
-              ${uiIcon(form.kind === "watch" ? "watch" : "phone")}<span>${t.name}</span><small>${t.where}</small></button>`)}</div>`}
+              ${uiIcon(form.kind === "watch" ? "watch" : "phone")}<span>${t.name}</span><small>${t.where}</small></button>`)}</div>
+            ${tilesOffLines(form.page, form.tileIds, input.library, targets, input.devices).map(offLine)}`}
         ${form.note === undefined ? nothing : html`<p class="lt-line ${form.note.kind}" role="alert">${form.note.text}</p>`}
       </div>`;
   }

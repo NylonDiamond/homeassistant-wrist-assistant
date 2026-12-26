@@ -127,7 +127,7 @@ export const woolyear: LiveStill = (t) => {
   const deg = t.sample ? 28 : numberOf(t.entity);
   const gone = !t.sample && (isGone(t.entity) || deg === undefined);
   // Home Assistant keeps the weeks only of a sensor with a state class.
-  const kept = t.sample || textOf(t.entity, "state_class") !== undefined;
+  const kept = t.sample || t.card === true || textOf(t.entity, "state_class") !== undefined;
   const warm = textOf(t.entity, "unit_of_measurement") === "°C" ? (deg ?? 0) * 1.8 + 32 : deg ?? 50;
   const year = t.sample || gone ? SAMPLE_YEAR : plainYear(warm, isSouth(t));
   const u = artId("wool");

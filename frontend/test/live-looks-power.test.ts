@@ -41,6 +41,17 @@ const said = (...args: Parameters<typeof input>): string => words(drawn(...args)
 const FACES = LIVE_FACES.filter((face) => face.board === 48);
 beforeAll(() => loadLooks(48));
 
+describe("the paper with an ink line", () => {
+  const paper = (watts: number | undefined, kindOnly: boolean) =>
+    words(text(livePicture({ ...input("inkchart", watts === undefined ? [one("sensor.a", "1", P)] : [one("sensor.g", watts, W)], { with: watts === undefined ? { devices: ["sensor.a"] } : { grid: ["sensor.g"] } }), kindOnly }).body));
+  it("has a good hour on a card of the kind where the home has none to show", () => {
+    expect(paper(undefined, true)).toContain("1.4");
+    expect(paper(0, true)).toContain("1.4");
+    expect(paper(900, true)).not.toContain("1.4");
+    expect(paper(0, false)).not.toContain("1.4");
+  });
+});
+
 describe("the family", () => {
   it("has a drawing for each look of the board, and no other", () => {
     expect(Object.keys(powerLooks.stills).sort()).toEqual(FACES.map((face) => face.id).sort());
