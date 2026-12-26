@@ -1528,7 +1528,7 @@ export class WatchSettings implements ReactiveController {
     const narrow = n >= 5 ? 3 : n === 4 ? 2 : n;
     return html`<div class="ws-tile-row" data-key=${row.key}>
       <div class="ws-head">${this.glyph("ws-ic", row.icon, 14)}${settingTitle(row.label, row.value, row.def, (v) => set(v), row.name)}${row.help ? html`<div class="hint">${row.help}</div>` : nothing}</div>
-      <div class="ws-tiles" role="group" aria-label=${row.label} data-n=${n} data-cols=${cols} data-narrow=${narrow} style=${`--cols:${cols};--cols-narrow:${narrow}`}>
+      <div class="ws-tiles" role="group" aria-label=${row.label} data-n=${n} data-narrow=${narrow} style=${`--cols:${cols};--cols-narrow:${narrow}`}>
         ${row.tiles.map((t) => this.renderTile(t, set))}
       </div>
     </div>`;
@@ -2118,12 +2118,12 @@ export const watchSettingsStyles = css`
     .ws-tiles[data-narrow="3"] > button.ws-tile > * { grid-column: 1; grid-row: auto; text-align: center; }
     .ws-tiles[data-narrow="3"] > button.ws-tile > .ws-tile-name:last-child { grid-row: auto; }
   }
-  /* Five to a line in one of two columns: the same, so that "30 seconds" has
-     room. */
+  /* The wall's five times to a line in one of two columns: the same, so that
+     "30 seconds" has room. */
   @container xfer (min-width: 441px) and (max-width: 600px) {
-    .ws-tiles[data-cols="5"] > button.ws-tile { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; row-gap: 3px; padding: 8px 4px; }
-    .ws-tiles[data-cols="5"] > button.ws-tile > * { grid-column: 1; grid-row: auto; text-align: center; }
-    .ws-tiles[data-cols="5"] > button.ws-tile > .ws-tile-name:last-child { grid-row: auto; }
+    [data-key="wallReturnAfter"] > .ws-tiles > button.ws-tile { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; row-gap: 3px; padding: 8px 4px; }
+    [data-key="wallReturnAfter"] > .ws-tiles > button.ws-tile > * { grid-column: 1; grid-row: auto; text-align: center; }
+    [data-key="wallReturnAfter"] > .ws-tiles > button.ws-tile > .ws-tile-name:last-child { grid-row: auto; }
   }
   /* A time is a field like the others, not the browser's own box. */
   .ws-body input[type=time] { font: inherit; font-size: 13px; font-weight: 500; border: 1px solid var(--wa-line-strong); color: var(--wa-ink); font-variant-numeric: tabular-nums; }
