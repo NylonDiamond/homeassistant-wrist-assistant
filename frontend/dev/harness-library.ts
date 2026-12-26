@@ -347,7 +347,7 @@ export class HarnessLibrary {
       if (one.deviceKind === "ipad") fail("wrong_kind", `${String(one.page.name)} is an iPad page already`);
       if (isObject(one.page.dynamicConfig)) fail("invalid", `${String(one.page.name)} makes its own tiles, so it cannot be joined`);
     }
-    const { page, leftOut } = joinedPadPage(from.map((one) => clone(one.page) as unknown as WatchPage), { hasPage: (id) => this.find("ipad", up(id)) !== undefined });
+    const { page, leftOut } = joinedPadPage(from.map((one) => clone(one.page) as unknown as WatchPage), { hasPage: (id) => this.find("ipad", up(id)) !== undefined, ...(name === undefined ? {} : { name }) });
     const reasons = { tile: "The iPad cannot show this tile", page: "The iPad does not have the page it opens", joined: "The page it opens is on this one", twice: "It is on this page already" };
     const made = this.put({ ...(page as unknown as Json), id: this.newId(), ...(name === undefined ? {} : { name: name.trim() }) }, kind);
     for (const owner of owners) this.pick(owner, made.itemId, true);

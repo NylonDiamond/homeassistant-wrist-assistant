@@ -206,7 +206,7 @@ export function renderDeviceStack(tab: DeviceTab, expanded: boolean, body: Templ
  * the current color. */
 export function deviceShape(kind: "watch" | "iphone", pad = false): TemplateResult {
   if (pad) {
-    return html`<svg class="hb-shape" viewBox="0 0 30 23" width="30" height="23" aria-hidden="true">
+    return html`<svg class="hb-shape hb-shape-pad" viewBox="0 0 30 23" width="30" height="23" aria-hidden="true">
         <rect x="1" y="1" width="28" height="21" rx="4" fill="var(--hb-shape-fill, transparent)" stroke="currentColor" stroke-width="2"/>
         <circle cx="25.6" cy="11.5" r="1" fill="currentColor"/></svg>`;
   }
@@ -533,6 +533,7 @@ export const deviceBoardStyles = css`
     --hb-shape-fill: color-mix(in srgb, var(--c, var(--wa-muted)) 14%, transparent);
   }
   .hb-icon-shape svg.hb-shape { width: auto; height: 26px; display: block; }
+  .hb-icon-shape svg.hb-shape-pad { height: 20px; }
   .hb-row-kind { font-size: 11.5px; line-height: 1.25; color: var(--wa-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hb-side button.hb-row.on:not(.hb-all) {
     background: color-mix(in srgb, var(--wa-ink) 7%, transparent);

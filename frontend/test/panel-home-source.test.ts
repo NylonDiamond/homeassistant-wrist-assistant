@@ -122,7 +122,7 @@ describe("Home's device rows", () => {
     expect(row).toContain("homeRowSub(d.kind, held, heard, this.homePageCount(d))");
     // Its outline says watch or phone, and its kind is under its name (mock D1).
     expect(row).toContain("${deviceShape(d.kind, isPadOwner(owner))}");
-    expect(row).toContain(`<span class="hb-row-kind">\${platformModel(platformOf(owner ?? { device_kind: d.kind }))}</span>`);
+    expect(row).toContain(`<span class="hb-row-kind">\${formWords(platformModel(platformOf(owner ?? { device_kind: d.kind })), owner?.form)}</span>`);
   });
 
   it("marks a watch that could not use the last save in red, and an asleep one in grey with how long", () => {

@@ -7,6 +7,7 @@ export const stacksStyles = css`
   .hb-detail .hb-dstate { font-size:13px; }
   .hb-detail .hb-dstage { border-radius:20px; }
   .hb-detail .hb-dstage .hb-device svg.ha-art { height:60px; }
+  .hb-detail .hb-dstage .hb-device svg.ha-pad { height:44px; }
   .hb-detail .hb-lineup { gap:0; }
   .hb-detail .hb-lineup { background:light-dark(var(--wa-card), #191c22); border-radius:22px; border:1px solid light-dark(var(--wa-line), #2b2f37); }
   .hb-detail nav.dt-tabs { align-self:flex-start; padding:4px; background:light-dark(var(--wa-field), #1a1d23); gap:2px; border:0; border-radius:13px; max-width:100%; box-sizing:border-box; }
@@ -19,6 +20,7 @@ export const stacksStyles = css`
      .hb-detail a.dt-tab { flex:1; padding:10px 5px; font-size:13px; }
      .hb-detail .hb-dstage { width:52px; height:58px; }
      .hb-detail .hb-dstage .hb-device svg.ha-art { height:44px; }
+     .hb-detail .hb-dstage .hb-device svg.ha-pad { height:33px; }
   }
   :host { color-scheme:light; --stack-surface:light-dark(var(--wa-card), #191c22); --stack-line:light-dark(var(--wa-line), #2c3038); --stack-mint:light-dark(#116958, #89deca); --stack-dim:light-dark(var(--wa-muted), #abb3bf); }
   :host([dark]) { color-scheme:dark; }
