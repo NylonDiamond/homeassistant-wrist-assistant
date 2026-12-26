@@ -1,0 +1,41 @@
+{
+  "name": "drop a group where the others give the rows",
+  "device": "iphone",
+  "columns": 36,
+  "rows": 15,
+  "one": true,
+  "tiles": [
+    {"id":"t0","kind":"room","control":"live","live":"room","col":0,"row":12,"colSpan":36,"rowSpan":3,"group":"g1"},
+    {"id":"t1","kind":"divider","col":0,"row":7,"colSpan":12,"rowSpan":1},
+    {"id":"t2","kind":"divider","col":0,"row":8,"colSpan":12,"rowSpan":1},
+    {"id":"t3","kind":"timer","control":"live","live":"timer","hidden":true,"col":0,"row":9,"colSpan":3,"rowSpan":3},
+    {"id":"t4","kind":"light","control":"slider","col":3,"row":9,"colSpan":3,"rowSpan":3,"group":"g1"},
+    {"id":"t5","kind":"cover","control":"live","live":"curtain","col":6,"row":9,"colSpan":3,"rowSpan":3},
+    {"id":"t6","kind":"divider","col":12,"row":7,"colSpan":24,"rowSpan":1},
+    {"id":"t7","kind":"lock","control":"live","live":"lock","col":12,"row":8,"colSpan":6,"rowSpan":2},
+    {"id":"t8","kind":"switch","fixed":true,"col":18,"row":8,"colSpan":12,"rowSpan":2},
+    {"id":"t9","kind":"switch","fixed":true,"col":30,"row":8,"colSpan":6,"rowSpan":2},
+    {"id":"t10","kind":"climate","control":"live","live":"climate","col":12,"row":10,"colSpan":8,"rowSpan":2},
+    {"id":"t11","kind":"cover","control":"live","live":"curtain","col":20,"row":10,"colSpan":16,"rowSpan":2}
+  ],
+  "move": {"do":"drop","id":"t0","x":7.276032509049401,"y":8.908721659332514,"left":-26.058641481446102,"top":8.772609876235947},
+  "expected": {
+    "how": "swap",
+    "places": {
+      "t0": {"col":0,"row":8,"colSpan":36,"rowSpan":3},
+      "t1": {"col":0,"row":4,"colSpan":12,"rowSpan":1},
+      "t2": {"col":0,"row":11,"colSpan":36,"rowSpan":1},
+      "t3": {"col":0,"row":12,"colSpan":3,"rowSpan":3},
+      "t4": {"col":3,"row":5,"colSpan":3,"rowSpan":3},
+      "t5": {"col":6,"row":12,"colSpan":3,"rowSpan":3},
+      "t6": {"col":12,"row":4,"colSpan":24,"rowSpan":1},
+      "t7": {"col":12,"row":5,"colSpan":6,"rowSpan":2},
+      "t8": {"col":18,"row":5,"colSpan":12,"rowSpan":2},
+      "t9": {"col":30,"row":5,"colSpan":6,"rowSpan":2},
+      "t10": {"col":12,"row":12,"colSpan":8,"rowSpan":3},
+      "t11": {"col":20,"row":12,"colSpan":16,"rowSpan":3}
+    },
+    "changed": ["t0","t1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11"],
+    "with": "t2"
+  }
+}

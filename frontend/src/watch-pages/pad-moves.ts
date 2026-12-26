@@ -412,7 +412,7 @@ function dropTile(page: MovePage, id: string, at: MovePoint, keepSizes: boolean)
   if (i < 0 || at.x < -1 || at.x > columnsOf(page) + 1) return nothing(page);
   const group = page.tiles[i]!.group, ids = group === undefined ? [i] : page.tiles.flatMap((t, j) => (t.group === group ? [j] : []));
   const t = pad.at[i]!;
-  if (ids.length > 1) return dropSeveral(pad, ids, Math.round(at.left) - t.col, Math.round(at.top) - t.row, at.y, at.x, () => moveInLane(pageOf(pad, laneOf(pad, i)), { do: "drop", id, ...pointIn(pad, laneOf(pad, i), at, at.y - pad.parts[laneOf(pad, i)]!.row, ids), keepSizes }));
+  if (ids.length > 1) return dropSeveral(pad, ids, Math.round(at.left) - t.col, Math.round(at.top) - t.row, at.y, at.x, (lane) => moveInLane(lane, { do: "drop", id, ...pointIn(pad, laneOf(pad, i), at, at.y - pad.parts[laneOf(pad, i)]!.row, ids), keepSizes }));
   const from = laneOf(pad, i), { k, y } = laneFor(pad, at.x, at.y, t.colSpan);
   if (k === from) return onlyInPart(pad, k, (lane) => moveInLane(lane, { do: "drop", id, ...pointIn(pad, k, at, y, [i]), keepSizes }), [id]);
   if (t.colSpan > pad.parts[k]!.width) return dropWide(pad, i, k, at);
@@ -543,13 +543,13 @@ function sidesTraded(pad: Pad, k: number, a: number, z: number): Pad {
 /** Several tiles, or a group, by whole cells. In their own lane they move as on
  * an iPhone page, and to another they go as they are to each other. Tiles of
  * more than one lane move in the part of the page that holds them all. */
-function dropSeveral(pad: Pad, ids: readonly number[], cols: number, rows: number, y: number, x: number | undefined, inLane?: () => MoveResult): MoveResult {
+function dropSeveral(pad: Pad, ids: readonly number[], cols: number, rows: number, y: number, x: number | undefined, inLane?: (lane: MovePage) => MoveResult): MoveResult {
   const box = boxOf(ids.map((i) => pad.at[i]!)), names = ids.map((i) => pad.tiles[i]!.id), ran = { out: false };
   const middle = x ?? clamp(box.col + cols + box.colSpan / 2, 0, columnsOf(pad.page) - 0.001);
   const target = laneFor(pad, middle, y, box.colSpan), homes = [...new Set(ids.map((i) => laneOf(pad, i)))];
   if (homes.length === 1 && homes[0] === target.k) {
     const part = pad.parts[target.k]!;
-    return onlyInPart(pad, target.k, inLane === undefined ? (lane) => moveInLane(lane, { do: "dropMany", ids: names, cols, rows, y: y - part.row }) : () => inLane(), names);
+    return onlyInPart(pad, target.k, inLane === undefined ? (lane) => moveInLane(lane, { do: "dropMany", ids: names, cols, rows, y: y - part.row }) : inLane, names);
   }
   if (homes.length === 1 && box.colSpan <= pad.parts[target.k]!.width) {
     const out = without(pad, ids), part = pad.parts[target.k]!, hollow = hollowOf(pad, out, homes[0]!), tiles = ids.map((i) => heldTile(pad, i));
