@@ -144,6 +144,13 @@ def _joins() -> dict[str, dict[str, Any]]:
             page("Home", _tile(1, "light.a", 0, 0, 4, 3), _tile(2, "light.b", 4, 0, 4, 3), _tile(3, "light.c", 8, 0, 4, 3), tileGap="medium", watchFitToScreen=True),
             page("Home", _tile(1, "light.d", 0, 0, 7, 3), _tile(2, "light.e", 7, 0, 5, 3)),
         ]},
+        "headings two rows high get one, but not beside a tile": {"pages": [
+            page("One", _tile(1, "light.a", 0, 0, 12, 3), {**_head(2, 3), "rowSpan": 2}, _tile(3, "light.b", 0, 5, 6, 3), _tile(4, "light.c", 6, 5, 6, 3)),
+            page(
+                "Two", _tile(1, "divider.x", 0, 0, 12, 2), _tile(2, "light.d", 0, 2, 12, 3),
+                _tile(3, "divider.y", 0, 5, 6, 2), _tile(4, "light.e", 6, 5, 6, 2), _tile(5, "light.f", 0, 7, 12, 3),
+            ),
+        ]},
         "ready-made": {"pages": [ready("home"), ready("security"), ready("energy")]},
         "ready-made, two": {"pages": [ready("kitchen"), ready("bedroom")]},
     }
