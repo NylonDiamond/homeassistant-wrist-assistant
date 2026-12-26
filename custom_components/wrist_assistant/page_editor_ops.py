@@ -498,6 +498,7 @@ def _page_tiles_make(call: _Call) -> dict[str, Any]:
     if gradient is not None and not isinstance(gradient, bool):
         raise _Refused("invalid", "gradient must be true or false")
     page = None if page_id is None else call.store.device_page(call.owner, page_id)["page"]
+    entry = call.secrets.get(call.owner)
     unsent = {
         key: value
         for key, value in (("themeOverride", theme), ("useGradientColors", gradient))
@@ -515,7 +516,7 @@ def _page_tiles_make(call: _Call) -> dict[str, Any]:
             "iphone" if call.field("live") == "ipad" else call.field("live"),
             call.field("faces"),
             # Of its watch only the stored version says what it draws.
-            device_draws_looks(call.secrets.get(call.owner), "iphone" if call.owner == call.phone else "watch"),
+            device_draws_looks(entry, "iphone" if is_iphone_entry(entry) else "watch"),
         )
     }
 

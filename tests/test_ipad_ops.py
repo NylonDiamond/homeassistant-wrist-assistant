@@ -310,3 +310,14 @@ def test_tiles_for_an_ipads_page_are_an_iphones(pad, monkeypatch) -> None:
     for live in ("ipad", "iphone", "watch"):
         _ok(pad, "page_tiles_make", entity_ids=["light.a"], live=live)
     assert asked == ["iphone", "iphone", "watch"]
+
+
+def test_new_tiles_for_another_phone_or_ipad_are_asked_as_a_phones(pad, monkeypatch) -> None:
+    """Which version draws the later looks is another number on an Android
+    phone than on a watch, so the device is read as what it is."""
+    asked = []
+    monkeypatch.setattr(pad.ops, "make_tiles", lambda *args: [])
+    monkeypatch.setattr(pad.ops, "device_draws_looks", lambda entry, kind: asked.append(kind) or True)
+    for where in ({}, {"owner_id": PAD}, {"owner_watch_id": WATCH}):
+        _ok(pad, "page_tiles_make", entity_ids=["light.a"], **where)
+    assert asked == ["iphone", "iphone", "watch"]
