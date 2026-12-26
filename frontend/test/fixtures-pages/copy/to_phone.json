@@ -42,5 +42,5 @@
 {"page":"upkeep","expected":[["live",0,0,12,4],["live",0,4,12,8],["live",0,12,6,9],["live",6,12,6,9],["live",0,21,6,10],["sensor",6,21,6,10],["binary_sensor",0,31,6,5],["binary_sensor",6,31,6,5],["button",0,36,12,5]]},
 {"page":"workout","expected":[["timer",0,0,12,12],["live",0,12,6,9],["media_player",6,12,6,9],["live",0,21,6,10],["climate",6,21,6,10],["fan",0,31,12,7],["light",0,38,12,4]]},
 {"page":"cameras","expected":[["camera",0,0,12,7],["camera",0,7,12,7],["camera",0,14,6,5],["camera",6,14,6,5],["camera",0,19,12,5],["camera",0,24,12,7],["camera",0,31,12,7],["live",0,38,12,4],["alarm_control_panel",0,42,12,2],["lock",0,44,6,4],["lock",6,44,6,4],["cover",0,48,12,4],["camera",0,52,12,5],["binary_sensor",0,57,4,6],["binary_sensor",4,57,4,6],["binary_sensor",8,57,4,6]]},
-{"page":"house","expected":[["home_map",0,0,12,12],["live",0,12,12,3],["live",0,15,12,11],["live",0,26,12,2],["climate",0,28,12,6],["live",0,34,12,3]]}
+{"page":"house","expected":[["home_map",0,0,12,12],["live",0,12,12,3],["live",0,15,12,5],["live",0,20,12,2],["climate",0,22,12,6],["live",0,28,12,3]]}
 ]

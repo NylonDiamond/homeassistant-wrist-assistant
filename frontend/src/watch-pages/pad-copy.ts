@@ -5,16 +5,33 @@
 // pasted page (`pageForOtherKind` in copy-to-kind.ts).
 
 import { PAD_COLUMNS, PAD_LOOK, withKindColumns } from "../page-kind.js";
-import { type WatchPage, type WatchPageTile, tileGeometry, watchPageTiles } from "./model.js";
+import { type WatchPage, type WatchPageTile, isJsonObject, tileGeometry, watchPageTiles } from "./model.js";
 import { PAD_ROWS, padTiles } from "./pad-fill.js";
 import { narrow } from "./pad-narrow.js";
+
+/** The rows of a room's tile on a phone (`_ROOM_ROWS`). */
+const ROOM_ROWS = 5;
+
+/** A tile of an iPad's page as another device can draw it (`without_pad_parts`
+ * in `pad_pages.py`): the live home map is the still one, and the pane of the
+ * room picked on it is the tile of the room it starts with, which is lower. */
+function withoutPadParts(tile: WatchPageTile): WatchPageTile {
+  const { homeMapLive: _live, ...rest } = tile;
+  if (!isJsonObject(rest.live) || rest.live.face !== "roompane") return rest as WatchPageTile;
+  const area = isJsonObject(rest.live.set) ? rest.live.set.area : undefined;
+  return {
+    ...rest,
+    live: { face: "room", ...(area ? { set: { area } } : {}) },
+    rowSpan: Math.min(typeof rest.rowSpan === "number" ? rest.rowSpan : ROOM_ROWS, ROOM_ROWS),
+  } as WatchPageTile;
+}
 
 /** An iPad page with its columns under each other, in the 12 of an iPhone's
  * (`_in_phone_columns`). It scrolls: what fits an iPad's screen is two or three
  * screens long now. The space an iPad's page has by itself is not what an
  * iPhone's has; another one was picked, and stays. */
 export function pageFromPad(page: WatchPage): WatchPage {
-  const tiles = watchPageTiles(page);
+  const tiles = watchPageTiles(page).map(withoutPadParts);
   const places = narrow(tiles.map(tileGeometry));
   const items = tiles.map((tile, i): WatchPageTile => {
     const { col, row, colSpan, rowSpan } = places[i]!;
