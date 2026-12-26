@@ -183,6 +183,63 @@ export function homePhoneArt(key: string, held: number, state: HomeArtState, fac
   </svg>`;
 }
 
+/** Where an iPad's Home Screen widgets stand in its picture: one row under the
+ * clock, as many as fit, each as wide as its kind is beside a small one. */
+export function padWidgetPlaces(sizes: readonly ("small" | "medium" | "large")[]): { x: number; y: number; w: number; h: number }[] {
+  const wide = sizes.map((size) => (size === "medium" ? 52 : 25));
+  let count = wide.length;
+  const span = (n: number) => wide.slice(0, n).reduce((sum, w) => sum + w, 0) + 5 * Math.max(0, n - 1);
+  while (count > 0 && span(count) > 164) count--;
+  let x = 92 - span(count) / 2;
+  return wide.slice(0, count).map((w) => {
+    const place = { x, y: 98, w, h: 25 };
+    x += w + 5;
+    return place;
+  });
+}
+
+/**
+ * An iPad on its side, 118 by 88 unless the page sizes it, at its lock screen:
+ * the clock over its three widget slots, as `homePhoneArt` draws them, and its
+ * Home Screen widgets in a row under them.
+ */
+export function homePadArt(key: string, held: number, state: HomeArtState, face?: HomeFace): TemplateResult {
+  const id = `ha-t-${idKey(key)}`;
+  const round = (cx: number, i: number) => {
+    const picture = face?.circles[i];
+    if (picture) return roundPicture(`${id}-c${i}`, cx, 80, 9, picture);
+    return i < held
+      ? svg`<circle cx=${cx} cy="80" r="8" stroke="#242427" stroke-width="3"></circle>
+        <circle class="ha-lit" cx=${cx} cy="80" r="8" stroke-width="3" stroke-dasharray="${Math.round((RING[i] ?? 40) * 0.73)} 50"
+          transform="rotate(-90 ${cx} 80)" stroke-linecap="round"></circle>`
+      : svg`<circle cx=${cx} cy="80" r="8" stroke="#333337" stroke-width="1.2" stroke-dasharray="2 3"></circle>`;
+  };
+  const wide = face?.rect
+    ? boxPicture(`${id}-r`, 103, 71, 27, 18, face.rect)
+    : held > 2
+    ? svg`<rect class="ha-lit" x="104" y="72" width="22" height="16" rx="4" stroke-width="2"></rect>`
+    : svg`<rect x="104" y="72" width="22" height="16" rx="4" stroke="#333337" stroke-width="1.2" stroke-dasharray="2 3"></rect>`;
+  const widgets = face?.widgets ?? [];
+  const home = padWidgetPlaces(widgets.map((w) => w.size)).map((p, i) => boxPicture(`${id}-h${i}`, p.x, p.y, p.w, p.h, widgets[i]!.picture));
+  return html`<svg class="ha-art ha-pad" viewBox="0 0 184 138" width="118" height="88" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="${id}-case" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#3a3a3f"></stop><stop offset="0.5" stop-color="#1e1e21"></stop><stop offset="1" stop-color="#141416"></stop>
+      </linearGradient>
+    </defs>
+    <rect x="1" y="1" width="182" height="136" rx="13" fill="url(#${id}-case)"></rect>
+    <rect class=${state === "waiting" ? "ha-edge-wait" : ""} x="1.75" y="1.75" width="180.5" height="134.5" rx="12.25" stroke="rgba(255,255,255,0.10)" stroke-width="1.5"></rect>
+    <rect x="7" y="7" width="170" height="124" rx="8" fill="#000"></rect>
+    <circle cx="92" cy="4.2" r="1.1" fill="#0b0b0c"></circle>
+    <text x="92" y="58" text-anchor="middle" font-size="33" font-weight="300" letter-spacing="-0.8"
+      fill=${state === "idle" ? "#5a5a5f" : "#f2f2f4"}>10:09</text>
+    ${round(66, 0)}${round(88, 1)}
+    ${wide}
+    ${home}
+    <rect x="70" y="126" width="44" height="2.5" rx="1.25" fill="#3a3a3f"></rect>
+  </svg>`;
+}
+
 /** A device the size of a list row's icon: its case, its black screen, and
  * one mark in the person's color when it holds anything. */
 export function homeMiniArt(kind: "watch" | "iphone", lit: boolean): TemplateResult {

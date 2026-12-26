@@ -655,6 +655,8 @@ export interface PairLookupFound {
   /** What the device runs; absent from an integration older than the field,
       and from it an Apple device of its kind. */
   platform?: DevicePlatform | null;
+  /** "ipad" for an iPad's code, absent for every other device. */
+  form?: "ipad" | null;
   device_name?: string | null;
   screen_size?: string | null;
   app_version?: string | null;
@@ -770,6 +772,8 @@ export interface PairOfferStatus {
   /** What the phone runs: "ios" or "android". Absent from integrations older
       than the field, which only iPhones redeemed. */
   platform?: DevicePlatform | null;
+  /** "ipad" when an iPad scanned the code. */
+  form?: "ipad" | null;
 }
 
 /** Make a QR code an iPhone can pair with, for `userId` (the signed in

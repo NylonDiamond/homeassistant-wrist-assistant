@@ -20,6 +20,7 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import type { OwnerSummary } from "./ha-api.js";
 import { type HomeDeviceRow, NOT_SYNCED_TEXT, needsAttention } from "./home.js";
 import type { DeviceSync } from "./send-state.js";
+import { deviceIcon } from "./page-kind.js";
 import { isPlainClick } from "./shell.js";
 import { uiIcon } from "./ui-icons.js";
 import { waitingForText } from "./watch-app-sync.js";
@@ -37,6 +38,8 @@ export interface SyncPillDevice {
   id: string;
   name: string;
   kind: "watch" | "iphone";
+  /** "ipad" for an iPad, whose mark is its own. */
+  form?: "ipad";
   /** Whose it is, under the name in the popover. */
   person?: string;
   /** Its color var (`device-colors.ts`). */
@@ -123,7 +126,7 @@ export function asleepRowWords(d: Pick<SyncPillDevice, "seenSeconds">): string {
  * last heard from, aged by `elapsed` seconds since the list was read. */
 export function syncPillDevices(
   rows: readonly HomeDeviceRow[],
-  ownerOf: (id: string) => Pick<OwnerSummary, "polling" | "last_seen_seconds"> | undefined,
+  ownerOf: (id: string) => Pick<OwnerSummary, "polling" | "last_seen_seconds" | "form"> | undefined,
   elapsed: number,
   extra: { personOf?: (id: string) => string | undefined; colorOf?: (id: string) => string | undefined } = {},
 ): SyncPillDevice[] {
@@ -137,6 +140,7 @@ export function syncPillDevices(
     const color = extra.colorOf?.(row.id);
     return {
       id: row.id, name: row.name, kind: row.kind, sync: row.sync, waitingFor: row.waitingFor,
+      ...(owner?.form === "ipad" ? { form: "ipad" as const } : {}),
       ...(row.rejected === undefined ? {} : { rejected: row.rejected }),
       ...(seconds === undefined ? {} : { seenSeconds: seconds }),
       ...(person === undefined ? {} : { person }),
@@ -208,7 +212,7 @@ export function renderSyncPill(input: SyncPillInput): TemplateResult | typeof no
   const row = (d: SyncPillDevice) => {
     const state = syncStateOf(d);
     const words = syncRowWords(d);
-    const body = html`<span class="wa-sync-art" style=${d.color === undefined ? nothing : `--c:${d.color}`} aria-hidden="true">${uiIcon(d.kind === "iphone" ? "phone" : "watch")}</span>
+    const body = html`<span class="wa-sync-art" style=${d.color === undefined ? nothing : `--c:${d.color}`} aria-hidden="true">${uiIcon(deviceIcon(d))}</span>
       <span class="wa-sync-nm">${d.name}${d.person === undefined ? nothing : html`<small>${d.person}</small>`}</span>
       <span class="wa-sync-st ${state}"><i class="wa-sync-dot ${state}" aria-hidden="true"></i>${words}</span>`;
     const href = input.deviceHref?.(d.id);

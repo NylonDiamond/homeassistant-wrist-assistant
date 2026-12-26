@@ -36,6 +36,8 @@ export interface DeviceOwner {
    * but the home's shelf: it holds a design that is on nothing yet, so it
    * carries every shape and is never narrowed by an app version. */
   kind: DeviceKind;
+  /** An iPad, whose mark is its own. */
+  pad?: true;
   /** The shapes this device's app draws, from `familiesFor`. */
   families: readonly FamilyKind[];
   /** Shapes named but not pickable yet, from `comingSoonFamilies`. */

@@ -6,13 +6,14 @@ import { css, html, nothing, type ReactiveController, type ReactiveControllerHos
 import { splitPickerTabs } from "../complication-cards.js";
 import { type PickerTab, UNASSIGNED_LABEL } from "../pickerRows.js";
 import { type UiIconName, uiIcon } from "../ui-icons.js";
+import { isPad } from "../page-kind.js";
 import type { DeviceKind } from "../version.js";
 import type { LinkDevice } from "../watch-pages/devices.js";
 
 /** The glyph a picker tab or section heading wears: the device itself, the
  * shelf for the library, and the grid for the All tab, which is no device. */
-export function tabIcon(kind: DeviceKind | "all"): UiIconName {
-  return kind === "all" ? "grid" : kind === "iphone" ? "phone" : kind === "library" ? "layers" : "watch";
+export function tabIcon(kind: DeviceKind | "all", pad = false): UiIconName {
+  return kind === "iphone" && pad ? "ipad" : kind === "all" ? "grid" : kind === "iphone" ? "phone" : kind === "library" ? "layers" : "watch";
 }
 
 export interface DeviceTabsInput {
@@ -33,7 +34,7 @@ export function renderDeviceTabs(input: DeviceTabsInput): TemplateResult {
   const tabButton = (tab: PickerTab, extra = "") => html`<button type="button" role="tab" class="pk-tab ${extra} ${tab.key === current ? "on" : ""}"
       style=${styleOf(tab.key)} id=${`pk-tab-${tab.key}`} aria-selected=${tab.key === current ? "true" : "false"}
       aria-controls="pk-tabpanel" @click=${() => onPick(tab.key)}>
-      <span class="pk-tab-glyph" aria-hidden="true">${uiIcon(tabIcon(tab.kind))}</span>
+      <span class="pk-tab-glyph" aria-hidden="true">${uiIcon(tabIcon(tab.kind, tab.pad))}</span>
       <span class="pk-tab-name">${tab.label}</span>
       <span class="pk-tab-count">${tab.count}</span>
     </button>`;
@@ -47,7 +48,7 @@ export function renderDeviceTabs(input: DeviceTabsInput): TemplateResult {
       ${open ? html`<div class="pop-menu pk-more-menu" role="menu" aria-label="The devices with nothing on them">
         ${row.more.map((tab) => html`<button type="button" class="row" role="menuitem" style=${styleOf(tab.key)}
           @click=${() => { onToggle(false); onPick(tab.key); }}>
-          <span class="pk-tab-glyph" aria-hidden="true">${uiIcon(tabIcon(tab.kind))}</span>
+          <span class="pk-tab-glyph" aria-hidden="true">${uiIcon(tabIcon(tab.kind, tab.pad))}</span>
           <span class="pk-tab-name">${tab.label}</span><span class="pk-tab-count">${tab.count}</span></button>`)}
       </div>` : nothing}
     </span>`}
@@ -70,7 +71,7 @@ export function libraryDeviceTabs(input: {
   current: string;
 }): PickerTab[] {
   const tabs: PickerTab[] = [{ key: "all", label: "All", kind: "all", count: input.total }];
-  for (const d of input.devices) tabs.push({ key: d.ownerId, label: d.name, kind: d.kind, count: input.countOf(d.ownerId) });
+  for (const d of input.devices) tabs.push({ key: d.ownerId, label: d.name, kind: d.kind, ...(isPad(d) ? { pad: true as const } : {}), count: input.countOf(d.ownerId) });
   if (input.shelved > 0 || input.current === SHELF_TAB) tabs.push({ key: SHELF_TAB, label: UNASSIGNED_LABEL, kind: "library", count: input.shelved });
   return tabs;
 }

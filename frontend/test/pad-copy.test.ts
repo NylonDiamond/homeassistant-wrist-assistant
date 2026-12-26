@@ -13,7 +13,7 @@ import { noteIpadPages } from "../src/page-kind.js";
 import { ownerGroups } from "../src/panel.js";
 import { deviceNoun } from "../src/version.js";
 import { CopyToKindDialogs } from "../src/watch-pages/copy-to-kind-dialog.js";
-import { copyPageRefusal, leftOutFrom, leftOutLines, newCopyPageForm, pageForOtherKind, runCopyPage, setCopyBeside } from "../src/watch-pages/copy-to-kind.js";
+import { copyPageRefusal, joinedName, leftOutFrom, leftOutLines, nameJoined, newCopyPageForm, pageForOtherKind, runCopyPage, setCopyBeside } from "../src/watch-pages/copy-to-kind.js";
 import type { LinkDevice } from "../src/watch-pages/devices.js";
 import { type WatchPage, type WatchPageTile, tileEntityId, tileGeometry, watchPageTiles } from "../src/watch-pages/model.js";
 import { joinChoices, joinedPadPage } from "../src/watch-pages/pad-join.js";
@@ -153,7 +153,38 @@ describe("the dialog", () => {
     const sent = s.home.sent.filter((m) => m.type === "wrist_assistant/library/copy_to_kind");
     expect(sent[0]).toMatchObject({ item_id: PAGE1, device_kind: "ipad", with_item_ids: [other.id], owner_ids: ["pad"] });
     expect(done.done?.said ?? "").toContain("and the other page are side by side on a new iPad page, on Alex's iPad.");
+    expect(sent[0]).not.toHaveProperty("name");
     expect(setCopyBeside(setCopyBeside(form, [other.id]), undefined)).not.toHaveProperty("beside");
+  });
+
+  it("asks for a joined page's name, filled in with the pages' own", async () => {
+    const s = stand();
+    const other = joinChoices(s.library, PAGE1, [...DEVICES, PAD])[0]!;
+    const named = `${s.entry(PAGE1).name} and ${other.name}`;
+    s.dialogs.openPage(s.entry(PAGE1), "ipad");
+    expect(flat(s.dialogs.render())).not.toContain("<span>Name</span>");
+    (s.dialogs as unknown as { setBeside(form: unknown, beside: string[]): void; form: unknown }).setBeside((s.dialogs as unknown as { form: unknown }).form, [other.id]);
+    const text = flat(s.dialogs.render());
+    expect(text).toContain("<span>Name</span>");
+    expect(text).toContain(named);
+
+    const form = setCopyBeside(newCopyPageForm(s.entry(PAGE1), "ipad", [PAD]), [other.id]);
+    const names = async (one: typeof form) => {
+      const done = await runCopyPage(s.store, one, [...DEVICES, PAD], true, named);
+      return [s.home.sent.filter((m) => m.type === "wrist_assistant/library/copy_to_kind").at(-1)!.name, done.done?.said];
+    };
+    expect(await names(form)).toEqual([named, `${named} is a new iPad page, with the two pages side by side, on Alex's iPad.`]);
+    expect((await names(nameJoined(form, " Downstairs ")))[0]).toBe("Downstairs");
+    expect(copyPageRefusal(nameJoined(form, "  "), [PAD], true)).toBe("Give the page a name.");
+    // A page by itself keeps its name.
+    expect(copyPageRefusal(nameJoined(setCopyBeside(form, undefined), ""), [PAD], true)).toBeUndefined();
+    expect((await names(setCopyBeside(form, undefined)))[0]).toBeUndefined();
+  });
+
+  it("names two and three joined pages, and never more than a name may be long", () => {
+    expect(joinedName(["Kitchen", " Hall ", ""])).toBe("Kitchen and Hall");
+    expect(joinedName(["Kitchen", "Hall", "Bedroom"])).toBe("Kitchen, Hall and Bedroom");
+    expect(joinedName(["x".repeat(70), "y".repeat(70)])).toHaveLength(80);
   });
 });
 

@@ -151,8 +151,8 @@ import { type DeviceSync, type HowDevice, type SendState, notOnADeviceLine, notO
 import { type DeviceCountKind, type DeviceSheetTab, type HomeDeviceRow, attentionText, copyPlainText, countWord, deviceCardTiles, deviceFacts, deviceSheetTabs, homeAddress, homeDeviceRows, homeGroupSummary, homeGroups, homePickOf, homeRowSub, homeStep, ownScreenBlurb, pendingWords, seenWords, summaryCounts, homeDevices, homeStyles, watchConfigCount, pickablePages, HOME_LIBRARY_TITLE, HOME_SHARED_SUB, HOME_SYNC_NOTE, homeLibraryScreens, NEVER_CONNECTED_TEXT, neverConnected, USER_GONE_TEXT, userGone, waitsOnlyForOwnSetup } from "./home.js";
 import { ASLEEP_NOTE, asleepRowWords, isAsleep, renderSyncPill, syncPillDevices, syncPillStyles, syncRowWords, syncShortWords, syncStateOf } from "./sync-pill.js";
 import { renderSharedTabView } from "./shared-tab/hook.js";
-import { type HomeFace, type HomeFacePicture, homeChoiceArt, homePhoneArt, homeWatchArt } from "./home-art.js";
-import { gateVersion, nounFor, ownerIsAndroid, platformModel, platformNoun, platformOf, generalCopy, androidHereNow } from "./device-platform.js";
+import { type HomeFace, type HomeFacePicture, homeChoiceArt, homePadArt, homePhoneArt, homeWatchArt } from "./home-art.js";
+import { formWords, gateVersion, nounFor, ownerIsAndroid, platformModel, platformOf, generalCopy, androidHereNow } from "./device-platform.js";
 import { APP_STORE_URL, type GettingStarted, PLAY_STORE_URL, SETUP_GUIDE_URL, TROUBLESHOOTING_URL, devicesWithPages, gettingStarted } from "./getting-started.js";
 import { type QrPicture, qrPicture } from "./qr-code.js";
 import { helpSheetStyles, renderHelpSheet } from "./help-sheet.js";
@@ -232,7 +232,7 @@ import { KIND_COLOR, KIND_LABEL, KIND_ORDER, SECTION_COLOR } from "./kinds.js";
 import { STACK_FLAT, STACK_HOME, sheetUnits, stackRigStyle, turnStack, zoomStack, type StackView } from "./stack3d.js";
 import { deviceColor, deviceColorsCache } from "./device-colors.js";
 import { type AddressDevice, type AddressDraft, type AddressSlot, ADDRESSES_TITLE, addressDraft, addressPayload, addressStyles, addressWords, changedSlots, invalidAddressText, renderAddressBlock, renderAddressForm, withSlotEdit } from "./device-addresses.js";
-import { type DeviceKind, type DeviceOwnerLike, LIBRARY_OWNER_ID, deviceKindOf, deviceNoun, deviceSupportsShapes, isLibraryOwner, ownerSupportsControls, updateDeviceMessage } from "./version.js";
+import { type DeviceKind, type DeviceOwnerLike, LIBRARY_OWNER_ID, deviceKindOf, deviceNoun, deviceSupportsShapes, isPadOwner, isLibraryOwner, ownerSupportsControls, updateDeviceMessage } from "./version.js";
 import { type SplitNotice, autoSplitShapes, editBlockedBySplitGate, ownerCanSplit } from "./splitShapes.js";
 import { makeIconProvider } from "./icons.js";
 import { installUiFont, loadTileFont, tileFontLoaded } from "./font.js";
@@ -923,9 +923,9 @@ export function discardPrompt(name: string | undefined): string {
 
 /** What an empty device says, in its own words. A watch with nothing on it and
  * a shelf with nothing on it are different news. */
-function nothingOnText(kind: DeviceKind | "all", android = false): string {
+function nothingOnText(kind: DeviceKind | "all", android = false, pad = false): string {
   if (kind === "library") return "Every design is on a device.";
-  if (kind === "iphone") return android ? "Nothing on this phone yet." : "Nothing on this iPhone yet.";
+  if (kind === "iphone") return android ? "Nothing on this phone yet." : `Nothing on this ${pad ? "iPad" : "iPhone"} yet.`;
   if (kind === "watch") return "Nothing on this watch yet.";
   return "No complications yet.";
 }
@@ -13140,6 +13140,7 @@ export class WristAssistantPanel extends LitElement {
       ownerId: o.owner_watch_id,
       label: ownerShortLabel(o),
       kind: deviceKindOf(o),
+      ...(isPadOwner(o) ? { pad: true as const } : {}),
     }));
   }
 
@@ -13927,7 +13928,7 @@ export class WristAssistantPanel extends LitElement {
   private pickerPeople(people: readonly Person[]): PickerPerson[] {
     return people.map((p) => ({
       label: p.label,
-      devices: p.owners.map((o) => ({ ownerId: o.owner_watch_id, kind: deviceKindOf(o), ...(ownerIsAndroid(o) ? { android: true } : {}) })),
+      devices: p.owners.map((o) => ({ ownerId: o.owner_watch_id, kind: deviceKindOf(o), ...(ownerIsAndroid(o) ? { android: true } : {}), ...(isPadOwner(o) ? { pad: true } : {}) })),
     }));
   }
 
@@ -14067,7 +14068,7 @@ export class WristAssistantPanel extends LitElement {
         ? "Nothing here has a control."
         : filter !== "all"
           ? `Nothing here has a ${familyTitle(filter)} shape.`
-          : nothingOnText(tabs.find((t) => t.key === tab)?.kind ?? "all", ownerIsAndroid(this.ownerOf(tab)));
+          : nothingOnText(tabs.find((t) => t.key === tab)?.kind ?? "all", ownerIsAndroid(this.ownerOf(tab)), isPadOwner(this.ownerOf(tab)));
     // The page's search is in the page's head, beside Gallery and import.
     const top = page
       ? html`${this.renderListTools(tabs, tab, searched)}
@@ -14248,7 +14249,7 @@ export class WristAssistantPanel extends LitElement {
       const hid = rec !== undefined && this.rowHidden(rec);
       return html`<span class="pk-card-dev ${hid ? "dim" : ""} ${shelf ? "shelf" : ""}" style=${this.deviceStyle(c.ownerId)}
         title=${shelf ? "On no device yet" : hid ? `On ${name}, hidden from its list` : `On ${name}`}>
-        ${uiIcon(tabIcon(kind))}<span class="pk-card-dev-n">${name}</span>${hid ? html`<em>not in its list</em>` : nothing}
+        ${uiIcon(tabIcon(kind, isPadOwner(owner)))}<span class="pk-card-dev-n">${name}</span>${hid ? html`<em>not in its list</em>` : nothing}
       </span>`;
     })}</div>`;
   }
@@ -14653,7 +14654,7 @@ export class WristAssistantPanel extends LitElement {
         ? html`<div class="pk-bar-list" role="group" aria-label="Put the picked complications on">
           ${targets.map((target) => html`<button type="button" class="pk-bar-row" style=${this.deviceStyle(target.ownerId)}
             @click=${() => void this.batchAddTo(target)}>
-            ${uiIcon(target.kind === "iphone" ? "phone" : "watch")}
+            ${uiIcon(tabIcon(target.kind, target.pad))}
             <span class="pk-dup-name">${target.label}</span></button>`)}
         </div>`
         : nothing}
@@ -15039,7 +15040,7 @@ export class WristAssistantPanel extends LitElement {
             box.checked = place.on;
             void (place.on ? this.removeRowFrom(row, place) : this.addRowTo(row, target));
           }}>
-        ${uiIcon(target.kind === "iphone" ? "phone" : target.kind === "library" ? "layers" : "watch")}
+        ${uiIcon(tabIcon(target.kind, target.pad))}
         <span class="pk-dup-name">${label}</span>
         ${full ? html`<span class="pk-dup-full">full, ${this.slotsTakenOn(target.ownerId)} of ${MAX_SLOTS}</span>` : nothing}
       </label>
@@ -16363,6 +16364,7 @@ export class WristAssistantPanel extends LitElement {
       ownerId: owner.owner_watch_id,
       label: ownerShortLabel(owner),
       kind: deviceKindOf(owner),
+      ...(isPadOwner(owner) ? { pad: true as const } : {}),
       families: familiesFor(owner),
       comingSoon: comingSoonFamilies(owner),
       controls: ownerSupportsControls(owner),
@@ -16589,7 +16591,7 @@ export class WristAssistantPanel extends LitElement {
           title=${full ? `${fullForShapeText(label, ownerIsAndroid(owner))} Delete a complication on it first.` : `Put one on ${label}`}
           @click=${() => toggle(id)}>
           ${on ? pickTick() : html`<span class="pick-tick off" aria-hidden="true"></span>`}
-          <span class="dev-card-ico">${uiIcon(deviceNoun(owner) === "iPad" ? "ipad" : deviceKindOf(owner) === "iphone" ? "phone" : "watch")}</span>
+          <span class="dev-card-ico">${uiIcon(tabIcon(deviceKindOf(owner), isPadOwner(owner)))}</span>
           <span class="dev-card-name">${label}</span>
           ${full ? html`<span class="dev-row-note">full, ${this.slotsTakenOn(id)} of ${MAX_SLOTS}</span>` : nothing}
         </button>`;
@@ -21794,7 +21796,7 @@ export class WristAssistantPanel extends LitElement {
       initialGroup: initialGroup === "status-pages" ? "status_pages" : initialGroup,
       hass: this.hass, ownerId, deviceName: row.name, kind: row.kind, phones: this.phonePages, icons: this.icons, iconsTick: this.iconsTick,
       ...(ownerIsAndroid(this.ownerOf(ownerId)) ? { platform: platformOf(this.ownerOf(ownerId)) } : {}),
-      pad: deviceNoun(this.ownerOf(ownerId)) === "iPad",
+      pad: isPadOwner(this.ownerOf(ownerId)),
       waitsForIphone: row.kind === "watch" && noRecordStart(this.ownerOf(ownerId)) === "wait",
       appVersion: gateVersion(this.ownerOf(ownerId)),
       phoneMoves: phoneMovesOf(this.ownerOf(ownerId)),
@@ -21980,8 +21982,8 @@ export class WristAssistantPanel extends LitElement {
     return html`<button type="button" class="hb-row ${state} ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"}
       style=${color === undefined ? nothing : `--c:${color}`}
       title=${`${d.name}: ${gone ? USER_GONE_TEXT : syncRowWords(device)}. ${sub}`} @click=${() => this.openHomeDevice(d.id, gone)}>
-      <span class="hb-icon hb-icon-shape" style=${color === undefined ? nothing : `--c:${color}`} aria-hidden="true">${deviceShape(d.kind)}</span>
-      <span class="hb-row-t"><span class="hb-row-name">${d.name}</span><span class="hb-row-kind">${platformModel(platformOf(owner ?? { device_kind: d.kind }))}</span></span>
+      <span class="hb-icon hb-icon-shape" style=${color === undefined ? nothing : `--c:${color}`} aria-hidden="true">${deviceShape(d.kind, isPadOwner(owner))}</span>
+      <span class="hb-row-t"><span class="hb-row-name">${d.name}</span><span class="hb-row-kind">${formWords(platformModel(platformOf(owner ?? { device_kind: d.kind })), owner?.form)}</span></span>
       ${word === undefined ? nothing : html`<span class="hb-row-word ${word.tone}">${word.text}</span>`}
     </button>`;
   }
@@ -22307,7 +22309,7 @@ export class WristAssistantPanel extends LitElement {
    * answer; before that, what its kind may have. */
   private deviceSettingsGroups(ownerId: string, kind: "watch" | "iphone"): readonly string[] {
     return this.watchSettings.groupsFor(ownerId)
-      ?? groupsOfKind(kind === "iphone", this.ownerOf(ownerId)?.form === "ipad").map((g) => g.id);
+      ?? groupsOfKind(kind === "iphone", isPadOwner(this.ownerOf(ownerId))).map((g) => g.id);
   }
 
   /** The column of the picked device (`device-column.ts`), worked out once
@@ -22356,7 +22358,7 @@ export class WristAssistantPanel extends LitElement {
     const face = gone ? undefined : this.homeFace(ownerId, row.kind);
     const art = row.kind === "watch"
       ? homeWatchArt(`pick-${row.id}`, held, row.sync, face)
-      : homePhoneArt(`pick-${row.id}`, held, row.sync, face);
+      : (isPadOwner(owner) ? homePadArt : homePhoneArt)(`pick-${row.id}`, held, row.sync, face);
     const renaming = this.deviceRename !== undefined;
     const stopRename = () => { this.deviceRename = undefined; this.deviceRenameError = undefined; };
     const askRemove = () => { this.deviceForgetAsk = true; this.deviceForgetError = undefined; stopRename(); this.stopAddressEdit(); };
@@ -24619,8 +24621,8 @@ export function ownerLabel(o: OwnerSummary): string {
   if (isLibraryOwner(o)) return UNASSIGNED_LABEL;
   const name = o.device_name ?? o.owner_watch_id;
   if (deviceKindOf(o) === "iphone") {
-    // An Android phone reads as one ("Pixel 9 (phone)"); an iPhone as before.
-    const noun = platformNoun(platformOf(o));
+    // An Android phone reads as one ("Pixel 9 (phone)"), an iPad as an iPad; an iPhone as before.
+    const noun = deviceNoun(o);
     return new RegExp(noun, "i").test(name) ? name : `${name} (${noun})`;
   }
   return o.paired_iphone_name ? `${name} (${o.paired_iphone_name})` : name;
@@ -24677,7 +24679,7 @@ export function ownerLines(o: OwnerSummary): { name: string; note?: string } {
   // complications under it cannot be sent anywhere.
   if (o.is_orphan) return { name, note: "no longer registered" };
   if (deviceKindOf(o) === "iphone") {
-    const noun = platformNoun(platformOf(o));
+    const noun = deviceNoun(o);
     return { name, note: new RegExp(noun, "i").test(name) ? undefined : noun };
   }
   return { name, note: o.paired_iphone_name ? `paired with ${o.paired_iphone_name}` : undefined };
@@ -24696,7 +24698,7 @@ export function ownerLines(o: OwnerSummary): { name: string; note?: string } {
 export function ownerGroups(owners: readonly OwnerSummary[]): { label: string; owners: OwnerSummary[] }[] {
   const devices = owners.filter((o) => !isLibraryOwner(o));
   const watches = devices.filter((o) => deviceKindOf(o) !== "iphone");
-  const pads = devices.filter((o) => deviceNoun(o) === "iPad");
+  const pads = devices.filter(isPadOwner);
   const phones = devices.filter((o) => deviceKindOf(o) === "iphone" && !pads.includes(o));
   const library = owners.filter((o) => isLibraryOwner(o));
   const groups: { label: string; owners: OwnerSummary[] }[] = [];

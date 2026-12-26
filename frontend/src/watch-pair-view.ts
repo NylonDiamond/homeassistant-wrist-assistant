@@ -42,7 +42,7 @@ import {
   offerPairQr,
   pairOfferStatus,
 } from "./ha-api.js";
-import { nounFor, generalCopy } from "./device-platform.js";
+import { formWords, nounFor, generalCopy } from "./device-platform.js";
 import { SECTION_COLOR } from "./kinds.js";
 import {
   OLD_APP_PAIR_NOTE,
@@ -485,7 +485,7 @@ export class PairWatchCard {
                 ...(code === "needs_replace" ? { replace: true } : {}),
                 ...(code === "needs_allow_remote" ? { remote: true } : {}),
               },
-              error: pairErrorText(err, "confirm", kind, found.platform),
+              error: formWords(pairErrorText(err, "confirm", kind, found.platform), found.form),
             };
       }
     } finally {
@@ -742,10 +742,12 @@ export class PairWatchCard {
     const busy = p.busy !== undefined;
     const admin = mayPairForOthers(this.hass?.user);
     const lines = pairFoundLines(found);
+    // An iPad pairs as an iPhone, whose app it runs, and is called an iPad.
+    const say = (text: string) => formWords(text, found.form);
     const request = pairRequestLine(found);
-    const device = html`<h3 class="ws-pair-title">${pairFoundTitle(kind, found.platform)}</h3>
+    const device = html`<h3 class="ws-pair-title">${say(pairFoundTitle(kind, found.platform))}</h3>
       <div class="ws-pair-found">
-        <span class="ws-pair-found-art" aria-hidden="true">${uiIcon(kind === "iphone" ? "phone" : "watch")}</span>
+        <span class="ws-pair-found-art" aria-hidden="true">${uiIcon(found.form === "ipad" ? "ipad" : kind === "iphone" ? "phone" : "watch")}</span>
         <div class="ws-pair-found-t">
           <b class="ws-pair-watch">${lines.name}</b>
           ${lines.app === undefined ? nothing : html`<span>${lines.app}</span>`}
@@ -758,14 +760,14 @@ export class PairWatchCard {
     // nothing they can tick, so neither box nor Pair is offered.
     if (pairNeedsAdmin(found, admin)) {
       return html`${device}
-        ${pairLookupWarnings(found, admin).map((line) => html`<div class="hint warn ws-pair-admin">${line}</div>`)}
+        ${pairLookupWarnings(found, admin).map((line) => html`<div class="hint warn ws-pair-admin">${say(line)}</div>`)}
         <div class="ws-pair-foot">${notThis}</div>`;
     }
     const ready = pairCanConfirm(needed, ticked, p.users, p.userId);
     const why = !pairPersonPicked(p.users, p.userId)
       ? "Choose a person first"
       : !ready ? "Tick the boxes above first"
-      : kind === "iphone" ? `Give this ${nounFor(kind, found.platform)} its key, so it can read from Home Assistant`
+      : kind === "iphone" ? say(`Give this ${nounFor(kind, found.platform)} its key, so it can read from Home Assistant`)
       // An Apple Watch reads without its iPhone, a Wear OS watch without its
       // phone.
       : `Give this watch its key, so it can read from Home Assistant without ${found.platform === "wearos" ? "a phone" : "an iPhone"}`;
@@ -773,16 +775,16 @@ export class PairWatchCard {
         <input type="checkbox" .checked=${live(ticked[key])} ?disabled=${busy}
           @change=${(e: Event) => this.tickPair(key, (e.target as HTMLInputElement).checked)} /></label>`;
     return html`${device}
-      ${pairLookupWarnings(found).map((line) => html`<div class="hint warn">${line}</div>`)}
-      ${this.renderUserMenu(p.users, p.userId, kind, busy, (id) => this.pickPairUser(id), found.platform)}
+      ${pairLookupWarnings(found).map((line) => html`<div class="hint warn">${say(line)}</div>`)}
+      ${this.renderUserMenu(p.users, p.userId, kind, busy, (id) => this.pickPairUser(id), found.platform, found.form)}
       ${needed.replace ? box("replace", PAIR_REPLACE_LABEL, "ws-pair-replace") : nothing}
-      ${needed.remote ? box("remote", pairExpectLabel(kind, found.platform), "ws-pair-expect") : nothing}
+      ${needed.remote ? box("remote", say(pairExpectLabel(kind, found.platform)), "ws-pair-expect") : nothing}
       ${p.error ? html`<div class="hint err" role="alert">${p.error}</div>` : nothing}
       <div class="ws-pair-foot">
         ${notThis}
         <span class="ws-pair-gap"></span>
         <button class="small ws-go ws-pair-go" ?disabled=${busy || !ready} title=${why}
-          @click=${() => void this.confirmPair()}>${p.busy === "confirm" ? "Pairing…" : pairGoLabel(kind, found.platform)}</button>
+          @click=${() => void this.confirmPair()}>${p.busy === "confirm" ? "Pairing…" : say(pairGoLabel(kind, found.platform))}</button>
       </div>`;
   }
 
@@ -867,23 +869,24 @@ export class PairWatchCard {
     disabled: boolean,
     pick: (id: string) => void,
     platform?: string | null,
+    form?: string | null,
   ) {
     if (users === undefined || users.length < 2) return nothing;
     const picked = userId !== undefined && users.some((u) => u.id === userId) ? userId : undefined;
-    return html`<label class="field ws-pair-user"><span>${pairUserTitle(kind, platform)}</span>
+    return html`<label class="field ws-pair-user"><span>${formWords(pairUserTitle(kind, platform), form)}</span>
         <select .value=${live(picked ?? "")} ?disabled=${disabled}
           @change=${(e: Event) => pick((e.target as HTMLSelectElement).value)}>
           ${picked === undefined ? html`<option value="" disabled selected>${PAIR_USER_PLACEHOLDER}</option>` : nothing}
           ${users.map((u) => html`<option value=${u.id} ?selected=${u.id === picked}>${u.label}</option>`)}
         </select></label>
-      <div class="hint keep">${pairUserHint(kind, platform)}</div>`;
+      <div class="hint keep">${formWords(pairUserHint(kind, platform), form)}</div>`;
   }
 
   /** Under the device's box: a warning when it asked from an address
    * outside the home network. */
   private renderRemoteWarning(found: PairLookupFound, kind: PairDeviceKind) {
     const warning = pairRemoteWarning(found.remote, kind, found.platform);
-    return warning === undefined ? nothing : html`<div class="hint warn">${warning}</div>`;
+    return warning === undefined ? nothing : html`<div class="hint warn">${formWords(warning, found.form)}</div>`;
   }
 }
 

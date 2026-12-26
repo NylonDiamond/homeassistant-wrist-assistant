@@ -5,7 +5,7 @@
 // The step is done when a library page that some device has holds a Home
 // map tile of one of the map's floors (`home_map.<floorId>`). Add page puts
 // a new last page on that one device, showing the floor on the stage: for an
-// iPhone a map page (`mapPage: true` and its one Home map tile, as the New
+// iPhone or an iPad a map page (`mapPage: true` and its one Home map tile, as the New
 // page sheet's Home map start makes it), for a watch a page with one Home
 // map tile (as Add tile's Home map adds it). It runs what New page runs: the
 // device's first record asks first, a watch that waits for its iPhone says
@@ -21,6 +21,7 @@ import type { LibraryObject } from "../library/client.js";
 import { type Library, countFor } from "../library/model.js";
 import { type LibraryListening, type LibraryStore, libraryStore } from "../library/store.js";
 import { mayMakeFirst } from "../move-wait-out.js";
+import { type PageKind, ownPageKind } from "../page-kind.js";
 import { type LinkDevice, freePlanText, linkDevicesOf } from "../watch-pages/devices.js";
 import { newWatchPage, randomWatchId } from "../watch-pages/edit.js";
 import { newMapWatchPage } from "../watch-pages/map-page.js";
@@ -32,6 +33,7 @@ import { type HomeMapDocument, type HomeMapFloor, homeMapFloorName, sameHomeMapI
 /** What a device's row says it gets. */
 export const HOME_MAP_PAGE_LINES = {
   iphone: "A full page with the live 3D map.",
+  ipad: "The live 3D map over the whole screen.",
   watch: "A map tile on a page. A tap opens the map.",
 } as const;
 
@@ -75,11 +77,11 @@ export function homeMapPageName(doc: Pick<HomeMapDocument, "floors">, floor: Hom
   return doc.floors.length > 1 ? homeMapFloorName(floor) : "Home map";
 }
 
-/** The page document Add page makes for a device: a map page for an
- * iPhone, a page with one Home map tile for a watch. */
-export function homeMapPageDocument(kind: LinkDevice["kind"], pageId: string, name: string, floorId: string): WatchPagesDocument {
+/** The page document Add page makes for a kind of device: a map page for an
+ * iPhone or an iPad, a page with one Home map tile for a watch. */
+export function homeMapPageDocument(kind: PageKind, pageId: string, name: string, floorId: string): WatchPagesDocument {
   const id = pageId.toUpperCase();
-  if (kind === "iphone") return { schemaVersion: 1, pages: [newMapWatchPage(id, name, floorId)] };
+  if (kind !== "watch") return { schemaVersion: 1, pages: [newMapWatchPage(id, name, floorId, undefined, kind === "ipad")] };
   const empty: WatchPagesDocument = { schemaVersion: 1, pages: [newWatchPage(id, name)] };
   return addNewWatchTile(empty, id, { kind: "homeMap", floor: { id: floorId } }, { last: true }).document;
 }
@@ -127,7 +129,7 @@ export class HomeMapPageStep {
     return this.added.size > 0;
   }
 
-  /** Every watch and iPhone a page can be on, with its row. */
+  /** Every watch, iPhone and iPad a page can be on, with its row. */
   rows(): HomeMapPageRow[] {
     return linkDevicesOf(this.owners, this.phones).map((device) => {
       const key = device.ownerId.toUpperCase();
@@ -135,7 +137,7 @@ export class HomeMapPageStep {
       const note = this.notes.get(key);
       return {
         device,
-        line: HOME_MAP_PAGE_LINES[device.kind],
+        line: HOME_MAP_PAGE_LINES[ownPageKind(device)],
         busy: this.busy.has(key),
         ...(added === undefined ? {} : { added }),
         ...(note === undefined ? {} : { note }),
@@ -172,8 +174,9 @@ export class HomeMapPageStep {
     this.busy.add(key);
     this.redraw();
     try {
-      const document = homeMapPageDocument(device.kind, randomWatchId(), homeMapPageName(doc, floor), floor.id);
-      const made = await store.createItem("pages", document as unknown as LibraryObject, device.kind);
+      const kind = ownPageKind(device);
+      const document = homeMapPageDocument(kind, randomWatchId(), homeMapPageName(doc, floor), floor.id);
+      const made = await store.createItem("pages", document as unknown as LibraryObject, kind);
       if (!made.ok) {
         this.notes.set(key, { kind: "err", text: `Not added. ${made.text}` });
         return;

@@ -297,6 +297,11 @@ def test_the_page_is_the_panels_add_page_for_an_iphone(env) -> None:
     )
     assert built == given["document"]["pages"][0]
     assert list(built) == sorted(built)
+    # An iPad's has its columns, and the map over the whole screen.
+    pad = env.loaded.map_page.new_map_page(
+        given["page_id"], given["name"], given["floor_id"], given["tile_id"], ipad=True
+    )
+    assert pad == _FIXTURE["pad"]["pages"][0]
     # And after the library's create, as the panel's page would be.
     create = env.loaded.library.create_item
     empty = env.loaded.library.empty_library()

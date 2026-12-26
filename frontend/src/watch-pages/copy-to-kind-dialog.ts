@@ -12,6 +12,7 @@
 //   render: ${this.copyKind.render()}  styles: copyToKindStyles, newItemDialogStyles, libraryTicksStyles
 
 import { type ReactiveController, type ReactiveControllerHost, type TemplateResult, css, html, nothing } from "lit";
+import { live } from "lit/directives/live.js";
 import type { DeviceKind } from "../library/client.js";
 import { type Library, type LibraryItem, libraryItem, pageKindOf, sameId } from "../library/model.js";
 import type { LibraryStore } from "../library/store.js";
@@ -20,7 +21,7 @@ import { kindIcon, withArticle } from "../page-kind.js";
 import { uiIcon } from "../ui-icons.js";
 import {
   type CopyKindDone, type CopyPageForm, type OtherKindOptions, copiedTilesText, copyKindDevices, copyPageRefusal, copyTilesToKind, kindHasPage,
-  copyTargets, leftOutLines, newCopyPageForm, pageForOtherKind, pickedTiles, runCopyPage, setCopyBeside, tickCopyPageForm, tileTargets, tilesWord,
+  copyTargets, joinedName, leftOutLines, nameJoined, newCopyPageForm, pageForOtherKind, pickedTiles, runCopyPage, setCopyBeside, tickCopyPageForm, tileTargets, tilesWord,
 } from "./copy-to-kind.js";
 import { type LinkDevice, kindWord } from "./devices.js";
 import type { WatchPage } from "./model.js";
@@ -109,8 +110,14 @@ export class CopyToKindDialogs implements ReactiveController {
       return item === undefined ? [] : [item as WatchPage];
     });
     const options = this.options(input, form.kind);
-    const made = beside.length === 0 ? pageForOtherKind(page, form.kind, options) : joinedPadPage([page, ...beside], options);
+    const made = beside.length === 0 ? pageForOtherKind(page, form.kind, options) : joinedPadPage([page, ...beside], { ...options, name: form.joinName ?? this.prefilledName(form, input) });
     this.seen = { page: made.page, leftOut: leftOutLines(made.leftOut, form.kind, input.devices) };
+  }
+
+  /** The name of a page made of several until one is typed. */
+  private prefilledName(form: CopyPageForm, input: CopyToKindInput): string {
+    const others = (form.beside ?? []).map((id) => (input.library === undefined ? undefined : libraryItem(input.library, "pages", id)?.name) ?? "");
+    return joinedName([form.name, ...others]);
   }
 
   private setBeside(form: CopyPageForm, beside: readonly string[] | undefined): void {
@@ -170,6 +177,8 @@ export class CopyToKindDialogs implements ReactiveController {
             ? html`<p>You get a new ${word} page with the same tiles, arranged for the ${watch ? "small" : fromPad ? "smaller" : "bigger"} screen.</p>
               <p>After that they are two pages. A change to one never touches the other.</p>`
             : html`<p>You get a new ${word} page with ${form.beside.length > 1 ? "the three pages" : "both pages"} side by side, each under its name.</p>
+              <label class="ck-name"><span>Name</span><input type="text" .value=${live(form.joinName ?? this.prefilledName(form, input))} maxlength="80" ?disabled=${form.busy}
+                @input=${(e: Event) => this.set(nameJoined(form, (e.target as HTMLInputElement).value))} /></label>
               <p>After that it is a page of its own. A change to it never touches the others.</p>`}
           ${(this.seen?.leftOut ?? []).map((line) => html`<p class="ck-left">${line}</p>`)}
           ${on.length === 0
@@ -215,7 +224,7 @@ export class CopyToKindDialogs implements ReactiveController {
     if (input.store === undefined || form.busy) return;
     const busy: CopyPageForm = { ...form, busy: true };
     this.set(busy);
-    const after = await runCopyPage(input.store, form, input.devices, input.admin);
+    const after = await runCopyPage(input.store, form, input.devices, input.admin, this.prefilledName(form, input));
     if (this.form === busy) this.set(after);
   }
 
@@ -309,6 +318,12 @@ export const copyToKindStyles = css`
   .ck-ways button.on { background: var(--wa-card); color: var(--wa-ink); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .22), inset 0 0 0 1px var(--wa-line); }
   .ck-ways button:focus-visible { outline: none; box-shadow: var(--wa-ring); }
   .ck-ways button:disabled { cursor: default; }
+  .ck-name { display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 600; }
+  .ck-name input {
+    flex: 1; min-width: 0; min-height: 36px; box-sizing: border-box; padding: 6px 11px; border: 1px solid var(--wa-line-strong); border-radius: 9px;
+    background: var(--wa-field); color: var(--wa-ink); font: inherit; font-weight: 500;
+  }
+  .ck-name input:focus-visible { outline: none; box-shadow: var(--wa-ring); }
   .ck-beside { max-height: 132px; overflow-y: auto; padding: 1px; }
   .ck-words { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .ck-devs { display: flex; flex-wrap: wrap; gap: 8px; }

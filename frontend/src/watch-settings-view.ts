@@ -182,7 +182,7 @@ import {
 import { notificationPreview, notificationPreviewStyles } from "./watch-notification-style/preview.js";
 import { ClientCertCard, clientCertStyles } from "./watch-client-cert-view.js";
 import { PairWatchCard, pairCardStyles } from "./watch-pair-view.js";
-import { type DevicePlatform, nounFor, platformOf } from "./device-platform.js";
+import { type DevicePlatform, formWords, nounFor, platformOf } from "./device-platform.js";
 import { thisDeviceSearchWords, thisDeviceNote, thisDeviceRows, thisDeviceTitle } from "./watch-this-device.js";
 import { type HaPerson, haPeople } from "./people.js";
 import { friendlyError } from "./friendly-error.js";
@@ -1045,7 +1045,7 @@ export class WatchSettings implements ReactiveController {
     const page = html`<div class="ws-page">
       <div class="ws-top">
         ${options.inHead === true ? nothing : this.renderBar(name, options.narrow === true, elsewhere)}
-        ${!one && this.isNew && options.inHead !== true ? html`<div class="ws-new" role="note">${uiIcon("info")}<span>${this.newWords?.title ?? newDeviceText(this.device, this.platform)}</span></div>` : nothing}
+        ${!one && this.isNew && options.inHead !== true ? html`<div class="ws-new" role="note">${uiIcon("info")}<span>${this.newWords?.title ?? this.own(newDeviceText(this.device, this.platform))}</span></div>` : nothing}
         ${options.column ? nothing : this.renderNotice()}
       </div>
       ${one
@@ -1230,15 +1230,20 @@ export class WatchSettings implements ReactiveController {
       standIn(new Set(NOTIFICATION_STYLE_SECTIONS.map((s) => s.id)), style);
     }
     const pairing = groupOfCard("device")?.title;
-    if (matchesSearch(terms, [thisDeviceTitle(this.device, this.platform), thisDeviceSearchWords(), pairing])) cards.set("device", this.renderThisDevice(hass));
+    if (matchesSearch(terms, [this.own(thisDeviceTitle(this.device, this.platform)), thisDeviceSearchWords(), pairing])) cards.set("device", this.renderThisDevice(hass));
     if (matchesSearch(terms, ["Client certificate, mTLS, proxy, passphrase", pairing])) cards.set("cert", this.cert.render(hass));
     return cards;
   }
 
-  /** The device on the page, in a sentence: "watch" or "iPhone", and
-   * "phone" for an Android phone. */
+  /** The device on the page, in a sentence: "watch", "iPhone" or
+   * "iPad", and "phone" for an Android phone. */
   private get noun(): string {
-    return nounFor(this.device, this.platform);
+    return this.own(nounFor(this.device, this.platform));
+  }
+
+  /** Words about the device on the page, which name an iPhone, as an iPad's. */
+  private own(text: string): string {
+    return formWords(text, this.form);
   }
 
   /** "ipad" for an iPad, whose own rows the catalog marks. */
@@ -1278,14 +1283,14 @@ export class WatchSettings implements ReactiveController {
     const rows = thisDeviceRows(owner, name);
     return html`<section class="sec ws-device ws-plain" data-sec="ws-device" data-open="true" data-help="on" style=${`--c:${SECTION_COLOR.states}`}>
       <div class="sec-h pinned">
-        <span class="tt"><h4>${thisDeviceTitle(this.device, this.platform)}</h4></span>
+        <span class="tt"><h4>${this.own(thisDeviceTitle(this.device, this.platform))}</h4></span>
       </div>
       <div class="sec-b">
         <div class="ws-plain-list">
           ${rows.map((r) => html`<div class="field readout"><span>${r.label}</span>
             <div class="readout-v" title=${r.title ?? nothing}>${r.value}</div></div>`)}
         </div>
-        <div class="hint keep ws-plain-note">${thisDeviceNote(this.device, this.platform)}</div>
+        <div class="hint keep ws-plain-note">${this.own(thisDeviceNote(this.device, this.platform))}</div>
       </div>
     </section>`;
   }
@@ -1299,7 +1304,7 @@ export class WatchSettings implements ReactiveController {
     if (r === undefined || r.revision <= 0) return name;
     const at = r.updated_at ? Date.parse(r.updated_at) : NaN;
     const when = Number.isNaN(at) ? "" : agoWords(Math.max(0, (Date.now() - at) / 1000));
-    return `${name} · ${savedLine(r.updated_by, when, this.device, this.ownerId)}`;
+    return `${name} · ${this.own(savedLine(r.updated_by, when, this.device, this.ownerId))}`;
   }
 
   /** The head line's tooltip: the revisions it leaves out. */
@@ -1776,7 +1781,7 @@ export class WatchSettings implements ReactiveController {
    * here is on its way to it and no sync pill shows. */
   renderBar(name = "Watch", stacked = false, elsewhere = false, inHead = false) {
     const confirm = this.confirm;
-    const title = settingsTitle(this.device, this.platform);
+    const title = this.own(settingsTitle(this.device, this.platform));
     // In the Watch app's header (`head-bar.ts`) the watch and the screen
     // are named by the row itself: no title, and the words lead.
     const head = inHead ? nothing : html`<span class="ws-title">${title}</span><span class="ws-head-line" title=${this.headTitle() ?? nothing}>${this.headLine(name)}</span>
@@ -1802,6 +1807,7 @@ export class WatchSettings implements ReactiveController {
             changes,
             device: this.device,
             platform: this.platform,
+            form: this.form,
             newWords: this.newWords,
           })}
         ${changes === 0 && !elsewhere && !this.isNew ? this.renderDelivery(true) : nothing}`
@@ -1850,9 +1856,9 @@ export class WatchSettings implements ReactiveController {
         <i class="tb-dot" aria-hidden="true"></i><span class="tb-sync-l">${COLLECTED_PILL_TEXT}</span>
       </span>`;
     }
-    const title = `${waiting.map((h) => `${h.what} saved as revision ${h.revision}.`).join(" ")} ${waitingHelpText(this.device)}`;
+    const title = `${waiting.map((h) => `${h.what} saved as revision ${h.revision}.`).join(" ")} ${this.own(waitingHelpText(this.device))}`;
     return html`<span class="tb-sync warn sending" title=${title}>
-      <i class="tb-dot" aria-hidden="true"></i><span class="tb-sync-l">${waitingText(this.device)}</span>
+      <i class="tb-dot" aria-hidden="true"></i><span class="tb-sync-l">${this.own(waitingText(this.device))}</span>
     </span>`;
   }
 }

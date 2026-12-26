@@ -240,7 +240,10 @@ describe("the catalog", () => {
   it("gives an iPad the iPhone's rows and its own, and nobody else the wall", () => {
     const pad = catalogFor("iphone", undefined, "ios", "ipad");
     const phone = catalogFor("iphone");
-    expect(pad.slice(0, -1)).toEqual(phone);
+    expect(pad.slice(0, -1).map((sec) => sec.id)).toEqual(phone.map((sec) => sec.id));
+    // Less the choice of a watch's look and what reads it (panel-for-ipad.test.ts).
+    const has = pad.slice(0, -1).flatMap((sec) => sec.settings.map((x) => x.key));
+    expect(phone.flatMap((sec) => sec.settings.map((x) => x.key)).filter((key) => has.includes(key))).toEqual(has);
     expect(pad.at(-1)!.id).toBe("wall");
     expect(pad.at(-1)!.settings).toHaveLength(12);
     for (const sections of [phone, catalogFor("watch"), catalogFor("watch", undefined, "watchos", "ipad"), catalogFor("iphone", undefined, "android", "ipad")]) {

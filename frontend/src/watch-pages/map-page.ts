@@ -1,7 +1,7 @@
 // Map pages (app repo docs/home_map_plan_2026-10.md, "Map page"), without
 // any drawing: a page whose `mapPage` is true and that holds one Home map
-// tile and nothing else. The iPhone draws the whole page as that tile's floor
-// (or room) as a live 3D map; the watch, and an app that does not know the
+// tile and nothing else. The iPhone and the iPad draw the whole page as that
+// tile's floor (or room) as a live 3D map; the watch, and an app that does not know the
 // key, draw the page's grid with that one tile, so the tile is the fallback.
 //
 // What the panel needs of it: a new map page for the New page dialog, the
@@ -29,6 +29,8 @@ import {
   watchMapPageTile,
   watchPageTiles,
 } from "./model.js";
+import { COLUMNS_KEY, PAD_COLUMNS, PAD_LOOK, isPadPage } from "../page-kind.js";
+import { PAD_ROWS } from "./pad-fill.js";
 import { newWatchHomeMapTile } from "./tile-new.js";
 import { withField } from "./tile-settings-model.js";
 
@@ -75,15 +77,16 @@ export function watchMapPageRefusal(doc: HomeMapDocument | null | undefined): st
 
 /** The kept Home map tile as a map page holds it: at the grid's top left,
  * across the whole width, out of any group. Its height and every other key
- * stay. */
-function placedMapTile(tile: WatchPageTile): WatchPageTile {
+ * stay. On an iPad the map is the whole screen, high too. */
+function placedMapTile(tile: WatchPageTile, pad: boolean): WatchPageTile {
   let next: WatchPageTile = tile;
   const set = (key: string, value: unknown) => {
     if (next[key] !== value) next = withField(next, key, value);
   };
   set("gridCol", 0);
   set("gridRow", 0);
-  set("colSpan", WATCH_GRID_COLUMNS);
+  set("colSpan", pad ? PAD_COLUMNS : WATCH_GRID_COLUMNS);
+  if (pad) set("rowSpan", PAD_ROWS);
   if (Object.hasOwn(next, "groupId")) {
     const { groupId: _dropped, ...rest } = next;
     next = rest;
@@ -94,12 +97,14 @@ function placedMapTile(tile: WatchPageTile): WatchPageTile {
 /**
  * A new map page: `newWatchPage` with `mapPage` true and one Home map tile
  * on the floor, across the whole width at the top (the tile's own height).
- * The tile's id comes from `options`, as every new id does.
+ * The tile's id comes from `options`, as every new id does. With `pad` an
+ * iPad's page: its columns, and the map over the whole screen
+ * (`new_map_page` in the integration's `map_page.py`).
  */
-export function newMapWatchPage(id: string, name: string, floorId: string, options?: WatchEditOptions): WatchPage {
+export function newMapWatchPage(id: string, name: string, floorId: string, options?: WatchEditOptions, pad = false): WatchPage {
   const tile = newWatchHomeMapTile({ id: floorId }, { newId: options?.newId ?? randomWatchId });
   const page = withField(newWatchPage(id, name), WATCH_MAP_PAGE_KEY, true);
-  return { ...page, items: [placedMapTile(tile)] };
+  return { ...page, ...(pad ? { [COLUMNS_KEY]: PAD_COLUMNS, ...PAD_LOOK } : {}), items: [placedMapTile(tile, pad)] };
 }
 
 /** The listed page with this id that may be made a map page or a normal
@@ -142,7 +147,7 @@ export function makeWatchMapPage(
 ): WatchPagesDocument {
   const page = switchablePage(document, pageId);
   if (page === undefined || isMapWatchPage(page) || typeof floorId !== "string" || floorId === "") return document;
-  const tile = placedMapTile(newWatchHomeMapTile({ id: floorId }, { newId: options?.newId ?? randomWatchId }));
+  const tile = placedMapTile(newWatchHomeMapTile({ id: floorId }, { newId: options?.newId ?? randomWatchId }), isPadPage(page));
   let next: JsonObject = { ...page, items: [tile] };
   if (Array.isArray(page.groups) && page.groups.length > 0) next = { ...next, groups: [] };
   next = withField(next, WATCH_MAP_PAGE_KEY, true);
@@ -183,7 +188,7 @@ export function setWatchMapPage(
   const found = watchMapPageTile(page);
   if (found === undefined && (typeof floorId !== "string" || floorId === "")) return document;
   const tile = found ?? newWatchHomeMapTile({ id: floorId! }, { newId: options?.newId ?? randomWatchId });
-  const placed = placedMapTile(tile);
+  const placed = placedMapTile(tile, isPadPage(page));
   const items = watchPageTiles(page);
   let next: JsonObject = page;
   if (!(items.length === 1 && items[0] === placed && Array.isArray(page.items) && page.items.length === 1)) {
