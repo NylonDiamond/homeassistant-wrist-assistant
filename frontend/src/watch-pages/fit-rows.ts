@@ -17,6 +17,9 @@ export const FIT_EMPTY_ROW_FLOOR = 0.25;
 export const FIT_SMALLEST_TILE_HEIGHT = 30;
 /** The same on the watch, whose tiles are drawn in far less. */
 export const FIT_SMALLEST_WATCH_TILE_HEIGHT = 22;
+/** The same on an iPad, whose tiles stand further apart and have a live tile's
+ * words in them. */
+export const FIT_SMALLEST_IPAD_TILE_HEIGHT = 48;
 /** The room a fitted page leaves under its last row on the watch, for the
  * screen's rounded corners (`PageFitRows.watchBottomRoom`). */
 export const WATCH_FIT_BOTTOM_ROOM = 6;
@@ -29,6 +32,7 @@ export function fitsOnScreen(page: WatchPage, screen: PageKind): boolean {
 
 /** The smallest cell a tile may have on `screen`. */
 export function fitSmallestTile(screen: PageKind): number {
+  if (screen === "ipad") return FIT_SMALLEST_IPAD_TILE_HEIGHT;
   return drawnAs(screen) === "iphone" ? FIT_SMALLEST_TILE_HEIGHT : FIT_SMALLEST_WATCH_TILE_HEIGHT;
 }
 

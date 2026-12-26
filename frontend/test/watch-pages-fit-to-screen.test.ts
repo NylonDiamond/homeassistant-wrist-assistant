@@ -216,6 +216,7 @@ describe("each device's own switch", () => {
   it("lets a watch's tile go shorter than an iPhone's", () => {
     expect(fitSmallestTile("watch")).toBe(FIT_SMALLEST_WATCH_TILE_HEIGHT);
     expect(fitSmallestTile("iphone")).toBe(FIT_SMALLEST_TILE_HEIGHT);
+    expect(fitSmallestTile("ipad")).toBeGreaterThan(FIT_SMALLEST_TILE_HEIGHT);
     const k = kinds(20);
     const height = 20 * 10 + 19 * 2;
     expect(fitRowsOf(k, 2, 0, 15, height, 2, fitSmallestTile("watch"))).toBeDefined();
