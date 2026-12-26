@@ -720,7 +720,8 @@
           "classes": ["temperature"],
           "many": false,
           "needed": false,
-          "find": ["area"]
+          "find": ["area"],
+          "not": ["fridge", "refrigerator", "freezer", "cooler", "oven", "stove", "grill", "kettle", "probe", "meat", "cpu", "processor", "chip", "device", "battery", "water", "boiler", "plug", "phone", "outside", "outdoor", "target", "setpoint", "feels like", "dew point", "flow", "printer", "nozzle", "bed"]
         },
         {
           "role": "motion",
