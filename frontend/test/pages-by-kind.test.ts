@@ -95,7 +95,7 @@ describe("the pages list, one kind at a time", () => {
       t.el.focusOwner = focus;
       return [...t.whole().matchAll(/data-card-kind=(\w+)/g)].map((m) => m[1]);
     };
-    expect(await marks(OWNERS)).toEqual([]);
+    expect(await marks(OWNERS), "no iPad: as it always was").not.toEqual([]);
     expect(await marks([...OWNERS, pad])).toEqual([]);
     expect(await marks([...OWNERS, pad], PHONE)).toEqual([]);
     expect(await marks([...OWNERS, pad], "pad")).toContain("iphone");

@@ -2129,9 +2129,10 @@ export class WaAllPages extends LitElement {
 
   /** Whether the pages on screen are of more than one kind, so each says which:
    * Home's board, a library whose pages have no kind yet, and the list of an
-   * iPad, which has iPhone pages too. Everywhere else the switch says it. */
+   * iPad, which has iPhone pages too. Everywhere else the switch says it, but
+   * a home without an iPad keeps the marks it always had. */
   private mixesKinds(devices: readonly LinkDevice[]): boolean {
-    return hasBothKinds(devices) && (this.shownKind(this.lib.library) === undefined || isPad(this.filterDevice()));
+    return hasBothKinds(devices) && (!devices.some(isPad) || this.shownKind(this.lib.library) === undefined || isPad(this.filterDevice()));
   }
 
   /** A row's line: what it holds and, in a list of more than one kind of page,
