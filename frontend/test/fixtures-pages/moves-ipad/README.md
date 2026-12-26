@@ -119,7 +119,8 @@ than 12 columns takes the first free room at 0, 12 or 24 (18 wide: 0 or 18), els
 **A page is full with 21 rows, on every iPad.** That is how long pages are made, and on a larger iPad their rows are drawn
 taller until they fill it (at most 1.25 times). So with `rows` over 21 a move is tried as if the screen had 21, or as many
 as the page has now when that is more. Only what is `full` there takes a row more, one by one, up to `rows`. Gaps and
-blanks end there too: under a full page there is no empty place.
+blanks end there too: under a full page there is no empty place. A page that is longer than `rows` scrolls all the same,
+so it is full with the rows it has, and a short lane has room down to there. Only **fit** and **fill** go by the screen.
 
 Each lane may be as long as the screen less what is over and under it. When a lane is too long it gives rows by the
 iPhone's rule, sparing the moved tile. When it has none, all of the page is asked: each lane that is too long gives, and of

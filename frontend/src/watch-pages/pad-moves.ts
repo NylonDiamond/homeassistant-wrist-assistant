@@ -42,16 +42,20 @@ const isHeld = (t: MoveTile): boolean => t.kind === "divider" || t.kind === "des
 /** How long a page on one screen may get, the shortest first. A page is made 21
  * rows long and its rows grow to fill a larger iPad, so it is full with 21 on
  * every iPad and gets the same answers there. What has no room in those takes
- * the rows a larger screen has more, one by one. */
-function lengthsOf(page: MovePage): number[] {
-  if (!page.one || page.rows <= PAD_ROWS) return [page.rows];
-  const from = clamp(footOf(page.tiles), PAD_ROWS, page.rows);
+ * the rows a larger screen has more, one by one. A page that is longer than any
+ * screen already scrolls, and is full with the rows it has. */
+function lengthsOf(page: MovePage, keepsLength = true): number[] {
+  if (!page.one) return [page.rows];
+  const foot = footOf(page.tiles);
+  if (keepsLength && foot > page.rows) return [foot];
+  if (page.rows <= PAD_ROWS) return [page.rows];
+  const from = clamp(foot, PAD_ROWS, page.rows);
   return Array.from({ length: page.rows - from + 1 }, (_, n) => from + n);
 }
 
 /** What `run` makes of the page at the first length that is long enough. */
-function longEnough<T>(page: MovePage, run: (page: MovePage) => T, isFull: (r: T) => boolean): T {
-  const [first, ...more] = lengthsOf(page);
+function longEnough<T>(page: MovePage, run: (page: MovePage) => T, isFull: (r: T) => boolean, keepsLength = true): T {
+  const [first, ...more] = lengthsOf(page, keepsLength);
   let r = run({ ...page, rows: first! });
   for (const rows of more) {
     if (!isFull(r)) break;
@@ -913,7 +917,8 @@ function settleIn(page: MovePage, first: readonly string[], was: readonly MoveTi
 
 /** `movePage` for any page. */
 export function movePage(page: MovePage, move: PageMove): MoveResult {
-  return isWide(page) ? longEnough(page, (p) => moveIn(p, move), isFull) : moveInLane(page, move);
+  // Only these two are about the screen itself.
+  return isWide(page) ? longEnough(page, (p) => moveIn(p, move), isFull, move.do !== "fit" && move.do !== "fill") : moveInLane(page, move);
 }
 
 function moveIn(page: MovePage, move: PageMove): MoveResult {

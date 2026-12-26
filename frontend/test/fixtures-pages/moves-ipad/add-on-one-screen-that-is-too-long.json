@@ -1,0 +1,28 @@
+{
+  "name": "add on one screen that is too long",
+  "device": "iphone",
+  "columns": 36,
+  "rows": 21,
+  "one": true,
+  "tiles": [
+    {"id":"a","kind":"tv","control":"live","live":"tv","col":0,"row":0,"colSpan":12,"rowSpan":30,"fixed":true},
+    {"id":"b","kind":"light","control":"live","live":"light","col":12,"row":0,"colSpan":12,"rowSpan":12},
+    {"id":"c","kind":"light","control":"live","live":"light","col":12,"row":12,"colSpan":12,"rowSpan":12},
+    {"id":"d","kind":"tv","control":"live","live":"tv","col":24,"row":0,"colSpan":12,"rowSpan":30,"fixed":true}
+  ],
+  "move": {
+    "do": "add",
+    "tile": {"id":"new","kind":"light","control":"live","live":"light"}
+  },
+  "expected": {
+    "how": "free",
+    "places": {
+      "a": {"col":0,"row":0,"colSpan":12,"rowSpan":30},
+      "b": {"col":12,"row":0,"colSpan":12,"rowSpan":12},
+      "c": {"col":12,"row":12,"colSpan":12,"rowSpan":12},
+      "d": {"col":24,"row":0,"colSpan":12,"rowSpan":30},
+      "new": {"col":12,"row":24,"colSpan":4,"rowSpan":6}
+    },
+    "changed": ["new"]
+  }
+}
