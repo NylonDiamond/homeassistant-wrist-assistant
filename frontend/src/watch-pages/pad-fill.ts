@@ -155,7 +155,7 @@ function grown(column: Piece, rows: number, short: boolean, wide = false): Piece
   const free = pieces.filter((piece) => !isHead(piece));
   const want = rows - sum(pieces.filter(isHead).map((piece) => piece.rows));
   // What is only a line gets a little less.
-  const weights = free.map((piece) => (piece.rows < 3 ? piece.rows * 0.8 : piece.rows));
+  const weights = free.map((piece) => piece.rows * (piece.rows < 3 ? 4 : 5));
   const total = sum(weights);
   const most = free.map((piece) => mostRows(piece, short, wide));
   const high = free.map((piece, i) => good(piece, Math.max(piece.rows, Math.min(Math.round((weights[i]! / total) * want), most[i]!))));

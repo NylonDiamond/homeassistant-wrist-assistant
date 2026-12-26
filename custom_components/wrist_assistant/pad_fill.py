@@ -213,8 +213,9 @@ def _grown(column: _Piece, rows: int, short: bool, wide: bool = False) -> _Piece
     pieces = _cut(column.tiles)
     free = [piece for piece in pieces if not piece.is_head]
     want = rows - sum(piece.rows for piece in pieces if piece.is_head)
-    # What is only a line gets a little less.
-    weights = [piece.rows * 0.8 if piece.rows < 3 else float(piece.rows) for piece in free]
+    # What is only a line gets a little less. In whole numbers: Python adds up
+    # fractions more exactly than JavaScript, and a page would differ by a row.
+    weights = [piece.rows * (4 if piece.rows < 3 else 5) for piece in free]
     total = sum(weights)
     most = [_most(piece, short, wide) for piece in free]
     high = [
