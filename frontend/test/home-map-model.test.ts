@@ -34,6 +34,7 @@ import {
   newHomeMapPin,
   readHomeMap,
 } from "../src/home-map/model.js";
+import { setHomeNorth } from "../src/home-map/edit-ops.js";
 
 /** The shared fixture, a byte copy of the app's. */
 const FIXTURE_TEXT = readFileSync(join(__dirname, "..", "..", "tests", "fixtures", "home_map", "basic.json"), "utf8");
@@ -265,5 +266,37 @@ describe("the page's words", () => {
     expect(homeMapDeleteRoomQuestion({ name: "Kitchen" }, 2)).toBe("Delete Kitchen from the map? Its 2 pins stay on the plan, in no room. Scan it again on the iPhone to bring it back.");
     expect(homeMapDeleteRoomQuestion({ name: "Kitchen" }, 1)).toContain("Its pin stays");
     expect(homeMapDeleteRoomQuestion({}, 0)).toBe("Delete Room from the map? Scan it again on the iPhone to bring it back.");
+  });
+});
+
+describe("what the home is made of (`decor`)", () => {
+  const withDecor = (decor: unknown) => checkHomeMap({ ...fixture(), decor });
+
+  it("is kept in the contract's order, between the style and north", () => {
+    const got = checkHomeMap({ ...fixture(), north: 90, decor: { fabric: "#8b9678", floor: "herringbone", style: "oak", walls: "#A9B5A2" } });
+    expect(got.ok).toBe(true);
+    if (!got.ok) return;
+    expect(Object.keys(got.doc).slice(-3)).toEqual(["decor", "north", "floors"]);
+    expect(JSON.stringify(got.doc.decor)).toBe('{"style":"oak","walls":"#A9B5A2","floor":"herringbone","fabric":"#8b9678"}');
+  });
+
+  it("drops the default style and an empty one", () => {
+    for (const decor of [{}, { style: "cozy" }]) {
+      const got = withDecor(decor);
+      expect(got.ok && got.doc.decor).toBe(undefined);
+    }
+  });
+
+  it("refuses what the store refuses", () => {
+    for (const bad of [null, [], { style: "pink" }, { floor: "tile" }, { walls: "red" }, { fabric: 5 }, { roof: "#123456" }]) {
+      expect(withDecor(bad).ok, JSON.stringify(bad)).toBe(false);
+    }
+  });
+
+  it("stays through an edit of the panel", () => {
+    const start = withDecor({ style: "dark" });
+    if (!start.ok) throw new Error("no map");
+    const next = setHomeNorth(start.doc, 45);
+    expect(next?.decor).toEqual({ style: "dark" });
   });
 });

@@ -509,6 +509,27 @@ def _keys(value: dict[str, Any]) -> list[str]:
     return list(value.keys())
 
 
+def test_the_decor_is_kept_after_the_style_and_before_north(env) -> None:
+    doc = basic()
+    doc["north"] = 90
+    doc["style"] = {"look": "night"}
+    doc["decor"] = {"fabric": "#8b9678", "floor": "herringbone", "walls": "#A9B5A2", "style": "oak", "floorColor": "#c08a55"}
+    checked = env.mod.check_document(doc)
+    assert _keys(checked) == ["v", "style", "decor", "north", "floors"]
+    assert _keys(checked["decor"]) == ["style", "walls", "floor", "floorColor", "fabric"]
+    assert checked["decor"] == doc["decor"]
+    # The first style is the default, and nothing but defaults is no key.
+    doc["decor"] = {"style": "cozy", "walls": "#A9B5A2"}
+    assert env.mod.check_document(doc)["decor"] == {"walls": "#A9B5A2"}
+    for empty in ({}, {"style": "cozy"}):
+        doc["decor"] = empty
+        assert "decor" not in env.mod.check_document(doc)
+    for bad in (None, [], "oak", {"style": "pink"}, {"floor": "tile"}, {"walls": "red"}, {"fabric": 5}, {"floorColor": "#12345"}, {"roof": "#123456"}):
+        doc["decor"] = bad
+        with pytest.raises(env.mod.HomeMapInvalidError):
+            env.mod.check_document(doc)
+
+
 def test_north_is_kept_after_the_style_and_before_the_floors(env) -> None:
     doc = basic()
     doc["north"] = 90

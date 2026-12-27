@@ -32,6 +32,9 @@ so a writer that drifts from it hears so at once::
     {"v": 1,
      "style"?: {"look"?, "turn"?, "names"?, "devices"?, "furniture"?,
                 "glow"?},
+     "decor"?: {"style"?: "oak" | "light" | "dark", "walls"?,
+                "floor"?: "carpet" | "boards" | "herringbone",
+                "floorColor"?, "fabric"?},
      "north"?: <whole degrees, 1 to 359>,
      "floors": [{"id", "name", "story": <int>,
                  "place"?: {"x", "y", "turn"},
@@ -69,7 +72,14 @@ tile has no key of its own: ``look`` (plan, night, warm, lines, clay,
 blueprint or dots; plan when absent), ``turn`` (whole degrees, -180 to 180;
 -28), ``names``, ``furniture`` and ``glow`` (true or false; true) and
 ``devices`` (lights, all or none; lights). A default sent in ``style`` is
-dropped, and so is a ``style`` left empty. ``north`` says where north is on
+dropped, and so is a ``style`` left empty. ``decor`` is what the whole home
+is made of in the iPhone's realistic 3D look (the capability
+``home_map_decor``): its ``style`` (cozy, oak, light or dark; cozy, which is
+dropped), what the floors that are not tiled are laid with (``floor``), and
+the colours of its walls, those floors and its seats (``walls``,
+``floorColor``, ``fabric``, ``#RRGGBB`` in either case, kept as sent), each
+the style's own when absent. A room's own ``finish``, ``floorColor`` and
+``wallColor`` win over it. Left empty it is dropped. ``north`` says where north is on
 the base floor's plan, in whole degrees clockwise from the top of the plan,
 0 to 359; 0, the top of the plan, is dropped. The 3D views' sun reads it. A
 floor's ``place`` says how it
@@ -218,6 +228,8 @@ PIN_GLOW_LOW = 0.2
 PIN_GLOW_HIGH = 10
 STYLE_LOOKS = ("plan", "night", "warm", "lines", "clay", "blueprint", "dots")
 STYLE_DEVICES = ("lights", "all", "none")
+DECOR_STYLES = ("cozy", "oak", "light", "dark")
+DECOR_FLOORS = ("carpet", "boards", "herringbone")
 # The home style's defaults, never stored: a key holding one is dropped.
 STYLE_DEFAULTS: dict[str, Any] = {
     "look": "plan",
@@ -399,6 +411,27 @@ def _style(raw: Any) -> dict[str, Any]:
         if key in style:
             checked[key] = _bool(style[key], f"doc.style.{key}")
     return {key: value for key, value in checked.items() if value != STYLE_DEFAULTS[key]}
+
+
+def _decor(raw: Any) -> dict[str, Any]:
+    """What the home is made of, its default style dropped, in the contract's
+    order."""
+    decor = _object(raw, "doc.decor", (), ("style", "walls", "floor", "floorColor", "fabric"))
+    checked: dict[str, Any] = {}
+    if "style" in decor:
+        style = _one_of(decor["style"], "doc.decor.style", DECOR_STYLES)
+        if style != DECOR_STYLES[0]:
+            checked["style"] = style
+    for key in ("walls", "floor", "floorColor", "fabric"):
+        if key not in decor:
+            continue
+        value = decor[key]
+        if key == "floor":
+            value = _one_of(value, "doc.decor.floor", DECOR_FLOORS)
+        elif not isinstance(value, str) or not _HEX_COLOR_RE.fullmatch(value):
+            _fail(f"doc.decor.{key}", "must be a colour like #8E8E93")
+        checked[key] = value
+    return checked
 
 
 def _north(raw: Any) -> int:
@@ -633,11 +666,12 @@ def check_document(raw: Any) -> dict[str, Any]:
     contract's order. A new object; ``raw`` is not changed. ``invalid`` for
     anything off the contract (the message says where), ``too_large`` for a
     map over 256 KiB as stored."""
-    doc = _object(raw, "doc", ("v", "floors"), ("style", "north"))
+    doc = _object(raw, "doc", ("v", "floors"), ("style", "decor", "north"))
     version = doc["v"]
     if isinstance(version, bool) or version != DOCUMENT_VERSION:
         _fail("doc.v", f"must be {DOCUMENT_VERSION}")
     style = _style(doc["style"]) if "style" in doc else {}
+    decor = _decor(doc["decor"]) if "decor" in doc else {}
     north = _north(doc["north"]) if "north" in doc else 0
     ids = _Ids()
     rooms_in_all = 0
@@ -676,6 +710,8 @@ def check_document(raw: Any) -> dict[str, Any]:
     checked: dict[str, Any] = {"v": DOCUMENT_VERSION}
     if style:
         checked["style"] = style
+    if decor:
+        checked["decor"] = decor
     if north != 0:
         checked["north"] = north
     checked["floors"] = floors

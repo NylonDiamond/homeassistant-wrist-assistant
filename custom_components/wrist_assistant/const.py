@@ -598,6 +598,10 @@ HOME_MAP_SCANS_STORAGE_VERSION = 1
 # home_map/scans command reads them. The iPhone sends `scanned` only when it
 # sees this; an older integration reads no such key and records nothing.
 HOME_MAP_SCANS_CAPABILITY = "home_map_scans"
+# What the integration advertises once the map takes `decor`, the home style of
+# the iPhone's realistic 3D look. An older integration refuses a map that has
+# it, so the iPhone keeps the style to itself until it sees this.
+HOME_MAP_DECOR_CAPABILITY = "home_map_decor"
 # What the integration advertises once it serves the signed
 # home_map_page_add: an iPhone that holds pages puts a map page of one floor
 # on its own pages, made in the library as the panel's Add page makes it.

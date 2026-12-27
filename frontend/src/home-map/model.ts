@@ -193,6 +193,23 @@ export interface HomeMapStyle {
   glow?: boolean;
 }
 
+/** What the whole home is made of in the iPhone's realistic 3D look, set
+ * there (`docs/home_look_2026-12.md` in the app's repo). The panel draws none
+ * of it, and keeps it. */
+export interface HomeMapDecor {
+  /** Absent, cozy. */
+  style?: HomeMapDecorStyle;
+  /** Colours are `#RRGGBB`; each key absent, the style's own. */
+  walls?: string;
+  floor?: HomeMapDecorFloor;
+  floorColor?: string;
+  fabric?: string;
+}
+export const HOME_MAP_DECOR_STYLES = ["cozy", "oak", "light", "dark"] as const;
+export type HomeMapDecorStyle = (typeof HOME_MAP_DECOR_STYLES)[number];
+export const HOME_MAP_DECOR_FLOORS = ["carpet", "boards", "herringbone"] as const;
+export type HomeMapDecorFloor = (typeof HOME_MAP_DECOR_FLOORS)[number];
+
 /** The home style's defaults, never stored. */
 export const HOME_MAP_STYLE_DEFAULTS: Readonly<Required<HomeMapStyle>> = {
   look: "plan",
@@ -246,6 +263,8 @@ export interface HomeMapDocument {
   v: 1;
   /** Left out when empty. */
   style?: HomeMapStyle;
+  /** Left out when empty. */
+  decor?: HomeMapDecor;
   /** Where north is on the base floor's plan, in whole degrees clockwise from
    * the top of the plan, 1 to 359. Left out for the top of the plan. */
   north?: number;
@@ -463,6 +482,26 @@ function checkStyle(raw: unknown): HomeMapStyle {
   return out;
 }
 
+/** What the home is made of, its default style dropped, in the contract's order. */
+function checkDecor(raw: unknown): HomeMapDecor {
+  const decor = object(raw, "doc.decor", [], ["style", "walls", "floor", "floorColor", "fabric"]);
+  const colour = (key: "walls" | "floorColor" | "fabric"): string => {
+    const value = decor[key];
+    if (typeof value !== "string" || !HEX_COLOR_RE.test(value)) fail(`doc.decor.${key}`, "must be a colour like #8E8E93");
+    return value;
+  };
+  const out: HomeMapDecor = {};
+  if (Object.hasOwn(decor, "style")) {
+    const style = oneOf(decor.style, "doc.decor.style", HOME_MAP_DECOR_STYLES);
+    if (style !== "cozy") out.style = style;
+  }
+  if (Object.hasOwn(decor, "walls")) out.walls = colour("walls");
+  if (Object.hasOwn(decor, "floor")) out.floor = oneOf(decor.floor, "doc.decor.floor", HOME_MAP_DECOR_FLOORS);
+  if (Object.hasOwn(decor, "floorColor")) out.floorColor = colour("floorColor");
+  if (Object.hasOwn(decor, "fabric")) out.fabric = colour("fabric");
+  return out;
+}
+
 /** The floor, room and pin ids seen so far: unique across the document,
  * whatever their case. */
 class Ids {
@@ -613,9 +652,10 @@ export function homeMapBytes(doc: unknown): number {
  */
 export function checkHomeMap(raw: unknown): HomeMapCheck {
   try {
-    const doc = object(raw, "doc", ["v", "floors"], ["style", "north"]);
+    const doc = object(raw, "doc", ["v", "floors"], ["style", "decor", "north"]);
     if (doc.v !== HOME_MAP_VERSION) fail("doc.v", `must be ${HOME_MAP_VERSION}`);
     const style = Object.hasOwn(doc, "style") ? checkStyle(doc.style) : {};
+    const decor = Object.hasOwn(doc, "decor") ? checkDecor(doc.decor) : {};
     let north = 0;
     if (Object.hasOwn(doc, "north")) {
       const raw = doc.north;
@@ -647,7 +687,7 @@ export function checkHomeMap(raw: unknown): HomeMapCheck {
       const checkedPins = rawPins.map((p, j) => checkPin(p, `${path}.pins[${j}]`, ids, roomIds));
       return { id, name, story, ...(place === undefined ? {} : { place }), rooms: checkedRooms, pins: checkedPins };
     });
-    const checked = orderedDocument({ v: HOME_MAP_VERSION, style, ...(north === 0 ? {} : { north }), floors });
+    const checked = orderedDocument({ v: HOME_MAP_VERSION, style, decor, ...(north === 0 ? {} : { north }), floors });
     const size = homeMapBytes(checked);
     if (size > HOME_MAP_MAX_BYTES) {
       throw new CheckError(
@@ -1114,6 +1154,7 @@ export function orderedDocument(doc: HomeMapDocument): HomeMapDocument {
   return {
     v: doc.v,
     ...(doc.style !== undefined && Object.keys(doc.style).length > 0 ? { style: doc.style } : {}),
+    ...(doc.decor !== undefined && Object.keys(doc.decor).length > 0 ? { decor: doc.decor } : {}),
     ...(doc.north === undefined || doc.north === 0 ? {} : { north: doc.north }),
     floors: doc.floors,
   };

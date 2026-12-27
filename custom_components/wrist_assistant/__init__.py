@@ -77,6 +77,7 @@ from .const import (
     DEVICE_PLATFORMS_CAPABILITY,
     DOMAIN,
     HOME_MAP_CAPABILITY,
+    HOME_MAP_DECOR_CAPABILITY,
     HOME_MAP_PAGE_ADD_CAPABILITY,
     LIVE_TILES_CAPABILITY,
     READY_PAGES_CAPABILITY,
@@ -1387,6 +1388,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # The signed home_map_page_add: an iPhone puts a map page on its own
     # pages through the library. The iPhone offers it only when it sees this.
     coordinator.register_capability(HOME_MAP_PAGE_ADD_CAPABILITY)
+    # The map takes the home style of the iPhone's realistic 3D look.
+    coordinator.register_capability(HOME_MAP_DECOR_CAPABILITY)
     # Ready-made Room and Music pages (ready_page.py): the signed
     # ready_page_choices and ready_page_add. The iPhone offers New Page only
     # when it sees this.

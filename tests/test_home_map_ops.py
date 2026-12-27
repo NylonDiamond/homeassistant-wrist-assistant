@@ -1142,6 +1142,9 @@ def test_setup_builds_the_store_attaches_it_and_advertises() -> None:
     assert lines.index("coordinator.register_capability(HOME_MAP_SCANS_CAPABILITY)") == lines.index(
         "coordinator.register_capability(HOME_MAP_CAPABILITY)"
     ) + 1
+    # The home style of the realistic 3D look, only with a store that takes it.
+    assert 'HOME_MAP_DECOR_CAPABILITY = "home_map_decor"' in const
+    assert "coordinator.register_capability(HOME_MAP_DECOR_CAPABILITY)" in lines
     # The op hands the iPhone's scanned rooms to the store.
     views = _VIEWS.read_text()
     assert 'scanned=ctx.payload.get("scanned")' in views
