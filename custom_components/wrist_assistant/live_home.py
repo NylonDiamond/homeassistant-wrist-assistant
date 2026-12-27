@@ -63,9 +63,10 @@ _NOT_A_DOOR = (
 )
 # A temperature that is not a room's.
 _NOT_A_ROOM = (
-    "fridge", "refrigerator", "freezer", "oven", "cpu", "processor", "chip", "device", "battery", "water", "boiler",
-    "plug", "phone", "outside", "outdoor", "target", "setpoint", "feels like", "dew point", "flow", "printer", "nozzle",
-    "bed",
+    "fridge", "refrigerator", "freezer", "oven", "kettle", "stove", "grill", "smoker", "meat", "probe", "cpu", "gpu",
+    "processor", "chip", "device", "battery", "water", "boiler", "washer", "dryer", "dishwasher", "server", "router",
+    "disk", "plug", "outlet", "phone", "outside", "outdoor", "target", "setpoint", "feels like", "dew point", "flow",
+    "printer", "nozzle", "bed", "pool", "spa", "hot tub", "aquarium", "tank", "sauna", "soil",
 )
 
 # A room's kind by a word its name has, or starts with; the first that fits.

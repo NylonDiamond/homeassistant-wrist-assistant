@@ -527,7 +527,7 @@ export function liveOptionAccepts(option: LiveOption, value: unknown): LiveValue
 const THING_WORDS = [
   "fridge", "refrigerator", "freezer", "oven", "plug", "outlet", "phone", "watch", "tablet", "cpu", "processor", "chip", "device", "battery", "water", "boiler", "washer",
   "dryer", "dishwasher", "printer", "server", "router", "disk", "target", "setpoint", "dew", "feels", "underfloor", "supply", "return", "max", "min", "highest", "lowest",
-  "stove", "grill", "smoker", "meat", "probe", "pool", "spa", "hot tub", "aquarium", "tank", "car", "engine", "motor", "coolant", "tire", "charger", "inverter", "gpu", "nas",
+  "stove", "kettle", "grill", "smoker", "meat", "probe", "pool", "spa", "hot tub", "aquarium", "tank", "car", "engine", "motor", "coolant", "tire", "charger", "inverter", "gpu", "nas",
   "compressor", "sauna", "soil",
 ];
 

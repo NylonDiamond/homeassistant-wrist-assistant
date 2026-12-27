@@ -223,7 +223,7 @@ function doorWords(entity: LiveEntity): string[] {
 
 /** The things in a room whose temperature is not the room's. The app has the
  * same words (`LiveRoomWarmth` in LiveRoom.swift). */
-const THINGS = ["fridge", "refrigerator", "freezer", "oven", "grill", "water", "pool", "aquarium", "battery", "chip", "cpu", "processor", "outlet", "plug", "phone"];
+const THINGS = ["fridge", "refrigerator", "freezer", "oven", "kettle", "printer", "grill", "water", "pool", "aquarium", "battery", "chip", "cpu", "processor", "outlet", "plug", "phone"];
 
 /** Whether a temperature is of a thing in the room and not of its air. */
 function liveIsOfThing(entity: LiveEntity): boolean {

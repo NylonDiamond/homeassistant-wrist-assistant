@@ -1,0 +1,800 @@
+import{v as Fo}from"./stacks-chunk-H3VEXI24.js";import{a as Ho,c as qo,d as he,h as jo,j as zo,k as ln}from"./stacks-chunk-GWM2BDBI.js";import{Aa as Eo,Ha as dn,Ia as ft,Ja as Mo,La as gt,bb as No,cb as _o,db as Ko,w as Do,za as Ro}from"./stacks-chunk-Z6HXWBLZ.js";import{a as xo,b as ct,n as ut,o as Se,q as To}from"./stacks-chunk-IHQCWFKT.js";import{D as Bo}from"./stacks-chunk-ZNJDUZX6.js";import{r as cn,u as Uo}from"./stacks-chunk-G2VBFGLH.js";import{e as nn,g as on}from"./stacks-chunk-S2I4XNLV.js";import{Ga as go,Ha as mo,La as yo,Oa as wo,Pa as bo,Qa as vo,S as ho,Ua as ko,W as fo,a as dt,h as uo}from"./stacks-chunk-JHGX4573.js";import{B as Te,E as lt,T as pt,U as Po,X as $o,Yh as So,dk as Wo,li as rn,mi as Lo,pe as an,sj as sn,uj as Oo,vi as Ao,wj as ht,xj as Io,yj as Co,z as $e}from"./stacks-chunk-6HUI77JO.js";import{Ia as Go,_a as Vo}from"./stacks-chunk-EY6YBEWI.js";import{d as po}from"./stacks-chunk-GTANDLRU.js";import{a as lo,b as co}from"./stacks-chunk-76S5GAHA.js";import{a as Mi}from"./stacks-chunk-VK3J5KGL.js";import{d as ro,e as so,q as tn}from"./stacks-chunk-LY5TOUWC.js";import{A as X,B as Xt,D as Zt,E as rt,L as Qi,M as Xi,N as Zi,O as eo,S as to,T as no,U as io,aa as se,b as Jt,ba as en,ca as oo,da as st,i as Bi,ja as ao,k as Yi,m as Ji,o as xe,u as Qt,z as Pe}from"./stacks-chunk-YALZ2OXE.js";import{k as Ri}from"./stacks-chunk-EFBARCJY.js";import{Bb as ot,Cb as Gt,Db as Vt,Eb as Ni,Fb as _i,Gb as Ki,Ib as Bt,Jb as Fi,Kb as Hi,Ob as ve,d as pe,lb as Ut,mb as O,yb as nt,zb as it}from"./stacks-chunk-QWBJQNMY.js";import{a as V,j as Ei}from"./stacks-chunk-HG7G4FWA.js";import{b as M,c as ge}from"./stacks-chunk-IC6NNBQN.js";import{Lh as x,hg as et,mg as Ci,ng as Wi,pf as Bn,qf as Yn,wg as Q,xg as tt}from"./stacks-chunk-LDHOACMN.js";import{$ as ke,X as w,aa as zi,ca as Ui,da as Gi,fa as ue,ha as Yt,ma as Vi,wa as at}from"./stacks-chunk-5BKO2FKU.js";import{d as N,e as qi,f as ji,g as _}from"./stacks-chunk-TNBBKIMA.js";import{D as Jn,I as Rt,Ia as Et,J as Qn,K as Xn,Nc as Li,Xc as Ai,Yc as zt,Zc as Oi,_c as Ii,ea as Zn,m as ne}from"./stacks-chunk-DLWH4X6C.js";import{b as Di}from"./stacks-chunk-MK36K5LQ.js";import{b as C,f as p,g as Un,h as Gn,i as g,l as Vn}from"./stacks-chunk-GHN5HH5K.js";import{Id as $i,Jd as Ti,Ld as Ze,Md as Si,bd as qt,c as pi,cd as Qe,d as ae,fd as fi,h as ui,hd as gi,id as jt,jd as mi,ld as yi,od as wi,pd as bi,qd as vi,rd as ki,sd as xi,td as Xe,ud as ce,v as hi,vd as re,wd as Pi,x as Je,y as Ht}from"./stacks-chunk-WFW2O6OB.js";import{G as $,H as ai,I as ye,J as P,K as we,L as Ue,S as L,T,U as Ge,V as Ft,Y as ri,a as Mt,b as ie,d as ei,da as Ve,e as ti,ea as si,g as me,ga as di,h as H,i as Nt,j as _t,ja as Be,k as G,l as ni,m as Kt,ma as li,n as ii,na as ci,oa as J,p as oe,q as ze,r as le,sa as be,t as oi,ta as Ye}from"./stacks-chunk-XXUDZNLE.js";import{a as W}from"./stacks-chunk-2SQX62BC.js";var Yo={36:[[12,24],[18],[12],[24]],24:[[12]]},Tr={24:2/3,36:1/2},Sr=4,Ae=e=>e.row+e.rowSpan;function Lr(e,t,n){return new Set((Yo[n-t]??[]).flat().filter(i=>e.every(o=>o.col>=t+i||o.col+o.colSpan<=t+i)))}function Ar(e,t,n){let i=Yo[n-t]??[],o=[],a=0;for(let s of[...e].sort((d,l)=>d.row-l.row||d.col-l.col))o.length>0&&s.row<a?o.at(-1).push(s):o.push([s]),a=Math.max(a,Ae(s));let r=[];for(let s of o){let d=Lr(s,t,n),l=r.at(-1),c=new Set([...l?.cuts??[]].filter(h=>d.has(h)));l!==void 0&&i.some(h=>h.every(f=>c.has(f)))?(l.cuts=c,l.tiles.push(...s)):r.push({cuts:d,tiles:[...s]})}return r.map(s=>({way:i.find(d=>d.every(l=>s.cuts.has(l)))??[],tiles:s.tiles}))}function Or(e,t,n){let i=new Map,o=0;for(let a of[...new Set(e.flatMap(r=>[r.row,Ae(r)]))].sort((r,s)=>r-s)){let r=e.filter(s=>Ae(s)===a).map(s=>i.get(s.row)+1);o=Math.max(Math.round((a-t)*n),o,...r),i.set(a,o)}return i}function Jo(e){let t=new Array(e.length),n=(o,a,r,s)=>{let d=Math.min(...o.map(u=>u.row)),l=Math.max(...o.map(Ae))-d,c=12/(r-a),h=l<=Sr?1:Tr[r-a]??1,f=Or(o,d,h);for(let u of o){let m=Math.min(Math.round((u.col-a)*c),11),b=Math.round((u.col-a+u.colSpan)*c),k=f.get(u.row),y=f.get(Ae(u));t[u.at]={col:m,row:s+k,colSpan:Math.min(Math.max(b-m,1),12-m),rowSpan:y-k}}return s+f.get(d+l)},i=(o,a,r,s)=>{let d=s;for(let{way:l,tiles:c}of Ar(o,a,r)){if(l.length===0){d=n(c,a,r,d);continue}let h=[a,...l.map(f=>a+f),r];for(let f=1;f<h.length;f++){let u=h[f-1],m=h[f],b=c.filter(k=>u<=k.col&&k.col<m);b.length>0&&(d=m-u>18?i(b,u,m,d):n(b,u,m,d))}}return d};return i(e.map((o,a)=>({...o,at:a})),0,36,0),t}var Qo=5;function Ir(e){let{homeMapLive:t,...n}=e;if(!$(n.live)||n.live.face!=="roompane")return n;let i=$(n.live.set)?n.live.set.area:void 0;return{...n,live:{face:"room",...i?{set:{area:i}}:{}},rowSpan:Math.min(typeof n.rowSpan=="number"?n.rowSpan:Qo,Qo)}}function Xo(e){let t=P(e).map(Ir),n=Jo(t.map(J)),i=t.map((d,l)=>{let{col:c,row:h,colSpan:f,rowSpan:u}=n[l];return{...d,gridCol:c,gridRow:h,colSpan:f,rowSpan:u}}),{fitToScreen:o,tileGap:a,...r}=oe(e,"iphone"),s=a===void 0||a===ie.tileGap?{}:{tileGap:a};return{...r,...s,items:i}}function Zo(e){let t=P(e),n=e.mapPage===!0?t.map((i,o)=>o===0?{...i,gridCol:0,gridRow:0,colSpan:36,rowSpan:lo}:i):co(t);return oe({...e,...ie,items:n},"ipad")}var B=12;function un(e,t){return t.some(n=>me(n,e))?Mt.filter(n=>n!==e&&t.some(i=>H(i)===n)):[]}function Vd(e,t){return Mt.filter(n=>n!==t&&e.pages.some(i=>Ui(i,n)))}function Bd(e,t){return`Copy to my ${N(e,t)}`}function Cr(e){let t=n=>/ on this one$/.test(n)?"joined":/ on this page already$/.test(n)?"twice":/\bpage\b/.test(n)?"page":"tile";return e.map(({name:n,reason:i})=>({name:n,why:t(i)}))}function de(e,t,n){let i=N(t,n),o=(a,r,s)=>{let d=e.filter(l=>l.why===a).map(l=>l.name);return d.length===0?[]:[`Left out: ${_(d)}. ${d.length===1?r:s}`]};return[...o("tile",`The ${i} cannot show it.`,`The ${i} cannot show them.`),...o("page",`The ${i} does not have the page it opens.`,`The ${i} does not have the pages they open.`),...o("joined","The page it opens is on the new one.","The pages they open are on the new one."),...o("twice","The new page has it once.","The new page has them once.")]}var hn=new Set(["divider","spacer","designer"]),na=new Set(["divider","designer"]);function pn(e,t,n,i){if(hn.has(T(L(e))))return!0;let o=typeof e.tileControl=="string"?e.tileControl:void 0,a=re(e),r=s=>xo({...o===void 0?{}:{control:o},...s===void 0?{}:{live:s}},G(t),n,i);return a.length===0?r():a.every(s=>r(s.id))}function Wr(e,t,n,i){if(hn.has(T(L(e))))return{colSpan:t,rowSpan:n};let o=Math.max(t,2),a=Math.max(n,2),r=re(e);if(pn(e,i,o,a))return{colSpan:o,rowSpan:a};let s=r.length===0?5:Math.max(...r.flatMap(l=>l.size[G(i)].least.map(([,c])=>c))),d;for(let l=o;l<=B;l++)for(let c=a;c<=Math.max(a,s);c++)pn(e,i,l,c)&&(d===void 0||l*c<d.colSpan*d.rowSpan)&&(d={colSpan:l,rowSpan:c});return d??{colSpan:o,rowSpan:a}}function ea(e,t){return e.row<t.row+t.rowSpan&&t.row<e.row+e.rowSpan&&e.col<t.col+t.colSpan&&t.col<e.col+e.colSpan}function Dr(e,t,n){let i={...J(e)},o=ut(e,t),a=Wr(o,i.colSpan,i.rowSpan,n),r={...i,...a,col:Math.max(0,Math.min(i.col,B-a.colSpan))};return{tile:e,is:T(L(e)),was:i,size:a,place:r,works:()=>pn(o,n,r.colSpan,r.rowSpan)}}var Y=e=>e.row+e.rowSpan;function mt(e,t,n){let i=e.map(s=>Dr(s,t,n)).sort((s,d)=>s.was.row-d.was.row||s.was.col-d.was.col),o=P(t).map(s=>({...J(s)})),a=e.some(s=>re(ut(s,t)).length>0),r=0;for(let[s,d]of a?Rr(o):[[0,1/0]]){let l=h=>h.row>=s&&h.row<d,c=i.filter(h=>l(h.was));if(c.length!==0){Er(c,o.filter(l),a);for(let h of c)h.place.row+=r;r=Math.max(...c.map(h=>Y(h.place)))}}return i.sort((s,d)=>s.place.row-d.place.row||s.place.col-d.place.col).map(({place:s,tile:d})=>({...d,gridCol:s.col,gridRow:s.row,colSpan:s.colSpan,rowSpan:s.rowSpan}))}function Rr(e){let t=[];for(let n of[...e].sort((i,o)=>i.row-o.row)){let i=t.at(-1);i!==void 0&&n.row<i[1]?i[1]=Math.max(i[1],Y(n)):t.push([n.row,Y(n)])}return t}function Er(e,t,n){let i=[];for(let{place:d}of e){for(;;){let l=i.filter(c=>ea(c,d));if(l.length===0)break;d.row=Math.min(...l.map(Y))}i.push(d)}let o=e.every(d=>d.place.row===d.was.row);Nr(i);let a=t.length>e.length,r=e.some(({was:d,size:l})=>d.colSpan!==l.colSpan||d.rowSpan!==l.rowSpan);if(!n||!(a||r)||o&&!a&&!ta(t))return;let s=Math.max(...i.map(Y));for(let{place:d,is:l}of e)if(!na.has(l))for(;Y(d)<s&&!i.some(c=>c!==d&&ea(c,{...d,rowSpan:d.rowSpan+1}));)d.rowSpan++;(!ta(i)||!e.every(d=>d.works()))&&Mr(e)}function Mr(e){let t=o=>o.reduce((a,r)=>a+r.place.colSpan,0),n=[];for(let o of e){Object.assign(o.place,o.size,o.is==="divider"?{colSpan:B}:{});let a=n.at(-1);a!==void 0&&t(a)+o.place.colSpan<=B?a.push(o):n.push([o])}let i=0;for(let o of n){let a=o.filter(d=>!na.has(d.is));for(let d=a.length===0?0:B-t(o);d>0;d--)a.reduce((l,c)=>c.place.colSpan<l.place.colSpan?c:l).place.colSpan++;let r=Math.max(...o.map(d=>d.place.rowSpan));for(let d=0;d<B;d++){for(let l of a)l.place.rowSpan=r+d;if(a.every(l=>l.works()))break}let s=0;for(let{place:d}of o)d.row=i,d.col=s,s+=d.colSpan;i=Math.max(...o.map(d=>Y(d.place)))}}function Nr(e){let t=new Set(e.flatMap(i=>Array.from({length:i.rowSpan},(o,a)=>i.row+a))),n=new Map([...t].sort((i,o)=>i-o).map((i,o)=>[i,o]));for(let i of e)i.row=n.get(i.row)}function ta(e){if(e.length===0)return!1;let t=new Set;for(let n of e)for(let i=n.row;i<Y(n);i++)for(let o=n.col;o<Math.min(n.col+n.colSpan,B);o++)t.add(i*B+o);return t.size===B*(Math.max(...e.map(Y))-Math.min(...e.map(n=>n.row)))}function ia(e,t,n,i){if(!ri(e,G(t)))return"tile";let o=L(e),a=T(o)==="page"||T(o)==="show_page"?Ge(o):void 0;if(!(a===void 0||i!==void 0&&w(a,i)))return n.hasPage?.(a)===!1?"page":void 0}function oa(e,t,n){return Ze(e,i=>t.hasPage?.(i)===!1&&!(n!==void 0&&w(i,n)))}function Oe(e,t){let n=(t.nameOf??(i=>Be(i)))(e).trim();return n===""?Ve(T(L(e))):n}function fn(e,t,n={}){let i=[],o=[];for(let a of P(e)){let r=ia(a,t,n,we(e));r===void 0?o.push(oa(a,n,we(e))):i.push({name:Oe(a,n),why:r})}return{tiles:o,leftOut:i}}function Ie(e,t,n={}){if(!Array.isArray(e.items))return{page:oe(e,t),leftOut:[]};let i=ii(e)?Xo(e):void 0,o=i===void 0?e:{...i,items:mt(P(i),i,"iphone")},{tiles:a,leftOut:r}=fn(o,t,n),s={...o,items:mt(a,o,t)};return{page:t==="ipad"?Zo(s):s,leftOut:r}}function yt(e,t,n){return t.filter(i=>me(i,e)&&n?.(i.ownerId)!==!0)}function aa(e,t,n){return{what:"page",itemId:e.id,name:e.name,kind:t,owners:n.slice(0,1).map(i=>i.ownerId),busy:!1}}function ra(e,t,n,i){let{note:o,...a}=e;return{...a,owners:t.filter(r=>w(r.ownerId,n)?i:e.owners.some(s=>w(s,r.ownerId))).map(r=>r.ownerId)}}function sa(e,t){let{note:n,beside:i,...o}=e;return{...o,...t===void 0?{}:{beside:t}}}function da(e){return _(e.map(t=>t.trim()).filter(t=>t!=="")).slice(0,80).trim()}function la(e,t){let{note:n,...i}=e;return{...i,joinName:t}}function gn(e,t,n){if(e.beside?.length===0)return"Pick a page to put beside it.";if(e.beside!==void 0&&e.joinName?.trim()==="")return"Give the page a name.";if(!(e.owners.length>0||n))return t.length===0?"Only a Home Assistant administrator can make a page no device has.":"Tick a device for the copy."}async function ca(e,t,n,i,o){let a=gn(t,yt(t.kind,n),i);if(a!==void 0)return{...t,busy:!1,note:{kind:"warn",text:a}};let r=t.beside===void 0?void 0:t.joinName?.trim()??o,s=await e.copyToKind(t.itemId,t.kind,{ownerIds:t.owners,...t.beside===void 0?{}:{withItemIds:t.beside},...r?{name:r}:{}});if(!s.ok)return{...t,busy:!1,note:{kind:"err",text:`Not copied. ${s.text}`}};let{note:d,...l}=t,c=n.filter(u=>t.owners.some(m=>w(m,u.ownerId))).map(u=>u.name),h=N(t.kind,n),f=c.length===0?", on no device yet":`, on ${_(c)}`;return{...l,busy:!1,done:{itemId:s.reply.id,said:t.beside===void 0?`${t.name} is now ${ze(h)} page too${f}.`:r?`${r} is a new ${h} page, with the ${t.beside.length===1?"two":"three"} pages side by side${f}.`:`${t.name} and ${t.beside.length===1?"the other page":"the two others"} are side by side on a new ${h} page${f}.`,leftOut:de(Cr(s.reply.left_out??[]),t.kind,n)}}}function Ce(e,t){return P(e).filter(n=>t.some(i=>ae(i,n.id)))}function _r(e,t,n,i,o={}){let a={page:n,added:[],there:0,leftOut:[]};for(let r of Ce(e,t)){let s=ia(r,i,o);if(s!==void 0){a.leftOut.push({name:Oe(r,o),why:s});continue}if(ve(a.page,L(r))!==void 0){a.there+=1;continue}let{groupId:d,...l}=ut(r,e),c=Je({...oa(l,o),...Fr(l,i)});a.page=hi(a.page,To($o(c,e,a.page),a.page),!0),a.added.push(String(c.id))}return a}function Kr(e){let[t]=re(e);return t===void 0?{}:{live:t.id}}function Fr(e,t){let n=J(e),i=T(L(e));return hn.has(i)?{colSpan:n.colSpan,rowSpan:n.rowSpan}:ct({id:"",kind:i,control:ht(e),...Kr(e)},G(t))}function Hr(e,t){let n=t.filter(a=>e.some(r=>w(r,a.ownerId)));if(n.length===0)return"Not shown yet";if(n.length===1)return n[0].name;let i=H(n[0]),o=n.every(a=>H(a)===i)?qi(i,n):"devices";return`On ${n.length} ${o}`}function pa(e,t,n,i){return Gi(e,t).filter(o=>!$(o.item.dynamicConfig)&&o.item.mapPage!==!0).map(o=>{let a=n.length>0&&n.every(r=>ve(o.item,L(r))!==void 0);return{itemId:o.id,name:o.name,off:a,where:a?"Already there":Hr(o.owners,i)}})}var qr=4;async function ua(e,t,n,i,o,a={}){try{for(let r=qr;;r--){let s=await e.readItem("pages",i),d=Array.isArray(s.document.pages)?s.document.pages:[],l=d.find($);if(l===void 0)return{ok:!1,text:"That page is gone."};let c=_r(t,n,l,o,a),h=s.name??(typeof l.name=="string"?l.name:"the page"),f={ok:!0,itemId:i,pageName:h,added:c.added,there:c.there,leftOut:c.leftOut};if(c.added.length===0)return f;try{return await e.saveItem("pages",i,s.revision,{...s.document,pages:d.map(u=>u===l?c.page:u)}),f}catch(u){if(tt(u)!=="conflict"||r<=1)throw u}}}catch(r){return{ok:!1,text:Q(r)}}}function ha(e,t={}){return e.length===1?Oe(e[0],t):`${e.length} tiles`}function fa(e,t){let n=e.added.length;return n===0?e.there>0?`${e.pageName} has ${e.there===1?"it":"them"} already.`:`Nothing went to ${e.pageName}.`:e.there>0||e.leftOut.length>0?`${n} ${n===1?"tile is":"tiles are"} on ${e.pageName} too.`:`${t} ${n===1?"is":"are"} on ${e.pageName} too.`}function ga(e,t){return n=>zi(e,t,n)!==void 0}var ma="wrist_assistant/ready_page";async function el(e,t=!1){return e.connection.sendMessagePromise({type:`${ma}/choices`,...t?{device_kind:"ipad"}:{}})}async function tl(e,t){return(await e.connection.sendMessagePromise({type:`${ma}/build`,...t})).page}var jr=["id","gridCol","gridRow","colSpan","rowSpan","customLabel","icon","tileControl","live","dress","cameraTileLive","cameraTileStream","showWhen","showWhenTemplate"];function ya(e,t){let n=(Array.isArray(e.items)?e.items:[]).map(i=>{let o=L(i);if(!Object.hasOwn(t.states,o)||it(o)===void 0)return i;let a={..._i(ot(t,o),e)};for(let r of jr)Object.hasOwn(i,r)&&(a[r]=i[r]);return ki(i)&&!Object.hasOwn(i,"customLabel")&&delete a.customLabel,Object.fromEntries(Object.entries(a).sort(([r],[s])=>r<s?-1:r>s?1:0))});return{...e,items:n}}var Z=17;function mn(e,t,n){let i=t===void 0?void 0:e?.render(t,Z,"#ffffff");return p`<span class="at-chip" style=${`--k:${ci(li(n),"#8E8E93")}`}>
+    <svg width=${Z} height=${Z} viewBox=${`0 0 ${Z} ${Z}`} aria-hidden="true">${i??Un`<circle cx=${Z/2} cy=${Z/2} r=${Z/5} fill="#ffffff" />`}</svg>
+  </span>`}function wa(e,t,n,i){let o=nt(ot({states:t},n),i);return mn(e,o.icon,o.color)}var ba=C`
+  .at-chip {
+    flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--k, #8E8E93) 62%, #17191d);
+  }
+  .at-chip > svg { width: 17px; height: 17px; display: block; }
+`;function zr(e,t){return e.name.localeCompare(t.name)}function Ur(e){let{hass:t,onPage:n,hidden:i}=e,o={},a=new Map,r=0;for(let[f,u]of Object.entries(t.states??{})){if(u===void 0)continue;let m=it(f);if(m===void 0){r+=1;continue}i?.has(f)===!0&&!n.has(f)||(a.set(f,si(m.domain)),o[f]=u)}let s=bo(t),d=f=>({...f,kind:a.get(f.entityId)??""}),l=wo(o,void 0,s).map(d),c=new Map;for(let f of l)c.set(f.kind,(c.get(f.kind)??0)+1);let h=[...c].map(([f,u])=>({name:f,count:u})).sort(zr);return{candidates:l,kinds:h,leftOut:r}}function ml(e,t,n,i){let o=n===""?e:e.filter(a=>a.kind===n);return vo(o,t,Number.POSITIVE_INFINITY,i===void 0?void 0:a=>a.area===i)}var va=class{constructor(){this.ids=[];this.names=[];this.registries=[];this.shownKey=""}poolFor(t){let{hass:n}=t,i=[],o=[];for(let d in n.states)i.push(d),o.push(n.states[d]?.attributes?.friendly_name);let a=[n.entities,n.devices,n.areas],r=[...t.onPage].filter(d=>t.hidden?.has(d)===!0).sort().join(`
+`);return this.pool!==void 0&&r===this.shownKey&&t.hidden===this.hidden&&yn(i,this.ids)&&yn(o,this.names)&&yn(a,this.registries)||(this.pool=Ur(t),this.ids=i,this.names=o,this.registries=a,this.shownKey=r,this.hidden=t.hidden),this.pool}};function yn(e,t){if(e.length!==t.length)return!1;for(let n=0;n<e.length;n+=1)if(e[n]!==t[n])return!1;return!0}var bt=60;function yl(e,t,n){let i=Math.max(t,bt),o=n>=0?Math.ceil((n+1)/bt)*bt:0;return Math.min(e,Math.max(i,o))}function Gr(e,t,n){return n===0?-1:Math.max(0,Math.min(n-1,e+t))}function Pa(e,t,n){if(n.length===0)return-1;let i=n[t];if(i===void 0)return 0;if(e==="ArrowLeft"||e==="ArrowRight")return Gr(t,e==="ArrowLeft"?-1:1,n.length);let o=e==="ArrowDown",a=c=>o?c>i.top+1:c<i.top-1,r=n.map((c,h)=>({b:c,i:h})).filter(({b:c})=>a(c.top));if(r.length===0)return t;let s=r.reduce((c,h)=>o?Math.min(c,h.b.top):Math.max(c,h.b.top),o?1/0:-1/0),d=c=>c.left+c.width/2,l=c=>Math.abs(d(c)-d(i));return r.filter(({b:c})=>Math.abs(c.top-s)<=1).reduce((c,h)=>l(h.b)<l(c.b)?h:c).i}function wl(e,t){return e.findIndex(n=>!t.has(n.entityId))}var bl={label:Vr("designer"),hint:"Draw the tile yourself in the complication editor: values, gauges, charts, lists and taps"};function Vr(e){return Ft[e]??e}var D=e=>Ft[e]??e,ka=e=>nt({entityId:e},void 0).icon,vl=[{key:"musicHub",label:D("music_hub"),chip:"Media",icon:O.musicHub.add.icon,hint:"Now playing, on your Music Assistant speakers",done:`Added a ${D("music_hub")} tile.`},{key:"template",label:D("template"),chip:"Others",icon:O.template.add.icon,hint:"Shows text from a Home Assistant template",done:`Added a ${D("template")} tile.`},{key:"assist",label:D("assist"),chip:"Others",icon:ka(Gt),hint:"Ask Home Assistant's Assist by voice",done:`Added an ${D("assist")} tile.`},{key:"speak",label:D("speak_message"),chip:"Others",icon:ka(Vt),hint:"Says a message out loud on your speakers",done:`Added a ${D("speak_message")} tile. Pick its speakers in the tile's settings before saving.`},{key:"pointControl",label:D("point_control"),chip:"Others",icon:O.pointControl.add.icon,hint:"Aim at a device to control it",done:`Added a ${D("point_control")} tile.`},{key:"leaving",label:O.house.add.leaving.customLabel,chip:"Others",icon:O.house.add.leaving.icon,hint:"Turns off lights, fans and players, with Undo",done:`Added the ${O.house.add.leaving.customLabel} tile.`},{key:"hush",label:O.house.add.hush.customLabel,chip:"Others",icon:O.house.add.hush.icon,hint:"Quiets the players, and plays them again",done:`Added the ${O.house.add.hush.customLabel} tile.`},{key:"lockup",label:O.house.add.lockup.customLabel,chip:"Others",icon:O.house.add.lockup.icon,hint:"Locks up and arms, after a look at what is open",done:`Added the ${O.house.add.lockup.customLabel} tile.`},{key:"check",label:O.house.add.check.customLabel,chip:"Others",icon:O.house.add.check.icon,hint:"Low batteries, offline devices, updates, backups",done:`Added the ${O.house.add.check.customLabel} tile.`}],kl={spacer:{label:D("spacer"),icon:void 0,hint:"Empty space between tiles",also:"spacer"},header:{label:D("divider"),icon:void 0,hint:"A line across the page, with a title if you like"},pageLink:{label:D("page"),icon:Ut.pageLink.icon,hint:"Goes to another page"},peekLink:{label:D("show_page"),icon:Ut.peekLink.icon,hint:"Opens a page over this one for a quick look"},httpAction:{label:D("http_action"),icon:Bt("httpAction").icon,hint:"Runs one of your HTTP actions"},statusPage:{label:D("status_page"),icon:Bt("statusPage").icon,hint:"Opens one of your status pages"}};function xl(e){return e.startsWith("live:")?gi(e.slice(5)):void 0}var Br="Other tiles",Pl={rooms:"Rooms and scenes",lights:"Lights and shades",doors:"Doors and locks",warm:"Warm and cool",music:"Music and TV",people:"People",safety:"Cameras and safety",energy:"Energy and water",sky:"Sky and weather",time:"Days and time",things:"Things you have",any:"For anything",go:"Go somewhere",layout:"Layout",house:"House buttons",do:"Do something",show:"Show something"},vt=[{key:"rooms",boards:[1,10,23],faces:["nursery","roompane"]},{key:"lights",boards:[31,32,41]},{key:"doors",boards:[35,42]},{key:"warm",boards:[9,34,43]},{key:"music",boards:[36,44,45]},{key:"people",boards:[15,46]},{key:"safety",boards:[7,18,47]},{key:"energy",boards:[21,48]},{key:"sky",boards:[49],faces:["sunpath"]},{key:"time",boards:[37,50]},{key:"things",boards:[22,33,38,51]},{key:"any",boards:[52],faces:["count","head"]}],$l=vt.map(e=>e.key);function Yr(e){return(vt.find(t=>t.faces?.includes(e.id))??vt.find(t=>e.board!==null&&t.boards.includes(e.board)))?.key??"things"}var Tl=4;function Jr(){let e=bi();return vt.map(({key:t})=>({key:t,cards:e.filter(n=>Yr(n)===t).map(n=>`live:${n.id}`)}))}var xa=12;function Sl(e,t,n,i){let o=e.trim().toLowerCase().split(/\s+/).filter(r=>r!=="");return o.join("").length<3?[]:fi.filter(r=>{let s=r.name.toLowerCase();return o.every(d=>s.includes(d))&&!r.fits.some(d=>d.none)&&(i.later||!ce(r))&&lt(n,r)}).slice(0,xa).flatMap(r=>{let s=r.fits.some(c=>c.roles!==void 0),d=t.filter(c=>yi(r,$e(n,c.entityId),s?Te(n,c.entityId):[])),l=[...d.filter(c=>c.area===i.room),...d.filter(c=>c.area!==i.room)].slice(0,xa);return l.length===0?[]:[{face:r,devices:l}]})}var Ll=[...Jr(),{key:"go",cards:["pageLink","peekLink","statusPage"]},{key:"layout",cards:["spacer","header"]},{key:"house",cards:["leaving","hush","lockup","check"]},{key:"do",cards:["assist","speak","httpAction","pointControl"]},{key:"show",cards:["musicHub","template","homeMap","mapPage","designer"]}];function Al(e,t,n){let i=e.trim().toLowerCase().split(/\s+/).filter(a=>a!=="");if(i.length===0)return!0;let o=`${t.label} ${t.hint} ${t.also??""} ${n}`.toLowerCase();return i.every(a=>o.includes(a))}function Ol(e,t){return e<=0?"":t?"On the page":`${e} on the page`}var Il="On this page",Cl="Added";function Wl(e,t,n){let i=e.trim().toLowerCase();return i===""||!t.some(o=>o.toLowerCase().startsWith(i))?!1:!n.some(o=>o.name.toLowerCase().startsWith(i))}var Dl=24,Rl="addTile:maybe",El={title:"Add a tile",back:"Page",backTitle:"Back to the page's settings",start:"Click a device to see its looks, or drag it onto the page",startTouch:"Tap a device to see its looks",pickLook:"pick a look",looksOpen:"looks open",addFirst:"Add it",takeOut:"Take it out again",undo:"Undo",done:"Done",devices:"Your devices",all:"Add all",add:"Add",cancel:"Cancel",suggested:"Suggested for this page",others:Br,othersLine:"Rooms, energy, links, house actions and more",looks:"Looks",whichDevice:"Which device should it be for?",whichRoom:"Which room is the tile for?",whichCar:"Which car is the tile for?",search:"Search your home",noKinds:"No tile of that name."};function Ml(e,t){switch(e){case"template":case"pointControl":return{kind:e};case"musicHub":return{kind:"musicHub",players:Fi(t)};case"assist":return{kind:"entity",entityId:Gt,picker:O.assist.add.picker};case"speak":return{kind:"entity",entityId:Vt,picker:O.speak.add.picker};case"leaving":case"hush":case"lockup":case"check":return{kind:"entity",entityId:Ni[e]}}}function Nl(e,t){if(e==="musicHub"&&t===!1)return Hi}function _l(){return ne("iPhone only","Phone only")}function Kl(){return`Only the ${ne("iPhone","phone")} draws these. A watch's page cannot have them.`}var wt=e=>O.phoneTiles[e]?.add.icon,Fl=[{key:"map",label:"Map",icon:wt("map"),hint:"Shows people and places on a map",done:"Added a Map tile."},{key:"chart",label:"Chart",icon:wt("chart"),hint:"Graphs a sensor's history",done:"Added a Chart tile."},{key:"textField",label:"Text field",icon:wt("textField"),hint:"Sends typed text to a Home Assistant entity",done:"Added a Text field tile."},{key:"web",label:"Web card",icon:wt("web"),hint:"Shows a web page",done:"Added a Web card tile."}];function Hl(e){return{kind:e}}function ql(e,t){switch(e){case"onPage":return t?`${t} is already on this page.`:"That tile is already on this page.";case"smartPage":return"This page fills itself with tiles, so none can be added by hand.";case"mapPage":return"This is a map page: it holds its Home map tile alone, so no tiles can be added. Press Make it a normal page in its settings to add some.";case"systemPage":return"This page belongs to the app, so no tiles can be added to it.";case"noPage":return"This page is gone. It may have been deleted somewhere else.";case"badItems":return"The tiles on this page could not be read, so adding one would lose them."}}var jl="Not added: a tile is being moved. Try it again.",zl="This screen is full, so it was not added.",Ul="This screen has no room for all of them, so none were added.";function Gl(e){return`Add ${e} tiles?`}function Vl(e){return e<=0?"":e===1?"1 tile added.":`${e} tiles added.`}function Bl(e,t="watch"){if(e<=0)return;let n=Et(t);return e===1?`1 entity is left out: the ${n} has no tile for its kind.`:`${e} entities are left out: the ${n} has no tile for their kind.`}function Yl(e,t=bt){let n=Math.min(e,t);return n===e?`Show ${e} more`:`Show ${n} more (${e} left)`}function Jl(e,t,n,i="watch"){return n===0?`Home Assistant has no entity the ${Et(i)} has a tile for.`:e.trim()!==""?t===""?"Nothing matches that search.":"Nothing of that kind matches the search.":t===""?"Nothing to add.":"There is nothing of that kind."}var wn="Plain",$a=e=>`plain:${e}`;function Qr(e){return{key:e.id,name:e.name,hint:e.for,control:Qe,face:e}}function rc(e,t,n=!0){if(mi(t))return{live:[],plain:[]};let i=Xr(wi($e(e,t),Te(e,t)).filter(s=>(n||!ce(s))&&lt(e,s)).map(Qr)),o=Oo({entityId:t},e.states).filter(s=>s.value!==Qe),r=(o.length>0?o:i.length>0?[{value:sn,label:"Button"}]:[]).map(s=>({key:$a(s.value),name:s.label,hint:Do(T(t),s.value),control:s.value}));return{live:i,plain:r}}function Xr(e){let t=e[0];if(t===void 0)return[];let n=qt.filter(o=>o!==t.face?.feel).flatMap(o=>e.find(a=>a.face?.feel===o)??[]),i=[t,...n];return[...i,...e.filter(o=>!i.includes(o))]}var kt=6,Ta={all:!1},Zr={clear:"Clear",real:"Real",fun:"Fun",scenic:"Scenic",numbers:"Numbers"};function Sa(e){return qt.map(t=>({feel:t,label:Zr[t],count:e.filter(n=>n.face?.feel===t).length})).filter(t=>t.count>0)}var bn=e=>e.live.length>kt;function La(e,t,n){if(!bn(e))return e;if(t.all){let a=t.feel===void 0?[]:e.live.filter(r=>r.face?.feel===t.feel);return a.length===0?e:{live:a,plain:[]}}let i=e.live.slice(0,kt),o=i.some(a=>a.key===n)?void 0:e.live.find(a=>a.key===n);return{live:o===void 0?i:[...i.slice(0,-1),o],plain:e.plain}}function sc(e,t){return e.tileControl===Qe?Xe(e,t)?.id:$a(ht(e))}function es(e,t,n,i,o){let a=ye(t).find(l=>ae(l.id,n)),r=a===void 0?void 0:P(a).find(l=>ae(l.id,i));if(r===void 0)return t;if(o.face===void 0)return Io(t,n,i,o.control);let s=L(r),d=$i(t,n,i,o.face.id,$e(e,s),Te(e,s));for(let[l,c]of Object.entries(xi(r).with)){let h=Pi(o.face,l);if(h===void 0||c.every(u=>h.domains.includes(T(u))))continue;let f=c.filter(u=>h.domains.includes(T(u)));d=Ti(d,n,i,h,f.length===0?null:f)}return d}function dc(e,t,n){let i=Number(n.colSpan)||1,o=Number(n.rowSpan)||1;if(e.face===void 0?Co(e.control,i,o):vi(e.face,t,i,o))return;let a=xt(e,t,T(L(n)));return{id:String(n.id??""),cols:a.colSpan,rows:a.rowSpan}}function xt(e,t,n){if(e.face!==void 0){let[i,o]=e.face.size[t].first;return{colSpan:i,rowSpan:o}}return ct({id:"",kind:n,...e.control===sn?{}:{control:e.control}},t)}function lc(e,t,n,i){let o=typeof t.id=="string"&&t.id!==""?t.id:"T",a={pages:[{id:"P",items:[{...t,id:o}]}]};return{...P(ye(es(e,a,"P",o,n))[0])[0],gridCol:0,gridRow:0,...xt(n,i,T(L(t)))}}function vn(e,t,n){let{colSpan:i,rowSpan:o}=xt(e,t,n);return i>=o*1.9}function Aa(e,t,n){return t==="iphone"&&xt(e,t,n).colSpan>9&&!vn(e,t,n)}var Oa="240px",ts=7,xn=new WeakMap,Pn;function ns(e,t){return typeof IntersectionObserver>"u"?!1:(Pn??=new IntersectionObserver(n=>{for(let i of n)xn.get(i.target)?.(i.isIntersecting)},{rootMargin:Oa,scrollMargin:Oa}),xn.set(e,t),Pn.observe(e),!0)}function is(e){xn.delete(e),Pn?.unobserve(e)}var We=new Set,kn=0;function os(e){if(We.add(e),kn!==0)return;let t=()=>{let n=performance.now()+ts;for(let i of We)if(We.delete(i),i(),performance.now()>=n)break;kn=We.size>0?requestAnimationFrame(t):0};kn=requestAnimationFrame(t)}var $n=class extends Mi{constructor(){super(...arguments);this.seen=!1;this.stale=!0;this.job=()=>{!this.isConnected||!this.seen||!this.stale||this.draw===void 0||(this.stale=!1,this.setValue(this.draw()))}}render(n,i){return i()}update(n,[i,o]){let a=this.deps,r=a!==void 0&&a.length===i.length&&i.every((s,d)=>Object.is(s,a[d]));return this.deps=i,this.draw=o,r||(this.stale=!0),this.el===void 0&&n.parentNode instanceof Element&&this.look(n.parentNode),!this.stale||!this.seen&&this.el!==void 0?Gn:(this.stale=!1,o())}look(n){ns(n,o=>{this.seen=o,o&&this.stale&&os(this.job)})&&(this.el=n)}disconnected(){this.el!==void 0&&is(this.el),this.seen=!1,We.delete(this.job)}reconnected(){this.el!==void 0&&this.look(this.el)}},Pt=Di($n);var as=2.6;function rs(e,t,n){let i=e?.(t.page),o=i?.layout.tiles??[];if(i===void 0||o.length===0)return;let a=Math.min(...o.map(y=>y.x)),r=Math.min(...o.map(y=>y.y)),s=Math.max(...o.map(y=>y.x+y.width))-a,d=Math.max(...o.map(y=>y.y+y.height))-r;if(!(s>0&&d>0))return;let l=Math.min(n.width/s,n.height/d,as),c={...i.input(l),kindOnly:!0},h=t.states??{},f=t.pages??[],u=t.templates??new Map,m=Object.keys(h),b=m.length===0&&u.size===0&&f.length===0?c:{...c,pages:[...c.pages,...f],states:{...c.states,...h},testedIds:new Set([...c.testedIds??[],...m]),templates:new Map([...c.templates??[],...u])},k=y=>Math.round(y*l*100)/100;return p`<span class="at-pic" style=${`width:${k(s)}px;height:${k(d)}px`}>${o.map(y=>p`<span
+    class="at-pic-tile ${t.outline===!0&&y.tile.id===t.tile.id?"outline":""}"
+    style=${`left:${k(y.x-a)}px;top:${k(y.y-r)}px;width:${k(y.width)}px;height:${k(y.height)}px`}>${Wo(y.tile,{width:y.width,height:y.height},b,i.layout.unit)}</span>`)}</span>`}var Tn={one:{width:112,height:92},wide:{width:244,height:92},big:{width:244,height:158}},Sn={all:"All looks",fewer:"Fewer looks",kinds:"Kinds of look"};function ss(e,t,n){if(!bn(e))return{chips:[],foot:void 0};let i=e.live.length;if(!t.all)return{chips:[],foot:{id:`${n}all`,label:Sn.all,count:i,on:!1,to:{all:!0},says:`All ${i} looks`}};let o=Sa(e.live),a=o.find(s=>s.feel===t.feel)?.feel,r=(s,d,l)=>({id:`${n}feel-${s??"all"}`,label:d,count:l,on:a===s,to:{all:!0,...s===void 0?{}:{feel:s}},says:`${d}, ${l} ${l===1?"look":"looks"}`});return{chips:o.length<2?[]:[r(void 0,"All",i),...o.map(s=>r(s.feel,s.label,s.count))],foot:{id:`${n}fewer`,label:Sn.fewer,on:!1,to:Ta,says:`Show only the first ${kt}`}}}function ds(e,t){return`${t.name}. ${t.hint}${e.role==="option"&&e.on(t)?" Added.":""}`}function ls(e,t,n){let i=e.on(t),o=Aa(t,e.device,e.kind),a=o||vn(t,e.device,e.kind),r=e.events(t),s=e.role==="radio";return p`<button type="button" role=${e.role} id=${e.id?.(t)??g} data-look=${t.key}
+    class="tl-card ${i?"on":""} ${a?"wide":""} ${o?"big":""} ${e.lit?.(t)===!0?"hl":""}" ?disabled=${e.disabled===!0}
+    tabindex=${s&&n?"0":"-1"} aria-checked=${s?i?"true":"false":g} aria-selected=${s?g:i?"true":"false"}
+    aria-label=${ds(e,t)} title=${t.hint}
+    @mousedown=${s?void 0:d=>d.preventDefault()}
+    @pointerdown=${r.down} @pointermove=${r.move} @pointerleave=${r.leave} @click=${r.click}>
+    <span class="tl-well" style=${`--k:${t.face?.color??"#8E8E93"}`}>${Pt([t.key,...e.deps],()=>{let d=e.sample(t);return(d===void 0?void 0:rs(e.frame,d,o?Tn.big:a?Tn.wide:Tn.one))??p`<span class="tl-none">${x("shape")}</span>`})}</span>
+    <span class="tl-name"><span>${t.name}</span>${i?p`<i class="tl-tick" aria-hidden="true">${x("check")}</i>`:g}</span>
+  </button>`}function cs(e,t,n){let i=e==="ArrowLeft"||e==="ArrowUp";if(e==="ArrowLeft"||e==="ArrowRight"){let a=n.map((r,s)=>s).sort((r,s)=>Math.abs(n[r].top-n[s].top)>1?n[r].top-n[s].top:n[r].left-n[s].left);return a[a.indexOf(t)+(i?-1:1)]??(i?-1:n.length)}let o=Pa(e,t,n);return o!==t?o:i?-1:n.length}function Ln(e,t){if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(e.key))return;let n=[...e.currentTarget.querySelectorAll(t)],i=n.indexOf(e.target);if(i<0)return;e.preventDefault();let o=n.map(r=>r.getBoundingClientRect()),a=e.key==="Home"?0:e.key==="End"?n.length-1:cs(e.key,i,o);n[a]?.focus()}function Tc(e){let t=e.open?.now??{all:!0},{live:n,plain:i}=e.open===void 0?e.looks:La(e.looks,t,[...e.looks.live,...e.looks.plain].find(e.on)?.key),{chips:o,foot:a}=e.open===void 0?{chips:[],foot:void 0}:ss(e.looks,t,e.idStart??"tl-"),r=[...n,...i],s=r.find(e.on)??r[0],d=u=>u.map(m=>ls(e,m,m===s)),l=e.role==="option",c=n.length>0&&i.length>0,h=(u,m)=>m.length===0?g:p`<div class="tl-grid" role=${l?"group":g} aria-label=${l?u:g}>${d(m)}</div>`,f=(u,m)=>p`<button type="button" class="${m} ${u.on?"on":""} ${e.litId===u.id?"hl":""}" id=${u.id} role=${l?"option":g}
+    tabindex=${l?"-1":g} aria-selected=${l?u.on?"true":"false":g} aria-pressed=${!l&&m==="tl-chip"?u.on?"true":"false":g}
+    aria-label=${u.says} @mousedown=${l?b=>b.preventDefault():void 0}
+    @click=${b=>ps(b,u,()=>e.open?.to(u.to))}>${u.label}${u.count===void 0?g:p`<i>${u.count}</i>`}</button>`;return p`<div class="tl-all">
+    ${o.length===0?g:p`<div class="tl-chips" role="group" aria-label=${Sn.kinds}>${o.map(u=>f(u,"tl-chip"))}</div>`}
+    <div class="tl" role=${l?"presentation":"radiogroup"} aria-label=${l?g:e.label} @keydown=${l?void 0:u=>Ln(u,".tl-card:not(:disabled)")}>
+      ${h(e.label,n)}
+      ${a===void 0?g:f(a,"tl-more")}
+      ${c?p`<div class="tl-plain" aria-hidden="true">${wn}</div>`:g}
+      ${h(c?`${e.label}, ${wn.toLowerCase()}`:e.label,i)}
+    </div>
+    ${e.note===void 0?g:p`<div class="tl-note">${e.note}</div>`}
+  </div>`}function ps(e,t,n){let i=e.currentTarget,o=i?.closest?.(".tl-all")??void 0,a=i!==null&&typeof i.matches=="function"&&i.matches(":focus-visible");n(),!(o===void 0||t.to.feel!==void 0)&&(requestAnimationFrame(()=>(t.to.all?o.querySelector(".tl-chip.on")??o:o).scrollIntoView({block:"nearest"})),a&&requestAnimationFrame(()=>(o.querySelector(".tl-chip.on")??o.querySelector(".tl-more"))?.focus()))}var Sc=C`
+  .tl { min-width: 0; }
+  .tl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(126px, 100%), 1fr)); grid-auto-flow: row dense; gap: 8px; min-width: 0; }
+  /* The kinds of look over all of them. */
+  .tl-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  button:is(.tl-chip, .tl-more) {
+    position: relative; min-height: 30px; padding: 0 11px; border: 1px solid var(--wa-line); border-radius: 15px; background: var(--wa-raised, var(--wa-card));
+    font: inherit; font-size: 12.5px; font-weight: 500; color: var(--wa-ink); white-space: nowrap; cursor: pointer; scroll-margin: 130px 0 12px;
+  }
+  /* A finger's worth of room, with the line as low as it is. */
+  button:is(.tl-chip, .tl-more)::after { content: ""; position: absolute; inset: -7px -3px; }
+  button:is(.tl-chip, .tl-more) > i { margin-left: 6px; font-style: normal; font-weight: 500; color: var(--wa-muted); font-variant-numeric: tabular-nums; }
+  button:is(.tl-chip, .tl-more):hover { border-color: var(--wa-line-strong); background: var(--wa-hover, var(--wa-panel)); }
+  button:is(.tl-chip, .tl-more):focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  button.tl-chip.on { border-color: var(--wa-ink); background: var(--wa-ink); color: var(--wa-card); }
+  button.tl-chip.on > i { color: inherit; opacity: .72; }
+  button.tl-more { margin-top: 10px; font-weight: 600; color: var(--wa-hue-green, #1d8455); }
+  button:is(.tl-chip, .tl-more).hl { border-color: var(--wa-sel-ring, var(--wa-hue-green, #1d8455)); box-shadow: inset 0 0 0 1.5px var(--wa-sel-ring, var(--wa-hue-green, #1d8455)); }
+  .tl-note { margin: 10px 2px 0; font-size: 12px; line-height: 1.4; color: var(--wa-muted); }
+  .tl-plain { margin: 12px 2px 6px; font-size: 12px; font-weight: 500; color: var(--wa-muted); }
+  button.tl-card {
+    display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 5px 5px 7px; border: 1px solid var(--wa-line); border-radius: 13px;
+    background: var(--wa-raised, var(--wa-card)); color: var(--wa-ink); font: inherit; text-align: left; cursor: pointer; scroll-margin: 130px 0 12px;
+    transition: border-color .12s ease-out, background-color .12s ease-out;
+  }
+  button.tl-card.wide { grid-column: span 2; }
+  button.tl-card:hover:not(:disabled) { border-color: var(--wa-line-strong); background: var(--wa-hover, var(--wa-panel)); }
+  button.tl-card:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  button.tl-card.on { border-color: var(--wa-hue-green, #1d8455); box-shadow: inset 0 0 0 1px var(--wa-hue-green, #1d8455); }
+  button.tl-card:is(.hl, .hl:hover) { border-color: var(--wa-sel-ring, var(--wa-hue-green, #1d8455)); box-shadow: inset 0 0 0 1.5px var(--wa-sel-ring, var(--wa-hue-green, #1d8455)); }
+  button.tl-card.on:focus-visible { box-shadow: var(--wa-ring); }
+  button.tl-card:disabled { cursor: default; opacity: .55; }
+  /* The device's own black in both skins, lit in the look's color. */
+  .tl-well {
+    flex: 1 0 104px; border-radius: 9px; display: grid; place-items: center; overflow: hidden;
+    background: radial-gradient(85% 100% at 50% -12%, color-mix(in srgb, var(--k) 26%, transparent), transparent 72%), #08090a;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
+  }
+  button.tl-card.big .tl-well { flex-basis: 170px; }
+  .tl-well .at-pic { transition: none; }
+  .tl-none { color: rgba(255, 255, 255, .5); }
+  .tl-name { display: flex; align-items: center; gap: 6px; min-height: 18px; padding: 0 4px; font-size: 12.5px; font-weight: 500; line-height: 1.25; }
+  .tl-name > span { min-width: 0; overflow-wrap: anywhere; }
+  .tl-tick { flex: none; margin-left: auto; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--mint, #1f9d63); color: light-dark(#fff, #123129); }
+  .tl-tick > svg.ui-icon { width: 10px; height: 10px; }
+  /* One card to a row: nothing is wide there. */
+  @container insp (max-width: 300px) {
+    button.tl-card.wide { grid-column: auto; }
+    button.tl-card.wide .at-pic { zoom: .5; }
+    button.tl-card.big .tl-well { flex-basis: 104px; }
+  }
+  @media (prefers-reduced-motion: reduce) { button.tl-card { transition: none; } }
+`;function De(e){return Qn(e.appVersion,e.appBuild)}function An(e){return e.some(t=>t.platform!==void 0||Jn(t.appVersion,Rt))?"a newer HouseLit":`HouseLit ${Zn(Rt)}`}function us(e){let t=e.filter(n=>!De(n));if(t.length!==0)return`${_(t.map(n=>n.name))} ${t.length===1?"needs":"need"} ${An(t)} for live tiles.`}function Ca(e){return Xn(e.appVersion,e.appBuild)}function Ia(e,t="the newer looks"){let n=e.filter(i=>!Ca(i));if(n.length!==0)return`${_(n.map(i=>i.name))} ${n.length===1?"needs":"need"} ${An(n)} for ${t}.`}function Re(e,t){let n=P(e),i=n.map(re).filter(d=>d.length>0),o=i.length===0?void 0:us(t),a=i.some(d=>d.every(ce))?Ia(t.filter(De)):void 0,s=[e,...n].some(d=>typeof d[pt]=="string"&&d[pt]!==""&&d[pt]!==Po)?Ia(t,"the style"):void 0;return[...o===void 0?[]:[`${o} Live tiles are buttons there.`],...a===void 0?[]:[`${a} Those tiles are buttons there.`],...s===void 0?[]:[`${s} The app's own look is drawn there.`]]}var hs=41;function Wa(e){return e!==void 0&&(jt(e)?.board??0)>=hs}function Da(e,t){let n=Wa(t)?Ca:De,i=e.filter(r=>!n(r));if(i.length===0)return;let o=_(i.map(r=>r.name)),a=i.length===1;return`${o} ${a?"needs":"need"} ${An(i)}. Update ${a?"it, or untick it":"them, or untick them"}.`}function Ra(e,t){let n=e.ask?.options??[];return n.find(i=>i.id===t?.[e.kind])?.id??n[0]?.id}function Ea(e,t){let n=Ra(e,t);return{kind:e.kind,live:!0,...n===void 0?{}:e.ask?.send==="area_id"?{area_id:n}:{entity_ids:[n]}}}function fs(e){return e.length>0&&e.every(t=>t==="ipad")}function Kc(e,t){return e==="ipad"?t?62:118:G(e)==="iphone"?t?70:78:t?50:104}var Ma=[{key:"home",title:"Around the home",line:"One subject each"},{key:"rooms",title:"Rooms",line:"For the room you are in"},{key:"moments",title:"Moments",line:"For what you are doing"},{key:"glance",title:"At a glance",line:"To be read from across the room"}],gs={bathroom:"rooms",bedroom:"rooms",living:"rooms",laundry:"rooms",garage:"rooms",hallway:"rooms",movie:"moments",dinner:"moments",game:"moments",focus:"moments",workout:"moments",holidays:"moments"};function Na(e){return Wa(e.kind)?gs[e.kind]??"glance":"home"}function ms(e){let t=Ma.flatMap(({key:n})=>e.filter(i=>Na(i)===n));return[...t.filter(n=>n.ready),...t.filter(n=>!n.ready)]}function _a(e,t){return mn(e.icons,t.icon,jt(t.kind)?.wash[0])}function ys(e,t,n){let i=e.on===t.kind,o=Ra(t,e.picks);return p`<div class="rp-card ${i?"on":""}">
+    <button type="button" class="rp-b" role="radio" aria-checked=${i?"true":"false"} data-ready=${t.kind} title=${t.line} tabindex=${n?"0":"-1"}
+      ?disabled=${e.busy} @click=${()=>e.onPage(t.kind)}>
+      <span class="rp-art ${e.kinds.includes("iphone")?"":fs(e.kinds)?"p":"w"}">${Pt([t.kind,o,e.kinds.join(),e.pictureKey?.(t),e.icons,e.picture===void 0],()=>e.kinds.map(a=>e.picture?.(t,a)??p`<span class="rp-wait ${a==="watch"?"":a==="ipad"?"pd":"ph"}"></span>`))}</span>
+      <span class="rp-n">${_a(e,t)}<span>${t.name}</span></span>
+      <span class="rp-line">${t.line}</span>
+      <span class="pick-tick ${i?"":"off"}" aria-hidden="true">${i?p`<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>`:g}</span>
+    </button>
+    ${!i||t.ask===void 0?g:p`<label class="rp-ask"><span>${t.ask.words}</span>
+      <select ?disabled=${e.busy} @change=${a=>e.onPick(t.kind,a.target.value)}>
+        ${t.ask.options.map(a=>p`<option value=${a.id} ?selected=${a.id===o}>${a.name}</option>`)}
+      </select></label>`}
+  </div>`}function Ka(e){if(e.pages?.length===0)return g;let t=e.pages===void 0?[]:ms(e.pages),n=t.filter(a=>!a.ready),i=t.filter(a=>a.ready),o=i.find(a=>a.kind===e.on)??i[0];return p`<div class="rp" role="radiogroup" aria-label="Ready-made pages" @keydown=${a=>Ln(a,".rp-b:not(:disabled)")}>
+    <p class="rp-head"><b>Ready-made pages</b><span>Filled with your own devices. Change anything after.</span></p>
+    ${e.pages===void 0?p`<p class="rp-none" role="status">Looking at your home…</p>`:Ma.map(a=>{let r=i.filter(d=>Na(d)===a.key);if(r.length===0)return g;let s=r.length===i.length;return p`${s?g:p`<p class="rp-group"><b>${a.title}</b><span>${a.line}</span></p>`}
+          <div class="rp-grid ${e.kinds.includes("ipad")?"wide":""}" role="group" aria-label=${s?g:a.title}>${r.map(d=>ys(e,d,d===o))}</div>`})}
+    ${n.length===0?g:p`<p class="rp-none">Not for your home yet</p>
+      <ul class="rp-no">${n.map(a=>p`<li title=${a.line}>${_a(e,a)}<span><b>${a.name}</b><i>${a.why??"Nothing for it yet"}</i></span></li>`)}</ul>`}
+  </div>`}var Fa=C`
+  .rp { display: flex; flex-direction: column; gap: 9px; margin-top: 5px; }
+  .rp p { margin: 0; }
+  .rp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; font-size: 11.5px; line-height: 1.35; color: var(--wa-muted); }
+  .rp-head b { font-size: 13px; font-weight: 700; color: var(--wa-ink); }
+  .rp p.rp-group { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: 7px; font-size: 11.5px; color: var(--wa-muted); }
+  .rp-group b { font-size: 12.5px; font-weight: 600; color: var(--wa-ink); }
+  .rp-none { font-size: 12px; color: var(--wa-muted); }
+  .rp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); gap: 8px; }
+  .rp-grid.wide { grid-template-columns: repeat(auto-fill, minmax(min(212px, 100%), 1fr)); }
+  .rp-card {
+    display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--wa-line); border-radius: 12px;
+    background: var(--wa-raised, var(--wa-card)); transition: border-color .12s ease-out, background-color .12s ease-out;
+  }
+  .rp-card:hover { border-color: var(--wa-line-strong); }
+  .rp-card.on { border-color: var(--wa-accent); background: var(--wa-sel-bg); box-shadow: 0 0 0 2px var(--wa-sel-ring); }
+  .rp-b {
+    position: relative; flex: 1; display: flex; flex-direction: column; align-items: stretch; gap: 5px; min-width: 0; padding: 12px 10px 10px;
+    border: 0; border-radius: 12px; background: none; color: var(--wa-muted); font: inherit; text-align: left; cursor: pointer;
+  }
+  .rp-b:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .rp-b:disabled { cursor: default; }
+  .rp-art { display: flex; justify-content: center; align-items: flex-end; gap: 7px; height: 150px; margin-bottom: 3px; }
+  .rp-art.w { height: 126px; }
+  .rp-art.p { height: 122px; }
+  .rp-art .lr-pic { border-radius: 12px; }
+  .rp-art .lr-pic.ph { border-radius: 10px; }
+  .rp-wait { width: 96px; height: 118px; border-radius: 12px; background: var(--wa-field); box-shadow: inset 0 0 0 1px var(--wa-line); }
+  .rp-wait.ph { width: 78px; height: 150px; border-radius: 10px; }
+  .rp-wait.pd { width: 185px; height: 122px; border-radius: 10px; }
+  .rp-wait.pd:not(:only-child) { width: 97px; height: 64px; }
+  .rp-art:not(.w) .rp-wait:not(.ph, .pd) { width: 50px; height: 62px; }
+  .rp-wait.ph:not(:only-child) { width: 70px; height: 135px; }
+  .rp-n { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--wa-ink); }
+  .rp-n > span:last-child { min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
+  .rp-n .at-chip { width: 22px; height: 22px; border-radius: 6px; }
+  .rp-n .at-chip > svg { width: 13px; height: 13px; }
+  .rp-line { font-size: 11.5px; line-height: 1.35; text-wrap: pretty; }
+  .rp-ask { display: flex; flex-direction: column; gap: 4px; padding: 0 10px 10px; font-size: 11.5px; font-weight: 600; color: var(--wa-ink); }
+  .rp-ask select {
+    width: 100%; min-width: 0; height: 30px; padding: 0 6px; border-radius: 9px; border: 1px solid var(--wa-line-strong);
+    font: inherit; font-size: 12.5px; font-weight: 500; color: var(--wa-ink); background: var(--wa-input, var(--wa-field));
+  }
+  .rp-no { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .rp-no li {
+    display: flex; align-items: center; gap: 9px; min-width: 0; padding: 6px 9px 6px 7px; border: 1px dashed var(--wa-line-strong); border-radius: 12px;
+  }
+  .rp-no .at-chip { filter: grayscale(1); opacity: .6; }
+  .rp-no span:last-child { display: flex; flex-direction: column; min-width: 0; }
+  .rp-no :is(b, i) { font-size: 12.5px; font-weight: 600; font-style: normal; line-height: 1.3; color: var(--wa-muted); }
+  .rp-no i { font-size: 11.5px; font-weight: 500; }
+`;var On="houselitPage",qa=2,ws=1,bs=2*1024*1024,Wn=/^[a-z0-9_]+\.[a-z0-9_]+$/,ja=new Set(["id"]);function za(e,t){let n=e[t];if(!$(n))return"";let i=n.attributes;return $(i)&&typeof i.friendly_name=="string"?i.friendly_name:""}function In(e,t,n,i=0){if(!(i>64)){if(typeof e=="string"){t(e,n);return}if(Array.isArray(e)){for(let o of e)In(o,t,n,i+1);return}if($(e))for(let[o,a]of Object.entries(e))In(a,t,o,i+1)}}function Cn(e,t,n,i=0){if(i>64)return e;if(typeof e=="string")return n!==void 0&&ja.has(n)?e:t(e);if(Array.isArray(e))return e.map(o=>Cn(o,t,n,i+1));if($(e)){let o={};for(let[a,r]of Object.entries(e))o[a]=Cn(r,t,a,i+1);return o}return e}function Ua(e,t){let n=new Set,i=[],o=a=>{n.has(a)||!t(a)||(n.add(a),i.push(a))};return In(e,(a,r)=>{if(!(r!==void 0&&ja.has(r)))if(Wn.test(a))o(a);else for(let s of Bn(a))o(s)}),i}function vs(e){return Array.isArray(e.items)?{...e,items:e.items.map(t=>$(t)?Si(t):t)}:e}function Jc(e,t,n){let i=vs(Se(e)),o={};for(let a of Ua(i,r=>Object.hasOwn(t,r)))o[a]=za(t,a);return ho({[On]:Kt(i)===36?qa:ws,name:Ue(i),...n===void 0?{}:{device_kind:n},page:i,entities:o})}function Qc(e){let t=Ue(e).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,40);return`houselit-page-${t===""?"page":t}.json`}var Ha="This is not a shared page. In Pages, open a page's \xB7\xB7\xB7 and pick Share page, then copy all of the text.";function $t(e){if($(e)&&!(!Array.isArray(e.items)&&!$(e.dynamicConfig)))return e}function ee(e){let t=e.trim();if(t==="")return{ok:!1,error:"Paste the text of a shared page."};if(new TextEncoder().encode(t).length>bs)return{ok:!1,error:"This text is too big for one page."};let n;try{n=JSON.parse(t)}catch{return{ok:!1,error:"This text is cut short or changed. Copy all of it again."}}if(!$(n))return{ok:!1,error:Ha};let i,o={},a;if(On in n){let r=n[On];if(typeof r!="number"||r>qa)return{ok:!1,error:"This page was shared from a newer version. Update the integration, then paste it again."};if(i=$t(n.page),a=ei(n.device_kind),$(n.entities))for(let[s,d]of Object.entries(n.entities))Wn.test(s)&&(o[s]=typeof d=="string"?d:"")}else if(Array.isArray(n.pages)){let r=n.pages.filter(s=>$t(s)!==void 0);if(r.length>1)return{ok:!1,error:"This text has more than one page. Share one page at a time."};i=$t(r[0])}else i=$t(n);if(i===void 0)return{ok:!1,error:Ha};if(fo(i))return{ok:!1,error:"This page has a color in it that is not a color, so it was not read."};if(Kt(i)===36&&(a="ipad"),Object.keys(o).length===0)for(let r of Ua(i,s=>di(s)==="entity"))o[r]="";return{ok:!0,share:{page:i,entities:o,...a===void 0?{}:{deviceKind:a}}}}function Dn(e,t){let n=new Map;for(let i of Object.keys(t)){let o=i.split(".")[0]??"",a=n.get(o)??[];a.push({entityId:i,name:za(t,i)||i}),n.set(o,a)}for(let i of n.values())i.sort((o,a)=>o.name.localeCompare(a.name));return Object.entries(e.entities).filter(([i])=>!Object.hasOwn(t,i)).map(([i,o])=>{let a=i.split(".")[0]??"";return{entityId:i,domain:a,name:o,choices:n.get(a)??[]}})}function Xc(e){let t={};for(let n of e){if(n.name==="")continue;let i=n.choices.filter(o=>o.name.toLowerCase()===n.name.toLowerCase());i.length===1&&(t[n.entityId]=i[0].entityId)}return t}function ks(e){let t=0,n=e.backgroundImageId;typeof n=="string"&&n.trim()!==""&&!an(n)&&(t+=1);for(let i of P(e))typeof i.iconPhotoId=="string"&&i.iconPhotoId.trim()!==""&&(t+=1);return t}function Rn(e,t){return{name:Ue(e.page),tiles:P(e.page).length,entities:Object.keys(e.entities).length,missing:Dn(e,t).length,photos:ks(e.page)}}function Ga(e){let t=(i,o,a=`${o}s`)=>`${i} ${i===1?o:a}`,n=`${e.name}: ${t(e.tiles,"tile")}, ${t(e.entities,"entity","entities")}.`;return e.missing>0&&(n+=` ${e.missing} ${e.missing===1?"is":"are"} not in this home. Pick yours below, or leave ${e.missing===1?"it":"them"}.`),e.photos>0&&(n+=` ${t(e.photos,"photo")} stay${e.photos===1?"s":""} behind.`),n}function En(e,t){if(e.deviceKind===t)return{page:be(e.page,t),leftOut:[]};let n=Ie(e.page,t);return e.deviceKind===void 0?{page:be(e.page,t),leftOut:n.leftOut}:n}function Va(e,t,n){let i=new Map;for(let[s,d]of Object.entries(t))d!==""&&d!==s&&Wn.test(d)&&i.set(s,d);let o=En(e,n).page,a=i.size===0?structuredClone(o):Cn(o,s=>i.get(s)??Yn(s,i)),r=a.backgroundImageId;if(typeof r=="string"&&r.trim()!==""&&!an(r)&&delete a.backgroundImageId,Array.isArray(a.items))for(let s of a.items)$(s)&&(delete s.iconPhotoId,delete s.iconPhotoLook);return a}var Nn=new Set(["light","switch","input_boolean","fan","cover","lock","climate","media_player","scene","script"]);function St(e,t){let n=e?.entities?.[t];return n?.hidden!==!0&&(n?.entity_category??null)===null}function ip(e,t,n){return e.rows.filter(i=>Nn.has(i.entityId.slice(0,i.entityId.indexOf(".")))&&St(t,i.entityId)&&!n.has(i.entityId))}var xs="In no room",Ps="On no floor",Ba=["light","climate","water_heater","humidifier","cover","valve","media_player","fan","switch","input_boolean","lock","alarm_control_panel","vacuum","lawn_mower","camera","scene","script","button","input_button","remote","siren","person","weather","calendar","todo","input_select","input_number","timer","automation","binary_sensor","sensor"],$s=new Map(Ba.map((e,t)=>[e,t]));function Ts(e,t){let n=$s.get(T(e))??Ba.length;return(t.entities?.[e]?.entity_category??null)===null?n:n+1e3}var Mn=(e,t)=>typeof e=="string"&&e.trim()!==""?e.trim():t;function op(e,t,n){let i=t.areas??{},o=new Map;for(let u of e){if(t.entities?.[u.entityId]?.hidden===!0)continue;let m=pe(t,u.entityId),b=m!==void 0&&Object.hasOwn(i,m)?m:"",k=o.get(b);k===void 0?o.set(b,[u]):k.push(u)}let a=(u,m)=>{let b=o.get(u);if(b===void 0)return;let k=b.map(y=>({c:y,at:Ts(y.entityId,t)})).sort((y,R)=>y.at-R.at);return{id:u,name:m,rows:k.map(y=>y.c)}},r=Object.entries(i).flatMap(([u,m])=>{let b=a(u,Mn(m?.name,u));return b===void 0?[]:[{room:b,floor:m?.floor_id??""}]}),s=n===void 0?void 0:r.find(u=>u.room.id===n)?.room,d=r.filter(u=>u.room!==s),l=Object.entries(t.floors??{}).map(([u,m])=>({id:u,name:Mn(m?.name,u)})),c=new Set(l.map(u=>u.id)),h=l.flatMap(u=>{let m=d.filter(b=>b.floor===u.id).map(b=>b.room);return m.length===0?[]:[{...u,rooms:m}]}),f=d.filter(u=>!c.has(u.floor)).map(u=>u.room);return f.length>0&&h.push({id:"",name:h.length===0?void 0:Ps,rooms:f}),{page:s,floors:h,none:a("",xs)}}var Ss=8,ap=24;function rp(e,t=Ss){return e-t<=1?e:t}function sp(e){return[...e.page===void 0?[]:[e.page],...e.floors.flatMap(t=>t.rooms),...e.none===void 0?[]:[e.none]]}var Tt=e=>` ${e.toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim()} `;function dp(e,t){let n=Object.entries(t.areas??{}).map(([d,l])=>({id:d,said:Tt(Mn(l?.name,d))})).filter(d=>d.said.trim()!==""),i=Tt(typeof e.name=="string"?e.name:""),o=n.find(d=>d.said===i)??n.filter(d=>i.includes(d.said)).sort((d,l)=>l.said.length-d.said.length)[0];if(o!==void 0)return o.id;let a=new Map,r=0;for(let d of P(e)){let l=pe(t,L(d));l===void 0||!Object.hasOwn(t.areas??{},l)||(r+=1,a.set(l,(a.get(l)??0)+1))}let s=[...a].sort((d,l)=>l[1]-d[1])[0];return s!==void 0&&s[1]>=2&&s[1]*2>r?s[0]:void 0}function lp(e){return e?.state==="unavailable"?"Unavailable":void 0}function cp(e,t,n){let i=(o,a)=>o.trim().toLowerCase()===a.trim().toLowerCase();return n===void 0||!t.some(o=>i(o,e))||Tt(e).includes(Tt(n))?e:`${n} ${e}`}function Wp(e,t){if(t===e.start)return e;let{ticksBeforePaste:n,ticksHint:i,...o}=e,a=t==="map"&&o.forKind!==void 0&&o.forKind!=="ipad"?{...o,forKind:"iphone"}:o;return t==="shared"?{...a,start:t,owners:[],ticksBeforePaste:{owners:e.owners,...i===void 0?{}:{hint:i}}}:e.start==="shared"&&n!==void 0&&e.owners.length===0?{...a,start:t,owners:n.owners,...n.hint===void 0?{}:{ticksHint:n.hint}}:{...a,start:t,...i===void 0?{}:{ticksHint:i}}}function Dp(e,t){let{note:n,made:i,...o}=e;return{...o,forKind:t,...e.start==="map"&&t!=="iphone"&&t!=="ipad"?{start:"empty"}:{}}}var Ls="dialog.lib-new-page";function As(e){let t=new Set;for(let n of Object.keys(e?.states??{})){if(!St(e,n))continue;let i=pe(e,n);i!==void 0&&t.add(i)}return Object.entries(e?.areas??{}).filter(([n])=>t.has(n)).map(([n,i])=>({id:n,name:typeof i?.name=="string"&&i.name.trim()!==""?i.name.trim():n})).sort((n,i)=>n.name.localeCompare(i.name))}function Lt(e,t){let n={controls:[],more:[]};if(t===void 0)return n;for(let[o,a]of Object.entries(e?.states??{})){if(!St(e,o)||pe(e,o)!==t)continue;let r=a?.attributes?.friendly_name,s=typeof r=="string"&&r.trim()!==""?r.trim():o,d=o.slice(0,o.indexOf("."));(Nn.has(d)?n.controls:n.more).push({entityId:o,name:s})}let i=(o,a)=>o.name.localeCompare(a.name)||o.entityId.localeCompare(a.entityId);return n.controls.sort(i),n.more.sort(i),n}function Ee(e,t){let n=[...t.controls,...t.more].map(i=>i.entityId);return e.picked===void 0?t.controls.map(i=>i.entityId):n.filter(i=>e.picked.includes(i))}function Rp(e,t,n,i){let o=Ee(e,t),a=i?[...o.filter(d=>d!==n),n]:o.filter(d=>d!==n),{note:r,...s}=e;return{...s,picked:a}}var Ja=12;function Me(e){let t=e.speakers??[],n=t.map(a=>a.entity_id),i=t.filter(a=>a.on===!0).map(a=>a.entity_id),o=i.length===0?n:i;return(e.pickedSpeakers===void 0?o:n.filter(a=>e.pickedSpeakers.includes(a))).slice(0,Ja)}function Ep(e,t,n){let i=Me(e),{note:o,...a}=e;return{...a,pickedSpeakers:n?[...i.filter(r=>r!==t),t]:i.filter(r=>r!==t)}}var Qa="wa-new-page-devices",Kn;function Mp(e){try{let t=(e??globalThis.localStorage)?.getItem(Qa),n=t?JSON.parse(t):void 0;if(Array.isArray(n))return n.filter(i=>typeof i=="string")}catch{}return Kn===void 0?void 0:[...Kn]}function Np(e,t){Kn=[...e];try{(t??globalThis.localStorage)?.setItem(Qa,JSON.stringify(e))}catch{}}function Os(e,t,n){let i=e.filter(o=>n?.(o.ownerId)!==!0);return t===void 0?i.map(o=>o.ownerId):i.filter(o=>t.some(a=>w(a,o.ownerId))).map(o=>o.ownerId)}var _p="Ticked like your last new page.",Kp="Ticked for the watch you just paired.";function Fp(e,t,n){return["watch","iphone","ipad"].flatMap(i=>{let o=e.filter(a=>H(a)===i);return Os(o,t?.some(a=>o.some(r=>w(a,r.ownerId)))===!0?t:void 0,n)})}function Hp(e,t,n,i){return{name:e,busy:!1,owners:t,start:"empty",...n===void 0?{}:{ticksHint:n},...i===void 0?{}:{forKind:i}}}function qp(e,t,n,i){let o=i?t.filter(a=>w(a.ownerId,n)||e.owners.some(r=>w(r,a.ownerId))).map(a=>a.ownerId):e.owners.filter(a=>!w(a,n));return{...e,owners:o}}function Xa(e,t){return e.start==="ready"?t.ready?.find(n=>n.kind===e.ready):void 0}function At(e,t,n){let i=fe(e,t,n);return n.filter(o=>_t(o,i)!==void 0&&e.owners.some(a=>w(a,o.ownerId)))}function Ne(e,t){return e.fromPage===void 0?void 0:t.pages.find(n=>w(n.id,e.fromPage))}function fe(e,t,n){if(e.start==="map")return[e.forKind==="ipad"||e.forKind===void 0&&n.length>0&&n.every(ti)?"ipad":"iphone"];if(e.forKind!==void 0)return e.forKind==="both"?Is(n).filter(a=>!e.made?.includes(a)):[e.forKind];let i=a=>["watch","iphone","ipad"].filter(r=>a.some(s=>H(s)===r)),o=i(n.filter(a=>e.owners.some(r=>w(r,a.ownerId))));if(o.length>0)return o;if(e.start==="page"){let a=Ne(e,t)?.deviceKind;if(a!==void 0)return[a]}if(e.start==="shared"){let a=ee(e.shared??"");if(a.ok&&a.share.deviceKind!==void 0)return[a.share.deviceKind]}return[i(n)[0]??"watch"]}function Is(e){let t=Nt(e);return t.includes("ipad")?t:["iphone","watch"]}function jp(e,t,n){if(e.start!=="page")return!1;let i=Ne(e,t)?.deviceKind;return i!==void 0&&i!==n}function Ot(e,t){if(e.name.trim()==="")return"Type a name to start.";if(e.start==="ready"){let n=Xa(e,t);if(n===void 0)return"Pick a ready-made page.";if(!n.ready)return n.why??"Your home has nothing for this page yet.";let i=Da(At(e,t,t.devices??[]),n.kind);if(i!==void 0)return i}if(e.start==="room"){if(e.areaId===void 0)return"Pick a room.";if(Ee(e,Lt(t.hass,e.areaId)).length===0)return"Tick something in the room."}if(e.start==="music"){if(e.speakers===void 0)return er(e);if(e.speakers.length===0)return"Home Assistant has no speaker yet.";if(Me(e).length===0)return"Tick at least one speaker."}if(e.start==="page"&&(e.fromPage===void 0||Ne(e,t)===void 0))return"Pick a page to start from.";if(e.start==="map"&&t.mapFloorId===void 0)return t.mapRefusal??"No rooms on the map yet. Draw them on the Home map tab, or scan them with HouseLit on an iPhone Pro or iPad Pro.";if(e.start==="shared"){let n=ee(e.shared??"");if(!n.ok)return n.error}}function Cs(e,t){let n=e.start==="shared"?ee(e.shared??""):void 0,i=e.start==="page"?Ne(e,t)?.item:n?.ok===!0?n.share.page:void 0;return i===void 0?[]:Re(i,At(e,t,t.devices??[]))}function zp(e,t,n,i){if(Ot(e,t)!==void 0)return;let o={page_id:n.toUpperCase(),name:e.name.trim(),device_kind:i},a=Xa(e,t);if(a!==void 0)return{...o,...Ea(a,e.readyPicks)};if(e.start==="room"){let r=At(e,t,t.devices??[]).filter(s=>me(s,i)).every(De);return{...o,kind:"room",area_id:e.areaId,entity_ids:Ee(e,Lt(t.hass,e.areaId)),live:r}}if(e.start==="music")return{...o,kind:"music",entity_ids:Me(e)}}function Up(e,t,n,i,o){if(Ot(e,t)!==void 0)return;let a=e.name.trim(),r=n.toUpperCase();if(e.start==="map")return{schemaVersion:1,pages:[po(r,a,t.mapFloorId,void 0,i==="ipad")]};if(e.start==="shared"){let d=ee(e.shared??"");return d.ok?{schemaVersion:1,pages:[Ht(Va(d.share,e.sharedPicks??{},i),r,a)]}:void 0}if(e.start==="page"){let d=Ne(e,t);return{schemaVersion:1,pages:[Ht(be(d.item,i),r,a)]}}if(e.start==="room"||e.start==="music"||e.start==="ready"){if(o===void 0)return;let d={states:t.hass?.states??{},...t.hass?.entities===void 0?{}:{entities:t.hass.entities}};return{schemaVersion:1,pages:[ya(o,d)]}}let s={schemaVersion:1,pages:[Ws(r,a,i)]};return e.start==="auto"?Lo(s,r):s}function Ws(e,t,n){let i=ui(e,t);return n==="ipad"?{...i,[ni]:36,...ie}:i}function Ds(e,t,n){let i=Ot(e,t);if(i!==void 0)return i;let o=e.name.trim(),a=fe(e,t,n),r=At(e,t,n),s=r.length===0?"on no device yet. Tick a device any time.":r.length===1?`on ${r[0].name}.`:`on ${r.length} devices.`;if(e.start==="room"){let d=Ee(e,Lt(t.hass,e.areaId)).length;return`${o}, ${d} ${d===1?"thing":"things"}, ${s}`}if(e.start==="music"){let d=Me(e).length;return`${o}, ${d} ${d===1?"speaker":"speakers"}, ${s}`}if(e.start==="shared"){let d=ee(e.shared??""),l=d.ok?Rn(d.share,t.hass?.states??{}).tiles:0;return`${o}, ${l} ${l===1?"tile":"tiles"}, ${s}`}if(e.start==="ready")return`${o}, ${a.length>1?"a page for each, ":""}filled from your home, ${s}`;if(e.start==="map")return`${o}, a map page ${s}`;if(a.length>1){let[d,...l]=["watch","iphone","ipad"].filter(c=>a.includes(c)).map(c=>N(c,n));return`${o}, a page for the ${_([d,...l.map(c=>`one for the ${c}`)])}, ${s}`}return`${o}, ${e.start==="auto"?"an auto page":"a page"} ${s}`}var Rs={empty:"Empty",room:"Room",music:"Music",page:"From a page",auto:rn.kind,map:"Home map",shared:"Paste a page",ready:"Ready-made"};function Ya(e,t,n){switch(e){case"empty":return"Add tiles yourself.";case"room":return"Everything in one room, already in place.";case"music":return"What plays, your speakers and search.";case"page":return"A copy of a page's tiles, to change on its own.";case"auto":return rn.note;case"map":return t??(n?"The whole screen is your home's live map.":"On the iPhone the whole page is your home's live map. The watch shows it as one tile.");case"shared":return"A page someone shared with you.";case"ready":return"Filled with your own devices."}}function Es(e){return e==="room"?"home":e==="music"?"music":e==="page"?"duplicate":e==="auto"?"states":e==="map"?"place":e==="shared"?"paste":"grid"}function Za(e,t,n,i,o,a){return p`<label class="np-check" title=${n}>
+    ${wa(e.icons,e.hass?.states??{},n)}
+    <span class="np-check-t"><span class="np-check-n">${i}</span><span class="np-check-k">${Ve(T(n))}</span></span>
+    <input type="checkbox" .checked=${V(t)} ?disabled=${o} @change=${r=>a(r.target.checked)} />
+    <span class="np-check-m" aria-hidden="true">${x("check")}</span>
+  </label>`}function _n(e,t,n){return p`<div class="new-step-head">
+    <span class="new-step-num" aria-hidden="true">${e}</span>
+    <span class="new-step-title">${t}</span>
+    <span class="new-step-hint">${n}</span>
+  </div>`}function Ms(e){return e?p`<span class="pick-tick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg></span>`:p`<span class="pick-tick off" aria-hidden="true"></span>`}function Ns(e,t,n){let i=Nt(t.devices),o=[...i.map(a=>[a,oi(N(a,t.devices))]),["both",i.length>2?"All three":"Both"]];return p`<div class="np-for">
+      <div class="np-seg" role="radiogroup" aria-label="What the page is for">${o.map(([a,r])=>p`<button type="button" role="radio"
+        class=${e.forKind===a?"on":""} aria-checked=${e.forKind===a?"true":"false"} data-for=${a} ?disabled=${e.busy}
+        @click=${()=>n.onFor(a)}>${r}</button>`)}</div>
+      ${e.forKind==="both"?p`<p class="np-none">${e.made!==void 0?"This makes the pages that are left":i.length>2?"All three makes three pages":"Both makes two pages"}, one for each. You can change them apart.</p>`:e.forKind==="ipad"?p`<p class="np-none">One page that fills the iPad. iPhone pages stand side by side there.</p>`:g}
+    </div>`}function _s(e,t,n,i,o,a){return p`<button type="button" class="np-chip ${e?"on":""}" aria-pressed=${e?"true":"false"} data-owner=${t.ownerId}
+    title=${a??g} style=${n===void 0?g:`--c:${n}`} ?disabled=${i} @click=${()=>o(!e)}>
+    <i class="np-dot" aria-hidden="true"></i><span class="np-chip-n">${t.name}</span>
+  </button>`}function Ks(e,t,n){let i=e.forKind===void 0?void 0:fe(e,t,t.devices),o=(a,r)=>{let s=t.devices.filter(d=>H(d)===a&&(i===void 0||_t(d,i)!==void 0));return s.length===0?g:p`<div class="np-group" role="group" aria-label=${r}>
+      <span class="np-kind">${x(le(a))}<span>${r}</span></span>
+      <div class="np-chips">${s.map(d=>{let l=t.locked?.(d.ownerId);return _s(e.owners.some(c=>w(c,d.ownerId)),d,t.colorOf?.(d.ownerId),e.busy||l!==void 0,c=>n.onDevice(d.ownerId,c),l)})}</div>
+    </div>`};return p`<div class="np-devices">${o("watch","Watches")}${o("iphone",ne("iPhones","Phones"))}${o("ipad","iPads")}</div>`}function Fs(e,t,n){let i=As(t.hass);if(i.length===0)return p`<p class="np-none">No room in Home Assistant has anything in it yet. Give your devices an area there first.</p>`;let o=Lt(t.hass,e.areaId),a=new Set(Ee(e,o)),r=s=>s.map(d=>Za(t,a.has(d.entityId),d.entityId,d.name,e.busy,l=>n.onEntity(d.entityId,l)));return p`<label class="np-area"><span>Room</span>
+      <select ?disabled=${e.busy} @change=${s=>n.onArea(s.target.value)}>
+        <option value="" ?selected=${e.areaId===void 0} disabled>Pick a room</option>
+        ${i.map(s=>p`<option value=${s.id} ?selected=${s.id===e.areaId}>${s.name}</option>`)}
+      </select></label>
+    ${e.areaId===void 0?g:p`<div class="np-room">
+      ${o.controls.length===0?p`<p class="np-none">Nothing to tap in this room.</p>`:r(o.controls)}
+      ${o.more.length===0?g:p`<p class="np-more">More in this room</p>${r(o.more)}`}
+    </div>`}`}function er(e){return e.note?.kind==="err"?"Home Assistant did not say which speakers it has. Press Music to ask again.":"Looking for your speakers\u2026"}function Hs(e,t,n){if(e.speakers===void 0)return p`<p class="np-none" role="status">${er(e)}</p>`;if(e.speakers.length===0)return p`<p class="np-none">Home Assistant has no speaker yet. Add one there first.</p>`;let i=new Set(Me(e)),o=i.size>=Ja;return p`<div class="np-room">
+    ${e.speakers.map(a=>Za(t,i.has(a.entity_id),a.entity_id,a.name,e.busy||o&&!i.has(a.entity_id),r=>n.onSpeaker(a.entity_id,r)))}
+  </div>`}function qs(e,t){return e.deviceKind===void 0||!ji(t)?e.name:`${e.name} (${N(e.deviceKind,t)})`}function js(e,t,n){return t.pages.length===0?p`<p class="np-none">Your home has no page to start from yet.</p>`:p`<label class="np-area"><span>Page</span>
+    <select ?disabled=${e.busy} @change=${i=>n.onFromPage(i.target.value)}>
+      <option value="" ?selected=${e.fromPage===void 0} disabled>Pick a page</option>
+      ${t.pages.map(i=>p`<option value=${i.id} ?selected=${e.fromPage!==void 0&&w(e.fromPage,i.id)}>${qs(i,t.devices)}</option>`)}
+    </select></label>`}function zs(e,t,n,i){let o=e.name===""?e.entityId:`${e.name} (${e.entityId})`;return p`<label class="np-miss" title=${e.entityId}>
+    <span class="np-miss-n">${o}</span>
+    <select ?disabled=${n.busy} aria-label=${`Use for ${o}`} @change=${a=>i.onSharedPick(e.entityId,a.target.value)}>
+      <option value="" ?selected=${t===""}>Leave it (shows as missing)</option>
+      ${e.choices.map(a=>p`<option value=${a.entityId} ?selected=${a.entityId===t}>${a.name}</option>`)}
+    </select>
+  </label>`}function Us(e,t){let n=ee(e.shared??"");return n.ok?fe(e,t,t.devices).flatMap(i=>de(En(n.share,i).leftOut,i,t.devices)):[]}function Gs(e,t,n){let i=e.shared??"",o=i.trim()===""?void 0:ee(i),a=t.hass?.states??{},r=o?.ok===!0?Dn(o.share,a):[],s=d=>{let l=d.target,c=l.files?.[0];l.value="",c!==void 0&&c.text().then(h=>n.onShared(h))};return p`<textarea class="np-paste" spellcheck="false" placeholder="Paste the shared page here" aria-label="Shared page text"
+      .value=${V(i)} ?disabled=${e.busy} @input=${d=>n.onShared(d.target.value)}></textarea>
+    <div class="np-paste-row">
+      <label class="lib-new-btn np-file">Open a file…<input type="file" accept=".json,application/json,text/plain" hidden ?disabled=${e.busy} @change=${s} /></label>
+      ${o===void 0?p`<span class="np-none">In Pages, a page's ··· has Share page.</span>`:o.ok?p`<span class="np-none">${[Ga(Rn(o.share,a)),...Us(e,t)].join(" ")}</span>`:p`<span class="np-none np-bad">${o.error}</span>`}
+    </div>
+    ${r.length===0?g:p`<div class="np-room np-misses">
+      ${r.map(d=>zs(d,e.sharedPicks?.[d.entityId]??"",e,n))}
+    </div>`}`}function Gp(e,t,n){let i=Ot(e,t),o=["empty","room","music","page","shared","auto","map"],a=t.devices.length>0,r=fe(e,t,t.devices).length,s=r>2?"Make all three pages":r>1?"Make both pages":"Make the page";return p`<dialog class="new-dialog lib-new lib-new-page" aria-label="New page" @close=${()=>n.onClose()}
+    @cancel=${d=>{d.preventDefault(),e.busy||n.onClose()}}>
+    <form class="lib-new-form" @submit=${d=>{d.preventDefault(),i===void 0&&!e.busy&&n.onMake()}}>
+      <div class="new-head">
+        <h2>New page</h2>
+        <span class="new-head-note">${a?"Name it, tick its devices, pick a start.":"Name it, pick a start."}</span>
+        <span class="spacer"></span>
+        <button type="button" class="icon lib-new-x" title="Cancel" aria-label="Cancel" ?disabled=${e.busy} @click=${()=>n.onClose()}>${x("close")}</button>
+      </div>
+      <div class="new-body">
+        <section class="new-step step-name">
+          ${_n(1,"Name it","The name the page's card and the device show.")}
+          <input type="text" class="new-name" .value=${V(e.name)} maxlength="80" autofocus aria-label="New page name"
+            ?disabled=${e.busy} @input=${d=>n.onName(d.target.value)} />
+        </section>
+        ${a?p`<section class="new-step np-step-devices">
+          ${_n(2,e.forKind===void 0?"Which devices":"What it is for",e.ticksHint??"The devices that show it. Change it any time.")}
+          ${e.forKind===void 0?g:Ns(e,t,n)}
+          ${Ks(e,t,n)}
+          ${t.waitOuts??g}
+        </section>`:g}
+        <section class="new-step step-shapes">
+          ${_n(a?3:2,"How it starts","Empty, from something you have, or a ready-made page.")}
+          <div class="np-starts" role="radiogroup" aria-label="How it starts">
+            ${o.map(d=>{let l=e.start===d,c=d==="map"&&t.mapFloorId===void 0;return p`<button type="button" class="shape-card np-start ${l?"on":""}" role="radio" aria-checked=${l?"true":"false"}
+                data-start=${d} ?disabled=${e.busy||c} title=${Ya(d,t.mapRefusal,e.forKind==="ipad")} @click=${()=>n.onStart(d)}>
+                ${d==="map"?go("ALPHA"):g}
+                <span class="shape-arts">${x(Es(d))}</span>
+                <span class="shape-card-name">${Rs[d]}</span>
+                <span class="shape-card-note np-start-n">${Ya(d,d==="map"?t.mapRefusal:void 0,e.forKind==="ipad")}</span>
+                ${Ms(l)}
+              </button>`})}
+          </div>
+          ${e.start==="room"?Fs(e,t,n):e.start==="music"?Hs(e,t,n):e.start==="page"?js(e,t,n):e.start==="shared"?Gs(e,t,n):g}
+          ${Ka({pages:t.ready,on:e.start==="ready"?e.ready:void 0,picks:e.readyPicks,kinds:fe(e,t,t.devices),busy:e.busy,icons:t.icons,onPage:n.onReady,onPick:n.onReadyPick,...t.readyPicture===void 0?{}:{picture:t.readyPicture},...t.readyPictureKey===void 0?{}:{pictureKey:t.readyPictureKey}})}
+        </section>
+        ${Cs(e,t).map(d=>p`<p class="lt-line warn" role="status">${d}</p>`)}
+        ${e.note===void 0?g:p`<p class="lt-line ${e.note.kind}" role="status">${e.note.text}</p>`}
+      </div>
+      <div class="new-foot">
+        <span class="new-count">${Ds(e,t,t.devices)}</span>
+        <button type="button" class="lib-new-btn" ?disabled=${e.busy} @click=${()=>n.onClose()}>Cancel</button>
+        <button type="submit" class="lib-new-btn primary" ?disabled=${i!==void 0||e.busy} title=${i??s}>${e.busy?"Making\u2026":s}</button>
+      </div>
+    </form>
+  </dialog>`}function Vp(e){let t=e?.querySelector?.(Ls);t&&(!t.open&&typeof t.showModal=="function"&&t.showModal(),t.querySelector("input.new-name")?.select())}var Bp=C`
+  ${ba}
+  ${Fa}
+  /* Wider than New menu, so the starts sit in one row. */
+  dialog.lib-new.lib-new-page { width: min(880px, calc(100vw - 32px)); }
+  /* Step 2, the devices, in blue between the name's accent and the start's green. */
+  .lib-new .new-step.np-step-devices {
+    background: color-mix(in srgb, var(--wa-hue-blue, #5e9beb) 10%, var(--wa-card));
+    border-color: color-mix(in srgb, var(--wa-hue-blue, #5e9beb) 30%, var(--wa-line));
+  }
+  .lib-new .np-step-devices .new-step-num { background: var(--wa-hue-blue, #5e9beb); }
+  .np-devices { display: flex; flex-direction: column; gap: 10px; }
+  .np-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .np-kind { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--wa-muted); }
+  .np-kind svg { width: 13px; height: 13px; }
+  /* iPhone, Watch or Both. */
+  .np-for { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .np-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--wa-field); box-shadow: inset 0 0 0 1px var(--wa-line-strong); }
+  .np-seg button {
+    height: 28px; padding: 0 14px; border: 0; border-radius: 8px; background: none; color: var(--wa-muted);
+    font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+  }
+  .np-seg button:hover:not(:disabled) { color: var(--wa-ink); }
+  .np-seg button.on { background: var(--wa-card); color: var(--wa-ink); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .22), inset 0 0 0 1px var(--wa-line); }
+  .np-seg button:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .np-seg button:disabled { cursor: default; }
+  /* A device chip: its dot and name, tinted in its color while ticked. */
+  .np-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .np-chip {
+    display: inline-flex; align-items: center; gap: 7px; height: 28px; max-width: 100%; box-sizing: border-box; padding: 0 12px 0 10px;
+    border-radius: 999px; border: 1px solid var(--wa-line-strong); background: var(--wa-raised, var(--wa-card)); color: var(--wa-muted);
+    font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer;
+    transition: border-color .12s ease-out, background-color .12s ease-out, color .12s ease-out;
+  }
+  .np-chip:hover:not(:disabled) { color: var(--wa-ink); border-color: color-mix(in srgb, var(--c, var(--wa-accent)) 55%, var(--wa-line-strong)); }
+  .np-chip:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .np-chip.on {
+    color: var(--wa-ink);
+    background: color-mix(in srgb, var(--c, var(--wa-accent)) 22%, var(--wa-card));
+    border-color: color-mix(in srgb, var(--c, var(--wa-accent)) 70%, transparent);
+  }
+  .np-chip:disabled { opacity: .5; cursor: default; }
+  .np-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--wa-muted)); }
+  .np-chip:not(.on) .np-dot { opacity: .6; }
+  .np-chip-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* A device to tick, as a row of Add a tile: its symbol, name and kind. */
+  .np-check {
+    position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr) 22px; align-items: center; gap: 10px; min-width: 0; min-height: 44px;
+    box-sizing: border-box; padding: 5px 8px 5px 6px; border: 1px solid var(--wa-line); border-radius: 12px; background: var(--wa-raised, var(--wa-card));
+    color: var(--wa-ink); font-size: 13.5px; cursor: pointer; transition: border-color .12s ease-out, background-color .12s ease-out;
+  }
+  .np-check:hover { border-color: var(--wa-line-strong); }
+  .np-check:has(input:checked) { border-color: color-mix(in srgb, var(--wa-accent) 55%, transparent); background: color-mix(in srgb, var(--wa-accent) 10%, var(--wa-raised, var(--wa-card))); }
+  .np-check:has(input:focus-visible) { box-shadow: var(--wa-ring); }
+  .np-check:has(input:disabled) { opacity: .5; cursor: default; }
+  .np-check input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+  .np-check-t { min-width: 0; display: flex; flex-direction: column; }
+  .np-check-n, .np-check-k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .np-check-n { font-weight: 500; line-height: 1.3; }
+  .np-check-k { font-size: 11.5px; line-height: 1.3; color: var(--wa-muted); }
+  .np-check-m {
+    display: grid; place-items: center; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--wa-line-strong); color: transparent;
+  }
+  .np-check-m > svg.ui-icon { width: 12px; height: 12px; }
+  .np-check input:checked + .np-check-m { border-color: transparent; background: var(--wa-accent); color: var(--wa-accent-ink); }
+  /* The starts: New menu's kind cards, even across, one height. */
+  .np-starts { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  .lib-new .np-start.shape-card { width: auto; min-width: 0; justify-content: flex-start; padding: 20px 6px 9px; }
+  .lib-new .np-start .shape-arts { height: 28px; }
+  .lib-new .np-start .shape-arts svg { width: 22px; height: 22px; }
+  .lib-new .np-start:disabled { opacity: .5; }
+  .np-start-n { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+  .np-start .beta-pill { position: absolute; top: 5px; left: 6px; margin-left: 0 !important; }
+  @media (max-width: 760px) {
+    .np-starts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  @media (max-width: 400px) {
+    .np-starts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .np-area { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--wa-muted); }
+  .np-area select {
+    flex: 1; min-width: 0; height: 30px; padding: 0 8px; border-radius: 9px; border: 1px solid var(--wa-line-strong);
+    font: inherit; font-size: 13px; color: var(--wa-ink); background: var(--wa-input, var(--wa-field));
+  }
+  .np-room {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); align-content: start; gap: 6px;
+    max-height: 300px; overflow-y: auto; margin: -3px; padding: 3px;
+  }
+  .np-room > :is(.np-more, .np-none) { grid-column: 1 / -1; }
+  .np-more { margin: 8px 0 0; font-size: 11.5px; font-weight: 600; color: var(--wa-muted); }
+  .np-none { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--wa-muted); }
+  .np-bad { color: var(--wa-danger, #d33); }
+  .np-paste {
+    width: 100%; box-sizing: border-box; min-height: 96px; max-height: 200px; resize: vertical; padding: 8px; border-radius: 9px;
+    border: 1px solid var(--wa-line-strong); font: 11.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--wa-ink);
+    background: var(--wa-input, var(--wa-field));
+  }
+  .np-paste-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .np-file { cursor: pointer; display: inline-flex; align-items: center; }
+  .np-misses { grid-template-columns: minmax(0, 1fr); }
+  .np-miss { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 8px; font-size: 12.5px; }
+  .np-miss-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .np-miss select {
+    min-width: 0; height: 28px; padding: 0 6px; border-radius: 9px; border: 1px solid var(--wa-line-strong);
+    font: inherit; font-size: 12.5px; color: var(--wa-ink); background: var(--wa-input, var(--wa-field));
+  }
+`;var nr=3;function tr(e,t){return ue(e,t)!=="ipad"&&!$(e.item.dynamicConfig)}function ir(e,t,n){let i=ke(e,"pages",t);if(i===void 0||!tr(i,n))return[];let o=ue(i,n);return e.pages.filter(a=>!w(a.id,t)&&ue(a,n)===o&&tr(a,n))}function or(e,t={}){let n=36/e.length,i=u=>e.some(m=>w(we(m)??"",u)),o=[],a=[],r=[],s={id:"",items:[]};e.forEach((u,m)=>{let b=fn(u,"ipad",t);o.push(...b.leftOut);let k=[];for(let E of b.tiles){let v=Js(E,i)?"joined":ve(s,L(E))!==void 0?"twice":void 0;v!==void 0?o.push({name:Oe(E,t),why:v}):(s={...s,items:[...P(s),E]},k.push(Ze(E,i)))}let y=Ys(Se({...u,items:mt(k,u,"iphone")}),r);r.push(...Fn(y));let R=Bs(y,e[0].dress),j=m*n;a.push({...Qs(u),gridCol:j,gridRow:0,colSpan:n,rowSpan:1});for(let[E,v]of Vs(P(R))){let[z,U]=[v.col,v.col+v.colSpan].map($r=>Math.floor($r*n/12+.5));a.push({...Je(E),gridCol:j+z,colSpan:U-z,gridRow:v.row+1,rowSpan:v.rowSpan})}}),a.sort((u,m)=>Number(u.gridRow)-Number(m.gridRow)||Number(u.gridCol)-Number(m.gridCol));let{mapPage:d,slideRightAway:l,watchFitToScreen:c,...h}=Se({...e[0],items:[]}),f=t.name?.trim();return{page:oe({...h,...f?{name:f}:{},groups:r,items:a,...ie},"ipad"),leftOut:o}}var ar=e=>T(L(e))==="divider"||Xe(e)?.id==="head";function Vs(e){let t=e.map(n=>[n,{...J(n)}]);for(let[n,i]of t){let o=i.row+i.rowSpan,a=t.map(([,r])=>r).filter(r=>r!==i);if(!(i.rowSpan===1||!ar(n)||a.some(r=>r.row<o&&r.row+r.rowSpan>i.row))){for(let r of a)r.row>=o&&(r.row-=i.rowSpan-1);i.rowSpan=1}}return t}function Bs(e,t){if(e.dress===t)return e;let n=i=>"dress"in i||ar(i)?i:{...i,dress:e.dress||"none"};return{...e,items:P(e).map(n)}}var Fn=e=>Array.isArray(e.groups)?e.groups:[];function Ys(e,t){let n=r=>$(r)&&typeof r.id=="string"?r.id:void 0,i=t.map(n),o=Fn(e).map(n).filter(r=>r!==void 0&&i.some(s=>s!==void 0&&w(s,r))).map(r=>[r,pi().toUpperCase()]);if(o.length===0)return e;let a=r=>typeof r=="string"?o.find(([s])=>w(s,r))?.[1]:void 0;return{...e,groups:Fn(e).map(r=>a(n(r))===void 0?r:{...r,id:a(n(r))}),items:P(e).map(r=>a(r.groupId)===void 0?r:{...r,groupId:a(r.groupId)})}}function Js(e,t){let n=L(e),i=T(n)==="page"||T(n)==="show_page"?Ge(n):void 0;return i!==void 0&&t(i)}function Qs(e){let t=typeof e.name=="string"&&e.name!==""?e.name:"Page";return{...Ki({face:"head",device:"iphone",name:t}),live:{face:"head",set:{count:!1}}}}var Xs=210,Zs="dialog.lib-copy-kind",rr=e=>p`<p class="lt-line warn" role="status">${e}</p>`;function ed(e,t,n,i,o){let a=i.flatMap(r=>r.off?[]:n?.pages.find(s=>w(s.id,r.itemId))?.owners??[]);return Re({...e,items:Ce(e,t)},o.filter(r=>a.some(s=>w(s,r.ownerId))))}var sr=class{constructor(t,n){this.host=t;this.input=n;t.addController(this)}hostUpdated(){if(this.form===void 0)return;let n=this.host.renderRoot?.querySelector?.(Zs);n&&!n.open&&typeof n.showModal=="function"&&n.showModal()}hostDisconnected(){this.form=void 0}get open(){return this.form!==void 0}openPage(t,n=un(ue(t,this.input().devices),this.input().devices)[0]){if(n===void 0)return;let i=this.input();this.form=aa(t,n,yt(n,i.devices,i.locked)),this.from=t,this.look(this.form,i),this.host.requestUpdate()}look(t,n){let i=this.from?.item;if(i===void 0)return;let o=(t.beside??[]).flatMap(s=>{let d=n.library===void 0?void 0:ke(n.library,"pages",s)?.item;return d===void 0?[]:[d]}),a=this.options(n,t.kind),r=o.length===0?Ie(i,t.kind,a):or([i,...o],{...a,name:t.joinName??this.prefilledName(t,n)});this.seen={page:r.page,leftOut:de(r.leftOut,t.kind,n.devices)}}prefilledName(t,n){let i=(t.beside??[]).map(o=>(n.library===void 0?void 0:ke(n.library,"pages",o)?.name)??"");return da([t.name,...i])}setBeside(t,n){let i=sa(t,n);this.look(i,this.input()),this.set(i)}openTiles(t,n,i,o=un(n,this.input().devices)[0]){i.length===0||o===void 0||(this.form={what:"tiles",page:t,tileIds:[...i],kind:o,busy:!1},this.seen=void 0,this.host.requestUpdate())}close(){this.form===void 0||this.form.busy||(this.form=void 0,this.seen=void 0,this.host.requestUpdate())}render(){let t=this.form;if(t===void 0)return g;let n=this.input(),i=t.what==="page"?`Copy ${t.name} to ${ze(N(t.kind,n.devices))}`:`Copy ${this.tilesName(t,n)} to which ${N(t.kind,n.devices)} page?`;return p`<dialog class="new-dialog lib-new lib-copy-kind" aria-label=${i} @close=${()=>this.shut()}
+      @cancel=${o=>{o.preventDefault(),this.close()}}>
+      <div class="lib-new-form">
+        <div class="new-head"><h2>${i}</h2><span class="spacer"></span>
+          <button type="button" class="icon lib-new-x" title="Close" aria-label="Close" ?disabled=${t.busy} @click=${()=>this.close()}>${x("close")}</button></div>
+        ${t.done!==void 0?this.renderDone(t.done,n):t.what==="page"?this.renderPage(t,n):this.renderTiles(t,n)}
+      </div>
+    </dialog>`}renderPage(t,n){let i=yt(t.kind,n.devices,n.locked),o=N(t.kind,n.devices),a=gn(t,i,n.admin),r=t.kind==="watch",s=t.kind==="ipad",d=n.library?.pages.some(c=>w(c.id,t.itemId)&&c.deviceKind==="ipad")===!0,l=this.seen===void 0?void 0:n.picture?.(this.seen.page,t.kind,r?132:s?Xs:112);return p`<div class="new-body ck-page ${s?"pad":""}">
+        ${l===void 0?g:p`<div class="ck-pic ${r?"watch":""}">${l}</div>`}
+        <div class="ck-words">
+          ${s?this.renderBeside(t,n):g}
+          ${t.beside===void 0?p`<p>You get a new ${o} page with the same tiles, arranged for the ${r?"small":d?"smaller":"bigger"} screen.</p>
+              <p>After that they are two pages. A change to one never touches the other.</p>`:p`<p>You get a new ${o} page with ${t.beside.length>1?"the three pages":"both pages"} side by side, each under its name.</p>
+              <label class="ck-name"><span>Name</span><input type="text" .value=${V(t.joinName??this.prefilledName(t,n))} maxlength="80" ?disabled=${t.busy}
+                @input=${c=>this.set(la(t,c.target.value))} /></label>
+              <p>After that it is a page of its own. A change to it never touches the others.</p>`}
+          ${(this.seen?.leftOut??[]).map(c=>p`<p class="ck-left">${c}</p>`)}
+          ${i.length===0?p`<p class="ck-left">Your home has no ${o} that can take it yet. The copy waits in your pages.</p>`:p`<div class="ck-devs" role="group" aria-label="Show it on">${nn(i.map(c=>({ownerId:c.ownerId,name:c.name,kind:c.kind,color:n.colorOf?.(c.ownerId),on:t.owners.some(h=>w(h,c.ownerId)),title:`Show the copy on ${c.name}`,busy:t.busy}))).map(c=>on(c,(h,f)=>this.set(ra(t,i,h,f))))}</div>`}
+          ${this.pageOff(t,n).map(rr)}
+          ${t.note===void 0?g:p`<p class="lt-line ${t.note.kind}" role="alert">${t.note.text}</p>`}
+        </div>
+      </div>
+      <div class="new-foot">
+        <span class="new-count">${a??g}</span>
+        <button type="button" class="lib-new-btn" ?disabled=${t.busy} @click=${()=>this.close()}>Cancel</button>
+        <button type="button" class="lib-new-btn primary ck-make" ?disabled=${t.busy||a!==void 0||n.store===void 0}
+          title=${a??"Make the copy"} @click=${()=>{this.makePage(t)}}>${t.busy?"Copying\u2026":"Make the copy"}</button>
+      </div>`}renderBeside(t,n){let i=n.library===void 0?[]:ir(n.library,t.itemId,n.devices);if(i.length===0)return g;let o=t.beside,a=(d,l,c)=>p`<button type="button" role="radio" class=${d?"on":""}
+      aria-checked=${d?"true":"false"} ?disabled=${t.busy} @click=${()=>{d||this.setBeside(t,c)}}>${l}</button>`,r=(o?.length??0)>=nr-1,s=nn(i.map(d=>{let l=o?.some(c=>w(c,d.id))===!0;return{ownerId:d.id,name:d.name,kind:"iphone",color:void 0,on:l,busy:t.busy,title:l?`Take ${d.name} away`:`Put ${d.name} beside it`,...r&&!l?{stuck:"Three pages fill the screen."}:{}}}));return p`<div class="ck-ways" role="radiogroup" aria-label="How it fills the iPad">
+        ${a(o===void 0,"Fill the screen",void 0)}${a(o!==void 0,"Beside other pages",[])}</div>
+      ${o===void 0?g:p`<div class="ck-devs ck-beside" role="group" aria-label="Beside it">${s.map(d=>on(d,(l,c)=>this.setBeside(t,c?[...o,l]:o.filter(h=>!w(h,l)))))}</div>`}`}pageOff(t,n){return this.seen===void 0?[]:Re(this.seen.page,n.devices.filter(i=>t.owners.some(o=>w(o,i.ownerId))))}async makePage(t){let n=this.input();if(n.store===void 0||t.busy)return;let i={...t,busy:!0};this.set(i);let o=await ca(n.store,t,n.devices,n.admin,this.prefilledName(t,n)),a=this.pageOff(t,n);this.form===i&&this.set(o.done===void 0?o:{...o,done:{...o.done,leftOut:[...o.done.leftOut,...a]}})}renderTiles(t,n){let i=N(t.kind,n.devices),o=Ce(t.page,t.tileIds),{leftOut:a}=Ie({...t.page,id:"",items:o},t.kind,this.options(n,t.kind)),r=a.length===o.length,s=n.library===void 0||r?[]:pa(n.library,t.kind,o,n.devices);return p`<div class="new-body">
+        ${de(a,t.kind,n.devices).map(d=>p`<p class="ck-left">${d}</p>`)}
+        ${r?g:s.length===0?p`<p class="ck-left">Your home has no ${i} page these can go on yet. Make one with New page, or copy the whole page.</p>`:p`<div class="ck-list">${s.map(d=>p`<button type="button" class="ck-to" ?disabled=${d.off||t.busy} @click=${()=>{this.makeTiles(t,d.itemId)}}>
+              ${x(le(t.kind))}<span>${d.name}</span><small>${d.where}</small></button>`)}</div>
+            ${ed(t.page,t.tileIds,n.library,s,n.devices).map(rr)}`}
+        ${t.note===void 0?g:p`<p class="lt-line ${t.note.kind}" role="alert">${t.note.text}</p>`}
+      </div>`}async makeTiles(t,n){let i=this.input();if(i.store===void 0||t.busy)return;let{note:o,...a}=t,r={...a,busy:!0};this.set(r);let s=await ua(i.store,t.page,t.tileIds,n,t.kind,this.options(i,t.kind));this.form===r&&this.set(s.ok?{...a,done:{itemId:n,said:fa(s,this.tilesName(t,i)),leftOut:de(s.leftOut,t.kind,i.devices)}}:{...a,note:{kind:"err",text:`Not copied. ${s.text}`}})}renderDone(t,n){return p`<div class="new-body ck-done" role="status">
+        <p>${t.said}</p>
+        ${t.leftOut.map(i=>p`<p class="ck-left">${i}</p>`)}
+      </div>
+      <div class="new-foot">
+        <span class="new-count"></span>
+        <button type="button" class="lib-new-btn" @click=${()=>this.close()}>Done</button>
+        <button type="button" class="lib-new-btn primary ck-open" @click=${()=>{this.close(),n.onOpen(t.itemId)}}>Open it</button>
+      </div>`}tilesName(t,n){return ha(Ce(t.page,t.tileIds),this.options(n,t.kind))}options(t,n){return{...t.library===void 0?{}:{hasPage:ga(t.library,n)},...t.nameOf===void 0?{}:{nameOf:t.nameOf}}}set(t){this.form=t,this.host.requestUpdate()}shut(){this.form!==void 0&&(this.form=void 0,this.seen=void 0,this.host.requestUpdate())}},yu=C`
+  dialog.lib-new.lib-copy-kind { width: min(520px, calc(100vw - 32px)); }
+  .lib-copy-kind .lib-new-form { width: 100%; }
+  .lib-copy-kind p { margin: 0; font-size: 13.5px; font-weight: 400; line-height: 1.45; }
+  .lib-copy-kind p.ck-left { color: var(--wa-muted); font-size: 12.5px; }
+  .lib-new .new-body.ck-page { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 18px; }
+  /* An iPad's picture is as wide as the dialog, so the words are under it. */
+  .lib-new .new-body.ck-page.pad { grid-template-columns: minmax(0, 1fr); }
+  .ck-page.pad .ck-pic { justify-content: center; }
+  .ck-ways { display: flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--wa-field); box-shadow: inset 0 0 0 1px var(--wa-line-strong); }
+  .ck-ways button {
+    flex: 1; min-height: 32px; padding: 4px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--wa-muted);
+    font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+  }
+  .ck-ways button:hover:not(:disabled) { color: var(--wa-ink); }
+  .ck-ways button.on { background: var(--wa-card); color: var(--wa-ink); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .22), inset 0 0 0 1px var(--wa-line); }
+  .ck-ways button:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .ck-ways button:disabled { cursor: default; }
+  .ck-name { display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 600; }
+  .ck-name input {
+    flex: 1; min-width: 0; min-height: 36px; box-sizing: border-box; padding: 6px 11px; border: 1px solid var(--wa-line-strong); border-radius: 9px;
+    background: var(--wa-field); color: var(--wa-ink); font: inherit; font-weight: 500;
+  }
+  .ck-name input:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .ck-beside { max-height: 132px; overflow-y: auto; padding: 1px; }
+  .ck-words { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .ck-devs { display: flex; flex-wrap: wrap; gap: 8px; }
+  /* A watch is drawn in its case, an iPhone's page as the screen it is. */
+  .ck-pic { display: flex; }
+  .ck-pic.watch { padding: 7px; border-radius: 34px; background: #000; box-shadow: 0 0 0 3px var(--wa-line-strong); overflow: hidden; }
+  .ck-list { display: flex; flex-direction: column; gap: 6px; }
+  .ck-to {
+    display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 12px; text-align: left;
+    border: 1px solid var(--wa-line); border-radius: 10px; background: var(--wa-raised, var(--wa-card)); color: var(--wa-ink);
+    font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
+  }
+  .ck-to svg { flex: none; width: 16px; height: 16px; color: var(--wa-muted); }
+  .ck-to span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ck-to small { flex: none; font-size: 12px; font-weight: 500; color: var(--wa-muted); }
+  .ck-to:hover:not(:disabled) { border-color: var(--wa-line-strong); background: var(--wa-hover); }
+  .ck-to:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .ck-to:disabled { opacity: .5; cursor: default; }
+  @media (max-width: 480px) {
+    .lib-new .new-body.ck-page { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+    .ck-words { width: 100%; }
+  }
+`;var _e=236,Hn=86,cr={topCenter:-90,topRight:-45,rightCenter:0,bottomRight:45,bottomCenter:90,bottomLeft:135,leftCenter:180,topLeft:-135},It=["topCenter","topRight","rightCenter","bottomRight","bottomCenter","bottomLeft","leftCenter","topLeft"];function td(e,t){if(Math.hypot(e,t)<44)return;let n=Math.atan2(t,e)*180/Math.PI,i,o=1/0;for(let[a,r]of Object.entries(cr)){let s=Math.abs((n-r+540)%360-180);s<o&&(o=s,i=a)}return i}function nd(e,t){let n=[];for(let i of t){let o=e===void 0?void 0:Vi(e,i)?.menus?.entity,a=e===void 0?void 0:Yt(e,o),r=n.find(s=>s.menuId===void 0?a===void 0:a!==void 0&&w(s.menuId,a.id));r!==void 0?r.owners.push(i):n.push({menuId:a?.id,name:a?.name??"The app's own menu",owners:[i]})}return n}function pr(e){let t=xe(e);return Qt(t)===void 0?"all":t}function id(e){return`${Qt(pr(e))?.label??"All"} menu`}function od(e){return xe(e)!==""}function qn(e,t,n){if(!se(t).includes(n))return st(e,n);let i={list:"entity",entityId:n};return Xt(e,i,structuredClone(Pe(t,i)))}function dr(e,t){if(se(e).includes(t))return e;let n=structuredClone(en(e,xe(t)));return n.length===0?oo(e,t):Xt(e,{list:"entity",entityId:t},n)}function Ke(e,t,n){let i=a=>se(a).includes(n);if(i(e)!==i(t))return!1;if(!i(e))return!0;let o={list:"entity",entityId:n};return JSON.stringify(Pe(e,o))===JSON.stringify(Pe(t,o))}function Ct(e){return e.length<=1?e[0]??"":`${e.slice(0,-1).join(", ")} and ${e[e.length-1]}`}var jn=class e{constructor(){this.held=new Map;this.pending=new Map;this.reading=new Set;this.listeners=new Set;this.saving=!1;this.made=new Map;this.waiting=[];this.making=!1}listen(t){return this.listeners.add(t),()=>this.listeners.delete(t)}changed(){this.making||(this.waiting=this.waiting.filter(t=>!t()));for(let t of[...this.listeners])t()}get dirty(){return this.pending.size>0}static keyOf(t){return t.menuId===void 0?`app:${t.owners.map(n=>n.toUpperCase()).join(",")}`:t.menuId.toUpperCase()}get waits(){return this.making}heldDocument(t){return this.held.get(t.toUpperCase())?.document}documentOf(t){let n=this.pending.get(e.keyOf(t));return n!==void 0?n.document:t.menuId===void 0?Jt():this.heldDocument(t.menuId)}follow(t,n,i,o){let a=n.toUpperCase(),r=this.held.get(a);r!==void 0&&(i===void 0||r.revision>=i)||this.pending.has(a)||this.saving||this.reading.has(a)||(this.reading.add(a),et(t,"menus",n).then(s=>{this.held.set(a,{revision:s.revision,document:s.document}),this.changed()},s=>o(Q(s))).finally(()=>this.reading.delete(a)))}ownElsewhere(t,n,i){let o=this.documentOf(n);if(o===void 0)return[];let a=e.keyOf(n);return t.filter(r=>{if(e.keyOf(r)===a)return!1;let s=this.documentOf(r);return s!==void 0&&se(s).includes(i)&&!Ke(s,o,i)})}editEvery(t,n,i,o,a=!1,r){if(this.making)return!1;let s=t.map(f=>this.documentOf(f)),d=t.findIndex(f=>e.keyOf(f)===e.keyOf(n));if(d<0||s.some(f=>f===void 0))return!1;let l=a?new Set:new Set(this.ownElsewhere(t,n,i).map(f=>e.keyOf(f))),c=o(s[d]),h=[];return t.forEach((f,u)=>{if(l.has(e.keyOf(f)))return;let m=s[u],b=u===d?c:qn(m,c,i);u!==d&&Ke(m,b,i)||this.put(f,i,m,b)&&h.push({set:f,before:m,after:b})}),h.length===0?!1:(this.noteStep(i,h,r),this.changed(),!0)}endRun(){this.run=void 0}noteStep(t,n,i){let o=i===void 0?void 0:`${t}|${i}|${n.map(r=>e.keyOf(r.set)).join("|")}`;if(o!==void 0&&this.run?.key===o){this.run.parts.forEach((r,s)=>{r.after=n[s].after});return}this.run=o===void 0?void 0:{key:o,parts:n};let a=r=>()=>{this.run=void 0;for(let s of n)this.waiting.push(()=>this.restore(s.set,t,s[r]));this.changed()};this.onStep?.({back:a("before"),again:a("after")})}restore(t,n,i){let o=t.menuId===void 0?this.made.get(e.keyOf(t)):void 0,a=o===void 0?t:{...t,menuId:o},r=this.documentOf(a);return r===void 0?!1:(Ke(r,i,n)||this.put(a,n,r,qn(r,i,n)),!0)}put(t,n,i,o){if(o===i)return!1;let a=e.keyOf(t);t.menuId===void 0&&this.made.delete(a);let r=this.pending.get(a),s=r?.base??(t.menuId===void 0?void 0:this.held.get(a)?.revision);if(t.menuId!==void 0&&s===void 0)return!1;let d=new Set(r?.entities??[]);d.add(n);let l=t.menuId===void 0?Jt():this.held.get(a).document;return!this.saving&&[...d].every(c=>Ke(o,l,c))?(this.pending.delete(a),!0):(this.pending.set(a,{menuId:t.menuId,owners:[...t.owners],document:o,base:s,entities:d}),!0)}discard(){return this.saving||this.pending.size===0?!1:(this.pending.clear(),this.run=void 0,this.waiting=[],this.changed(),!0)}async save(t,n){if(this.saving||this.pending.size===0)return;this.saving=!0,this.changed();let i=[];try{for(let[o,a]of[...this.pending]){this.making=a.menuId===void 0;let r=a.menuId===void 0?await this.makeMenu(t,n,o,a):await this.saveMenu(t,n,o,a);this.making=!1;let s=this.pending.get(o);if(r!==void 0)i.push(r);else if(s===a)this.pending.delete(o);else if(s!==void 0){let d=this.held.get(o);d!==void 0&&this.pending.set(o,{...s,base:d.revision,document:lr(d.document,s.document,s.entities)})}}}finally{this.making=!1,this.saving=!1,this.changed()}return i.length===0?void 0:`The quick menu was not saved. ${i.join(" ")}`}async saveMenu(t,n,i,o){let a=o.menuId,r=o.document,s=o.base;for(let d=0;d<2;d++)try{let l=await n.saveItem("menus",a,s,ao(r));this.held.set(i,{revision:l.revision,document:r});return}catch(l){if(d>0||tt(l)!=="conflict")return Q(l);try{let c=await et(t,"menus",a);r=lr(c.document,o.document,o.entities),s=c.revision,this.held.set(i,{revision:c.revision,document:c.document})}catch(c){return Q(c)}}}async makeMenu(t,n,i,o){let[a,...r]=o.owners;if(a===void 0)return;let s=await n.createMenu("entity","Entity quick menu",Fo("entity",o.document),a);if(!s.ok)return s.text;this.made.set(i,s.reply.id),await et(t,"menus",s.reply.id).then(d=>{this.held.set(s.reply.id.toUpperCase(),{revision:d.revision,document:d.document})},()=>{});for(let d of r){let l=await n.pickMenu(d,"entity",s.reply.id);if(!l.ok)return l.text}}};function lr(e,t,n){return[...n].reduce((i,o)=>qn(i,t,o),e)}var S=new jn,I=class extends Vn{constructor(){super(...arguments);this.entityId="";this.owners=[];this.devices=[];this.device="";this.targets=Ji;this.catalogKnown=!1;this.statusPagesKnown=!1;this.httpLibrary=void 0;this.dragged=!1;this.uiState=new Map;this.symbols=new uo(()=>this.requestUpdate())}connectedCallback(){super.connectedCallback(),this.unlisten=S.listen(()=>this.requestUpdate())}disconnectedCallback(){super.disconnectedCallback(),this.unlisten?.(),this.unlisten=void 0}willUpdate(n){n.has("entityId")&&n.get("entityId")!==void 0&&(this.selected=void 0,this.note=void 0)}updated(){let n=this.hass;if(n!==void 0)for(let i of this.sets()){if(i.menuId===void 0)continue;let o=this.library===void 0?void 0:Yt(this.library,i.menuId)?.revision;S.follow(n,i.menuId,o,a=>{this.note=a})}}sets(){return nd(this.library,this.owners)}shownSet(){let n=this.sets(),i=a=>{let r=S.documentOf(a);return r!==void 0&&se(r).includes(this.entityId)},o=n.find(a=>a.owners.some(r=>w(r,this.device)));return o!==void 0&&i(o)?o:n.find(i)??o??n[0]}documentOf(n){return S.documentOf(n)}edit(n,i,o=!1,a){return this.note=void 0,S.editEvery(this.sets(),n,this.entityId,i,o,a)}viewHost(n,i){let o=this.hass,a=this.icons;if(!(o===void 0||a===void 0))return{hass:o,icons:a,symbols:this.symbols,document:i,targets:this.targets,catalogKnown:this.catalogKnown,...this.httpLibrary===void 0?{}:{httpLibrary:this.httpLibrary},statusPagesKnown:this.statusPagesKnown,get busy(){return S.waits},uiState:this.uiState,screen:{width:205,height:251},scale:1,switcherPages:[],edit:(r,s)=>this.edit(n,r,!1,s),endCoalesce:()=>S.endRun(),requestUpdate:()=>this.requestUpdate()}}render(){let n=this.entityId;if(!od(n)||this.hass===void 0)return g;let i=this.sets();if(i.length===0)return p`<p class="qm-line">Put this page on a device first. Its quick menu comes from the device's menus.</p>`;let o=this.shownSet()??i[0],a=this.documentOf(o),r=id(n);if(a===void 0||i.some(v=>S.documentOf(v)===void 0))return p`<p class="qm-line">Reading the menu…</p>`;let s=se(a).includes(n),d={list:"entity",entityId:n},l=s?Pe(a,d):en(a,xe(n)),c=mo("Which menu",s?"own":"type",[["type",r],["own","Its own menu"]],v=>{v==="own"?this.edit(o,z=>dr(z,n)):this.edit(o,z=>st(z,n)),this.selected=void 0}),h=this.viewHost(o,a),f=s&&this.selected!==void 0?l.find(v=>w(X(v),this.selected)):void 0,u=i.filter(v=>Ke(S.documentOf(v),a,n)),m=at(u.flatMap(v=>v.owners),this.devices),b=this.entityName(),k=S.ownElsewhere(i,o,n),y=at(k.flatMap(v=>v.owners),this.devices),R=y.length===1,j=i.filter(v=>!u.includes(v)&&!k.includes(v)),E=at(j.flatMap(v=>v.owners),this.devices);return p`
+      <div class="qm-mode">${c}</div>
+      <div class="qm-grid ${s?"own":"type"}">
+        ${this.renderRing(o,a,l,s)}
+        ${this.renderList(o,a,l,s)}
+      </div>
+      ${s?p`
+        <p class="qm-line qm-how">Click a slot to change it. Drag it to another place to move it. Click a + to add one.</p>
+        ${f!==void 0&&h!==void 0?this.renderSlotCard(h,o,d,f):g}
+        <div class="qm-foot">
+          <p class="qm-line">Shows on every tile of ${b}${m.length===0?"":p`, on ${Ct(m)}`}.</p>
+          <button type="button" class="pe-btn" @click=${()=>{this.edit(o,v=>st(v,n)),this.selected=void 0}}>
+            ${x("undo")}<span>Back to the ${r.toLowerCase()}</span></button>
+        </div>
+        ${j.length===0?g:p`<div class="qm-foot qm-behind">
+          <p class="qm-line warn">${E.length===0?"Some devices":Ct(E)} still ${E.length===1?"uses":"use"} the ${r.toLowerCase()} for it.</p>
+          <button type="button" class="pe-btn pe-go" @click=${()=>this.edit(o,v=>v)}>
+            ${x("duplicate")}<span>Use it there too</span></button>
+        </div>`}
+        ${this.renderElsewhere(o,k,y,R)}`:p`
+        <p class="qm-line">${pr(n)==="all"?"This tile uses the All menu":`Every ${r.replace(/ menu$/,"").toLowerCase()} uses the ${r.toLowerCase()}`}.${i.length===1?p` It is part of ${o.name}${m.length===0?"":p`, on ${Ct(m)}`}.`:g}</p>
+        <div class="qm-acts">
+          <button type="button" class="pe-btn pe-go" @click=${()=>this.edit(o,v=>dr(v,n))}>
+            ${x("plus")}<span>Give it its own menu</span></button>
+          ${o.menuId===void 0||i.length>1?g:p`<button type="button" class="pe-btn"
+            @click=${()=>{Vo(void 0,Go("menus",o.menuId))}}>
+            ${x("radial")}<span>Edit the ${r.toLowerCase()}</span></button>`}
+        </div>
+        ${this.renderElsewhere(o,k,y,R)}`}
+      ${this.note===void 0?g:p`<p class="qm-line warn" role="alert">${this.note}</p>`}`}renderElsewhere(n,i,o,a){if(i.length===0)return g;let r=o.length===0?"Some devices have their":`${Ct(o)} ${a?"has its":"have their"}`;return p`<div class="qm-foot qm-behind qm-elsewhere">
+      <p class="qm-line warn">${r} own menu for this. Your edits leave ${a?"it as it is":"them as they are"}.</p>
+      <button type="button" class="pe-btn" @click=${()=>this.edit(n,s=>s,!0)}>
+        ${x("duplicate")}<span>${a?"Make it the same too":"Make them the same too"}</span></button>
+    </div>`}entityName(){let n=this.hass?.states[this.entityId]?.attributes?.friendly_name;return typeof n=="string"&&n.trim()!==""?n:this.entityId}slotName(n,i){let o=this.hass===void 0?void 0:{hass:this.hass,targets:this.targets,document:n};return o===void 0?"":gt(o,i)}pick(n,i,o,a){if(!i)return;if(a!==void 0){let s=X(a);this.selected=w(s,this.selected)?void 0:s;return}let r;this.edit(n,s=>{let d=Qi(s,{list:"entity",entityId:this.entityId},{position:o,targets:this.targets});return r=d.id,d.document}),r!==void 0&&(this.selected=r,this.actionsOpen=r)}move(n,i,o){this.edit(n,a=>Zi(a,{list:"entity",entityId:this.entityId},i,o))}onDotDown(n,i){if(n.button!==0)return;let o=n.currentTarget.closest(".qm-ring");o!==null&&(this.press={id:i,pointerId:n.pointerId,x:n.clientX,y:n.clientY,ring:o},n.currentTarget.setPointerCapture(n.pointerId))}onDotMove(n){let i=this.press;if(i===void 0||i.pointerId!==n.pointerId||this.drag===void 0&&Math.hypot(n.clientX-i.x,n.clientY-i.y)<5)return;let o=i.ring.getBoundingClientRect(),a=n.clientX-o.left,r=n.clientY-o.top;this.drag={id:i.id,x:a,y:r,to:td(a-_e/2,r-_e/2)}}onDotUp(n,i){let o=this.press;if(o===void 0||o.pointerId!==n.pointerId)return;let a=this.drag;this.press=void 0,this.drag=void 0,a!==void 0&&(this.dragged=!0,a.to!==void 0&&(this.move(i,a.id,a.to),this.selected=a.id))}onDotCancel(){this.press=void 0,this.drag=void 0}onDotKey(n,i,o){let a=n.key==="ArrowRight"||n.key==="ArrowDown"?1:n.key==="ArrowLeft"||n.key==="ArrowUp"?-1:0;if(a===0||typeof o.position!="string")return;n.preventDefault();let r=It.indexOf(o.position);r<0||this.move(i,X(o),It[(r+a+It.length)%It.length])}renderRing(n,i,o,a){let r=this.icons,s=_e/2,d=a?this.drag:void 0,l=h=>{let f=(cr[h]??0)*Math.PI/180;return{x:s+Hn*Math.cos(f),y:s+Hn*Math.sin(f)}},c=Zt().map(h=>({position:h,slot:o.find(f=>f.position===h)}));return p`<div class="qm-ring ${d===void 0?"":"dragging"}" aria-label="The quick menu around the tile">
+      <svg class="qm-track" viewBox=${`0 0 ${_e} ${_e}`} aria-hidden="true"><circle cx=${s} cy=${s} r=${Hn}></circle></svg>
+      <div class="qm-tile" title=${this.entityName()}><span>${this.entityName()}</span></div>
+      ${d?.to===void 0?g:p`<span class="qm-drop" style=${`left:${l(d.to).x}px;top:${l(d.to).y}px`} aria-hidden="true"></span>`}
+      ${dt(c,h=>h.slot===void 0?`free:${h.position}`:`slot:${X(h.slot)}`,({position:h,slot:f})=>{let{x:u,y:m}=l(h),b=rt(h).toLowerCase();if(f===void 0)return a?p`<button type="button" class="qm-dot free" style=${`left:${u}px;top:${m}px`}
+              title=${`Add a slot at ${b}`} aria-label=${`Add a slot at ${b}`}
+              @click=${()=>this.pick(n,a,h,void 0)}>${x("plus")}</button>`:p`<span class="qm-dot empty" style=${`left:${u}px;top:${m}px`} aria-hidden="true"></span>`;let k=ft(f),y=X(f),R=a&&w(y,this.selected),j=this.slotName(i,f),E=r===void 0?g:dn({icons:r},k.icon,18,k.color);if(!a)return p`<span class="qm-dot ro" style=${`left:${u}px;top:${m}px;--c:${k.color}`} title=${`${j}, ${b}`}>${E}</span>`;let v=d!==void 0&&w(d.id,y),z=v?{x:d.x,y:d.y}:{x:u,y:m};return p`<button type="button" class="qm-dot ${R?"on":""} ${v?"held":""} ${f.isVisible===!1?"off":""}"
+            style=${`left:${z.x}px;top:${z.y}px;--c:${k.color}`}
+            title=${`${j}, ${b}. Drag to move it.`} aria-label=${`${j}, ${b}. The arrow keys move it.`} aria-pressed=${R?"true":"false"}
+            @pointerdown=${U=>this.onDotDown(U,y)} @pointermove=${U=>this.onDotMove(U)}
+            @pointerup=${U=>this.onDotUp(U,n)} @pointercancel=${()=>this.onDotCancel()}
+            @keydown=${U=>this.onDotKey(U,n,f)}
+            @click=${()=>{if(this.dragged){this.dragged=!1;return}this.pick(n,a,h,f)}}>${E}</button>`})}
+    </div>`}renderList(n,i,o,a){let r=Zt().flatMap(s=>{let d=o.find(l=>l.position===s);return d===void 0?[]:[{position:s,slot:d}]});return p`<ul class="qm-list">
+      ${r.map(({position:s,slot:d})=>{let l=rt(s),c=l.charAt(0)+l.slice(1).toLowerCase(),h=ft(d),f=a&&w(X(d),this.selected),u=p`<i class="qm-c" style=${`--c:${h.color}`}></i><b>${this.slotName(i,d)}</b><small>${c}${d.isVisible===!1?", hidden":""}</small>`;return p`<li>${a?p`<button type="button" class="qm-row ${f?"on":""} ${d.isVisible===!1?"off":""}" aria-pressed=${f?"true":"false"} @click=${()=>this.pick(n,a,s,d)}>${u}</button>`:p`<div class="qm-row ro">${u}</div>`}</li>`})}
+      ${r.length===0?p`<li class="qm-line">${a?"No slots yet. Click a + on the ring to add one.":"This menu is empty."}</li>`:g}
+    </ul>`}renderSlotCard(n,i,o,a){let r=X(a),s=ft(a),d=Mo(a),l=Yi(a),c=a.isVisible!==!1,h=typeof a.position=="string"?rt(a.position):"",f=_o(n,o,a),u=w(this.actionsOpen,r)||!f.known,m=this.icons===void 0?g:dn({icons:this.icons},s.icon,16,s.color),b=No(n,o,a),k=b.flatMap(y=>y.tiles).find(y=>y.raw===l)?.label??Bi(l);return p`<div class="qs" aria-label=${`Slot: ${gt(n,a)}`}>
+      <div class="qs-head">
+        <span class="qs-glyph" style=${`--c:${s.color}`}>${m}</span>
+        <span class="qs-title"><b>${gt(n,a)}</b><small>${h.charAt(0)+h.slice(1).toLowerCase()}${c?"":", hidden on the watch"}</small></span>
+        <button type="button" class="qs-icon ${c?"":"off"}" aria-pressed=${c?"false":"true"}
+          title=${c?"Shown on the watch. Click to hide it.":"Hidden on the watch. Click to show it."}
+          aria-label=${c?"Hide on the watch":"Show on the watch"}
+          @click=${()=>this.edit(i,y=>eo(y,o,r,!c))}>${x(c?"show":"hide")}</button>
+        <button type="button" class="qs-icon danger" title="Remove this slot" aria-label="Remove this slot"
+          @click=${()=>{this.edit(i,y=>Xi(y,o,r)),this.selected=void 0}}>${x("delete")}</button>
+      </div>
+      <div class="qs-sec">
+        <h5>What it does</h5>
+        ${u?p`${f.known?g:p`<div class="hint warn">A newer app wrote this action. A watch with an older app cannot run it until the app is updated. Pick another action to replace it.</div>`}
+            ${Ro(n.icons,l,b,y=>{this.edit(i,R=>io(R,o,r,y,n.targets)),this.actionsOpen=void 0})}
+            <button type="button" class="qs-change" @click=${()=>{this.actionsOpen=void 0}}>Done</button>`:p`<button type="button" class="qs-action" aria-expanded="false" @click=${()=>{this.actionsOpen=r}}>
+              <span class="qs-glyph sm" style=${`--c:${s.color}`}>${m}</span><b>${k}</b><span class="qs-change-t">Change</span></button>`}
+        <div class="qs-fields">${f.fields}</div>
+      </div>
+      ${f.voice===void 0?g:p`<div class="qs-sec"><h5>Voice</h5><div class="qs-fields me-voice">${f.voice}</div></div>`}
+      <div class="qs-sec">
+        <h5>Icon and color</h5>
+        <div class="qs-look">
+          <div class="ts-stack">${ko({icons:n.icons,symbols:n.symbols},typeof a.icon=="string"?a.icon:"",y=>this.edit(i,R=>to(R,o,r,y)),`qm:icon:${r}`,{tint:typeof a.color=="string"?a.color:d?.color})}</div>
+          <div class="ts-no-alpha ts-stack">${yo("Color",typeof a.color=="string"?a.color:void 0,y=>{y!==void 0&&this.edit(i,R=>no(R,o,r,y))},!1,d?.color)}</div>
+        </div>
+      </div>
+    </div>`}static{this.styles=[Ei,Ri,Ko,Eo,C`
+    :host { display: block; container-type: inline-size; color: var(--wa-ink); }
+    .qm-line { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--wa-muted); }
+    .qm-line.warn { color: var(--wa-amber); }
+    .qm-mode .field { padding: 0; }
+
+    .qm-grid { display: grid; grid-template-columns: var(--ring, 236px) minmax(0, 1fr); gap: 14px; align-items: center; margin-top: 10px; }
+    @container (max-width: 470px) {
+      .qm-grid { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+      .qm-list { width: 100%; }
+    }
+    .qm-ring { position: relative; width: 236px; height: 236px; border-radius: 50%; background: #000; flex: none; }
+    .qm-track { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .qm-track circle { fill: none; stroke: rgba(255, 255, 255, .14); stroke-width: 1; stroke-dasharray: 3 3; }
+    .qm-tile {
+      position: absolute; left: 50%; top: 50%; width: 72px; height: 52px; transform: translate(-50%, -50%);
+      display: grid; place-items: end start; padding: 6px 7px; box-sizing: border-box; border-radius: 12px;
+      background: var(--ts-tile, #d6a21e); color: #111; font-size: 10px; font-weight: 650; line-height: 1.15;
+    }
+    .qm-tile span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .qm-dot {
+      position: absolute; width: 44px; height: 44px; margin: 0; padding: 0; transform: translate(-50%, -50%);
+      display: grid; place-items: center; border-radius: 50%; box-sizing: border-box;
+      border: 1.5px solid var(--c, rgba(255, 255, 255, .3)); background: color-mix(in srgb, var(--c, #888) 22%, #000);
+      color: #fff; font: inherit;
+    }
+    button.qm-dot { cursor: pointer; }
+    .qm-dot svg { display: block; }
+    .qm-dot.on { box-shadow: 0 0 0 2px #000, 0 0 0 4px #fff; }
+    .qm-dot:focus-visible { outline: none; box-shadow: 0 0 0 2px #000, 0 0 0 4px var(--wa-accent); }
+    .qm-dot.off { opacity: .45; }
+    .qm-dot.ro { opacity: .8; }
+    .qm-dot.empty { width: 30px; height: 30px; border: 1px dashed rgba(255, 255, 255, .18); background: transparent; }
+    .qm-dot.free { width: 34px; height: 34px; border: 1.5px dashed rgba(255, 255, 255, .3); background: transparent; color: rgba(255, 255, 255, .6); }
+    .qm-dot.free:hover { color: #fff; border-color: rgba(255, 255, 255, .7); }
+    .qm-dot.free svg { width: 14px; height: 14px; }
+
+    .qm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .qm-row {
+      width: 100%; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 8px;
+      min-height: 28px; padding: 3px 8px; box-sizing: border-box; border: 1px solid transparent; border-radius: 8px;
+      background: transparent; color: var(--wa-ink); font: inherit; text-align: left;
+    }
+    button.qm-row { cursor: pointer; }
+    button.qm-row:hover { background: rgba(127, 127, 127, .08); }
+    .qm-row.on { background: var(--wa-sel-bg); border-color: var(--wa-sel-ring); }
+    .qm-row:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+    .qm-row b { font-size: 12.5px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .qm-row small { font-size: 11.5px; color: var(--wa-muted); white-space: nowrap; }
+    .qm-row.add b { font-weight: 500; color: var(--wa-muted); }
+    .qm-c { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+    .qm-plus { display: grid; place-items: center; width: 14px; height: 14px; color: var(--wa-muted); }
+    .qm-plus svg { width: 12px; height: 12px; }
+
+    .qm-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .qm-how { margin-top: 10px; }
+    .qm-row.off b { color: var(--wa-muted); }
+    .qm-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 12px; }
+    .qm-foot .qm-line { margin: 0; flex: 1 1 220px; }
+
+    /* Dragging a slot round the ring. A slot glides to its new place; the
+       one under the pointer follows it at once. */
+    button.qm-dot:not(.free) { touch-action: none; cursor: grab; transition: left .18s ease, top .18s ease; }
+    .qm-ring.dragging button.qm-dot { cursor: grabbing; }
+    .qm-dot.held { transition: none; z-index: 3; box-shadow: 0 0 0 2px #000, 0 0 0 4px #fff, 0 8px 18px rgba(0, 0, 0, .6); }
+    .qm-drop {
+      position: absolute; width: 52px; height: 52px; transform: translate(-50%, -50%); border-radius: 50%;
+      border: 2px dashed rgba(255, 255, 255, .75); pointer-events: none;
+    }
+    @media (prefers-reduced-motion: reduce) { button.qm-dot:not(.free) { transition: none; } }
+
+    /* The picked slot's card. */
+    .qs {
+      margin-top: 12px; padding: 12px 14px 14px; border-radius: 12px;
+      background: color-mix(in srgb, var(--wa-ink) 3%, transparent);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-line) 85%, transparent);
+    }
+    .qs-head { display: flex; align-items: center; gap: 10px; }
+    .qs-glyph {
+      flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; box-sizing: border-box;
+      border: 1.5px solid var(--c); background: color-mix(in srgb, var(--c) 22%, #000);
+    }
+    .qs-glyph.sm { width: 24px; height: 24px; border-width: 1px; }
+    .qs-glyph.sm svg { width: 13px; height: 13px; }
+    .qs-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .qs-title b { font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .qs-title small { font-size: 12px; color: var(--wa-muted); }
+    .qs-icon {
+      flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 50%;
+      border: 1px solid var(--wa-line-strong); background: transparent; color: var(--wa-ink); cursor: pointer;
+    }
+    .qs-icon svg { width: 16px; height: 16px; }
+    .qs-icon:hover { background: rgba(127, 127, 127, .1); }
+    .qs-icon.off { color: var(--wa-muted); border-style: dashed; }
+    .qs-icon.danger { color: var(--wa-need); }
+    .qs-icon:focus-visible, .qs-action:focus-visible, .qs-change:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+    .qs-sec { margin-top: 14px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--wa-line) 70%, transparent); }
+    .qs-sec h5 { margin: 0 0 8px; font-size: 12px; font-weight: 650; color: var(--wa-muted); letter-spacing: .01em; }
+    .qs-action {
+      width: 100%; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 12px 6px 8px; box-sizing: border-box;
+      border: 1px solid var(--wa-line-strong); border-radius: 10px; background: transparent; color: var(--wa-ink); font: inherit; text-align: left; cursor: pointer;
+    }
+    .qs-action:hover { background: rgba(127, 127, 127, .08); }
+    .qs-action b { flex: 1; font-size: 13px; font-weight: 600; }
+    .qs-change-t { font-size: 12.5px; color: var(--wa-accent); }
+    .qs-change {
+      margin-top: 8px; min-height: 28px; padding: 0 12px; border: 1px solid var(--wa-line-strong); border-radius: 999px;
+      background: transparent; color: var(--wa-ink); font: inherit; font-size: 12.5px; cursor: pointer;
+    }
+    .qs-fields { display: flex; flex-direction: column; gap: 4px; --wa-lab: 110px; }
+    .qs-fields:empty { display: none; }
+    .qs-fields > .mi-desc { margin-top: 8px; }
+    .qs-look { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; }
+    @container (max-width: 470px) { .qs-look { grid-template-columns: minmax(0, 1fr); } }
+    .qs-look .field { padding: 0; }
+    .pe-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      flex: none; min-height: 32px; padding: 0 12px; border: 1px solid var(--wa-line-strong); border-radius: 999px;
+      background: var(--wa-card); color: var(--wa-ink); font: inherit; font-size: 13px; cursor: pointer;
+    }
+    .pe-btn:hover:not(:disabled) { background: var(--wa-panel); }
+    .pe-btn:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+    .pe-btn:disabled { opacity: .55; cursor: default; }
+    .pe-btn svg { width: 15px; height: 15px; }
+    .pe-btn.pe-go { border-color: transparent; background: var(--wa-primary-bg); color: var(--wa-primary-ink); }
+    .pe-btn.pe-go:hover:not(:disabled) { background: var(--wa-primary-bg); filter: brightness(1.1); }
+    .pe-btn.pe-danger { color: var(--wa-need); align-self: flex-start; }
+  `]}};W([M({attribute:!1})],I.prototype,"hass",2),W([M({attribute:!1})],I.prototype,"icons",2),W([M({attribute:!1})],I.prototype,"entityId",2),W([M({attribute:!1})],I.prototype,"library",2),W([M({attribute:!1})],I.prototype,"store",2),W([M({attribute:!1})],I.prototype,"owners",2),W([M({attribute:!1})],I.prototype,"devices",2),W([M({attribute:!1})],I.prototype,"device",2),W([M({attribute:!1})],I.prototype,"targets",2),W([M({attribute:!1})],I.prototype,"catalogKnown",2),W([M({attribute:!1})],I.prototype,"statusPagesKnown",2),W([M({attribute:!1})],I.prototype,"httpLibrary",2),W([ge()],I.prototype,"note",2),W([ge()],I.prototype,"selected",2),W([ge()],I.prototype,"actionsOpen",2),W([ge()],I.prototype,"drag",2);customElements.get("wa-tile-quick-menu")||customElements.define("wa-tile-quick-menu",I);var ur=[2e3,5e3,1e4,2e4,3e4],ad={set:(e,t)=>setTimeout(e,t),clear:e=>clearTimeout(e)},Fe=class{constructor(t,n=ad){this.target=t;this.clock=n;this.at="saved";this.misses=0}get state(){return this.at}get onItsWay(){return this.at==="soon"||this.at==="editing"||this.at==="saving"}changed(){if(this.running===void 0){if(!this.target.dirty()){this.stop(),this.misses=0,this.go("saved");return}this.at!=="offline"&&this.go("soon"),this.later(1e3)}}wake(){this.running!==void 0||this.at!=="offline"&&this.at!=="trouble"||(this.misses=0,this.later(0))}async now(){for(let t=0;t<3;t++)if(this.running!==void 0)await this.running;else if(this.target.dirty()){if(await this.send()!=="saved")return!1}else return this.changed(),!0;return!this.target.dirty()}stop(){this.timer!==void 0&&this.clock.clear(this.timer),this.timer=void 0}later(t){this.stop(),this.timer=this.clock.set(()=>{this.timer=void 0,this.due()},t)}due(){if(this.running===void 0){if(!this.target.dirty()){this.changed();return}if(this.hold?.()===!0){this.go("editing"),this.later(400);return}if(this.ask?.()===!0){this.go("asking");return}this.send()}}send(){this.stop();let t,n=new Promise(i=>{t=i});return this.running=n,this.go("saving"),this.target.send().catch(()=>"trouble").then(i=>{this.running=void 0,this.ended(i),t(i)}),n}ended(t){if(t==="saved"){this.misses=0,this.at="saved",this.target.dirty()?this.changed():this.onState?.();return}if(!this.target.dirty()){this.changed();return}t!=="refused"&&(this.later(ur[Math.min(this.misses,ur.length-1)]),this.misses++),this.go(t)}go(t){t!==this.at&&(this.at=t,this.onState?.())}};var rd=5e3,sd=new Set(["unavailable","conflict","timeout","unknown_command","unknown_error","home_assistant_error","busy","unknown"]);function gr(e){return e.ok?"saved":e.code==="offline"?"offline":sd.has(e.code??"unknown")?"trouble":"refused"}function qe(e){return e.connection.connected===!1}var dd="No connection to Home Assistant.",zn=class{constructor(t,n,i){this.key=t;this.draft=n;this.env=i;this.auto=new Fe({dirty:()=>he(this.key)===this.draft&&this.draft.dirty,send:()=>this.send()}),n.listen(()=>this.auto.changed()),n.dirty&&this.auto.changed()}flush(){if(this.draft.saving)return this.auto.now();if(!(!this.draft.dirty||this.auto.state==="refused"||qe(this.env.hass)))return this.auto.now()}async send(){let{hass:t,store:n,item:i,kind:o}=this.env,a;if(qe(t))a={ok:!1,revision:this.draft.revision,merged:!1,code:"offline",message:dd};else{let r=Uo(t,n,i);a=await qo(this.draft,{prepare:Ao(()=>this.draft.base,()=>this.env.hass.states),...r,fetch:async()=>{let s=await r.fetch(),d=ai(s.document);return d===void 0?s:{...s,document:Ye(d,o)}}})}return this.last=a,this.onEnd?.(a),gr(a)}},Wt=new WeakMap,te,Dt,K=new Fe({dirty:()=>S.dirty,send:async()=>te===void 0?"trouble":qe(te.hass)?"offline":(Dt=await S.save(te.hass,te.store),Dt===void 0?"saved":qe(te.hass)?"offline":"trouble")}),hr=new Set;var He;function Zu(){for(let[,e]of ln())if(e.dirty&&!e.saving&&Wt.get(e)?.auto.onItsWay!==!0)return!0;return S.dirty&&!S.saving&&!K.onItsWay}function je(){He?.writeTyped();let e=[];for(let[,t]of ln()){let n=Wt.get(t),i=n===void 0?t.saveDone:n.flush();i!==void 0&&e.push(i)}return S.dirty&&(te===void 0||!qe(te.hass))&&e.push(K.now()),e.length===0?void 0:ld(Promise.allSettled(e))}function ld(e){return Promise.race([e,new Promise(t=>{setTimeout(t,rd)})])}typeof window<"u"&&(window.document?.addEventListener?.("visibilitychange",()=>{window.document.visibilityState==="hidden"&&je()}),window.addEventListener("beforeunload",e=>{He?.writeTyped(),!(!zo()&&!S.dirty)&&(je(),e.preventDefault(),e.returnValue="")}));var cd=new Set(["text","search","url","email","password","number","tel",""]);function pd(e){let t=e?.activeElement??null;for(;t?.shadowRoot?.activeElement;)t=t.shadowRoot.activeElement;if(t==null)return!1;let n=t.tagName.toUpperCase();return n==="TEXTAREA"||n==="INPUT"&&cd.has(t.type)||t.isContentEditable}var ud=["refused","asking","offline","trouble","saving","editing","soon","saved"],fr=class{constructor(t){this.host=t;this.said=new Set}follow(){let{draft:t,hass:n,item:i,recordKey:o}=this.host;if(this.stopMenus===void 0&&this.host.isConnected&&(He=this,this.stopMenus=S.listen(()=>K.changed()),S.onStep=s=>this.host.draft?.aside(s),K.hold=()=>this.holding(),K.onState=()=>this.menusMoved()),n!==void 0&&this.host.lib.store!==void 0&&(te={hass:n,store:this.host.lib.store}),t===void 0||n===void 0||i===void 0||o===void 0){this.leavePage();return}let a={hass:n,store:this.host.lib.store,item:i,kind:this.host.previewKind};t.device=G(a.kind);let r=Wt.get(t);r===void 0&&(r=new zn(o,t,a),Wt.set(t,r)),r.env=a,r!==this.page&&(this.leavePage(),this.said.clear(),this.page=r,r.auto.hold=()=>this.holding(),r.auto.ask=()=>this.mustAsk()&&this.ask(),r.auto.onState=()=>{r.auto.state==="saved"&&this.unsay(),this.host.requestUpdate()},r.onEnd=s=>this.ended(s))}detach(){this.writeTyped(),He===this&&(He=void 0),this.leavePage(),this.after=void 0,this.stopMenus?.(),this.stopMenus!==void 0&&(S.onStep=void 0),this.stopMenus=void 0,K.hold=void 0,K.onState=void 0}writeTyped(){this.host.writeTypedName()}leavePage(){let t=this.page;this.page=void 0,t!==void 0&&(t.auto.hold=void 0,t.auto.ask=void 0,t.auto.onState=void 0,t.onEnd=void 0,t.auto.state==="asking"&&t.auto.changed())}holding(){let{draft:t,gesture:n,scrub:i,selectedTileId:o}=this.host;return n!==void 0||i.active||t?.inRun===!0&&pd(this.host.renderRoot)?!0:o!==void 0&&this.speakerWarning()?.tiles.some(a=>ae(a.tile.id,o))===!0}get state(){let t=this.page?.auto.state??"saved",n=this.host.nameTyped?"editing":"saved";return ud.find(i=>i===t||i===K.state||i===n)??"saved"}get words(){let t=this.page?.last,n=this.state==="refused"&&t!==void 0?zt(t,this.host.previewKind)?.text:void 0;return Oi(this.state,n)}speakerWarning(){let{draft:t,recordKey:n}=this.host;if(!(t?.dirty!==!0||n===void 0||hr.has(n)))return So(t.document,this.host.context.voiceDefaults,t.base)}mustAsk(){return this.speakerWarning()!==void 0}ask(){return this.host.saveAsk=!0,this.host.requestUpdate(),!0}answered(t){let n=this.host.recordKey;n!==void 0&&hr.add(n),this.host.saveAsk=!1;let i=this.after;this.after=void 0,t&&(i===void 0?this.now(!0):this.go(i))}async now(t=!1){if(this.follow(),this.host.writeTypedName(),this.host.gesture!==void 0)return;if(!t&&this.mustAsk()){this.ask();return}this.said.clear();let n=this.page,i=n!==void 0&&(this.host.draft?.dirty===!0||this.host.draft?.saving===!0);return n!==void 0&&i&&await n.auto.now(),S.dirty&&await K.now(),i?n.last:void 0}go(t){if(this.follow(),this.host.writeTypedName(),this.mustAsk()){this.after=t,this.ask();return}let n=je();n===void 0?t():n.then(t,t)}wake(){this.page?.auto.wake(),K.wake()}menusMoved(){this.host.requestUpdate(),K.state==="trouble"&&Dt!==void 0?this.say({kind:"warn",text:Dt}):K.state==="saved"&&!S.dirty&&this.host.note===void 0&&this.say({kind:"ok",text:"The quick menu is saved. It reaches its devices the next time they check."})}ended(t){let n=this.host.draft;t.ok&&this.unsay(),this.host.pageSaved(t);let i=this.news(),o=hd(t)?void 0:zt(t,this.host.previewKind);o!==void 0&&t.code==="unauthorized"&&(o={...o,action:this.copyAction}),i!==void 0&&this.say(i),o!==void 0&&!(i!==void 0&&o.kind==="ok")&&this.say(i===void 0?o:{...i,kind:o.kind,text:`${i.text} ${o.text}`}),n!==void 0&&this.host.requestUpdate()}unsay(){this.mine!==void 0&&this.host.note===this.mine&&this.mine.kind==="err"&&(this.host.note=void 0)}get copyAction(){return{label:"Make a copy",run:()=>{this.host.note=void 0,this.host.openCopy()}}}notYours(){let t=Ai(this.host.previewKind);this.said.has(t)||this.host.note!==void 0||this.say({kind:"warn",text:t,action:this.copyAction})}say(t){t.action===void 0&&this.said.has(t.text)||(this.said.add(t.text),this.mine=t,this.host.note=t)}cameIn(t){let n=this.news();n!==void 0?this.say(n):t&&this.say({kind:"ok",text:"Changes made somewhere else came in. Yours are kept."})}news(){let t=this.host.draft;if(t===void 0)return;let n=t.takeMergeNews(),i=Ii(n,o=>this.nameOf(o));if(i!==void 0)return n.clashes.length===0?{kind:"warn",text:i}:{kind:"warn",text:i,action:{label:"Use theirs",run:()=>this.useTheirs(n.clashes)}}}nameOf(t){let n=ye(this.host.draft?.document??{schemaVersion:1,pages:[]}),i=n.flatMap(a=>P(a)).find(a=>$(a)&&a.id===t),o=i===void 0?"":Be(i,this.host.hass?.states,n);return o===""?"A tile":o}useTheirs(t){let n=this.host.draft;if(n===void 0)return;n.endCoalesce();let i=Ho(n.document,Li(n.document,t),n.device);this.host.note=this.host.edit(i)?this.undoable("Theirs is used now."):{kind:"ok",text:"That was changed again meanwhile."}}putBack(){this.host.across("putBack",()=>{this.host.draft?.putBack()===!0&&(this.host.note=this.undoable("Back to how it was when you opened it."),this.host.requestUpdate())})}undoable(t){return{kind:"ok",text:t,action:{label:"Undo",run:()=>{this.host.note=void 0,this.host.undo()}}}}};function hd(e){return e.ok?e.alreadySaved===!0:gr(e)!=="refused"}var q={title:"Earlier versions",hint:"How this page was before each time it was changed",none:"No earlier versions yet. They appear here after you change the page.",use:"Use this version",back:"The page is back to how it was.",unsaved:"Your last change is not saved yet. Try again when it is.",gone:"This version is not kept any more."};function mr(e,t=Date.now(),n){let i=new Date(e*1e3),o=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(),a=Math.round((o(new Date(t))-o(i))/864e5),r=i.getFullYear()===new Date(t).getFullYear();return`Before ${a===0?"today":a===1?"yesterday":i.toLocaleDateString(n,{month:"short",day:"numeric",...r?{}:{year:"numeric"}})}, ${i.toLocaleTimeString(n,{hour:"numeric",minute:"2-digit"}).replace(/\s/g,"\xA0")}`}function yr(e){return e===null||e===""?"Changed in Home Assistant":`Changed on ${e}`}var fd="dialog.lib-versions",kr={watch:[112,136],iphone:[84,176],ipad:[172,124]},gd={watch:[220,268],iphone:[188,380],ipad:[440,310]},md=3,wr=class{constructor(t,n){this.host=t;this.input=n;t.addController(this)}hostUpdated(){if(this.at===void 0)return;let n=this.host.renderRoot?.querySelector?.(fd);n&&!n.open&&typeof n.showModal=="function"&&n.showModal(),this.focusNext!==void 0&&(n?.querySelector(this.focusNext)?.focus(),this.focusNext=void 0)}hostDisconnected(){this.at=void 0}get open(){return this.at!==void 0}async openPage(t){let n={page:t,pages:new Map,busy:!1};if(this.set(n),!await vr(t.id))return this.fail(n,q.unsaved);let{hass:i}=this.input();if(i!==void 0)try{let{versions:o}=await Ci(i,t.id);if(this.at?.page!==t)return;this.set({...this.at,versions:o}),await Promise.all(o.map(a=>this.read(i,t,a.id)))}catch(o){this.fail(n,Q(o))}}async read(t,n,i){let o=null;try{let a=await Wi(t,n.id,i);o=br(a.page,n.kind).pages[0]??null}catch{}this.at?.page===n&&this.set({...this.at,pages:new Map(this.at.pages).set(i,o)})}fail(t,n){this.at?.page===t.page&&this.set({...this.at,busy:!1,problem:n})}close(){this.at===void 0||this.at.busy||(this.at=void 0,this.host.requestUpdate())}show(t){let n=this.at;if(n===void 0||n.busy)return;this.focusNext=t!==void 0?".pv-use":n.large===void 0?void 0:`[data-version="${n.large}"]`;let{large:i,problem:o,...a}=n;this.set(t===void 0?a:{...a,large:t})}async use(){let t=this.at,{store:n}=this.input();if(t===void 0||t.busy||t.large===void 0||n===void 0)return;let{problem:i,...o}=t;this.set({...o,busy:!0});let{page:a,large:r}=t,s=await this.goBack(n,a,r);if(typeof s=="string")return this.fail(t,s);this.at=void 0,this.host.requestUpdate();let{undo:d}=s;if(d===null)return so(q.back);ro({text:q.back,undo:async()=>{if(!await vr(a.id))return tn(q.unsaved);let l=await this.goBack(n,a,d);return typeof l=="string"?tn(l):void 0}})}async goBack(t,n,i){let o=cn({kind:"pages",id:n.id}),a=he(o)?.base,r=await t.restorePage(n.id,i);if(!r.ok)return r.code==="not_found"?q.gone:r.text;let s=br(r.reply.page,n.kind),d=jo(o,s,r.reply.revision,a);return this.input().wentBack?.(n.id,s,r.reply.revision),d!==void 0&&he(o)?.apply(d),this.host.requestUpdate(),r.reply}render(){let t=this.at;if(t===void 0)return g;let{title:n}=q,i=t.versions?.find(o=>o.id===t.large);return p`<dialog class="new-dialog lib-new lib-versions" aria-label=${`${n} of ${t.page.name}`} @close=${()=>this.shut()}
+      @cancel=${o=>{o.preventDefault(),i===void 0?this.close():this.show(void 0)}}>
+      <div class="lib-new-form">
+        <div class="new-head"><h2>${n}</h2><span class="pv-name">${t.page.name}</span>
+          <button type="button" class="icon lib-new-x" title="Close" aria-label="Close" ?disabled=${t.busy} @click=${()=>this.close()}>${x("close")}</button></div>
+        ${i===void 0?this.renderList(t):this.renderLarge(t,i)}
+      </div>
+    </dialog>`}renderList(t){let{versions:n}=t,i=yd(t.page.kind);return t.problem!==void 0&&n===void 0?p`<div class="new-body pv-body pv-empty"><p role="alert">${t.problem}</p></div>`:n?.length===0?p`<div class="new-body pv-body pv-empty"><span class="pv-none" aria-hidden="true">${x("undo")}</span><p>${q.none}</p></div>`:p`<div class="new-body pv-body" aria-busy=${n===void 0?"true":"false"}>
+      <p class="pv-hint">${q.hint}. Pick one to see it large.</p>
+      <div class="pv-grid" style=${i}>${n===void 0?Array.from({length:md},()=>p`<div class="pv-card waiting" aria-hidden="true"><span class="pv-pic"></span><span class="pv-when"></span><span class="pv-by"></span></div>`):dt(n,o=>o.id,o=>{let a=t.pages.get(o.id);return p`<button type="button" class="pv-card" data-version=${o.id} ?disabled=${a===null} title=${a===null?q.gone:g} @click=${()=>this.show(o.id)}>
+            <span class="pv-pic ${a===void 0?"waiting":""}" aria-hidden="true">${a===void 0?g:a===null?x("close"):this.picture(t,a,kr)}</span>
+            <span class="pv-when">${mr(o.until)}</span><span class="pv-by">${yr(o.by)}</span>
+          </button>`})}</div>
+    </div>`}renderLarge(t,n){let i=t.pages.get(n.id);return p`<div class="new-body pv-body pv-one">
+        <span class="pv-large">${i==null?g:this.picture(t,i,gd)}</span>
+        <div class="pv-words">
+          <h3>${mr(n.until)}</h3>
+          <p>${yr(n.by)}</p>
+          <p class="pv-hint">The page as it is now is kept as an earlier version too, so you can always come back to it.</p>
+          ${t.problem===void 0?g:p`<p class="lt-line err" role="alert">${t.problem}</p>`}
+        </div>
+      </div>
+      <div class="new-foot">
+        <button type="button" class="lib-new-btn pv-all" ?disabled=${t.busy} @click=${()=>this.show(void 0)}>${x("left")}<span>All versions</span></button>
+        <span class="new-count"></span>
+        <button type="button" class="lib-new-btn primary pv-use" ?disabled=${t.busy||!i} @click=${()=>{this.use()}}>${t.busy?"Putting it back\u2026":q.use}</button>
+      </div>`}picture(t,n,i){let{kind:o}=t.page,a=this.input().picture(n,o,...i[o]);return p`<span class="pv-screen ${o}">${a}</span>`}set(t){this.at=t,this.host.requestUpdate()}shut(){this.at!==void 0&&(this.at=void 0,this.host.requestUpdate())}};function yd(e){return`--pv-h:${kr[e][1]}px`}function br(e,t){return Ye({schemaVersion:1,pages:[e]},t)}async function vr(e){let t=()=>he(cn({kind:"pages",id:e}))?.dirty===!0;return t()&&await je(),!t()}var uh=C`
+  dialog.lib-new.lib-versions { width: min(660px, calc(100vw - 32px)); }
+  .lib-versions .lib-new-form { height: min(560px, calc(100dvh - 34px)); }
+  .lib-versions p, .lib-versions h3 { margin: 0; font-size: 13.5px; font-weight: 400; line-height: 1.45; }
+  .lib-versions .new-head h2 { flex: none; }
+  .pv-name { flex: 1; min-width: 0; font-size: 12px; color: var(--wa-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lib-versions .pv-hint { font-size: 12.5px; color: var(--wa-muted); }
+  .lib-new .new-body.pv-empty { align-items: center; justify-content: center; gap: 12px; text-align: center; color: var(--wa-muted); }
+  .pv-none { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--wa-hover); }
+  .pv-none svg { width: 20px; height: 20px; }
+  .pv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(182px, 100%), 1fr)); gap: 10px; }
+  .pv-card {
+    display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; box-sizing: border-box; padding: 14px 10px 12px;
+    border: 1px solid var(--wa-line); border-radius: 14px; background: var(--wa-raised, var(--wa-card)); color: var(--wa-ink);
+    font: inherit; text-align: center; cursor: pointer; transition: border-color .12s ease-out, background-color .12s ease-out;
+  }
+  .pv-card:hover:not(:disabled, .waiting) { border-color: var(--wa-line-strong); background: var(--wa-hover); }
+  .pv-card:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .pv-card:disabled { cursor: default; color: var(--wa-muted); }
+  .pv-card.waiting { cursor: default; }
+  .pv-pic { display: flex; align-items: center; justify-content: center; height: calc(var(--pv-h) + 10px); margin-bottom: 8px; color: var(--wa-muted); }
+  .pv-pic > svg { width: 18px; height: 18px; }
+  .pv-pic.waiting, .waiting > .pv-pic { width: 104px; border-radius: 22px; background: var(--wa-hover); }
+  .pv-when { font-size: 13px; font-weight: 600; line-height: 1.35; }
+  .pv-by { max-width: 100%; font-size: 12px; line-height: 1.35; color: var(--wa-muted); overflow-wrap: anywhere; }
+  .waiting > .pv-when, .waiting > .pv-by { height: 1.35em; }
+  /* A watch is drawn in its case, an iPhone's page as the screen it is. */
+  .pv-screen { display: flex; }
+  .pv-screen.watch { padding: 5px; border-radius: 28px; background: #000; box-shadow: 0 0 0 2px var(--wa-line-strong); overflow: hidden; }
+  .pv-screen.watch .lr-pic { border: 0; box-shadow: none; }
+  .pv-large .pv-screen.watch { padding: 9px; border-radius: 52px; box-shadow: 0 0 0 3px var(--wa-line-strong); }
+  .lib-new .new-body.pv-one { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 26px; padding: 18px 26px; }
+  .pv-words { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .lib-versions .pv-words h3 { font-size: 17px; font-weight: 600; line-height: 1.3; letter-spacing: normal; text-transform: none; color: var(--wa-ink); }
+  .lib-versions .pv-words .pv-hint { margin-top: 6px; }
+  .pv-all svg { width: 13px; height: 13px; }
+  @media (max-width: 560px) {
+    .lib-versions .lib-new-form { height: calc(100dvh - 34px); }
+    .pv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lib-new .new-body.pv-one { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: 16px; padding: 16px; }
+    .pv-words { text-align: center; }
+  }
+`;var wd="dialog.lib-share-page";function bd(e,t){try{let n=URL.createObjectURL(new Blob([e],{type:"application/json"})),i=document.createElement("a");return i.href=n,i.download=t,document.body.append(i),i.click(),i.remove(),setTimeout(()=>URL.revokeObjectURL(n),1e4),!0}catch{return!1}}function wh(e,t){let n=async a=>{let r=a.currentTarget.closest("dialog")?.querySelector("textarea.sp-text"),s=!1;if(navigator.clipboard?.writeText!==void 0)try{await navigator.clipboard.writeText(e.text),s=!0}catch{}if(!s&&r){r.focus(),r.select(),r.setSelectionRange(0,r.value.length);try{s=document.execCommand("copy")}catch{s=!1}}s||(s=await Bo(e.text)),t.onSaid(s?{kind:"ok",text:"Copied. Send it to them."}:{kind:"err",text:"The browser did not copy it. Use Download instead."})},i=()=>{let a=bd(e.text,e.fileName);t.onSaid(a?{kind:"ok",text:`Saved as ${e.fileName}.`}:{kind:"err",text:"The browser did not save it. Use Copy instead."})},o=e.entities===1?"1 entity":`${e.entities} entities`;return p`<dialog class="new-dialog lib-new lib-share-page" aria-label="Share page" @close=${()=>t.onClose()}
+    @cancel=${a=>{a.preventDefault(),t.onClose()}}>
+    <div class="lib-new-form">
+      <div class="new-head">
+        <h2>Share ${e.name}</h2>
+        <span class="spacer"></span>
+        <button type="button" class="icon lib-new-x" title="Close" aria-label="Close" @click=${()=>t.onClose()}>${x("close")}</button>
+      </div>
+      <div class="new-body">
+        <p class="sp-lead">Send this text or file to the other person. In Pages they pick New page, then Paste a page.</p>
+        <textarea class="sp-text" readonly spellcheck="false" aria-label="Shared page text" .value=${e.text}
+          @focus=${a=>a.target.select()}></textarea>
+        <p class="sp-note">It has the page's tiles and the ids and names of its ${o}. It has no states, no photos and nothing else from your home.</p>
+        ${e.said===void 0?g:p`<p class="lt-line ${e.said.kind==="ok"?"ok":"err"}" role="status">${e.said.text}</p>`}
+      </div>
+      <div class="new-foot">
+        <span class="new-count"></span>
+        <button type="button" class="lib-new-btn" @click=${i}>${x("download")} Download</button>
+        <button type="button" class="lib-new-btn primary" @click=${a=>{n(a)}}>Copy text</button>
+      </div>
+    </div>
+  </dialog>`}function bh(e){let t=e?.querySelector?.(wd);t&&!t.open&&typeof t.showModal=="function"&&t.showModal()}var vh=C`
+  .lib-share-page .sp-lead, .lib-share-page .sp-note { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--wa-muted); }
+  .lib-share-page .sp-text {
+    width: 100%; box-sizing: border-box; height: 180px; resize: vertical; padding: 8px; border-radius: 9px;
+    border: 1px solid var(--wa-line-strong); font: 11.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--wa-ink);
+    background: var(--wa-input, var(--wa-field));
+  }
+  .lib-share-page .lib-new-btn svg { width: 14px; height: 14px; vertical-align: -2px; }
+`;var vd="These become two pages. A change to one never reaches the other.",Ih="Make a copy needs the page on two devices or more: one keeps it, the others get the copy.",kd="dialog.lib-copy";function Ch(e,t){let n=t.filter(i=>e.some(o=>w(o,i.ownerId)));return[...n.filter(i=>i.kind==="watch"),...n.filter(i=>i.kind==="iphone")]}function xd(e){return`${e} (copy)`}function Wh(e,t,n,i=[],o=!1){let a=n.filter(r=>i.some(s=>w(s,r.ownerId))).map(r=>r.ownerId);return{itemId:e,name:t,owners:a,busy:!1,copyName:xd(t),...o?{others:o}:{}}}function Dh(e,t,n,i){let o=i?t.filter(s=>w(s.ownerId,n)||e.owners.some(d=>w(d,s.ownerId))).map(s=>s.ownerId):e.owners.filter(s=>!w(s,n)),{note:a,...r}=e;return{...r,owners:o}}function Pr(e,t){if(e.owners.length===0)return"Tick the devices that get the copy.";if(e.others!==!0&&t.length>0&&t.every(n=>e.owners.some(i=>w(i,n.ownerId))))return`Leave ${e.name} on at least one device. To change it everywhere, just edit it.`;if(e.copyName.trim()==="")return"Give the copy a name."}function xr(e,t){return(e??[]).map(n=>{let i=t.find(o=>w(o.ownerId,n.owner_id))?.name;return i===void 0?n.what:`${i}: ${n.what}`})}function Pd(e,t){return`${e.name} is on ${_(e.devices)} now. ${t} stays on the other devices.`}async function Rh(e,t,n,i){let o=Pr(t,n);if(o!==void 0)return{...t,note:{kind:"warn",text:o}};let a=t.copyName.trim(),r=await e.forkPage(t.itemId,t.owners,a);if(!r.ok)return{...t,busy:!1,note:{kind:"err",text:`Not copied. ${r.text}`}};let s=r.reply,{note:d,...l}=t;return{...l,busy:!1,done:{itemId:s.item_id,name:a,devices:n.filter(c=>t.owners.some(h=>w(h,c.ownerId))).map(c=>c.name),rewritten:xr(s.rewritten,i),kept:xr(s.kept,i)}}}function $d(e,t,n){let i=(o,a)=>{let r=t.filter(s=>H(s)===o);return r.length===0?g:p`<div class="lib-copy-group" role="group" aria-label=${a}>
+      <span class="lib-copy-kind">${x(le(o))}<span>${a}</span></span>
+      ${r.map(s=>{let d=e.owners.some(l=>w(l,s.ownerId));return p`<label class="lib-copy-dev">
+          <input type="checkbox" .checked=${V(d)} ?disabled=${e.busy}
+            @change=${l=>n.onTick(s.ownerId,l.target.checked)} />
+          <span>${s.name}</span>
+        </label>`})}
+    </div>`};return p`${i("watch","Watches")}${i("iphone",ne("iPhones","Phones"))}${i("ipad","iPads")}`}function Eh(e,t,n){let i=e.done,o=Pr(e,t);return p`<dialog class="new-dialog lib-new lib-copy" aria-label="Make a copy" @close=${()=>n.onClose()}
+    @cancel=${a=>{a.preventDefault(),e.busy||n.onClose()}}>
+    <form class="lib-new-form" @submit=${a=>{a.preventDefault(),i===void 0&&o===void 0&&!e.busy&&n.onMake()}}>
+      <div class="new-head">
+        <h2>Make a copy of ${e.name}</h2>
+        <span class="spacer"></span>
+        <button type="button" class="icon lib-new-x" title="Close" aria-label="Close" ?disabled=${e.busy} @click=${()=>n.onClose()}>${x("close")}</button>
+      </div>
+      ${i===void 0?p`<div class="new-body">
+        <section class="new-step step-name">
+          <div class="new-step-head"><span class="new-step-title">For which devices?</span>
+            <span class="new-step-hint">They get the copy. The others keep ${e.name}.</span></div>
+          ${$d(e,t,n)}
+        </section>
+        <section class="new-step step-copy-name">
+          <div class="new-step-head"><span class="new-step-title">Name of the copy</span></div>
+          <input type="text" class="new-name" .value=${V(e.copyName)} maxlength="80" aria-label="Name of the copy"
+            ?disabled=${e.busy} @input=${a=>n.onName(a.target.value)} />
+        </section>
+        <p class="lib-copy-warn">${vd} Anything on those devices that opened ${e.name} (menu slots, complications, page links) opens the copy.</p>
+        ${e.note===void 0?g:p`<p class="lt-line ${e.note.kind}" role="status">${e.note.text}</p>`}
+      </div>
+      <div class="new-foot">
+        <span class="new-count">${o??`${e.copyName.trim()}, for ${e.owners.length===1?"1 device":`${e.owners.length} devices`}.`}</span>
+        <button type="button" class="lib-new-btn" ?disabled=${e.busy} @click=${()=>n.onClose()}>Cancel</button>
+        <button type="submit" class="lib-new-btn primary lib-copy-make" ?disabled=${o!==void 0||e.busy}
+          title=${o??"Make the copy"}>${e.busy?"Copying\u2026":"Make a copy"}</button>
+      </div>`:p`<div class="new-body lib-copy-done" role="status">
+        <p class="lib-copy-said">${Pd(i,e.name)}</p>
+        ${i.rewritten.length===0?p`<p class="lib-copy-none">Nothing on those devices opened ${e.name}, so nothing else changed.</p>`:p`<p class="lib-copy-lead">Now open the copy:</p><ul class="lib-copy-list">${i.rewritten.map(a=>p`<li>${a}</li>`)}</ul>`}
+        ${i.kept.length===0?g:p`<p class="lib-copy-lead">Still open ${e.name}, because another device shares the page they sit on:</p>
+          <ul class="lib-copy-list">${i.kept.map(a=>p`<li>${a}</li>`)}</ul>`}
+      </div>
+      <div class="new-foot">
+        <span class="new-count"></span>
+        ${n.onOpen===void 0?g:p`<button type="button" class="lib-new-btn lib-copy-open" @click=${()=>n.onOpen?.(i.itemId)}>Open the copy</button>`}
+        <button type="button" class="lib-new-btn primary lib-copy-done-btn" @click=${()=>n.onClose()}>Done</button>
+      </div>`}
+    </form>
+  </dialog>`}var Mh=C`
+  .lib-copy .new-step.step-copy-name { background: none; }
+  .lib-copy-group { display: flex; flex-direction: column; gap: 4px; }
+  .lib-copy-kind { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--wa-muted); }
+  .lib-copy-kind svg { width: 13px; height: 13px; }
+  .lib-copy-dev { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 2px 0 2px 2px; cursor: pointer; }
+  .lib-copy-dev input { margin: 0; accent-color: var(--wa-accent); }
+  .lib-copy-warn { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--wa-ink); }
+  .lib-copy-done p { margin: 0; font-size: 13px; line-height: 1.45; }
+  .lib-copy-lead { color: var(--wa-muted); }
+  .lib-copy-none { color: var(--wa-muted); }
+  .lib-copy-list { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.5; }
+`;function Nh(e){let t=e?.querySelector?.(kd);t&&!t.open&&typeof t.showModal=="function"&&t.showModal()}export{un as a,Vd as b,Bd as c,Ce as d,Hr as e,pa as f,ha as g,ip as h,op as i,Ss as j,ap as k,rp as l,sp as m,dp as n,lp as o,cp as p,wa as q,ba as r,el as s,tl as t,ya as u,ml as v,va as w,bt as x,yl as y,Pa as z,wl as A,bl as B,vl as C,kl as D,xl as E,Pl as F,$l as G,Tl as H,Sl as I,Ll as J,Al as K,Ol as L,Il as M,Cl as N,Wl as O,Dl as P,Rl as Q,El as R,Ml as S,Nl as T,_l as U,Kl as V,Fl as W,Hl as X,ql as Y,jl as Z,zl as _,Ul as $,Gl as aa,Vl as ba,Bl as ca,Yl as da,Jl as ea,Qr as fa,rc as ga,Ta as ha,La as ia,sc as ja,es as ka,dc as la,xt as ma,lc as na,Pt as oa,rs as pa,ss as qa,cs as ra,Ln as sa,Tc as ta,Sc as ua,us as va,Ia as wa,Ra as xa,Ea as ya,fs as za,Kc as Aa,ms as Ba,Ua as Ca,Jc as Da,Qc as Ea,ee as Fa,Dn as Ga,Xc as Ha,Wp as Ia,Dp as Ja,As as Ka,Lt as La,Rp as Ma,Ep as Na,Mp as Oa,Np as Pa,Os as Qa,_p as Ra,Kp as Sa,Fp as Ta,Hp as Ua,qp as Va,fe as Wa,jp as Xa,Ot as Ya,zp as Za,Up as _a,Ws as $a,Gp as ab,Vp as bb,Bp as cb,rr as db,ed as eb,sr as fb,yu as gb,od as hb,S as ib,Zu as jb,je as kb,fr as lb,q as mb,wr as nb,uh as ob,wh as pb,bh as qb,vh as rb,Ih as sb,Ch as tb,Wh as ub,Dh as vb,Rh as wb,Eh as xb,Mh as yb,Nh as zb};
