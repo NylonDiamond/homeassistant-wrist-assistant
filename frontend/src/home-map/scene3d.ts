@@ -204,28 +204,6 @@ export function homeMapKelvinColor(kelvin: number): [number, number, number] {
   return [c(r), c(g), c(b)];
 }
 
-export { HOME_MAP_TINTED_MATERIALS };
-
-/** A `#RRGGBB` sRGB colour as linear RGB, 0 to 1 each; undefined for
- * anything else. */
-export function homeMapLinearOf(hex: string | undefined): [number, number, number] | undefined {
-  if (hex === undefined || !/^#[0-9A-Fa-f]{6}$/.test(hex)) return undefined;
-  const channel = (at: number) => {
-    const c = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  return [channel(1), channel(3), channel(5)];
-}
-
-/** The linear colour a model's material named `name` takes on a thing with
- * these colours, or undefined when it keeps its own. */
-export function homeMapMaterialTint(name: string, colors: Pick<HomeMapObject, "fabric" | "wood">): [number, number, number] | undefined {
-  const rule = Object.hasOwn(HOME_MAP_TINTED_MATERIALS, name) ? HOME_MAP_TINTED_MATERIALS[name] : undefined;
-  if (rule === undefined) return undefined;
-  const linear = homeMapLinearOf(colors[rule.part]);
-  return linear?.map((v) => v * rule.factor) as [number, number, number] | undefined;
-}
-
 /** How a light pin shines: how bright (0 off, 1 full) and its colour, from
  * `rgb_color`, else `color_temp_kelvin`, else a warm 2700 K bulb. */
 export function homeMapLampOf(pin: HomeMapPin, states: HomeMapStates | undefined): { level: number; rgb: [number, number, number] } {
@@ -2268,8 +2246,9 @@ async function drawThumb(base: string, piece: HomeMapFurniturePiece, decor: Home
     renderer.shadowMap.enabled = true;
     const scene = new THREE.Scene(), sky = skyLight(renderer), surface = new LookSurface(base, renderer.capabilities.getMaxAnisotropy(), () => undefined);
     scene.environment = sky.texture;
-    scene.environmentIntensity = SKY_LIGHT;
-    const light = new THREE.DirectionalLight(0xfff1dc, SUN_LIGHT);
+    // Less light than a room, as nothing here presses down what is too bright.
+    scene.environmentIntensity = 0.62;
+    const light = new THREE.DirectionalLight(0xfff1dc, 1.7);
     light.position.set(2, 4, 3);
     light.castShadow = true;
     light.shadow.mapSize.set(1024, 1024);

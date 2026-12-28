@@ -737,10 +737,10 @@ export const editorStyles = css`
   .hme-lampc-b:disabled { opacity: 0.4; cursor: default; }
   .hme-lampc-pic {
     width: 100%; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; overflow: hidden;
-    border-radius: 8px; background: radial-gradient(circle at 50% 38%, #2a2826, #161514 75%);
+    border-radius: 8px; background: radial-gradient(circle at 50% 38%, #ddd2bf, #c3b59d 85%);
   }
   .hme-lampc-pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
-  .hme-lampc-pic.wait { background: linear-gradient(100deg, #1d1c1b 30%, #262423 50%, #1d1c1b 70%) 0 0/300% 100%; animation: hme-wait 1.4s linear infinite; }
+  .hme-lampc-pic.wait { background: linear-gradient(100deg, #cdc0aa 30%, #d8ccb8 50%, #cdc0aa 70%) 0 0/300% 100%; animation: hme-wait 1.4s linear infinite; }
   .hme-lampc-pic.bulb { color: #ffbf55; }
   .hme-lampc-hint { color: var(--wa-faint); font-size: 11px; }
   .hme-dot.gray { background: #8e8e93; }
@@ -819,11 +819,11 @@ export const editorStyles = css`
   .hme-model { display: flex; align-items: center; gap: 12px; }
   .hme-model-pic, .hme-fcard-pic {
     display: flex; align-items: center; justify-content: center; flex: none; overflow: hidden;
-    border-radius: 9px; border: 1px solid #2c2c2e; background: radial-gradient(circle at 50% 38%, #2a2826, #161514 75%);
+    border-radius: 9px; border: 1px solid var(--wa-line); background: radial-gradient(circle at 50% 38%, #ddd2bf, #c3b59d 85%);
   }
   .hme-model-pic { width: 76px; height: 57px; }
   .hme-model-pic img, .hme-fcard-pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
-  .hme-model-pic.wait, .hme-fcard-pic.wait { background: linear-gradient(100deg, #1d1c1b 30%, #262423 50%, #1d1c1b 70%) 0 0/300% 100%; animation: hme-wait 1.4s linear infinite; }
+  .hme-model-pic.wait, .hme-fcard-pic.wait { background: linear-gradient(100deg, #cdc0aa 30%, #d8ccb8 50%, #cdc0aa 70%) 0 0/300% 100%; animation: hme-wait 1.4s linear infinite; }
   @keyframes hme-wait { to { background-position: -300% 0; } }
   .hme-model-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .hme-model-t strong { font-size: 14px; }

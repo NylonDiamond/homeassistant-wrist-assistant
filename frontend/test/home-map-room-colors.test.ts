@@ -316,8 +316,9 @@ describe("a room's colours in 3D", () => {
     expect(homeMapRoomColors(living)).toEqual({ floor: "#6B4A32", wall: "#3E4044" });
     expect(homeMapRoomColors({ ...living, floorColor: "#b98b5a" }).floor).toBe("#B98B5A");
     const plain = homeMapRoomColors(room(fixture(), LIVING));
-    expect(typeof plain.floor).toBe("number");
-    expect(typeof plain.wall).toBe("number");
+    expect(plain).toEqual({ floor: "#B98A5A", wall: "#ECE5D9" });
+    // In the home's style where it has one.
+    expect(homeMapRoomColors(room(fixture(), LIVING), { style: "dark", walls: "#a9b5a2" })).toEqual({ floor: "#7A4F33", wall: "#A9B5A2" });
   });
 
   it("builds a room again when its colours change, and only that room", () => {

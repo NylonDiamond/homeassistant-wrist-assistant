@@ -32,12 +32,12 @@ import {
 import { ArrangeMode, homeMapColourParts, homeMapPickerSections, homeMapRoomForAdding, homeMapThingName } from "../src/home-map/mode-arrange.js";
 import { type HomeMapDocument, type HomeMapObject, type HomeMapRoom, checkHomeMap, orderedObject } from "../src/home-map/model.js";
 import type { HomeMapApi } from "../src/home-map/save.js";
+import { HOME_MAP_TINTED_MATERIALS, lookModelPile } from "../src/home-map/look/materials.js";
+import { LookPile } from "../src/home-map/look/pieces.js";
+import { LookStyle } from "../src/home-map/look/style.js";
 import {
-  HOME_MAP_TINTED_MATERIALS,
   homeMapKelvinColor,
   homeMapLampOf,
-  homeMapLinearOf,
-  homeMapMaterialTint,
   homeMapScreenOn,
 } from "../src/home-map/scene3d.js";
 
@@ -556,41 +556,31 @@ describe("recolouring a model", () => {
     got!.forEach((v, i) => expect(v).toBeCloseTo(want[i]!, 5));
   };
 
-  it("turns an sRGB hex into linear colour", () => {
-    near(homeMapLinearOf("#FFFFFF"), [1, 1, 1]);
-    near(homeMapLinearOf("#000000"), [0, 0, 0]);
-    // 0x80 is 0.2159 linear; 0x0A falls on the straight part of the curve.
-    near(homeMapLinearOf("#80800a"), [0.215861, 0.215861, 10 / 255 / 12.92]);
-    expect(homeMapLinearOf("warm")).toBeUndefined();
-    expect(homeMapLinearOf(undefined)).toBeUndefined();
-  });
+  /** One material of a model in a thing's colours, as the look paints it. */
+  const painted = (name: string, colors: { fabric?: string; wood?: string }) => {
+    const model = { natural: [1, 1, 1] as [number, number, number], parts: [{ name, tint: [0.1, 0.2, 0.3] as [number, number, number], p: [0, 0, 0, 1, 0, 0, 0, 1, 0], n: [0, 0, 1, 0, 0, 1, 0, 0, 1], i: [0, 1, 2] }] };
+    return lookModelPile(new LookPile(), model, [1, 1, 1], new LookStyle(), colors, false, false).items[0]!.paint;
+  };
+  const NAVY = [0x2e / 255, 0x4a / 255, 0x7d / 255], WALNUT = [0x6b / 255, 0x4a / 255, 0x32 / 255];
 
-  it("changes the fabric and wood materials only, the darker ones by their factor in linear", () => {
+  it("changes the fabric and wood materials only, the darker ones by their factor", () => {
     const colors = { fabric: "#2E4A7D", wood: "#6B4A32" };
-    const fabric = homeMapLinearOf("#2E4A7D")!;
-    const wood = homeMapLinearOf("#6B4A32")!;
-    near(homeMapMaterialTint("carpet", colors), fabric);
-    near(homeMapMaterialTint("carpetBlue", colors), fabric);
-    near(homeMapMaterialTint("carpetDarker", colors), fabric.map((v) => v * 0.645));
-    near(homeMapMaterialTint("wood", colors), wood);
-    near(homeMapMaterialTint("woodDark", colors), wood.map((v) => v * 0.757));
-    for (const name of ["carpetWhite", "metal", "metalDark", "metalLight", "glass", "plant", "_defaultMat", "toString", ""]) {
-      expect(homeMapMaterialTint(name, colors), name).toBeUndefined();
-    }
+    near(painted("carpet", colors).tint, NAVY);
+    near(painted("carpetBlue", colors).tint, NAVY);
+    near(painted("lamp", colors).tint, NAVY);
+    near(painted("carpetDarker", colors).tint, NAVY.map((v) => v * 0.645 ** (1 / 2.2)));
+    near(painted("wood", colors).tint, WALNUT);
+    near(painted("woodDark", colors).tint, WALNUT.map((v) => v * 0.757 ** (1 / 2.2)));
+    for (const name of ["metal", "metalDark", "metalLight", "glass", "plant", "_defaultMat", "toString", ""]) near(painted(name, colors).tint, [0.1, 0.2, 0.3]);
     expect(Object.keys(HOME_MAP_TINTED_MATERIALS).sort()).toEqual(["carpet", "carpetBlue", "carpetDarker", "lamp", "wood", "woodDark"]);
-  });
-
-  it("takes a lamp's shade as fabric, in the fabric colour as it is", () => {
-    const fabric = homeMapLinearOf("#C9A13B")!;
-    near(homeMapMaterialTint("lamp", { fabric: "#C9A13B", wood: "#6B4A32" }), fabric);
-    expect(homeMapMaterialTint("lamp", { wood: "#6B4A32" })).toBeUndefined();
     expect(HOME_MAP_FURNITURE.pieces.find((p) => p.id === "lampRoundFloor")?.fabric).toBe(true);
   });
 
-  it("leaves a part with no colour of its own as the model has it", () => {
-    expect(homeMapMaterialTint("carpet", { wood: "#6B4A32" })).toBeUndefined();
-    expect(homeMapMaterialTint("wood", { fabric: "#2E4A7D" })).toBeUndefined();
-    expect(homeMapMaterialTint("wood", {})).toBeUndefined();
+  it("gives a part with no colour of its own the home's cloth and wood", () => {
+    const style = new LookStyle();
+    near(painted("carpet", { wood: "#6B4A32" }).tint, style.seatPaint.tint);
+    near(painted("wood", { fabric: "#2E4A7D" }).tint, style.woodPaint.tint);
+    expect(painted("wood", {}).texture).toBe("oak");
   });
 
   it("finds the flagged parts in the models themselves", () => {
