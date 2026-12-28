@@ -8,6 +8,7 @@ import { type TemplateResult, html, noChange, nothing, svg } from "lit";
 import { Directive, type PartInfo, PartType, type PropertyPart, directive } from "lit/directive.js";
 import { live } from "lit/directives/live.js";
 import { homeMapNumberText, homeMapParseNumber } from "./editor-view.js";
+import type { HomeMapPartPreset } from "./furniture.js";
 import type { HomeFloorKind } from "./geometry.js";
 import { homeFloorKind } from "./geometry.js";
 import { type HomeMapFloor, type HomeMapRoom, type HomePoint, homeMapBounds } from "./model.js";
@@ -303,6 +304,38 @@ export function hmeColourInput(o: { value: string; label: string; preview: (hex:
       else if (v !== value && v !== colourSaved.get(el)) o.set(el.value);
     }}
     @blur=${(e: Event) => finish(e.target as HTMLInputElement)} />`;
+}
+
+/** A row of colours: Default (no key), a round button for each preset,
+ * ringed when picked, and Custom, a picker whose colour shows live as it
+ * moves (`preview`) and is saved once when it closes or is left. `mixed`:
+ * several things picked that differ, so nothing is ringed. */
+export function hmeColourChoice(o: {
+  word: string;
+  /** What no colour is called; Default when absent. */
+  autoWord?: string;
+  presets: readonly HomeMapPartPreset[];
+  now: string | undefined;
+  mixed?: boolean;
+  defaultTitle: string;
+  customTitle: string;
+  customLabel: string;
+  set: (color: string | undefined) => void;
+  preview: (color: string | undefined) => void;
+}): TemplateResult {
+  const mixed = o.mixed === true;
+  const now = mixed ? undefined : o.now?.toUpperCase();
+  const custom = now !== undefined && !o.presets.some((p) => p.hex === now);
+  return html`<div class="hme-r top"><span class="hme-l">${o.word}</span>
+    <div class="hme-chips hme-colours" role="group" aria-label=${`${o.word} colour`}>
+      <button type="button" class="hme-chip sel ${now === undefined && !mixed ? "on" : ""}" aria-pressed=${now === undefined && !mixed ? "true" : "false"}
+        title=${o.defaultTitle} @click=${() => o.set(undefined)}>${o.autoWord ?? "Default"}</button>
+      ${o.presets.map((p) => html`<button type="button" class="hme-colour ${now === p.hex ? "on" : ""}" style=${`--c:${p.hex}`}
+        title=${p.name} aria-label=${`${o.word}: ${p.name}`} aria-pressed=${now === p.hex ? "true" : "false"} @click=${() => o.set(p.hex)}></button>`)}
+      <label class="hme-chip sel hme-pick ${custom ? "on" : ""}" title=${o.customTitle}>${custom ? html`<span class="hme-swatch" style=${`background:${now}`}></span>` : nothing}Custom
+        ${hmeColourInput({ value: now ?? o.presets[0]!.hex, label: o.customLabel, preview: o.preview, set: o.set })}</label>
+    </div></div>
+    ${mixed ? hmeHint(`Mixed: their ${o.word.toLowerCase()} colours differ. Pick one to set them all.`, true) : nothing}`;
 }
 
 /** Number fields side by side in equal columns. */

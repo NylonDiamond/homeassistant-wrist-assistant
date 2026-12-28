@@ -483,7 +483,7 @@ export class WaHomeMapEditor extends LitElement {
       : roomId === undefined ? undefined : { roomId };
     const place = homeMapSunPlace(this.hass?.states);
     const north = homeMapFloorNorth(this.doc === null ? null : { ...this.doc, north: this.northLive ?? this.doc.north }, floor);
-    return { floor, states: this.toggles.live ? this.hass?.states : undefined, mark, sky: homeMapSkyFor(this.skyChoiceNow(place), place, north), stairsDown: this.stairsDown(floor) };
+    return { floor, states: this.toggles.live ? this.hass?.states : undefined, decor: (this.previewDoc ?? this.doc)?.decor, mark, sky: homeMapSkyFor(this.skyChoiceNow(place), place, north), stairsDown: this.stairsDown(floor) };
   }
 
   /** Which way Both splits, for the stage's size and the floor's shape. */
@@ -1036,6 +1036,7 @@ export class WaHomeMapEditor extends LitElement {
       toPlan: (x, y) => this.toPlan(x, y),
       apply: (op, options) => this.apply(op, options),
       preview: (op) => this.preview(op),
+      showModel: this.viewKind !== "flat" || !this.model3d || this.bundleUrl === undefined ? undefined : () => { this.viewKind = "both"; },
       select: (sel) => this.select(sel),
       setFloor: (id) => this.setFloor(id),
       setToggle: (key, on) => this.setToggle(key, on),
@@ -1542,7 +1543,7 @@ export class WaHomeMapEditor extends LitElement {
         <button class="hme-link" @click=${() => this.session?.dismissNote()}>Dismiss</button></div>`}
       <div class=${this.tipsShown ? "hme-body tips" : "hme-body"}>
         <aside class="hme-insp" aria-label="Side panel">
-          ${this.page.inspector(ctx)}
+          ${this.styleOpen && this.stylePanel.docked(ctx) ? this.stylePanel.panel(ctx, () => this.closeStyle()) : this.page.inspector(ctx)}
           <button type="button" class="hme-link hme-tips-link" aria-pressed=${this.tipsShown ? "true" : "false"} @click=${() => this.toggleTips()}>${this.tipsShown ? "Hide tips" : "Show tips"}</button>
         </aside>
         <section class="hme-stage-wrap ${this.viewKind === "both" && this.splitStack ? "stack" : ""}" style=${`--hme-split:${this.split}%`}>${this.renderStage(ctx)}</section>
@@ -1621,7 +1622,7 @@ export class WaHomeMapEditor extends LitElement {
       </div>
       <div class="hme-style-wrap">
         ${this.renderStyleButton(look)}
-        ${this.styleOpen ? this.stylePanel.panel(ctx, () => this.closeStyle()) : nothing}
+        ${this.styleOpen && !this.stylePanel.docked(ctx) ? this.stylePanel.panel(ctx, () => this.closeStyle()) : nothing}
       </div>
       <span class="hme-undo">
         <button type="button" class="hme-ico" aria-label="Undo" title=${`Undo (${mac ? "⌘Z" : "Ctrl+Z"})`} ?disabled=${!ctx.canUndo} @click=${() => this.undo()}>${uiIcon("undo")}</button>
@@ -1641,7 +1642,7 @@ export class WaHomeMapEditor extends LitElement {
   /** Home style, with a swatch of the home style's look: opens its panel. */
   private renderStyleButton(look: HomeMapLook): TemplateResult {
     return html`<button type="button" class="hme-tb hme-style-btn ${this.styleOpen ? "on" : ""}" aria-haspopup="dialog" aria-expanded=${this.styleOpen ? "true" : "false"}
-      title="How every map tile looks, unless a tile picks its own" @click=${() => this.toggleStyle()}>
+      title="What the home is made of in 3D, and how the map tiles look" @click=${() => this.toggleStyle()}>
       <span class="hme-style-sw" style=${`background:${homeTileGround(look, 0.2)}`} aria-hidden="true"></span>Home style</button>`;
   }
 

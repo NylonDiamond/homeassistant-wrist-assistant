@@ -14,6 +14,12 @@
 // and saving each page through the library, as the page editor saves it. A
 // room's floor finish is in that room's own card on the page.
 //
+// It has two sides, picked at its top. "The home" is what the home is made of
+// (`doc.decor`, `home-decor.ts`), with the iPhone's Home Style's choices: a
+// style, the walls, the floors that are not tiled, the seats. It stands in the
+// side panel's place, so the 3D view shows each pick as it is made. "Map tiles" is
+// everything above.
+//
 // Every edit of the map is an `edit-ops.ts` function, saved through the
 // shell (`editor-mode.ts` has the rules); the words and the tile list are
 // `style-model.ts`.
@@ -25,9 +31,25 @@ import { fetchLibraryItem, fetchLibrarySummary, saveLibraryItem, type LibraryObj
 import type { WatchPagesDocument } from "../watch-pages/model.js";
 import { type HomeMapStyleChange, homeStyleOf, setHomeStyle } from "./edit-ops.js";
 import type { HomeMapEditorContext } from "./editor-mode.js";
-import { hmeCard } from "./editor-parts.js";
+import { hmeCard, hmeColourChoice } from "./editor-parts.js";
 import { homeMapCount } from "./editor-view.js";
-import { type HomeMapFloor, type HomeMapStyle, HOME_MAP_LOOKS, homeMapLightsOn, homeMapLightsOnWords } from "./model.js";
+import { type HomeMapFloor, type HomeMapStyle, HOME_MAP_DECOR_FLOORS, HOME_MAP_DECOR_STYLES, HOME_MAP_LOOKS, homeMapLightsOn, homeMapLightsOnWords } from "./model.js";
+import type { HomeMapPartPreset } from "./furniture.js";
+import {
+  type HomeDecorChange,
+  HOME_DECOR_FABRICS,
+  HOME_DECOR_FLOOR_NAMES,
+  HOME_DECOR_STYLE_NAMES,
+  HOME_DECOR_WALLS,
+  homeDecorEverywhere,
+  homeDecorFloor,
+  homeDecorFloorColors,
+  homeDecorOwnRooms,
+  homeDecorOwnRoomsWords,
+  homeDecorStyle,
+  setHomeDecor,
+} from "./home-decor.js";
+import { lookFile } from "./look/files.js";
 import { HOME_MAP_LOOK_WORDS, type HomeMapTileUse, homeMapPagesWithoutTileStyle, homeMapTileUses } from "./style-model.js";
 import { HOME_TILE_MODEL_LOOKS, homeTileArt, homeTileGround, homeTileLightsColor, homeTilePlanRect, homeTileTitleColor } from "./tile-art.js";
 import { generalCopy } from "../device-platform.js";
@@ -45,6 +67,9 @@ const PREVIEW_UNIT = 0.9;
 type UsesState = "idle" | "loading" | "done" | "error";
 
 export class HomeStylePanel {
+  /** The side picked; until one is, the home, or the tiles where there is no
+   * 3D view for the home to show in. */
+  private side: "home" | "tiles" | undefined;
   /** The turn while its slider is dragged, before it is saved. */
   turnLive: number | undefined;
   private summary: LibrarySummary | undefined;
@@ -62,20 +87,85 @@ export class HomeStylePanel {
     ctx.apply((d) => setHomeStyle(d, change));
   }
 
+  /** Whether the open panel stands in the side panel's place, leaving the
+   * stage clear: the home's side. The tiles' floats over the page. */
+  docked(ctx: Pick<HomeMapEditorContext, "furnitureBase">): boolean {
+    return this.shown(ctx) === "home";
+  }
+
+  private shown(ctx: Pick<HomeMapEditorContext, "furnitureBase">): "home" | "tiles" {
+    return this.side ?? (ctx.furnitureBase === undefined ? "tiles" : "home");
+  }
+
   /** The panel, `close` putting it away. */
   panel(ctx: HomeMapEditorContext, close: () => void): TemplateResult {
+    const side = this.shown(ctx);
+    const tab = (value: "home" | "tiles", label: string) => html`<button type="button" class=${side === value ? "on" : ""} aria-pressed=${side === value ? "true" : "false"}
+      @click=${() => { this.side = value; ctx.redraw(); }}>${label}</button>`;
+    const head = html`<header class="hme-style-head">
+          <strong>Home style</strong>
+          <div class="hme-seg" role="group" aria-label="What to style">${tab("home", "The home")}${tab("tiles", "Map tiles")}</div>
+          <button type="button" class="hme-x hme-style-close" aria-label="Close" title="Close (Esc)" @click=${close}>✕</button>
+        </header>`;
+    if (side === "home") return html`<section class="hme-style-dock" aria-label="Home style">${head}${this.homeSide(ctx)}</section>`;
+    return html`<div class="hme-style-scrim" @pointerdown=${(e: Event) => { if (e.target === e.currentTarget) close(); }}></div>
+      <div class="hme-style-pop" role="dialog" aria-label="Home style">
+        ${head}
+        ${this.tileSide(ctx)}
+      </div>`;
+  }
+
+  // ── the home ─────────────────────────────────────────────────────────────
+
+  /** What the home is made of: a style, and over it its walls, floors and
+   * seats, each pick showing in the 3D view and saved at once. */
+  private homeSide(ctx: HomeMapEditorContext): TemplateResult {
+    const decor = ctx.doc.decor;
+    const base = ctx.furnitureBase;
+    const style = homeDecorStyle(decor), floor = homeDecorFloor(decor);
+    const set = (change: HomeDecorChange) => ctx.apply((d) => setHomeDecor(d, change));
+    const colours = (part: "walls" | "floorColor" | "fabric", word: string, presets: readonly HomeMapPartPreset[]) => hmeColourChoice({
+      word,
+      autoWord: "Auto",
+      presets,
+      now: decor?.[part],
+      defaultTitle: "The style's own colour",
+      customTitle: "Any colour",
+      customLabel: `Pick a colour: ${word}`,
+      set: (color) => set({ [part]: color ?? null } as HomeDecorChange),
+      preview: (color) => ctx.preview(color === undefined ? undefined : (d) => setHomeDecor(d, { [part]: color } as HomeDecorChange) ?? d),
+    });
+    const everywhere = (part: "walls" | "floors") => {
+      const count = homeDecorOwnRooms(ctx.doc, part);
+      return count === 0 ? nothing : html`<button type="button" class="hme-tb hme-decor-all" @click=${() => ctx.apply((d) => homeDecorEverywhere(d, part))}>${homeDecorOwnRoomsWords(count, part)}</button>`;
+    };
+    const kind = (value: typeof floor, label: string) => html`<button type="button" class="hme-chip sel ${floor === value ? "on" : ""}" aria-pressed=${floor === value ? "true" : "false"}
+      @click=${() => set({ floor: value ?? null })}>${label}</button>`;
+    return html`<div class="hme-looks hme-decors">
+        ${HOME_MAP_DECOR_STYLES.map((s) => html`<button type="button" class="hme-look ${s === style ? "on" : ""}" aria-pressed=${s === style ? "true" : "false"} @click=${() => set({ style: s })}>
+          ${base === undefined ? nothing : html`<img src=${lookFile(base, `style-${s}.jpg`)} alt="" width="360" height="325" draggable="false" />`}
+          <span>${HOME_DECOR_STYLE_NAMES[s]}</span></button>`)}
+      </div>
+      ${ctx.showModel === undefined ? nothing : html`<div class="hme-r"><span class="hme-text dim">The style shows in 3D.</span><button type="button" class="hme-tb" @click=${() => ctx.showModel?.()}>Show the model</button></div>`}
+      ${hmeCard("Walls", html`${colours("walls", "Colour", HOME_DECOR_WALLS)}${everywhere("walls")}`)}
+      ${hmeCard("Floors", html`
+        <div class="hme-r top"><span class="hme-l">Made of</span><div class="hme-chips" role="group" aria-label="What the floors are made of">
+          ${kind(undefined, "Auto")}${HOME_MAP_DECOR_FLOORS.map((f) => kind(f, HOME_DECOR_FLOOR_NAMES[f]))}</div></div>
+        ${colours("floorColor", "Colour", homeDecorFloorColors(decor))}
+        <p class="hme-foot">Tiled rooms, like kitchens and baths, stay tiled.</p>
+        ${everywhere("floors")}`)}
+      ${hmeCard("Sofas and Chairs", colours("fabric", "Colour", HOME_DECOR_FABRICS))}
+      <p class="hme-foot">Everyone in your home sees this style. A room or a piece with colours of its own keeps them.</p>`;
+  }
+
+  // ── the map tiles ────────────────────────────────────────────────────────
+
+  private tileSide(ctx: HomeMapEditorContext): TemplateResult {
     const style = this.style(ctx);
     const states = ctx.hass?.states;
     const model = HOME_TILE_MODEL_LOOKS.includes(style.look);
     const chip = (label: string, on: boolean, click: () => void) => html`<button type="button" class="hme-chip sel ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} @click=${click}>${label}</button>`;
-    return html`<div class="hme-style-scrim" @pointerdown=${(e: Event) => { if (e.target === e.currentTarget) close(); }}></div>
-      <div class="hme-style-pop" role="dialog" aria-label="Home style">
-        <header class="hme-style-head">
-          <strong>Home style</strong>
-          <span>How every map tile looks, unless a tile picks its own</span>
-          <button type="button" class="hme-x hme-style-close" aria-label="Close" title="Close (Esc)" @click=${close}>✕</button>
-        </header>
-
+    return html`<p class="hme-foot">How every map tile looks, unless a tile picks its own.</p>
         ${hmeCard("Look", html`<div class="hme-looks four">
           ${HOME_MAP_LOOKS.map((look) => {
             const on = look === style.look;
@@ -109,8 +199,7 @@ export class HomeStylePanel {
           </div>`, HOME_MAP_LOOK_WORDS[style.look].title, "hme-grow-card")}
         </div>
 
-        ${this.usesCard(ctx)}
-      </div>`;
+        ${this.usesCard(ctx)}`;
   }
 
   /** The floor as a tile, laid out as the apps lay it (`homeMapFace` in the

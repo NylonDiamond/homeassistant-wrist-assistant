@@ -139,7 +139,7 @@ import {
 import {
   hmeCard,
   hmeChip,
-  hmeColourInput,
+  hmeColourChoice,
   hmeFields,
   hmeFinishSwatch,
   hmeFold,
@@ -265,36 +265,6 @@ export const HOME_MAP_WALL_COLOR_PRESETS: readonly HomeMapPartPreset[] = [
   { name: "Blue grey", hex: "#8C9AA6" },
   { name: "Charcoal", hex: "#3E4044" },
 ];
-
-/** A row of colours: Default (no key), a round button for each preset,
- * ringed when picked, and Custom, a picker whose colour shows live as it
- * moves (`preview`) and is saved once when it closes or is left. `mixed`:
- * several things picked that differ, so nothing is ringed. */
-function colourChoice(o: {
-  word: string;
-  presets: readonly HomeMapPartPreset[];
-  now: string | undefined;
-  mixed?: boolean;
-  defaultTitle: string;
-  customTitle: string;
-  customLabel: string;
-  set: (color: string | undefined) => void;
-  preview: (color: string | undefined) => void;
-}): TemplateResult {
-  const mixed = o.mixed === true;
-  const now = mixed ? undefined : o.now?.toUpperCase();
-  const custom = now !== undefined && !o.presets.some((p) => p.hex === now);
-  return html`<div class="hme-r top"><span class="hme-l">${o.word}</span>
-    <div class="hme-chips hme-colours" role="group" aria-label=${`${o.word} colour`}>
-      <button type="button" class="hme-chip sel ${now === undefined && !mixed ? "on" : ""}" aria-pressed=${now === undefined && !mixed ? "true" : "false"}
-        title=${o.defaultTitle} @click=${() => o.set(undefined)}>Default</button>
-      ${o.presets.map((p) => html`<button type="button" class="hme-colour ${now === p.hex ? "on" : ""}" style=${`--c:${p.hex}`}
-        title=${p.name} aria-label=${`${o.word}: ${p.name}`} aria-pressed=${now === p.hex ? "true" : "false"} @click=${() => o.set(p.hex)}></button>`)}
-      <label class="hme-chip sel hme-pick ${custom ? "on" : ""}" title=${o.customTitle}>${custom ? html`<span class="hme-swatch" style=${`background:${now}`}></span>` : nothing}Custom
-        ${hmeColourInput({ value: now ?? o.presets[0]!.hex, label: o.customLabel, preview: o.preview, set: o.set })}</label>
-    </div></div>
-    ${mixed ? hmeHint(`Mixed: their ${o.word.toLowerCase()} colours differ. Pick one to set them all.`, true) : nothing}`;
-}
 
 /** A small bin, for Remove on the picked thing's bar. */
 const binIcon = svg`<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
@@ -492,8 +462,10 @@ export class ArrangeMode {
   private pickerQuery = "";
   private pickerGroup = "";
   private pickerFocus = false;
-  /** The pieces' small pictures as they arrive, and the ones asked for. */
+  /** The pieces' small pictures as they arrive, by piece and home style, each
+   * piece's last, and the ones asked for. */
   private readonly thumbs = new Map<string, string>();
+  private readonly lastThumb = new Map<string, string>();
   private readonly askedThumbs = new Set<string>();
   private thumbFrame = 0;
 
@@ -519,18 +491,22 @@ export class ArrangeMode {
     return this.picker !== undefined;
   }
 
-  /** A piece's small picture, asked for the first time it is shown and
-   * drawn again once it is in (a frame's worth of them at a time). */
+  /** A piece's small picture in the home's style, asked for the first time
+   * it is shown and drawn again once it is in (a frame's worth of them at a
+   * time). In a new style the old picture stands until the new one is in. */
   private thumb(ctx: HomeMapEditorContext, pieceId: string): string | undefined {
-    const done = this.thumbs.get(pieceId);
-    const base = ctx.furnitureBase;
-    if (done !== undefined || base === undefined || this.askedThumbs.has(pieceId)) return done;
-    this.askedThumbs.add(pieceId);
+    const decor = ctx.doc.decor;
+    const key = `${pieceId}|${JSON.stringify(decor ?? null)}`;
+    const done = this.thumbs.get(key);
+    if (done !== undefined) this.lastThumb.set(pieceId, done);
+    const base = ctx.furnitureBase, stand = done ?? this.lastThumb.get(pieceId);
+    if (base === undefined || this.askedThumbs.has(key)) return stand;
+    this.askedThumbs.add(key);
     void homeMapLoad3D()
-      .then((m) => m.homeMapPieceThumb(base, pieceId))
+      .then((m) => m.homeMapPieceThumb(base, pieceId, decor))
       .then((url) => {
         if (url === undefined) return;
-        this.thumbs.set(pieceId, url);
+        this.thumbs.set(key, url);
         if (this.thumbFrame !== 0) return;
         const later = typeof requestAnimationFrame === "function" ? requestAnimationFrame : (f: () => void) => setTimeout(f, 16) as unknown as number;
         this.thumbFrame = later(() => {
@@ -538,7 +514,7 @@ export class ArrangeMode {
           ctx.redraw();
         });
       }, () => undefined);
-    return undefined;
+    return stand;
   }
 
   /** A piece's picture, or a quiet stand in until it is drawn (the lamp
@@ -1747,7 +1723,7 @@ export class ArrangeMode {
     const having = many.filter((t) => homeMapColourParts(t.object).includes(part));
     const refs = thingRefs(having);
     const shared = homeMapShared(having.map((t) => t.object[part]?.toUpperCase()));
-    return colourChoice({
+    return hmeColourChoice({
       word: part === "fabric" ? "Fabric" : "Wood",
       presets: part === "fabric" ? HOME_MAP_FABRIC_PRESETS : HOME_MAP_WOOD_PRESETS,
       now: shared.mixed ? undefined : shared.value,
@@ -1795,7 +1771,7 @@ export class ArrangeMode {
     const { room, index, object } = thing;
     const id = room.id;
     const word = part === "fabric" ? "Fabric" : "Wood";
-    return colourChoice({
+    return hmeColourChoice({
       word,
       presets: part === "fabric" ? HOME_MAP_FABRIC_PRESETS : HOME_MAP_WOOD_PRESETS,
       now: object[part],
@@ -1813,7 +1789,7 @@ export class ArrangeMode {
   private roomColourRow(ctx: HomeMapEditorContext, room: HomeMapRoom, part: HomeMapRoomPart): TemplateResult {
     const id = room.id;
     const floor = part === "floorColor";
-    return colourChoice({
+    return hmeColourChoice({
       word: floor ? "Floor" : "Walls",
       presets: floor ? HOME_MAP_FLOOR_COLOR_PRESETS[homeFloorKind(room)] : HOME_MAP_WALL_COLOR_PRESETS,
       now: room[part],

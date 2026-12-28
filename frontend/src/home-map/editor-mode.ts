@@ -264,6 +264,9 @@ export interface HomeMapEditorContext {
   newId(): string;
   note(kind: "warn" | "err", text: string): void;
   redraw(): void;
+  /** Show the model, while only the plan is on the stage and there is a 3D
+   * look to show; absent otherwise. */
+  readonly showModel?: (() => void) | undefined;
   /** What a click would pick right where the pointer rests, on the plan,
    * in 3D or over a row of a list: the plan, the 3D view and the lists tint
    * it, as the complication editor's face and Layers list do. */

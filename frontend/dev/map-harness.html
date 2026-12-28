@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home map harness</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="dist/skin.css">
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { font: 14px/1.35 -apple-system, BlinkMacSystemFont, "Inter", Roboto, sans-serif; background: var(--wa-bg); color: var(--wa-text); }
+  #frame { display: flex; flex-direction: column; height: 100dvh; }
+  #frame > wa-home-map-editor { flex: 1 1 auto; min-height: 0; }
+</style>
+</head>
+<body class="wa-skin">
+  <div id="frame"></div>
+  <script type="module" src="dist/map-harness.js"></script>
+</body>
+</html>

@@ -1,6 +1,7 @@
-// Bundles the local harnesses: `pages-harness.ts` (the page editor) and
-// `panel-harness.ts` (the whole panel), with everything they import from
-// `../src`, into `dev/dist/` and nowhere else. The panel's own
+// Bundles the local harnesses: `pages-harness.ts` (the page editor),
+// `panel-harness.ts` (the whole panel) and `map-harness.ts` (the Home map
+// editor), with everything they import from `../src`, into `dev/dist/` and
+// nowhere else. The panel's own
 // bundle (`../build.mjs`) is never read or written from here, so a harness
 // build cannot change what the integration serves.
 //
@@ -17,7 +18,7 @@
 // name without `.json`. A fixture added to the folder is picked up on the next
 // build with no change here.
 import * as esbuild from "esbuild";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -95,6 +96,16 @@ function copyFonts() {
   for (const name of readdirSync(geist).filter((one) => /^geist-latin(-ext)?-wght-normal\.woff2$/.test(one))) copyFileSync(join(geist, name), join(dist, "fonts", name));
 }
 
+/** The Home map's 3D files, where the panel's own build has them beside its
+ * bundle. */
+function copyMapFiles() {
+  const from = resolve(frontendDir, "..", "custom_components", "wrist_assistant", "frontend");
+  for (const folder of ["furniture"]) {
+    if (existsSync(join(from, folder))) cpSync(join(from, folder), join(dist, folder), { recursive: true });
+  }
+  cpSync(resolve(frontendDir, "src", "home-map", "look", "files"), join(dist, "look"), { recursive: true });
+}
+
 const skin = {
   name: "skin",
   setup(build) {
@@ -103,6 +114,7 @@ const skin = {
       copySymbols();
       copyDress();
       copyFonts();
+      if (live === undefined) copyMapFiles();
     });
   },
 };
@@ -122,7 +134,7 @@ const options = {
   absWorkingDir: frontendDir,
   // The panel's own harness (`panel-harness.ts`) builds beside it: the whole
   // panel with a complication open, for looking at its styles.
-  entryPoints: { ...(live === undefined ? { "pages-harness": "dev/pages-harness.ts", "panel-harness": "dev/panel-harness.ts" } : {}), "live-tiles": "dev/live-tiles.ts" },
+  entryPoints: { ...(live === undefined ? { "pages-harness": "dev/pages-harness.ts", "panel-harness": "dev/panel-harness.ts", "map-harness": "dev/map-harness.ts" } : {}), "live-tiles": "dev/live-tiles.ts" },
   bundle: true,
   format: "esm",
   splitting: false,

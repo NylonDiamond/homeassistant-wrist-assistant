@@ -30,6 +30,10 @@
 // panel asks for one only when a tile wears its style, by its name and a hash
 // of its content, so a browser never keeps an old one.
 //
+// The pictures of the Home map's 3D look (`src/home-map/look/files`: its
+// materials, and one of each home style) go into `look/` the same way, asked
+// for only when a 3D view opens or the home's style is picked.
+//
 // `--out FOLDER` builds somewhere else, to look at a bundle or its size.
 import * as esbuild from "esbuild";
 import { createHash } from "node:crypto";
@@ -61,11 +65,10 @@ function copyFont() {
 
 copyFont();
 
-/** Copies the styles' files, takes away the ones that are gone, and gives the
- * hash of each a tile can ask for. */
-function copyDressFiles() {
-  const from = "src/watch-pages/dress/files";
-  const to = join(outdir, "dress");
+/** Copies a folder of files beside the bundle, takes away the ones that are
+ * gone, and gives the hash of each the panel can ask for. */
+function copyFiles(from, name) {
+  const to = join(outdir, name);
   const names = readdirSync(from).filter((name) => !name.startsWith("."));
   mkdirSync(to, { recursive: true });
   for (const name of readdirSync(to)) if (!names.includes(name)) rmSync(join(to, name), { force: true });
@@ -73,7 +76,8 @@ function copyDressFiles() {
   const asked = names.filter((name) => !name.endsWith(".txt")).sort();
   return Object.fromEntries(asked.map((name) => [name, createHash("sha256").update(readFileSync(join(from, name))).digest("hex").slice(0, 8)]));
 }
-const dressFiles = copyDressFiles();
+const dressFiles = copyFiles("src/watch-pages/dress/files", "dress");
+const lookFiles = copyFiles("src/home-map/look/files", "look");
 
 /** `import.meta.url` is where a module was served from. In the entry that is
  * the folder the symbol files sit in (`icons.ts` fetches them beside it); in
@@ -136,7 +140,7 @@ const options = {
   minify: !watch,
   sourcemap: watch ? "inline" : false,
   outdir,
-  define: { __WA_DRESS_FILES__: JSON.stringify(dressFiles) },
+  define: { __WA_DRESS_FILES__: JSON.stringify(dressFiles), __WA_LOOK_FILES__: JSON.stringify(lookFiles) },
   entryNames: "[name]",
   chunkNames: "chunks/stacks-[name]-[hash]",
   metafile: true,

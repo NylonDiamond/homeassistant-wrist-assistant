@@ -27,7 +27,7 @@ document as stored, 8 floors, 40 rooms and 400 pins in all), ids shaped like
 UUIDs and unique across the document, entity ids shaped like entity ids,
 every number finite and within range. Numbers are kept to 2 decimals (1 cm),
 rounded rather than refused. A key the contract does not name is refused,
-so a writer that drifts from it hears so at once::
+so a writer that drifts from it hears so at once (but for ``decor``, below)::
 
     {"v": 1,
      "style"?: {"look"?, "turn"?, "names"?, "devices"?, "furniture"?,
@@ -79,7 +79,9 @@ dropped), what the floors that are not tiled are laid with (``floor``), and
 the colours of its walls, those floors and its seats (``walls``,
 ``floorColor``, ``fabric``, ``#RRGGBB`` in either case, kept as sent), each
 the style's own when absent. A room's own ``finish``, ``floorColor`` and
-``wallColor`` win over it. Left empty it is dropped. ``north`` says where north is on
+``wallColor`` win over it. Left empty it is dropped. A ``style``, a ``floor``
+or a key of it that only a newer app knows is kept as sent (a short word, a
+number, true or false). ``north`` says where north is on
 the base floor's plan, in whole degrees clockwise from the top of the plan,
 0 to 359; 0, the top of the plan, is dropped. The 3D views' sun reads it. A
 floor's ``place`` says how it
@@ -228,8 +230,13 @@ PIN_GLOW_LOW = 0.2
 PIN_GLOW_HIGH = 10
 STYLE_LOOKS = ("plan", "night", "warm", "lines", "clay", "blueprint", "dots")
 STYLE_DEVICES = ("lights", "all", "none")
-DECOR_STYLES = ("cozy", "oak", "light", "dark")
-DECOR_FLOORS = ("carpet", "boards", "herringbone")
+DECOR_KEYS = ("style", "walls", "floor", "floorColor", "fabric")
+DECOR_STYLE_DEFAULT = "cozy"
+# The most a newer app's decor may hold: keys beside those, characters in a
+# word of it, and a number of it.
+MAX_DECOR_EXTRAS = 24
+MAX_DECOR_WORD = 64
+MAX_DECOR_NUMBER = 1e9
 # The home style's defaults, never stored: a key holding one is dropped.
 STYLE_DEFAULTS: dict[str, Any] = {
     "look": "plan",
@@ -413,23 +420,40 @@ def _style(raw: Any) -> dict[str, Any]:
     return {key: value for key, value in checked.items() if value != STYLE_DEFAULTS[key]}
 
 
+def _decor_word(value: Any) -> bool:
+    return isinstance(value, str) and 0 < len(value) <= MAX_DECOR_WORD
+
+
 def _decor(raw: Any) -> dict[str, Any]:
     """What the home is made of, its default style dropped, in the contract's
-    order."""
-    decor = _object(raw, "doc.decor", (), ("style", "walls", "floor", "floorColor", "fabric"))
+    order. A style, a floor or a key only a newer app knows is kept: those are
+    looks, and refusing one would keep the whole map from being saved."""
+    if not isinstance(raw, dict):
+        _fail("doc.decor", "must be an object")
     checked: dict[str, Any] = {}
-    if "style" in decor:
-        style = _one_of(decor["style"], "doc.decor.style", DECOR_STYLES)
-        if style != DECOR_STYLES[0]:
-            checked["style"] = style
-    for key in ("walls", "floor", "floorColor", "fabric"):
-        if key not in decor:
+    for key in DECOR_KEYS:
+        if key not in raw:
             continue
-        value = decor[key]
-        if key == "floor":
-            value = _one_of(value, "doc.decor.floor", DECOR_FLOORS)
+        value = raw[key]
+        if key in ("style", "floor"):
+            if not _decor_word(value):
+                _fail(f"doc.decor.{key}", "must be a short word")
+            if key == "style" and value == DECOR_STYLE_DEFAULT:
+                continue
         elif not isinstance(value, str) or not _HEX_COLOR_RE.fullmatch(value):
             _fail(f"doc.decor.{key}", "must be a colour like #8E8E93")
+        checked[key] = value
+    extras = raw.keys() - set(DECOR_KEYS)
+    if len(extras) > MAX_DECOR_EXTRAS:
+        _fail("doc.decor", "has too many keys")
+    if not all(_decor_word(key) for key in extras):
+        _fail("doc.decor", "has a key that is too long")
+    for key in sorted(extras):
+        value = raw[key]
+        # True and false are ints too; no number compares with a NaN.
+        number = isinstance(value, (int, float)) and abs(value) <= MAX_DECOR_NUMBER
+        if not _decor_word(value) and not number:
+            _fail(f"doc.decor.{key}", "must be a short word, a number, true or false")
         checked[key] = value
     return checked
 

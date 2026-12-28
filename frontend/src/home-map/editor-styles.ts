@@ -777,6 +777,15 @@ export const editorStyles = css`
   .hme-style-head strong { font-size: 16px; flex: none; }
   .hme-style-head span { color: var(--wa-faint); font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hme-x.hme-style-close { margin-left: auto; width: 30px; height: 30px; font-size: 15px; }
+  /* The home's side takes the side panel's place, the model beside it. */
+  .hme-style-dock { display: flex; flex-direction: column; gap: 10px; }
+  .hme-style-dock .hme-l { flex-basis: 62px; }
+  .hme-style-head .hme-seg { margin-left: auto; }
+  .hme-style-head .hme-seg + .hme-x.hme-style-close { margin-left: 0; }
+  .hme-decors { gap: 6px; }
+  .hme-decors .hme-look > img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 10px; display: block; border: 1px solid var(--wa-line); }
+  .hme-decors .hme-look.on > img { outline: 2px solid var(--hme-sel); outline-offset: 2px; }
+  .hme-decor-all { align-self: flex-start; height: auto; min-height: 30px; padding: 5px 12px; text-align: left; white-space: normal; }
   .hme-style-row { display: flex; gap: 10px; flex-wrap: wrap; }
   .hme-grow-card { flex: 1 1 250px; min-width: 0; }
   .hme-grow-card .hme-l { flex-basis: 84px; }

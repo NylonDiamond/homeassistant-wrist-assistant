@@ -193,15 +193,15 @@ export interface HomeMapStyle {
   glow?: boolean;
 }
 
-/** What the whole home is made of in the iPhone's realistic 3D look, set
- * there (`docs/home_look_2026-12.md` in the app's repo). The panel draws none
- * of it, and keeps it. */
+/** What the whole home is made of in the realistic 3D look (`look/style.ts`),
+ * edited on the iPhone and here (`home-decor.ts`). A newer app's style, floor
+ * or key is kept as it came: the look reads one it does not know as absent. */
 export interface HomeMapDecor {
-  /** Absent, cozy. */
-  style?: HomeMapDecorStyle;
+  /** One of `HOME_MAP_DECOR_STYLES`, or a newer app's. Absent, cozy. */
+  style?: HomeMapDecorStyle | (string & {});
   /** Colours are `#RRGGBB`; each key absent, the style's own. */
   walls?: string;
-  floor?: HomeMapDecorFloor;
+  floor?: HomeMapDecorFloor | (string & {});
   floorColor?: string;
   fabric?: string;
 }
@@ -482,24 +482,40 @@ function checkStyle(raw: unknown): HomeMapStyle {
   return out;
 }
 
-/** What the home is made of, its default style dropped, in the contract's order. */
+/** The most a newer app's decor may hold: keys beside the known ones,
+ * characters in a word of it, and a number of it. */
+const MAX_DECOR_EXTRAS = 24;
+const MAX_DECOR_WORD = 64;
+const MAX_DECOR_NUMBER = 1e9;
+
+/** What the home is made of, its default style dropped, in the contract's
+ * order. A style, a floor or a key only a newer app knows is kept: those are
+ * looks, and refusing one would keep the whole map from being read. */
 function checkDecor(raw: unknown): HomeMapDecor {
-  const decor = object(raw, "doc.decor", [], ["style", "walls", "floor", "floorColor", "fabric"]);
-  const colour = (key: "walls" | "floorColor" | "fabric"): string => {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) fail("doc.decor", "must be an object");
+  const decor = raw as Raw;
+  const word = (value: unknown): value is string => typeof value === "string" && value !== "" && [...value].length <= MAX_DECOR_WORD;
+  const out: Raw = {};
+  for (const key of ["style", "walls", "floor", "floorColor", "fabric"]) {
+    if (!Object.hasOwn(decor, key)) continue;
     const value = decor[key];
-    if (typeof value !== "string" || !HEX_COLOR_RE.test(value)) fail(`doc.decor.${key}`, "must be a colour like #8E8E93");
-    return value;
-  };
-  const out: HomeMapDecor = {};
-  if (Object.hasOwn(decor, "style")) {
-    const style = oneOf(decor.style, "doc.decor.style", HOME_MAP_DECOR_STYLES);
-    if (style !== "cozy") out.style = style;
+    if (key === "style" || key === "floor") {
+      if (!word(value)) fail(`doc.decor.${key}`, "must be a short word");
+      if (key === "style" && value === "cozy") continue;
+    } else if (!isHomeMapPartColor(value)) fail(`doc.decor.${key}`, "must be a colour like #8E8E93");
+    out[key] = value;
   }
-  if (Object.hasOwn(decor, "walls")) out.walls = colour("walls");
-  if (Object.hasOwn(decor, "floor")) out.floor = oneOf(decor.floor, "doc.decor.floor", HOME_MAP_DECOR_FLOORS);
-  if (Object.hasOwn(decor, "floorColor")) out.floorColor = colour("floorColor");
-  if (Object.hasOwn(decor, "fabric")) out.fabric = colour("fabric");
-  return out;
+  const extras = Object.keys(decor).filter((key) => !["style", "walls", "floor", "floorColor", "fabric"].includes(key)).sort();
+  if (extras.length > MAX_DECOR_EXTRAS) fail("doc.decor", "has too many keys");
+  for (const key of extras) {
+    const value = decor[key];
+    if (!word(key)) fail("doc.decor", "has a key that is too long");
+    if (!word(value) && typeof value !== "boolean" && !(typeof value === "number" && Math.abs(value) <= MAX_DECOR_NUMBER)) {
+      fail(`doc.decor.${key}`, "must be a short word, a number, true or false");
+    }
+    out[key] = value;
+  }
+  return out as HomeMapDecor;
 }
 
 /** The floor, room and pin ids seen so far: unique across the document,

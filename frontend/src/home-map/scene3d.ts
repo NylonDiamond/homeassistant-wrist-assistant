@@ -4,16 +4,15 @@
 // either is asked for (`scene3d-load.ts`), so neither the panel's entry nor
 // the editor's own chunk carries them.
 //
-// The scene is the floor shown, every room of it: each floor laid by its
-// finish, or in the room's own floor colour; walls in the room's own wall
-// colour when it has one, with their doors, windows and ways through cut out, and
-// glass in the windows; the walls between the camera and a room faded, like
-// a doll's house; the things in the rooms as the furniture catalog's models
-// (`furniture.ts` says which piece and how it fits the thing's box), its
-// fabric and wood in the thing's own colours when it has them, a thing
-// with no piece as the plain box it always was, a piece with no model
-// (`built`, a flight of stairs) built here to the thing's own box, a hidden
-// thing nowhere; the
+// The scene is the floor shown, every room of it, in the look the iPhone app
+// has (`look/`): each floor laid with its carpet, boards or tiles, walls with
+// their skirting, frames, doors and glass, and the things in the rooms as the
+// look's own pieces at each thing's real size, all in the home's style
+// (`decor`) and each room's and thing's own colours; a thing the look has no
+// piece for as the furniture catalog's model (`furniture.ts`) in the same
+// cloth and wood, one with no model as a plain box, a hidden thing nowhere;
+// a wall between the camera and its room stepped down out of the way, like a
+// doll's house (`stepWalls`); the
 // picked room's floor or each picked thing's box outlined in the editor's
 // blue; and each light on the floor as a real light at its pin, lit as Home
 // Assistant says it is. Drag to orbit, middle or right drag to move over the
@@ -25,9 +24,9 @@
 // than the pick (`setHover`).
 //
 // The plan's x stays x, the plan's y becomes z, and up is y; a thing's turn
-// is a turn about up by the same angle, a model's front its +z. Shown at
-// night only the lights and a faint sky light it, by day a sun comes in
-// too, where the real sun is (`sun.ts`); a soft environment stands in for the light a room's walls bounce
+// is a turn about up by the same angle, a model's front its +z. By day a sun
+// comes in, where the real sun is (`sun.ts`), by night a faint moon
+// (`look/light.ts`); a soft sky all round stands in for the light a room's walls bounce
 // about, so a shadow is never pure black. A ceiling light shines down in a
 // soft cone, any other light every way. A light a lamp holds has no bulb of
 // its own drawn: it shines from inside the lamp, which casts no shadow so
@@ -52,7 +51,6 @@
 
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { Line2 } from "three/addons/lines/Line2.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
@@ -61,7 +59,6 @@ import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
-import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
@@ -69,9 +66,16 @@ import { CopyShader } from "three/addons/shaders/CopyShader.js";
 import { homeMapHeldPins } from "./edit-ops.js";
 import { homeMapFrameFit } from "./frame-fit.js";
 import { type HomeMapSky } from "./sun.js";
-import { type HomeMapFurniturePiece, homeMapFlightSteps, homeMapLampPiece, homeMapModelFit, homeMapPiece, homeMapPieceOf } from "./furniture.js";
-import { type HomeSegment, homeBoxCorners, homeBoxOf, homeDownStairsDrawn, homeFloorKind, homeOneWallsOf } from "./geometry.js";
-import { type HomeMapFloor, type HomeMapObject, type HomeMapPin, type HomeMapRoom, type HomeMapStates, type HomePoint, homeMapPinLook, isHomeMapPartColor, sameHomeMapId } from "./model.js";
+import { type HomeMapFurniturePiece, homeMapFlightSteps, homeMapLampPiece, homeMapPiece, homeMapPieceOf } from "./furniture.js";
+import { type HomeSegment, homeBoxCorners, homeBoxOf, homeDownStairsDrawn, homeOneWallsOf } from "./geometry.js";
+import { type LookStanding, type LookThing, lookFurnished, lookInside } from "./look/furnish.js";
+import { type LookHour, lookHour, lookSkyPicture } from "./look/light.js";
+import { type LookDraw, type LookModel, HOME_MAP_TINTED_MATERIALS, LookSurface, lookDraws, lookModelOf, lookModelPile } from "./look/materials.js";
+import { lookBox, lookFace } from "./look/mesh.js";
+import { LookPile, lookPieceOf, lookPile, lookTelevisionPicture } from "./look/pieces.js";
+import { type LookRoomPlan, type LookWallLine, LOOK_ROOM_HEIGHT, lookRoomPlan, lookRoomShell, lookTwiceDrawn } from "./look/rooms.js";
+import { LookStyle, lookColoursOf, lookFinishOf, lookFloorPaint, lookPlain, lookTinted } from "./look/style.js";
+import { type HomeMapDecor, type HomeMapFloor, type HomeMapObject, type HomeMapPin, type HomeMapRoom, type HomeMapStates, type HomePoint, homeMapPinLook, isHomeMapPartColor, sameHomeMapId } from "./model.js";
 import { type HomeMapQuality, type HomeMapQualitySettings, HOME_MAP_SLOW_FRAME_MS, homeMapMedianFrame, homeMapQualitySettings } from "./quality.js";
 
 /** What the 3D look draws. */
@@ -79,6 +83,8 @@ export interface HomeMap3DInput {
   floor: HomeMapFloor;
   /** Home Assistant's states, or undefined to draw every light off. */
   states: HomeMapStates | undefined;
+  /** The home's style: its walls, floors and fabrics. */
+  decor?: HomeMapDecor | undefined;
   /** The picked room, the picked things (one or several, in any rooms), each
    * by its room and its place in that room's list, or the picked wall, door or
    * window. */
@@ -94,37 +100,21 @@ export interface HomeMap3DInput {
 
 // ── models ───────────────────────────────────────────────────────────────
 
-/** A loaded model and its natural bounds: width (x), depth (z), height
- * (y), and the middle of its foot. */
-interface Model {
-  scene: THREE.Group;
-  natural: [number, number, number];
-  foot: THREE.Vector3;
-}
-
-const models = new Map<string, Promise<Model | undefined>>();
+const models = new Map<string, Promise<LookModel | undefined>>();
 let loader: GLTFLoader | undefined;
 
-/** A piece's model from the furniture folder at `base`, loaded once and
- * kept; undefined when it cannot be read. */
-function loadModel(base: string, id: string): Promise<Model | undefined> {
+/** A piece's model from the furniture folder at `base`, read once into points
+ * and kept; undefined when it cannot be read. */
+function loadModel(base: string, id: string): Promise<LookModel | undefined> {
   const url = new URL(`${id}.glb`, base).href;
   let model = models.get(url);
   if (model === undefined) {
     loader ??= new GLTFLoader();
     model = loader.loadAsync(url).then(
       (gltf) => {
-        const scene = gltf.scene;
-        scene.traverse((o) => {
-          if ((o as THREE.Mesh).isMesh) {
-            o.castShadow = true;
-            o.receiveShadow = true;
-          }
-        });
-        const box = new THREE.Box3().setFromObject(scene);
-        const size = box.getSize(new THREE.Vector3());
-        const centre = box.getCenter(new THREE.Vector3());
-        return { scene, natural: [size.x, size.z, size.y], foot: new THREE.Vector3(centre.x, box.min.y, centre.z) } satisfies Model;
+        const read = lookModelOf(gltf.scene);
+        disposeTree(gltf.scene);
+        return read;
       },
       () => undefined,
     );
@@ -133,55 +123,22 @@ function loadModel(base: string, id: string): Promise<Model | undefined> {
   return model;
 }
 
-/** A copy of `model` fitted to a box `size` (width, depth, height) with its
- * foot's middle at the origin. */
-function fitted(model: Model, size: readonly [number, number, number]): THREE.Group {
-  const inner = model.scene.clone(true);
-  inner.position.set(-model.foot.x, -model.foot.y, -model.foot.z);
-  const fit = new THREE.Group();
-  fit.add(inner);
-  const s = homeMapModelFit(model.natural, size);
-  fit.scale.set(s.x, s.y, s.z);
-  return fit;
-}
-
-/** The Kenney models' own wood and its darker shade, linear RGB, that a
- * built piece is made of, named as theirs are so it takes a thing's wood
- * colour the same way (`homeMapMaterialTint`). */
-const BUILT_WOOD: readonly [number, number, number] = [0.896, 0.602, 0.393];
-const BUILT_WOOD_DARK: readonly [number, number, number] = [0.678, 0.456, 0.299];
-
-function builtWood(name: string, rgb: readonly [number, number, number]): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({ name, roughness: 0.8 });
-  material.color.setRGB(rgb[0], rgb[1], rgb[2], THREE.LinearSRGBColorSpace);
-  return material;
-}
-
-/** A piece the catalog has no model for (`built`), made to a thing's box
- * `size` (width, depth, height) with its foot's middle at the origin and
- * its front towards +z: a flight's steps (`homeMapFlightSteps`) rising from
- * the front to the back, each a block from the floor up to its tread, the
- * treads and risers in wood and the sides in the darker wood. Its geometry
- * and materials are its own, made again when the box changes. */
-function builtBody(size: readonly [number, number, number], down = false): THREE.Group {
-  const [w, d, h] = size;
-  const wood = builtWood("wood", BUILT_WOOD);
-  const dark = builtWood("woodDark", BUILT_WOOD_DARK);
-  // A box's faces: +x, -x, +y, -y, +z, -z.
-  const faces = [dark, dark, wood, wood, wood, wood];
-  const group = new THREE.Group();
+/** A flight of stairs made to a thing's box, width, depth and height, its
+ * foot's middle at the origin and its front towards +z: its steps
+ * (`homeMapFlightSteps`) rising from the front to the back, each a block from
+ * the floor up to its tread, or going down from the floor. */
+function flightPile([w, d, h]: readonly [number, number, number], down: boolean, style: LookStyle, wood: string | undefined): LookPile {
+  const pile = new LookPile(), tread = lookTinted(style.woodPaint, wood);
+  const side = { ...tread, tint: tread.tint.map((v) => v * 0.881) as [number, number, number] };
   for (const step of homeMapFlightSteps(d, h, down)) {
     // Up, a block from the floor up to its tread; down, from the floor
     // below (h under this one) up to its tread.
-    const bottom = down ? -h : 0;
-    const tall = Math.max(step.top - bottom, 0.005);
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, tall, step.back - step.front), faces);
-    mesh.position.set(0, bottom + tall / 2, d / 2 - (step.front + step.back) / 2);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
+    const bottom = down ? -h : 0, tall = Math.max(step.top - bottom, 0.005), deep = step.back - step.front;
+    const z = d / 2 - (step.front + step.back) / 2;
+    pile.add(lookBox(Math.max(w - 0.02, 0.01), Math.max(tall - 0.025, 0.004), deep, 0.001), side, 0, bottom + Math.max(tall - 0.025, 0.004) / 2, z);
+    if (tall > 0.03) pile.add(lookBox(w, 0.025, deep + 0.015, 0.006), tread, 0, step.top - 0.0125, z + 0.0075);
   }
-  return group;
+  return pile;
 }
 
 // ── colours ──────────────────────────────────────────────────────────────
@@ -189,30 +146,32 @@ function builtBody(size: readonly [number, number, number], down = false): THREE
 const BLUE = 0x5b8def;
 /** The hover's mark, paler than the pick's blue. */
 const HOVER = 0xa8c6ff;
-const WALL = 0xdcd5c8;
-const BOX = 0x8a7f72;
-const FINISH: Readonly<Record<string, number>> = { carpet: 0x6f665c, wood: 0x8a6a4a, tile: 0xb9b4aa, stone: 0x8f8a82, plain: 0x8a847c };
-const NIGHT_SKY = 0x0f0e0d;
-const DAY_SKY = new THREE.Color(0x1a1916);
-/** The sun's colour high in the sky and at the horizon. */
-const SUN_HIGH = new THREE.Color(0xfff1dc);
-const SUN_LOW = new THREE.Color(0xffa768);
+/** A thing with no piece and no model: a plain box. */
+const BOX = lookPlain("#8a7f72", 0.85);
+
+/** The high sun's strength, and the day sky's, tuned by eye against the app. */
+const SUN_LIGHT = 2.6;
+const SKY_LIGHT = 1;
+
+/** How fast a lamp's light falls off, less than a bulb's own 2: the light its
+ * room's walls bounce about reaches further than the lamp's own. */
+const LAMP_DECAY = 1.4;
 
 /** A light's brightest, in candela, as tuned on a real lamp. */
 const LAMP_CANDELA = 9;
 /** A ceiling light's brightest straight down, in candela: its light goes
  * into a cone rather than every way, so the same bulb is brighter under it,
  * tuned by eye against the lamps. */
-const SPOT_CANDELA = 40;
+const SPOT_CANDELA = 20;
 /** A ceiling light's cone, from straight down to its edge, and how much of
  * that is a soft edge: half the light is gone about 34 degrees out, a beam
  * of about 68 degrees as a real downlight's. */
-const SPOT_ANGLE = Math.PI / 4;
-const SPOT_PENUMBRA = 0.6;
+const SPOT_ANGLE = Math.PI / 3;
+const SPOT_PENUMBRA = 0.9;
 /** A ceiling light's faint glow every way, as a share of a lamp's, for the
  * light a real ceiling and its shade spill round the fitting: without it the
  * walls above the cone are black. */
-const SPOT_FILL = 0.15;
+const SPOT_FILL = 0.35;
 // What the lit lights' shadows may cost, in shadow maps drawn, the
 // brightest light first, is the quality's (`homeMapQualitySettings`): a
 // ceiling light's shadow is one map, a lamp's six (one for each way it
@@ -226,8 +185,10 @@ const SPOT_FILL = 0.15;
 /** How far a lamp's shadow edge spreads, in shadow map texels: a real shade
  * is a hand wide, so its shadows fade over a few centimetres, never a cut. */
 const SHADOW_SOFTNESS = 5;
-/** A wall seen from outside its room is this see through. */
-const FADED = 0.1;
+/** How high a wall that is in the way stands, in meters. */
+const STUB = 0.1;
+/** How high the walls between rooms stand while the whole floor shows. */
+const INNER = 1.15;
 /** Auto's check of a new view's speed: the frames left out first, while
  * shaders compile and models load, and the frames timed after them. */
 const SPEED_SKIP = 6;
@@ -243,19 +204,7 @@ export function homeMapKelvinColor(kelvin: number): [number, number, number] {
   return [c(r), c(g), c(b)];
 }
 
-/** The models' materials a thing's colours change, by name (the iPhone's
- * models keep the same names): the fabric ones, a lamp's shade among them,
- * take its `fabric` and the wood ones its `wood`, a darker one that colour
- * times its factor in each linear channel. Every other material (white
- * cloth, metal, glass, a plant) keeps the model's own colour. */
-export const HOME_MAP_TINTED_MATERIALS: Readonly<Record<string, { part: "fabric" | "wood"; factor: number }>> = {
-  carpet: { part: "fabric", factor: 1 },
-  carpetBlue: { part: "fabric", factor: 1 },
-  carpetDarker: { part: "fabric", factor: 0.645 },
-  lamp: { part: "fabric", factor: 1 },
-  wood: { part: "wood", factor: 1 },
-  woodDark: { part: "wood", factor: 0.757 },
-};
+export { HOME_MAP_TINTED_MATERIALS };
 
 /** A `#RRGGBB` sRGB colour as linear RGB, 0 to 1 each; undefined for
  * anything else. */
@@ -296,11 +245,25 @@ const isLight = (pin: HomeMapPin) => pin.entityId.startsWith("light.");
 
 // ── the rooms ────────────────────────────────────────────────────────────
 
-/** A wall piece and the way into its room, for the doll's house fade. */
-interface WallPiece {
-  mesh: THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial>;
-  nx: number;
-  nz: number;
+/** A wall as it stands now. */
+interface WallNow {
+  roomId: string;
+  /** Its place in the room's walls, and the doors and windows the room
+   * recorded in it. */
+  wall: number;
+  openings: readonly number[];
+  /** The way into its room, and its middle. */
+  inward: HomePoint;
+  middle: HomePoint;
+  /** Another room is behind it. */
+  inner: boolean;
+  height: number;
+  /** How high it stands, and should. */
+  now: number;
+  target: number;
+  /** What steps down, and what hangs on it and hides. */
+  base: THREE.Group;
+  hung: THREE.Group;
 }
 
 /** A wall on the same line as a longer one and inside its span adds
@@ -320,12 +283,15 @@ function covers(big: HomeSegment, small: HomeSegment): boolean {
   });
 }
 
-/** A room's floor and wall colours (sRGB): its own `floorColor` and
- * `wallColor` when it has them, else its finish's and the plain wall's. */
-export function homeMapRoomColors(room: HomeMapRoom): { floor: string | number; wall: string | number } {
+/** A room's floor and wall colours (sRGB, `#RRGGBB`): its own `floorColor` and
+ * `wallColor` when it has them, else what the home's style gives a floor laid
+ * as this one is, and its walls. */
+export function homeMapRoomColors(room: HomeMapRoom, decor?: HomeMapDecor): { floor: string; wall: string } {
+  const style = new LookStyle(lookColoursOf(decor));
+  const hex = (tint: readonly number[]) => `#${tint.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
   return {
-    floor: isHomeMapPartColor(room.floorColor) ? room.floorColor.toUpperCase() : (FINISH[homeFloorKind(room)] ?? BOX),
-    wall: isHomeMapPartColor(room.wallColor) ? room.wallColor.toUpperCase() : WALL,
+    floor: isHomeMapPartColor(room.floorColor) ? room.floorColor.toUpperCase() : hex(lookFloorPaint(lookFinishOf(room, decor), undefined, style).tint),
+    wall: isHomeMapPartColor(room.wallColor) ? room.wallColor.toUpperCase() : hex(style.wallPaint.tint),
   };
 }
 
@@ -334,16 +300,7 @@ export function homeMapRoomColors(room: HomeMapRoom): { floor: string | number; 
  * recorded them, along its line and up from the floor. `wall` is its place in
  * the room's walls; a cut's `opening` is its place in this room's openings, for
  * one the room recorded itself. */
-export interface HomeMap3DWall {
-  wall: number;
-  ax: number;
-  ay: number;
-  len: number;
-  ux: number;
-  uy: number;
-  nx: number;
-  nz: number;
-  thick: number;
+export interface HomeMap3DWall extends LookWallLine {
   cuts: { s0: number; s1: number; z0: number; z1: number; window: boolean; opening?: number }[];
 }
 
@@ -359,7 +316,7 @@ export function homeMapRoomWalls3D(room: HomeMapRoom, floor: Pick<HomeMapFloor, 
   const n = Math.max(room.outline.length, 1);
   const cx = room.outline.reduce((s, p) => s + p[0], 0) / n;
   const cy = room.outline.reduce((s, p) => s + p[1], 0) / n;
-  const height = room.height > 0 ? room.height : 2.4;
+  const height = room.height > 0 ? room.height : LOOK_ROOM_HEIGHT;
   const all = homeOneWallsOf(floor, room);
   const out: HomeMap3DWall[] = [];
   all.forEach((w, wall) => {
@@ -407,7 +364,7 @@ export function homeMapRoomWalls3D(room: HomeMapRoom, floor: Pick<HomeMapFloor, 
     // On a shared line each room's wall stands on its own side of it.
     const own = w.joined ? thick / 2 : thick;
     const shift = w.joined ? thick / 4 : 0;
-    out.push({ wall, ax: w.a[0] + nx * shift, ay: w.a[1] + nz * shift, len, ux, uy, nx, nz, thick: own, cuts: merged });
+    out.push({ wall, ax: w.a[0] + nx * shift, ay: w.a[1] + nz * shift, len, ux, uy, nx, nz, thick: own, full: thick, cuts: merged });
   });
   return out;
 }
@@ -443,84 +400,127 @@ function objectGoesDown(object: HomeMapObject, floorDown: boolean): boolean {
   return object.goes === undefined ? floorDown : object.goes === "down";
 }
 
-/** One room's floor, walls and window glass, and its wall pieces. A wall piece
- * picks its wall, and each door and window this room recorded has an unseen box
- * in its hole that picks it. Each of `wells` (stairs going down) is cut out
- * of the floor when it lies inside the room; only the steps show under it. */
-function buildRoom(room: HomeMapRoom, floor: Pick<HomeMapFloor, "rooms">, wells: readonly HomeMapWell[] = []): { group: THREE.Group; walls: WallPiece[] } {
+/** What one room is built from: its things as pieces of the look know them, its
+ * plan, and what cuts its floor. */
+interface RoomPlan {
+  plan: LookRoomPlan;
+  wells: HomeMapWell[];
+}
+
+/** What drawing a floor needs of its rooms together, worked out once a floor. */
+interface FloorPlan {
+  lines: Map<string, HomeMap3DWall[]>;
+  twice: Set<string>;
+}
+
+function floorPlanOf(floor: Pick<HomeMapFloor, "rooms">): FloorPlan {
+  return { lines: new Map(floor.rooms.map((r) => [r.id, homeMapRoomWalls3D(r, floor)])), twice: lookTwiceDrawn(floor) };
+}
+
+/** A room's shown things, by their places in its list. */
+function thingsOf(room: HomeMapRoom): LookThing[] {
+  return room.objects.flatMap((object, index) => (object.hidden === true ? [] : [{ index, object, model: homeMapPieceOf(object)?.id }]));
+}
+
+function roomPlanOf(room: HomeMapRoom, floor: Pick<HomeMapFloor, "rooms">, { lines, twice }: FloorPlan, floorDown: boolean): RoomPlan {
+  const others = floor.rooms.flatMap((r) => (r === room ? [] : lines.get(r.id) ?? []));
+  return { plan: lookRoomPlan(room, floor, lines.get(room.id) ?? [], others, thingsOf(room), twice), wells: homeMapRoomWells(room, floorDown) };
+}
+
+/** What one drawing context makes shapes with. */
+interface Tools {
+  surface: LookSurface;
+  /** The windows' glass, one for all, lit as the hour has it. */
+  glass: THREE.MeshBasicMaterial;
+  pane: THREE.BoxGeometry;
+  unseen: THREE.MeshBasicMaterial;
+}
+
+/** A shape's draws as meshes; what shines gets `lit`. */
+function meshesOf(draws: readonly LookDraw[], surface: LookSurface, lit?: (glow: number) => THREE.Material): THREE.Mesh[] {
+  return draws.map(({ geometry, casts, thin, glow }) => {
+    const mesh = new THREE.Mesh(geometry, (glow > 0 ? lit?.(glow) : undefined) ?? (thin ? surface.cloth : surface.opaque));
+    mesh.castShadow = casts;
+    mesh.receiveShadow = true;
+    return mesh;
+  });
+}
+
+/** One room's floor and walls. A wall picks itself, and each door and window
+ * this room recorded has an unseen box in its hole that picks it. Each well
+ * (stairs going down) is cut out of the floor when it lies inside the room;
+ * only the steps show under it. */
+function buildRoom(room: HomeMapRoom, { plan, wells }: RoomPlan, style: LookStyle, decor: HomeMapDecor | undefined, { surface, glass, pane, unseen }: Tools): { group: THREE.Group; walls: WallNow[] } {
   const group = new THREE.Group();
-  const walls: WallPiece[] = [];
-  const colors = homeMapRoomColors(room);
+  const triangles: HomePoint[][] = [];
   if (room.outline.length >= 3) {
-    const shape = new THREE.Shape(room.outline.map(([x, y]) => new THREE.Vector2(x, -y)));
-    for (const well of wells) {
-      // A hole the floor's outline does not hold would tear the floor; a
-      // well too big for its room even cut down is drawn without one.
-      if (well.hole) shape.holes.push(new THREE.Path(well.corners.map(([x, y]) => new THREE.Vector2(x, -y))));
-    }
-    const floorMesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color: colors.floor, roughness: 0.95 }));
-    floorMesh.rotation.x = -Math.PI / 2;
-    floorMesh.receiveShadow = true;
-    group.add(floorMesh);
+    const ring = (points: readonly HomePoint[]) => points.map(([x, y]) => new THREE.Vector2(x, y));
+    // A hole the floor's outline does not hold would tear the floor; a well
+    // too big for its room even cut down is drawn without one.
+    const outer = ring(room.outline), holes = wells.filter((w) => w.hole).map((w) => ring(w.corners));
+    if (THREE.ShapeUtils.isClockWise(outer)) outer.reverse();
+    for (const hole of holes) if (!THREE.ShapeUtils.isClockWise(hole)) hole.reverse();
+    const points = [outer, ...holes].flat();
+    for (const face of THREE.ShapeUtils.triangulateShape(outer, holes)) triangles.push(face.map((i) => [points[i]!.x, points[i]!.y] as HomePoint));
   }
-  const height = room.height > 0 ? room.height : 2.4;
-  for (const w of homeMapRoomWalls3D(room, floor)) {
-    const { ax, ay, ux, uy, nx, nz, len, thick, cuts } = w;
-    const angle = -Math.atan2(uy, ux);
-    let first: THREE.Mesh | undefined;
-    const piece = (s0: number, s1: number, z0: number, z1: number) => {
-      if (s1 - s0 < 0.005 || z1 - z0 < 0.005) return;
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(s1 - s0, z1 - z0, thick), new THREE.MeshStandardMaterial({ color: colors.wall, roughness: 0.92, transparent: true }));
-      const s = (s0 + s1) / 2;
-      mesh.position.set(ax + ux * s, (z0 + z1) / 2, ay + uy * s);
-      mesh.rotation.y = angle;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      mesh.userData.pick = { kind: "wall", roomId: room.id, wall: w.wall } satisfies HomeMap3DPick;
-      group.add(mesh);
-      walls.push({ mesh, nx, nz });
-      first ??= mesh;
+  const shell = lookRoomShell(room, plan, triangles, style, decor);
+  for (const mesh of meshesOf(lookDraws(shell.floor), surface)) {
+    mesh.castShadow = false;
+    group.add(mesh);
+  }
+  const walls = shell.walls.map(({ plan: wall, pose, base, hung, leaves, panes }): WallNow => {
+    const now: WallNow = {
+      roomId: room.id, wall: wall.wall, openings: wall.cuts.flatMap((c) => c.opening ?? []), inward: wall.inward, inner: wall.inner, height: plan.height, now: plan.height, target: plan.height,
+      middle: [wall.at[0] + (wall.inward[1] * (wall.first + wall.last)) / 2, wall.at[1] - (wall.inward[0] * (wall.first + wall.last)) / 2],
+      base: new THREE.Group(), hung: new THREE.Group(),
     };
-    const holes: THREE.Mesh[] = [];
-    let s = 0;
-    for (const c of cuts) {
-      piece(s, c.s0, 0, height);
-      piece(c.s0, c.s1, 0, c.z0);
-      piece(c.s0, c.s1, c.z1, height);
-      const m = (c.s0 + c.s1) / 2;
-      if (c.window && c.opening !== undefined && c.z1 - c.z0 > 0.01) {
-        const glass = new THREE.Mesh(
-          new THREE.BoxGeometry(c.s1 - c.s0, c.z1 - c.z0, 0.01),
-          new THREE.MeshStandardMaterial({ color: 0x9fb8d0, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.3, depthWrite: false }),
-        );
-        glass.position.set(ax + ux * m, (c.z0 + c.z1) / 2, ay + uy * m);
-        glass.rotation.y = angle;
-        group.add(glass);
-      }
-      if (c.opening !== undefined && c.z1 - c.z0 > 0.01) {
-        const hole = new THREE.Mesh(new THREE.BoxGeometry(c.s1 - c.s0, c.z1 - c.z0, Math.max(thick * 2, 0.12)), new THREE.MeshBasicMaterial());
-        hole.position.set(ax + ux * m, (c.z0 + c.z1) / 2, ay + uy * m);
-        hole.rotation.y = angle;
-        hole.visible = false;
-        hole.userData.pick = { kind: "opening", roomId: room.id, opening: c.opening } satisfies HomeMap3DPick;
-        group.add(hole);
-        holes.push(hole);
-      }
-      s = Math.max(s, c.s1);
+    // Each shape is moved to the plan once, so a wall is one draw and its
+    // stepping down one number.
+    const placed = (pile: LookPile) => { const out = new LookPile(); out.join(pile, pose); return meshesOf(lookDraws(out), surface); };
+    for (const mesh of placed(base)) {
+      mesh.userData.pick = { kind: "wall", roomId: room.id, wall: wall.wall } satisfies HomeMap3DPick;
+      now.base.add(mesh);
     }
-    piece(s, len, 0, height);
-    // A faded wall lets a click through, its doors and windows too.
-    for (const hole of holes) hole.userData.fadesWith = first;
-  }
+    const hangs = placed(hung);
+    if (hangs.length > 0) now.hung.add(...hangs);
+    for (const mesh of hangs) mesh.userData.pick = { kind: "wall", roomId: room.id, wall: wall.wall } satisfies HomeMap3DPick;
+    for (const { opening, pile } of leaves) for (const mesh of placed(pile)) {
+      mesh.userData.pick = { kind: "opening", roomId: room.id, opening } satisfies HomeMap3DPick;
+      now.hung.add(mesh);
+    }
+    const angle = Math.atan2(wall.inward[0], wall.inward[1]);
+    const stand = (mesh: THREE.Mesh, x: number, y: number, w: number, h: number, d: number) => {
+      mesh.position.set(wall.at[0] + wall.inward[1] * x, y, wall.at[1] - wall.inward[0] * x);
+      mesh.rotation.y = angle;
+      mesh.scale.set(w, h, d);
+      return mesh;
+    };
+    // One pane for the two halves of a wall two rooms share.
+    for (const { x, y, w, h } of panes) if (wall.cuts.some((c) => c.window && c.opening !== undefined && Math.abs((c.s0 + c.s1) / 2 - x) < 0.01)) now.hung.add(stand(new THREE.Mesh(pane, glass), x, y, w, h, 0.012));
+    for (const c of wall.cuts) {
+      if (c.opening === undefined || c.z1 - c.z0 <= 0.01) continue;
+      const hole = stand(new THREE.Mesh(pane, unseen), (c.s0 + c.s1) / 2, (c.z0 + c.z1) / 2, c.s1 - c.s0, c.z1 - c.z0, Math.max(wall.thick * 2, 0.12));
+      hole.visible = false;
+      hole.userData.pick = { kind: "opening", roomId: room.id, opening: c.opening } satisfies HomeMap3DPick;
+      now.base.add(hole);
+    }
+    now.hung.userData.hides = true;
+    group.add(now.base, now.hung);
+    return now;
+  });
   return { group, walls };
 }
 
 /** What a room's structure is built from, as text, its colours too: built
  * again only when it changes, so a colour picked for one room builds that
  * room alone, and a room moving rebuilds only the walls it reaches. */
-export function homeMapRoomKey(room: HomeMapRoom, floor: Pick<HomeMapFloor, "rooms"> = { rooms: [room] }): string {
-  const colors = homeMapRoomColors(room);
-  return JSON.stringify([room.outline, room.height, homeMapRoomWalls3D(room, floor), room.openings, homeFloorKind(room), colors.floor, colors.wall]);
+export function homeMapRoomKey(room: HomeMapRoom, floor: Pick<HomeMapFloor, "rooms"> = { rooms: [room] }, decor?: HomeMapDecor): string {
+  return roomKeyOf(room, roomPlanOf(room, floor, floorPlanOf(floor), false), decor);
+}
+
+function roomKeyOf(room: HomeMapRoom, plan: RoomPlan, decor: HomeMapDecor | undefined): string {
+  const colors = homeMapRoomColors(room, decor);
+  return JSON.stringify([room.outline, plan, lookFinishOf(room, decor), colors.floor, colors.wall, room.wallColor === undefined, decor ?? null]);
 }
 
 /** Free a group's geometry and materials. */
@@ -536,38 +536,38 @@ function disposeTree(root: THREE.Object3D): void {
 
 // ── the scene ────────────────────────────────────────────────────────────
 
-/** A thing drawn: its piece (none for the plain box) and the group placed at
- * its middle, foot and turn. */
+/** A shape made once for every thing that looks the same, six chairs for one,
+ * and freed with the last of them. */
+interface Shape {
+  key: string;
+  draws: LookDraw[];
+  uses: number;
+}
+
+/** A thing drawn: the group placed at its middle, foot and turn. */
 interface Thing {
+  /** The catalog piece it draws as, none for a plain box. */
   piece: HomeMapFurniturePiece | undefined;
   group: THREE.Group;
-  /** The fitted model or box, filled in once its model loads. */
+  /** What it is built from, as text. */
+  key: string;
+  /** Its shape, filled in once its model loads if it needs one. */
+  shape?: Shape;
   body?: THREE.Object3D;
-  model?: Model;
-  size: [number, number, number];
-  /** Its fabric and wood as last drawn. */
-  colors: Pick<HomeMapObject, "fabric" | "wood">;
-  /** The materials made for its colours, its own so the loaded model's
-   * shared ones and every other thing's stay as they are. */
-  copies: THREE.Material[];
   /** The pin of the light this lamp holds, or none. */
   holds?: string;
-  /** A lamp holding a light: its shade's own materials (among `copies`),
-   * which glow while the light is on. */
-  shades: THREE.MeshStandardMaterial[];
+  /** A lamp holding a light: its shade's own material, which glows while the
+   * light is on. */
+  shade?: THREE.MeshStandardMaterial;
   /** The entity of the device this thing holds, any kind, or none: a TV's
    * screen glows while it is on. */
   device?: string;
-  /** A TV holding a device: its screen's own materials (among `copies`). */
-  screens: THREE.MeshStandardMaterial[];
+  /** A TV holding a device: its screen's own material. */
+  screen?: THREE.MeshStandardMaterial;
   /** Whether its screen glows now, as Home Assistant last said. */
   screenOn: boolean;
 }
 
-/** The models' material a TV's screen is made of: the Kenney TVs draw the
- * screen, and only the screen, in it (a flat quad on the modern one's front,
- * the old one's curved glass), so it glows alone. */
-const SCREEN = "metal";
 /** A TV's screen while its device is on: a soft cool white, under the
  * bloom's threshold so it lights the screen rather than flaring. */
 const SCREEN_GLOW = 0xd6e4ff;
@@ -583,100 +583,40 @@ export function homeMapScreenOn(entityId: string | undefined, states: HomeMapSta
   return state === "on" || state === "playing" || state === "paused" || state === "buffering";
 }
 
-/** A TV's screens lit or dark as its `screenOn` says. */
-function lightScreens(thing: Thing): void {
-  for (const screen of thing.screens) {
-    screen.emissive.set(SCREEN_GLOW);
-    screen.emissiveIntensity = thing.screenOn ? SCREEN_GLOW_LEVEL : 0;
-  }
-}
-
-/** The models' material a lamp's shade is made of, which glows while the
- * lamp's light is on. */
-const SHADE = "lamp";
-/** A lit shade's brightness for each candela its light gives: past the
- * glow's threshold at full, so the shade reads as lit through its fabric
- * with a soft glow round it, and under it when dimmed. */
+/** A lit shade's brightness for each candela its light gives: it reads as lit
+ * through its fabric with a soft glow round it. */
 const SHADE_GLOW = 0.6;
 
-/** The loaded model's own material a recoloured mesh had. */
-const ownMaterials = new WeakMap<THREE.Mesh, THREE.Material | THREE.Material[]>();
-
-/** A thing's model back in its own colours, the copies made for its colours
- * freed. */
-function untint(thing: Thing): void {
-  thing.body?.traverse((o) => {
-    const mesh = o as THREE.Mesh;
-    const own = ownMaterials.get(mesh);
-    if (own === undefined) return;
-    mesh.material = own;
-    ownMaterials.delete(mesh);
-  });
-  for (const copy of thing.copies) copy.dispose();
-  thing.copies = [];
-  thing.shades = [];
-  thing.screens = [];
+/** A TV's screen lit or dark as its `screenOn` says. */
+function lightScreen({ screen, screenOn }: Thing): void {
+  if (screen === undefined) return;
+  screen.emissive.set(SCREEN_GLOW);
+  screen.emissiveIntensity = screenOn ? SCREEN_GLOW_LEVEL : 0;
 }
 
-/** A thing's model in its fabric and wood colours: each material that
- * takes one (`homeMapMaterialTint`) swapped for a copy of its own, one copy
- * for each material however many meshes share it. A lamp holding a light
- * has its shade copied too, coloured or not, so its glow is its own, and a
- * TV holding a device its screen. */
-function tint(thing: Thing, colors: Pick<HomeMapObject, "fabric" | "wood">): void {
-  untint(thing);
-  const glows = thing.holds !== undefined;
-  const tv = thing.device !== undefined && thing.piece?.kind === TV;
-  if (thing.body === undefined || (colors.fabric === undefined && colors.wood === undefined && !glows && !tv)) return;
-  const made = new Map<THREE.Material, THREE.Material>();
-  const recolour = (material: THREE.Material): THREE.Material => {
-    const rgb = homeMapMaterialTint(material.name, colors);
-    const emits = (material as THREE.MeshStandardMaterial).emissive !== undefined;
-    const shade = glows && material.name === SHADE && emits;
-    const screen = tv && material.name === SCREEN && emits;
-    const color = (material as THREE.MeshStandardMaterial).color as THREE.Color | undefined;
-    if ((rgb === undefined && !shade && !screen) || color === undefined) return material;
-    let copy = made.get(material);
-    if (copy === undefined) {
-      copy = material.clone();
-      if (rgb !== undefined) (copy as THREE.MeshStandardMaterial).color.setRGB(rgb[0], rgb[1], rgb[2], THREE.LinearSRGBColorSpace);
-      made.set(material, copy);
-      thing.copies.push(copy);
-      if (shade) thing.shades.push(copy as THREE.MeshStandardMaterial);
-      if (screen) thing.screens.push(copy as THREE.MeshStandardMaterial);
-    }
-    return copy;
-  };
-  thing.body.traverse((o) => {
-    const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh) return;
-    const own = mesh.material;
-    const next = Array.isArray(own) ? own.map(recolour) : recolour(own);
-    if (Array.isArray(own) ? (next as THREE.Material[]).every((m, i) => m === own[i]) : next === own) return;
-    ownMaterials.set(mesh, own);
-    mesh.material = next;
-  });
-  lightScreens(thing);
+/** A wall as high as it stands now; what hangs on it only while it is whole. */
+function standWall({ base, hung, now, height }: WallNow): void {
+  base.scale.y = Math.max(now / height, 1e-3);
+  hung.visible = now > height - 0.05;
 }
 
-/** A thing's meshes casting shadows, or not when it is a lamp holding a
- * light: its shade and stand stand round the light's bulb, and as casters
- * they would close it in and the room would stay dark. They still take
- * the shadows other things cast. */
-function castFor(thing: Thing): void {
-  const cast = thing.holds === undefined;
-  thing.body?.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) o.castShadow = cast;
-  });
-}
-
-/** A thing's colours as a key, to tell when they change. */
-function tintKey(object: Pick<HomeMapObject, "fabric" | "wood">): string {
-  return `${object.fabric?.toUpperCase() ?? ""}|${object.wood?.toUpperCase() ?? ""}`;
+/** The light of a soft sky all round, for the light a room's walls bounce
+ * about, so a shadow is never pure black. */
+function skyLight(renderer: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
+  const picture = new THREE.DataTexture(lookSkyPicture(64, 32), 64, 32);
+  picture.colorSpace = THREE.SRGBColorSpace;
+  picture.mapping = THREE.EquirectangularReflectionMapping;
+  picture.magFilter = picture.minFilter = THREE.LinearFilter;
+  picture.needsUpdate = true;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const made = pmrem.fromEquirectangular(picture);
+  pmrem.dispose();
+  picture.dispose();
+  return made;
 }
 
 /** What a click on the 3D look found: a thing by its place in its room's
- * list, a room (its floor), a wall that is not faded, a door or window, or a
+ * list, a room (its floor), a wall, a door or window, or a
  * light's pin. */
 export type HomeMap3DPick =
   | { kind: "object"; roomId: string; object: number }
@@ -773,7 +713,7 @@ interface Lamp {
  * room's corners and the floor under a chair darken, a whole wall does not. */
 const AO_RADIUS = 0.5;
 /** How strongly the occlusion darkens, 1 its full measure. */
-const AO_STRENGTH = 0.85;
+const AO_STRENGTH = 0.7;
 /** A bulb's glow spreads past it: how much, how far, and how bright a pixel
  * must be (in light before tone mapping, where a lit wall stays under it and
  * a bulb past half its level goes over) to glow. Lower, a room with every
@@ -835,20 +775,56 @@ class SmoothScenePass extends Pass {
   }
 }
 
-/** What shades nothing round it: what is seen through rather than seen (a
- * faded wall, window glass) and a bulb, which gives light rather than
+/** The finished light as the page's colours: a paint keeps its own colour, as
+ * the app's walls keep theirs, and only what is brighter than white can be is
+ * pressed under it, paler the brighter it is (Khronos's neutral curve without
+ * the bit it takes off the dark). */
+class FinishPass extends Pass {
+  private readonly material = new THREE.ShaderMaterial({
+    uniforms: { tDiffuse: { value: null as THREE.Texture | null } },
+    vertexShader: CopyShader.vertexShader,
+    fragmentShader: `uniform sampler2D tDiffuse;
+varying vec2 vUv;
+void main() {
+  vec3 c = texture2D(tDiffuse, vUv).rgb;
+  float peak = max(c.r, max(c.g, c.b));
+  if (peak > 0.76) {
+    float most = 1.0 - 0.0576 / (peak - 0.52);
+    c = mix(vec3(most), c * most / peak, 1.0 / (0.15 * (peak - most) + 1.0));
+  }
+  gl_FragColor = vec4(c, 1.0);
+  #include <colorspace_fragment>
+}`,
+    depthTest: false,
+    depthWrite: false,
+  });
+  private readonly quad = new FullScreenQuad(this.material);
+
+  override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget): void {
+    this.material.uniforms.tDiffuse!.value = readBuffer.texture;
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
+    this.quad.render(renderer);
+  }
+
+  override dispose(): void {
+    this.material.dispose();
+    this.quad.dispose();
+  }
+}
+
+/** What shades nothing round it: what is seen through rather than seen (the
+ * house's shadow on the ground) and a bulb, which gives light rather than
  * blocking it and would otherwise ring itself with a grey halo on the wall
  * behind. */
 function shadesNothing(o: THREE.Object3D): boolean {
   if (o.userData.bulb === true) return true;
   const material = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-  return material !== undefined && !Array.isArray(material) && material.transparent && material.opacity < 0.5;
+  return material !== undefined && !Array.isArray(material) && material.transparent;
 }
 
 /** Ground truth ambient occlusion (GTAO) that leaves out of its depth and
- * normals what shades nothing (`shadesNothing`), so the floor behind a
- * faded wall is shaded by what stands on it and not by the wall; three's own
- * pass leaves out only points and lines. Its two shaders its own dispose
+ * normals what shades nothing (`shadesNothing`); three's own pass leaves out
+ * only points and lines. Its two shaders its own dispose
  * forgets are freed too. */
 class RoomAO extends GTAOPass {
   private readonly hiddenNow: THREE.Object3D[] = [];
@@ -867,11 +843,15 @@ class RoomAO extends GTAOPass {
     this.hiddenNow.length = 0;
   }
 
-  /** Worked out at half the canvas's size each way, a quarter of the
-   * pixels: the shading is soft, so the drawn picture loses nothing a person
-   * sees, and it cost three of the frame's ten milliseconds at full size. */
+  /** The canvas's pixels for each CSS pixel. */
+  ratio = 1;
+
+  /** Worked out at one pixel for each CSS pixel, on a sharp screen a quarter of
+   * the canvas's: the shading is soft, so the drawn picture loses nothing a
+   * person sees, and it cost three of the frame's ten milliseconds at full
+   * size. */
   override setSize(width: number, height: number): void {
-    super.setSize(Math.max(Math.round(width / 2), 1), Math.max(Math.round(height / 2), 1));
+    super.setSize(Math.max(Math.round(width / this.ratio), 1), Math.max(Math.round(height / this.ratio), 1));
   }
 
   override dispose(): void {
@@ -903,8 +883,8 @@ export class HomeMapScene3D {
   /** A handle being dragged. */
   private faceDrag?: { id: number; pick: Extract<HomeMap3DPick, { kind: "wall" | "opening" }>; part: { x: number; z: number }; plane: THREE.Plane; ax: number; ay: number; ux: number; uy: number; s0: number; z0: number };
   /** The scene drawn, then shaded in its corners (`ao`), the outline laid
-   * over it, its bulbs glowing (`bloom`), and last tone mapped into the
-   * page's colours (`OutputPass`), which the renderer did itself before. */
+   * over it, its bulbs glowing (`bloom`), and last brought into the page's
+   * colours (`FinishPass`). */
   private readonly composer: EffectComposer;
   private readonly smooth: SmoothScenePass;
   private readonly ao: RoomAO;
@@ -922,13 +902,26 @@ export class HomeMapScene3D {
   private lost = false;
   private readonly camera = new THREE.PerspectiveCamera(32, 1, 0.05, 200);
   private readonly controls: OrbitControls;
-  private readonly pmrem: THREE.PMREMGenerator;
-  private readonly environment: THREE.Texture;
-  private readonly sky = new THREE.HemisphereLight(0x8a9ab8, 0x2a2018, 0.18);
+  private readonly environment: THREE.WebGLRenderTarget;
   private readonly sun = new THREE.DirectionalLight(0xfff1dc, 0);
+  /** What the shapes are painted with, this context's own. */
+  private readonly tools: Tools;
+  /** The home's style now, and as text. */
+  private style = new LookStyle();
+  private decorKey = "";
+  private hour: LookHour = lookHour({ dir: [0, 1, 0], sun: 1, sky: 1, warm: 0 });
+  /** The house's soft shadow on the ground under it, and for which outlines. */
+  private footing?: { key: string; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> };
+  private readonly shapes = new Map<string, Shape>();
+  /** The rooms' outlines, for which one the camera looks into. */
+  private outlines: { id: string; outline: readonly HomePoint[] }[] = [];
+  /** When the walls last stepped, while any moves, and whether they next stand
+   * as they should at once: a floor just framed does not build itself up. */
+  private stepped?: number;
+  private wallsJump = true;
   /** The sky last set, with the floor's bounds. */
   private skyKey = "";
-  private readonly rooms = new Map<string, { key: string; group: THREE.Group; walls: WallPiece[] }>();
+  private readonly rooms = new Map<string, { key: string; group: THREE.Group; walls: WallNow[] }>();
   private readonly things = new Map<string, Thing>();
   private readonly lamps = new Map<string, Lamp>();
   /** Each pin a shown thing holds, by its pin's id. */
@@ -945,6 +938,8 @@ export class HomeMapScene3D {
   /** Where the last framing put the camera, and whether the person pressed
    * on the view since; undefined once the view is theirs or another's. */
   private framed?: { position: THREE.Vector3; target: THREE.Vector3; touched: boolean };
+  /** How far off the whole floor is seen from. */
+  private framedFar = 0;
   private input?: HomeMapInputSeen;
   private disposed = false;
   private press?: { id: number; x: number; y: number };
@@ -1003,10 +998,9 @@ export class HomeMapScene3D {
     // the sun and the downlights, and its fixed edge left a plant's shadow
     // as sharp as a cut-out. PCF spreads every edge over the light's radius.
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    // Shadows only move when the scene does, never with the camera.
+    // Shadows only move when the scene does (`redrawShadows`), never with the
+    // camera.
     this.renderer.shadowMap.autoUpdate = false;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1;
     this.canvas = this.renderer.domElement;
     this.canvas.style.display = "block";
     this.canvas.style.width = "100%";
@@ -1028,17 +1022,22 @@ export class HomeMapScene3D {
       if (this.disposed) return;
       this.onContextRestored?.();
     });
-    this.scene.background = new THREE.Color(NIGHT_SKY);
-    this.pmrem = new THREE.PMREMGenerator(this.renderer);
-    const room = new RoomEnvironment();
-    this.environment = this.pmrem.fromScene(room, 0.04).texture;
-    room.dispose();
-    this.scene.environment = this.environment;
+    this.scene.background = new THREE.Color(0x000000);
+    this.environment = skyLight(this.renderer);
+    this.scene.environment = this.environment.texture;
+    this.tools = {
+      surface: new LookSurface(base, this.renderer.capabilities.getMaxAnisotropy(), () => this.wake(0)),
+      glass: new THREE.MeshBasicMaterial(),
+      pane: new THREE.BoxGeometry(1, 1, 1),
+      unseen: new THREE.MeshBasicMaterial(),
+    };
     this.sun.castShadow = true;
+    this.sun.shadow.autoUpdate = false;
     this.sun.shadow.mapSize.set(this.settings.sunShadow, this.settings.sunShadow);
     this.sun.shadow.bias = -0.0005;
+    this.sun.shadow.normalBias = 0.02;
     this.sun.shadow.radius = 3;
-    this.scene.add(this.sky, this.sun, this.sun.target);
+    this.scene.add(this.sun, this.sun.target);
     // Half floats keep a bulb's light brighter than white until the end, so
     // the glow finds it and the tone mapping rolls it off as before.
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
@@ -1047,6 +1046,7 @@ export class HomeMapScene3D {
     this.composer.addPass(this.smooth);
     this.ao = new RoomAO(this.scene, this.camera, 1, 1);
     this.ao.enabled = this.settings.ao;
+    this.ao.ratio = this.settings.pixelRatio;
     // Twice three's own scale and thickness: at its own the corners of a lit
     // room barely darkened, tuned by eye on a real scanned room.
     this.ao.updateGtaoMaterial({ radius: AO_RADIUS, distanceExponent: 1, thickness: 2, scale: 2, samples: 16 });
@@ -1058,7 +1058,7 @@ export class HomeMapScene3D {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), BLOOM_STRENGTH, BLOOM_RADIUS, BLOOM_THRESHOLD);
     this.bloom.enabled = this.settings.bloom;
     this.composer.addPass(this.bloom);
-    this.composer.addPass(new OutputPass());
+    this.composer.addPass(new FinishPass());
     this.controls = new OrbitControls(this.camera, this.canvas);
     // Damped enough to settle softly, not so much that the view trails the
     // pointer: three's own 0.05 felt like lag.
@@ -1170,8 +1170,8 @@ export class HomeMapScene3D {
     this.press = undefined;
   }
 
-  /** What is under a point of the page: the nearest thing, light or room
-   * the eye meets, looking through faded walls and window glass. */
+  /** What is under a point of the page: the nearest thing, light, wall
+   * or room the eye meets, but what hangs on a wall that stepped down. */
   pickAt(clientX: number, clientY: number): HomeMap3DPick | undefined {
     const box = this.canvas.getBoundingClientRect();
     if (box.width <= 0 || box.height <= 0) return undefined;
@@ -1183,13 +1183,12 @@ export class HomeMapScene3D {
       ...[...this.lamps.values()].map((l) => l.bulb),
     ];
     for (const hit of this.raycaster.intersectObjects(targets, true)) {
-      const seen = (hit.object.userData.fadesWith as THREE.Mesh | undefined) ?? (hit.object as THREE.Mesh);
-      const material = seen.material as THREE.Material | undefined;
-      if (material !== undefined && !Array.isArray(material) && material.transparent && material.opacity < 0.5) continue;
+      let pick: HomeMap3DPick | undefined, hidden = false;
       for (let o: THREE.Object3D | null = hit.object; o !== null; o = o.parent) {
-        const pick = o.userData.pick as HomeMap3DPick | undefined;
-        if (pick !== undefined) return pick;
+        pick ??= o.userData.pick as HomeMap3DPick | undefined;
+        hidden ||= o.userData.hides === true && !o.visible;
       }
+      if (pick !== undefined && !hidden) return pick;
     }
     return undefined;
   }
@@ -1350,25 +1349,29 @@ export class HomeMapScene3D {
     this.input = { ...input, turn };
     let moved = false;
     let changed = false;
-    if (seen === undefined || seen.floor !== input.floor || seen.stairsDown !== input.stairsDown) {
+    const decorKey = JSON.stringify(input.decor ?? null);
+    if (seen === undefined || seen.floor !== input.floor || seen.stairsDown !== input.stairsDown || decorKey !== this.decorKey) {
+      if (decorKey !== this.decorKey) this.style = new LookStyle(lookColoursOf(input.decor));
+      this.decorKey = decorKey;
       this.held = heldPinsOf(input.floor);
-      moved = this.build(input.floor, input.stairsDown === true);
+      moved = this.build(input.floor, input.stairsDown === true, input.decor);
       changed = true;
     }
-    if (seen === undefined || seen.floor !== input.floor || seen.states !== input.states) {
+    const newSky = this.setSky(input.sky, input.floor);
+    if (newSky || seen === undefined || seen.floor !== input.floor || seen.states !== input.states) {
       this.light(input.floor, input.states);
       this.lightScreens(input.states);
       changed = true;
     }
-    if (this.setSky(input.sky, input.floor)) changed = true;
     if (this.setMark(input.floor, input.mark)) changed = true;
     if (!sameHomeMapId(this.floorId, input.floor.id)) {
       this.floorId = input.floor.id;
+      this.wallsJump = true;
       this.frameFloor(turn);
     } else if (turn !== this.framedTurn) {
       this.frameFloor(turn);
     }
-    if (moved) this.renderer.shadowMap.needsUpdate = true;
+    if (moved) this.redrawShadows();
     if (changed) this.wake();
   }
 
@@ -1386,6 +1389,7 @@ export class HomeMapScene3D {
     this.composer.setPixelRatio(s.pixelRatio);
     this.smooth.setSamples(s.samples);
     this.ao.enabled = s.ao;
+    this.ao.ratio = s.pixelRatio;
     this.bloom.enabled = s.bloom;
     if (this.sun.shadow.mapSize.x !== s.sunShadow) {
       // A shadow map's size is fixed once made: let it go, to be made again
@@ -1396,7 +1400,7 @@ export class HomeMapScene3D {
     }
     const input = this.input;
     if (input !== undefined) this.light(input.floor, input.states);
-    this.renderer.shadowMap.needsUpdate = true;
+    this.redrawShadows();
     this.resize();
   }
 
@@ -1440,6 +1444,7 @@ export class HomeMapScene3D {
       target[2] + direction[2] * distance,
     );
     this.controls.maxDistance = Math.max(distance * 3, 20);
+    this.framedFar = distance;
     this.controls.update();
     this.framed = { position: this.camera.position.clone(), target: this.controls.target.clone(), touched: false };
     this.wake();
@@ -1458,20 +1463,27 @@ export class HomeMapScene3D {
 
   /** The rooms' structure and the things in them, each built again only
    * when it changed. True when anything moved, for the shadows. */
-  private build(floor: HomeMapFloor, floorDown: boolean): boolean {
+  private build(floor: HomeMapFloor, floorDown: boolean, decor: HomeMapDecor | undefined): boolean {
     let moved = false;
     const roomIds = new Set<string>();
+    const together = floorPlanOf(floor);
+    this.outlines = floor.rooms.map(({ id, outline }) => ({ id, outline }));
+    this.setFooting(floor);
     for (const room of floor.rooms) {
       roomIds.add(room.id);
-      const wells = homeMapRoomWells(room, floorDown);
-      const key = `${homeMapRoomKey(room, floor)}${wells.length === 0 ? "" : JSON.stringify(wells)}`;
+      const plan = roomPlanOf(room, floor, together, floorDown);
+      const key = roomKeyOf(room, plan, decor);
       const had = this.rooms.get(room.id);
       if (had?.key === key) continue;
-      if (had !== undefined) {
-        this.scene.remove(had.group);
-        disposeTree(had.group);
+      const built = buildRoom(room, plan, this.style, decor, this.tools);
+      for (const wall of built.walls) {
+        // A wall made again stands as high as it did.
+        const old = had?.walls.find((w) => w.wall === wall.wall);
+        if (old !== undefined) wall.now = old.now >= old.height - 0.01 ? wall.height : Math.min(old.now, wall.height);
+        standWall(wall);
+        for (const child of wall.base.children) this.castWhole(child as THREE.Mesh);
       }
-      const built = buildRoom(room, floor, wells);
+      if (had !== undefined) this.dropRoom(had.group);
       built.group.userData.pick = { kind: "room", roomId: room.id } satisfies HomeMap3DPick;
       this.scene.add(built.group);
       this.rooms.set(room.id, { key, ...built });
@@ -1479,127 +1491,210 @@ export class HomeMapScene3D {
     }
     for (const [id, had] of this.rooms) {
       if (roomIds.has(id)) continue;
-      this.scene.remove(had.group);
-      disposeTree(had.group);
+      this.dropRoom(had.group);
       this.rooms.delete(id);
       moved = true;
     }
     const thingIds = new Set<string>();
     const holders = new Map([...this.held.values()].map((h) => [`${h.roomId}|${h.object}`, h.pin]));
     for (const room of floor.rooms) {
+      const standing = lookFurnished(room, thingsOf(room));
       room.objects.forEach((object, index) => {
         if (object.hidden === true) return;
         const down = objectGoesDown(object, floorDown);
         // Stairs going down are the built flight going down, whatever their
         // model, in the box their well fits (`homeDownStairsDrawn`).
         const drawn = down ? homeDownStairsDrawn(room, object).object : object;
-        const piece = homeMapPieceOf(drawn);
-        // Stairs that change way are made again.
-        const id = `${room.id}|${index}|${piece?.id ?? `box:${object.kind}`}${down ? "|down" : ""}`;
+        const id = `${room.id}|${index}`;
         thingIds.add(id);
-        const pin = holders.get(`${room.id}|${index}`);
+        const pin = holders.get(id);
         // The lamp rules are a held light's alone; any device lights a TV.
-        moved = this.place(id, piece, drawn, pin !== undefined && isLight(pin) ? pin.id : undefined, pin?.entityId, down) || moved;
+        moved = this.place(id, drawn, standing.get(index), pin !== undefined && isLight(pin) ? pin.id : undefined, pin?.entityId, down) || moved;
         this.things.get(id)!.group.userData.pick = { kind: "object", roomId: room.id, object: index } satisfies HomeMap3DPick;
       });
     }
     for (const [id, thing] of this.things) {
       if (thingIds.has(id)) continue;
       this.scene.remove(thing.group);
-      if (thing.piece === undefined) disposeTree(thing.group);
-      else untint(thing);
-      if (thing.piece?.built !== undefined) disposeTree(thing.group);
+      this.strip(thing);
       this.things.delete(id);
       moved = true;
     }
     return moved;
   }
 
-  /** One thing placed at its middle, foot and turn, its model fitted to its
-   * box and in its colours, made the first time it is seen; a change of
-   * colour only recolours it. `holds` is the pin of the light it holds, if
-   * it holds one, and `device` the entity of whatever device it holds. True
-   * when it moved or its shadow changed. */
-  private place(id: string, piece: HomeMapFurniturePiece | undefined, object: HomeMapObject, holds: string | undefined, device: string | undefined, down = false): boolean {
-    let thing = this.things.get(id);
-    const size: [number, number, number] = [Math.max(object.size[0], 0.01), Math.max(object.size[1], 0.01), Math.max(object.size[2], 0.01)];
-    // A flight going down is built going down from the floor.
-    const lift = down ? 0 : Math.max(object.lift ?? 0, 0);
-    const turn = (object.turn * Math.PI) / 180;
-    const colors = { fabric: object.fabric, wood: object.wood };
-    let changed = false;
-    if (thing !== undefined && thing.holds !== holds) {
-      // A light put in this lamp or taken out: its shade glows or not, and
-      // it casts shadows or not.
-      thing.holds = holds;
-      thing.device = device;
-      thing.colors = colors;
-      if (piece !== undefined) tint(thing, colors);
-      castFor(thing);
-      changed = true;
-    } else if (thing !== undefined && piece !== undefined && (tintKey(thing.colors) !== tintKey(colors) || thing.device !== device)) {
-      // New colours, or a device put on it or taken off (a TV's screen).
-      thing.colors = colors;
-      thing.device = device;
-      tint(thing, colors);
+  /** A room's own shapes freed; its materials are everyone's. */
+  private dropRoom(group: THREE.Group): void {
+    this.scene.remove(group);
+    group.traverse((o) => {
+      const geometry = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+      if (geometry !== this.tools.pane) geometry?.dispose();
+    });
+  }
+
+  /** A lamp's shadows are those of whole walls, however low one stands for
+   * the eye, or a room's light would run out over it; the sun's follow the
+   * walls as they stand. */
+  private castWhole(mesh: THREE.Mesh): void {
+    // Never left out for standing too low to reach a lamp's view.
+    mesh.frustumCulled = false;
+    const kept = new THREE.Matrix4();
+    mesh.onBeforeShadow = (_renderer, _scene, _camera, eye) => {
+      kept.copy(mesh.matrixWorld);
+      if (eye === this.sun.shadow.camera) return;
+      mesh.matrixWorld.copy(mesh.matrix);
+      mesh.modelViewMatrix.multiplyMatrices(eye.matrixWorldInverse, mesh.matrixWorld);
+    };
+    mesh.onAfterShadow = () => { mesh.matrixWorld.copy(kept); };
+  }
+
+  /** Every light's shadows drawn again on the next frame, or only the sun's. */
+  redrawShadows(sunOnly = false): void {
+    this.sun.shadow.needsUpdate = true;
+    if (!sunOnly) for (const lamp of this.lamps.values()) if (lamp.light.castShadow) lamp.light.shadow.needsUpdate = true;
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  /** The house's soft shadow on the ground it stands on: its outlines,
+   * blurred once, on a plane under the floor. */
+  private setFooting(floor: HomeMapFloor): void {
+    const rings = floor.rooms.map((r) => r.outline).filter((o) => o.length >= 3), key = JSON.stringify(rings);
+    if (this.footing?.key === key) return;
+    if (this.footing !== undefined) {
+      this.scene.remove(this.footing.mesh);
+      disposeTree(this.footing.mesh);
+      this.footing.mesh.material.map?.dispose();
+      this.footing = undefined;
     }
+    const canvas = document.createElement("canvas"), context = canvas.getContext("2d");
+    if (rings.length === 0 || context === null) return;
+    const b = floorBounds(floor), margin = 2.2, wide = b.maxX - b.minX + margin * 2, deep = b.maxY - b.minY + margin * 2, scale = 256 / Math.max(wide, deep);
+    canvas.width = Math.max(Math.round(wide * scale), 8);
+    canvas.height = Math.max(Math.round(deep * scale), 8);
+    // Drawn far off to the side, so only the shadow lands in the picture.
+    const away = canvas.width * 3;
+    context.beginPath();
+    for (const ring of rings) {
+      ring.forEach(([x, y], i) => context[i === 0 ? "moveTo" : "lineTo"]((x - b.minX + margin) * scale - away, (y - b.minY + margin) * scale));
+      context.closePath();
+    }
+    context.shadowOffsetX = away;
+    for (const [blur, strength] of [[1.5, 0.3], [0.5, 0.35]] as const) {
+      context.shadowBlur = blur * scale;
+      context.shadowColor = `rgba(0, 0, 0, ${strength})`;
+      context.fill("nonzero");
+    }
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wide, deep), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false }));
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set((b.minX + b.maxX) / 2, -0.13, (b.minY + b.maxY) / 2);
+    this.scene.add(mesh);
+    this.footing = { key, mesh };
+  }
+
+  /** One thing placed at its middle, foot and turn, built again only when its
+   * piece, size or colours change. `standing` is the look's own piece of it,
+   * none for one that keeps its catalog model; `holds` is the pin of the light
+   * it holds, if it holds one, and `device` the entity of whatever device it
+   * holds. True when it moved or its shadow changed. */
+  private place(id: string, object: HomeMapObject, standing: LookStanding | undefined, holds: string | undefined, device: string | undefined, down: boolean): boolean {
+    const piece = homeMapPieceOf(object);
+    const size: [number, number, number] = [Math.max(object.size[0], 0.01), Math.max(object.size[1], 0.01), Math.max(object.size[2], 0.01)];
+    const { fabric, wood } = object;
+    const glows = holds !== undefined, screen = device !== undefined && piece?.kind === TV;
+    let thing = this.things.get(id);
     if (thing === undefined) {
-      const group = new THREE.Group();
-      thing = { piece, group, size, colors, copies: [], holds, shades: [], device, screens: [], screenOn: false };
+      thing = { piece, group: new THREE.Group(), key: "", screenOn: false };
       this.things.set(id, thing);
-      this.scene.add(group);
-      if (piece === undefined) {
-        const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: BOX, roughness: 0.85 }));
-        box.receiveShadow = true;
-        thing.body = box;
-        castFor(thing);
-        group.add(box);
-      } else if (piece.built !== undefined) {
-        // Built to its box, nothing to load.
-        thing.body = builtBody(size, down);
-        tint(thing, colors);
-        castFor(thing);
-        group.add(thing.body);
+      this.scene.add(thing.group);
+    }
+    thing.piece = piece;
+    thing.holds = holds;
+    thing.device = device;
+    const made = thing;
+    const flight = down || piece?.built !== undefined;
+    const key = JSON.stringify([
+      flight ? ["flight", size, wood, down] : standing !== undefined ? [standing.piece, standing.size, standing.options] : [piece?.id ?? "box", size, fabric, wood],
+      glows, screen, this.decorKey,
+    ]);
+    let changed = false;
+    if (thing.key !== key) {
+      thing.key = key;
+      const pile = (build: () => LookPile) => {
+        this.dress(made, key, build);
+        changed = true;
+      };
+      if (flight) pile(() => flightPile(size, down, this.style, wood));
+      else if (standing !== undefined) {
+        pile(() => {
+          const shape = lookPile(standing.piece, standing.size, this.style, standing.options);
+          if (screen && standing.piece === "television") {
+            const { at, wide, high } = lookTelevisionPicture(standing.size);
+            shape.flat(lookFace([at[0] - wide / 2, at[1] - high / 2, at[2]], [wide, 0, 0], [0, high, 0]), { ...lookPlain("#0d0f13", 0.12), glow: 2 });
+          }
+          return shape;
+        });
+      } else if (piece === undefined) {
+        pile(() => {
+          const shape = new LookPile();
+          shape.add(lookBox(size[0], size[2], size[1], 0.01), BOX, 0, size[2] / 2, 0);
+          return shape;
+        });
       } else {
-        const made = thing;
         void loadModel(this.base, piece.id).then((model) => {
-          if (model === undefined || this.disposed || this.things.get(id) !== made) return;
-          made.model = model;
-          made.body = fitted(model, made.size);
-          tint(made, made.colors);
-          castFor(made);
-          made.group.add(made.body);
-          this.renderer.shadowMap.needsUpdate = true;
+          if (model === undefined || this.disposed || this.things.get(id) !== made || made.key !== key) return;
+          this.dress(made, key, () => lookModelPile(new LookPile(), model, size, this.style, { fabric, wood }, glows, screen));
+          this.redrawShadows();
           this.wake();
         });
       }
-    } else if (thing.group.position.x === object.c[0] && thing.group.position.z === object.c[1] && thing.group.position.y === lift
-      && thing.group.rotation.y === turn && thing.size.every((v, i) => v === size[i])) {
-      return changed;
     }
-    thing.group.position.set(object.c[0], lift, object.c[1]);
-    thing.group.rotation.y = turn;
-    const resized = !thing.size.every((v, i) => v === size[i]);
-    thing.size = size;
-    if (piece?.built !== undefined) {
-      // Its steps follow its box: built again, never stretched.
-      if (resized && thing.body !== undefined) {
-        untint(thing);
-        thing.group.remove(thing.body);
-        disposeTree(thing.body);
-        thing.body = builtBody(size, down);
-        tint(thing, thing.colors);
-        castFor(thing);
-        thing.group.add(thing.body);
-      }
-    } else if (piece === undefined) {
-      thing.body?.scale.set(size[0], size[2], size[1]);
-      thing.body?.position.set(0, size[2] / 2, 0);
-    } else if (thing.model !== undefined && thing.body !== undefined) {
-      const s = homeMapModelFit(thing.model.natural, size);
-      thing.body.scale.set(s.x, s.y, s.z);
-    }
+    const at = standing?.at ?? [object.c[0], down ? 0 : Math.max(object.lift ?? 0, 0), object.c[1]];
+    const yaw = standing?.yaw ?? (object.turn * Math.PI) / 180;
+    const { position, rotation } = thing.group;
+    if (position.x === at[0] && position.y === at[1] && position.z === at[2] && rotation.y === yaw) return changed;
+    position.set(at[0], at[1], at[2]);
+    rotation.y = yaw;
     return true;
+  }
+
+  /** A thing in the shape `key` names, made by `build` the first time any
+   * thing has it. A lamp holding a light casts nothing: its shade stands
+   * round the bulb and would close it in. */
+  private dress(thing: Thing, key: string, build: () => LookPile): void {
+    this.strip(thing);
+    let shape = this.shapes.get(key);
+    if (shape === undefined) {
+      shape = { key, draws: lookDraws(build()), uses: 0 };
+      this.shapes.set(key, shape);
+    }
+    shape.uses += 1;
+    thing.shape = shape;
+    const body = new THREE.Group();
+    const meshes = meshesOf(shape.draws, this.tools.surface, (glow) => {
+      if (glow === 2 && thing.device !== undefined) return (thing.screen ??= this.tools.surface.lit());
+      return thing.holds === undefined ? this.tools.surface.cloth : (thing.shade ??= this.tools.surface.lit());
+    });
+    if (thing.holds !== undefined) for (const mesh of meshes) mesh.castShadow = false;
+    if (meshes.length > 0) body.add(...meshes);
+    thing.body = body;
+    thing.group.add(body);
+    lightScreen(thing);
+  }
+
+  /** A thing with no shape, its last one freed when no other thing has it. */
+  private strip(thing: Thing): void {
+    if (thing.body !== undefined) thing.group.remove(thing.body);
+    thing.body = undefined;
+    thing.shade?.dispose();
+    thing.screen?.dispose();
+    thing.shade = thing.screen = undefined;
+    const shape = thing.shape;
+    thing.shape = undefined;
+    if (shape === undefined) return;
+    shape.uses -= 1;
+    if (shape.uses > 0) return;
+    for (const { geometry } of shape.draws) geometry.dispose();
+    this.shapes.delete(shape.key);
   }
 
   /** A light at each light pin, lit as `states` says: a ceiling light (its
@@ -1647,10 +1742,12 @@ export class HomeMapScene3D {
         lamp.light.target.updateMatrixWorld();
       }
       const { level, rgb } = homeMapLampOf(pin, states);
-      lamp.light.color.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
+      // A bulb's own colour looks too strong on a wall, so it lights a little
+      // paler, and its lowest levels still show.
+      lamp.light.color.setRGB(rgb[0] * rgb[0] * 0.7 + 0.3, rgb[1] * rgb[1] * 0.7 + 0.3, rgb[2] * rgb[2] * 0.7 + 0.3, THREE.LinearSRGBColorSpace);
       lamp.fill?.color.copy(lamp.light.color);
       lamp.bulb.material.emissive.copy(lamp.light.color);
-      lamp.target = level * lamp.peak;
+      lamp.target = level > 0 ? (0.06 + 0.94 * level) * lamp.peak * this.hour.lamps : 0;
       if (level > 0) lit.push({ lamp, level });
     }
     for (const [id, lamp] of this.lamps) {
@@ -1673,7 +1770,7 @@ export class HomeMapScene3D {
       if (lamp.light.castShadow !== cast) moved = true;
       lamp.light.castShadow = cast;
     }
-    if (moved) this.renderer.shadowMap.needsUpdate = true;
+    if (moved) this.redrawShadows();
   }
 
   /** Each TV holding a device lit or dark as `states` says its device is
@@ -1683,7 +1780,7 @@ export class HomeMapScene3D {
       const on = thing.device !== undefined && thing.piece?.kind === TV && homeMapScreenOn(thing.device, states);
       if (on === thing.screenOn) continue;
       thing.screenOn = on;
-      lightScreens(thing);
+      lightScreen(thing);
     }
   }
 
@@ -1693,7 +1790,7 @@ export class HomeMapScene3D {
     let light: THREE.PointLight | THREE.SpotLight;
     let fill: THREE.PointLight | undefined;
     if (down) {
-      const spot = new THREE.SpotLight(0xffc98a, 0, 0, SPOT_ANGLE, SPOT_PENUMBRA, 2);
+      const spot = new THREE.SpotLight(0xffc98a, 0, 0, SPOT_ANGLE, SPOT_PENUMBRA, LAMP_DECAY);
       spot.shadow.mapSize.set(1024, 1024);
       spot.shadow.bias = -0.0008;
       spot.shadow.camera.near = 0.05;
@@ -1703,10 +1800,10 @@ export class HomeMapScene3D {
       light = spot;
       // The glow casts nothing: its light is faint, and a shadow of it
       // would cost six maps.
-      fill = new THREE.PointLight(0xffc98a, 0, 0, 2);
+      fill = new THREE.PointLight(0xffc98a, 0, 0, LAMP_DECAY);
       this.scene.add(fill);
     } else {
-      light = new THREE.PointLight(0xffc98a, 0, 0, 2);
+      light = new THREE.PointLight(0xffc98a, 0, 0, LAMP_DECAY);
       // A smaller map with a wider radius: a lamp's shade is no point, so
       // its shadows have soft edges, and six faces at 512 cost a quarter of
       // six at 1024.
@@ -1715,6 +1812,7 @@ export class HomeMapScene3D {
       light.shadow.camera.near = 0.05;
     }
     light.shadow.radius = SHADOW_SOFTNESS;
+    light.shadow.autoUpdate = false;
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0xffc98a, emissiveIntensity: 0 }));
     // A larger ball round the bulb, never drawn, for clicks to find.
     const reach = new THREE.Mesh(new THREE.SphereGeometry(BULB_REACH, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
@@ -1747,17 +1845,18 @@ export class HomeMapScene3D {
     const mid = new THREE.Vector3((b.minX + b.maxX) / 2, 0.8, (b.minY + b.maxY) / 2);
     const half = Math.max(b.maxX - b.minX, b.maxY - b.minY) / 2 + 1.5;
     const reach = half * 3 + 10;
-    this.sun.intensity = 2 * sky.sun;
-    this.sun.color.set(SUN_HIGH).lerp(SUN_LOW, sky.warm);
-    this.sun.position.set(mid.x + sky.dir[0] * reach, mid.y + sky.dir[1] * reach, mid.z + sky.dir[2] * reach);
+    const hour = (this.hour = lookHour(sky));
+    this.sun.intensity = SUN_LIGHT * hour.sun;
+    this.sun.color.setRGB(...hour.colour, THREE.SRGBColorSpace);
+    this.sun.position.set(mid.x + hour.from[0] * reach, mid.y + hour.from[1] * reach, mid.z + hour.from[2] * reach);
     this.sun.target.position.copy(mid);
     this.sun.target.updateMatrixWorld();
     Object.assign(this.sun.shadow.camera, { left: -half * 1.4, right: half * 1.4, top: half * 1.4, bottom: -half * 1.4, near: 0.5, far: reach * 2 });
     this.sun.shadow.camera.updateProjectionMatrix();
-    this.sky.intensity = 0.18 + (0.55 - 0.18) * sky.sky;
-    this.scene.environmentIntensity = 0.22 + (0.35 - 0.22) * sky.sky;
-    (this.scene.background as THREE.Color).set(NIGHT_SKY).lerp(DAY_SKY, sky.sky);
-    this.renderer.shadowMap.needsUpdate = true;
+    this.scene.environmentIntensity = SKY_LIGHT * hour.sky;
+    (this.scene.background as THREE.Color).setRGB(...hour.ground, THREE.SRGBColorSpace);
+    this.tools.glass.color.setRGB(...hour.glass, THREE.SRGBColorSpace);
+    this.redrawShadows(true);
     return true;
   }
 
@@ -1963,16 +2062,13 @@ export class HomeMapScene3D {
     }
     // A lamp's shade glows in its light's colour as its light is lit, easing
     // with it.
-    for (const thing of this.things.values()) {
-      if (thing.holds === undefined || thing.shades.length === 0) continue;
-      const lamp = this.lamps.get(thing.holds);
-      const share = lamp === undefined ? 0 : lamp.light.intensity / lamp.peak;
-      for (const shade of thing.shades) {
-        if (lamp !== undefined) shade.emissive.copy(lamp.light.color);
-        shade.emissiveIntensity = share * LAMP_CANDELA * SHADE_GLOW;
-      }
+    for (const { holds, shade } of this.things.values()) {
+      if (holds === undefined || shade === undefined) continue;
+      const lamp = this.lamps.get(holds);
+      if (lamp !== undefined) shade.emissive.copy(lamp.light.color);
+      shade.emissiveIntensity = lamp === undefined ? 0 : (lamp.light.intensity / lamp.peak) * LAMP_CANDELA * SHADE_GLOW;
     }
-    this.fadeWalls();
+    if (this.stepWalls(started)) easing = true;
     this.composer.render();
     // The controls' change while they ease after a drag wakes the view from
     // inside this tick, which may have asked for the next frame already;
@@ -1984,17 +2080,58 @@ export class HomeMapScene3D {
     }
   };
 
-  /** Fade the walls between the camera and their room, like a doll's
-   * house. */
-  private fadeWalls(): void {
-    const eye = this.camera.position;
-    for (const room of this.rooms.values()) {
-      for (const { mesh, nx, nz } of room.walls) {
-        const outside = (eye.x - mesh.position.x) * -nx + (eye.z - mesh.position.z) * -nz > 0;
-        mesh.material.opacity = outside ? FADED : 1;
-        mesh.material.depthWrite = !outside;
-      }
+  /** One frame drawn now, for timing it. */
+  drawNow(): void {
+    this.stepWalls(performance.now());
+    this.composer.render();
+  }
+
+  /** The room the camera looks into: near enough to see a room rather than
+   * the floor, the one under the point it turns round; the picked wall's,
+   * door's or window's while it is looked at. */
+  private focus(): string | undefined {
+    const { target } = this.controls, far = this.camera.position.distanceTo(target);
+    if (far > this.framedFar * 0.7) return undefined;
+    const pick = this.markPiece;
+    if (pick !== undefined && this.framed === undefined) return this.outlines.find((r) => sameHomeMapId(r.id, pick.roomId))?.id;
+    return this.outlines.find((r) => lookInside([target.x, target.z], r.outline))?.id;
+  }
+
+  /** Step the walls that are in the way down, and back up when they are not: a
+   * wall before the room looked into, and with the whole floor in view the
+   * outside walls before it and, half way, those between its rooms. The picked
+   * wall, or a picked door's or window's, stands whole. True while any still
+   * moves, a frame nearer each time. */
+  private stepWalls(now: number): boolean {
+    const eye = this.camera.position, { target } = this.controls, focus = this.focus(), pick = this.markPiece;
+    const wx = eye.x - target.x, wz = eye.z - target.z, l = Math.hypot(wx, wz);
+    const way = l > 0.01 ? [wx / l, wz / l] as const : [0, 1] as const;
+    const share = this.wallsJump ? 1 : 1 - Math.exp((-Math.min(this.stepped === undefined ? 16 : now - this.stepped, 100) / 1000) * 9);
+    this.wallsJump = false;
+    let moves = false, moved = false;
+    for (const room of this.rooms.values()) for (const wall of room.walls) {
+      const facing = wall.inward[0] * way[0] + wall.inward[1] * way[1];
+      const picked = pick !== undefined && sameHomeMapId(pick.roomId, wall.roomId) && (pick.kind === "wall" ? pick.wall === wall.wall : wall.openings.includes(pick.opening));
+      let height = wall.height;
+      if (picked) height = wall.height;
+      else if (focus === undefined) height = wall.inner ? INNER : facing < -0.12 ? STUB : wall.height;
+      else if (focus === wall.roomId) height = facing < -0.12 ? STUB : wall.height;
+      // The other side of a wall of the room, or any wall between it and the
+      // eye.
+      else if ((wall.middle[0] - target.x) * way[0] + (wall.middle[1] - target.z) * way[1] > 0.2) height = STUB;
+      else if (Math.abs(facing) < 0.12 && wall.inner) height = INNER;
+      else if (facing < -0.12 && !wall.inner) height = STUB;
+      wall.target = Math.min(height, wall.height);
+      if (wall.now === wall.target) continue;
+      moved = true;
+      wall.now += (wall.target - wall.now) * share;
+      if (Math.abs(wall.now - wall.target) < 0.004) wall.now = wall.target;
+      else moves = true;
+      standWall(wall);
     }
+    this.stepped = moves ? now : undefined;
+    if (moved) this.redrawShadows(true);
+    return moves;
   }
 
   /** Free everything the GPU holds for this view and take the canvas off
@@ -2017,10 +2154,20 @@ export class HomeMapScene3D {
     // shaders (the scene passes hold none).
     for (const pass of this.composer.passes) pass.dispose();
     this.composer.dispose();
-    disposeTree(this.scene);
+    for (const { group } of this.rooms.values()) this.dropRoom(group);
+    for (const thing of this.things.values()) this.strip(thing);
+    for (const lamp of this.lamps.values()) disposeTree(lamp.bulb);
+    if (this.footing !== undefined) {
+      disposeTree(this.footing.mesh);
+      this.footing.mesh.material.map?.dispose();
+    }
+    this.handleTexture?.dispose();
     disposeTree(this.overlay);
+    this.tools.surface.dispose();
+    this.tools.glass.dispose();
+    this.tools.unseen.dispose();
+    this.tools.pane.dispose();
     this.environment.dispose();
-    this.pmrem.dispose();
     this.renderer.dispose();
     // A context the browser took already cannot be let go again.
     if (!this.renderer.getContext().isContextLost()) this.renderer.forceContextLoss();
@@ -2072,60 +2219,72 @@ function floorBounds(floor: HomeMapFloor): { minX: number; minY: number; maxX: n
 
 const THUMB_W = 176;
 const THUMB_H = 132;
+const MOST_THUMBS = 600;
 const thumbs = new Map<string, string>();
 const waiting = new Map<string, Promise<string | undefined>>();
-let thumbRenderer: THREE.WebGLRenderer | undefined;
-let thumbScene: THREE.Scene | undefined;
-let thumbEnvironment: THREE.Texture | undefined;
+/** What the pictures are drawn with, let go a few seconds after the last. */
+let thumbSet: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; surface: LookSurface; sky: THREE.WebGLRenderTarget } | undefined;
 let thumbRest: ReturnType<typeof setTimeout> | undefined;
 let thumbQueue: Promise<unknown> = Promise.resolve();
 
-/** A piece's picture as already made, if it has been. */
-export function homeMapPieceThumbNow(pieceId: string): string | undefined {
-  return thumbs.get(pieceId);
-}
+const thumbKey = (pieceId: string, decor: HomeMapDecor | undefined) => `${pieceId}|${JSON.stringify(decor ?? null)}`;
 
-/** A piece's small picture, a PNG data URL: its model at its own size, seen
- * from the front and a little to one side, drawn once offscreen by the same
- * three.js and kept. One at a time; the drawing set is let go a few seconds
- * after the last. */
-export function homeMapPieceThumb(base: string, pieceId: string): Promise<string | undefined> {
-  const done = thumbs.get(pieceId);
+/** A piece's small picture, a PNG data URL: the piece at its own size and in
+ * the home's style, as the 3D look draws it, seen from the front and a little
+ * to one side, drawn once offscreen by the same three.js and kept. One at a
+ * time; the drawing set is let go a few seconds after the last. */
+export function homeMapPieceThumb(base: string, pieceId: string, decor?: HomeMapDecor): Promise<string | undefined> {
+  const key = thumbKey(pieceId, decor), done = thumbs.get(key);
   if (done !== undefined) return Promise.resolve(done);
-  let made = waiting.get(pieceId);
+  let made = waiting.get(key);
   if (made === undefined) {
-    const piece = homeMapPiece(pieceId);
-    made = piece === undefined ? Promise.resolve(undefined) : (thumbQueue = thumbQueue.then(() => drawThumb(base, piece), () => drawThumb(base, piece)));
-    waiting.set(pieceId, made);
-    void made.finally(() => waiting.delete(pieceId));
+    const piece = homeMapPiece(pieceId), draw = () => (piece === undefined ? undefined : drawThumb(base, piece, decor, key));
+    made = piece === undefined ? Promise.resolve(undefined) : (thumbQueue = thumbQueue.then(draw, draw)) as Promise<string | undefined>;
+    waiting.set(key, made);
+    void made.finally(() => waiting.delete(key)).catch(() => undefined);
   }
   return made;
 }
 
-async function drawThumb(base: string, piece: HomeMapFurniturePiece): Promise<string | undefined> {
-  const model = piece.built === undefined ? await loadModel(base, piece.id) : undefined;
-  if (model === undefined && piece.built === undefined) return undefined;
+/** A catalog piece at its own size. */
+async function piecePile(base: string, piece: HomeMapFurniturePiece, style: LookStyle): Promise<LookPile | undefined> {
+  const [w, d, h] = piece.size;
+  if (piece.built !== undefined) return flightPile(piece.size, false, style, undefined);
+  const own = lookPieceOf(piece.kind, piece.id, [w, h, d]);
+  if (own !== undefined) return lookPile(own, [w, h, d], style, { model: piece.id });
+  const model = await loadModel(base, piece.id);
+  return model === undefined ? undefined : lookModelPile(new LookPile(), model, piece.size, style, {}, false, false);
+}
+
+async function drawThumb(base: string, piece: HomeMapFurniturePiece, decor: HomeMapDecor | undefined, key: string): Promise<string | undefined> {
+  const [pile] = await Promise.all([piecePile(base, piece, new LookStyle(lookColoursOf(decor))), LookSurface.loaded(base)]);
+  if (pile === undefined) return undefined;
   if (thumbRest !== undefined) clearTimeout(thumbRest);
-  if (thumbRenderer === undefined || thumbScene === undefined) {
-    thumbRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    thumbRenderer.setPixelRatio(2);
-    thumbRenderer.setSize(THUMB_W, THUMB_H, false);
-    thumbRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-    thumbRenderer.setClearColor(0x000000, 0);
-    const pmrem = new THREE.PMREMGenerator(thumbRenderer);
-    const room = new RoomEnvironment();
-    thumbEnvironment = pmrem.fromScene(room, 0.04).texture;
-    room.dispose();
-    pmrem.dispose();
-    thumbScene = new THREE.Scene();
-    thumbScene.environment = thumbEnvironment;
-    thumbScene.environmentIntensity = 0.75;
-    const key = new THREE.DirectionalLight(0xfff4e6, 1.6);
-    key.position.set(2, 4, 3);
-    thumbScene.add(key, new THREE.HemisphereLight(0xc8d2e6, 0x3a3027, 0.6));
+  if (thumbSet === undefined) {
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(2);
+    renderer.setSize(THUMB_W, THUMB_H, false);
+    renderer.setClearColor(0x000000, 0);
+    renderer.shadowMap.enabled = true;
+    const scene = new THREE.Scene(), sky = skyLight(renderer), surface = new LookSurface(base, renderer.capabilities.getMaxAnisotropy(), () => undefined);
+    scene.environment = sky.texture;
+    scene.environmentIntensity = SKY_LIGHT;
+    const light = new THREE.DirectionalLight(0xfff1dc, SUN_LIGHT);
+    light.position.set(2, 4, 3);
+    light.castShadow = true;
+    light.shadow.mapSize.set(1024, 1024);
+    light.shadow.normalBias = 0.01;
+    light.shadow.radius = 3;
+    Object.assign(light.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 0.1, far: 12 });
+    scene.add(light);
+    thumbSet = { renderer, scene, surface, sky };
+    // The pictures are decoded already; this lets the surface take them.
+    await LookSurface.loaded(base);
   }
-  const body = model === undefined ? builtBody(piece.size) : fitted(model, piece.size);
-  thumbScene.add(body);
+  const { renderer, scene, surface } = thumbSet;
+  const draws = lookDraws(pile), body = new THREE.Group();
+  body.add(...meshesOf(draws, surface));
+  scene.add(body);
   const [w, d, h] = piece.size;
   const camera = new THREE.PerspectiveCamera(28, THUMB_W / THUMB_H, 0.01, 50);
   const target = new THREE.Vector3(0, h / 2, 0);
@@ -2136,19 +2295,23 @@ async function drawThumb(base: string, piece: HomeMapFurniturePiece): Promise<st
   const el = (24 * Math.PI) / 180;
   camera.position.set(target.x + Math.sin(az) * Math.cos(el) * distance, target.y + Math.sin(el) * distance, target.z + Math.cos(az) * Math.cos(el) * distance);
   camera.lookAt(target);
-  thumbRenderer.render(thumbScene, camera);
-  const url = thumbRenderer.domElement.toDataURL("image/png");
-  thumbScene.remove(body);
-  if (model === undefined) disposeTree(body);
-  thumbs.set(piece.id, url);
+  renderer.render(scene, camera);
+  const url = renderer.domElement.toDataURL("image/png");
+  scene.remove(body);
+  for (const { geometry } of draws) geometry.dispose();
+  thumbs.set(key, url);
+  // Enough for every piece in a few styles; the oldest go first.
+  for (const old of thumbs.keys()) {
+    if (thumbs.size <= MOST_THUMBS) break;
+    thumbs.delete(old);
+  }
   thumbRest = setTimeout(() => {
     thumbRest = undefined;
-    thumbEnvironment?.dispose();
-    thumbRenderer?.dispose();
-    thumbRenderer?.forceContextLoss();
-    thumbRenderer = undefined;
-    thumbScene = undefined;
-    thumbEnvironment = undefined;
+    thumbSet?.surface.dispose();
+    thumbSet?.sky.dispose();
+    thumbSet?.renderer.dispose();
+    thumbSet?.renderer.forceContextLoss();
+    thumbSet = undefined;
   }, 4000);
   return url;
 }
