@@ -60,8 +60,6 @@ import {
   homeBoxCorners,
   homeAlong,
   homeBoxOf,
-  homeClipPolygon,
-  homeClipSegment,
   homeLabelPoint,
   homeLineCrossing,
   homeMainDirection,
@@ -1820,6 +1818,8 @@ export function drawRoom(doc: HomeMapDocument, floorId: string, roomId: string, 
 export const HOME_MAP_SHARED_CORNER = 0.02;
 /** A wall's end this close to a corner ends there, so it moves with it. */
 const WALL_END_REACH = 0.15;
+/** A wall shorter than this is none to see. */
+const WALL_SPECK = 0.05;
 
 /** Which of a room's walls (`homeMapRoomWalls`) an opening lies in, or -1. */
 export function homeMapOpeningWall(room: HomeMapRoom, opening: Pick<HomeMapOpening, "a" | "b">): number {
@@ -1893,6 +1893,12 @@ function cornersMoved(room: HomeMapRoom, moves: ReadonlyMap<number, HomePoint>):
     return best === undefined ? p : roundPoint([p[0] + best.to[0] - best.from[0], p[1] + best.to[1] - best.from[1]]);
   };
   const walls = room.walls.map((w) => {
+    // A speck (`withWalls`) goes along whole: one end moved alone would draw it
+    // out into a wall.
+    if (segmentLength(w) < WALL_SPECK) {
+      const a = endMoved(w.a, WALL_SPECK);
+      return { a, b: roundPoint([w.b[0] + a[0] - w.a[0], w.b[1] + a[1] - w.a[1]]), t: w.t };
+    }
     const reach = Math.min(WALL_END_REACH, segmentLength(w) / 3);
     return { a: endMoved(w.a, reach), b: endMoved(w.b, reach), t: w.t };
   });
@@ -2141,45 +2147,143 @@ function withWalls(room: HomeMapRoom, walls: readonly HomeMapWall[]): HomeMapRoo
 
 // ── splitting a room ─────────────────────────────────────────────────────
 
+/** A stretch of a line that lies inside a room, from one side of its outline to
+ * another. `at` is where each end is on the outline: a corner's index, or that
+ * of the corner before it and a half. */
+interface Chord {
+  a: HomePoint;
+  b: HomePoint;
+  lo: number;
+  hi: number;
+  at: [number, number];
+}
+
+/** Every stretch of the line through `a` and `b` inside the outline, in order
+ * along it. A corner within 1 cm of the line is on it. */
+function chordsOf(outline: readonly HomePoint[], a: HomePoint, b: HomePoint): Chord[] {
+  const spots = outline.map((p) => homeProject(p, a, b)).map(({ along, offset }) => ({ along, offset: Math.abs(offset) < 0.01 ? 0 : offset }));
+  const met = outline.flatMap((p, i) => {
+    const j = (i + 1) % outline.length, q = outline[j]!, from = spots[i]!, to = spots[j]!;
+    if (from.offset === 0) return [{ s: from.along, p, at: i }];
+    if (from.offset * to.offset >= 0) return [];
+    const t = from.offset / (from.offset - to.offset);
+    return [{ s: from.along + (to.along - from.along) * t, p: roundPoint([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]), at: i + 0.5 }];
+  }).sort((x, y) => x.s - y.s);
+  const length = distance(a, b), n: HomePoint = [(-(b[1] - a[1]) / length) * 0.02, ((b[0] - a[0]) / length) * 0.02];
+  return met.slice(1).flatMap((to, k) => {
+    const from = met[k]!;
+    if (to.s - from.s < 0.05) return [];
+    // Inside on both sides of it: a stretch along the outline is no cut.
+    const x = (from.p[0] + to.p[0]) / 2, y = (from.p[1] + to.p[1]) / 2;
+    if (!homePolygonHolds(outline, [x + n[0], y + n[1]]) || !homePolygonHolds(outline, [x - n[0], y - n[1]])) return [];
+    return [{ a: from.p, b: to.p, lo: from.s, hi: to.s, at: [from.at, to.at] as [number, number] }];
+  });
+}
+
+/** The one stretch a line drawn from `a` to `b` cuts a room along. A line may
+ * be drawn short, so it goes on to the outline; in a room it crosses more than
+ * once (a U), it is the part it was drawn over. "twice" when that is more than
+ * one part or none, undefined when it does not cross the room. */
+function chordDrawn(room: Pick<HomeMapRoom, "outline">, a: HomePoint, b: HomePoint): Chord | "twice" | undefined {
+  if (!finite(...a, ...b) || distance(a, b) < 0.01) return undefined;
+  const chords = chordsOf(room.outline, a, b);
+  if (chords.length < 2) return chords[0];
+  const drawn = distance(a, b);
+  const over = chords.filter((c) => Math.min(c.hi, drawn) - Math.max(c.lo, 0) >= Math.min(c.hi - c.lo, drawn) / 2);
+  return over.length === 1 ? over[0] : "twice";
+}
+
+/** Where a line drawn from `a` to `b` would cut a room (`splitRoom`): the ends
+ * of the cut, "twice" when it is drawn across more than one part of the room,
+ * or undefined when it does not cross it. */
+export function homeMapCutAcross(room: Pick<HomeMapRoom, "outline">, a: HomePoint, b: HomePoint): { a: HomePoint; b: HomePoint } | "twice" | undefined {
+  const chord = chordDrawn(room, a, b);
+  return chord === undefined || chord === "twice" ? chord : { a: chord.a, b: chord.b };
+}
+
+/** A wall less the stretch from `lo` to `hi` meters along the line `p`, which it
+ * runs beside. Pieces under 5 cm are left out. */
+function wallWithout(w: HomeMapWall, p: Pick<HomeSegment, "a" | "b">, lo: number, hi: number): HomeMapWall[] {
+  const s0 = homeProject(w.a, p.a, p.b).along, s1 = homeProject(w.b, p.a, p.b).along;
+  if (Math.max(s0, s1) <= lo || Math.min(s0, s1) >= hi) return [w];
+  const cut = (s: number): HomePoint => roundPoint([w.a[0] + ((w.b[0] - w.a[0]) * (s - s0)) / (s1 - s0), w.a[1] + ((w.b[1] - w.a[1]) * (s - s0)) / (s1 - s0)]);
+  const left = lo - Math.min(s0, s1) < WALL_SPECK ? [] : [s0 < s1 ? { a: w.a, b: cut(lo), t: w.t } : { a: cut(lo), b: w.b, t: w.t }];
+  const right = Math.max(s0, s1) - hi < WALL_SPECK ? [] : [s0 < s1 ? { a: cut(hi), b: w.b, t: w.t } : { a: w.a, b: cut(hi), t: w.t }];
+  return [...left, ...right];
+}
+
+const middleOf = (s: Pick<HomeSegment, "a" | "b">): HomePoint => [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2];
+
 /**
- * A room split in two by the line through `a` and `b`. The piece on the
+ * A room split in two along the line drawn from `a` to `b`, where it crosses
+ * the room (`homeMapCutAcross`). The piece on the
  * line's right as seen on screen keeps the room's id, name, area, page,
  * finish and colours; the other becomes the room `newRoomId`, named `name`
  * when given, with the same height, finish and colours. Walls are cut where they cross the line,
  * a wall along the cut goes into both, and doors, windows, things and the
- * room's pins go to the side they are on. With `wall` false nothing is put on
- * the cut: the two outlines share that edge, and an edge two rooms share with
+ * room's pins go to the side they are on. With `wall` false nothing is on
+ * the cut, and an inner wall that stood there goes with what was in it: the two
+ * outlines share that edge, and an edge two rooms share with
  * no wall on it is open space (`homeRoomsOpenTo`). Undefined when the line
- * leaves a piece under 0.1 m², or the id is taken.
+ * does not make two pieces, or leaves one under 0.1 m², or the id is taken.
  */
 export function splitRoom(doc: HomeMapDocument, roomId: string, a: HomePoint, b: HomePoint, newRoomId: string, name?: string, wall = true): HomeMapDocument | undefined {
   const at = roomAt(doc, roomId);
-  if (at === undefined || !finite(...a, ...b) || distance(a, b) < 0.01) return undefined;
+  if (at === undefined) return undefined;
   if (!isHomeMapId(newRoomId) || idTaken(doc, newRoomId) || roomCount(doc) >= HOME_MAP_MAX_ROOMS) return undefined;
   const room = at.room;
-  const keep = homeClipPolygon(room.outline, a, b, 1).map(roundPoint);
-  const give = homeClipPolygon(room.outline, a, b, -1).map(roundPoint);
+  const chord = chordDrawn(room, a, b);
+  if (chord === undefined || chord === "twice") return undefined;
+  // The outline goes round from one end of the cut to the other, and back.
+  const [first, last] = chord.at[0] < chord.at[1] ? [{ at: chord.at[0], p: chord.a }, { at: chord.at[1], p: chord.b }] : [{ at: chord.at[1], p: chord.b }, { at: chord.at[0], p: chord.a }];
+  const ring = room.outline.map((p, i) => ({ at: i, p }));
+  const between = [first.p, ...ring.filter((c) => c.at > first.at && c.at < last.at).map((c) => c.p), last.p];
+  const around = [...ring.filter((c) => c.at < first.at).map((c) => c.p), first.p, last.p, ...ring.filter((c) => c.at > last.at).map((c) => c.p)];
+  const onRight = (first.p === chord.b) === homePolygonArea(room.outline) > 0;
+  const [keep, give] = onRight ? [between, around] : [around, between];
   if (Math.abs(homePolygonArea(keep)) < 0.1 || Math.abs(homePolygonArea(give)) < 0.1) return undefined;
-  // The cut: the stretch of the line the kept piece runs along.
-  const onLine = keep.filter((p) => Math.abs(homeProject(p, a, b).offset) < 0.01);
-  let cut: HomeMapWall | undefined;
-  if (wall && onLine.length >= 2) {
-    const sorted = onLine.slice().sort((p, q) => homeProject(p, a, b).along - homeProject(q, a, b).along);
-    cut = { a: sorted[0]!, b: sorted[sorted.length - 1]!, t: HOME_WALL_THICKNESS };
-  }
-  const side = (p: readonly number[]) => (homeSide(p, a, b) >= 0 ? 1 : -1);
-  const walls = (k: 1 | -1): HomeMapWall[] => [
-    ...homeWallsOf(room).flatMap((w) => {
-      const piece = homeClipSegment(w.a, w.b, a, b, k);
-      return piece === undefined || distance(piece[0], piece[1]) < 0.05 ? [] : [{ a: roundPoint(piece[0]), b: roundPoint(piece[1]), t: w.t }];
-    }),
-    ...(cut === undefined ? [] : [cut]),
-  ];
-  const middle = (o: HomeMapOpening) => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2];
+  /** The piece a point is in, or nearest to; on the cut, the line's side. */
+  const side = (p: readonly number[]): 1 | -1 => {
+    const off = (outline: readonly HomePoint[]) => (homePolygonHolds(outline, p) ? 0 : outlineDistance(outline, p));
+    const mine = off(keep), other = off(give);
+    if (Math.abs(mine - other) < 1e-6) return homeSide(p, a, b) >= 0 ? 1 : -1;
+    return mine < other ? 1 : -1;
+  };
+  const length = distance(chord.a, chord.b);
+  /** Whether something of the room stands on the cut, and not on its outline. */
+  const onCut = (s: Pick<HomeSegment, "a" | "b">, reach: number): boolean => {
+    const on = homeAlong(chord, s, reach);
+    if (on === undefined) return false;
+    const p = alongWall(chord, (on[0] + on[1]) / 2), q = homeProject(p, s.a, s.b).point;
+    return distance(p, q) < outlineDistance(room.outline, q);
+  };
+  const own = homeWallsOf(room);
+  // With none on the cut, what the map reads as standing on it goes; a wall put
+  // there takes the place of one that is there already.
+  const goes = own.map((w) => onCut(w, wall ? WALL_SPECK : HOME_ONE_WALL_GAP + w.t / 2));
+  const pieces = own.flatMap((w, i): HomeMapWall[] => {
+    const plain = { a: w.a, b: w.b, t: w.t };
+    if (goes[i]) return wallWithout(plain, chord, 0, length);
+    const from = homeProject(w.a, chord.a, chord.b), to = homeProject(w.b, chord.a, chord.b);
+    if (from.offset * to.offset >= 0) return [plain];
+    const t = from.offset / (from.offset - to.offset), s = from.along + (to.along - from.along) * t;
+    // A wall of another part of the room, which only the line's way on meets.
+    if (s < -WALL_END_REACH || s > length + WALL_END_REACH) return [plain];
+    const cut = roundPoint([w.a[0] + (w.b[0] - w.a[0]) * t, w.a[1] + (w.b[1] - w.a[1]) * t]);
+    return [{ ...plain, b: cut }, { ...plain, a: cut }].filter((piece) => distance(piece.a, piece.b) >= WALL_SPECK);
+  });
+  const cut: HomeMapWall[] = wall ? [{ a: chord.a, b: chord.b, t: Math.max(HOME_WALL_THICKNESS, ...own.filter((_, i) => goes[i]).map((w) => w.t)) }] : [];
+  const walls = (k: 1 | -1): HomeMapWall[] => [...pieces.filter((w) => side(middleOf(w)) === k), ...cut];
+  const openings = room.openings.filter((o) => {
+    if (wall) return true;
+    const i = homeMapOpeningWall(room, o);
+    if (i >= 0 && !goes[i]) return true;
+    return !onCut(o, HOME_ONE_WALL_GAP + HOME_WALL_THICKNESS / 2);
+  });
   const kept: HomeMapRoom = orderedRoom(withWalls({
     ...room,
     outline: keep,
-    openings: room.openings.filter((o) => side(middle(o)) > 0),
+    openings: openings.filter((o) => side(middleOf(o)) > 0),
     objects: room.objects.filter((o) => side(o.c) > 0),
   }, walls(1)));
   const newName = nameOf(name);
@@ -2192,7 +2296,7 @@ export function splitRoom(doc: HomeMapDocument, roomId: string, a: HomePoint, b:
     outline: give,
     height: room.height,
     walls: [],
-    openings: room.openings.filter((o) => side(middle(o)) < 0),
+    openings: openings.filter((o) => side(middleOf(o)) < 0),
     objects: room.objects.filter((o) => side(o.c) < 0),
   }, walls(-1)));
   const moving = new Set(homeMapPinsOfRoom(at.floor, room.id).map((p) => p.id));
@@ -2227,7 +2331,9 @@ function sharedEdges(room: HomeMapRoom, other: HomeMapRoom, wall?: HomeSegment):
     let on = homeAlong(p, q, NEIGHBOUR_GAP);
     if (on !== undefined && wall !== undefined) {
       const own = homeAlong(p, wall, HOME_ONE_WALL_GAP + wall.t / 2);
-      on = own === undefined ? undefined : [Math.max(on[0], own[0]), Math.min(on[1], own[1])];
+      // A wall that stops just short of the side's end is all of it.
+      const length = distance(p.a, p.b);
+      on = own === undefined ? undefined : [Math.max(on[0], own[0] < 0.1 ? 0 : own[0]), Math.min(on[1], length - own[1] < 0.1 ? length : own[1])];
     }
     return on === undefined || on[1] - on[0] < HOME_OPEN_EDGE_MIN ? [] : [{ edge: i, other: j, lo: on[0], hi: on[1] }];
   }));
@@ -2257,45 +2363,44 @@ export function openBetweenRooms(doc: HomeMapDocument, roomId: string, otherId: 
   const shared = sharedEdges(at.room, them.room, wall);
   if (shared.length === 0) return undefined;
   let one = withOwnWalls(at.room), two = withOwnWalls(them.room);
-  // Each stretch where it is on the plan, before any outline moves.
+  // Each stretch where it is on the plan, before any outline moves. The room
+  // whose whole side is on it comes out to the other.
   const strips = shared.map(({ edge, other, lo, hi }) => {
     const p = edgeOf(at.room, edge), q = edgeOf(them.room, other);
-    return { p, lo, hi, reach: Math.max(Math.abs(homeProject(q.a, p.a, p.b).offset), Math.abs(homeProject(q.b, p.a, p.b).offset)) + HOME_ONE_WALL_GAP };
+    const across = [homeProject(q.a, p.a, p.b).offset, homeProject(q.b, p.a, p.b).offset];
+    const oneMoves = distance(p.a, p.b) <= distance(q.a, q.b);
+    return { p, q, lo, hi, oneMoves, from: Math.min(0, ...across), to: Math.max(0, ...across), line: oneMoves ? across : [0] };
   });
-  const cleared = (room: HomeMapRoom): HomeMapRoom => {
-    let walls = [...room.walls];
-    let openings = room.openings;
-    for (const { p, lo, hi, reach } of strips) {
-      walls = walls.flatMap((w) => {
-        const on = homeAlong(p, w, reach + w.t / 2);
-        if (on === undefined || on[1] <= lo || on[0] >= hi) return [w];
-        // What is left of it before and after the stretch.
-        const s0 = homeProject(w.a, p.a, p.b).along, s1 = homeProject(w.b, p.a, p.b).along;
-        const cut = (s: number): HomePoint => roundPoint([w.a[0] + ((w.b[0] - w.a[0]) * (s - s0)) / (s1 - s0), w.a[1] + ((w.b[1] - w.a[1]) * (s - s0)) / (s1 - s0)]);
-        const first = Math.min(s0, s1), last = Math.max(s0, s1);
-        const left = lo - first < 0.05 ? [] : [s0 < s1 ? { a: w.a, b: cut(lo), t: w.t } : { a: cut(lo), b: w.b, t: w.t }];
-        const right = last - hi < 0.05 ? [] : [s0 < s1 ? { a: cut(hi), b: w.b, t: w.t } : { a: w.a, b: cut(hi), t: w.t }];
-        return [...left, ...right];
-      });
-      openings = openings.filter((o) => {
-        const on = homeAlong(p, o, reach + 0.1);
-        if (on === undefined) return true;
-        const middle = (on[0] + on[1]) / 2;
-        return middle <= lo || middle >= hi;
-      });
-    }
-    return { ...room, walls, openings };
+  type Strip = (typeof strips)[number];
+  /** Whether something stands where the rooms are to be open: between the two
+   * sides, or so near the line they will share that the map would read it as a
+   * wall on it (`homeRoomsOpenTo`). An inner wall further in stays. */
+  const between = (s: Pick<HomeSegment, "a" | "b">, t: number, { p, from, to, line }: Strip): boolean => {
+    if (homeAlong(p, s, NEIGHBOUR_GAP + 1) === undefined) return false;
+    const off = [homeProject(s.a, p.a, p.b).offset, homeProject(s.b, p.a, p.b).offset];
+    const within = (least: number, most: number, slack: number) => off.every((o) => o > least - slack - t / 2 && o < most + slack + t / 2);
+    return within(from, to, EDGE_SLACK) || within(Math.min(...line), Math.max(...line), HOME_ONE_WALL_GAP)
+      || (wall !== undefined && homeAlong(wall, s, 0.02) !== undefined);
   };
+  const cleared = (room: HomeMapRoom): HomeMapRoom => strips.reduce((now, strip) => {
+    const { p, lo, hi } = strip;
+    const goes = now.walls.map((w) => between(w, w.t, strip));
+    const openings = now.openings.filter((o) => {
+      const s = homeProject(middleOf(o), p.a, p.b).along;
+      if (s <= lo || s >= hi) return true;
+      // A door goes with its wall.
+      const i = now.walls.length === 0 ? -1 : homeMapOpeningWall(now, o);
+      return i >= 0 ? !goes[i] : !between(o, HOME_WALL_THICKNESS, strip);
+    });
+    return { ...now, walls: now.walls.flatMap((w, i) => (goes[i] ? wallWithout(w, p, lo, hi) : [w])), openings };
+  }, room);
   one = cleared(one);
   two = cleared(two);
-  // The outlines brought together, one stretch at a time from the last, so the
-  // corners put in never move the ones still to come.
-  for (const s of [...shared].sort((x, y) => y.edge - x.edge || y.lo - x.lo)) {
-    const p = edgeOf(at.room, s.edge), q = edgeOf(them.room, s.other);
-    // The room whose whole side is on the stretch comes out to the other.
-    const [mine, theirs] = [distance(p.a, p.b), distance(q.a, q.b)];
-    if (mine <= theirs) one = metEdge(one, p, q);
-    else two = metEdge(two, q, p);
+  // Then the outlines brought together, only along what was opened.
+  for (const { p, q, lo, hi, oneMoves } of strips) {
+    const opened = { a: alongWall(p, lo), b: alongWall(p, hi) };
+    if (oneMoves) one = metEdge(one, p, q, opened);
+    else two = metEdge(two, q, p, opened);
   }
   if (one.outline.length > 256 || two.outline.length > 256) return undefined;
   const rooms = at.floor.rooms.slice();
@@ -2304,14 +2409,25 @@ export function openBetweenRooms(doc: HomeMapDocument, roomId: string, otherId: 
   return withFloor(doc, at.fi, { ...at.floor, rooms });
 }
 
-/** A room with the stretch of its side `p` that runs beside `q` brought onto
- * `q`'s line: a corner there moves, its other wall's end with it, and where the
- * side goes on past `q` the outline steps back. */
-function metEdge(room: HomeMapRoom, p: { a: HomePoint; b: HomePoint }, q: { a: HomePoint; b: HomePoint }): HomeMapRoom {
-  const i = room.outline.findIndex((c, k) => distance(c, p.a) < 0.005 && distance(room.outline[(k + 1) % room.outline.length]!, p.b) < 0.005);
-  const on = homeAlong(p, q, NEIGHBOUR_GAP);
-  if (i < 0 || on === undefined) return room;
-  const length = distance(p.a, p.b);
+/** How far a scanned wall may stand off its room's outline. */
+const EDGE_SLACK = 0.08;
+
+/** A room with the stretch `opened` of its side `side` brought onto the line of
+ * `q`, another room's side. Where the stretch ends at a corner with a wall
+ * square to it, the corner moves and that wall's end with it. Anywhere else the
+ * outline steps back to where the side goes on. */
+function metEdge(room: HomeMapRoom, side: { a: HomePoint; b: HomePoint }, q: { a: HomePoint; b: HomePoint }, opened: { a: HomePoint; b: HomePoint }): HomeMapRoom {
+  const on = homeAlong(side, opened, NEIGHBOUR_GAP * 2);
+  if (on === undefined) return room;
+  const ends = [alongWall(side, on[0]), alongWall(side, on[1])] as const;
+  const n = room.outline.length;
+  // The side as it is now: another stretch of it may have moved already.
+  const i = room.outline.findIndex((_, k) => {
+    const e = edgeOf(room, k), length = distance(e.a, e.b), [s0, s1] = [homeProject(ends[0], e.a, e.b), homeProject(ends[1], e.a, e.b)];
+    return Math.max(Math.abs(s0.offset), Math.abs(s1.offset)) < 0.011 && s0.along > -0.02 && s1.along < length + 0.02 && s1.along > s0.along;
+  });
+  if (i < 0) return room;
+  const p = edgeOf(room, i), length = distance(p.a, p.b);
   const u: HomePoint = [(p.b[0] - p.a[0]) / length, (p.b[1] - p.a[1]) / length];
   const at = (s: number): HomePoint => [p.a[0] + u[0] * s, p.a[1] + u[1] * s];
   /** Straight across from the side onto the other's line. */
@@ -2320,22 +2436,36 @@ function metEdge(room: HomeMapRoom, p: { a: HomePoint; b: HomePoint }, q: { a: H
     const off = ((q.a[0] - from[0]) * v[1] - (q.a[1] - from[1]) * v[0]) / (-u[1] * v[1] - u[0] * v[0]);
     return roundPoint([from[0] - u[1] * off, from[1] + u[0] * off]);
   };
-  const [lo, hi] = [on[0] < 0.05 ? 0 : on[0], length - on[1] < 0.05 ? length : on[1]];
+  const s0 = homeProject(ends[0], p.a, p.b).along, s1 = homeProject(ends[1], p.a, p.b).along;
+  const [lo, hi] = [s0 < 0.05 ? 0 : s0, length - s1 < 0.05 ? length : s1];
   const from = met(lo), to = met(hi);
   if (distance(from, at(lo)) < 0.005 && distance(to, at(hi)) < 0.005) return room;
-  const step = (s: number, m: HomePoint) => (distance(roundPoint(at(s)), m) < 0.005 ? [m] : [roundPoint(at(s)), m]);
-  const corners = [...(lo === 0 ? [] : [p.a, ...step(lo, from).slice(0, -1)]), from, to, ...(hi === length ? [] : [...step(hi, to).slice(0, -1), p.b])];
-  const n = room.outline.length;
-  const outline = i === n - 1
+  const square = (a: HomePoint, b: HomePoint) => Math.abs((b[0] - a[0]) * u[0] + (b[1] - a[1]) * u[1]) < 0.35 * distance(a, b);
+  const start = lo === 0 && square(room.outline[(i - 1 + n) % n]!, p.a), end = hi === length && square(p.b, room.outline[(i + 2) % n]!);
+  const steps: HomeMapWall[] = [];
+  const step = (s: number, m: HomePoint): HomePoint[] => {
+    const back = roundPoint(at(s));
+    if (distance(back, m) < 0.005) return [m];
+    // So wide a step would read as a hole.
+    if (distance(back, m) >= HOME_OPEN_EDGE_MIN) steps.push({ a: back, b: m, t: HOME_WALL_THICKNESS });
+    return [back, m];
+  };
+  const corners = [
+    ...(start ? [from] : [...(lo === 0 ? [] : [p.a]), ...step(lo, from)]),
+    ...(end ? [to] : [...step(hi, to).reverse(), ...(hi === length ? [] : [p.b])]),
+  ];
+  const around = i === n - 1
     ? [...corners.slice(-1), ...room.outline.slice(1, i), ...corners.slice(0, -1)]
     : [...room.outline.slice(0, i), ...corners, ...room.outline.slice(i + 2)];
-  const moved = (e: HomePoint): HomePoint => (lo === 0 && distance(e, p.a) <= WALL_END_REACH ? from : hi === length && distance(e, p.b) <= WALL_END_REACH ? to : e);
-  const walls = room.walls.map((w) => {
-    if (homeAlong(p, w, NEIGHBOUR_GAP) !== undefined) return w;
+  // A step an earlier stretch left closes up.
+  const outline = around.filter((c, k) => distance(c, around[(k + 1) % around.length]!) >= 0.005);
+  const moved = (e: HomePoint): HomePoint => (start && distance(e, p.a) <= WALL_END_REACH ? from : end && distance(e, p.b) <= WALL_END_REACH ? to : e);
+  const walls = room.walls.flatMap((w) => {
+    if (segmentLength(w) < WALL_SPECK || !square(w.a, w.b)) return [w];
     const a = moved(w.a), b = moved(w.b);
-    return distance(a, b) < 0.05 ? w : { ...w, a, b };
+    return distance(a, b) < WALL_SPECK ? [] : [{ ...w, a, b }];
   });
-  return { ...room, outline, walls };
+  return { ...room, outline, walls: [...walls, ...steps] };
 }
 
 // ── doors, windows and ways through ──────────────────────────────────────
@@ -2514,6 +2644,9 @@ const SQUARE_LEAST = 1;
 const NEIGHBOUR_GAP = 0.35;
 const NEIGHBOUR_RUN = 0.5;
 
+/** How far inside both rooms a point of an overlap is at least. */
+const OVERLAP_EDGE = 0.001;
+
 const cm = (meters: number) => `${Math.max(1, Math.round(meters * 100))} cm`;
 
 /** The overlap of two rooms: how deep it is (its smaller extent along the
@@ -2540,6 +2673,9 @@ function overlapOf(a: HomeMapRoom, b: HomeMapRoom, axes: [HomePoint, HomePoint])
     for (let x = minX + step / 2; x < maxX; x += step) {
       const p = fromUV([x, y]);
       if (!homePolygonHolds(a.outline, p) || !homePolygonHolds(b.outline, p)) continue;
+      // A point on the side two rooms share is in neither: along a slanted side
+      // a few of those would read as an overlap as deep as the side is long.
+      if (Math.min(outlineDistance(a.outline, p), outlineDistance(b.outline, p)) < OVERLAP_EDGE) continue;
       lo = [Math.min(lo[0], x), Math.min(lo[1], y)];
       hi = [Math.max(hi[0], x), Math.max(hi[1], y)];
       sum = [sum[0] + p[0], sum[1] + p[1]];
@@ -2636,6 +2772,14 @@ function doorAt(roomId: string, wallIndex: number, where: HomePoint, run: number
   };
 }
 
+/** Whether two rooms are open to each other and share the edge there. */
+function openAndMet(floor: HomeMapFloor, a: HomeMapRoom, b: HomeMapRoom): boolean {
+  return homeRoomsOpenTo(floor, a).some((room) => room === b) && sharedEdges(a, b).some(({ edge, other }) => {
+    const p = edgeOf(a, edge), q = edgeOf(b, other);
+    return Math.max(Math.abs(homeProject(q.a, p.a, p.b).offset), Math.abs(homeProject(q.b, p.a, p.b).offset)) < ISSUE_LEAST;
+  });
+}
+
 /**
  * What the scan check finds on a floor, in a steady order: corners a
  * little off square (1 to 10 degrees, the worst per room; fixed by
@@ -2705,7 +2849,9 @@ export function scanIssues(floor: HomeMapFloor): HomeMapIssue[] {
         if (residual < ISSUE_LEAST || residual > GAP_MOST) continue;
         if (gapIssue === undefined || f.run > gapIssue.facing.run) gapIssue = { residual, move, facing: f };
       }
-      if (gapIssue !== undefined) {
+      // Two rooms open to each other for a stretch meet there already: closing
+      // what is left of the wall between them would push one into the other.
+      if (gapIssue !== undefined && !openAndMet(floor, small, big)) {
         const g = gapIssue;
         const shift: HomePoint = [g.facing.axis[0] * g.move * g.facing.sign, g.facing.axis[1] * g.move * g.facing.sign];
         out.push({
@@ -2796,8 +2942,6 @@ export function fixAllIssues(doc: HomeMapDocument, floorId: string): HomeMapDocu
  * middle to a hidden one of its kind to stay hidden, in meters: the reach
  * the iPhone's Scan Again keeps them by. */
 export const HOME_MAP_SCAN_MATCH_REACH = 0.5;
-
-const middleOf = (o: Pick<HomeMapOpening, "a" | "b">): HomePoint => [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2];
 
 /**
  * `room` with its outline, walls, openings and things as `scan` has them,

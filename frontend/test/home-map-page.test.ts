@@ -709,6 +709,54 @@ describe("the Home map editor", () => {
     expect(tray().map((d) => d.entityId)).toEqual(["switch.fan"]);
   });
 
+  it("keeps the map's keys while the home's side of Home style stands beside it", async () => {
+    const { el, ha, inside, press, key } = await page();
+    el.bundleUrl = "http://home/wrist_assistant/wrist-assistant-panel.js";
+    press([0.8, 3.1]);
+    el.toggleStyle();
+    expect(inside.styleOpen).toBe(true);
+    key("ArrowRight");
+    await el.session!.idle();
+    expect(ha.now().doc!.floors[0]!.pins[0]!.at[0]).toBeCloseTo(0.81, 5);
+    const from = (control: Record<string, unknown>, k: string) => {
+      let stopped = false;
+      el.onKey({ key: k, preventDefault: () => { stopped = true; }, composedPath: () => [control] } as unknown as KeyboardEvent);
+      return stopped;
+    };
+    // Its colour fields keep their keys, and its buttons Space and Enter.
+    for (const k of ["Delete", "ArrowRight", " "]) expect(from({ tagName: "INPUT", type: "color" }, k)).toBe(false);
+    for (const k of [" ", "Enter"]) expect(from({ tagName: "BUTTON" }, k)).toBe(false);
+    await el.session!.idle();
+    expect(ha.saves()).toHaveLength(1);
+    const pins = ha.now().doc!.floors[0]!.pins.length;
+    from({ tagName: "BUTTON" }, "Delete");
+    await el.session!.idle();
+    expect(ha.now().doc!.floors[0]!.pins).toHaveLength(pins - 1);
+    expect(inside.styleOpen).toBe(true);
+    key("Escape");
+    expect(inside.styleOpen).toBe(false);
+  });
+
+  it("shows a colour the phone's camera set as the one picked, never as Auto or Default", async () => {
+    const start = fixture();
+    const measured = { walls: "#c9bfae", floorColor: "#7E6A58", fabric: "#5A6B7C" };
+    const room = start.floors[0]!.rooms[0]!;
+    const doc = { ...start, decor: measured, floors: [{ ...start.floors[0]!, rooms: [{ ...room, wallColor: "#c1b7a6", floorColor: "#6F5B49" }, ...start.floors[0]!.rooms.slice(1)] }, ...start.floors.slice(1)] } as HomeMapDocument;
+    const { el, inside, text } = await page({ doc, rev: 4 });
+    el.bundleUrl = "http://home/wrist_assistant/wrist-assistant-panel.js";
+    /** A colour row: whether its first choice (Auto) is on, and the colour Custom shows. */
+    const rows = () => text().split('class="hme-r top"').slice(1).filter((row) => row.includes("hme-colours")).map((row) => ({
+      auto: /class="hme-chip sel (on)?"/.exec(row.slice(row.indexOf("hme-colours")))![1] === "on",
+      custom: /hme-pick on[\s\S]*?background:(#[0-9A-F]{6})/.exec(row)?.[1],
+    }));
+    el.toggleStyle();
+    expect(rows()).toEqual(["#C9BFAE", "#7E6A58", "#5A6B7C"].map((custom) => ({ auto: false, custom })));
+    el.closeStyle();
+    inside.selection = { kind: "room", roomId: room.id };
+    expect(rows()).toEqual(expect.arrayContaining(["#C1B7A6", "#6F5B49"].map((custom) => ({ auto: false, custom }))));
+    expect(rows().some((row) => row.auto)).toBe(false);
+  });
+
   it("sets the home style in its panel, and lists the library's Home map tiles", async () => {
     const { el, ha, text } = await page();
     el.toggleStyle();
