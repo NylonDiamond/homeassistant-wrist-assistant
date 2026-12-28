@@ -1363,8 +1363,8 @@ export class WaHomeMapEditor extends LitElement {
   /** A key anywhere on the page while it is open: nothing while a text
    * field has focus or a dialog is open; undo and redo; nothing more while
    * any other control of a form has focus (a slider, a colour, a menu), so
-   * Delete there never removes the picked things; with the Home style panel
-   * open, only Escape, which closes it; then Space for panning, the page's
+   * Delete there never removes the picked things; Escape closes the Home style
+   * panel, and its map tiles, over the page, take every other key; then Space for panning, the page's
    * keys, then Escape, zoom and fit. */
   readonly onKey = (e: KeyboardEvent): void => {
     // The Add dialog keeps its own keys.
@@ -1390,8 +1390,15 @@ export class WaHomeMapEditor extends LitElement {
       return;
     }
     if (this.styleOpen) {
-      if (e.key === "Escape") this.closeStyle();
-      return;
+      if (e.key === "Escape") {
+        if (!this.closeMenus()) this.closeStyle();
+        return;
+      }
+      // Over the page it takes every key; beside the stage only those of its
+      // own buttons, and the map keeps the rest.
+      const at = this.context();
+      if (at === undefined || !this.stylePanel.docked(at)) return;
+      if ((e.key === " " || e.key === "Enter") && (target as { tagName?: string } | undefined)?.tagName === "BUTTON") return;
     }
     if (homeMapIsFormControl(target)) return;
     if (shortcut === "help") {

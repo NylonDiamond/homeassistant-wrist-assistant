@@ -2204,6 +2204,9 @@ const waiting = new Map<string, Promise<string | undefined>>();
 let thumbSet: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; surface: LookSurface; sky: THREE.WebGLRenderTarget } | undefined;
 let thumbRest: ReturnType<typeof setTimeout> | undefined;
 let thumbQueue: Promise<unknown> = Promise.resolve();
+/** Set once this device has given no 3D graphics to draw them with: it is
+ * asked once, not once for every piece. */
+let thumbsOff = false;
 
 const thumbKey = (pieceId: string, decor: HomeMapDecor | undefined) => `${pieceId}|${JSON.stringify(decor ?? null)}`;
 
@@ -2214,6 +2217,7 @@ const thumbKey = (pieceId: string, decor: HomeMapDecor | undefined) => `${pieceI
 export function homeMapPieceThumb(base: string, pieceId: string, decor?: HomeMapDecor): Promise<string | undefined> {
   const key = thumbKey(pieceId, decor), done = thumbs.get(key);
   if (done !== undefined) return Promise.resolve(done);
+  if (thumbsOff) return Promise.resolve(undefined);
   let made = waiting.get(key);
   if (made === undefined) {
     const piece = homeMapPiece(pieceId), draw = () => (piece === undefined ? undefined : drawThumb(base, piece, decor, key));
@@ -2235,11 +2239,17 @@ async function piecePile(base: string, piece: HomeMapFurniturePiece, style: Look
 }
 
 async function drawThumb(base: string, piece: HomeMapFurniturePiece, decor: HomeMapDecor | undefined, key: string): Promise<string | undefined> {
-  const [pile] = await Promise.all([piecePile(base, piece, new LookStyle(lookColoursOf(decor))), LookSurface.loaded(base)]);
-  if (pile === undefined) return undefined;
+  if (thumbsOff) return undefined;
   if (thumbRest !== undefined) clearTimeout(thumbRest);
+  thumbRest = undefined;
   if (thumbSet === undefined) {
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    } catch {
+      thumbsOff = true;
+      return undefined;
+    }
     renderer.setPixelRatio(2);
     renderer.setSize(THUMB_W, THUMB_H, false);
     renderer.setClearColor(0x000000, 0);
@@ -2257,10 +2267,24 @@ async function drawThumb(base: string, piece: HomeMapFurniturePiece, decor: Home
     Object.assign(light.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 0.1, far: 12 });
     scene.add(light);
     thumbSet = { renderer, scene, surface, sky };
-    // The pictures are decoded already; this lets the surface take them.
-    await LookSurface.loaded(base);
   }
-  const { renderer, scene, surface } = thumbSet;
+  try {
+    return await drawnThumb(thumbSet, base, piece, decor, key);
+  } finally {
+    thumbRest = setTimeout(() => {
+      thumbRest = undefined;
+      thumbSet?.surface.dispose();
+      thumbSet?.sky.dispose();
+      thumbSet?.renderer.dispose();
+      thumbSet?.renderer.forceContextLoss();
+      thumbSet = undefined;
+    }, 4000);
+  }
+}
+
+async function drawnThumb({ renderer, scene, surface }: NonNullable<typeof thumbSet>, base: string, piece: HomeMapFurniturePiece, decor: HomeMapDecor | undefined, key: string): Promise<string | undefined> {
+  const [pile] = await Promise.all([piecePile(base, piece, new LookStyle(lookColoursOf(decor))), LookSurface.loaded(base)]);
+  if (pile === undefined) return undefined;
   const draws = lookDraws(pile), body = new THREE.Group();
   body.add(...meshesOf(draws, surface));
   scene.add(body);
@@ -2284,13 +2308,5 @@ async function drawThumb(base: string, piece: HomeMapFurniturePiece, decor: Home
     if (thumbs.size <= MOST_THUMBS) break;
     thumbs.delete(old);
   }
-  thumbRest = setTimeout(() => {
-    thumbRest = undefined;
-    thumbSet?.surface.dispose();
-    thumbSet?.sky.dispose();
-    thumbSet?.renderer.dispose();
-    thumbSet?.renderer.forceContextLoss();
-    thumbSet = undefined;
-  }, 4000);
   return url;
 }

@@ -39,6 +39,7 @@ import {
   addStairs,
   backToScan,
   homeMapBehindWall,
+  homeMapCutAcross,
   homeMapBoxDragged,
   homeMapFitIssues,
   homeMapOpeningBox,
@@ -451,7 +452,11 @@ export class ShapeMode {
         const d = Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), 1e-6);
         const u: HomePoint = [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
         const far = Math.hypot(ctx.stage.width, ctx.stage.height);
-        out.push(svg`<line x1=${fmt(a[0] - u[0] * far)} y1=${fmt(a[1] - u[1] * far)} x2=${fmt(a[0] + u[0] * far)} y2=${fmt(a[1] + u[1] * far)} stroke="#5b8def" stroke-width="1.5" stroke-dasharray="6 4" pointer-events="none" />`);
+        // Where it cuts the room, or its way on across the plan while it does not.
+        const to = this.snap(ctx, at, this.first.a), room = this.roomCut(ctx, this.first.roomId, this.first.a, to);
+        const cut = room === undefined ? undefined : homeMapCutAcross(room, this.first.a, to);
+        const [p, q] = cut === undefined || cut === "twice" ? [[a[0] - u[0] * far, a[1] - u[1] * far], [a[0] + u[0] * far, a[1] + u[1] * far]] as const : [ctx.toScreen(cut.a), ctx.toScreen(cut.b)];
+        out.push(svg`<line x1=${fmt(p[0])} y1=${fmt(p[1])} x2=${fmt(q[0])} y2=${fmt(q[1])} stroke="#5b8def" stroke-width="1.5" stroke-dasharray="6 4" pointer-events="none" />`);
         // A cut with a wall shows the wall, one without only the line.
         if (this.cutWall) out.push(svg`<line x1=${fmt(a[0])} y1=${fmt(a[1])} x2=${fmt(b[0])} y2=${fmt(b[1])} stroke="#ece6da" stroke-width=${fmt(Math.max(ctx.px(0.1), 3))} stroke-opacity="0.8" pointer-events="none" />`);
       } else {
@@ -521,17 +526,25 @@ export class ShapeMode {
       else ctx.note("err", "An inner wall needs to be at least 10 cm long.");
       return true;
     }
-    // Both clicks are often right on a wall, which is the next room's too: the
-    // room cut is the one the line runs through.
-    const through = homeRoomUnder(ctx.floor, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
-    void this.split(ctx, through?.id ?? roomId, a, b);
+    void this.split(ctx, this.roomCut(ctx, roomId, a, b)?.id ?? roomId, a, b);
     return true;
+  }
+
+  /** The room a line drawn from `a` to `b` cuts. Both clicks are often right on
+   * a wall, which is the next room's too: it is the one the line runs through,
+   * else the one the first click was in. */
+  private roomCut(ctx: HomeMapEditorContext, roomId: string, a: HomePoint, b: HomePoint): HomeMapRoom | undefined {
+    return homeRoomUnder(ctx.floor, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]) ?? ctx.floor.rooms.find((r) => sameHomeMapId(r.id, roomId));
   }
 
   /** Cut the room in two along the line, the new half named first, and pick
    * the new room. */
   private async split(ctx: HomeMapEditorContext, roomId: string, a: HomePoint, b: HomePoint): Promise<void> {
     const room = ctx.floor.rooms.find((r) => sameHomeMapId(r.id, roomId));
+    if (room !== undefined && homeMapCutAcross(room, a, b) === "twice") {
+      ctx.note("err", "That line crosses the room in two places. Draw it across one part only.");
+      return;
+    }
     const name = await ctx.ask({ title: "Name the new room", label: "Name", value: room === undefined ? "Room" : `${homeMapRoomName(room)} 2`, ok: "Split the room" });
     if (name === undefined) return;
     const id = ctx.newId();
