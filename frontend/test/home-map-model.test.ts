@@ -288,9 +288,15 @@ describe("what the home is made of (`decor`)", () => {
   });
 
   it("refuses what the store refuses", () => {
-    for (const bad of [null, [], { style: "pink" }, { floor: "tile" }, { walls: "red" }, { fabric: 5 }, { roof: "#123456" }]) {
+    for (const bad of [null, [], { style: "" }, { style: 3 }, { floor: "x".repeat(65) }, { walls: "red" }, { fabric: 5 }, { roof: {} }, { roof: null }, { roof: 1e10 }, Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`k${i}`, 1]))]) {
       expect(withDecor(bad).ok, JSON.stringify(bad)).toBe(false);
     }
+  });
+
+  it("keeps a style, a floor and keys only a newer app knows, after its own", () => {
+    const got = withDecor({ roof: "#123456", gloss: 0.4, plants: true, floor: "slate", style: "coastal" });
+    if (!got.ok) throw new Error("no map");
+    expect(JSON.stringify(got.doc.decor)).toBe('{"style":"coastal","floor":"slate","gloss":0.4,"plants":true,"roof":"#123456"}');
   });
 
   it("stays through an edit of the panel", () => {

@@ -809,55 +809,75 @@ export interface HomeOpenEdge {
  * not a fault.
  */
 export function homeOpenEdges(floor: Pick<HomeMapFloor, "rooms">, room: HomeMapRoom): HomeOpenEdge[] {
+  if (room.walls.length === 0 || room.outline.length < 3) return [];
+  const beside = floor.rooms.filter((other) => !sameId(other.id, room.id)).flatMap(outlineOf);
+  return edgesLeft(room, [...floor.rooms.flatMap(homeWallsOf), ...beside])
+    .map(({ a, b }) => ({ a, b, length: Math.hypot(b[0] - a[0], b[1] - a[1]), side: openSide(room, a, b) }));
+}
+
+/**
+ * The rooms `room` is open to: another room's outline runs along its own for
+ * `HOME_OPEN_EDGE_MIN` or more with no wall of either there. That is how the
+ * map says two rooms are one open space: they share the edge, and nothing is on
+ * it. No door is missing between them.
+ */
+export function homeRoomsOpenTo(floor: Pick<HomeMapFloor, "rooms">, room: HomeMapRoom): HomeMapRoom[] {
+  if (room.walls.length === 0 || room.outline.length < 3) return [];
+  const bare = edgesLeft(room, floor.rooms.flatMap(homeWallsOf));
+  if (bare.length === 0) return [];
+  return floor.rooms.filter((other) => !sameId(other.id, room.id) && other.walls.length > 0
+    && bare.some((edge) => outlineOf(other).some((side) => {
+      const on = homeAlong(edge, side, HOME_ONE_WALL_GAP);
+      return on !== undefined && on[1] - on[0] >= HOME_OPEN_EDGE_MIN;
+    })));
+}
+
+const sameId = (a: string, b: string) => a.toUpperCase() === b.toUpperCase();
+
+function outlineOf(room: Pick<HomeMapRoom, "outline">): HomeSegment[] {
   const o = room.outline;
-  if (room.walls.length === 0 || o.length < 3) return [];
-  const id = room.id.toUpperCase();
-  const along: HomeSegment[] = [];
-  for (const other of floor.rooms) {
-    along.push(...homeWallsOf(other));
-    if (other.id.toUpperCase() !== id && other.outline.length >= 3) {
-      along.push(...other.outline.map((p, i) => ({ a: p, b: other.outline[(i + 1) % other.outline.length]!, t: 0 })));
-    }
-  }
-  const parallel = Math.sin((5 * Math.PI) / 180);
-  const out: HomeOpenEdge[] = [];
-  for (let i = 0; i < o.length; i += 1) {
-    const p = o[i]!;
-    const q = o[(i + 1) % o.length]!;
-    const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    if (length < HOME_OPEN_EDGE_MIN) continue;
-    const ux = (q[0] - p[0]) / length;
-    const uy = (q[1] - p[1]) / length;
-    const s = (r: HomePoint) => (r[0] - p[0]) * ux + (r[1] - p[1]) * uy;
-    const off = (r: HomePoint) => Math.abs((r[0] - p[0]) * -uy + (r[1] - p[1]) * ux);
-    const covered: [number, number][] = [];
-    for (const seg of along) {
-      const sl = segmentLength(seg);
-      if (sl <= 0.05) continue;
-      const sx = (seg.b[0] - seg.a[0]) / sl;
-      const sy = (seg.b[1] - seg.a[1]) / sl;
-      if (Math.abs(ux * sy - uy * sx) > parallel) continue;
-      const reach = HOME_ONE_WALL_GAP + seg.t / 2;
-      if (off(seg.a) >= reach || off(seg.b) >= reach) continue;
-      const lo = Math.max(Math.min(s(seg.a), s(seg.b)), 0);
-      const hi = Math.min(Math.max(s(seg.a), s(seg.b)), length);
-      if (hi > lo) covered.push([lo, hi]);
-    }
-    covered.sort((x, y) => x[0] - y[0]);
-    let at = 0;
+  return o.length < 3 ? [] : o.map((p, i) => ({ a: p, b: o[(i + 1) % o.length]!, t: 0 }));
+}
+
+/** The stretch of `edge`, in meters from its first end, that `seg` runs along:
+ * within 5 degrees of parallel and nearer than `reach`. */
+export function homeAlong(edge: Pick<HomeSegment, "a" | "b">, seg: Pick<HomeSegment, "a" | "b">, reach: number): [number, number] | undefined {
+  const { a: p, b: q } = edge;
+  const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+  const run = Math.hypot(seg.b[0] - seg.a[0], seg.b[1] - seg.a[1]);
+  if (length <= 0.05 || run <= 0.05) return undefined;
+  const ux = (q[0] - p[0]) / length;
+  const uy = (q[1] - p[1]) / length;
+  if (Math.abs(ux * ((seg.b[1] - seg.a[1]) / run) - uy * ((seg.b[0] - seg.a[0]) / run)) > Math.sin((5 * Math.PI) / 180)) return undefined;
+  const s = (r: HomePoint) => (r[0] - p[0]) * ux + (r[1] - p[1]) * uy;
+  const off = (r: HomePoint) => Math.abs((r[0] - p[0]) * -uy + (r[1] - p[1]) * ux);
+  if (off(seg.a) >= reach || off(seg.b) >= reach) return undefined;
+  const lo = Math.max(Math.min(s(seg.a), s(seg.b)), 0);
+  const hi = Math.min(Math.max(s(seg.a), s(seg.b)), length);
+  return hi > lo ? [lo, hi] : undefined;
+}
+
+/** The stretches of the room's outline, each at least `HOME_OPEN_EDGE_MIN`
+ * long, that nothing of `along` runs along. */
+function edgesLeft(room: HomeMapRoom, along: readonly HomeSegment[]): { a: HomePoint; b: HomePoint }[] {
+  return outlineOf(room).flatMap((edge) => {
+    const { a: p, b: q } = edge;
+    const length = segmentLength(edge);
+    if (length < HOME_OPEN_EDGE_MIN) return [];
+    const covered = along.flatMap((seg) => {
+      const on = homeAlong(edge, seg, HOME_ONE_WALL_GAP + seg.t / 2);
+      return on === undefined ? [] : [on];
+    }).sort((x, y) => x[0] - y[0]);
     const open: [number, number][] = [];
+    let at = 0;
     for (const [lo, hi] of covered) {
       if (lo - at >= HOME_OPEN_EDGE_MIN) open.push([at, lo]);
       at = Math.max(at, hi);
     }
     if (length - at >= HOME_OPEN_EDGE_MIN) open.push([at, length]);
-    for (const [lo, hi] of open) {
-      const a: HomePoint = [p[0] + ux * lo, p[1] + uy * lo];
-      const b: HomePoint = [p[0] + ux * hi, p[1] + uy * hi];
-      out.push({ a, b, length: hi - lo, side: openSide(room, a, b) });
-    }
-  }
-  return out;
+    const point = (s: number): HomePoint => [p[0] + ((q[0] - p[0]) / length) * s, p[1] + ((q[1] - p[1]) / length) * s];
+    return open.map(([lo, hi]) => ({ a: point(lo), b: point(hi) }));
+  });
 }
 
 /** Which way a stretch of a room's edge faces out of the room, on screen. */

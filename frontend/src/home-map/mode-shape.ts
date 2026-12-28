@@ -3,7 +3,9 @@
 // mode for it: a click on a wall, door or window on the plan or in 3D picks it
 // (`plan-pick.ts`), and its room's corners, the dots in its walls' middles and
 // its openings then take the presses. The tool rail places Split the room,
-// Inner wall, Door, Window, Way through and Stairs on any room.
+// Inner wall, Door, Window, Way through and Stairs on any room. Split the room
+// puts a wall on the cut or none, as its pill says: with none the two rooms are
+// open to each other.
 //
 // A corner another room shares moves with it; with Snap on a corner lines up
 // with the corners beside it. The middle of each wall adds a corner when
@@ -15,7 +17,8 @@
 //
 // The inspector shows the picked wall (its room and side, length, which moves
 // its far corner, thickness and the room's wall height, and Straighten, Square
-// the corners and Split wall), what is on that wall with buttons to add more,
+// the corners, Split wall, and Open up to the room behind it, which takes the
+// wall between the two away), what is on that wall with buttons to add more,
 // and the picked opening (its kind as pictures, width, height from the floor
 // and how tall, Remove). Edits go through the shell (`editor-mode.ts`).
 //
@@ -35,6 +38,7 @@ import {
   addOpening,
   addStairs,
   backToScan,
+  homeMapBehindWall,
   homeMapBoxDragged,
   homeMapFitIssues,
   homeMapOpeningBox,
@@ -44,6 +48,7 @@ import {
   homeMapScanMarks,
   moveCorner,
   moveOpening,
+  openBetweenRooms,
   removeCorner,
   removeOpening,
   removeWall,
@@ -163,10 +168,15 @@ function outward(room: HomeMapRoom, seg: HomeSegment): HomePoint {
   return n;
 }
 
+/** The speck of wall a room with none keeps (`withWalls`) is no wall to list. */
+const LEAST_WALL = 0.02;
+
 export class ShapeMode {
   tool: HomeMapShapeTool = "select";
   /** The first click of Split the room or Inner wall. */
   private first: { roomId: string; a: HomePoint } | undefined;
+  /** Whether Split the room puts a wall on the cut. */
+  private cutWall = true;
   private hoverAt: HomePoint | undefined;
   /** Where the picked wall was clicked, for the pill's "here". */
   private wallAt: HomePoint | undefined;
@@ -238,8 +248,9 @@ export class ShapeMode {
         @click=${() => ctx.select({ kind: "opening", roomId, opening: i })}>${homeMapOpeningName(o)}<span class="n">${homeMapMeters(Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]))}</span></button>`;
     };
     return html`<section class="hme-card hme-layers">
-      <div class="hme-h">${homeMapRoomName(room)}<span class="hme-h-end">${homeMapCount(walls.length, "wall")}</span></div>
+      <div class="hme-h">${homeMapRoomName(room)}<span class="hme-h-end">${homeMapCount(walls.filter((w) => segmentLength(w) > LEAST_WALL).length, "wall")}</span></div>
       ${walls.map((seg, wi) => {
+        if (segmentLength(seg) <= LEAST_WALL) return nothing;
         const on = sel?.kind === "wall" && sel.wall === wi;
         return html`<button type="button" class="hme-lay ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"}
             @pointerenter=${() => ctx.setHover({ kind: "wall", roomId, wall: wi })} @pointerleave=${() => ctx.setHover(undefined)}
@@ -441,6 +452,8 @@ export class ShapeMode {
         const u: HomePoint = [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
         const far = Math.hypot(ctx.stage.width, ctx.stage.height);
         out.push(svg`<line x1=${fmt(a[0] - u[0] * far)} y1=${fmt(a[1] - u[1] * far)} x2=${fmt(a[0] + u[0] * far)} y2=${fmt(a[1] + u[1] * far)} stroke="#5b8def" stroke-width="1.5" stroke-dasharray="6 4" pointer-events="none" />`);
+        // A cut with a wall shows the wall, one without only the line.
+        if (this.cutWall) out.push(svg`<line x1=${fmt(a[0])} y1=${fmt(a[1])} x2=${fmt(b[0])} y2=${fmt(b[1])} stroke="#ece6da" stroke-width=${fmt(Math.max(ctx.px(0.1), 3))} stroke-opacity="0.8" pointer-events="none" />`);
       } else {
         out.push(svg`<line x1=${fmt(a[0])} y1=${fmt(a[1])} x2=${fmt(b[0])} y2=${fmt(b[1])} stroke="#ece6da" stroke-width=${fmt(Math.max(ctx.px(0.1), 3))} stroke-opacity="0.8" pointer-events="none" />`);
       }
@@ -508,7 +521,10 @@ export class ShapeMode {
       else ctx.note("err", "An inner wall needs to be at least 10 cm long.");
       return true;
     }
-    void this.split(ctx, roomId, a, b);
+    // Both clicks are often right on a wall, which is the next room's too: the
+    // room cut is the one the line runs through.
+    const through = homeRoomUnder(ctx.floor, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+    void this.split(ctx, through?.id ?? roomId, a, b);
     return true;
   }
 
@@ -519,8 +535,9 @@ export class ShapeMode {
     const name = await ctx.ask({ title: "Name the new room", label: "Name", value: room === undefined ? "Room" : `${homeMapRoomName(room)} 2`, ok: "Split the room" });
     if (name === undefined) return;
     const id = ctx.newId();
+    const wall = this.cutWall;
     const select: HomeMapSelection = { kind: "room", roomId: id };
-    if (ctx.apply((d) => splitRoom(d, roomId, a, b, id, name), { select })) {
+    if (ctx.apply((d) => splitRoom(d, roomId, a, b, id, name, wall), { select })) {
       this.setTool(ctx, "select");
       ctx.select(select);
     } else ctx.note("err", "That line does not cut the room in two. Draw it right across the room.");
@@ -815,7 +832,10 @@ export class ShapeMode {
         opening: "Click a wall to open a way through it",
         stairs: "Click in the room to put stairs there",
       };
+      const cut = (wall: boolean, label: string, title: string) => html`<button type="button" class="hme-tb ${this.cutWall === wall ? "on" : ""}" aria-pressed=${this.cutWall === wall ? "true" : "false"} title=${title}
+        @click=${() => { this.cutWall = wall; ctx.redraw(); }}>${label}</button>`;
       return html`<span class="hme-pill-name">${words[this.tool]}</span>
+        ${this.tool !== "split" ? nothing : html`<span class="hme-cut" role="group" aria-label="What goes on the cut">${cut(true, "With a wall", "Two rooms with a wall between them")}${cut(false, "No wall", "Two rooms open to each other, like a kitchen and a dining room in one space")}</span>`}
         <button type="button" class="hme-tb" @click=${() => this.setTool(ctx, "select")}>Cancel</button>`;
     }
     const room = this.pieceRoom(ctx);
@@ -906,6 +926,9 @@ export class ShapeMode {
           <button type="button" class="hme-tb" @click=${() => this.cornerHere(ctx, room, wi, undefined)}>Split wall</button>
           <button type="button" class="hme-tb danger" title="Take this wall away" @click=${() => ctx.apply((d) => removeWall(d, roomId, wi), { select: { kind: "room", roomId } })}>Remove</button>
         </div>
+        ${homeMapBehindWall(ctx.floor, room, wi).map((other) => html`<div class="hme-row-end">
+          <button type="button" class="hme-tb" title="Takes the wall between the two rooms away, with the doors and windows in it"
+            @click=${() => ctx.apply((d) => openBetweenRooms(d, roomId, other.id, wi), { select: { kind: "room", roomId } })}>Open up to ${homeMapRoomName(other)}</button></div>`)}
       </section>`;
   }
 

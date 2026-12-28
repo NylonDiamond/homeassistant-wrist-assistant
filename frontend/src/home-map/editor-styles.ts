@@ -611,7 +611,8 @@ export const editorStyles = css`
   .hme-pill-name { padding: 0 10px; display: inline-flex; align-items: center; font-weight: 600; color: #fff; }
   .hme-pill .hme-tb, .hme-dock .hme-tb, .hme-pill .hme-menu, .hme-stage-empty .hme-tb { background: #161617; border-color: #2c2c2e; color: #d1d1d6; }
   .hme-pill .hme-tb:hover:not(:disabled), .hme-dock .hme-tb:hover:not(:disabled), .hme-pill .hme-menu:hover { background: #2c2c2e; color: #fff; }
-  .hme-dock .hme-tb.on { background: #2c2c2e; color: #fff; border-color: #48484a; }
+  .hme-cut { display: inline-flex; gap: 4px; }
+  .hme-pill .hme-tb.on, .hme-dock .hme-tb.on { background: #2c2c2e; color: #fff; border-color: #48484a; }
   .hme-pill .hme-tb.danger { color: #ff6961; }
   .hme-pill .hme-menu-caret { color: #98989d; }
   .hme-dock .hme-vsep { background: #3a3a3c; height: 20px; }

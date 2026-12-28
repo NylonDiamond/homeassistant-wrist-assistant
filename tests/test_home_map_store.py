@@ -524,10 +524,23 @@ def test_the_decor_is_kept_after_the_style_and_before_north(env) -> None:
     for empty in ({}, {"style": "cozy"}):
         doc["decor"] = empty
         assert "decor" not in env.mod.check_document(doc)
-    for bad in (None, [], "oak", {"style": "pink"}, {"floor": "tile"}, {"walls": "red"}, {"fabric": 5}, {"floorColor": "#12345"}, {"roof": "#123456"}):
+    for bad in (
+        None, [], "oak", {"style": ""}, {"style": 3}, {"floor": "x" * 65}, {"walls": "red"}, {"fabric": 5}, {"floorColor": "#12345"},
+        {"roof": {}}, {"roof": None}, {"roof": float("nan")}, {"roof": 10**400}, {5: "x"}, {f"k{i}": 1 for i in range(25)},
+    ):
         doc["decor"] = bad
         with pytest.raises(env.mod.HomeMapInvalidError):
             env.mod.check_document(doc)
+
+
+def test_what_only_a_newer_app_knows_of_the_decor_is_kept(env) -> None:
+    doc = basic()
+    doc["decor"] = {"roof": "#123456", "gloss": 0.4, "plants": True, "floor": "slate", "style": "coastal"}
+    checked = env.mod.check_document(doc)
+    assert checked["decor"] == doc["decor"]
+    assert _keys(checked["decor"]) == ["style", "floor", "gloss", "plants", "roof"]
+    # Checked again, as a save of the panel does, it is the same.
+    assert env.mod.check_document(checked) == checked
 
 
 def test_north_is_kept_after_the_style_and_before_the_floors(env) -> None:
