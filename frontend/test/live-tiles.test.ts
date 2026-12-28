@@ -303,6 +303,13 @@ describe("roles found by themselves", () => {
     expect(liveRoleFound(liveRole(face("humid"), "water")!, { device: [entity("sensor.a"), entity("sensor.water_level")] })).toEqual(["sensor.water_level"]);
   });
 
+  it("gives a fridge its own temperature before the freezer's", () => {
+    const named = (id: string, friendly_name: string, kind: string) => entity(id, kind, { friendly_name });
+    const role = liveRole(face("appliance"), "temperature")!;
+    const cold = [named("sensor.a", "Garage Fridge Freezer Temperature", "temperature"), named("sensor.b", "Garage Fridge Temperature", "temperature")];
+    expect(liveRoleFound(role, { device: cold }, named("binary_sensor.door", "Garage Fridge Door", "door"))).toEqual(["sensor.b"]);
+  });
+
   it("never gives a pool the heater or the pump of the hot tub", () => {
     const face = liveFace("pool")!;
     const named = (entity_id: string, friendly_name: string) => ({ entity_id, state: "on", attributes: { friendly_name } });

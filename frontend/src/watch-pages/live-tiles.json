@@ -8,7 +8,7 @@
   "write": "tileControl live, and beside it live {face, with, set}. face is left out for the entity's own first face, and written when it is first only by a role that was found (a switch with a meter). A face that is written is drawn for any entity of its domains, so a class that is gone for a moment changes nothing. with holds only the roles the person changed, a string or a list; set only the options that differ from the default. An empty with, set or live is removed; an empty list for a role of many means none. Unknown roles, options and values are kept and passed over: an unknown value reads as the default. A tile with a live. id must have a face; a copy takes a new id.",
   "reads": {
     "fits": "The entities a face is for: domains, and with classes only those device classes, with noClass only those without one, with features only when every bit is in supported_features, with numeric only when the state is a number, with words only when the name or id has one, with roles only when that role was found by itself. none is a tile with a live. id. first: a new tile of such an entity starts as this face. modes: only a light with one of these in supported_color_modes. has: only when that attribute is true. lists: only when that attribute lists one of these (a thermostat that can cool). units: only with its number in one of these units. group: only a group that says what is in it (entity_id).",
-    "find": "How a role is filled when with has none: members, what the tile's own group holds; device, an entity of the tile's own device; area, of its area (set.area on a live. tile); home, of the whole home; energy, the person's Energy settings (roles: solar, battery, grid, devices the live power; meter, water, gas their meters; cost what they cost; lines the meters of single devices that are in no other; price what the grid's power costs now); ask, never by itself. In that order. An entity fits by domain and by class, or by one of the words in its name or id; with neither classes nor words the domain is enough. named: it must have one of the words. Of those that fit, one with a word goes first, then, in a role of one, the earlier of its domains, then by name. One with a word of not is never found by itself; a person can still pick it. all: also those marked as settings or diagnostics (a battery, an update). own: of its domains only these are found by itself; a person can pick the others. apart: groups of words for things that are easily taken for each other (a pool, a hot tub). When the tile's own entity has a word of one group, an entity with words of another group only is never found by itself.",
+    "find": "How a role is filled when with has none: members, what the tile's own group holds; device, an entity of the tile's own device; area, of its area (set.area on a live. tile); home, of the whole home; energy, the person's Energy settings (roles: solar, battery, grid, devices the live power; meter, water, gas their meters; cost what they cost; lines the meters of single devices that are in no other; price what the grid's power costs now); ask, never by itself. In that order. An entity fits by domain and by class, or by one of the words in its name or id; with neither classes nor words the domain is enough. named: it must have one of the words. Of those that fit, one with a word goes first, then, in a role of one, the earlier of its domains, then by name. One with a word of not is never found by itself; a person can still pick it. all: also those marked as settings or diagnostics (a battery, an update). own: of its domains only these are found by itself; a person can pick the others. apart: groups of words for things that are easily taken for each other (a pool, a hot tub). When the tile's own entity has a word of one group, an entity with words of another group only is never found by itself, and one that has such a word beside its own comes last.",
     "auto": "An option with auto has no default to write: absent, it is read from the entity. A choice fits when everything it names fits (classes, domains, features, and one of its words in the name or id). Of those that fit, one with words wins over one with classes, domains or features, and that over one that names nothing; then the first. None fits: the first choice. Low, high, heat and leave: the note and lacks of the face say from what.",
     "size": "Columns by rows of the 12 column grid. least: the tile must be at least one of these, else a button is drawn. first: how a new tile starts. drawn: the sizes the mocks show.",
     "axes": "y is up and down, x is sideways, after a hold of 0.17 s. looks: it only shows and goes back on the lift. when: only then the slide is there. sets: what is called on the lift.",
@@ -3337,7 +3337,11 @@
         {"domains": ["sensor"], "classes": ["enum", "duration", "timestamp"]},
         {"domains": ["binary_sensor"], "classes": ["running"]},
         {"domains": ["sensor"], "words": ["washer", "washing", "dryer", "dishwasher", "oven"]},
-        {"domains": ["switch"], "roles": ["power"]}
+        {"domains": ["switch"], "roles": ["power"]},
+        {"domains": ["switch", "binary_sensor"], "words": ["coffee", "espresso", "nespresso", "keurig"]},
+        {"domains": ["sensor"], "classes": ["power"], "words": ["coffee", "espresso", "nespresso", "keurig"]},
+        {"domains": ["binary_sensor"], "classes": ["door"], "words": ["fridge", "refrigerator", "freezer"]},
+        {"domains": ["sensor"], "classes": ["temperature"], "words": ["fridge", "refrigerator", "freezer"]}
       ],
       "with": [
         {
@@ -3394,7 +3398,8 @@
           "classes": ["temperature"],
           "many": false,
           "needed": false,
-          "find": ["device"]
+          "find": ["device"],
+          "apart": [["fridge"], ["freezer"]]
         },
         {
           "role": "door",
@@ -3403,7 +3408,8 @@
           "classes": ["door"],
           "many": false,
           "needed": false,
-          "find": ["device"]
+          "find": ["device"],
+          "apart": [["fridge"], ["freezer"]]
         }
       ],
       "set": [
@@ -3428,7 +3434,21 @@
               "icon": "dishwasher.fill",
               "color": "#2cc3c0"
             },
-            {"value": "oven", "label": "Oven", "words": ["oven", "stove"], "icon": "oven.fill", "color": "#ff6a35"}
+            {"value": "oven", "label": "Oven", "words": ["oven", "stove"], "icon": "oven.fill", "color": "#ff6a35"},
+            {
+              "value": "coffee",
+              "label": "Coffee maker",
+              "words": ["coffee", "espresso", "nespresso", "keurig"],
+              "icon": "cup.and.saucer.fill",
+              "color": "#b8763f"
+            },
+            {
+              "value": "fridge",
+              "label": "Fridge",
+              "words": ["fridge", "refrigerator", "freezer"],
+              "icon": "refrigerator.fill",
+              "color": "#5c9ed1"
+            }
           ],
           "auto": true
         },
@@ -3437,7 +3457,8 @@
           "label": "Show",
           "kind": "choice",
           "default": "door",
-          "choices": [{"value": "door", "label": "Its door"}, {"value": "machine", "label": "The whole machine"}]
+          "choices": [{"value": "door", "label": "Its door"}, {"value": "machine", "label": "The whole machine"}],
+          "unless": {"type": ["coffee", "fridge"]}
         }
       ],
       "size": {
@@ -3446,11 +3467,11 @@
       },
       "y": null,
       "x": null,
-      "tap": "While it runs: its steps. When it is done: I emptied it, with Undo.",
+      "tap": "While it runs: its steps. When it is done: I emptied it, with Undo. A coffee maker on a switch: on and off, and I poured it. A fridge: its door and how cold it is.",
       "hold": "Tell me when it is done.",
       "gives": [
         "Whatever sensors the machine's device has; each maker has its own words. device_get lists them",
-        "Words that mean it runs: run, running, washing, drying, heating, rinse, spin, on, active. That mean done: finished, complete, end, done"
+        "Words that mean it runs: run, running, washing, drying, heating, rinse, spin, brewing, on, active. That mean done: finished, complete, end, done"
       ],
       "lacks": [
         {
@@ -3459,7 +3480,7 @@
         },
         {
           "what": "A machine behind a plug with a meter",
-          "instead": "Runs above 10 W, done after 5 minutes below; no time left and no steps"
+          "instead": "Runs above 10 W, done after 5 minutes below; no time left and no steps. A coffee maker: above 100 W, done after 45 seconds below"
         },
         {
           "what": "I emptied it",

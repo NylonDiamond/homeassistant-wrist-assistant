@@ -228,6 +228,40 @@ describe("the whole machine of an Appliance tile", () => {
       expect(existsSync(new URL(`../src/watch-pages/dress/files/${file}`, import.meta.url))).toBe(true);
     }
   });
+
+  it("is always drawn for a coffee maker and a fridge", () => {
+    expect(still("brewing", { type: "coffee" })).toContain("machine-coffee-run.webp");
+    expect(still("finished", { type: "coffee" })).toContain("I poured it");
+    expect(still("37.4", { type: "fridge" })).toContain("machine-fridge-off.webp");
+    for (const name of ["coffee-off", "coffee-run", "coffee-done", "fridge-off", "fridge-run"]) expect(existsSync(new URL(`../src/watch-pages/dress/files/machine-${name}.webp`, import.meta.url))).toBe(true);
+  });
+
+  it("says how cold a fridge is, and that its door is open", () => {
+    const words = (state: string, minutes: number) => {
+      const door = is("binary_sensor.fridge_door", state, { device_class: "door" }), cold = is("sensor.fridge", "36.7", { unit_of_measurement: "°F", device_class: "temperature" });
+      const face = liveFace("appliance")!;
+      const tile = { id: "T", entityId: door.entity_id, gridCol: 0, gridRow: 0, colSpan: 12, rowSpan: 4, tileControl: "live", live: { face: "appliance", with: { temperature: cold.entity_id } } } as unknown as WatchPageTile;
+      const states = { [door.entity_id]: { ...door, last_changed: new Date(Date.now() - minutes * 60_000 + 5_000).toISOString() }, [cold.entity_id]: cold };
+      return text(livePicture({ tile, face, device: "iphone", width: 361, height: 120, states: states as never, home: {} as never }).body);
+    };
+    expect(words("off", 9)).toContain("37°");
+    expect(words("off", 9)).toContain("Closed");
+    expect(words("on", 3)).toContain("Door open");
+    expect(words("on", 3)).toContain("For 3 min, 37°");
+  });
+
+  it("runs by the power of a coffee maker, or by its plain switch", () => {
+    const words = (state: string, watts?: string) => {
+      const plug = is("switch.coffee_maker", state), meter = is("sensor.coffee_power", watts ?? "0", { unit_of_measurement: "W", device_class: "power" });
+      const face = liveFace("appliance")!;
+      const tile = { id: "T", entityId: plug.entity_id, gridCol: 0, gridRow: 0, colSpan: 12, rowSpan: 4, tileControl: "live", live: { face: "appliance", with: watts === undefined ? {} : { power: meter.entity_id } } } as unknown as WatchPageTile;
+      return text(livePicture({ tile, face, device: "iphone", width: 361, height: 120, states: { [plug.entity_id]: plug, [meter.entity_id]: meter } as never, home: {} as never }).body);
+    };
+    expect(words("on", "900")).toContain("Brewing");
+    expect(words("on", "40")).toContain("Not brewing");
+    expect(words("off")).toContain("Tap to start");
+    expect(words("on")).toContain("machine-coffee-run.webp");
+  });
 });
 
 describe("the words of every state", () => {

@@ -11,6 +11,7 @@ import type { LiveDressDraw, LiveDressed } from "./index.js";
 import { DRESS_KIT_STYLES, DRESS_PICTURE_STYLES, DRESS_STYLES, dressDraw, dressVars, inkedCss } from "./parts.js";
 import { liveDressWay } from "./pictures.js";
 import type { LivePlain, LiveTone } from "./plain.js";
+import { isWholeMachine } from "../power.js";
 
 export interface DressedPicture {
   /** Which of the three ways it is. */
@@ -36,7 +37,7 @@ export function dressedPicture(dressed: LiveDressed, draw: LiveDraw, o: { family
   const { look, still } = dressed;
   const at = (tone: LiveTone) => dressDraw(look, draw.box, tone, dressSeed(o.seed), o.icons, o.radius);
   // The whole machine of the Appliance tile stands on the style's ground.
-  const way = draw.face.id === "appliance" && draw.option("look") === "machine" ? "own" : liveDressWay(draw.face, o.family);
+  const way = draw.face.id === "appliance" && isWholeMachine(draw) ? "own" : liveDressWay(draw.face, o.family);
   const isPicture = way === "picture";
   const plain = way !== "plain" ? undefined : plainOf(draw, o.family?.plain?.[draw.face.id]);
   if (plain !== undefined) return { ...dressedPlain(dressed, plain, at(plain.isGone ? "rest" : plain.tone)), way: "plain" };

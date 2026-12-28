@@ -315,6 +315,16 @@ def _is_apart(role: Mapping[str, Any], own: Mapping[str, Any] | None, row: Mappi
     return any(mine) and any(theirs) and not any(a and b for a, b in zip(mine, theirs, strict=True))
 
 
+def _strays(role: Mapping[str, Any], own: Mapping[str, Any] | None, row: Mapping[str, Any]) -> int:
+    """How many such words the entity has that the tile's own has not: beside a
+    fridge its own sensor comes before the one of its freezer."""
+    if own is None:
+        return 0
+    return sum(
+        has_word(name_text(row), words) and not has_word(name_text(own), words) for words in role.get("apart", ())
+    )
+
+
 def is_apart(face: str, role: str, own: Mapping[str, Any], row: Mapping[str, Any]) -> bool:
     """``_is_apart`` for a role of a face."""
     return _is_apart(_role(face, role), own, row)
@@ -346,7 +356,13 @@ def role_found(
             continue
         fits = [
             # Among equals of a role of one the earlier domain wins.
-            (-score, 0 if spec["many"] else spec["domains"].index(domain_of(_id(row))), name_text(row).casefold(), _id(row))
+            (
+                -score,
+                _strays(spec, own, row),
+                0 if spec["many"] else spec["domains"].index(domain_of(_id(row))),
+                name_text(row).casefold(),
+                _id(row),
+            )
             for row in places.get(place, ())
             if (own is None or _id(row) != _id(own)) and _shows(spec, row, place) and not _is_apart(spec, own, row) and (score := _score(spec, row))
         ]

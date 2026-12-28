@@ -106,6 +106,8 @@ export interface LiveOption {
   secret?: true;
   /** Shown only while another option has this value. */
   when?: Record<string, string>;
+  /** Not shown while another option has one of these. */
+  unless?: Record<string, string[]>;
 }
 
 export interface LiveAxis {
@@ -446,6 +448,13 @@ export function liveIsApart(role: LiveRole, own: LiveEntity | undefined, entity:
   return mine.includes(true) && theirs.includes(true) && !mine.some((has, i) => has && theirs[i]);
 }
 
+/** How many such words the entity has that the tile's own has not: beside a
+ * fridge its own sensor comes before the one of its freezer. */
+function strays(role: LiveRole, own: LiveEntity | undefined, entity: LiveEntity): number {
+  if (own === undefined) return 0;
+  return (role.apart ?? []).filter((words) => liveHasWord(nameText(entity), words) && !liveHasWord(nameText(own), words)).length;
+}
+
 /** The domains whose entities are told apart by their device class. */
 const CLASSED: ReadonlySet<string> = new Set(["sensor", "binary_sensor", "cover", "media_player", "event"]);
 
@@ -464,9 +473,9 @@ export function liveRoleFound(role: LiveRole, places: Partial<Record<LiveFind, r
     }
     const fits = (places[place] ?? [])
       .filter((entity) => !liveIsApart(role, own, entity))
-      .map((entity) => ({ id: entity.entity_id, score: roleScore(role, entity), kind: role.many ? 0 : role.domains.indexOf(tileKind(entity.entity_id)), name: nameText(entity) }))
+      .map((entity) => ({ id: entity.entity_id, score: roleScore(role, entity), far: strays(role, own, entity), kind: role.many ? 0 : role.domains.indexOf(tileKind(entity.entity_id)), name: nameText(entity) }))
       .filter((one) => one.score > 0)
-      .sort((a, b) => b.score - a.score || a.kind - b.kind || a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
+      .sort((a, b) => b.score - a.score || a.far - b.far || a.kind - b.kind || a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
     if (fits.length > 0) return (role.many ? fits : fits.slice(0, 1)).map((one) => one.id);
   }
   return [];
@@ -565,9 +574,10 @@ export function liveOptionValue(face: LiveFace, tile: WatchPageTile, key: string
   return option.default ?? undefined;
 }
 
-/** Whether the option shows beside the others now (`when`). */
+/** Whether the option shows beside the others now (`when`, `unless`). */
 export function liveOptionShows(face: LiveFace, tile: WatchPageTile, option: LiveOption, entity?: LiveEntity): boolean {
-  return Object.entries(option.when ?? {}).every(([key, value]) => liveOptionValue(face, tile, key, entity) === value);
+  return Object.entries(option.when ?? {}).every(([key, value]) => liveOptionValue(face, tile, key, entity) === value)
+    && !Object.entries(option.unless ?? {}).some(([key, values]) => values.includes(String(liveOptionValue(face, tile, key, entity))));
 }
 
 /** Whether the text is a day there is, as YYYY-MM-DD. */

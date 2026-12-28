@@ -73,13 +73,23 @@ export const PLUG_STYLES = `
 
 // ── an appliance ─────────────────────────────────────────────────────────
 
-type Machine = "washer" | "dryer" | "dish" | "oven";
+type Machine = "washer" | "dryer" | "dish" | "oven" | "coffee" | "fridge";
 const MACHINES: Readonly<Record<Machine, { color: string; name: string; phase: string }>> = {
   washer: { color: "#3aa0ff", name: "Washer", phase: "Washing" },
   dryer: { color: "#ffab3d", name: "Dryer", phase: "Drying" },
   dish: { color: "#2cc3c0", name: "Dishwasher", phase: "Washing" },
   oven: { color: "#ff6a35", name: "Oven", phase: "Baking" },
+  coffee: { color: "#b8763f", name: "Coffee maker", phase: "Brewing" },
+  fridge: { color: "#5c9ed1", name: "Fridge", phase: "Door open" },
 };
+const machineOf = (t: Pick<LiveDraw, "option">): Machine => {
+  const picked = String(t.option("type"));
+  return Object.hasOwn(MACHINES, picked) ? (picked as Machine) : "washer";
+};
+/** A coffee maker and a fridge have no door to look through: they are always
+ * drawn whole. */
+const isAlwaysWhole = (type: Machine): boolean => type === "coffee" || type === "fridge";
+export const isWholeMachine = (t: Pick<LiveDraw, "option">): boolean => t.option("look") === "machine" || isAlwaysWhole(machineOf(t));
 
 /** What the drawing reads of a machine. */
 export interface Work {
@@ -92,7 +102,7 @@ export interface Work {
   part: number | undefined;
 }
 
-const RUNS = /run|wash|rins|spin|dry|heat|cool|bak|steam|soak|drain|cook|\bon\b|active|start|in ?use|progress/;
+const RUNS = /run|wash|brew|grind|rins|spin|dry|heat|cool|bak|steam|soak|drain|cook|\bon\b|active|start|in ?use|progress/;
 const RESTS = /^(off|idle|ready|standby|not |no |paused|unplugged)/;
 const DONE = /finish|complete|\bend(ed)?\b|\bdone\b|emptied/;
 
@@ -113,9 +123,34 @@ export function workOf(t: Pick<LiveDraw, "entity" | "role">, now = Date.now()): 
   return { mode, phase: /^(on|run(ning)?|active|started|in progress)$/.test(words) || said === undefined ? "Running" : sentence(humanize(words)), left: left === 0 ? undefined : left, part };
 }
 
+/** A coffee maker, which may be a plain switch. A pot is done in minutes: one
+ * that is on for longer is only on. */
+function coffeeWork(t: LiveDraw): Work & { word?: string } {
+  const own = isGone(t.entity) ? undefined : t.entity;
+  const watts = kilowatts(heard(t, "power"));
+  const said = heard(t, "state");
+  if (own?.entity_id.startsWith("switch.") && said === undefined) {
+    const on = own.state === "on";
+    if (watts === undefined) return { mode: on ? "run" : "off", phase: "On", left: undefined, part: undefined };
+    return { mode: on && watts > 0.1 ? "run" : "off", phase: "Brewing", left: undefined, part: undefined, ...(on ? { word: "On" } : {}) };
+  }
+  const work = workOf(t);
+  return { ...work, phase: work.phase === "Running" ? "Brewing" : work.phase };
+}
+
+/** How cold a fridge is and how its door stands. */
+function fridgeOf(t: LiveDraw): { open: boolean | undefined; cold: string | undefined; since: Date | undefined } {
+  if (t.sample) return { open: false, cold: "37°", since: undefined };
+  const own = isGone(t.entity) ? undefined : t.entity;
+  const door = own?.entity_id.startsWith("binary_sensor.") ? own : heard(t, "door");
+  const degrees = numberOf(own?.entity_id.startsWith("sensor.") && kilowatts(own) === undefined && numberOf(own) !== undefined ? own : heard(t, "temperature"));
+  const since = door?.last_changed === undefined ? undefined : new Date(door.last_changed);
+  return { open: door === undefined ? undefined : door.state === "on", cold: degrees === undefined ? undefined : `${Math.round(degrees)}°`, since: since !== undefined && Number.isFinite(since.getTime()) ? since : undefined };
+}
+
 const HOLES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => `<circle cx="${(50 + 25 * Math.cos((i * Math.PI) / 6)).toFixed(1)}" cy="${(50 + 25 * Math.sin((i * Math.PI) / 6)).toFixed(1)}" r="1.500"/>`).join("");
 const FINS = '<path d="M50 19v7M23.200 65.500l6-3.500M76.800 65.500l-6-3.500" stroke="#ffffff40" stroke-width="3.500" stroke-linecap="round"/>';
-const FRONT: Readonly<Record<Machine, (run: boolean, fast: boolean) => string>> = {
+const FRONT: Readonly<Record<Exclude<Machine, "coffee" | "fridge">, (run: boolean, fast: boolean) => string>> = {
   washer: (run, fast) => `<circle cx="50" cy="50" r="31" fill="url(#ap3)"/><g fill="#0000002e">${HOLES}</g><g clip-path="url(#apc)"><g class="drum ${run ? (fast ? "fast" : "slow") : ""}">${FINS}<path d="M27 60q6-15 18-9 8-10 17 0 10-1 11 11-7 15-23 15T27 60z" fill="#d95f4d"/><path d="M33 66q2-12 13-8 9-6 14 5-3 12-14 12t-13-9z" fill="#f2e6d2"/><path d="M54 60q10-7 17 3-3 11-14 12-7-7-3-15z" fill="#3f5f9e"/><path d="M37 56q6-6 12 0" stroke="#b34738" stroke-width="1.500" fill="none"/></g>${run ? '<path class="wat" d="M10 58q10-4 20 0t20 0 20 0 20 0 20 0v30H10z" fill="#5fc0ff" opacity=".5"/>' : ""}</g>`,
   dryer: (run) => `<circle cx="50" cy="50" r="31" fill="url(#ap4)"/><g fill="#00000033">${HOLES}</g><g clip-path="url(#apc)"><g class="drum ${run ? "slow" : ""}">${FINS}<path d="M25 64q3-13 15-9 9-9 18-1 12-3 17 9-4 18-25 18T25 64z" fill="#7fa6a0"/><path d="M30 69q4-11 15-7 9-5 14 4-2 13-15 13t-14-10z" fill="#f0e3cd"/><path d="M53 66q9-8 18 0-3 12-15 12-6-5-3-12z" fill="#d98b4e"/></g></g>`,
   dish: (run) => `<rect x="19" y="19" width="62" height="62" rx="9" fill="url(#ap5)"/><g fill="none" stroke="#dff6f6" stroke-width="1.300" opacity=".65"><path d="M23 44h54M23 70h54"/></g><g fill="#cfeeee" fill-opacity=".34" stroke="#eafafa" stroke-width="1.400">${[27, 41, 55].map((x) => `<path d="M${x} 28h9l-1.500 15h-6z"/>`).join("")}<path d="M68 31h7v11q0 1-1 1h-6z" fill="#f0a45c" fill-opacity=".9" stroke="none"/></g>${[70, 58, 46, 34].map((x, i) => `<circle cx="${x}" cy="58.500" r="11" fill="${["#b9cfd0", "#cfe0e0", "#e2edec", "#f7faf9"][i]}"/><circle cx="${x}" cy="58.500" r="7" fill="none" stroke="#7fa3a5" stroke-width=".9" opacity=".7"/>`).join("")}${run ? '<g class="arm"><path d="M34 75.500h32" stroke="#fff" stroke-width="2.400" stroke-linecap="round"/></g><g class="spr" stroke="#aef4f2" stroke-width="1.200" stroke-linecap="round" fill="none"><path d="M40 73L33 50M50 73V46M60 73l7-23M45 73l-4-24M55 73l4-24" stroke-dasharray="4 5"/></g>' : '<path d="M34 75.500h32" stroke="#ffffff80" stroke-width="2.400" stroke-linecap="round"/>'}`,
@@ -125,7 +160,11 @@ const FRONT_DEFS = `<defs><clipPath id="apc"><circle cx="50" cy="50" r="31"/></c
 
 /** How wide the picture of the whole machine is for its height: the app's own
  * pictures (`Machines/` there), kept small in `dress/files`. */
-const WHOLE: Readonly<Record<Machine, number>> = { washer: 0.758, dryer: 0.758, dish: 0.8, oven: 0.78 };
+const WHOLE: Readonly<Record<Machine, number>> = { washer: 0.758, dryer: 0.758, dish: 0.8, oven: 0.78, coffee: 0.667, fridge: 0.506 };
+const OPEN_FRIDGE = 0.758;
+/** The words of one that is done. */
+const FULL = { done: "Done", all: "Done, still full", sub: "Still full", short: "Still full", line: "Done, tap when empty", tap: "Tap when empty", small: "Emptied? Tap", button: "I emptied it" };
+const POURED: typeof FULL = { done: "Ready", all: "Coffee is ready", sub: "Coffee is ready", short: "Ready", line: "Ready, tap when poured", tap: "Tap when poured", small: "Poured? Tap", button: "I poured it" };
 
 const SAMPLE_WORK: Work = { mode: "run", phase: "Rinsing", left: 24, part: 0.633 };
 
@@ -133,22 +172,28 @@ export const appliance: LiveStill = (t) => {
   const b = t.box;
   const w = b.watch;
   const wide = b.w > (w ? 150 : 250);
-  const picked = t.option("type");
-  const type: Machine = picked === "dryer" || picked === "dish" || picked === "oven" ? picked : "washer";
+  const type = machineOf(t);
+  const says = type === "coffee" ? POURED : FULL;
   const machine = MACHINES[type];
   const gone = !t.sample && isGone(t.entity);
-  const s = t.sample ? { ...SAMPLE_WORK, phase: type === "washer" ? SAMPLE_WORK.phase : machine.phase } : workOf(t);
+  const fridge = type === "fridge" ? fridgeOf(t) : undefined;
+  const s: Work & { word?: string } = fridge ? { mode: fridge.open ? "run" : "off", phase: "Door open", left: undefined, part: undefined }
+    : t.sample ? { ...SAMPLE_WORK, phase: type === "washer" ? SAMPLE_WORK.phase : machine.phase } : type === "coffee" ? coffeeWork(t) : workOf(t);
   const run = s.mode === "run";
   const done = s.mode === "done";
   const minutes = s.left === undefined ? undefined : Math.max(1, Math.ceil(s.left));
   const left = minutes === undefined ? "" : minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min left` : `${minutes} min left`;
-  const what = gone ? "Offline" : run ? s.phase : done ? "Done" : "Off";
+  const open = fridge?.open && fridge.since ? Math.max(1, Math.ceil((Date.now() - fridge.since.getTime()) / 60_000)) : undefined;
+  const openFor = open === undefined ? undefined : open >= 60 ? `${Math.floor(open / 60)} h${open % 60 ? ` ${open % 60} min` : ""}` : `${open} min`;
+  const rest = fridge ? fridge.cold ?? (fridge.open === undefined ? "No reading" : "Closed") : s.word ?? "Off";
+  const what = gone ? "Offline" : run ? s.phase : done ? says.done : rest;
   // The name of the sensor is not the name of the machine.
-  const name = t.name === t.face.name ? machine.name : t.name.replace(/\s+(status|state|job state|machine state|operation state|remaining time|time (left|remaining))$/i, "") || t.name;
+  const name = t.name === t.face.name ? machine.name : t.name.replace(/\s+(status|state|job state|machine state|operation state|remaining time|time (left|remaining))$/i, "").replace(type === "fridge" ? /\s+(door|temperature)$/i : type === "coffee" ? /\s+(plug|switch)$/i : /$^/, "") || t.name;
   const round = type === "washer" || type === "dryer";
-  const whole = t.option("look") === "machine";
+  const whole = isWholeMachine(t);
+  const aspect = fridge?.open ? OPEN_FRIDGE : WHOLE[type];
   const door = (d: number) => {
-    if (whole) return html`<div class="whole" style=${`height:${d}px;width:${(d * WHOLE[type]).toFixed(1)}px`}><img alt="" src=${dressFile(`machine-${type}-${s.mode}.webp`)} />${done ? html`<div class="tick">${t.symbol("checkmark", Math.max(9, d * 0.12))}</div>` : nothing}</div>`;
+    if (whole || type === "coffee" || type === "fridge") return html`<div class="whole" style=${`height:${d}px;width:${(d * aspect).toFixed(1)}px`}><img alt="" src=${dressFile(`machine-${type}-${s.mode}.webp`)} />${done ? html`<div class="tick">${t.symbol("checkmark", Math.max(9, d * 0.12))}</div>` : nothing}</div>`;
     const f = run ? (s.part ?? 0) * 100 : done ? 100 : 0;
     const shape = round ? '<circle cx="50" cy="50" r="46.500"' : '<rect x="3.500" y="3.500" width="93" height="93" rx="21"';
     const ring = f <= 0 ? "" : `${shape} class="pr0" pathLength="100" stroke-dasharray="100 200" stroke-dashoffset="${(100 - f).toFixed(1)}"${round ? ' transform="rotate(-90 50 50)"' : ""}/>`;
@@ -157,25 +202,27 @@ export const appliance: LiveStill = (t) => {
   // How far it is, where no ring says it.
   const bar = whole && run && s.part !== undefined ? html`<div class="far"><i style=${`width:${(s.part * 100).toFixed(1)}%`}></i></div>` : nothing;
   const picture = { vars: `--c:${done ? "#30c55a" : machine.color}`, cls: `${s.mode}${gone ? " gone" : ""}` };
-  const button = wide && done ? html`<div class="btn" style=${`padding:0 ${w ? 12 : 16}px`}>I emptied it</div>` : nothing;
+  const button = wide && done ? html`<div class="btn" style=${`padding:0 ${w ? 12 : 16}px`}>${says.button}</div>` : nothing;
   if (b.low) {
-    const sub = done ? (w ? (wide ? "Done, tap when empty" : "Still full") : "Done, still full") : wide ? (run && left !== "" ? fitting(b.w - (w ? 57 : 71), w ? 11.5 : 12.5, `${what}, ${left}`, left) : what) : run && left !== "" ? left : what;
+    const sub = fridge && !gone ? (run ? (openFor === undefined ? what : wide ? `Door open for ${openFor}` : `Open ${openFor}`) : wide && fridge.cold !== undefined && fridge.open === false ? `${what}, closed` : what)
+      : done ? (w ? (wide ? says.line : says.short) : says.all) : wide ? (run && left !== "" ? fitting(b.w - (w ? 57 : 71), w ? 11.5 : 12.5, `${what}, ${left}`, left) : what) : run && left !== "" ? left : what;
     return { ...picture, body: html`<div class="pad" style=${`flex-direction:row;align-items:center;gap:${w ? 8 : 12}px;padding:0 ${w ? 8 : 9}px 0 ${w ? 5 : 7}px`}>${door(whole ? b.h - (w ? 8 : 10) : w ? 36 : 43)}<div class="col sp"><div class="nm">${name}</div><div class="sub">${sub}</div>${bar}</div>${w ? nothing : button}</div>` };
   }
   if (wide) {
     const d = whole ? Math.min(b.h - (w ? 14 : 20), b.w * (w ? (done ? 0.4 : 0.5) : 0.44)) : Math.min(b.h - (w ? 16 : 24), w ? (done ? 72 : 92) : 128);
     const until = w || s.left === undefined || s.left >= 1440 ? "" : `, done at ${clockWords(new Date(Date.now() + s.left * 60_000))}`;
-    const sub = gone ? "" : run ? (left === "" ? "" : `${left}${until}`) : done ? "Still full" : "Ready";
+    const sub = gone ? "" : fridge ? (run ? [openFor === undefined ? undefined : `For ${openFor}`, fridge.cold].filter(Boolean).join(", ") : fridge.cold === undefined ? "" : fridge.open === undefined ? "Inside" : "Closed")
+      : run ? (left === "" ? "" : `${left}${until}`) : done ? says.sub : type === "coffee" ? (s.word === undefined && t.entity?.entity_id.startsWith("switch.") ? "Tap to start" : "Not brewing") : "Ready";
     return { ...picture, body: html`<div class="pad" style=${`flex-direction:row;align-items:center;gap:${w ? 11 : 18}px;padding:0 ${w ? 9 : 16}px 0 ${w ? 8 : 12}px`}>${door(d)}<div class="col sp"><div class="nm">${name}</div><div class="val" style=${`margin:${w ? 2 : 4}px 0 ${w ? 2 : 3}px;overflow:hidden;text-overflow:ellipsis;padding-bottom:3px;margin-bottom:${w ? -1 : 0}px;${what.length > 12 || (w && what.length > 8) ? `font-size:${w ? (what.length > 11 ? 13.5 : 16) : 20}px` : ""}`}>${what}</div>${w && done || sub === "" ? nothing : html`<div class="sub">${sub}</div>`}${w && done ? html`<div style="display:flex;margin-top:6px">${button}</div>` : nothing}${bar}</div>${w ? nothing : button}</div>` };
   }
   const words = b.tall || b.h > (w ? 90 : 140);
   const small = b.h < (w ? 84 : 130);
   // On the watch's smallest the picture says which one it is.
   const oneLine = whole && w && small;
-  const d = whole ? Math.floor(Math.min((b.w - (w ? 16 : 20)) / WHOLE[type], b.h - (w ? (oneLine ? 31 : 46) : 58) - (run ? 6 : 0))) : Math.floor(Math.min(b.w - (w ? 20 : 22), b.h - (words ? (w ? 48 : b.h > 170 ? 82 : 62) : w ? 42 : 58)));
+  const d = whole ? Math.floor(Math.min((b.w - (w ? 16 : 20)) / aspect, b.h - (w ? (oneLine ? 31 : 46) : 58) - (run ? 6 : 0))) : Math.floor(Math.min(b.w - (w ? 20 : 22), b.h - (words ? (w ? 48 : b.h > 170 ? 82 : 62) : w ? 42 : 58)));
   const first = small && run && minutes !== undefined ? `${minutes} min` : name;
-  const second = done ? (w && small ? "Emptied? Tap" : "Tap when empty") : first !== name ? name : run && left !== "" ? left : what;
-  return { ...picture, body: html`${!whole && !w && b.h > 170 ? html`<div class="panel"><b></b><i></i></div>` : nothing}<div class="pad" style=${`align-items:center;padding:${w ? "7px 3px 8px" : b.h > 170 ? `${whole ? 10 : 28}px 8px 13px` : "10px 4px 11px"}`}>${door(d)}<div class="end" style="text-align:center;max-width:100%"><div class="nm">${oneLine && done ? second : first}</div>${oneLine ? nothing : html`<div class="sub">${second}</div>`}${bar}</div></div>` };
+  const second = done ? (w && small ? says.small : says.tap) : fridge && run && !gone && openFor !== undefined ? `Open ${openFor}` : first !== name ? name : run && left !== "" ? left : what;
+  return { ...picture, body: html`${!whole && !w && b.h > 170 ? html`<div class="panel"><b></b><i></i></div>` : nothing}<div class="pad" style=${`align-items:center;padding:${w ? "7px 3px 8px" : b.h > 170 ? `${whole ? 10 : 28}px 8px 13px` : "10px 4px 11px"}`}>${door(d)}<div class="end" style="text-align:center;max-width:100%"><div class="nm">${oneLine && (done || fridge) ? second : first}</div>${oneLine ? nothing : html`<div class="sub">${second}</div>`}${bar}</div></div>` };
 };
 
 export const APPLIANCE_STYLES = `

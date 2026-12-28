@@ -158,6 +158,19 @@ def test_a_meter_somebody_hid_fills_nothing() -> None:
         assert lt.found_roles({"entity_id": "switch.coffee"}, [{**power, **says}]) == found, says
 
 
+def test_a_fridge_takes_its_own_temperature_before_the_freezers() -> None:
+    def thing(entity_id: str, name: str, kind: str) -> dict[str, Any]:
+        return {"id": entity_id, "name": name, "attributes": {"device_class": kind}}
+
+    door = thing("binary_sensor.garage_fridge_door", "Garage Fridge Door", "door")
+    cold = [
+        thing("sensor.garage_fridge_freezer_temperature", "Garage Fridge Freezer Temperature", "temperature"),
+        thing("sensor.garage_fridge_temperature", "Garage Fridge Temperature", "temperature"),
+    ]
+    assert lt.role_found("appliance", "temperature", {"device": cold}, door) == ["sensor.garage_fridge_temperature"]
+    assert lt.role_found("appliance", "temperature", {"device": cold[:1]}, door) == ["sensor.garage_fridge_freezer_temperature"]
+
+
 def test_a_pool_never_takes_the_heater_or_the_pump_of_the_hot_tub() -> None:
     def thing(entity_id: str, name: str) -> dict[str, Any]:
         return {"id": entity_id, "name": name, "attributes": {}}
