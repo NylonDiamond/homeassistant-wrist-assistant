@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeTemplateTap, templateSourceTaps, templateTapDrawnRows, templateTapNotes, templateTapPlace, templateTapWebAddress } from "../src/watch-pages/template-row-taps.js";
+import { describeTemplateTap, templateSourceTaps, templateTapDrawnCells, templateTapDrawnRows, templateTapNotes, templateTapPlace, templateTapWebAddress } from "../src/watch-pages/template-row-taps.js";
 import { alignTemplate, scanTemplateSource } from "../src/watch-pages/template-source.js";
 import { templateRows } from "../src/watch-pages/template-rows.js";
 
@@ -89,16 +89,35 @@ describe("templateSourceTaps", () => {
   it("finds each marker with its row, and marks the ones that do nothing", () => {
     const taps = templateSourceTaps(scanTemplateSource("tests[tap:page Home map]\nLights[tap:toggle light.desk][tap:refresh]\nBad[tap:dance][tap:refresh]"), names);
     expect(taps.map((t) => [t.row, t.reading.ok, t.later])).toEqual([[0, true, false], [1, true, false], [1, true, true], [2, false, false], [2, true, false]]);
-    expect(templateTapNotes(taps[2]!)).toEqual(["A tap on this row refreshes the tile.", "Only the first tap on a line counts."]);
+    expect(templateTapNotes(taps[2]!)).toEqual(["A tap on this row refreshes the tile.", "Only the first tap in a cell counts."]);
     expect(taps[0]!.from).toBe(5);
     expect(taps[0]!.to).toBe(24);
+  });
+
+  it("gives each cell its own tap when a line names several, as the app's severalActionsOnARowAreItsCells", () => {
+    const ta = "[tap:toggle light.a]", tb = "[tap:control light.b]";
+    const read = (line: string) => templateSourceTaps(scanTemplateSource(line)).map((t) => [/on this (\w+)/.exec(t.reading.text)?.[1], t.later]);
+    const both = [["cell", false], ["cell", false]];
+    for (const line of [`A${ta}[col]B${tb}`, `${ta}A[col]${tb}B`, `[icon:star] A ${ta} [icon:moon] B ${tb}`, `${ta}[icon:star] A ${tb}[icon:moon] B`, `{{ a }}${ta} [icon:{{ b }}] {{ c }}${tb}`]) {
+      expect(read(line), line).toEqual(both);
+    }
+    // One action, or one said twice, is the whole row's; so is a row of one cell's first.
+    expect(read(`A[col]B${tb}[col]C`)).toEqual([["row", false]]);
+    expect(read(`A${ta}[col]B${ta}`)).toEqual([["row", false], ["row", false]]);
+    expect(read(`A${ta}${tb}`)).toEqual([["row", false], ["row", true]]);
+    // The second in a cell does nothing, whatever the other cells have.
+    expect(read(`A${ta}${tb}[col]B`)).toEqual([["cell", false], ["cell", true]]);
+    expect(read(`A${ta}${tb}[col]B[tap:refresh]`)).toEqual([["cell", false], ["cell", true], ["cell", false]]);
   });
 
   it("knows a marker in a loop", () => {
     const text = "{% for e in lights %}{{ e.name }}[tap:toggle {{ e.entity_id }}]\n{% endfor %}After[tap:refresh]";
     const taps = templateSourceTaps(scanTemplateSource(text));
-    expect(taps.map((t) => t.loop)).toEqual([true, false]);
+    expect(taps.map((t) => t.loop)).toEqual(["row", false]);
     expect(templateTapNotes(taps[0]!)).toContain("Each row the loop makes gets this tap.");
+    // On one line it makes cells, each with an action of its own.
+    const cells = templateSourceTaps(scanTemplateSource("{% for e in lights %}[col]{{ e.name }}[tap:toggle {{ e.entity_id }}]{% endfor %}"));
+    expect(templateTapNotes(cells[0]!)).toEqual(["A tap on this cell toggles {{ e.entity_id }}.", "Each cell the loop makes gets this tap."]);
   });
 });
 
@@ -130,5 +149,26 @@ describe("templateTapDrawnRows", () => {
     const scan = scanTemplateSource(text);
     expect(templateTapDrawnRows(scan, 0, rendered, undefined)).toEqual([]);
     expect(templateTapDrawnRows(scan, 1, rendered, undefined)).toEqual([]);
+  });
+});
+
+describe("templateTapDrawnCells", () => {
+  const ta = "[tap:toggle light.a]", tb = "[tap:control light.b]";
+  const cells = (line: string) => templateTapDrawnCells(line, 0);
+
+  it("names the cells with an action when a row has several", () => {
+    expect(cells(`A${ta}[col]B${tb}`)).toEqual([0, 1]);
+    expect(cells(`A${ta}[col]B[col align:right] ${tb}[icon:star]`)).toEqual([0, 2]);
+    expect(cells(`  ${ta}[icon:star] A [icon:moon]${tb}`)).toEqual([0, 1]);
+    expect(cells(`Head ${ta}[color:red][icon:star] A ${tb}[icon:moon] B`)).toEqual([1, 2]);
+    expect(cells(`A${ta}[icon:moon] B${tb}`)).toEqual([0, 1]);
+    expect(cells(`[col]${ta}[icon:star] A[col]${tb}[icon:moon] B`)).toEqual([0, 1]);
+    expect(cells(`A${ta}${tb}[col]B[tap:dance]`)).toEqual([0]);
+  });
+
+  it("is undefined when the whole row runs one, or none", () => {
+    for (const line of [`A[col]B${tb}[col]C`, `A${ta}[col]B${ta}`, `A[tap:dance]${ta}${tb}`, "A[col]B"]) expect(cells(line), line).toBeUndefined();
+    expect(templateTapDrawnCells(`A\n\n${ta}\nB${ta}[col]C${tb}`, 1)).toEqual([0, 1]);
+    expect(templateTapDrawnCells("A", 3)).toBeUndefined();
   });
 });

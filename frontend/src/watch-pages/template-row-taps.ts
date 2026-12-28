@@ -1,9 +1,11 @@
 // What a row action marker (`[tap:ACTION VALUE]`) does, in plain words, for
 // the code box's tap gutter and the tile picture's row highlight. The reading
-// follows the app's `TemplateRowTap.parse` (`Shared/TemplateRichText.swift`)
-// and "Round 4" of the app repo's `docs/template_tile_links_2026-11.md`:
-// ACTION is the first word after `tap:` (any case), VALUE the rest, trimmed,
-// and the first marker on a line that reads is the row's action.
+// follows the app's `TemplateRowTap` (`Shared/TemplateRichText.swift`) and
+// rounds 4 and 6 of the app repo's `docs/template_tile_links_2026-11.md`:
+// ACTION is the first word after `tap:` (any case), VALUE the rest, trimmed.
+// A line that names one action runs it from the whole row, and a line that
+// names several gives each to the cell it is written in, the first that reads
+// in a cell.
 //
 // A value written with `{{ }}` is only known once Home Assistant renders it,
 // so it is taken as it is and never judged.
@@ -11,7 +13,7 @@
 // No DOM here.
 
 import { templateRows } from "./template-rows.js";
-import type { AlignedRow, SourceScan } from "./template-source.js";
+import type { AlignedRow, SourceRow, SourceScan } from "./template-source.js";
 import type { TemplateTapAction, TemplateTapNames } from "./template-taps.js";
 
 /** A marker read: whether it makes a row action, and what it does or what
@@ -59,7 +61,6 @@ export function templateTapWebAddress(value: string): boolean {
   }
 }
 
-const ok = (action: TemplateTapAction, does: string): RowTapReading => ({ ok: true, action, text: `A tap on this row ${does}.` });
 const bad = (text: string, action?: TemplateTapAction): RowTapReading => (action === undefined ? { ok: false, text } : { ok: false, action, text });
 
 /** The page or HTTP action a value names: by id, else by name, any case.
@@ -72,26 +73,28 @@ function named<T extends { id: string; name: string }>(value: string, items: rea
 
 /**
  * What a marker's body (the text after `tap:`, before `]`) does. `names`,
- * when given, says whether a page or HTTP action of that name exists.
+ * when given, says whether a page or HTTP action of that name exists, and
+ * `place` what a tap has to land on.
  */
-export function describeTemplateTap(body: string, names?: TemplateTapNames): RowTapReading {
+export function describeTemplateTap(body: string, names?: TemplateTapNames, place: "row" | "cell" = "row"): RowTapReading {
+  const ok = (action: TemplateTapAction, does: string): RowTapReading => ({ ok: true, action, text: `A tap on this ${place} ${does}.` });
   const trimmed = body.trim();
   const written = trimmed.match(/^\S*/)![0];
   const word = written.toLowerCase();
   const value = trimmed.slice(written.length).trim();
   const templated = TEMPLATED.test(value);
   if (word === "") return bad("This tap has no action.");
-  if (TEMPLATED.test(written)) return { ok: true, text: "A tap on this row runs the action the template writes." };
+  if (TEMPLATED.test(written)) return { ok: true, text: `A tap on this ${place} runs the action the template writes.` };
   switch (word) {
     case "refresh": return ok("refresh", "refreshes the tile");
     case "maps": {
       if (value === "") return bad("This tap has no place.", "maps");
       if (templated) return ok("maps", `opens Maps at ${value}`);
       if (ENTITY_ID.test(value)) return ok("maps", `opens ${value} in Maps`);
-      const place = templateTapPlace(value);
-      if (place === undefined) return bad("This place does not read. Write LAT,LON or an entity id.", "maps");
-      const at = `${place.lat},${place.lon}`;
-      return ok("maps", place.name === undefined ? `opens Maps at ${at}` : `opens Maps at ${place.name} (${at})`);
+      const spot = templateTapPlace(value);
+      if (spot === undefined) return bad("This place does not read. Write LAT,LON or an entity id.", "maps");
+      const at = `${spot.lat},${spot.lon}`;
+      return ok("maps", spot.name === undefined ? `opens Maps at ${at}` : `opens Maps at ${spot.name} (${at})`);
     }
     case "link": {
       if (value === "") return bad("This tap has no link.", "link");
@@ -125,6 +128,71 @@ export function describeTemplateTap(body: string, names?: TemplateTapNames): Row
   }
 }
 
+/** The action a marker's body names, the same words for the same action, or
+ * undefined when it does not read. */
+function actionKey(body: string): string | undefined {
+  if (!describeTemplateTap(body).ok) return undefined;
+  const [word = "", ...rest] = body.trim().split(/\s+/);
+  const action = word.toLowerCase();
+  if (action === "refresh") return action;
+  return [action, ...(action === "service" ? rest.slice(0, 2) : rest)].join(" ");
+}
+
+/** A line cut into what draws, what starts a cell, and its `[tap:` markers. */
+type LinePiece = { tap: string } | { src: string };
+
+/** What a line's markers run. */
+interface LineTaps {
+  /** Each marker's cell, in order. */
+  cells: number[];
+  /** Whether each marker is a second one in its cell, which runs nothing. */
+  later: boolean[];
+  /** The line names several actions, so each belongs to its cell. */
+  split: boolean;
+}
+
+/**
+ * Which cell each of a line's markers is in, as the app's
+ * `TemplateRowTap.rowTaps`: the one its place in the line falls in, or, right
+ * before an icon with white space or nothing before it, that icon's.
+ */
+function lineTaps(pieces: readonly LinePiece[]): LineTaps {
+  const drawn = (list: readonly LinePiece[]): string => list.map((p) => ("src" in p ? p.src : "")).join("").replace(/\[color:[^\]]*\]|\[\/color\]/g, "");
+  const count = templateRows(drawn(pieces))[0]?.length ?? 0;
+  const keys: (string | undefined)[] = [], cells: number[] = [];
+  pieces.forEach((piece, i) => {
+    if (!("tap" in piece)) return;
+    keys.push(actionKey(piece.tap));
+    const before = drawn(pieces.slice(0, i));
+    const icon = drawn(pieces.slice(i + 1)).startsWith("[icon:") && /(^|\s)$/.test(before);
+    cells.push((templateRows(before + (icon ? "[icon:x]" : "x"))[0]?.length ?? 1) - 1);
+  });
+  const taken = new Set<number>();
+  const later = keys.map((key, i) => {
+    if (taken.has(cells[i]!)) return true;
+    if (key !== undefined) taken.add(cells[i]!);
+    return false;
+  });
+  return { cells, later, split: count > 1 && new Set(keys.filter((key) => key !== undefined)).size > 1 };
+}
+
+/** A source row as pieces: the white space between its parts kept as one
+ * space, an expression as a word, and logic left out, since it draws nothing. */
+function sourcePieces(row: SourceRow): LinePiece[] {
+  const out: LinePiece[] = [];
+  let end = row.from;
+  for (const token of row.tokens) {
+    if (token.from > end) out.push({ src: " " });
+    end = token.to;
+    if (token.kind === "icon") out.push({ src: "[icon:x]" });
+    else if (token.kind === "text") out.push({ src: token.src });
+    else if (token.kind === "expr") out.push({ src: "x" });
+    else if (token.column === true) out.push({ src: "[col]" });
+    else if (token.src.startsWith("[tap:")) out.push({ tap: token.src.slice(5, -1) });
+  }
+  return out;
+}
+
 /** One `[tap:` marker in the source. */
 export interface SourceTap {
   from: number;
@@ -132,27 +200,51 @@ export interface SourceTap {
   /** Its row in the scan. */
   row: number;
   reading: RowTapReading;
-  /** Inside a `{% for %}`: every row the loop makes gets it. */
-  loop: boolean;
-  /** An earlier marker on its row reads, so this one does nothing. */
+  /** Inside a `{% for %}`: every row or cell the loop makes gets it. */
+  loop: false | "row" | "cell";
+  /** An earlier marker in its cell reads, so this one does nothing. */
   later: boolean;
 }
+
+/** The markers in a loop that starts and ends on their own line and makes
+ * cells there, by their place in the row's tokens. */
+function cellLoopTaps(row: SourceRow): Set<number> {
+  const out = new Set<number>();
+  const starts: number[] = [];
+  row.tokens.forEach((token, i) => {
+    if (LOOP.test(token.src)) starts.push(i);
+    if (!LOOP_END.test(token.src)) return;
+    const from = starts.pop();
+    if (from === undefined) return;
+    const body = row.tokens.slice(from, i);
+    if (!body.some((t) => t.kind === "icon" || t.column === true)) return;
+    body.forEach((t, n) => { if (t.src.startsWith("[tap:")) out.add(from + n); });
+  });
+  return out;
+}
+
+const LOOP = /^\{%-?\s*for\b/;
+const LOOP_END = /^\{%-?\s*endfor\b/;
 
 /** Every `[tap:` marker in the scan, in order. */
 export function templateSourceTaps(scan: SourceScan, names?: TemplateTapNames): SourceTap[] {
   const out: SourceTap[] = [];
   let loops = 0;
   scan.rows.forEach((row, index) => {
-    let won = false;
-    for (const token of row.tokens) {
-      if (token.kind !== "logic") continue;
-      if (/^\{%-?\s*for\b/.test(token.src)) { loops++; continue; }
-      if (/^\{%-?\s*endfor\b/.test(token.src)) { loops = Math.max(0, loops - 1); continue; }
-      if (!token.src.startsWith("[tap:")) continue;
-      const reading = describeTemplateTap(token.src.slice(5, -1), names);
-      out.push({ from: token.from, to: token.to, row: index, reading, loop: loops > 0, later: won });
-      if (reading.ok) won = true;
-    }
+    const line = lineTaps(sourcePieces(row));
+    const looped = cellLoopTaps(row);
+    let nth = 0;
+    row.tokens.forEach((token, i) => {
+      if (token.kind !== "logic") return;
+      if (LOOP.test(token.src)) { loops++; return; }
+      if (LOOP_END.test(token.src)) { loops = Math.max(0, loops - 1); return; }
+      if (!token.src.startsWith("[tap:")) return;
+      // A loop's cells each name their own action only when the template
+      // writes it; one action written out is the whole row's.
+      const cell = line.split || (looped.has(i) && TEMPLATED.test(token.src));
+      const reading = describeTemplateTap(token.src.slice(5, -1), names, cell ? "cell" : "row");
+      out.push({ from: token.from, to: token.to, row: index, reading, loop: loops > 0 && (looped.has(i) ? "cell" : "row"), later: line.later[nth++]! });
+    });
   });
   return out;
 }
@@ -161,9 +253,23 @@ export function templateSourceTaps(scan: SourceScan, names?: TemplateTapNames): 
 export function templateTapNotes(tap: SourceTap): string[] {
   return [
     tap.reading.text,
-    ...(tap.later ? ["Only the first tap on a line counts."] : []),
-    ...(tap.loop ? ["Each row the loop makes gets this tap."] : []),
+    ...(tap.later ? ["Only the first tap in a cell counts."] : []),
+    ...(tap.loop === false ? [] : [`Each ${tap.loop} the loop makes gets this tap.`]),
   ];
+}
+
+/**
+ * The cells of a rendered row (an index of `templateRows`) that each run an
+ * action of their own. Undefined when the whole row runs one, or none.
+ */
+export function templateTapDrawnCells(rendered: string, row: number): number[] | undefined {
+  const line = rendered.split("\n").filter((text) => templateRows(text).length > 0)[row];
+  if (line === undefined) return undefined;
+  const pieces = line.split(/(\[tap:[^\]]*\])/).map((src): LinePiece => (/^\[tap:/.test(src) ? { tap: src.slice(5, -1) } : { src }));
+  const taps = lineTaps(pieces);
+  if (!taps.split) return undefined;
+  const reads = pieces.flatMap((piece) => ("tap" in piece ? [actionKey(piece.tap) !== undefined] : []));
+  return [...new Set(taps.cells.filter((_, i) => reads[i] === true))];
 }
 
 /** A marker as written, as a test of a rendered marker: the words it
