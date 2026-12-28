@@ -1,6 +1,7 @@
 // What the stills of energy, media, the house and time read of a home, and the
 // words they draw for every state.
 
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type LiveEntity, liveFace } from "../src/watch-pages/live-tiles.js";
 import { clockWords, fitting, kilowatts, minutesOf } from "../src/watch-pages/live/art.js";
@@ -204,6 +205,28 @@ describe("timers and lists", () => {
     expect(rowsOf(is("todo.home", "2"), 2)).toHaveLength(2);
     expect(rowsOf(is("todo.shopping", "1"), 1)).toEqual(["Milk"]);
     expect(rowsOf(is("todo.home", "0"), 0)).toEqual([]);
+  });
+});
+
+describe("the whole machine of an Appliance tile", () => {
+  const still = (state: string, set: Record<string, unknown>) => {
+    const entity = is("sensor.a", state), face = liveFace("appliance")!;
+    const tile = { id: "T", entityId: "sensor.a", gridCol: 0, gridRow: 0, colSpan: 12, rowSpan: 4, tileControl: "live", live: { face: "appliance", set } } as unknown as WatchPageTile;
+    return text(livePicture({ tile, face, device: "iphone", width: 361, height: 120, states: { "sensor.a": entity } as never, home: {} as never }).body);
+  };
+
+  it("is drawn only when it is asked for", () => {
+    expect(still("running", { type: "dryer" })).not.toContain("machine-");
+    expect(still("running", { type: "dryer", look: "door" })).not.toContain("machine-");
+    expect(still("running", { type: "dryer", look: "machine" })).toContain("dress/machine-dryer-run.webp");
+  });
+
+  it("has a picture for every machine and state", () => {
+    for (const type of ["washer", "dryer", "dish", "oven"]) for (const [state, name] of [["running", "run"], ["finished", "done"], ["off", "off"]] as const) {
+      const file = /machine-[\w-]+\.webp/.exec(still(state, { type, look: "machine" }))?.[0];
+      expect(file).toBe(`machine-${type}-${name}.webp`);
+      expect(existsSync(new URL(`../src/watch-pages/dress/files/${file}`, import.meta.url))).toBe(true);
+    }
   });
 });
 

@@ -13,6 +13,7 @@
 //                                  tiles, plain buttons, a slider, a heading
 //   ?quiet                         a home that answers no question
 //   ?sizes=12x9,3x2                other sizes, in cells
+//   ?set=look:machine              with an option chosen
 
 import { html, render } from "lit";
 import { makeIconProvider } from "../src/icons.js";
@@ -46,6 +47,7 @@ const dresses: (string | undefined)[] = params.get("dress") === "all" ? LIVE_DRE
 const kinds = params.has("kinds"), whole = params.has("page");
 const state = STATES[params.get("state") ?? "on"] ?? STATES["on"]!;
 const sizes = params.get("sizes")?.split(",").map((one) => one.split("x").map(Number) as [number, number]);
+const chosen = Object.fromEntries((params.get("set")?.split(",") ?? []).map((one) => one.split(":") as [string, string]));
 /** What the kinds are drawn at: large, square, tall, one line, small. */
 const KIND_SIZES: Record<LiveDevice, [number, number][]> = { iphone: [[12, 6], [6, 5], [4, 6], [12, 2], [3, 4]], watch: [[12, 7], [6, 7], [12, 3], [6, 5], [4, 4]] };
 
@@ -65,7 +67,8 @@ function tileOf(face: LiveFace, index: number, colSpan: number, rowSpan: number)
   const example: Partial<LiveFace["example"]> = face.example ?? { [LIVE_KEY]: { face: face.id, set: { area: "living_room" } } };
   const all = LIVE_ENTITIES[face.id];
   const entityId = all !== undefined ? all[index % all.length]! : String(example.entityId ?? `live.${face.id}`);
-  const live = { ...(example[LIVE_KEY] as object | undefined), ...(entityId.startsWith("live.") ? { face: face.id } : {}) };
+  const own = example[LIVE_KEY] as { set?: object } | undefined;
+  const live = { ...own, ...(entityId.startsWith("live.") ? { face: face.id } : {}), ...(params.has("set") ? { face: face.id, set: { ...own?.set, ...chosen } } : {}) };
   const name = LIVE_STATES[entityId]?.attributes.friendly_name;
   return { ...example, id: `T${index}`, entityId, colSpan, rowSpan, gridCol: 0, gridRow: 0, tileControl: "live", live, ...(typeof name === "string" ? { customLabel: name } : {}) } as WatchPageTile;
 }

@@ -12,6 +12,7 @@
 //   node dev/shot-live.mjs --dress paper --page       one whole page in it, on
 //                       both devices; --light for an iPhone in light mode
 //   --words  only says which words are cut, with no picture
+//   --set look:machine  with an option of the tile chosen
 //   --quiet  a home that answers no question of a tile
 //
 // A sheet taller than one picture can hold is written as several.
@@ -32,7 +33,7 @@ const args = process.argv.slice(2);
 const take = (name) => { const i = args.indexOf(name); if (i < 0) return undefined; const [, value] = args.splice(i, 2); return value; };
 const flag = (name) => { const i = args.indexOf(name); if (i >= 0) args.splice(i, 1); return i >= 0; };
 const device = take("--device"), out = take("--out"), zoom = take("--zoom") ?? "1.5", width = Number(take("--width") ?? 1500), sample = flag("--sample"), built = flag("--built");
-const dress = take("--dress"), state = take("--state"), sizes = take("--sizes"), kinds = flag("--kinds"), whole = flag("--page"), light = flag("--light"), quiet = flag("--quiet"), onlyWords = flag("--words");
+const dress = take("--dress"), state = take("--state"), sizes = take("--sizes"), chosen = take("--set"), kinds = flag("--kinds"), whole = flag("--page"), light = flag("--light"), quiet = flag("--quiet"), onlyWords = flag("--words");
 if (kinds && !dress) throw new Error("--kinds needs --dress: which style");
 const faces = args[0] ?? "all";
 
@@ -61,7 +62,7 @@ const server = createServer((request, response) => {
   response.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream" }).end(readFileSync(path));
 });
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
-const query = new URLSearchParams({ zoom, ...(faces === "all" ? {} : { face: faces }), ...(device ? { device } : {}), ...(sample ? { sample: "" } : {}), ...(dress ? { dress } : {}), ...(kinds ? { kinds: "" } : {}), ...(whole ? { page: "" } : {}), ...(light ? { light: "" } : {}), ...(state ? { state } : {}), ...(sizes ? { sizes } : {}), ...(quiet ? { quiet: "" } : {}) });
+const query = new URLSearchParams({ zoom, ...(faces === "all" ? {} : { face: faces }), ...(device ? { device } : {}), ...(sample ? { sample: "" } : {}), ...(dress ? { dress } : {}), ...(kinds ? { kinds: "" } : {}), ...(whole ? { page: "" } : {}), ...(light ? { light: "" } : {}), ...(state ? { state } : {}), ...(sizes ? { sizes } : {}), ...(chosen ? { set: chosen } : {}), ...(quiet ? { quiet: "" } : {}) });
 const url = `http://127.0.0.1:${server.address().port}/live-tiles.html?${query}`;
 
 // Chromium over its own debugging protocol, so no package is needed.

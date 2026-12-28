@@ -35,7 +35,8 @@ const sheetsOf = ({ look, still }: LiveDressed): DressedPicture["sheets"] => [["
 export function dressedPicture(dressed: LiveDressed, draw: LiveDraw, o: { family: LiveFamily | undefined; still: LiveStill; icons: IconProvider | undefined; radius?: number | undefined; seed: string }): DressedPicture {
   const { look, still } = dressed;
   const at = (tone: LiveTone) => dressDraw(look, draw.box, tone, dressSeed(o.seed), o.icons, o.radius);
-  const way = liveDressWay(draw.face, o.family);
+  // The whole machine of the Appliance tile stands on the style's ground.
+  const way = draw.face.id === "appliance" && draw.option("look") === "machine" ? "own" : liveDressWay(draw.face, o.family);
   const isPicture = way === "picture";
   const plain = way !== "plain" ? undefined : plainOf(draw, o.family?.plain?.[draw.face.id]);
   if (plain !== undefined) return { ...dressedPlain(dressed, plain, at(plain.isGone ? "rest" : plain.tone)), way: "plain" };

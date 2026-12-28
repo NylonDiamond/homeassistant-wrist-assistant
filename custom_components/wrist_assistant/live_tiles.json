@@ -3431,6 +3431,13 @@
             {"value": "oven", "label": "Oven", "words": ["oven", "stove"], "icon": "oven.fill", "color": "#ff6a35"}
           ],
           "auto": true
+        },
+        {
+          "key": "look",
+          "label": "Show",
+          "kind": "choice",
+          "default": "door",
+          "choices": [{"value": "door", "label": "Its door"}, {"value": "machine", "label": "The whole machine"}]
         }
       ],
       "size": {

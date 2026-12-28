@@ -5,6 +5,7 @@ import { html, nothing } from "lit";
 import { humanize } from "../model.js";
 import type { LiveEntity } from "../live-tiles.js";
 import { art, fitting, clockWords, heard, kilowatts, lg, minutesOf, rg, sentence, wordsOf } from "./art.js";
+import { dressFile } from "./dress/load.js";
 import { type LiveDraw, type LiveStill, clamp, isGone, numberOf, valueWords } from "./kit.js";
 
 // ── a plug ───────────────────────────────────────────────────────────────
@@ -122,6 +123,10 @@ const FRONT: Readonly<Record<Machine, (run: boolean, fast: boolean) => string>> 
 };
 const FRONT_DEFS = `<defs><clipPath id="apc"><circle cx="50" cy="50" r="31"/></clipPath>${lg("ap1", [0, "#f0f2f5"], [0.5, "#9aa0aa"], [1, "#5c616a"])}${lg("ap2", [0, "#5f646d"], [1, "#c9ced6"])}${lg("ap3", [0, "#1f3550"], [1, "#345a80"])}${lg("ap4", [0, "#4a3420"], [1, "#7a5228"])}${lg("ap5", [0, "#123f45"], [1, "#1e6a6e"])}${rg("ap6", 50, 74, 52, [0, "#ffb04a"], [0.5, "#e0561f"], [1, "#5a1a10"])}</defs>`;
 
+/** How wide the picture of the whole machine is for its height: the app's own
+ * pictures (`Machines/` there), kept small in `dress/files`. */
+const WHOLE: Readonly<Record<Machine, number>> = { washer: 0.758, dryer: 0.758, dish: 0.8, oven: 0.78 };
+
 const SAMPLE_WORK: Work = { mode: "run", phase: "Rinsing", left: 24, part: 0.633 };
 
 export const appliance: LiveStill = (t) => {
@@ -141,34 +146,42 @@ export const appliance: LiveStill = (t) => {
   // The name of the sensor is not the name of the machine.
   const name = t.name === t.face.name ? machine.name : t.name.replace(/\s+(status|state|job state|machine state|operation state|remaining time|time (left|remaining))$/i, "") || t.name;
   const round = type === "washer" || type === "dryer";
+  const whole = t.option("look") === "machine";
   const door = (d: number) => {
+    if (whole) return html`<div class="whole" style=${`height:${d}px;width:${(d * WHOLE[type]).toFixed(1)}px`}><img alt="" src=${dressFile(`machine-${type}-${s.mode}.webp`)} />${done ? html`<div class="tick">${t.symbol("checkmark", Math.max(9, d * 0.12))}</div>` : nothing}</div>`;
     const f = run ? (s.part ?? 0) * 100 : done ? 100 : 0;
     const shape = round ? '<circle cx="50" cy="50" r="46.500"' : '<rect x="3.500" y="3.500" width="93" height="93" rx="21"';
     const ring = f <= 0 ? "" : `${shape} class="pr0" pathLength="100" stroke-dasharray="100 200" stroke-dashoffset="${(100 - f).toFixed(1)}"${round ? ' transform="rotate(-90 50 50)"' : ""}/>`;
     return html`<div class=${`door ${s.mode}`} style=${`width:${d}px;height:${d}px`}>${art(`<svg viewBox="0 0 100 100" width="${d}" height="${d}" aria-hidden="true">${FRONT_DEFS}${shape} class="tr0"/>${ring}${round ? '<circle cx="50" cy="50" r="40" fill="url(#ap1)"/><circle cx="50" cy="50" r="34" fill="url(#ap2)"/>' : '<rect x="10" y="10" width="80" height="80" rx="15" fill="url(#ap1)"/><rect x="16" y="16" width="68" height="68" rx="11" fill="url(#ap2)"/>'}${FRONT[type](run, /spin/i.test(s.phase))}${round ? '<path d="M27 41q6-14 20-17" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".45"/>' : '<path d="M24 22h20L22 50V26q0-3 2-4z" fill="#fff" opacity=".13"/>'}</svg>`)}${done ? html`<div class="tick">${t.symbol("checkmark", d * 0.24)}</div>` : nothing}</div>`;
   };
+  // How far it is, where no ring says it.
+  const bar = whole && run && s.part !== undefined ? html`<div class="far"><i style=${`width:${(s.part * 100).toFixed(1)}%`}></i></div>` : nothing;
   const picture = { vars: `--c:${done ? "#30c55a" : machine.color}`, cls: `${s.mode}${gone ? " gone" : ""}` };
   const button = wide && done ? html`<div class="btn" style=${`padding:0 ${w ? 12 : 16}px`}>I emptied it</div>` : nothing;
   if (b.low) {
     const sub = done ? (w ? (wide ? "Done, tap when empty" : "Still full") : "Done, still full") : wide ? (run && left !== "" ? fitting(b.w - (w ? 57 : 71), w ? 11.5 : 12.5, `${what}, ${left}`, left) : what) : run && left !== "" ? left : what;
-    return { ...picture, body: html`<div class="pad" style=${`flex-direction:row;align-items:center;gap:${w ? 8 : 12}px;padding:0 ${w ? 8 : 9}px 0 ${w ? 5 : 7}px`}>${door(w ? 36 : 43)}<div class="col sp"><div class="nm">${name}</div><div class="sub">${sub}</div></div>${w ? nothing : button}</div>` };
+    return { ...picture, body: html`<div class="pad" style=${`flex-direction:row;align-items:center;gap:${w ? 8 : 12}px;padding:0 ${w ? 8 : 9}px 0 ${w ? 5 : 7}px`}>${door(whole ? b.h - (w ? 8 : 10) : w ? 36 : 43)}<div class="col sp"><div class="nm">${name}</div><div class="sub">${sub}</div>${bar}</div>${w ? nothing : button}</div>` };
   }
   if (wide) {
-    const d = Math.min(b.h - (w ? 16 : 24), w ? (done ? 72 : 92) : 128);
+    const d = whole ? Math.min(b.h - (w ? 14 : 20), b.w * (w ? (done ? 0.4 : 0.5) : 0.44)) : Math.min(b.h - (w ? 16 : 24), w ? (done ? 72 : 92) : 128);
     const until = w || s.left === undefined || s.left >= 1440 ? "" : `, done at ${clockWords(new Date(Date.now() + s.left * 60_000))}`;
     const sub = gone ? "" : run ? (left === "" ? "" : `${left}${until}`) : done ? "Still full" : "Ready";
-    return { ...picture, body: html`<div class="pad" style=${`flex-direction:row;align-items:center;gap:${w ? 11 : 18}px;padding:0 ${w ? 9 : 16}px 0 ${w ? 8 : 12}px`}>${door(d)}<div class="col sp"><div class="nm">${name}</div><div class="val" style=${`margin:${w ? 2 : 4}px 0 ${w ? 2 : 3}px;overflow:hidden;text-overflow:ellipsis;padding-bottom:3px;margin-bottom:${w ? -1 : 0}px;${what.length > 12 || (w && what.length > 8) ? `font-size:${w ? (what.length > 11 ? 13.5 : 16) : 20}px` : ""}`}>${what}</div>${w && done || sub === "" ? nothing : html`<div class="sub">${sub}</div>`}${w && done ? html`<div style="display:flex;margin-top:6px">${button}</div>` : nothing}</div>${w ? nothing : button}</div>` };
+    return { ...picture, body: html`<div class="pad" style=${`flex-direction:row;align-items:center;gap:${w ? 11 : 18}px;padding:0 ${w ? 9 : 16}px 0 ${w ? 8 : 12}px`}>${door(d)}<div class="col sp"><div class="nm">${name}</div><div class="val" style=${`margin:${w ? 2 : 4}px 0 ${w ? 2 : 3}px;overflow:hidden;text-overflow:ellipsis;padding-bottom:3px;margin-bottom:${w ? -1 : 0}px;${what.length > 12 || (w && what.length > 8) ? `font-size:${w ? (what.length > 11 ? 13.5 : 16) : 20}px` : ""}`}>${what}</div>${w && done || sub === "" ? nothing : html`<div class="sub">${sub}</div>`}${w && done ? html`<div style="display:flex;margin-top:6px">${button}</div>` : nothing}${bar}</div>${w ? nothing : button}</div>` };
   }
   const words = b.tall || b.h > (w ? 90 : 140);
   const small = b.h < (w ? 84 : 130);
-  const d = Math.floor(Math.min(b.w - (w ? 20 : 22), b.h - (words ? (w ? 48 : b.h > 170 ? 82 : 62) : w ? 42 : 58)));
+  // On the watch's smallest the picture says which one it is.
+  const oneLine = whole && w && small;
+  const d = whole ? Math.floor(Math.min((b.w - (w ? 16 : 20)) / WHOLE[type], b.h - (w ? (oneLine ? 31 : 46) : 58) - (run ? 6 : 0))) : Math.floor(Math.min(b.w - (w ? 20 : 22), b.h - (words ? (w ? 48 : b.h > 170 ? 82 : 62) : w ? 42 : 58)));
   const first = small && run && minutes !== undefined ? `${minutes} min` : name;
   const second = done ? (w && small ? "Emptied? Tap" : "Tap when empty") : first !== name ? name : run && left !== "" ? left : what;
-  return { ...picture, body: html`${!w && b.h > 170 ? html`<div class="panel"><b></b><i></i></div>` : nothing}<div class="pad" style=${`align-items:center;padding:${w ? "7px 3px 8px" : b.h > 170 ? "28px 8px 13px" : "10px 4px 11px"}`}>${door(d)}<div class="end" style="text-align:center;max-width:100%"><div class="nm">${first}</div><div class="sub">${second}</div></div></div>` };
+  return { ...picture, body: html`${!whole && !w && b.h > 170 ? html`<div class="panel"><b></b><i></i></div>` : nothing}<div class="pad" style=${`align-items:center;padding:${w ? "7px 3px 8px" : b.h > 170 ? `${whole ? 10 : 28}px 8px 13px` : "10px 4px 11px"}`}>${door(d)}<div class="end" style="text-align:center;max-width:100%"><div class="nm">${oneLine && done ? second : first}</div>${oneLine ? nothing : html`<div class="sub">${second}</div>`}${bar}</div></div>` };
 };
 
 export const APPLIANCE_STYLES = `
 .k-appliance .door{position:relative;flex:none}.k-appliance .door>svg{display:block}.k-appliance .tr0,.k-appliance .pr0{fill:none;stroke-width:6;stroke:#ffffff1c}.k-appliance .pr0{stroke:var(--c);stroke-linecap:round}.k-appliance.off .door>svg{opacity:.7;filter:saturate(.35)}
 .k-appliance .drum{transform-origin:50px 50px}.k-appliance .slow{animation:apr 3.4s cubic-bezier(.45,.1,.55,.9) infinite}.k-appliance .fast{animation:apr .7s linear infinite}@keyframes apr{to{transform:rotate(360deg)}}.k-appliance .wat{animation:apw 2.4s linear infinite}@keyframes apw{to{transform:translateX(-20px)}}.k-appliance .spr{animation:aps 1s linear infinite}@keyframes aps{to{stroke-dashoffset:-18}}.k-appliance .arm{transform-origin:50px 75px;animation:apa 1.3s ease-in-out infinite alternate}@keyframes apa{to{transform:scaleX(.25)}}
 .k-appliance .tick{position:absolute;left:50%;top:50%;width:46%;height:46%;margin:-23%;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;box-shadow:0 2px 10px #0007}
+.k-appliance .whole{position:relative;flex:none}.k-appliance .whole img{display:block;width:100%;height:100%;filter:drop-shadow(0 3px 4px #0005)}.k-appliance .whole .tick{left:auto;top:auto;right:-4%;bottom:0;margin:0;width:auto;height:24%;min-height:17px;aspect-ratio:1}
+.k-appliance .far{height:4px;margin-top:6px;border-radius:2px;background:var(--plate,#ffffff33);overflow:hidden}.wx .k-appliance .far{height:3px;margin-top:4px}.k-appliance .far i{display:block;height:100%;border-radius:2px;background:var(--c)}
 .k-appliance .panel{position:absolute;left:14px;right:14px;top:12px;height:8px;display:flex;justify-content:space-between;align-items:center}.k-appliance .panel b{width:26px;height:7px;border-radius:3px;box-shadow:inset 0 0 0 1px #ffffff2e}.k-appliance .panel i{width:7px;height:7px;border-radius:50%;background:#ffffff38}.k-appliance.run .panel i{background:var(--c)}`;
