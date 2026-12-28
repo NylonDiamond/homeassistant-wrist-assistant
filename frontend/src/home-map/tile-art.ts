@@ -171,6 +171,9 @@ export interface HomeTileArtOptions {
    * `furniture.ts`, which the tiles never load). Absent: a thing's own
    * `model`, `fabric` and `wood`. The plan look only. */
   furnitureLook?: (object: HomeMapObject) => HomeFurnitureLook;
+  /** The home's fabric `furnitureLook` uses, so a kept picture is drawn
+   * again when it changes. */
+  furnitureFabric?: string;
   /** The map editor's plan: walls of two rooms a few centimeters apart drawn
    * as one wall (`homeOneWallPlaces`). The plan look only. */
   oneWall?: boolean;
@@ -635,11 +638,12 @@ const NO_STATES = {};
 /** The order the plan draws things in, from the bottom up: rugs first, flat
  * under everything, then by the height of each thing's top (its `lift` plus
  * its height), the lowest first, since from above the higher top hides the
- * lower one. Things as high keep the map's order. The app's Flat plan draws
+ * lower one. A sink in a counter shows over it, though its bowl ends under
+ * the counter's top. Things as high keep the map's order. The app's Flat plan draws
  * in the same order (`HomeMapGeometry.planOrder`). */
 export function homeMapPlanOrder<T extends { object: Pick<HomeMapObject, "kind" | "size" | "lift"> }>(things: readonly T[]): T[] {
   const flat = (o: T["object"]) => (o.kind === "rug" ? 0 : 1);
-  const top = (o: T["object"]) => Math.max(o.lift ?? 0, 0) + o.size[2];
+  const top = (o: T["object"]) => Math.max(o.lift ?? 0, 0) + o.size[2] + (o.kind === "sink" && (o.lift ?? 0) > 0.2 ? 0.15 : 0);
   return [...things].sort((a, b) => flat(a.object) - flat(b.object) || top(a.object) - top(b.object));
 }
 
@@ -647,7 +651,7 @@ export function homeTileArt(o: HomeTileArtOptions): SVGTemplateResult {
   // Only the glass pins draw icons, so only they depend on the provider;
   // those drawings are not kept.
   const icons = o.devices === "all" ? o.icons : undefined;
-  const key = JSON.stringify([o.look, o.turn, o.names, o.devices, o.furniture, o.glow, o.tapLights, r2(o.width), r2(o.height), o.tileHeight, o.metric, o.frame, o.mark, o.furnitureLook !== undefined, o.oneWall === true, o.stairsDown === true]);
+  const key = JSON.stringify([o.look, o.turn, o.names, o.devices, o.furniture, o.glow, o.tapLights, r2(o.width), r2(o.height), o.tileHeight, o.metric, o.frame, o.mark, o.furnitureLook !== undefined, o.furnitureFabric, o.oneWall === true, o.stairsDown === true]);
   let byStates = memo.get(o.floor);
   if (byStates === undefined) memo.set(o.floor, (byStates = new WeakMap()));
   const statesKey = (o.states ?? NO_STATES) as object;

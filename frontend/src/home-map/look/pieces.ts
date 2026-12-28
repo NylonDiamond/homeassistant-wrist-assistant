@@ -66,7 +66,7 @@ export type LookPiece =
   | "bath" | "toilet" | "vanity" | "basin" | "washstand" | "mirror"
   | "counter" | "counterDrawers" | "counterSink" | "upper" | "fridge" | "bar"
   | "chaise" | "cornerSofa" | "cornerDesk" | "bin" | "shower"
-  | "stove" | "hob" | "dishwasher" | "washer" | "dryer" | "laundryTower" | "microwave" | "hood" | "coffeeMachine";
+  | "nothing" | "stove" | "hob" | "dishwasher" | "washer" | "dryer" | "laundryTower" | "microwave" | "hood" | "coffeeMachine";
 
 const BY_MODEL: Readonly<Record<string, LookPiece>> = {
   bedDouble: "bed", bedSingle: "bed", cabinetBed: "nightstand", cabinetBedDrawer: "nightstand", cabinetBedDrawerTable: "nightstand", sideTableDrawers: "dresser",
@@ -107,11 +107,15 @@ export interface LookPieceOptions extends Pick<HomeMapObject, "model" | "fabric"
   basins?: number;
   /** A desk with nothing on it: a laptop is. */
   bare?: boolean;
+  /** The sink a counter has: how far along it from its middle, and how wide. */
+  bowl?: readonly [number, number];
 }
 
-export function lookPile(piece: LookPiece, size: LookSize, style: LookStyle, { model, fabric, wood, basins = 1, bare = false }: LookPieceOptions = {}): LookPile {
+export function lookPile(piece: LookPiece, size: LookSize, style: LookStyle, { model, fabric, wood, basins = 1, bare = false, bowl }: LookPieceOptions = {}): LookPile {
   const wooden = lookTinted(style.woodPaint, wood), cloth = lookTinted(style.seatPaint, fabric);
   switch (piece) {
+    // A part of the piece it is in.
+    case "nothing": return new LookPile();
     case "bed": return bed(size, style, lookTinted(style.framePaint, wood), lookTinted(style.throwPaint, fabric));
     case "nightstand": return cabinet(size, wooden, style.metalPaint, 1, 2);
     case "dresser": return cabinet(size, wooden, style.metalPaint, lots(1, size[0] / 0.75), lots(2, size[1] / 0.29));
@@ -142,9 +146,9 @@ export function lookPile(piece: LookPiece, size: LookSize, style: LookStyle, { m
     case "basin": return basin(size, style);
     case "washstand": return washstand(size);
     case "mirror": return mirror(size, style);
-    case "counter": return counter(size, style, wood, false, false);
-    case "counterDrawers": return counter(size, style, wood, true, false);
-    case "counterSink": return counter(size, style, wood, false, true);
+    case "counter": return counter(size, style, wood, false, bowl);
+    case "counterDrawers": return counter(size, style, wood, true, bowl);
+    case "counterSink": return counter(size, style, wood, false, [0, 0.56]);
     case "upper": return upper(size, style, wood);
     case "fridge": return fridge(size);
     case "bar": return bar(size, style, wood);
@@ -819,25 +823,33 @@ function hood([w, h, d]: LookSize): LookPile {
 }
 
 /** A base unit: doors or drawers under a stone top, `sink` with a bowl in it. */
-function counter([w, h, d]: LookSize, style: LookStyle, wood: string | undefined, drawers: boolean, sink: boolean): LookPile {
+function counter([w, h, d]: LookSize, style: LookStyle, wood: string | undefined, drawers: boolean, sink: readonly [number, number] | undefined): LookPile {
   const pile = new LookPile(), body = h - 0.135, front = lookTinted(style.unitPaint, wood);
   pile.add(lookBox(w - 0.02, 0.1, d - 0.12, 0.004), style.softBlack, 0, 0.05, -0.04);
-  pile.add(lookBox(w - 0.004, body, d - 0.05, 0.004), front, 0, 0.1 + body / 2, -0.02);
   fronts(pile, w, body, 0.1, d / 2 - 0.034, front, style.metalPaint, lots(1, w / 0.5), drawers ? 3 : 1);
-  if (!sink) {
+  if (sink === undefined) {
+    pile.add(lookBox(w - 0.004, body, d - 0.05, 0.004), front, 0, 0.1 + body / 2, -0.02);
     pile.add(lookBox(w, 0.035, d, 0.007), style.counterPaint, 0, h - 0.0175, 0);
     return pile;
   }
   // The top in four pieces round the bowl.
-  const bw = Math.min(0.56, w - 0.14), bd = Math.min(0.4, d - 0.18), z = 0.03, side = (w - bw) / 2, behind = d / 2 + z - bd / 2, before = d / 2 - z - bd / 2;
-  for (const x of SIDES) pile.add(lookBox(side, 0.035, d, 0.003), style.counterPaint, (x * (w - side)) / 2, h - 0.0175, 0);
-  pile.add(lookBox(bw, 0.035, behind, 0.003), style.counterPaint, 0, h - 0.0175, -d / 2 + behind / 2);
-  pile.add(lookBox(bw, 0.035, before, 0.003), style.counterPaint, 0, h - 0.0175, d / 2 - before / 2);
+  const bw = Math.min(Math.max(sink[1], 0.35), 0.9, w - 0.14), bd = Math.min(0.4, d - 0.18), z = 0.03, most = (w - bw) / 2 - 0.05, at = Math.max(-most, Math.min(most, sink[0])), behind = d / 2 + z - bd / 2, before = d / 2 - z - bd / 2;
+  for (const x of SIDES) {
+    const side = (w - bw) / 2 + x * at;
+    pile.add(lookBox(side - 0.002, body, d - 0.05, 0.004), front, (-x * (w - side)) / 2 + x * 0.001, 0.1 + body / 2, -0.02);
+    pile.add(lookBox(side, 0.035, d, 0.003), style.counterPaint, (-x * (w - side)) / 2, h - 0.0175, 0);
+  }
+  pile.add(lookBox(bw, 0.035, behind, 0.003), style.counterPaint, at, h - 0.0175, -d / 2 + behind / 2);
+  pile.add(lookBox(bw, 0.035, before, 0.003), style.counterPaint, at, h - 0.0175, d / 2 - before / 2);
+  // The cupboard under the bowl, and what stands before and behind it.
+  const low = body - 0.18, rear = -d / 2 + 0.005, face = d / 2 - 0.045;
+  pile.add(lookBox(bw + 0.004, low, d - 0.05, 0.003), front, at, 0.1 + low / 2, -0.02);
+  for (const [from, to] of [[rear, z - bd / 2], [z + bd / 2, face]] as const) pile.add(lookBox(bw + 0.004, 0.182, to - from, 0.002), front, at, 0.1 + body - 0.09, (from + to) / 2);
   pile.add(lookSkin([
     lookLoop(bw + 0.01, bd + 0.01, 0.03, h - 0.002, z), lookLoop(bw + 0.006, bd + 0.006, 0.03, h + 0.002, z), lookLoop(bw - 0.02, bd - 0.02, 0.05, h, z),
     lookLoop(bw - 0.026, bd - 0.026, 0.05, h - 0.05, z), lookLoop(bw - 0.04, bd - 0.04, 0.05, h - 0.15, z), lookLoop(bw - 0.09, bd - 0.09, 0.05, h - 0.17, z), lookLoop(bw * 0.3, bd * 0.3, 0.04, h - 0.172, z),
-  ]), lookPlain("#cdd1d3", 0.3, 0.25));
-  pile.join(tap(style.metalPaint, 0.3), lookMove(0, h, -d / 2 + 0.07));
+  ]), lookPlain("#cdd1d3", 0.3, 0.25), at);
+  pile.join(tap(style.metalPaint, 0.3), lookMove(at, h, -d / 2 + 0.07));
   return pile;
 }
 
@@ -860,6 +872,17 @@ function fronts(pile: LookPile, w: number, h: number, y: number, z: number, pain
 
 function upper([w, h, d]: LookSize, style: LookStyle, wood: string | undefined): LookPile {
   const pile = new LookPile(), front = lookTinted(style.unitPaint, wood);
+  if (h > 1.5) {
+    // A larder: a door over a door, on the foot the counters have.
+    const low = 0.1, split = Math.min(1.35, h * 0.62), columns = lots(1, w / 0.6);
+    pile.add(lookBox(w - 0.02, low, d - 0.12, 0.004), style.softBlack, 0, low / 2, -0.04);
+    pile.add(lookBox(w - 0.004, h - low, d - 0.03, 0.004), front, 0, (h + low) / 2, -0.015);
+    fronts(pile, w, split - low, low, d / 2 - 0.018, front, style.metalPaint, columns, 1);
+    const over = new LookPile();
+    fronts(over, w, h - split, 0, d / 2 - 0.018, front, style.metalPaint, columns, 1);
+    pile.join(over, lookMove(0, split, 0));
+    return pile;
+  }
   pile.add(lookBox(w - 0.004, h, d - 0.03, 0.004), front, 0, h / 2, -0.015);
   fronts(pile, w, h, 0, d / 2 - 0.018, front, style.metalPaint, lots(1, w / 0.45), 1);
   return pile;

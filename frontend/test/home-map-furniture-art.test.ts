@@ -143,6 +143,10 @@ describe("the editor's plan draws the 3D view's piece", () => {
     expect(homeMapPlanLook(desk)).toEqual({ model: "table", kind: "table", fabric: undefined, wood: "#F3CCA8", body: undefined });
     // Its own colours win over the model's.
     expect(homeMapPlanLook({ ...desk, wood: "#3B2A20" }).wood).toBe("#3B2A20");
+    // The home's fabric is on its sofas and chairs, under a sofa's own.
+    expect(homeMapPlanLook({ ...desk, kind: "sofa" }, false, "#5F636F").fabric).toBe("#5F636F");
+    expect(homeMapPlanLook({ ...desk, kind: "sofa", fabric: "#112233" }, false, "#5F636F").fabric).toBe("#112233");
+    expect(homeMapPlanLook(desk, false, "#5F636F").fabric).toBeUndefined();
     // A dishwasher is drawn as the cupboard the 3D view stands there.
     expect(homeMapPlanLook({ ...desk, kind: "dishwasher" })).toMatchObject({ model: "kitchenCabinet", kind: "storage" });
     // Stairs drawn or scanned with no model are the flight.

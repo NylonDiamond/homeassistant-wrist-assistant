@@ -251,7 +251,10 @@ describe("a kitchen's cupboards", () => {
     expect(homeMapPieceIn(cupboard([1.8, 0.62, 0.94]), kitchen)?.id).toBe("kitchenCabinet");
     expect(homeMapPieceIn(cupboard([1.8, 0.62, 0.94]), { objects: [] })?.id).toBe("bookcaseClosedWide");
     expect(homeMapPieceIn(cupboard([1.6, 0.35, 0.75], { lift: 1.4 }), { objects: [] })?.id).toBe("kitchenCabinetUpper");
-    expect(homeMapPieceIn(cupboard([0.5, 0.5, 2.1]), kitchen)?.id).toBe("bookcaseClosed");
+    // A tall one there is a larder, with the doors of the others.
+    expect(homeMapPieceIn(cupboard([0.5, 0.5, 2.1]), kitchen)?.id).toBe("kitchenCabinetUpper");
+    expect(homeMapPieceIn(cupboard([0.5, 0.5, 2.1]), { objects: [] })?.id).toBe("bookcaseClosed");
+    expect(homeMapPieceIn(cupboard([0.5, 0.3, 2.1]), kitchen)?.id).toBe("bookcaseClosed");
     expect(homeMapPieceIn(cupboard([1.8, 0.62, 0.94], { model: "bookcaseOpen" }), kitchen)?.id).toBe("bookcaseOpen");
     expect(homeMapPiece("kitchenCabinet")).toBeDefined();
   });

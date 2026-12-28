@@ -134,14 +134,16 @@ export function homeMapPieceOf(object: Pick<HomeMapObject, "kind" | "model" | "s
 const KITCHEN_KINDS: ReadonlySet<string> = new Set(["stove", "oven", "dishwasher"]);
 
 /** The piece a thing draws as in its room. RoomPlan calls every cupboard
- * storage: one that hangs is a wall cupboard, and a low one in a kitchen
- * stands under its top. The app's `piece(for:in:)`. */
+ * storage: one that hangs is a wall cupboard, a low one in a kitchen stands
+ * under its top, and a tall one there is made as the wall cupboards are. The app's `piece(for:in:)`. */
 export function homeMapPieceIn(object: HomeMapObject, room: Pick<HomeMapRoom, "objects">): HomeMapFurniturePiece | undefined {
   const usual = homeMapPieceOf(object);
   if (object.kind !== "storage" || object.model !== undefined) return usual;
   const lift = object.lift ?? 0, [, depth, height] = object.size;
   if (lift >= 0.9) return homeMapPiece("kitchenCabinetUpper") ?? usual;
-  if (lift >= 0.2 || height < 0.7 || height > 1.15 || depth < 0.45 || !room.objects.some((o) => o.hidden !== true && KITCHEN_KINDS.has(o.kind))) return usual;
+  if (lift >= 0.2 || height < 0.7 || !room.objects.some((o) => o.hidden !== true && KITCHEN_KINDS.has(o.kind))) return usual;
+  if (height >= 1.6 && depth >= 0.4) return homeMapPiece("kitchenCabinetUpper") ?? usual;
+  if (height > 1.15 || depth < 0.45) return usual;
   return homeMapPiece("kitchenCabinet") ?? usual;
 }
 
@@ -152,8 +154,9 @@ export function homeMapPieceIn(object: HomeMapObject, room: Pick<HomeMapRoom, "o
  * keeps its kind and draws as it always did. `stairsDown` is the floor's
  * pick for stairs with no `goes` of their own (`homeMapFloorStairsGoDown`);
  * stairs that go down are drawn as a built flight going down
- * (`homeDownFlightModel`). */
-export function homeMapPlanLook(object: HomeMapObject, stairsDown = false): HomeFurnitureLook {
+ * (`homeDownFlightModel`). `fabric` is what the home's sofas and chairs have
+ * (its decor's), as the 3D view gives them. */
+export function homeMapPlanLook(object: HomeMapObject, stairsDown = false, fabric?: string): HomeFurnitureLook {
   const down = object.kind === "stairs" && (object.goes === undefined ? stairsDown : object.goes === "down");
   const piece = down ? homeMapPiece(homeDownFlightModel(object.model)) : homeMapPieceOf(object);
   if (piece === undefined) return { model: object.model, fabric: object.fabric, wood: object.wood, ...(down ? { down } : {}) };
@@ -161,7 +164,7 @@ export function homeMapPlanLook(object: HomeMapObject, stairsDown = false): Home
   return {
     model: piece.id,
     kind: piece.kind,
-    fabric: object.fabric ?? paint?.fabric,
+    fabric: object.fabric ?? (object.kind === "sofa" || object.kind === "chair" ? fabric : undefined) ?? paint?.fabric,
     wood: object.wood ?? paint?.wood,
     body: paint?.body,
     ...(down ? { down } : {}),

@@ -23,6 +23,11 @@ describe("homeMapPlanOrder", () => {
     expect(kinds(homeMapPlanOrder([thing("television", 0.6, 1.2), thing("storage", 0.8)]))).toEqual(["storage", "television"]);
   });
 
+  it("shows a sink over the counter it is in, not over a larder", () => {
+    expect(kinds(homeMapPlanOrder([thing("sink", 0.25, 0.6), thing("storage", 0.87)]))).toEqual(["storage", "sink"]);
+    expect(kinds(homeMapPlanOrder([thing("sink", 0.25, 0.6), thing("storage", 2.1)]))).toEqual(["sink", "storage"]);
+  });
+
   it("keeps rugs under everything, even a rug lifted", () => {
     expect(kinds(homeMapPlanOrder([thing("table", 0.75), thing("rug", 0.01, 0.5)]))).toEqual(["rug", "table"]);
   });

@@ -1826,7 +1826,8 @@ export class WaHomeMapEditor extends LitElement {
     const states = this.toggles.live ? this.hass?.states : undefined;
     const scale = this.artScale || this.view!.scale;
     const stairsDown = this.stairsDown(floor);
-    const key = `${floorKey(floor)}|${objectKey(states)}|${scale}|${width}|${height}|${this.iconsTick}|${objectKey(this.icons)}|${devices}|${stairsDown}`;
+    const fabric = (this.previewDoc ?? this.doc)?.decor?.fabric;
+    const key = `${floorKey(floor)}|${objectKey(states)}|${scale}|${width}|${height}|${this.iconsTick}|${objectKey(this.icons)}|${devices}|${stairsDown}|${fabric}`;
     if (key !== this.artKey) {
       this.artKey = key;
       this.artHeld = homeTileArt({
@@ -1837,7 +1838,8 @@ export class WaHomeMapEditor extends LitElement {
         devices,
         furniture: true,
         // Each thing as the piece the 3D view draws, in its own colours.
-        furnitureLook: (object) => homeMapPlanLook(object, stairsDown),
+        furnitureLook: (object) => homeMapPlanLook(object, stairsDown, fabric),
+        furnitureFabric: fabric,
         stairsDown,
         // The wall between two rooms, which each scan measures on its own.
         oneWall: true,

@@ -129,6 +129,24 @@ describe("how a room's things stand", () => {
     expect(at.get(2)!.options.bare).toBe(true);
   });
 
+  // RoomPlan gives a kitchen's sink a box in its counter, and the hob a thin
+  // one on the oven, both in the counter's own box.
+  it("a sink is a bowl in its counter, and a hob on an oven one stove", () => {
+    const counter = thing(0, "storage", "kitchenCabinet", [2, 2], [1.7, 0.7, 0.87], { turn: 90 }), sink = thing(1, "sink", "kitchenSink", [2, 1.65], [0.66, 0.47, 0.25], { lift: 0.6, turn: 90 });
+    const at = stand(counter, sink);
+    expect(at.get(1)!.piece).toBe("nothing");
+    expect(at.get(0)!.options.bowl![0]).toBeCloseTo(0.35);
+    expect(at.get(0)!.options.bowl![1]).toBe(0.66);
+    // One with a device keeps its own shape, for the light on it.
+    expect(stand(counter, { ...sink, object: { ...sink.object, device: "a" } as HomeMapObject }).get(1)!.piece).not.toBe("nothing");
+
+    const oven = thing(1, "oven", "kitchenStove", [2, 2.4], [0.76, 0.7, 0.82], { turn: 90 }), hob = thing(2, "stove", "kitchenStove", [2, 2.4], [0.76, 0.7, 0.05], { lift: 0.87, turn: 90 });
+    const stove = stand(counter, oven, hob);
+    expect(stove.get(2)!.piece).toBe("nothing");
+    expect(stove.get(1)!.size[1]).toBeCloseTo(0.92);
+    expect(stove.get(1)!.at[0]).toBeCloseTo(2.03);
+  });
+
   it("leaves a thing the look has no piece for out, to keep its model", () => {
     expect(stand(thing(0, "stairs", "stairs", [1, 1], [1, 2, 2.4])).size).toBe(0);
   });
