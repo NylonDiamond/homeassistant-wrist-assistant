@@ -25,6 +25,7 @@
 // drawings always means the same gradient.
 
 import { type SVGTemplateResult, nothing, svg } from "lit";
+import { type HomeMapStairShape, homeMapStairBlocks, homeMapStairFootprint, homeMapStairShape, homeMapStairWay } from "./furniture-rules.js";
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -222,9 +223,11 @@ function corner(kind: string, small: number): number {
 
 /** A piece's outline, for its shadow: `width` by `depth`, centred; a round
  * piece's round, a corner piece's L, nothing for a rug, which lies flat. */
-export function homeFurnitureOutline(kind: string, w: number, d: number, fill: string, look: HomeFurnitureLook = {}): SVGTemplateResult | typeof nothing {
+export function homeFurnitureOutline(kind: string, w: number, d: number, fill: string, look: HomeFurnitureLook = {}, scale = 0): SVGTemplateResult | typeof nothing {
   const b = { x: -w / 2, y: -d / 2, w, h: d };
   const small = Math.min(w, d);
+  const stairs = turning(look.model);
+  if (stairs !== undefined && small >= 7) return svg`<path d=${stairPath(stairs, b, scale > 0 ? scale : Infinity)} fill=${fill} />`;
   const shape = small < 7 ? "box" : shapeOf(kind, look.model);
   if (shape === "flat") return nothing;
   if (shape === "round") return ellipse(b, fill);
@@ -245,6 +248,8 @@ export function homeFurnitureArt(kind: string, w: number, d: number, scale: numb
   if (small < 7) return rounded(b, small * 0.2, paint.fabric);
   const own = look.model === undefined ? undefined : pieceOf(look.model, b, small, scale, paint, look.down === true);
   const parts = own ?? piece(kind, b, small, scale, paint);
+  const stairs = turning(look.model);
+  if (stairs !== undefined) return svg`${parts}<path d=${stairPath(stairs, b, scale)} fill="none" stroke=${C.edge} stroke-width="1" />`;
   const shape = shapeOf(kind, look.model);
   // A plant's leaves are its edge.
   const edge = shape === "box" ? rounded(b, corner(kind, small), "", { stroke: C.edge, width: 1 })
@@ -643,6 +648,11 @@ function pieceOf(model: string, b: Box, small: number, scale: number, p: Paint, 
     }
     case "stairsFlight":
       return flight(b, small, scale, p, down);
+    case "stairsLeft":
+    case "stairsRight":
+    case "stairsBackLeft":
+    case "stairsBackRight":
+      return turnedFlight(model, b, small, scale, p, down);
     case "showerRound": {
       // A quarter round tray in the corner behind it on the left, its
       // curved glass at the front.
@@ -671,7 +681,7 @@ const DOWN_DARKEST = 0.55;
  * A straight flight of stairs (`stairsFlight`), rising along its depth from
  * its front up to its back as the 3D view builds it: a tread about 27
  * centimeters deep across its width, the same count as its steps
- * (`homeMapFlightSteps`), and an arrow up its middle from a dot on the
+ * (`homeMapStairBlocks`), and an arrow up its middle from a dot on the
  * bottom step to a head on the top one, the way a plan shows the way up.
  * Going `down`, the front is the top: the same dot and arrow, its shaft
  * dashed, each tread darker towards the back, from none at the front one to
@@ -714,6 +724,44 @@ function flight(b: Box, small: number, scale: number, p: Paint, down = false): S
   } else {
     out.push(svg`<path d=${`${shaft}${tip}`} stroke=${ARROW} stroke-width=${width} stroke-linecap="round" stroke-linejoin="round" fill="none" />`);
   }
+  return out;
+}
+
+/** The stairs that turn a `model` names. */
+function turning(model: string | undefined): HomeMapStairShape | undefined {
+  const shape = homeMapStairShape(model);
+  return shape === "stairsFlight" ? undefined : shape;
+}
+
+/** The outline of stairs that turn. */
+function stairPath(shape: HomeMapStairShape, b: Box, scale: number): string {
+  const x = b.x + b.w / 2, y = b.y + b.h / 2;
+  return `M${homeMapStairFootprint(shape, b.w, b.h, scale).map(([px, py]) => `${r2(x + px)} ${r2(y + py)}`).join("L")}Z`;
+}
+
+/** Stairs that turn on a landing, drawn as the straight flight: their treads,
+ * and an arrow the way they are walked. */
+function turnedFlight(shape: HomeMapStairShape, b: Box, small: number, scale: number, p: Paint, down: boolean): SVGTemplateResult[] {
+  const midX = b.x + b.w / 2, midY = b.y + b.h / 2, tread = Math.max(scale * 0.27, 4);
+  const blocks = homeMapStairBlocks(shape, b.w, b.h, tread, scale);
+  const out = [svg`<path d=${stairPath(shape, b, scale)} fill=${p.wood} />`];
+  let treads = "";
+  blocks.forEach((s, k) => {
+    const x = midX + s.x0, y = b.y + b.h - s.back, w = s.x1 - s.x0, h = s.back - s.front;
+    if (down && k > 0) out.push(svg`<rect x=${r2(x)} y=${r2(y)} width=${r2(w)} height=${r2(h)} fill=${DOWN_FLOOR} fill-opacity=${r2((DOWN_DARKEST * k) / (blocks.length - 1))} />`);
+    treads += `M${r2(x)} ${r2(y)}h${r2(w)}v${r2(h)}h${r2(-w)}Z`;
+  });
+  const way = homeMapStairWay(shape, b.w, b.h, tread, scale).map(([x, y]) => [midX + x, midY + y] as const);
+  const [fx, fy] = way[0]!, [lx, ly] = way.at(-1)!, [px, py] = way.at(-2)!;
+  const length = Math.max(Math.hypot(lx - px, ly - py), 0.01), ux = (lx - px) / length, uy = (ly - py) / length;
+  const head = Math.max(Math.min(small * 0.1, length * 0.3), 1.5), width = r2(Math.max(small * 0.015, 1));
+  const tip = `M${r2(lx - (ux - uy) * head)} ${r2(ly - (uy + ux) * head)}L${r2(lx)} ${r2(ly)}L${r2(lx - (ux + uy) * head)} ${r2(ly - (uy - ux) * head)}`;
+  out.push(
+    svg`<path d=${treads} stroke=${C.line} stroke-width="1" fill="none" />`,
+    svg`<circle cx=${r2(fx)} cy=${r2(fy)} r=${r2(Math.max(head * 0.3, 1))} fill=${ARROW} />`,
+    svg`<path d=${`M${way.map(([x, y]) => `${r2(x)} ${r2(y)}`).join("L")}`} stroke=${ARROW} stroke-width=${width} stroke-linejoin="round" stroke-dasharray=${down ? `${r2(tread / 2)} ${r2(tread / 2)}` : nothing} fill="none" />`,
+    svg`<path d=${tip} stroke=${ARROW} stroke-width=${width} stroke-linecap="round" stroke-linejoin="round" fill="none" />`,
+  );
   return out;
 }
 

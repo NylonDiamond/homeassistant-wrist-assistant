@@ -12,6 +12,7 @@
 // Pure, with no drawing: `tile-art.ts` draws with these. Units are meters on
 // the plan, x to the right and y down, as the map stores them (`model.ts`).
 
+import { homeMapStairFootprint, homeMapStairShape } from "./furniture-rules.js";
 import type { HomeMapFloor, HomeMapObject, HomeMapOpening, HomeMapRoom, HomeMapStates, HomePoint } from "./model.js";
 
 /** A stretch of wall or window from `a` to `b`, `t` thick. */
@@ -305,6 +306,17 @@ export function homeBoxCorners(box: HomeBox): HomePoint[] {
   });
 }
 
+/** The corners of the floor a thing stands on: its box's, or those of the
+ * stairs that turn it is (`homeMapStairFootprint`). */
+export function homeStandingCorners(object: Pick<HomeMapObject, "c" | "size" | "turn" | "kind" | "model">): HomePoint[] {
+  const box: HomeBox = { centre: object.c, width: Math.max(object.size[0], 0), depth: Math.max(object.size[1], 0), angle: (-object.turn * Math.PI) / 180 };
+  const shape = object.kind === "stairs" ? homeMapStairShape(object.model) : undefined;
+  if (shape === undefined) return homeBoxCorners(box);
+  const c = Math.cos(box.angle);
+  const s = Math.sin(box.angle);
+  return homeMapStairFootprint(shape, box.width, box.depth).map(([x, y]) => [box.centre[0] + x * c - y * s, box.centre[1] + x * s + y * c] as HomePoint);
+}
+
 /** Whether a point stands inside a room's outline, a centimeter in from
  * its edge counted as inside: where a stairwell's corner may stand. */
 export function homeRoomHoldsNearly(room: Pick<HomeMapRoom, "outline">, p: readonly number[]): boolean {
@@ -334,7 +346,7 @@ export const HOME_DOWN_FLIGHT_STEP = 0.05;
  * the first whose four corners are; undefined when none is, so it is drawn
  * in its own box with no hole in the floor. The same rule on the iPhone.
  */
-export function homeDownFlightBox(room: Pick<HomeMapRoom, "outline">, object: Pick<HomeMapObject, "c" | "size" | "turn">): HomeDrawnBox | undefined {
+export function homeDownFlightBox(room: Pick<HomeMapRoom, "outline">, object: Pick<HomeMapObject, "c" | "size" | "turn" | "kind" | "model">): HomeDrawnBox | undefined {
   const steps = Math.round(HOME_DOWN_FLIGHT_CUT / HOME_DOWN_FLIGHT_STEP);
   for (let k = 0; k <= steps; k += 1) {
     const cut = k * HOME_DOWN_FLIGHT_STEP;
@@ -342,24 +354,23 @@ export function homeDownFlightBox(room: Pick<HomeMapRoom, "outline">, object: Pi
     const depth = object.size[1] - cut;
     if (width <= 0.05 || depth <= 0.05) break;
     const size: [number, number, number] = [Math.round(width * 1000) / 1000, Math.round(depth * 1000) / 1000, object.size[2]];
-    const box = { centre: object.c, width: size[0], depth: size[1], angle: (-object.turn * Math.PI) / 180 };
-    if (homeBoxCorners(box).every((p) => homeRoomHoldsNearly(room, p))) return { c: object.c, size, turn: object.turn };
+    if (homeStandingCorners({ ...object, size }).every((p) => homeRoomHoldsNearly(room, p))) return { c: object.c, size, turn: object.turn };
   }
   return undefined;
 }
 
-/** The catalog piece every flight of stairs going down is drawn as,
- * whatever its own `model`: the flight built to its box. */
-export const HOME_DOWN_FLIGHT_MODEL = "stairsFlight";
+/** The catalog piece stairs going down are drawn as: the straight flight built
+ * to their box, unless their own `model` is one that turns. */
+export const homeDownFlightModel = (model: string | undefined) => homeMapStairShape(model) ?? "stairsFlight";
 
 /** Stairs going down as they are drawn: the built flight
- * (`HOME_DOWN_FLIGHT_MODEL`) in their drawn box (`homeDownFlightBox`), with
+ * (`homeDownFlightModel`) in their drawn box (`homeDownFlightBox`), with
  * a hole in the floor, or in their own box with none when even the most cut
  * box does not fit the room. Their colours and `goes` are kept. */
 export function homeDownStairsDrawn(room: Pick<HomeMapRoom, "outline">, object: HomeMapObject): { object: HomeMapObject; hole: boolean } {
   const box = homeDownFlightBox(room, object);
   const { lift: _lift, ...rest } = object;
-  return { object: { ...rest, model: HOME_DOWN_FLIGHT_MODEL, ...(box ?? {}) }, hole: box !== undefined };
+  return { object: { ...rest, model: homeDownFlightModel(object.model), ...(box ?? {}) }, hole: box !== undefined };
 }
 
 /** A thing's box as it is drawn: its middle, size and turn. */

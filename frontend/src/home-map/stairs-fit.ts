@@ -9,6 +9,7 @@ import { addPiece, homeMapRoomFrame, setObject, setObjectGoes, setObjectPiece } 
 import { hmeCard, hmeHint } from "./editor-parts.js";
 import type { HomeMapEditorContext } from "./editor-mode.js";
 import { homeMapPiece, homeMapPieceOf, homeMapStairsGoDown, homeMapStairsReason } from "./furniture.js";
+import { homeMapStairShape } from "./furniture-rules.js";
 import { HOME_WALL_THICKNESS, homeBoxCorners, homeBoxOf, homeRoomHoldsNearly } from "./geometry.js";
 import { type HomeMapDocument, type HomeMapObject, type HomeMapRoom, type HomePoint, sameHomeMapId } from "./model.js";
 
@@ -110,12 +111,14 @@ export function homeMapStairsCard(ctx: HomeMapEditorContext, room: HomeMapRoom):
     ${hmeHint("Drag it or its corners after, to match the real stairs.", true)}`);
 }
 
-/** Whether a stairs thing should be offered Fit to the room: it is not the
- * built flight, or its box crosses its room's edge. */
+/** Whether a stairs thing should be offered Fit to the room: it is not a
+ * built flight, or its box crosses its room's edge. Stairs that turn may
+ * cross into the room beside theirs, and a fit would make them straight. */
 export function homeMapStairsNeedFit(room: Pick<HomeMapRoom, "outline">, object: HomeMapObject): boolean {
   if (object.kind !== "stairs") return false;
-  if (homeMapPieceOf(object)?.id !== FLIGHT) return true;
-  return !homeBoxCorners(homeBoxOf(object)).every((p) => homeRoomHoldsNearly(room, p));
+  const shape = homeMapStairShape(homeMapPieceOf(object)?.id);
+  if (shape === undefined) return true;
+  return shape === FLIGHT && !homeBoxCorners(homeBoxOf(object)).every((p) => homeRoomHoldsNearly(room, p));
 }
 
 /** A stairs thing made the built flight and fitted to its room as Add

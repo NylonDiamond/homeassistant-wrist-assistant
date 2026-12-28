@@ -73,6 +73,7 @@ import {
   homeRoomHoldsNearly,
   homeRoomReach,
   homeRoomsOpenTo,
+  homeStandingCorners,
   homeSide,
   homeTurnPoint,
   homeWallsOf,
@@ -91,6 +92,7 @@ import {
   homeMapHoldSpot,
   homeMapLampPiece,
   homeMapPieceLift,
+  homeMapStairsGoDown,
 } from "./furniture-rules.js";
 import {
   type HomeMapDevicesShown,
@@ -1193,7 +1195,10 @@ function editObject(doc: HomeMapDocument, roomId: string, index: number, change:
     const next = change(object);
     if (next === undefined) return undefined;
     const objects = room.objects.slice();
-    objects[index] = orderedObject(homeMapStairsKeptInside(room, next));
+    // Stairs going down stay in their own room, whose floor is cut for them.
+    const floor = next.kind === "stairs" ? doc.floors.find((f) => f.rooms.includes(room)) : undefined;
+    const openTo = floor === undefined || homeMapStairsGoDown(doc.floors, floor.id, next) ? [] : homeRoomsOpenTo(floor, room);
+    objects[index] = orderedObject(homeMapStairsKeptInside(room, next, openTo));
     return { ...room, objects };
   });
 }
@@ -1203,10 +1208,11 @@ function editObject(doc: HomeMapDocument, roomId: string, index: number, change:
  * the hole cut for it in the floor. Any other thing, stairs already inside,
  * and stairs that would not fit even slid (too big, or a room whose shape
  * leaves no place) come back as they are. */
-export function homeMapStairsKeptInside(room: HomeMapRoom, object: HomeMapObject): HomeMapObject {
+export function homeMapStairsKeptInside(room: HomeMapRoom, object: HomeMapObject, openTo: readonly HomeMapRoom[] = []): HomeMapObject {
   if (object.kind !== "stairs") return object;
-  const corners = (c: HomePoint) => homeBoxCorners({ centre: c, width: object.size[0], depth: object.size[1], angle: (-object.turn * Math.PI) / 180 });
-  const inside = (c: HomePoint) => corners(c).every((p) => homeRoomHoldsNearly(room, p));
+  const corners = (c: HomePoint) => homeStandingCorners({ ...object, c });
+  // With no wall between them, stairs may stand across into the next room.
+  const inside = (c: HomePoint) => corners(c).every((p) => [room, ...openTo].some((r) => homeRoomHoldsNearly(r, p)));
   if (inside(object.c)) return object;
   const frame = homeMapRoomFrame(room);
   if (frame === undefined) return object;

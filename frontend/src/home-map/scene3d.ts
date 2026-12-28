@@ -66,8 +66,9 @@ import { CopyShader } from "three/addons/shaders/CopyShader.js";
 import { homeMapHeldPins } from "./edit-ops.js";
 import { homeMapFrameFit } from "./frame-fit.js";
 import { type HomeMapSky } from "./sun.js";
-import { type HomeMapFurniturePiece, homeMapFlightSteps, homeMapLampPiece, homeMapPiece, homeMapPieceOf } from "./furniture.js";
-import { type HomeSegment, homeBoxCorners, homeBoxOf, homeDownStairsDrawn, homeOneWallsOf } from "./geometry.js";
+import { type HomeMapFurniturePiece, homeMapLampPiece, homeMapPiece, homeMapPieceIn, homeMapPieceOf } from "./furniture.js";
+import { type HomeMapStairShape, homeMapStairBlocks, homeMapStairShape, homeMapStairTop } from "./furniture-rules.js";
+import { type HomeSegment, homeDownStairsDrawn, homeOneWallsOf, homeStandingCorners } from "./geometry.js";
 import { type LookStanding, type LookThing, lookFurnished, lookInside } from "./look/furnish.js";
 import { type LookHour, lookHour, lookSkyPicture } from "./look/light.js";
 import { type LookDraw, type LookModel, HOME_MAP_TINTED_MATERIALS, LookSurface, lookDraws, lookModelOf, lookModelPile } from "./look/materials.js";
@@ -125,19 +126,25 @@ function loadModel(base: string, id: string): Promise<LookModel | undefined> {
 
 /** A flight of stairs made to a thing's box, width, depth and height, its
  * foot's middle at the origin and its front towards +z: its steps
- * (`homeMapFlightSteps`) rising from the front to the back, each a block from
- * the floor up to its tread, or going down from the floor. */
-function flightPile([w, d, h]: readonly [number, number, number], down: boolean, style: LookStyle, wood: string | undefined): LookPile {
+ * (`homeMapStairBlocks`) rising from the front, each a block from the floor up
+ * to its tread, or going down from the floor. */
+function flightPile(shape: HomeMapStairShape, [w, d, h]: readonly [number, number, number], down: boolean, style: LookStyle, wood: string | undefined): LookPile {
   const pile = new LookPile(), tread = lookTinted(style.woodPaint, wood);
   const side = { ...tread, tint: tread.tint.map((v) => v * 0.881) as [number, number, number] };
-  for (const step of homeMapFlightSteps(d, h, down)) {
+  const blocks = homeMapStairBlocks(shape, w, d);
+  blocks.forEach((step, i) => {
     // Up, a block from the floor up to its tread; down, from the floor
     // below (h under this one) up to its tread.
-    const bottom = down ? -h : 0, tall = Math.max(step.top - bottom, 0.005), deep = step.back - step.front;
-    const z = d / 2 - (step.front + step.back) / 2;
-    pile.add(lookBox(Math.max(w - 0.02, 0.01), Math.max(tall - 0.025, 0.004), deep, 0.001), side, 0, bottom + Math.max(tall - 0.025, 0.004) / 2, z);
-    if (tall > 0.03) pile.add(lookBox(w, 0.025, deep + 0.015, 0.006), tread, 0, step.top - 0.0125, z + 0.0075);
-  }
+    const top = homeMapStairTop(i, blocks.length, h, down);
+    const bottom = down ? -h : 0, tall = Math.max(top - bottom, 0.005), deep = step.back - step.front, wide = step.x1 - step.x0;
+    const x = (step.x0 + step.x1) / 2, z = d / 2 - (step.front + step.back) / 2;
+    // Its tread stands out a little over the step before it.
+    const before = blocks[i - 1], over = 0.015;
+    const across = before === undefined ? 0 : Math.sign((before.x0 + before.x1) / 2 - x) * (Math.min(before.x1, step.x1) - Math.max(before.x0, step.x0) < 0.01 ? 1 : 0);
+    const along = across !== 0 ? 0 : before !== undefined && before.front >= step.back - 0.001 ? -1 : 1;
+    pile.add(lookBox(Math.max(wide - (across === 0 ? 0.02 : 0), 0.01), Math.max(tall - 0.025, 0.004), Math.max(deep - (across === 0 ? 0 : 0.02), 0.01), 0.001), side, x, bottom + Math.max(tall - 0.025, 0.004) / 2, z);
+    if (tall > 0.03) pile.add(lookBox(wide + (across === 0 ? 0 : over), 0.025, deep + (across === 0 ? over : 0), 0.006), tread, x + (across * over) / 2, top - 0.0125, z + (along * over) / 2);
+  });
   return pile;
 }
 
@@ -362,7 +369,7 @@ export function homeMapRoomWells(room: HomeMapRoom, floorDown: boolean): HomeMap
   return room.objects.filter((o) => o.hidden !== true && objectGoesDown(o, floorDown)).map((o) => {
     const drawn = homeDownStairsDrawn(room, o);
     return {
-      corners: homeBoxCorners(homeBoxOf(drawn.object)).map(([x, y]) => [round3(x), round3(y)] as HomePoint),
+      corners: homeStandingCorners(drawn.object).map(([x, y]) => [round3(x), round3(y)] as HomePoint),
       depth: round3(Math.max(o.size[2], 0.05)),
       hole: drawn.hole,
     };
@@ -397,7 +404,7 @@ function floorPlanOf(floor: Pick<HomeMapFloor, "rooms">): FloorPlan {
 
 /** A room's shown things, by their places in its list. */
 function thingsOf(room: HomeMapRoom): LookThing[] {
-  return room.objects.flatMap((object, index) => (object.hidden === true ? [] : [{ index, object, model: homeMapPieceOf(object)?.id }]));
+  return room.objects.flatMap((object, index) => (object.hidden === true ? [] : [{ index, object, model: homeMapPieceIn(object, room)?.id }]));
 }
 
 function roomPlanOf(room: HomeMapRoom, floor: Pick<HomeMapFloor, "rooms">, { lines, twice }: FloorPlan, floorDown: boolean): RoomPlan {
@@ -1480,8 +1487,8 @@ export class HomeMapScene3D {
       room.objects.forEach((object, index) => {
         if (object.hidden === true) return;
         const down = objectGoesDown(object, floorDown);
-        // Stairs going down are the built flight going down, whatever their
-        // model, in the box their well fits (`homeDownStairsDrawn`).
+        // Stairs going down are a built flight going down, in the box their
+        // well fits (`homeDownStairsDrawn`).
         const drawn = down ? homeDownStairsDrawn(room, object).object : object;
         const id = `${room.id}|${index}`;
         thingIds.add(id);
@@ -1589,9 +1596,9 @@ export class HomeMapScene3D {
     thing.holds = holds;
     thing.device = device;
     const made = thing;
-    const flight = down || piece?.built !== undefined;
+    const flight = down || piece?.built !== undefined, shape = homeMapStairShape(piece?.id) ?? "stairsFlight";
     const key = JSON.stringify([
-      flight ? ["flight", size, wood, down] : standing !== undefined ? [standing.piece, standing.size, standing.options] : [piece?.id ?? "box", size, fabric, wood],
+      flight ? ["flight", shape, size, wood, down] : standing !== undefined ? [standing.piece, standing.size, standing.options] : [piece?.id ?? "box", size, fabric, wood],
       glows, screen, this.decorKey,
     ]);
     let changed = false;
@@ -1601,7 +1608,7 @@ export class HomeMapScene3D {
         this.dress(made, key, build);
         changed = true;
       };
-      if (flight) pile(() => flightPile(size, down, this.style, wood));
+      if (flight) pile(() => flightPile(shape, size, down, this.style, wood));
       else if (standing !== undefined) {
         pile(() => {
           const shape = lookPile(standing.piece, standing.size, this.style, standing.options);
@@ -2231,7 +2238,7 @@ export function homeMapPieceThumb(base: string, pieceId: string, decor?: HomeMap
 /** A catalog piece at its own size. */
 async function piecePile(base: string, piece: HomeMapFurniturePiece, style: LookStyle): Promise<LookPile | undefined> {
   const [w, d, h] = piece.size;
-  if (piece.built !== undefined) return flightPile(piece.size, false, style, undefined);
+  if (piece.built !== undefined) return flightPile(homeMapStairShape(piece.id) ?? "stairsFlight", piece.size, false, style, undefined);
   const own = lookPieceOf(piece.kind, piece.id, [w, h, d]);
   if (own !== undefined) return lookPile(own, [w, h, d], style, { model: piece.id });
   const model = await loadModel(base, piece.id);

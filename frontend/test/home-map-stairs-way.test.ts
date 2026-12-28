@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { setObjectGoes } from "../src/home-map/edit-ops.js";
+import { moveObject, setObjectGoes } from "../src/home-map/edit-ops.js";
 import { homeFurnitureArt } from "../src/home-map/furniture-art.js";
-import { homeMapFlightSteps, homeMapFloorStairsGoDown, homeMapPlanLook, homeMapStairsGoDown } from "../src/home-map/furniture.js";
-import { type HomeMapDocument, type HomeMapObject, checkHomeMap, orderedObject } from "../src/home-map/model.js";
+import { HOME_MAP_FURNITURE, homeMapFloorStairsGoDown, homeMapPiece, homeMapPieceIn, homeMapPlanLook, homeMapStairsGoDown } from "../src/home-map/furniture.js";
+import { HOME_MAP_STAIR_SHAPES, homeMapStairBlocks, homeMapStairFootprint, homeMapStairShape, homeMapStairTop, homeMapStairWay } from "../src/home-map/furniture-rules.js";
+import { type HomeMapDocument, type HomeMapObject, type HomeMapRoom, checkHomeMap, orderedObject } from "../src/home-map/model.js";
 import { homeMapRoomWells } from "../src/home-map/scene3d.js";
 import { homeBoxCorners, homeBoxOf, homeDownFlightBox, homeDownStairsDrawn, homeRoomHoldsNearly } from "../src/home-map/geometry.js";
 import { fitStairsToRoom, homeMapStairsNeedFit } from "../src/home-map/stairs-fit.js";
@@ -44,15 +45,9 @@ describe("which way stairs go", () => {
 
 describe("a flight that goes down", () => {
   it("keeps each step's depth and puts its tread below the floor, the last at the full drop", () => {
-    const up = homeMapFlightSteps(2.8, 2.44);
-    const down = homeMapFlightSteps(2.8, 2.44, true);
-    expect(down).toHaveLength(up.length);
-    down.forEach((step, k) => {
-      expect(step.front).toBeCloseTo(up[k]!.front);
-      expect(step.back).toBeCloseTo(up[k]!.back);
-      expect(step.top).toBeCloseTo(-((k + 1) * 2.44) / up.length);
-    });
-    expect(down[down.length - 1]!.top).toBeCloseTo(-2.44);
+    const count = homeMapStairBlocks("stairsFlight", 0.9, 2.8).length;
+    for (let k = 0; k < count; k += 1) expect(homeMapStairTop(k, count, 2.44, true)).toBeCloseTo(-homeMapStairTop(k, count, 2.44, false));
+    expect(homeMapStairTop(count - 1, count, 2.44, true)).toBeCloseTo(-2.44);
   });
 
   it("is drawn on the plan with darker treads towards the back and a dashed arrow", () => {
@@ -181,5 +176,83 @@ describe("stairs going down in their room", () => {
     expect(watchHomeMapArtOptions(tile, home).stairsDown).toBe(true);
     const ground = { ...home, floors: [{ ...home.floors[0]!, story: 0 }] } as HomeMapDocument;
     expect("stairsDown" in watchHomeMapArtOptions(tile, ground)).toBe(false);
+  });
+});
+
+describe("stairs that turn on a landing", () => {
+  it("walks from step to step and fills its footprint, every shape", () => {
+    for (const shape of HOME_MAP_STAIR_SHAPES) {
+      const blocks = homeMapStairBlocks(shape, 2.4, 2.2);
+      blocks.slice(1).forEach((b, i) => {
+        const a = blocks[i]!;
+        expect(Math.max(a.x0, b.x0), shape).toBeLessThanOrEqual(Math.min(a.x1, b.x1) + 1e-9);
+        expect(Math.max(a.front, b.front), shape).toBeLessThanOrEqual(Math.min(a.back, b.back) + 1e-9);
+      });
+      expect(blocks.filter((b) => b.landing)).toHaveLength(shape === "stairsFlight" ? 0 : 1);
+      const ring = homeMapStairFootprint(shape, 2.4, 2.2);
+      const twice = ring.reduce((sum, [x, y], i) => sum + x * ring[(i + 1) % ring.length]![1] - ring[(i + 1) % ring.length]![0] * y, 0);
+      expect(blocks.reduce((sum, b) => sum + (b.x1 - b.x0) * (b.back - b.front), 0), shape).toBeCloseTo(Math.abs(twice) / 2, 6);
+    }
+  });
+
+  it("has the app's numbers", () => {
+    // `HomeMapStairsTests.stairsThatTurnHaveThePanelsNumbers` in the app holds the same.
+    const right = homeMapStairBlocks("stairsRight", 2.4, 2.2);
+    expect(right).toHaveLength(10);
+    expect(right[0]).toEqual({ x0: -1.2, x1: expect.closeTo(-0.21, 9), front: 0, back: expect.closeTo(0.3025, 9) });
+    expect(right[4]).toEqual({ x0: -1.2, x1: expect.closeTo(-0.21, 9), front: expect.closeTo(1.21, 9), back: 2.2, landing: true });
+    expect(right.at(-1)!.x1).toBeCloseTo(1.2, 9);
+    expect(homeMapStairWay("stairsBackLeft", 2, 2.4).map(([x, y]) => [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000])).toEqual([[0.5, 1.056], [0.5, -0.72], [-0.5, -0.72], [-0.5, 1.056]]);
+  });
+
+  it("are pieces of the catalog beside the flight, and keep their shape going down", () => {
+    const ids = HOME_MAP_FURNITURE.pieces.map((p) => p.id), at = ids.indexOf("stairsFlight");
+    expect(ids.slice(at, at + 5)).toEqual([...HOME_MAP_STAIR_SHAPES]);
+    expect(homeMapStairShape("stairs")).toBeUndefined();
+    const thing = { kind: "stairs", model: "stairsLeft", c: [2, 2] as [number, number], size: [2.4, 2.4, 2.6] as [number, number, number], turn: 0 };
+    expect(homeMapPlanLook(thing, true)).toMatchObject({ model: "stairsLeft", down: true });
+    expect(homeMapPlanLook({ ...thing, model: "stairs" }, true).model).toBe("stairsFlight");
+    const room = { id: "R", outline: [[0, 0], [4, 0], [4, 4], [0, 4]], height: 2.5, walls: [], openings: [], objects: [thing] } as unknown as HomeMapRoom;
+    const well = homeMapRoomWells(room, true)[0]!;
+    expect(well.hole).toBe(true);
+    expect(well.corners).toHaveLength(6);
+  });
+});
+
+describe("stairs by an open edge", () => {
+  // Two rooms, side by side, with no wall between them.
+  const wall = (a: [number, number], b: [number, number]) => ({ a, b, t: 0.1 });
+  const home = (goes: "up" | "down") => checkHomeMapDocument({
+    v: 1,
+    floors: [{
+      id: "1B4E28BA-2FA1-11D2-883F-0016D3CCA427", name: "Main", story: 0, pins: [],
+      rooms: [
+        { id: "2B4E28BA-2FA1-11D2-883F-0016D3CCA427", outline: [[0, 0], [4, 0], [4, 4], [0, 4]], height: 2.5, walls: [wall([4, 0], [0, 0]), wall([0, 0], [0, 4]), wall([0, 4], [4, 4])], openings: [], objects: [{ kind: "stairs", model: "stairsFlight", goes, c: [1.5, 2], size: [0.9, 2.4, 2.6], turn: 90 }] },
+        { id: "3B4E28BA-2FA1-11D2-883F-0016D3CCA427", outline: [[4, 0], [8, 0], [8, 4], [4, 4]], height: 2.5, walls: [wall([4, 0], [8, 0]), wall([8, 0], [8, 4]), wall([8, 4], [4, 4])], openings: [], objects: [] },
+      ],
+    }],
+  });
+  const moved = (goes: "up" | "down") => {
+    const doc = home(goes), out = moveObject(doc, doc.floors[0]!.rooms[0]!.id, 0, [3.3, 2])!;
+    return out.floors[0]!.rooms[0]!;
+  };
+  it("may stand across it going up, and keep to their own floor and its hole going down", () => {
+    expect(moved("up").objects[0]!.c).toEqual([3.3, 2]);
+    const room = moved("down");
+    expect(room.objects[0]!.c[0]).toBeLessThan(2.81);
+    expect(homeMapRoomWells(room, false)[0]!.hole).toBe(true);
+  });
+});
+
+describe("a kitchen's cupboards", () => {
+  const cupboard = (size: [number, number, number], more: object = {}) => ({ kind: "storage", c: [1, 1] as [number, number], size, turn: 0, ...more });
+  const kitchen = { objects: [{ kind: "stove", c: [2, 0] as [number, number], size: [0.6, 0.6, 0.9] as [number, number, number], turn: 0 }] };
+  it("stand under a top or hang, and only in a kitchen", () => {
+    expect(homeMapPieceIn(cupboard([1.8, 0.62, 0.94]), kitchen)?.id).toBe("kitchenCabinet");
+    expect(homeMapPieceIn(cupboard([1.8, 0.62, 0.94]), { objects: [] })?.id).toBe("bookcaseClosedWide");
+    expect(homeMapPieceIn(cupboard([1.6, 0.35, 0.75], { lift: 1.4 }), { objects: [] })?.id).toBe("kitchenCabinetUpper");
+    expect(homeMapPieceIn(cupboard([0.5, 0.5, 2.1]), kitchen)?.id).toBe("bookcaseClosed");
+    expect(homeMapPieceIn(cupboard([1.8, 0.62, 0.94], { model: "bookcaseOpen" }), kitchen)?.id).toBe("bookcaseOpen");
+    expect(homeMapPiece("kitchenCabinet")).toBeDefined();
   });
 });

@@ -53,39 +53,99 @@ export interface HomeMapFurniturePiece {
    * above. The editor's plan paints the piece's top view in them. */
   paint?: HomeMapPiecePaint;
   /** A piece with no model file, which the 3D look builds itself to the
-   * thing's own box: `flight`, a straight flight of stairs
-   * (`homeMapFlightSteps`). */
+   * thing's own box: a flight of stairs (`homeMapStairBlocks`). */
   built?: HomeMapBuiltPiece;
 }
 
-/** The pieces the 3D look builds rather than loads. */
-export type HomeMapBuiltPiece = "flight";
+/** The pieces the 3D look builds rather than loads: a straight flight of
+ * stairs, and those that turn, each its own piece's id. */
+export type HomeMapBuiltPiece = "flight" | Exclude<HomeMapStairShape, "stairsFlight">;
+
+/** How a flight of stairs runs, walked in from its front; what a stairs
+ * thing's `model` holds. One that turns has a landing: the corner ones go on
+ * to the side, the others come back beside themselves. The app's
+ * `HomeMapStairShape`, number for number. */
+export type HomeMapStairShape = "stairsFlight" | "stairsLeft" | "stairsRight" | "stairsBackLeft" | "stairsBackRight";
+
+export const HOME_MAP_STAIR_SHAPES: readonly HomeMapStairShape[] = ["stairsFlight", "stairsLeft", "stairsRight", "stairsBackLeft", "stairsBackRight"];
+
+/** The stairs a `model` names; undefined for anything else. */
+export const homeMapStairShape = (model: string | undefined): HomeMapStairShape | undefined => HOME_MAP_STAIR_SHAPES.find((s) => s === model);
 
 /** A flight's tread, about 27 cm deep. */
 export const HOME_MAP_TREAD = 0.27;
 
-/** One step of a flight, in meters in the thing's own box: from `front` to
- * `back` along its depth, measured from the box's front (its +y, the plan's
- * side away from its back), and its tread `top` above the floor, below it
- * (less than 0) on a flight that goes down. */
-export interface HomeMapFlightStep {
+/** One step or landing in the thing's own box: `x0` to `x1` across it from
+ * its middle, `front` to `back` along its depth from its front (its +y, the
+ * plan's side away from its back). */
+export interface HomeMapStairBlock {
+  x0: number;
+  x1: number;
   front: number;
   back: number;
-  top: number;
+  landing?: true;
 }
 
-/**
- * The steps of a flight `depth` deep and `height` high: one a tread about
- * 27 cm deep along the depth (`HOME_MAP_TREAD`), at least two, the same
- * count the plan draws treads for, rising from the front to the back, where
- * the last one's tread meets the full height. Each is a solid block from the
- * floor up to its tread.
- */
-export function homeMapFlightSteps(depth: number, height: number, down = false): HomeMapFlightStep[] {
-  const count = Math.max(Math.round(depth / HOME_MAP_TREAD), 2);
-  const run = depth / count;
-  const sign = down ? -1 : 1;
-  return Array.from({ length: count }, (_, i) => ({ front: i * run, back: (i + 1) * run, top: (sign * (i + 1) * height) / count }));
+const mirrored = (shape: HomeMapStairShape) => shape === "stairsRight" || shape === "stairsBackRight";
+const comesBack = (shape: HomeMapStairShape) => shape === "stairsBackLeft" || shape === "stairsBackRight";
+/** How wide a corner stair's flight is: under half its box, so both flights
+ * have a run, and at most a meter (`widest`). */
+const flightWidth = (width: number, depth: number, widest: number) => Math.min(widest, 0.45 * Math.min(width, depth));
+
+/** The steps in the order they are walked, a tread about `tread` deep. The
+ * landing is one of them, a rise as the others. */
+export function homeMapStairBlocks(shape: HomeMapStairShape, width: number, depth: number, tread = HOME_MAP_TREAD, widest = 1): HomeMapStairBlock[] {
+  const steps = (run: number, least: number) => Math.max(Math.round(run / tread), least);
+  const half = width / 2;
+  const made: HomeMapStairBlock[] = [];
+  const along = (x0: number, x1: number, from: number, to: number, least = 1) => {
+    const count = steps(Math.abs(to - from), least), run = (to - from) / count;
+    for (let i = 0; i < count; i += 1) {
+      const a = from + i * run, b = from + (i + 1) * run;
+      made.push({ x0, x1, front: Math.min(a, b), back: Math.max(a, b) });
+    }
+  };
+  if (shape === "stairsFlight") {
+    along(-half, half, 0, depth, 2);
+  } else if (comesBack(shape)) {
+    const turn = depth - Math.min(half, depth * 0.4);
+    along(0, half, 0, turn);
+    made.push({ x0: -half, x1: half, front: turn, back: depth, landing: true });
+    along(-half, 0, turn, 0);
+  } else {
+    const wide = flightWidth(width, depth, widest), turn = depth - wide, side = half - wide;
+    along(side, half, 0, turn);
+    made.push({ x0: side, x1: half, front: turn, back: depth, landing: true });
+    const count = steps(side + half, 1), run = (side + half) / count;
+    for (let i = 0; i < count; i += 1) made.push({ x0: side - (i + 1) * run, x1: side - i * run, front: turn, back: depth });
+  }
+  return mirrored(shape) ? made.map((b) => ({ ...b, x0: -b.x1, x1: -b.x0 })) : made;
+}
+
+/** How high each step's tread is over the floor, in meters: a rise more each,
+ * the last the full height; less than 0 going down. */
+export function homeMapStairTop(index: number, count: number, height: number, down: boolean): number {
+  return ((down ? -1 : 1) * (index + 1) * height) / count;
+}
+
+/** The corners of the floor they stand on, going round: x across from the
+ * middle, y from the middle towards the front, as the plan lays a thing. */
+export function homeMapStairFootprint(shape: HomeMapStairShape, width: number, depth: number, widest = 1): [number, number][] {
+  const w = width / 2, d = depth / 2;
+  if (shape !== "stairsLeft" && shape !== "stairsRight") return [[-w, -d], [w, -d], [w, d], [-w, d]];
+  const wide = flightWidth(width, depth, widest);
+  const points: [number, number][] = [[-w, -d], [w, -d], [w, d], [w - wide, d], [w - wide, -d + wide], [-w, -d + wide]];
+  return shape === "stairsLeft" ? points : points.reverse().map(([x, y]) => [-x, y]);
+}
+
+/** The way walked up the middle of them, laid as their footprint. */
+export function homeMapStairWay(shape: HomeMapStairShape, width: number, depth: number, tread = HOME_MAP_TREAD, widest = 1): [number, number][] {
+  const blocks = homeMapStairBlocks(shape, width, depth, tread, widest);
+  const middle = (b: HomeMapStairBlock): [number, number] => [(b.x0 + b.x1) / 2, depth / 2 - (b.front + b.back) / 2];
+  const first = middle(blocks[0]!), last = middle(blocks.at(-1)!), landing = blocks.find((b) => b.landing);
+  if (landing === undefined) return [first, last];
+  const turn = middle(landing);
+  return comesBack(shape) ? [first, [first[0], turn[1]], [last[0], turn[1]], last] : [first, turn, last];
 }
 
 /**

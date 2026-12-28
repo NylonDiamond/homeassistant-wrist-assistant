@@ -9,6 +9,7 @@
 // sections, a thing's name, the room a new piece goes into, and how a light
 // shines in the 3D look.
 
+import { homeMapStairBlocks } from "../src/home-map/furniture-rules.js";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -20,7 +21,6 @@ import {
   HOME_MAP_FABRIC_PRESETS,
   HOME_MAP_FURNITURE,
   HOME_MAP_WOOD_PRESETS,
-  homeMapFlightSteps,
   homeMapModelFit,
   homeMapPiece,
   homeMapPieceLift,
@@ -138,8 +138,8 @@ describe("a flight of stairs", () => {
   it("is a built piece a flight long, high and wide, and what a thing of kind stairs draws as", () => {
     const flight = piece("stairsFlight");
     expect(flight).toMatchObject({ kind: "stairs", name: "Flight of stairs", built: "flight", size: [0.9, 3.0, 2.6], wood: true, paint: { wood: "#F3CCA8" } });
-    // The only built piece, and the first stairs the picker shows.
-    expect(HOME_MAP_FURNITURE.pieces.filter((p) => p.built !== undefined).map((p) => p.id)).toEqual(["stairsFlight"]);
+    // The first stairs the picker shows, before the ones that turn.
+    expect(HOME_MAP_FURNITURE.pieces.filter((p) => p.built !== undefined).map((p) => p.kind)).toEqual(Array(5).fill("stairs"));
     expect(homeMapPieceSearch("stairs")[0]?.id).toBe("stairsFlight");
     // A scanned or drawn stairs with no model is a flight, the kit's steps
     // only when picked.
@@ -148,18 +148,14 @@ describe("a flight of stairs", () => {
     expect(homeMapPieceParts(flight)).toEqual(["wood"]);
   });
 
-  it("has a step a tread deep, rising from the front to the full height at the back", () => {
-    const steps = homeMapFlightSteps(3.0, 2.6);
+  it("has a step a tread deep", () => {
+    const steps = homeMapStairBlocks("stairsFlight", 0.9, 3.0);
     expect(steps).toHaveLength(11);
     expect(steps[0]!.front).toBe(0);
     expect(steps.at(-1)!.back).toBeCloseTo(3.0, 9);
-    expect(steps.at(-1)!.top).toBeCloseTo(2.6, 9);
-    for (let i = 1; i < steps.length; i += 1) {
-      expect(steps[i]!.front).toBeCloseTo(steps[i - 1]!.back, 9);
-      expect(steps[i]!.top).toBeGreaterThan(steps[i - 1]!.top);
-    }
+    for (let i = 1; i < steps.length; i += 1) expect(steps[i]!.front).toBeCloseTo(steps[i - 1]!.back, 9);
     // Never fewer than two, however short.
-    expect(homeMapFlightSteps(0.2, 0.4)).toHaveLength(2);
+    expect(homeMapStairBlocks("stairsFlight", 0.9, 0.2)).toHaveLength(2);
   });
 });
 

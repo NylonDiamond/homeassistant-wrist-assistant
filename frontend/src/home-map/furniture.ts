@@ -24,27 +24,25 @@
 // body colours, read from the model's materials, which the editor's plan
 // draws its top view in (`homeMapPlanLook`). A piece with `built` has no
 // model file: the 3D view builds it to the thing's own box (a flight of
-// stairs, its steps by `homeMapFlightSteps`). Nothing here draws;
+// stairs, its steps by `homeMapStairBlocks`). Nothing here draws;
 // `scene3d.ts` and `furniture-art.ts` do.
 // This file is the editor's alone: the catalog never reaches the panel's
 // first download, and three.js never reaches this file's chunk.
 
 import catalogJson from "./furniture-catalog.json";
 import type { HomeFurnitureLook } from "./furniture-art.js";
-import type { HomeMapFurniturePiece } from "./furniture-rules.js";
-import { HOME_DOWN_FLIGHT_MODEL } from "./geometry.js";
-import type { HomeMapObject } from "./model.js";
+import type { HomeMapFurniturePiece, HomeMapStairShape } from "./furniture-rules.js";
+import { homeDownFlightModel } from "./geometry.js";
+import type { HomeMapObject, HomeMapRoom } from "./model.js";
 
 export {
   type HomeMapBuiltPiece,
-  type HomeMapFlightStep,
   type HomeMapFurniturePiece,
   type HomeMapLampCast,
   type HomeMapLampChoice,
   HOME_MAP_LAMP_CHOICES,
   HOME_MAP_LAMP_CHOICE_MODELS,
   HOME_MAP_TREAD,
-  homeMapFlightSteps,
   homeMapFloorStairsGoDown,
   homeMapHoldPiece,
   homeMapHoldSpot,
@@ -95,7 +93,19 @@ export interface HomeMapFurnitureCatalog {
   pieces: HomeMapFurniturePiece[];
 }
 
-export const HOME_MAP_FURNITURE: HomeMapFurnitureCatalog = catalogJson as unknown as HomeMapFurnitureCatalog;
+/** The file's pieces, and beside its flight of stairs the ones that turn: the
+ * same piece in another shape, which the file the apps share does not list. */
+export const HOME_MAP_FURNITURE: HomeMapFurnitureCatalog = withStairs(catalogJson as unknown as HomeMapFurnitureCatalog);
+
+function withStairs(file: HomeMapFurnitureCatalog): HomeMapFurnitureCatalog {
+  const turning: readonly [Exclude<HomeMapStairShape, "stairsFlight">, string, [number, number, number]][] = [
+    ["stairsLeft", "Corner stairs, left", [2.4, 2.4, 2.6]],
+    ["stairsRight", "Corner stairs, right", [2.4, 2.4, 2.6]],
+    ["stairsBackLeft", "U stairs, left", [2.0, 2.4, 2.6]],
+    ["stairsBackRight", "U stairs, right", [2.0, 2.4, 2.6]],
+  ];
+  return { ...file, pieces: file.pieces.flatMap((p) => (p.id === "stairsFlight" ? [p, ...turning.map(([id, name, size]) => ({ ...p, id, name, size, built: id }))] : [p])) };
+}
 
 const byId = new Map(HOME_MAP_FURNITURE.pieces.map((p) => [p.id, p]));
 
@@ -120,18 +130,32 @@ export function homeMapPieceOf(object: Pick<HomeMapObject, "kind" | "model" | "s
   return homeMapPiece(HOME_MAP_FURNITURE.defaults[object.kind]);
 }
 
+/** What only a kitchen has. */
+const KITCHEN_KINDS: ReadonlySet<string> = new Set(["stove", "oven", "dishwasher"]);
+
+/** The piece a thing draws as in its room. RoomPlan calls every cupboard
+ * storage: one that hangs is a wall cupboard, and a low one in a kitchen
+ * stands under its top. The app's `piece(for:in:)`. */
+export function homeMapPieceIn(object: HomeMapObject, room: Pick<HomeMapRoom, "objects">): HomeMapFurniturePiece | undefined {
+  const usual = homeMapPieceOf(object);
+  if (object.kind !== "storage" || object.model !== undefined) return usual;
+  const lift = object.lift ?? 0, [, depth, height] = object.size;
+  if (lift >= 0.9) return homeMapPiece("kitchenCabinetUpper") ?? usual;
+  if (lift >= 0.2 || height < 0.7 || height > 1.15 || depth < 0.45 || !room.objects.some((o) => o.hidden !== true && KITCHEN_KINDS.has(o.kind))) return usual;
+  return homeMapPiece("kitchenCabinet") ?? usual;
+}
+
 /** How the editor's plan draws a thing from above: as the piece the 3D
  * view draws it as (`homeMapPieceOf`, so a scanned thing with no `model`
  * is its kind's default piece there too), in the piece's own colours
  * (`paint`) under the thing's own fabric and wood. A thing with no piece
  * keeps its kind and draws as it always did. `stairsDown` is the floor's
  * pick for stairs with no `goes` of their own (`homeMapFloorStairsGoDown`);
- * stairs that go down are drawn as the built flight going down, whatever
- * their model (`HOME_DOWN_FLIGHT_MODEL`). */
+ * stairs that go down are drawn as a built flight going down
+ * (`homeDownFlightModel`). */
 export function homeMapPlanLook(object: HomeMapObject, stairsDown = false): HomeFurnitureLook {
   const down = object.kind === "stairs" && (object.goes === undefined ? stairsDown : object.goes === "down");
-  // Every flight going down is the built flight, whatever its model.
-  const piece = down ? homeMapPiece(HOME_DOWN_FLIGHT_MODEL) : homeMapPieceOf(object);
+  const piece = down ? homeMapPiece(homeDownFlightModel(object.model)) : homeMapPieceOf(object);
   if (piece === undefined) return { model: object.model, fabric: object.fabric, wood: object.wood, ...(down ? { down } : {}) };
   const paint = piece.paint;
   return {

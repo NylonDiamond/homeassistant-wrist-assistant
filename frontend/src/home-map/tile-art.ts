@@ -823,7 +823,7 @@ function drawPlan(ctx: Ctx): SVGTemplateResult[] {
       const place = `translate(${r2(cx)} ${r2(cy)}) rotate(${r3((box.angle * 180) / Math.PI)}) scale(1 ${back > 0 ? -1 : 1})`;
       const blur = Math.min(Math.max(Math.min(w, d) * 0.08, 1.5), 4);
       const kind = look.kind ?? object.kind;
-      const shadow = homeFurnitureOutline(kind, w, d, "rgba(0,0,0,0.45)", look);
+      const shadow = homeFurnitureOutline(kind, w, d, "rgba(0,0,0,0.45)", look, P.scale);
       const art = homeFurnitureArt(kind, w, d, P.scale, look);
       out.push(shadow === nothing ? svg`<g class="hmt-piece" data-kind=${object.kind}><g transform=${place}>${art}</g></g>` : svg`<g class="hmt-piece" data-kind=${object.kind}>
           <g transform=${`translate(0 1.5) ${place}`} filter=${defs.blur(blur / 2)}>${shadow}</g>
