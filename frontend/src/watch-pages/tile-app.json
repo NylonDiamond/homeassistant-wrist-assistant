@@ -841,7 +841,7 @@
         "black"
       ],
       "hexDigits": [3, 6, 8],
-      "rowTaps": "[tap:ACTION VALUE] draws nothing and takes no width. ACTION is the first word (any case): maps, link, page, refresh, toggle, script, scene, control, service or http; VALUE is the rest, trimmed. A tap on the row it sits on runs it on the devices. The first marker on a line that reads is the row's action; an unknown ACTION or a missing VALUE is none.",
+      "rowTaps": "[tap:ACTION VALUE] draws nothing and takes no width. ACTION is the first word (any case): maps, link, page, refresh, toggle, script, scene, control, service or http; VALUE is the rest, trimmed. A tap on the row it sits on runs it on the devices. When a line names several different actions, each runs from its own cell: the first marker in a cell that reads is the cell's action, and one written right before an icon goes with that icon. An unknown ACTION or a missing VALUE is none.",
       "colorRule": "A color is one of colorNames (any case), else 3, 6 or 8 hex digits with or without #, 8 being RRGGBBAA. Anything else is no color: the icon takes the text color.",
       "samples": [
         {
