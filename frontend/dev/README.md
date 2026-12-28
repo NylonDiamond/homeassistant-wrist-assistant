@@ -38,6 +38,19 @@ The editor opens one page of the library:
   `harness-panel.ts`; the code `PAD234` pairs an iPad.
 - `?ipad` with any of them for a home that has an iPad with pages of its own.
 
+## The Home map
+
+http://localhost:8765/map-harness.html is the map editor alone, on a made-up
+home of ten furnished rooms (`map-home.ts`) with lights that are on and off:
+
+- `?kinds` for one room with every piece of the furniture catalog in it.
+- `?style=oak` (`light`, `dark`) for the home in that style, `?dark` for the
+  panel's dark skin, `?off` for every light off.
+- `?quality=high` or `low` for the 3D view's quality.
+
+`shot-map.mjs` opens the same page in a headless Chromium of its own, to click
+through it, take pictures and time a frame (`openMap`, `TIME`).
+
 The build never touches the panel's bundle or `build.mjs`. `dev/dist/` is
 ignored by git.
 

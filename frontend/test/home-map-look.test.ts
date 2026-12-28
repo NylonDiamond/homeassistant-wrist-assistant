@@ -1,6 +1,6 @@
 // The realistic look of the 3D view (`look/`): the pieces are the app's, built
 // from its numbers, so each is held to what the app's own code made of the
-// same thing (`fixtures/home-look-pieces.json`, written from `HomeLook/`); how
+// same thing (`fixtures-home-look/pieces.json`, written from `HomeLook/`); how
 // a room's things stand; its floors, walls and doors; and which catalog pieces
 // still need their model file.
 
@@ -29,7 +29,7 @@ interface Case {
   area?: Record<string, number>;
   tint?: number[];
 }
-const CASES = JSON.parse(readFileSync(join(__dirname, "fixtures", "home-look-pieces.json"), "utf8")) as Case[];
+const CASES = JSON.parse(readFileSync(join(__dirname, "fixtures-home-look", "pieces.json"), "utf8")) as Case[];
 
 /** What a pile is made of, as the fixture says it. */
 function sum(pile: ReturnType<typeof lookPile>) {

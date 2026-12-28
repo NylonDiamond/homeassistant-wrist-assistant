@@ -120,7 +120,8 @@ export class HomeStylePanel {
   /** What the home is made of: a style, and over it its walls, floors and
    * seats, each pick showing in the 3D view and saved at once. */
   private homeSide(ctx: HomeMapEditorContext): TemplateResult {
-    const decor = ctx.doc.decor;
+    // With a colour being picked in it, so its field holds what it shows.
+    const decor = ctx.decor;
     const base = ctx.furnitureBase;
     const style = homeDecorStyle(decor), floor = homeDecorFloor(decor);
     const set = (change: HomeDecorChange) => ctx.apply((d) => setHomeDecor(d, change));

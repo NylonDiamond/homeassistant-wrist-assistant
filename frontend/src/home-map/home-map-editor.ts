@@ -1036,6 +1036,7 @@ export class WaHomeMapEditor extends LitElement {
       toPlan: (x, y) => this.toPlan(x, y),
       apply: (op, options) => this.apply(op, options),
       preview: (op) => this.preview(op),
+      decor: (this.previewDoc ?? this.doc)?.decor,
       showModel: this.viewKind !== "flat" || !this.model3d || this.bundleUrl === undefined ? undefined : () => { this.viewKind = "both"; },
       select: (sel) => this.select(sel),
       setFloor: (id) => this.setFloor(id),

@@ -44,7 +44,7 @@ import type { HomeMapOp, HomeMapThingRef } from "./edit-ops.js";
 import type { HomeMapDeviceEntry } from "./devices-model.js";
 import type { HomeMapView } from "./editor-view.js";
 import type { HomeMapPageStep } from "./page-step.js";
-import type { HomeMapDocument, HomeMapFloor, HomeMapScans, HomePoint } from "./model.js";
+import type { HomeMapDecor, HomeMapDocument, HomeMapFloor, HomeMapScans, HomePoint } from "./model.js";
 import { homeMapRoomAt, sameHomeMapId } from "./model.js";
 import { homeMapRoomWalls, homeMapThingOfPin } from "./edit-ops.js";
 
@@ -218,6 +218,8 @@ export interface HomeMapEditorContext {
   readonly icons: IconProvider | undefined;
   /** The map as edited, without any drag's preview. */
   readonly doc: HomeMapDocument;
+  /** What the home is made of, with the preview made on it. */
+  readonly decor?: HomeMapDecor | undefined;
   /** The floor on the stage, with the preview made on it. */
   readonly floor: HomeMapFloor;
   readonly selection: HomeMapSelection | undefined;

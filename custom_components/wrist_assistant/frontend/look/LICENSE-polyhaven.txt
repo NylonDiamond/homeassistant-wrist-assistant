@@ -1,0 +1,11 @@
+materials.webp is made from Poly Haven assets (https://polyhaven.com), which
+are in the public domain (CC0 1.0,
+https://creativecommons.org/publicdomain/zero/1.0/).
+
+Materials: dirty_carpet, oak_veneer_01, walnut_veneer, laminate_floor_02,
+herringbone_parquet, interior_tiles, rough_linen, brown_leather, cotton_jersey,
+knitted_fleece, curly_teddy_natural and poly_wool_herringbone.
+The marble picture is our own, made from noise.
+
+style-cozy.jpg, style-oak.jpg, style-light.jpg and style-dark.jpg are our own
+drawings of a room in each home style, made with those materials.

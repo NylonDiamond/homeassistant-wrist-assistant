@@ -142,7 +142,7 @@ export const editorStyles = css`
      floor switcher where the page switcher sits, then the view, undo and
      redo, Saved and the keys at the right. */
   .hme-bar {
-    min-height: 58px; display: flex; align-items: center; gap: 7px; padding: 8px 12px; flex-wrap: wrap;
+    flex: none; min-height: 58px; display: flex; align-items: center; gap: 7px; padding: 8px 12px; flex-wrap: wrap;
     border-bottom: 1px solid var(--wa-line); background: var(--wa-raised);
   }
   .hme-bar svg.ui-icon { width: 15px; height: 15px; display: block; flex: none; }
