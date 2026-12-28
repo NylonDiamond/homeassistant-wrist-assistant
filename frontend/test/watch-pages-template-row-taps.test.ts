@@ -110,6 +110,36 @@ describe("templateSourceTaps", () => {
     expect(read(`A${ta}${tb}[col]B[tap:refresh]`)).toEqual([["cell", false], ["cell", true], ["cell", false]]);
   });
 
+  it("reads an icon marker with no name as words, as the tile draws it", () => {
+    const read = (line: string) => templateSourceTaps(scanTemplateSource(line)).map((t) => [/on this (\w+)/.exec(t.reading.text)?.[1], t.later]);
+    expect(read("A[tap:toggle light.a] [icon:] B[tap:refresh]")).toEqual([["row", false], ["row", true]]);
+    expect(read("A [tap:toggle light.a][icon:] x[col]B[tap:refresh]")).toEqual([["cell", false], ["cell", false]]);
+    expect(templateTapDrawnCells("A [tap:toggle light.a][icon:] x[col]B[tap:refresh]", 0)).toEqual([0, 1]);
+    expect(templateTapDrawnCells("A[tap:toggle light.a] [icon:] B[tap:refresh]", 0)).toBeUndefined();
+  });
+
+  it("never calls a marker a second one when the first may not be drawn with it", () => {
+    const ta = "[tap:toggle light.a]", tb = "[tap:control light.b]";
+    const read = (line: string) => templateSourceTaps(scanTemplateSource(line)).map((t) => [/on this (\w+)/.exec(t.reading.text)?.[1], t.later]);
+    // Only one of these is ever drawn, and it is the whole row's.
+    const alone = [["row", false], ["row", false]];
+    expect(read(`{% if a %}A${ta}{% else %}B${tb}{% endif %}`)).toEqual(alone);
+    expect(read(`{%- if a -%}[icon:star]${ta}{%- elif b -%}[icon:moon]${tb}{%- endif -%}`)).toEqual(alone);
+    expect(read(`{% if a %}A${ta}\n{% else %}B${tb}\n{% endif %}`)).toEqual(alone);
+    // The first is left out some of the time, or the loop may have made a new cell or row.
+    expect(read(`{% if a %}A${ta}{% endif %}B${tb}`)).toEqual(alone);
+    expect(read(`A${ta}{% for e in x %}B${tb}[col]{% endfor %}`).map((t) => t[1])).toEqual([false, false]);
+    expect(read(`A${ta}{% for e in x %}B${tb}\n{% endfor %}`)).toEqual(alone);
+    // The words that part the second from its icon may be left out.
+    expect(read(`A${ta} ${tb}{% if a %}x {% endif %}[icon:moon] B`).map((t) => t[1])).toEqual([false, false]);
+    // The first is there whenever the second is.
+    expect(read(`A${ta}{% if a %}B${tb}{% endif %}`)).toEqual([["row", false], ["row", true]]);
+    expect(read(`{% if a %}A${ta}${tb}{% else %}B{% endif %}`)).toEqual([["row", false], ["row", true]]);
+    expect(read(`{% for e in x %}A${ta}${tb}\n{% endfor %}`)).toEqual([["row", false], ["row", true]]);
+    // Beside a cell of its own, each branch still names a cell.
+    expect(read(`{% if a %}A${ta}{% else %}B${tb}{% endif %}[col]C[tap:refresh]`)).toEqual([["cell", false], ["cell", false], ["cell", false]]);
+  });
+
   it("knows a marker in a loop", () => {
     const text = "{% for e in lights %}{{ e.name }}[tap:toggle {{ e.entity_id }}]\n{% endfor %}After[tap:refresh]";
     const taps = templateSourceTaps(scanTemplateSource(text));
