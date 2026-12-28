@@ -511,7 +511,7 @@ def test_a_deleted_user_is_told_apart_from_a_disabled_one(bound_user) -> None:
 
 
 def _user_gone_namespace(signed: list) -> dict[str, Any]:
-    def sign_response(secret, op, watch_id, ts, body, *, version, algo):
+    def sign_response(secret, op, watch_id, ts, body, *, version, algo, nonce=""):
         signed.append((secret, op, watch_id, ts, body, version, algo))
         return "sig"
 
@@ -548,7 +548,7 @@ def test_a_device_whose_user_was_deleted_gets_a_signed_403(caplog) -> None:
     signed: list = []
     namespace = _user_gone_namespace(signed)
     validated = types.SimpleNamespace(
-        watch_id="SIMULATOR", op="delta", version=2, algo="hmac-sha256"
+        watch_id="SIMULATOR", op="delta", version=2, algo="hmac-sha256", nonce="n1"
     )
     with caplog.at_level(logging.INFO, logger="test_user_gone"):
         first = namespace["_user_gone_response"](validated, b"k" * 32, "v2/delta")
@@ -578,7 +578,7 @@ def test_a_device_whose_user_may_not_sign_in_gets_a_signed_403(caplog) -> None:
     signed: list = []
     namespace = _user_gone_namespace(signed)
     validated = types.SimpleNamespace(
-        watch_id="SIMULATOR", op="action", version=2, algo="hmac-sha256"
+        watch_id="SIMULATOR", op="action", version=2, algo="hmac-sha256", nonce="n1"
     )
     with caplog.at_level(logging.INFO, logger="test_user_gone"):
         reply = namespace["_not_allowed_response"](validated, b"k" * 32)
@@ -790,6 +790,7 @@ class _ServiceCtx:
         self.op = "service"
         self.version = 2
         self.algo = "hmac-sha256"
+        self.nonce = "n1"
         self.secret_bytes = b"k" * 32
 
     def new_context(self) -> str:
@@ -810,7 +811,7 @@ def _service_env(handler: Any, window: float = 0.05) -> tuple[Any, Any, list, li
     each call and then runs ``handler`` (an async callable) in its place."""
     signed: list = []
 
-    def sign_response(secret, op, watch_id, ts, body, *, version, algo):
+    def sign_response(secret, op, watch_id, ts, body, *, version, algo, nonce=""):
         signed.append((secret, op, watch_id, body, version, algo))
         return "sig"
 

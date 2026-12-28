@@ -1310,11 +1310,6 @@ export function watchSaveSpeakerWarning(
   };
 }
 
-/** A warning tile's key, for lists: page id and tile id. */
-export function watchSpeakerWarningKey(t: WatchSpeakerWarningTile): string {
-  return `${watchPageId(t.page)}:${String(t.tile.id)}`;
-}
-
 // ── Point control ────────────────────────────────────────────────────────
 
 /** A point control switch as the `behavior` document holds it. */

@@ -209,7 +209,7 @@ def delta():
 
         def validate_wa_request(request: Any, _body: bytes, _secrets: Any, _nonces: Any) -> Any:
             return types.SimpleNamespace(
-                watch_id=request.signer, op="delta", version=2, algo="hmac-sha256"
+                watch_id=request.signer, op="delta", version=2, algo="hmac-sha256", nonce="n1"
             )
 
         namespace["_read_capped_body"] = _read_capped_body

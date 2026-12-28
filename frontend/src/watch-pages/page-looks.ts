@@ -60,8 +60,6 @@ export function pageLooksOffered(worn: PageLook | undefined): readonly (typeof P
 /** The kinds whose level is the thing itself. A player's volume is not. */
 const LEVEL_KINDS: ReadonlySet<string> = new Set(["light", "fan", "cover", "valve"]);
 const LEVEL_GROUPS = ["light", "fan", "shade"] as const;
-/** The kinds that keep their icon or cover in Calm: there it says what plays. */
-const KEEPS_ICON: ReadonlySet<string> = new Set(["media_player", "music_hub"]);
 const ICON_GROUPS = ["player", "speaker"] as const;
 /** What Calm takes off a tile. */
 const EFFECTS = ["tileAnimation", "overlayStyle", "backgroundPattern"] as const;

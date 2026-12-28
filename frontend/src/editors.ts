@@ -10720,7 +10720,6 @@ function bezelGaugeEditor(
     ${g.maxLabel ? valueEditor(host, g.maxLabel, (val) => upd((l) => { l.bezelGauge!.maxLabel = val; }, "gmaxlab"), { label: "Max label", key: "fam-corner-gmaxlab" }) : nothing}`;
 }
 
-export const FAMILY_OPTIONS = DRAWABLE_FAMILIES.map((f): [FamilyKind, string] => [f, familyTitle(f)]);
 export type { Comparison };
 
 // ── Rules ─────────────────────────────────────────────────────────────────

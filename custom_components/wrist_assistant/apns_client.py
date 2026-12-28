@@ -352,11 +352,6 @@ class APNsClient:
                 return None
         return None
 
-    @staticmethod
-    def is_dead_token(reason: str | None) -> bool:
-        """Return True if the relay reason indicates a permanently invalid token."""
-        return is_dead_token_reason(reason)
-
 
 def _normalize_environment_value(value: object, *, default: str) -> str:
     """Normalize a relay response environment field."""

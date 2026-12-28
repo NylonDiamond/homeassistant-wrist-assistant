@@ -82,11 +82,6 @@ export function watchCameraRows(hass: HassLike, onLoad: () => void): CameraFrami
   return undefined;
 }
 
-/** Forget the rows, so the next call fetches them again (a test). */
-export function forgetWatchCameraRows(): void {
-  cameraRows = undefined;
-}
-
 // ── the stage's live tiles switch ────────────────────────────────────────
 
 const LIVE_TILES_KEY = "wa-editor-live-cameras";

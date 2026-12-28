@@ -1462,7 +1462,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     @callback
     def _timer_entity_changed(event: Event) -> None:
         entity_id = event.data.get("entity_id")
-        if not isinstance(entity_id, str) or timed_actions.get(entity_id) is None:
+        if not isinstance(entity_id, str) or not timed_actions.follows(entity_id):
             return
         new_state = event.data.get("new_state")
         old_state = event.data.get("old_state")

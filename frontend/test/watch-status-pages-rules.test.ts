@@ -135,12 +135,15 @@ describe("the values a row shows", () => {
 
   it("names locks, alarm panels and the on/off domains in the table's words", () => {
     expect(formatStatusValue(s("locked"), "lock", true)).toBe("Locked");
-    expect(formatStatusValue(s("jammed"), "lock", true)).toBe("Unlocked");
+    expect(formatStatusValue(s("jammed"), "lock", true)).toBe("Jammed");
+    expect(formatStatusValue(s("unlocked"), "lock", true)).toBe("Unlocked");
+    expect(formatStatusValue(s("unavailable"), "lock", true)).toBe("N/A");
+    expect(formatStatusValue(s("unknown"), "alarm_control_panel", true)).toBe("N/A");
     expect(formatStatusValue(s("armed_custom_bypass"), "alarm_control_panel", true)).toBe("Custom Bypass");
     expect(formatStatusValue(s("triggered"), "alarm_control_panel", true)).toBe("Triggered!");
-    expect(formatStatusValue(s("weird"), "alarm_control_panel", true)).toBe("Disarmed");
+    expect(formatStatusValue(s("weird"), "alarm_control_panel", true)).toBe("Weird");
     expect(formatStatusValue(s("on"), "fan", true)).toBe("On");
-    expect(formatStatusValue(s("unavailable"), "switch", true)).toBe("Off");
+    expect(formatStatusValue(s("unavailable"), "switch", true)).toBe("N/A");
   });
 
   it("writes a climate entity's current temperature, rounded or to one decimal", () => {
@@ -173,11 +176,13 @@ describe("the values a row shows", () => {
 
   it("colors by domain and state", () => {
     expect(statusColorName("lock", "locked")).toBe("green");
-    expect(statusColorName("lock", undefined)).toBe("orange");
+    expect(statusColorName("lock", undefined)).toBe("secondary");
+    expect(statusColorName("lock", "jammed")).toBe("orange");
+    expect(statusColorName("alarm_control_panel", "unavailable")).toBe("secondary");
     expect(statusColorName("alarm_control_panel", "disarmed")).toBe("orange");
     expect(statusColorName("alarm_control_panel", "armed_away")).toBe("green");
     expect(statusColorName("light", "on")).toBe("yellow");
-    expect(statusColorName("light", undefined)).toBe("gray");
+    expect(statusColorName("light", undefined)).toBe("secondary");
     expect(statusColorName("cover", "opening")).toBe("orange");
     expect(statusColorName("cover", "stopped")).toBe("secondary");
     expect(statusColorName("climate", "off")).toBe("cyan");
@@ -257,8 +262,8 @@ describe("the preview fill of the five system pages", () => {
     expect(fill("Who's Home")).toEqual([["Jesse", "Home", "secondary"]]);
   });
 
-  it("Room Temps: every temperature sensor whatever its state, rounded with its unit (the unit comes before the words, so unavailable keeps it)", () => {
-    expect(fill("Room Temps")).toEqual([["Attic", "unavailable°C", "secondary"], ["Living Room", "22°C", "secondary"]]);
+  it("Room Temps: every temperature sensor whatever its state, rounded with its unit; N/A has none", () => {
+    expect(fill("Room Temps")).toEqual([["Attic", "N/A", "secondary"], ["Living Room", "22°C", "secondary"]]);
   });
 
   it("Doors & Windows: the openings that are open, of the four classes", () => {

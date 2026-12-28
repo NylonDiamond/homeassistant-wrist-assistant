@@ -556,7 +556,6 @@ export function ownScreenBlurb(id: WatchScreen["id"], kind: "watch" | "iphone"):
  * the last whole rather than cutting it; the door's count says how many
  * there are. */
 export const HOME_PAGE_THUMBS = 4;
-export const HOME_PAGE_THUMB_WIDTH = 38;
 
 /** The pages a watch's Pages door draws, small, in the watch's order: the
  * first `max` the watch swipes between (not hidden, not its own system

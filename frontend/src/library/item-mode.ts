@@ -246,12 +246,6 @@ export function previewLabel(kind: PreviewKind, names: readonly string[]): strin
   return `${word} · ${names.join(", ")}`;
 }
 
-/** The tag in the bar, before the picker: one thing for every device that
- * has it, the pair of a device's own screens' "Not shared". */
-export function renderLibraryTag(): TemplateResult {
-  return html`<span class="lib-mode-tag" title="One for every device that has it. A save reaches all of them.">Shared</span>`;
-}
-
 // ── the devices, in the bar ──────────────────────────────────────────────
 
 /** The question over the ticks. */

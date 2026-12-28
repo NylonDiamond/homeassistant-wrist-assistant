@@ -111,7 +111,7 @@ import { type TemplateCell, type TemplateColumnLook, TEMPLATE_CELL_GAP, TEMPLATE
 import { type TemplateLayoutPart, templateLayoutParts, templatePartKey, resolveTemplateLayout } from "./template-layout.js";
 import { type TemplateFit, type TemplateFitDevice, TEMPLATE_FIT_METRICS, TEMPLATE_INTER_ROW, templateTextFit, templateTextUnits } from "./template-fit.js";
 import { TILE_FONT_STACK, onTileFontLoaded, tileFontLoaded } from "../font.js";
-import { templateIconColor, templateRichTextSegments } from "./rich-text.js";
+import { templateIconColor } from "./rich-text.js";
 import { renderWatchFrame } from "../watch-frame.js";
 import { FIT_STRIP_ROWS, fitDrawnTile, fitPageRows, fitRowTop, fitSmallestTile, fitsOnScreen, fittedLayout, fitState, WATCH_FIT_BOTTOM_ROOM, type FitState } from "./fit-rows.js";
 import {
@@ -2238,21 +2238,6 @@ export function watchTemplateTileLook(tile: WatchPageTile, input: Pick<WatchPage
   if (result === undefined) return { kind: "text", text: "...", multiLine: false, ink, pending: true };
   if (!result.ok) return { kind: "error", error: result.error };
   return { kind: "text", text: result.value, multiLine: result.value.includes("\n"), ink, pending: false };
-}
-
-/** The rendered text with its `[icon:]` markers drawn as symbols the size of
- * the text, each in its own color or the text's. A symbol the provider does
- * not know draws nothing, as `Image(systemName:)` does. The stage's
- * template tile and the Template task's Preview both draw through it. */
-export function watchTemplateRichText(text: string, ink: string, px: number, icons: IconProvider | undefined): TemplateResult[] {
-  return templateRichTextSegments(text).map((segment) => {
-    if (segment.kind === "text") return html`${segment.text}`;
-    const own = segment.color === undefined ? undefined : templateIconColor(segment.color);
-    const glyph = icons?.render(segment.symbol, px, own?.hex ?? ink);
-    if (glyph === undefined) return html``;
-    const fade = own !== undefined && own.alpha < 1 ? `opacity:${own.alpha}` : "";
-    return html`<svg class="wp-tpl-icon" width=${px} height=${px} viewBox=${`0 0 ${px} ${px}`} style=${fade} aria-hidden="true">${glyph}</svg>`;
-  });
 }
 
 /** A symbol of a template's text, its viewBox shown whole in a box of `wide`

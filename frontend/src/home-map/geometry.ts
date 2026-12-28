@@ -571,11 +571,6 @@ export function homePolygonArea(polygon: readonly HomePoint[]): number {
   return sum / 2;
 }
 
-/** The plan box a room covers: its outline and its walls. */
-export function homeRoomBounds(room: Pick<HomeMapRoom, "outline" | "walls">): { minX: number; minY: number; maxX: number; maxY: number } | undefined {
-  return homePointBounds([...room.outline, ...room.walls.flatMap((w) => [w.a, w.b])]);
-}
-
 /** `p` turned `degrees` round `pivot`, clockwise on the y-down plan. */
 export function homeTurnPoint(p: readonly number[], pivot: readonly number[], degrees: number): HomePoint {
   const angle = (degrees * Math.PI) / 180;
@@ -647,20 +642,6 @@ export function homeLineCrossing(p: HomePoint, d: HomePoint, q: HomePoint, e: Ho
   if (Math.abs(den) < 1e-9) return undefined;
   const t = ((q[0] - p[0]) * e[1] - (q[1] - p[1]) * e[0]) / den;
   return [p[0] + d[0] * t, p[1] + d[1] * t];
-}
-
-/** Where two segments cross, their ends included; undefined when they do
- * not, or lie along one line. */
-export function homeSegmentCrossing(a1: HomePoint, a2: HomePoint, b1: HomePoint, b2: HomePoint): HomePoint | undefined {
-  const d: HomePoint = [a2[0] - a1[0], a2[1] - a1[1]];
-  const e: HomePoint = [b2[0] - b1[0], b2[1] - b1[1]];
-  const den = d[0] * e[1] - d[1] * e[0];
-  if (Math.abs(den) < 1e-12) return undefined;
-  const t = ((b1[0] - a1[0]) * e[1] - (b1[1] - a1[1]) * e[0]) / den;
-  const u = ((b1[0] - a1[0]) * d[1] - (b1[1] - a1[1]) * d[0]) / den;
-  const eps = 1e-9;
-  if (t < -eps || t > 1 + eps || u < -eps || u > 1 + eps) return undefined;
-  return [a1[0] + d[0] * t, a1[1] + d[1] * t];
 }
 
 /** The part of a polygon on one side of the line from `a` to `b`: where

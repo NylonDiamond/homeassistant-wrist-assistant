@@ -5,9 +5,8 @@
 // page switcher is its own card in the page editor (`switcher-settings.ts`),
 // since a device's Menus screen, where it used to be, is gone (plan step 4).
 //
-// `<wa-page-editor>` draws the card through `renderPageLookCard`, which holds
-// each section's body (`renderPageSettingBody`) under its heading and ends
-// with Reset page (`renderPageReset`). The fields are the tile settings' own
+// `<wa-page-editor>` draws each section's body (`renderPageSettingBody`) under
+// its heading and ends with Reset page (`renderPageReset`). The fields are the tile settings' own
 // (`tile-settings.ts`), under a scope of the page so their typed text and
 // refusals never mix with a tile's. Every edit goes through the setters of
 // `page-settings-model.ts` and reads the document at the moment it commits.
@@ -101,9 +100,6 @@ export const WATCH_PAGE_SECTION_TITLES: Readonly<Record<WatchPageSection, string
   background: "Background",
   title: "Page title",
 };
-
-/** The Look card's sections, in the order drawn. */
-const LOOK_SECTIONS: readonly WatchPageSettingSection[] = ["style", "theme", "background", "title"];
 
 /** The breadcrumb chip's color for the page itself, the complication's in
  * the complication editor. */
@@ -217,28 +213,6 @@ export const PAGE_DEVICES_FOLD: FoldId = Object.freeze({ module: KEY, section: "
 /** A map page's Map card's fold (`map-page.ts`): its tile's floor, room and
  * look. */
 export const PAGE_MAP_FOLD: FoldId = Object.freeze({ module: KEY, section: "map" });
-
-/**
- * The inspector's Look card for `host.page`, in the Look hue: Theme,
- * Background and Page title, each under a heading with the changed dot while
- * it holds a value of the page's own, then Reset page while it would change
- * something. Folded, it says the three in a line.
- */
-export function renderPageLookCard(host: WatchPagesEditorHost): TemplateResult {
-  const page = host.page;
-  const changed = LOOK_SECTIONS.filter((section) => watchPageSectionChanged(page, section));
-  return html`<section class="ts-grp ts-look pe-pg-card ps-look" data-group="look" data-sec=${`${KEY}:look`} style=${`--wa-sec:${SECTION_COLOR.look}`}>
-    <div class="ts-grp-h"><h4 class="ts-grp-t">Look</h4>${changed.length === 0 ? nothing
-      : html`<span class="ts-grp-n"><i aria-hidden="true"></i>${changed.length} changed</span>`}</div>
-    <div class="sec-b ps-look-b">
-      ${LOOK_SECTIONS.map((section) => html`<div class="ps-part" data-section=${section}>
-        <div class="ts-sub-h ps-sub-h" data-section=${section}><span>${WATCH_PAGE_SECTION_TITLES[section]}</span>${changed.includes(section)
-          ? html`<span class="ps-sub-dot" aria-label="Changed"></span>` : nothing}</div>
-        ${renderPageSettingBody(host, section)}</div>`)}
-      ${renderPageReset(host)}
-    </div>
-  </section>`;
-}
 
 /** What a plain card of the page's view is made of. */
 export interface PageCardOptions {

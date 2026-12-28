@@ -188,13 +188,9 @@ export class WatchPagesDraft {
     return this._undo[this._undo.length - 1];
   }
 
-  /** How many steps undo and redo can take. */
+  /** How many steps undo can take. */
   get undoDepth(): number {
     return this._undo.length;
-  }
-
-  get redoDepth(): number {
-    return this._redo.length;
   }
 
   /**
@@ -376,13 +372,6 @@ export class WatchPagesDraft {
     side.step.again();
     this.sideWent(side.step, false);
     return true;
-  }
-
-  /** Makes `base` the document again, as one step that undo takes back.
-   * Returns whether the document changed. */
-  discard(): boolean {
-    this._coalesceKey = undefined;
-    return this.apply(this._base);
   }
 
   /** The page is opened: as it is now is what `putBack` goes back to. */

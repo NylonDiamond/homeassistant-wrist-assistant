@@ -537,6 +537,10 @@ class TimedActions:
         self._retries: dict[str, Callable[[], None]] = {}
         # Their timers.
         self._waiting: dict[str, Timer] = {}
+        # Timers whose end action runs right now. A lock may take half a
+        # minute to fail, and what happens meanwhile counts: one that got
+        # there or was cancelled leaves here, and is never tried again.
+        self._ending: dict[str, Timer] = {}
         # Players that are idle, and the next step of a softer end.
         self._idles: dict[str, Callable[[], None]] = {}
         self._fades: dict[str, Callable[[], None]] = {}
@@ -639,6 +643,15 @@ class TimedActions:
     def get(self, entity_id: str) -> Timer | None:
         return self._timers.get(entity_id)
 
+    def follows(self, entity_id: str) -> bool:
+        """Whether a change of the entity matters here: a timer runs on it,
+        its end action runs, or one that failed waits for its next try."""
+        return entity_id in self._timers or self._unfinished(entity_id) is not None
+
+    def _unfinished(self, entity_id: str) -> Timer | None:
+        """The timer whose time is up and whose end is not done yet."""
+        return self._ending.get(entity_id) or self._waiting.get(entity_id)
+
     # ── the ops ───────────────────────────────────────────────────────
 
     def _until(self, until: Any) -> float:
@@ -701,7 +714,7 @@ class TimedActions:
         # The old timer goes first, so the state change below cannot drop the
         # new one. A failed call puts it back: the disk still holds it.
         old = self._timers.get(entity_id)
-        faded = old or self._waiting.get(entity_id)
+        faded = old or self._unfinished(entity_id)
         self._drop(entity_id)
         if act_now:
             try:
@@ -827,6 +840,9 @@ class TimedActions:
         or None when it ended."""
         entity_id = _valid_entity(entity_id)
         timer = self._timers.get(entity_id)
+        if timer is None and end == "cancel":
+            # Its time is up, but a failed end would be tried again.
+            timer = self._unfinished(entity_id)
         if timer is None:
             raise TimedActionError("no_timer", "no timer runs on that entity")
         if not await self._hooks.may_control(user_id, entity_id):
@@ -882,6 +898,12 @@ class TimedActions:
         the timer's first minute may not have settled yet."""
         timer = self._timers.get(entity_id)
         if timer is None:
+            unfinished = self._unfinished(entity_id)
+            if unfinished is not None and _is_at(entity_id, unfinished.end, state):
+                # It got there. Any next try must go now: somebody may lock
+                # the door again, and it would unlock it.
+                self._drop(entity_id)
+                self._ended(unfinished, REASON_TIME_UP)
             return
         if timer.end in RUN_ENDS:
             if self._was_run(entity_id, state, before):
@@ -958,28 +980,37 @@ class TimedActions:
 
     async def _async_end(self, timer: Timer, attempt: int) -> None:
         """Do ``timer``'s end action, the ``attempt``-th try. A failed try
-        waits for the next, while there is one."""
+        waits for the next, while there is one. When it was over before the
+        action was done (``_ending``), that was said already."""
         entity_id = timer.entity_id
+        self._ending[entity_id] = timer
+        reason = REASON_TIME_UP
+        failure: TimedActionError | None = None
         try:
             if timer.end == END_RESTORE:
                 reason = await self._async_restore(timer, always=False)
-                if reason != REASON_TIME_UP:
-                    self._ended(timer, reason)
-                    return
             elif timer.end in RUN_ENDS and self._hooks.opens(entity_id):
                 # A script may do something else now than when it was planned.
                 raise TimedActionError("invalid", "it may open, unlock, disarm or sound a siren now")
             else:
                 await self._async_stop(timer, timer.user_id)
         except TimedActionError as err:
-            if err.code == "failed" and timer.end not in RUN_ENDS and attempt < len(END_RETRY_DELAYS):
-                _LOGGER.info("A timer could not %s %s (%s); trying again", timer.end, entity_id, err.message)
+            failure = err
+        finally:
+            is_open = self._ending.get(entity_id) is timer
+            if is_open:
+                del self._ending[entity_id]
+        if not is_open:
+            return
+        if failure is not None and not _is_at(entity_id, timer.end, self._hooks.state_of(entity_id)):
+            if failure.code == "failed" and timer.end not in RUN_ENDS and attempt < len(END_RETRY_DELAYS):
+                _LOGGER.info("A timer could not %s %s (%s); trying again", timer.end, entity_id, failure.message)
                 self._retry(timer, attempt + 1)
                 return
-            _LOGGER.warning("A timer could not %s %s: %s", timer.end, entity_id, err.message)
+            _LOGGER.warning("A timer could not %s %s: %s", timer.end, entity_id, failure.message)
             self._ended(timer, REASON_FAILED)
             return
-        self._ended(timer, REASON_TIME_UP)
+        self._ended(timer, reason)
 
     async def _async_stop(self, timer: Timer, user_id: str | None) -> None:
         """The end action, and for a sound that went round the repeat back to
@@ -1136,6 +1167,7 @@ class TimedActions:
             if cancel is not None:
                 cancel()
         self._waiting.pop(entity_id, None)
+        self._ending.pop(entity_id, None)
         self._timers.pop(entity_id, None)
 
     def _ended(self, timer: Timer, reason: str) -> None:
@@ -1243,6 +1275,10 @@ class HassHooks:
         except Unauthorized as err:
             raise TimedActionError("not_permitted", "this user may not control that entity") from err
         except HomeAssistantError as err:
+            raise TimedActionError("failed", str(err) or type(err).__name__) from err
+        except Exception as err:
+            # An integration may let a plain error out, such as a TimeoutError
+            # of a lock that does not answer. That end failed all the same.
             raise TimedActionError("failed", str(err) or type(err).__name__) from err
 
     def schedule(self, when: float, action: Callable[[], Awaitable[None]]) -> Callable[[], None]:

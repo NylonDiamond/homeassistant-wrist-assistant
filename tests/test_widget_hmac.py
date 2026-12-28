@@ -133,6 +133,43 @@ def test_a_non_ascii_signature_for_a_known_watch_is_refused_not_crashed() -> Non
             _validate(mod, headers)
 
 
+# ── a reply bound to its request ─────────────────────────────────────────
+
+_BOUND = "bound-000102030405060708090a0b0c0d0e0f"
+
+
+def test_a_bound_nonce_is_named_in_the_reply() -> None:
+    """The value both apps test too."""
+    with _loaded_hmac() as mod:
+        sig = mod.sign_response(bytes(range(32)), "service", "TEST-WATCH", 1700000005, b'{"ok":true}', nonce=_BOUND)
+        assert sig == "532d392951f35c38169099ecf9a60c3486a5bae251491b638edc6f6695f84345"
+        other = mod.sign_response(
+            bytes(range(32)), "service", "TEST-WATCH", 1700000005, b'{"ok":true}', nonce=_BOUND[:-1] + "0"
+        )
+        assert other != sig
+
+
+def test_an_older_app_gets_the_plain_reply() -> None:
+    with _loaded_hmac() as mod:
+        plain = mod.sign_response(SECRET, "delta", WATCH, NOW, b"{}")
+        assert plain == mod.sign_response(SECRET, "delta", WATCH, NOW, b"{}", nonce="00112233445566778899aabbccddeeff")
+        want = hmac.new(SECRET, f"v2|delta|{WATCH}|{NOW}|response\n{{}}".encode(), hashlib.sha256).hexdigest()
+        assert plain == want
+
+
+def test_the_request_hands_its_nonce_on() -> None:
+    with _loaded_hmac() as mod:
+        assert _validate(mod, _headers(b"{}", **{"X-WA-Nonce": _BOUND})).nonce == _BOUND
+
+
+@pytest.mark.parametrize("nonce", ["response", f"response|{_BOUND}"])
+def test_a_signed_reply_is_never_a_request(nonce) -> None:
+    with _loaded_hmac() as mod:
+        with pytest.raises(mod.WAHMACError) as raised:
+            _validate(mod, _headers(b"{}", **{"X-WA-Nonce": nonce}))
+        assert raised.value.reason == "invalid_nonce"
+
+
 # ── the precheck the action view runs before it reads a body ─────────────
 
 

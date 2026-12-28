@@ -113,20 +113,6 @@ export function watchSkippedTileNames(page: WatchPage | undefined): string[] {
   return watchPageTiles(page).filter((tile) => !tileDrawsOn(tile, "watch")).map((tile) => tileLabel(tile));
 }
 
-/** The add rule of a kind: its id prefix, fixed icon, color, name and size. */
-export function watchPhoneTileAddRule(kind: WatchPhoneTileKind): Readonly<AddRule> {
-  switch (kind) {
-    case "map":
-      return T.map.add;
-    case "chart":
-      return T.chart.add;
-    case "text_field":
-      return T.textField.add;
-    case "web":
-      return T.web.add;
-  }
-}
-
 /** The settings card's title for a kind: "Map", "Chart", "Text field",
  * "Web card". */
 export function watchPhoneTileTitle(kind: WatchPhoneTileKind): string {

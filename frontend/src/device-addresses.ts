@@ -53,12 +53,6 @@ export function addressHint(slot: AddressSlot, device: AddressDevice = "watch"):
   return slot === "local" ? "Used on the same Wi-Fi as Home Assistant." : `Used when the ${deviceNoun(device)} is away from home.`;
 }
 
-/** What each slot is for, under its name, on a watch. */
-export const ADDRESS_HINTS: Record<AddressSlot, string> = {
-  local: addressHint("local"),
-  remote: addressHint("remote"),
-};
-
 export const ADDRESS_PLACEHOLDERS: Record<AddressSlot, string> = {
   local: "http://homeassistant.local:8123",
   remote: "https://example.duckdns.org",
@@ -87,7 +81,6 @@ export const ADDRESSES_EDIT_TEXT = "Edit";
 export function addressesEditTitle(device: AddressDevice = "watch"): string {
   return `Change the addresses this ${deviceNoun(device)} uses to reach Home Assistant`;
 }
-export const ADDRESSES_EDIT_TITLE = addressesEditTitle();
 /** The quiet tag on a slot that follows Home Assistant. */
 export const ADDRESSES_AUTOMATIC_TAG = "Automatic";
 export const ADDRESSES_NONE = "None";

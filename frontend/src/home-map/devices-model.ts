@@ -77,11 +77,6 @@ export function homeMapDevices(hass: Pick<HassLike, "states" | "entities" | "dev
   return out.sort((a, b) => a.name.localeCompare(b.name) || a.entityId.localeCompare(b.entityId));
 }
 
-/** The entities with a pin on any floor of the map. */
-export function homeMapEntitiesOnMap(doc: HomeMapDocument): Set<string> {
-  return new Set(doc.floors.flatMap((f) => f.pins.map((p) => p.entityId)));
-}
-
 /** The devices whose name, id or area holds every word typed, the best
  * first: a name starting with the words, then any. */
 export function homeMapFindDevices(devices: readonly HomeMapDeviceEntry[], query: string, limit = 40): HomeMapDeviceEntry[] {

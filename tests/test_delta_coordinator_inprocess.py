@@ -137,7 +137,6 @@ def _load_api():
     _stub(
         "wa_test_pkg.logbook_events",
         log_first_sync=lambda *a, **k: None,
-        log_session_dropped=lambda *a, **k: None,
     )
     guard_spec = importlib.util.spec_from_file_location(
         "wa_test_pkg.template_guard", _API_PATH.with_name("template_guard.py")

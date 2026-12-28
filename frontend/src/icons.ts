@@ -7,8 +7,7 @@
 // icon set the Home Assistant Cupertino Icons frontend registers on
 // `window.customIcons.ios` (names like `lightbulb-fill` for `lightbulb.fill`);
 // it stays as a fallback for anyone who already has that integration.
-// `PlaceholderIconProvider` draws nothing and lets the renderer show its dashed
-// "?" box. `SplitIconProvider` puts an SF provider and the Material Design file
+// `SplitIconProvider` puts an SF provider and the Material Design file
 // behind one object, routing on the `mdi:` prefix.
 
 import { svg, type TemplateResult } from "lit";
@@ -53,22 +52,6 @@ export function sfToCupertino(symbol: string): string {
 /** The reverse. Apple's names use dots and no hyphens, so this round-trips. */
 export function cupertinoToSF(name: string): string {
   return name.trim().replace(/-/g, ".");
-}
-
-export class PlaceholderIconProvider implements IconProvider {
-  render(): TemplateResult | undefined {
-    return undefined;
-  }
-
-  available(): boolean {
-    return false;
-  }
-
-  /** Draws nothing, so it can honestly claim no names. The picker falls back to
-   * its own curated catalogue and shows the names without pictures. */
-  names(): string[] {
-    return [];
-  }
 }
 
 /** Resolves through `window.customIcons.ios`, caching paths; missing names

@@ -1233,10 +1233,12 @@
   "display": {
     "source": "StatusPageSnippetView.formatValue (watch only; transcribed, not generated)",
     "noState": "N/A",
+    "noStateFor": "no state, or one of unavailable, unknown and the empty state in any case, whatever the domain",
+    "domainsOtherwise": "a state a domain has no word for, and no *: the state, capitalized",
     "domains": {
       "lock": {
         "locked": "Locked",
-        "*": "Unlocked"
+        "unlocked": "Unlocked"
       },
       "alarm_control_panel": {
         "disarmed": "Disarmed",
@@ -1248,8 +1250,7 @@
         "pending": "Pending",
         "arming": "Arming",
         "disarming": "Disarming",
-        "triggered": "Triggered!",
-        "*": "Disarmed"
+        "triggered": "Triggered!"
       },
       "climate": {
         "attribute": "current_temperature",
@@ -1281,9 +1282,7 @@
         "on": "On",
         "off": "Off",
         "home": "Home",
-        "not_home": "Away",
-        "unavailable": "N/A",
-        "unknown": "N/A"
+        "not_home": "Away"
       },
       "wordsCompare": "the state lowercased",
       "otherwise": "the value (rounding.default)"
@@ -1298,6 +1297,7 @@
   },
   "colors": {
     "source": "StatusPageSnippetView.defaultDomainColor (watch only; transcribed); SwiftUI color names",
+    "noState": "secondary, for what display.noStateFor names",
     "lock": {
       "locked": "green",
       "*": "orange"

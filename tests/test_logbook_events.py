@@ -134,12 +134,11 @@ def test_a_named_watch_gets_entries_on_its_registered_entity(env) -> None:
     )
     hass = make_hass({WATCH: "watch"})
     env.mod.log_first_sync(hass, watch_id=WATCH)
-    env.mod.log_session_dropped(hass, watch_id=WATCH, reason="idle_ttl")
     env.mod.log_push_token_registered(hass, watch_id=WATCH, is_new=True)
     env.mod.log_hmac_failure(hass, watch_id=WATCH, reason="bad_signature", is_known_watch=True)
     assert [entry["entity_id"] for entry in env.entries] == [
         "sensor.jesse_s_apple_watch_last_activity"
-    ] * 4
+    ] * 3
     assert {entry["name"] for entry in env.entries} == {"Jesse's Apple Watch"}
 
 

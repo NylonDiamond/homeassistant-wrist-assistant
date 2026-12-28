@@ -496,16 +496,6 @@ export function lineStyleLine(style: string): TemplateResult {
 /** The CSS weight of each label weight. */
 const WEIGHT_CSS: Readonly<Record<string, number>> = { light: 300, regular: 400, medium: 500, semibold: 600, bold: 700 };
 
-/** "Aa" in a label weight, in the tile font both devices draw names in. */
-export function weightSample(weight: string): TemplateResult {
-  return html`<span class="pc-aa" style=${`font-family:${ONE_LOOK_FONT_FAMILIES.watch.standard};font-weight:${WEIGHT_CSS[weight] ?? 400}`}>Aa</span>`;
-}
-
-/** "Aa" in a label design. */
-export function designSample(design: string): TemplateResult {
-  return html`<span class="pc-aa" style=${designStyle(design)}>Aa</span>`;
-}
-
 /** The inline CSS that draws words in a label weight, in the tile font both
  * devices draw names in: a Weight button's words. */
 export function weightStyle(weight: string): string {
@@ -607,23 +597,6 @@ export function effectSwatch(effect: string, background: string): TemplateResult
     : html`<i style=${`background:${sketch[0]};animation:${sketch[1]}`}></i>`;
   return html`<span class="pc-swatch pc-fx pc-fx-${effect}" style=${`background:${background}`}>${layer}</span>`;
 }
-
-/** The width of a page strip, in CSS pixels, and its height for four rows. */
-const STRIP_W = 76;
-const STRIP_H = 30;
-
-/** A size preset as a strip as wide as the page's grid (`columns` columns,
- * drawn as faint lanes) with the tile's block of `colSpan` columns at its
- * left, `rowSpan` rows tall against a four row strip. */
-export function sizeStrip(colSpan: number, rowSpan: number, columns: number): TemplateResult {
-  const w = Math.round((STRIP_W * Math.min(colSpan, columns)) / columns);
-  const h = Math.round((STRIP_H * Math.min(rowSpan, 4)) / 4);
-  const lane = STRIP_W / columns;
-  return html`<span class="pc-strip" style=${`width:${STRIP_W}px;height:${STRIP_H}px;background:repeating-linear-gradient(90deg, var(--pc-lane) 0 ${lane - 1}px, transparent ${lane - 1}px ${lane}px)`}>
-    <span class="pc-block" style=${`width:${w}px;height:${h}px`}></span>
-  </span>`;
-}
-
 
 /** This module's rules, in the tile settings' sheet (`tileSettingsStyles`).
  * Prefix `pc-`. A picture choice stands its title over its pictures, where

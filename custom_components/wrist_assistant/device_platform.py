@@ -193,23 +193,11 @@ def device_noun(kind: str | None, platform: str | None = None, form: str | None 
     return "watch"
 
 
-def phone_token_entry(tokens: Any) -> Any:
-    """A device's phone token from its ``{platform: entry}`` map: the iOS one
-    first, as it always was, then the Android one. None when it holds neither."""
-    if not tokens:
-        return None
-    return tokens.get(PLATFORM_IOS) or tokens.get(PLATFORM_ANDROID)
-
-
 def watch_token_entry(tokens: Any) -> Any:
     """A device's own watch token: the watchOS one first, then the Wear OS one."""
     if not tokens:
         return None
     return tokens.get(PLATFORM_WATCHOS) or tokens.get(PLATFORM_WEAROS)
-
-
-def has_phone_token(tokens: Any) -> bool:
-    return phone_token_entry(tokens) is not None
 
 
 # ── General copy ────────────────────────────────────────────────────────

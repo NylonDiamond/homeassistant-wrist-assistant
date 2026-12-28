@@ -132,8 +132,10 @@ const TRIES = 4;
 
 type Held = { page: WatchPage; name: string; revision: number };
 
-/** Read a page, change it, save it; again when somebody saved it in between. */
-async function changePage(store: LibraryStore, itemId: string, change: (held: Held) => WatchPage | undefined): Promise<(Held & { saved: number }) | string> {
+/** Read a page, change it, save it; again when somebody saved it in between.
+ * `failed` hears of each save that failed: `lost` when no answer came, so it
+ * may be stored all the same. */
+async function changePage(store: LibraryStore, itemId: string, change: (held: Held) => WatchPage | undefined, failed?: (lost: boolean) => void): Promise<(Held & { saved: number }) | string> {
   try {
     for (let left = TRIES; ; left--) {
       const read = await store.readItem("pages", itemId);
@@ -147,6 +149,8 @@ async function changePage(store: LibraryStore, itemId: string, change: (held: He
         const { revision } = await store.saveItem("pages", itemId, read.revision, { ...read.document, pages: pages.map((p) => (p === page ? next : p)) } as LibraryObject);
         return { ...held, saved: revision };
       } catch (err) {
+        // A refusal of Home Assistant has a code. A dropped connection has none.
+        failed?.(libraryErrorCode(err) === undefined);
         if (libraryErrorCode(err) !== "conflict" || left <= 1) throw err;
       }
     }
@@ -174,6 +178,8 @@ export class TilesTrip {
   /** `tiles`: those that went, as that page holds them, once it was read again. */
   private there: { added: string[]; before: WatchPage; revision: number; name: string; tiles?: WatchPageTile[] } | undefined;
   private last: Promise<unknown> = Promise.resolve();
+  /** What was sent when no answer came: the next `go` looks for it first. */
+  private sent: { made: TilesThere; before: WatchPage; revision: number } | undefined;
 
   constructor(
     private readonly store: LibraryStore, private readonly source: WatchPage, private readonly tileIds: readonly string[],
@@ -186,6 +192,12 @@ export class TilesTrip {
     return next;
   }
 
+  /** No answer came to the save, so the tiles may be there all the same.
+   * Another `go` finds out, and never puts them there twice. */
+  get unsure(): boolean {
+    return this.sent !== undefined;
+  }
+
   /** Put the tiles there. What came of it, or why it could not. */
   go(): Promise<TilesGone | string> {
     const went = this.then(async () => {
@@ -193,12 +205,33 @@ export class TilesTrip {
       const stay = await this.off();
       if (stay?.failed === true) return stay.text;
       let made: TilesThere | undefined;
-      const done = await changePage(this.store, this.itemId, ({ page }) => {
+      let arrived: WatchPage | undefined;
+      let lost = false;
+      const put = () => changePage(this.store, this.itemId, ({ page, revision }) => {
+        const { sent } = this;
+        if (sent !== undefined && revision !== sent.revision && pickedTiles(page, sent.made.added).length === sent.made.added.length) {
+          made = sent.made;
+          arrived = page;
+          return undefined;
+        }
         made = tilesToPage(this.source, this.tileIds, page, this.kind, this.act, this.options);
-        return made.added.length === 0 ? undefined : made.page;
+        if (made.added.length === 0) return undefined;
+        this.sent = { made, before: page, revision };
+        return made.page;
+      }, (noAnswer) => {
+        lost = noAnswer;
+        if (!noAnswer) this.sent = undefined;
       });
+      let done = await put();
+      if (lost) done = await put();
       if (typeof done === "string") return done;
-      if (made!.added.length > 0) this.there = { added: made!.added, before: done.page, revision: done.saved, name: done.name };
+      const { sent } = this;
+      this.sent = undefined;
+      if (arrived !== undefined && sent !== undefined) {
+        // Which revision that save got is not known, so a way back takes the
+        // tiles off rather than putting the whole page back.
+        this.there = { added: made!.added, before: sent.before, revision: -1, name: done.name, tiles: pickedTiles(arrived, made!.added) };
+      } else if (made!.added.length > 0) this.there = { added: made!.added, before: done.page, revision: done.saved, name: done.name };
       return { pageName: done.name, went: made!.went, leftOut: made!.leftOut };
     });
     void this.then(() => this.look());

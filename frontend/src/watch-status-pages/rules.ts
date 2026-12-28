@@ -338,9 +338,15 @@ function numberAttribute(state: StatusEntityState, key: string): number | undefi
   return typeof value === "number" ? value : undefined;
 }
 
+/** Home Assistant does not know the state (`StatusRowConfig.isUnreadable`):
+ * it has no word and no color, least of all "Unlocked" or "Disarmed". */
+function isUnreadable(state: string | undefined): boolean {
+  return state === undefined || ["unavailable", "unknown", ""].includes(state.toLowerCase());
+}
+
 /**
  * The value an entity row shows (`StatusPageSnippetView.formatValue`): N/A
- * with no state; a lock, an alarm panel, a light, switch, input boolean or
+ * with no state or one that is unavailable or unknown; a lock, an alarm panel, a light, switch, input boolean or
  * fan in the table's words; a climate entity's current temperature with its
  * unit (else °); a cover or valve by `coverValue`; any other state with its
  * unit when it has one, else in the table's words, else the number rounded
@@ -348,7 +354,7 @@ function numberAttribute(state: StatusEntityState, key: string): number | undefi
  */
 export function formatStatusValue(state: StatusEntityState | undefined, domain: string, roundNumericValues: boolean): string {
   const display = STATUS_PAGE_RULES.display;
-  if (state === undefined) return display.noState;
+  if (state === undefined || isUnreadable(state.state)) return display.noState;
   const raw = state.state;
   switch (domain) {
     case "climate": {
@@ -367,7 +373,7 @@ export function formatStatusValue(state: StatusEntityState | undefined, domain: 
   const words = Object.hasOwn(display.domains, domain) ? display.domains[domain] : undefined;
   if (isJsonObject(words)) {
     const map = words as Record<string, string>;
-    return Object.hasOwn(map, raw) ? map[raw]! : map[ANY]!;
+    return Object.hasOwn(map, raw) ? map[raw]! : (map[ANY] ?? swiftCapitalized(raw));
   }
   const shown = roundedNumericText(raw, roundNumericValues);
   const unit = textAttribute(state, "unit_of_measurement");
@@ -390,13 +396,14 @@ export const STATUS_COLORS: Readonly<Record<string, string>> = {
   secondary: "#98989F",
 };
 
-/** The color name of a domain in a state (`defaultDomainColor`); an
- * entity with no state takes the domain's fallback. */
+/** The color name of a domain in a state (`defaultDomainColor`); one that
+ * cannot be read has none. */
 export function statusColorName(domain: string, state: string | undefined): string {
+  if (state === undefined || isUnreadable(state)) return "secondary";
   const colors = STATUS_PAGE_RULES.colors;
   const entry = Object.hasOwn(colors, domain) && domain !== "groupCount" ? colors[domain] : colors[ANY];
   const map = (isJsonObject(entry) ? entry : colors[ANY]) as Record<string, string>;
-  if (state !== undefined && Object.hasOwn(map, state)) return map[state]!;
+  if (Object.hasOwn(map, state)) return map[state]!;
   return map[ANY] ?? "secondary";
 }
 

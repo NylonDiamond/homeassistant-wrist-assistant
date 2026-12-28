@@ -103,10 +103,6 @@ export function listItemFields(source: ListSource): readonly ItemField[] {
   return [...base, ...source.attributes.map((name): ItemField => [`attr.${name}`, `Attribute: ${name}`])];
 }
 
-/** Which fields of a source hold unix seconds, so the editor can offer the
- * `timestamp` format where it means something without the author guessing. */
-export const LIST_TIME_FIELDS: readonly string[] = ["lastChanged", "start", "end", "due", "time"];
-
 // ── the seeds ─────────────────────────────────────────────────────────────
 
 const MINUTE = 60;

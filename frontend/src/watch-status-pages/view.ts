@@ -1235,11 +1235,6 @@ export function renderStatusInspector(host: StatusPagesViewHost): TemplateResult
   </div>`;
 }
 
-/** Whether `findStatusPage` finds the page picked; for the editor's keys. */
-export function statusPageShown(host: ViewState, pageId: string): boolean {
-  return findStatusPage(host.document, pageId) !== undefined;
-}
-
 /** The views' rules, after the shared chrome and the editor's own in the
  * editor's sheet. */
 export const statusPagesViewStyles = css`

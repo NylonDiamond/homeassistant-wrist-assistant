@@ -841,17 +841,3 @@ export function frameInResizedBox(frame: NormalizedFrame, from: NormalizedFrame,
     height: Math.max(0.001, round3(frame.height * sy)),
   };
 }
-
-/** Corner handle positions in canvas points for a frame. */
-export function handlePoints(frame: NormalizedFrame, canvas: CanvasSize): { corner: HandleCorner; x: number; y: number }[] {
-  const x0 = frame.x * canvas.width;
-  const y0 = frame.y * canvas.height;
-  const x1 = (frame.x + frame.width) * canvas.width;
-  const y1 = (frame.y + frame.height) * canvas.height;
-  return [
-    { corner: "nw", x: x0, y: y0 },
-    { corner: "ne", x: x1, y: y0 },
-    { corner: "sw", x: x0, y: y1 },
-    { corner: "se", x: x1, y: y1 },
-  ];
-}

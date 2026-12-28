@@ -225,11 +225,6 @@ class CameraStreamCoordinator:
 
         return None
 
-    def invalidate_device_groups(self) -> None:
-        """Clear cached device groups (e.g. when entities change)."""
-        self._device_groups = None
-        self._device_groups_ts = 0
-
     def remove_session(
         self, watch_id: str, entity_id: str, session: StreamSession
     ) -> bool:

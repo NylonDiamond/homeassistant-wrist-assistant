@@ -1076,11 +1076,6 @@ WA_HMAC_TIMESTAMP_WINDOW_SECONDS = 30
 # (long-poll = 55 s) so the same `ts` can't be replayed across a held connection.
 WA_HMAC_NONCE_TTL_SECONDS = 90
 
-# Back-compat aliases for the older WIDGET_*-prefixed constant names. Some
-# existing callers still import these; keep them resolving to the new values.
-WIDGET_HMAC_TIMESTAMP_WINDOW_SECONDS = WA_HMAC_TIMESTAMP_WINDOW_SECONDS
-WIDGET_HMAC_NONCE_TTL_SECONDS = WA_HMAC_NONCE_TTL_SECONDS
-
 # How long a stream handshake token is valid before the watch must re-handshake.
 # Single-use: the token is consumed when the watch first connects to the stream
 # URL; if the connection drops, the watch needs a fresh handshake.

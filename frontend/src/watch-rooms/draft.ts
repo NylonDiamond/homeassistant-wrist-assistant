@@ -8,7 +8,6 @@
 // (room by room for the two room records, see `carryRoomEdits`), and an
 // edit the newer copy already holds stops counting.
 
-import type { WatchConfigRecord } from "../ha-api.js";
 import {
   type BehaviorDocument,
   type RoomEdits,
@@ -211,11 +210,4 @@ export async function saveRoomsDraft(draft: RoomsDraft, io: RoomsSaveIO): Promis
   } finally {
     draft.saving = false;
   }
-}
-
-/** The record as it stands after a save that went through. */
-export function savedRecord(record: WatchConfigRecord, result: Extract<RoomsSaveResult, { ok: true }>): WatchConfigRecord {
-  const base = result.fresh ?? record;
-  if (result.alreadySaved) return base;
-  return { ...base, revision: result.revision, updated_at: new Date().toISOString(), updated_by: "panel", document: result.document };
 }

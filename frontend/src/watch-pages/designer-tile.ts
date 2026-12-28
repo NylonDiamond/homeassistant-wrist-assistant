@@ -25,7 +25,6 @@ import {
   auditUnknownKeys,
   encodeConfig,
   newConfig,
-  newId,
   parseConfig,
   schemaVersionFor,
   tapActionLabel,
@@ -236,11 +235,6 @@ export function newDesignerTileFields(size: DesignerSize, ids: { entity: string;
     rowSpan: clamped.rowSpan,
     [DESIGNER_KEY]: designerDesignOf(newDesignerDocument()),
   };
-}
-
-/** A fresh upper case UUID, for a caller with no id maker of its own. */
-export function newDesignerId(): string {
-  return newId().toUpperCase();
 }
 
 // ── drawing ──────────────────────────────────────────────────────────────

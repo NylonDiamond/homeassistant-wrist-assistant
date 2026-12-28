@@ -258,15 +258,6 @@ class NotificationTokenStore:
         self._notify_listeners()
         return "new" if existing is None else "updated"
 
-    def get_token(self, watch_id: str, platform: str | None = None) -> str | None:
-        """Return a device token for a watch, or None.
-
-        With no platform, prefers the watch-direct token, then any token —
-        preserving the pre-dual-token single-token callers.
-        """
-        entry = self.get_entry(watch_id, platform)
-        return entry.device_token if entry else None
-
     def get_entry(
         self, watch_id: str, platform: str | None = None
     ) -> TokenEntry | None:

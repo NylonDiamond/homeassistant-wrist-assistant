@@ -60,6 +60,8 @@ export class ToPageDialog implements ReactiveController {
 
   /** The editor is on the screen. */
   private isHere = true;
+  /** The last trip when no answer came to it, and what it was. */
+  private unsure: { trip: TilesTrip; itemId: string; act: ToPageAct; page: WatchPage; tileIds: readonly string[] } | undefined;
 
   hostConnected(): void {
     this.isHere = true;
@@ -98,14 +100,20 @@ export class ToPageDialog implements ReactiveController {
     const busy: Form = { ...rest, busy: itemId };
     this.set(busy);
     await input.flush();
-    const trip = new TilesTrip(input.store, form.page, form.tileIds, itemId, form.kind, form.act, input);
+    // The same tiles to the same page again, after no answer came: the trip
+    // knows what it sent, so they never get there twice.
+    const { unsure } = this;
+    const again = unsure !== undefined && unsure.itemId === itemId && unsure.act === form.act && unsure.page === form.page && unsure.tileIds.join() === form.tileIds.join();
+    const trip = again ? unsure.trip : new TilesTrip(input.store, form.page, form.tileIds, itemId, form.kind, form.act, input);
     const gone = await trip.go();
+    this.unsure = trip.unsure ? { trip, itemId, act: form.act, page: form.page, tileIds: form.tileIds } : undefined;
     // A browser can close a dialog that will not (a second Escape): the tiles
     // are there all the same, and leave this page if it is the one still open.
     if (this.form !== busy) {
       if (typeof gone !== "string" && gone.went.length > 0 && this.isHere && this.input().hereId === input.hereId) input.done(form.act, trip, gone);
       return;
     }
+    if (trip.unsure) return this.set({ ...rest, problem: `Home Assistant did not answer, so ${form.tileIds.length === 1 ? "it" : "they"} may be there already. Pick that page again to find out.` });
     if (typeof gone === "string") return this.set({ ...rest, problem: `${form.act === "move" ? "Not moved" : "Not copied"}. ${gone}` });
     if (gone.went.length === 0) return this.set({ ...rest, problem: toPageSaid(form.act, gone) });
     this.shut();

@@ -2,7 +2,7 @@
 // for the devices with nothing on them, then Not on a device set apart. The
 // Complications list and the Pages, Status pages and Menus tabs draw one row.
 
-import { css, html, nothing, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import { splitPickerTabs } from "../complication-cards.js";
 import { type PickerTab, UNASSIGNED_LABEL } from "../pickerRows.js";
 import { type UiIconName, uiIcon } from "../ui-icons.js";
@@ -130,33 +130,6 @@ export function resetDeviceTabsForTest(): void {
   onShelf.clear();
   boardFocus.clear();
   newPageAsk = undefined;
-}
-
-/** "+N more" on an element with no menu of its own: open or shut, and shut by
- * a press anywhere else. */
-export class DeviceTabsMenu implements ReactiveController {
-  open = false;
-
-  constructor(private readonly host: ReactiveControllerHost) {
-    host.addController(this);
-  }
-
-  toggle = (next: boolean = !this.open): void => {
-    if (next === this.open) return;
-    this.open = next;
-    if (next) window.addEventListener("pointerdown", this.outside, { capture: true });
-    else window.removeEventListener("pointerdown", this.outside, { capture: true });
-    this.host.requestUpdate();
-  };
-
-  hostDisconnected(): void {
-    window.removeEventListener("pointerdown", this.outside, { capture: true });
-    this.open = false;
-  }
-
-  private outside = (e: Event): void => {
-    if (!e.composedPath().some((n) => n instanceof HTMLElement && n.dataset.menu === "tabs")) this.toggle(false);
-  };
 }
 
 /* The device tabs under a list's head. They wrap onto a second row rather than

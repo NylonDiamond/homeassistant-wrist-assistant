@@ -64,12 +64,6 @@ export function homePlanViewBox(floor: HomeMapFloor, pad = PAD): { x: number; y:
   return { x: b.minX - pad, y: b.minY - pad, width: Math.max(0.5, b.maxX - b.minX) + pad * 2, height: Math.max(0.5, b.maxY - b.minY) + pad * 2 };
 }
 
-/** The viewBox as the attribute takes it. */
-export function homePlanViewBoxAttr(floor: HomeMapFloor, pad = PAD): string {
-  const v = homePlanViewBox(floor, pad);
-  return [v.x, v.y, v.width, v.height].map(r3).join(" ");
-}
-
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
 // ── walls ────────────────────────────────────────────────────────────────

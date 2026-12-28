@@ -22,8 +22,6 @@ export const DESIGNER_MAX_BYTES = 48 * 1024;
 export const DESIGNER_MAX_LAYERS = 64;
 /** The most code points its `template` may have. */
 export const DESIGNER_MAX_TEMPLATE_CHARS = 16384;
-/** The first app version that draws a designer tile. */
-export const DESIGNER_MIN_APP_VERSION = "3.3";
 /** What the tile's settings say about older apps. */
 export const DESIGNER_NEEDS_TEXT = "Needs HouseLit 3.3 or later";
 /** The name a new design is given. */

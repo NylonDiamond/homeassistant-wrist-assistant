@@ -168,10 +168,7 @@ export function pagesRecordFacts(record: Pick<WatchConfigRecord, "revision" | "m
   return { held: record.revision > 0, free: record.multiple_pages === false };
 }
 
-/** A watch that waits for its iPhone, in the page editor's own wait words. */
-export const DEVICES_WAIT_TEXT = devicesWaitText(undefined);
-
-/** `DEVICES_WAIT_TEXT` for a watch reporting `appVersion`, in the wait
+/** What a watch that waits for its iPhone says beside the pages, in the wait
  * words for its version (`waitForIphoneText`). */
 export function devicesWaitText(appVersion: string | null | undefined, phoneMoves?: PhoneMoves): string {
   return `${waitForIphoneText(appVersion, phoneMoves)} Pages can go on this watch after that.`;

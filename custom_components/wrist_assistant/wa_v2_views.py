@@ -340,6 +340,8 @@ class _OpContext:
     request: Request
     op: str
     algo: str
+    nonce: str = ""
+    """The request's nonce, which a bound reply's signature names."""
     user_id: str | None = None
     """The Home Assistant user the device's secret is bound to (see
     `WidgetSecretEntry.user_id`). None for an entry that predates binding."""
@@ -394,6 +396,7 @@ class _OpContext:
             json_bytes,
             version=self.version,
             algo=self.algo,
+            nonce=self.nonce,
         )
 
         headers = {"X-WA-Ts": str(ts), "X-WA-Sig": sig}
@@ -428,6 +431,7 @@ class _OpContext:
             body,
             version=self.version,
             algo=self.algo,
+            nonce=self.nonce,
         )
         headers = {"X-WA-Ts": str(ts), "X-WA-Sig": sig}
         if extra_headers:
@@ -531,6 +535,7 @@ def _signed_refusal_response(
         json_bytes,
         version=validated.version,
         algo=validated.algo,
+        nonce=validated.nonce,
     )
     return Response(
         body=json_bytes,
@@ -729,6 +734,7 @@ class WAActionView(HomeAssistantView):
             request=request,
             op=validated.op,
             algo=validated.algo,
+            nonce=validated.nonce,
             user_id=secret_entry.user_id,
         )
 
@@ -1266,6 +1272,7 @@ class WADeltaView(HomeAssistantView):
                 b"",
                 version=validated.version,
                 algo=validated.algo,
+                nonce=validated.nonce,
             )
             return Response(
                 status=status,
@@ -1290,6 +1297,7 @@ class WADeltaView(HomeAssistantView):
             json_bytes,
             version=validated.version,
             algo=validated.algo,
+            nonce=validated.nonce,
         )
 
         # Gzip when the client supports it and the body is large enough to

@@ -28,9 +28,11 @@ import menuActions from "./menu-actions.json";
 import menuDefaults from "./menu-defaults.json";
 import menuKeys from "./menu-keys.json";
 import { randomWatchId } from "../watch-pages/edit.js";
-import { sameWatchPagesJson } from "../watch-pages/merge.js";
+import { withKey as withMenuKey, withoutKey as withoutMenuKey } from "../watch-pages/json-keys.js";
 import { type JsonObject, WATCH_CONFIG_LIMIT_BYTES, isJsonObject, sizeOf } from "../watch-pages/model.js";
 import { generalCopy } from "../device-platform.js";
+
+export { withMenuKey, withoutMenuKey };
 
 // ── the tables ───────────────────────────────────────────────────────────
 
@@ -185,42 +187,6 @@ export function watchMenusSize(document: MenusDocument): number {
 export function watchMenusSection(document: MenusDocument, section: WatchMenusSection): JsonObject {
   const value = Object.hasOwn(document, section) ? document[section] : undefined;
   return isJsonObject(value) ? value : {};
-}
-
-/** `object` with `key` set. A key it holds keeps its place; a new key goes at
- * its sorted place, as the phone's sorted-key encoder writes it. The object
- * itself when the value is the same JSON. */
-export function withMenuKey(object: JsonObject, key: string, value: unknown): JsonObject {
-  if (Object.hasOwn(object, key)) {
-    if (sameWatchPagesJson(object[key], value) && typeof object[key] === typeof value) return object;
-    const out: JsonObject = {};
-    for (const k of Object.keys(object)) put(out, k, k === key ? value : object[k]);
-    return out;
-  }
-  const out: JsonObject = {};
-  let placed = false;
-  for (const k of Object.keys(object)) {
-    if (!placed && k > key) {
-      put(out, key, value);
-      placed = true;
-    }
-    put(out, k, object[k]);
-  }
-  if (!placed) put(out, key, value);
-  return out;
-}
-
-/** `object` without `key`, or the object itself when it has none. */
-export function withoutMenuKey(object: JsonObject, key: string): JsonObject {
-  if (!Object.hasOwn(object, key)) return object;
-  const out: JsonObject = {};
-  for (const k of Object.keys(object)) if (k !== key) put(out, k, object[k]);
-  return out;
-}
-
-function put(object: JsonObject, key: string, value: unknown): void {
-  if (key === "__proto__") Object.defineProperty(object, key, { value, enumerable: true, writable: true, configurable: true });
-  else object[key] = value;
 }
 
 function withSection(document: MenusDocument, section: WatchMenusSection, value: JsonObject): MenusDocument {

@@ -225,11 +225,6 @@ export function homeMapSwingHitWords(floor: Pick<HomeMapFloor, "rooms">, from: H
   return `Swings into the ${thing}`;
 }
 
-/** How many doors of the floor swing into something. */
-export function homeMapSwingClashCount(floor: Pick<HomeMapFloor, "rooms">): number {
-  return homeMapSwingClashes(floor).length;
-}
-
 /** The door hung from its other side: its ends swapped, so the leaf hangs
  * at the other end and sweeps the other way into its room. Undefined for no
  * such door. */

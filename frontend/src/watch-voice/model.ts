@@ -25,9 +25,11 @@
 
 import voiceKeys from "./voice-keys.json";
 import { randomWatchId } from "../watch-pages/edit.js";
-import { sameWatchPagesJson } from "../watch-pages/merge.js";
+import { withKey as withVoiceKey, withoutKey as withoutVoiceKey } from "../watch-pages/json-keys.js";
 import { type JsonObject, WATCH_CONFIG_LIMIT_BYTES, isJsonObject, sizeOf } from "../watch-pages/model.js";
 import { watchCommandError } from "../watch-pages/save-note.js";
+
+export { withVoiceKey, withoutVoiceKey };
 
 // ── the table ────────────────────────────────────────────────────────────
 
@@ -123,41 +125,6 @@ export function watchVoiceBudget(document: VoiceDocument): { size: number; limit
   const size = watchVoiceSize(document);
   const share = size / WATCH_VOICE_LIMIT_BYTES;
   return { size, limit: WATCH_VOICE_LIMIT_BYTES, share, near: share > 0.8 };
-}
-
-function put(object: JsonObject, key: string, value: unknown): void {
-  if (key === "__proto__") Object.defineProperty(object, key, { value, enumerable: true, writable: true, configurable: true });
-  else object[key] = value;
-}
-
-/** `object` with `key` set. A key it holds keeps its place; a new key goes at
- * its sorted place. The object itself when the value is the same JSON. */
-export function withVoiceKey(object: JsonObject, key: string, value: unknown): JsonObject {
-  if (Object.hasOwn(object, key)) {
-    if (sameWatchPagesJson(object[key], value) && typeof object[key] === typeof value) return object;
-    const out: JsonObject = {};
-    for (const k of Object.keys(object)) put(out, k, k === key ? value : object[k]);
-    return out;
-  }
-  const out: JsonObject = {};
-  let placed = false;
-  for (const k of Object.keys(object)) {
-    if (!placed && k > key) {
-      put(out, key, value);
-      placed = true;
-    }
-    put(out, k, object[k]);
-  }
-  if (!placed) put(out, key, value);
-  return out;
-}
-
-/** `object` without `key`, or the object itself when it has none. */
-export function withoutVoiceKey(object: JsonObject, key: string): JsonObject {
-  if (!Object.hasOwn(object, key)) return object;
-  const out: JsonObject = {};
-  for (const k of Object.keys(object)) if (k !== key) put(out, k, object[k]);
-  return out;
 }
 
 function own(object: JsonObject, key: string): unknown {
@@ -380,11 +347,6 @@ export function moveWatchVoicePhrase(document: VoiceDocument, id: string, toInde
   return withPhrases(document, next);
 }
 
-/** The phrase keys the editor shows, in the table's order (not `id`). */
-export function watchVoicePhraseFields(): [string, VoiceKeySpec][] {
-  return Object.entries(PHRASE_KEYS).filter(([key]) => key !== "id");
-}
-
 export function watchVoicePhraseSpec(key: string): VoiceKeySpec | undefined {
   return key === "id" ? undefined : PHRASE_KEYS[key];
 }
@@ -519,13 +481,6 @@ export function toggleWatchVoicePhraseSpeaker(document: VoiceDocument, id: strin
  * message, a label. Empty when nothing is. */
 export function watchVoicePhraseMissing(phrase: JsonObject): string[] {
   return VOICE_KEYS.newPhrase.required.filter((key) => trimmedId(phrase[key]) === undefined);
-}
-
-/** Whether a phrase holds a value away from a new phrase's for any of its
- * own speakers, engine, language or volume: the Speech card's dot. */
-export function watchVoicePhraseRouted(phrase: JsonObject): boolean {
-  return stringList(phrase.targetSpeakers).length > 0 || trimmedId(phrase.ttsEngine) !== undefined
-    || trimmedId(phrase.language) !== undefined || watchVoicePhraseVolumeMode(phrase) !== "keepCurrent";
 }
 
 // ── before a save ────────────────────────────────────────────────────────

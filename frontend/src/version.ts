@@ -30,16 +30,6 @@ export const MIN_WATCH_VERSION_FOR_SHAPES = "2.8.0";
  * release that draws them is cut; set it then, not before. */
 export const MIN_WATCH_VERSION_FOR_CHART_LOOKS: string | null = null;
 
-/** First watch app version that knows the `chartTimes` layer kind, and with it
- * the `chartDots`, `chartGrid` and `imageTime` kinds, the `zero` chart anchor,
- * and a `chartTimes` layer linked to a timeline. A watch that meets a kind it
- * does not know drops the whole document, and since 2026-09-12 the clock times
- * of a chart or timeline and a picture's timestamp are always layers (a
- * document drawing its own is converted when opened). So this must not be newer than
- * `MIN_WATCH_VERSION_FOR_SHAPES`, the editor's own gate. null until the app
- * release that draws the layer is cut. */
-export const MIN_WATCH_VERSION_FOR_CHART_TIMES_LAYER: string | null = null;
-
 /** First app version, on either device, that draws every tile in One Look,
  * the shared tile look of the iPhone and the watch: the 3.2 release, set
  * ahead of it because the integration ships first. An older app keeps the

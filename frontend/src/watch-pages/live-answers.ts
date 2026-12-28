@@ -106,10 +106,6 @@ function storeOf(connection: Connection): Store {
 export function liveAnswer(connection: Connection | undefined, ask: LiveAsk): unknown {
   return connection === undefined ? undefined : stores.get(connection)?.held.get(ask.key)?.answer;
 }
-/** Whether the answer is still on its way. */
-export function liveIsAsking(connection: Connection, ask: LiveAsk): boolean {
-  return stores.get(connection)?.held.get(ask.key)?.asking === true;
-}
 
 /** Tells when an answer came. Gives back how to stop. */
 export function onLiveAnswers(connection: Connection, listener: () => void): () => void {

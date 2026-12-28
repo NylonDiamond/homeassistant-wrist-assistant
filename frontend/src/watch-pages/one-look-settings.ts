@@ -20,9 +20,6 @@
 import { type WatchPageTile, tileEntityId, tileKind } from "./model.js";
 import { generalCopy } from "../device-platform.js";
 
-/** The settings sections One Look can grey as a whole. */
-export type OneLookSection = "icon" | "text" | "border" | "background";
-
 // ── which tiles ──────────────────────────────────────────────────────────
 
 /** The kinds whose round button in the top right (play or pause, the fan)

@@ -124,11 +124,6 @@ export function formWords(text: string, form?: string | null): string {
   return form === "ipad" ? text.replaceAll("iPhone", "iPad") : text;
 }
 
-/** The store the device's app comes from, as a sentence names it. */
-export function storeName(platform: DevicePlatform): string {
-  return isAndroidPlatform(platform) ? "Google Play" : "the App Store";
-}
-
 // ── General copy ────────────────────────────────────────────────────────
 //
 // Copy about no device in particular ("Pair a phone", "Scan with the phone",

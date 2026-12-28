@@ -442,6 +442,87 @@ def test_a_retry_stops_when_the_thing_got_there(env):
     assert env.hooks.scheduled == {}
 
 
+def test_a_door_used_and_locked_again_stays_locked_when_the_unlock_failed(env):
+    """The end failed, somebody unlocked by hand and locked again: the next
+    try must not unlock the door."""
+    env.hooks.states["lock.front"] = "locked"
+    env.start("lock.front", 30, "unlock")
+    env.hooks.fail_calls = True
+    env.hooks.run_due(NOW + 1800)
+    env.hooks.fail_calls = False
+    assert env.timers.follows("lock.front")
+    for before, state in (("locked", "unlocked"), ("unlocked", "locked")):
+        env.hooks.states["lock.front"] = state
+        if env.timers.follows("lock.front"):
+            asyncio.run(env.timers.async_note_state("lock.front", state, before))
+    env.hooks.run_due(NOW + 1800 + 1000)
+    assert env.hooks.states["lock.front"] == "locked"
+    assert env.hooks.calls == []
+    assert env.hooks.scheduled == {}
+    assert not env.timers.follows("lock.front")
+
+
+@pytest.mark.parametrize("then", ["used", "cancelled"])
+def test_what_happens_while_the_unlock_runs_counts(env, then):
+    """The unlock hangs, then fails. Meanwhile the door was unlocked and
+    locked again, or the timer was cancelled: no next try may unlock it."""
+    env.hooks.states["lock.front"] = "locked"
+    env.start("lock.front", 30, "unlock")
+
+    async def hangs(entity_id: str, service: str, user_id: str | None) -> None:
+        assert env.timers.follows(entity_id)
+        if then == "cancelled":
+            assert await env.timers.async_change(entity_id, "u1", end="cancel") is None
+        else:
+            for before, state in (("locked", "unlocked"), ("unlocked", "locked")):
+                env.hooks.states[entity_id] = state
+                await env.timers.async_note_state(entity_id, state, before)
+        raise env.mod.TimedActionError("failed", "no answer")
+
+    call, env.hooks.call = env.hooks.call, hangs
+    env.hooks.run_due(NOW + 1800)
+    env.hooks.call = call
+    assert env.hooks.scheduled == {}
+    env.hooks.run_due(NOW + 1800 + 1000)
+    assert env.hooks.states["lock.front"] == "locked"
+    assert env.hooks.calls == []
+    assert [event["reason"] for event in env.hooks.events] == ["cancelled" if then == "cancelled" else "time_up"]
+    assert not env.timers.follows("lock.front")
+
+
+def test_cancel_stops_the_next_try_of_an_end_that_failed(env):
+    env.hooks.states["lock.front"] = "locked"
+    env.start("lock.front", 30, "unlock")
+    env.hooks.fail_calls = True
+    env.hooks.run_due(NOW + 1800)
+    env.hooks.fail_calls = False
+    assert asyncio.run(env.timers.async_change("lock.front", "u1", end="cancel")) is None
+    env.hooks.run_due(NOW + 1800 + 1000)
+    assert env.hooks.calls == []
+    assert env.hooks.events[-1]["reason"] == "cancelled"
+
+
+@pytest.mark.parametrize("error", [TimeoutError("no answer"), ValueError()])
+def test_a_plain_error_of_an_integration_is_a_failed_end(env, monkeypatch, error):
+    """A lock whose integration lets a TimeoutError out is tried again and
+    said to have failed, as one that raises Home Assistant's own error."""
+    core, exceptions = types.ModuleType("homeassistant.core"), types.ModuleType("homeassistant.exceptions")
+    core.Context = lambda user_id=None: types.SimpleNamespace(id="c", user_id=user_id)
+    exceptions.HomeAssistantError = type("HomeAssistantError", (Exception,), {})
+    exceptions.Unauthorized = type("Unauthorized", (exceptions.HomeAssistantError,), {})
+    monkeypatch.setitem(sys.modules, "homeassistant.core", core)
+    monkeypatch.setitem(sys.modules, "homeassistant.exceptions", exceptions)
+
+    async def async_call(*_args: Any, **_kwargs: Any) -> None:
+        raise error
+
+    hooks = env.mod.HassHooks(types.SimpleNamespace(services=types.SimpleNamespace(async_call=async_call)))
+    with pytest.raises(env.mod.TimedActionError) as raised:
+        asyncio.run(hooks.call_with("lock.front", "lock", {}, None))
+    assert raised.value.code == "failed"
+    assert raised.value.message
+
+
 def test_a_new_timer_stops_the_retry(env):
     env.hooks.states["fan.ceiling"] = "on"
     env.start("fan.ceiling", 30, "off")

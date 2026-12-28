@@ -26,10 +26,13 @@
 // contract", rules 10 and 11).
 
 import { waitingLibraryText } from "../watch-pages/devices.js";
+import { withKey as withHttpKey, withoutKey as withoutHttpKey } from "../watch-pages/json-keys.js";
 import { sameWatchPagesJson } from "../watch-pages/merge.js";
 import { type JsonObject, isJsonObject } from "../watch-pages/model.js";
 import { watchCommandError } from "../watch-pages/save-note.js";
 import { generalCopy } from "../device-platform.js";
+
+export { withHttpKey, withoutHttpKey };
 
 // ── the document ─────────────────────────────────────────────────────────
 
@@ -43,7 +46,6 @@ export const HTTP_ACTIONS_SCHEMA_VERSION = 1;
 export const HTTP_ACTIONS_LIMIT_BYTES = 256 * 1024;
 
 export const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
-export type HttpMethod = (typeof HTTP_METHODS)[number];
 
 /** The verbs that carry a body. */
 export const HTTP_BODY_METHODS: readonly string[] = ["POST", "PUT", "PATCH", "DELETE"];
@@ -104,10 +106,6 @@ export function httpGlobalList(document: HttpActionsDoc | undefined): JsonObject
 
 export function findHttpAction(document: HttpActionsDoc | undefined, id: string): JsonObject | undefined {
   return httpActionList(document).find((a) => a.id === id);
-}
-
-export function findHttpGlobal(document: HttpActionsDoc | undefined, id: string): JsonObject | undefined {
-  return httpGlobalList(document).find((g) => g.id === id);
 }
 
 // ── reading ──────────────────────────────────────────────────────────────
@@ -347,41 +345,6 @@ export function httpPromptVariables(action: HttpAction, globals: ReadonlySet<str
 }
 
 // ── writing keys ─────────────────────────────────────────────────────────
-
-function put(object: JsonObject, key: string, value: unknown): void {
-  if (key === "__proto__") Object.defineProperty(object, key, { value, enumerable: true, writable: true, configurable: true });
-  else object[key] = value;
-}
-
-/** `object` with `key` set. A key it holds keeps its place; a new key goes at
- * its sorted place. The object itself when the value is the same JSON. */
-export function withHttpKey(object: JsonObject, key: string, value: unknown): JsonObject {
-  if (Object.hasOwn(object, key)) {
-    if (sameWatchPagesJson(object[key], value) && typeof object[key] === typeof value) return object;
-    const out: JsonObject = {};
-    for (const k of Object.keys(object)) put(out, k, k === key ? value : object[k]);
-    return out;
-  }
-  const out: JsonObject = {};
-  let placed = false;
-  for (const k of Object.keys(object)) {
-    if (!placed && k > key) {
-      put(out, key, value);
-      placed = true;
-    }
-    put(out, k, object[k]);
-  }
-  if (!placed) put(out, key, value);
-  return out;
-}
-
-/** `object` without `key`, or the object itself when it has none. */
-export function withoutHttpKey(object: JsonObject, key: string): JsonObject {
-  if (!Object.hasOwn(object, key)) return object;
-  const out: JsonObject = {};
-  for (const k of Object.keys(object)) if (k !== key) put(out, k, object[k]);
-  return out;
-}
 
 /** An optional key: set, or left out for `undefined`. */
 function withOptional(object: JsonObject, key: string, value: unknown): JsonObject {

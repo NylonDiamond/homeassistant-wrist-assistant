@@ -93,16 +93,26 @@ describe("the trip", () => {
     let held = target;
     let revision = 3;
     let clash = 0;
+    let drops: ("saved" | "not saved")[] = [];
+    let offline = 0;
     const store = {
-      readItem: async () => ({ document: { schemaVersion: 1, pages: [held] }, revision, name: "Kitchen" }),
+      readItem: async () => {
+        if (offline-- > 0) throw new Error("Connection lost");
+        return ({ document: { schemaVersion: 1, pages: [held] }, revision, name: "Kitchen" });
+      },
       saveItem: async (_k: string, _id: string, base: number, document: { pages: WatchPage[] }) => {
         if (clash-- > 0) { revision++; throw { code: "conflict", message: "" }; }
         if (base !== revision) throw { code: "conflict", message: "" };
+        const drop = drops.shift();
+        if (drop === "not saved") throw new Error("Connection lost");
         held = document.pages[0]!;
-        return { revision: ++revision };
+        revision++;
+        if (drop === "saved") throw new Error("Connection lost");
+        return { revision };
       },
     } as unknown as LibraryStore;
-    return { store, now: () => held, edit: (p: WatchPage) => { held = p; revision++; }, clash: (n: number) => { clash = n; } };
+    return { store, now: () => held, edit: (p: WatchPage) => { held = p; revision++; }, clash: (n: number) => { clash = n; },
+      drop: (how: typeof drops, reads = 0) => { drops = how; offline = 0; if (reads > 0) store.saveItem = ((save) => async (...a: Parameters<LibraryStore["saveItem"]>) => { store.saveItem = save; offline = reads; return save(...a); })(store.saveItem.bind(store)); } };
   }
   const here = page("HERE", [tile("A", "light.a", 0, 0), tile("B", "light.b", 4, 0)]);
   const kitchen = page("K", [tile("X", "light.x", 0, 0)]);
@@ -135,6 +145,36 @@ describe("the trip", () => {
     h.clash(9);
     expect(typeof await trip(h).go()).toBe("string");
     expect(h.now()).toBe(kitchen);
+  });
+
+  it("puts them there once when the answer to the save is lost", async () => {
+    for (const act of ["move", "copy"] as const) {
+      const h = home(kitchen);
+      h.drop(["saved"]);
+      const t = new TilesTrip(h.store, here, ["A"], "k", "iphone", act, options);
+      expect(await t.go()).toMatchObject({ went: ["A"] });
+      expect(watchPageTiles(h.now())).toHaveLength(2);
+      expect(await t.back()).toBeUndefined();
+      expect(watchPageTiles(h.now()).map((x) => x.id)).toEqual(["X"]);
+    }
+  });
+
+  it("puts them there again when the save never got through", async () => {
+    const h = home(kitchen);
+    h.drop(["not saved"]);
+    expect(await trip(h).go()).toMatchObject({ went: ["A"] });
+    expect(watchPageTiles(h.now()).map((x) => x.id)).toEqual(["X", "A"]);
+  });
+
+  it("does not know while the connection is away, and finds out at the next press", async () => {
+    const h = home(kitchen);
+    h.drop(["saved"], 1);
+    const t = trip(h);
+    expect(typeof await t.go()).toBe("string");
+    expect(t.unsure).toBe(true);
+    expect(await t.go()).toMatchObject({ went: ["A"] });
+    expect(t.unsure).toBe(false);
+    expect(watchPageTiles(h.now()).map((x) => x.id)).toEqual(["X", "A"]);
   });
 
   it("leaves a tile somebody changed there, and says so", async () => {

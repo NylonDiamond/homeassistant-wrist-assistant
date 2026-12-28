@@ -58,10 +58,9 @@ export const DESIGN_BOX: Record<DrawableFamily, { width: number; height: number 
  * The Home Screen four go last so an existing document's order never moves. */
 const ALL_FAMILY_ORDER: FamilyKind[] = ["rectangular", "circular", "corner", "inline", ...HOME_FAMILIES];
 
-// The watch face picker always shows the first BASE_SLOTS slots and grows past
+// The watch face picker always shows the first 8 slots and grows past
 // them only when a higher slot is occupied; MAX_SLOTS is the hard ceiling both
 // the app and the integration enforce.
-export const BASE_SLOTS = 8;
 export const MAX_SLOTS = 64;
 
 /** One watch-face slot something other than this server's records holds,
@@ -3124,24 +3123,6 @@ export function calendarLookAheadShown(hours: number, unit: CalendarLookAheadUni
   return Math.round((clampCalendarHours(hours) / HOURS_PER[unit]) * 100) / 100;
 }
 
-/** The entity references a source names, in the order the walker meets them.
- * An `entities` source with a filter scope names none: the filter is areas,
- * labels and floors, which are not entities. */
-export function listSourceEntities(source: ListSource): EntityRef[] {
-  switch (source.kind) {
-    case "entities":
-      return source.scope.kind === "entities" ? source.scope.entities : [];
-    case "attribute":
-    case "forecast":
-      return [{ entityId: source.entityId, displayName: source.displayName, domain: source.domain }];
-    case "calendar":
-    case "todo":
-      return source.entities;
-    case "template":
-      return [];
-  }
-}
-
 export type Element =
   | { kind: "text"; payload: TextElement }
   | { kind: "icon"; payload: IconElement }
@@ -5982,11 +5963,6 @@ export function convertChartMarkers(cfg: CustomComplicationConfig, chartId: stri
 
 /** The two lines a chart can draw across its plot rather than over one reading. */
 export type ChartLine = "now" | "threshold";
-
-export const CHART_LINES: readonly [ChartLine, string][] = [
-  ["now", "Now line"],
-  ["threshold", "Threshold line"],
-];
 
 /** Hand one of a chart's own lines to a layer, and return the layer's id.
  *

@@ -425,7 +425,7 @@ def test_a_send_for_a_token_already_replaced_posts_nothing() -> None:
         assert session.posts == []
         entry = store.get_entry("p1", "ios")
         assert (entry.device_token, entry.relay_token) == ("T2", "R2")
-        assert apns.APNsClient.is_dead_token(reason) is False
+        assert apns.is_dead_token_reason(reason) is False
 
 
 def test_a_mismatch_after_a_new_token_arrived_mid_send_does_not_rebind_the_old_one() -> None:

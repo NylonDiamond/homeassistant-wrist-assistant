@@ -1012,19 +1012,6 @@ class WidgetSecretStore:
     def get(self, watch_id: str) -> WidgetSecretEntry | None:
         return self._secrets.get(watch_id)
 
-    def resolve_watch_owner_id(self, watch_id: str) -> str | None:
-        """For a watch entry, return the iphoneId we should hang it off in HA's
-        device registry. Returns None when the watch has no recorded owner OR
-        when the recorded owner has no entry of its own — pointing at a ghost
-        iPhone would just orphan the watch in the UI."""
-        entry = self._secrets.get(watch_id)
-        if entry is None or not entry.owner_iphone_id:
-            return None
-        owner_entry = self._secrets.get(entry.owner_iphone_id)
-        if owner_entry is None:
-            return None
-        return entry.owner_iphone_id
-
     def remove(self, watch_id: str) -> list[str]:
         """Forget a device. A forgotten iPhone leaves the watches that named
         it with no owner, which ends their wait for its move at once: a person

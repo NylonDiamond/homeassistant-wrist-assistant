@@ -18,6 +18,11 @@ Wire format (mirrors `WidgetHMACSigner` on the Swift side):
     Canonical input bytes for the HMAC:
         f"v{version}|{op}|{watch_id}|{ts}|{nonce}".encode("utf-8") + b"\\n" + body_bytes
 
+A reply is signed over the same bytes with `response` in place of the nonce,
+or `response|<nonce>` when the request's nonce starts with `bound-`. That is
+how an app says it can check which request a reply answers, and the nonce is
+signed, so nobody on the way can take it out (see `sign_response`).
+
 The body is signed verbatim (raw bytes) so neither side has to agree on a
 JSON canonicalization. The watch sends whatever JSON (or gzipped JSON, for
 delta responses) it built; HA hashes the same bytes it received before
@@ -82,6 +87,14 @@ class WAHMACError(Exception):
         self.reason = reason
 
 
+# What stands in a reply's signature where a request has its nonce. A request
+# may not use it, or a signed reply would also be a signed request.
+RESPONSE_NONCE = "response"
+
+# A request nonce that starts with this asks for a reply bound to it.
+BOUND_NONCE_PREFIX = "bound-"
+
+
 # The body of every unsigned 401 but one. The apps count a 401 with exactly
 # this body as a strike against the pair (`WatchPairRejectionRules`), and
 # enough strikes a minute apart drop it.
@@ -126,6 +139,9 @@ class ValidatedWARequest:
     algo: str
     """MAC algorithm the entry was registered with. Carried out so the response
     signer can match it without re-reading the secret store."""
+    nonce: str
+    """The request's nonce. The reply's signature names it when it is a bound
+    one (`sign_response`)."""
 
 
 class WANonceCache:
@@ -220,6 +236,9 @@ def _check_headers(
     ):
         raise WAHMACError("invalid_header")
 
+    if nonce.startswith(RESPONSE_NONCE):
+        raise WAHMACError("invalid_nonce")
+
     try:
         version = int(version_str)
     except ValueError as err:
@@ -289,7 +308,7 @@ def validate_wa_request(
         raise WAHMACError("replayed_nonce")
 
     return ValidatedWARequest(
-        version=h.version, op=h.op, watch_id=h.watch_id, body=body, algo=h.algo
+        version=h.version, op=h.op, watch_id=h.watch_id, body=body, algo=h.algo, nonce=h.nonce
     )
 
 
@@ -302,12 +321,16 @@ def sign_response(
     *,
     version: int = WA_PROTOCOL_VERSION,
     algo: str = DEFAULT_HMAC_ALGO,
+    nonce: str = "",
 ) -> str:
     """Sign a response body so the watch can verify the host that answered.
 
-    Uses the same canonical format as the request, but with a fixed
-    `nonce="response"` since responses don't need replay protection
-    (they only matter to the watch that just made the request).
+    Uses the same canonical format as the request, with "response" in place
+    of the nonce. `nonce` is the request's own. When it is a bound one it
+    follows as `response|<nonce>`, so the reply answers that request only:
+    the reply to a light tap, kept and played back within the clock window,
+    cannot pass for the reply to a lock tap. An app from before bound nonces
+    gets the plain form it can check.
 
     Takes raw secret bytes (already base64-decoded) so the hot response
     path doesn't pay a fresh decode per call. Pass `entry.secret_bytes`
@@ -327,8 +350,9 @@ def sign_response(
     digest = _HMAC_DIGESTS.get(algo)
     if digest is None:
         raise ValueError(f"Unsupported HMAC algo: {algo!r}")
+    slot = f"{RESPONSE_NONCE}|{nonce}" if nonce.startswith(BOUND_NONCE_PREFIX) else RESPONSE_NONCE
     canonical = (
-        f"v{version}|{op}|{watch_id}|{ts}|response".encode()
+        f"v{version}|{op}|{watch_id}|{ts}|{slot}".encode()
         + b"\n"
         + body
     )

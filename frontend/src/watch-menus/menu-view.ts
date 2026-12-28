@@ -397,11 +397,6 @@ export function menuSlotName(host: Pick<MenusViewHost, "hass" | "targets">, slot
   return targetText(host, slot) ?? watchMenuActionLabel(slotActionType(slot));
 }
 
-/** A slot's row line: its place around the ring and its action. */
-export function menuSlotDetail(slot: JsonObject): string {
-  return `${watchMenuPositionLabel(typeof slot.position === "string" ? slot.position : "")} · ${watchMenuActionLabel(slotActionType(slot))}`;
-}
-
 /** An entity type's name, from the domain list. */
 function typeLabel(type: string): string {
   return watchMenuDomain(type)?.label ?? type;

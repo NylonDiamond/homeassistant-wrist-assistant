@@ -1294,11 +1294,6 @@ function deviceName(kind: PairDeviceKind, platform?: string | null): string {
   return platformModel(platformOf({ device_kind: kind, platform: platform ?? null }));
 }
 
-/** The title of the found device's row: "Watch", "iPhone" or "Phone". */
-export function pairDeviceTitle(kind: PairDeviceKind, platform?: string | null): string {
-  return platformNounTitle(platformOf({ device_kind: kind, platform: platform ?? null }));
-}
-
 /** What the card says when no device is waiting on the code typed. */
 export const PAIR_NOT_FOUND_TEXT = "No pairing with that code. Codes last 10 minutes.";
 
@@ -1508,7 +1503,6 @@ export function pairUserHint(kind: PairDeviceKind, platform?: string | null): st
     ? "The watch runs with this person's rights, and their phone gets its Fast alerts."
     : "The watch runs with this person's rights, and their iPhone gets its Fast alerts.";
 }
-export const PAIR_USER_HINT = pairUserHint("watch");
 
 /** The menu's first entry while nobody is picked. */
 export const PAIR_USER_PLACEHOLDER = "Choose a person";

@@ -81,10 +81,8 @@ export function voicePhrasesHolders(document: VoiceDocument | undefined, here: s
 
 /** The switch of the watch the editor is on, which never goes off. */
 export const VOICE_DEVICES_HERE_TEXT = "These are this watch's phrases. Switch off another watch to unlink it.";
-/** A watch that waits for its iPhone. */
-export const VOICE_DEVICES_WAIT_TEXT = voiceDevicesWaitText(undefined);
 
-/** `VOICE_DEVICES_WAIT_TEXT` for a watch reporting `appVersion`, in the
+/** What a watch that waits for its iPhone says beside the phrases, in the
  * wait words for its version (`waitForIphoneText`). */
 export function voiceDevicesWaitText(appVersion: string | null | undefined, phoneMoves?: PhoneMoves): string {
   return `${waitForIphoneText(appVersion, phoneMoves)} Phrases can go on this watch after that.`;

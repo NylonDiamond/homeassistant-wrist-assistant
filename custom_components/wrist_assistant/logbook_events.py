@@ -195,22 +195,6 @@ def log_first_sync(hass: HomeAssistant, *, watch_id: str) -> None:
     )
 
 
-def log_session_dropped(hass: HomeAssistant, *, watch_id: str, reason: str) -> None:
-    """Fire when a watch session is torn down — either explicit cancel or TTL
-    expiry. The reason ("idle_ttl", "client_disconnect", etc.) lands in the
-    Logbook message so a user can tell "I unpaired it" apart from "it fell off
-    Wi-Fi and timed out."""
-    kind = _kind_of(hass, watch_id)
-    name = _device_name(hass, watch_id, kind=kind)
-    logbook.async_log_entry(
-        hass,
-        name,
-        f"disconnected ({reason})",
-        DOMAIN,
-        _entity_id_for(hass, watch_id, kind=kind),
-    )
-
-
 # When ``log_hmac_failure`` last wrote a row, by watch id and reason.
 HMAC_ROW_WINDOW_SECONDS = 600.0
 _HMAC_ROWS_MAX = 1024

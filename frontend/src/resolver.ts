@@ -5,7 +5,6 @@
 // engine instead of ICU. `%.Nf` is `fixedDecimals` (rounds first, then toFixed).
 
 import {
-  type Comparison,
   type Condition,
   type CustomComplicationConfig,
   type Element,
@@ -3549,7 +3548,3 @@ function anchoredFrame(
   return out;
 }
 
-
-export function comparisonNeedsValue(c: Comparison): boolean {
-  return c.value !== undefined;
-}

@@ -134,7 +134,6 @@ describe("WatchPagesDraft", () => {
       // all the way back
     }
     expect(draft.document).toBe(steps[19]);
-    expect(draft.redoDepth).toBe(100);
   });
 
   it("is clean again when an edit is undone by hand", () => {
@@ -335,7 +334,6 @@ describe("WatchPagesDraft", () => {
       draft.apply(withName(doc, "Mine"));
       draft.undo();
       draft.redo();
-      draft.discard();
       expect(draft.baseVersion).toBe(0);
       draft.rebase(doc, 2);
       expect(draft.baseVersion).toBe(0);
@@ -359,7 +357,7 @@ describe("WatchPagesDraft", () => {
     });
   });
 
-  // ── saved, discard ─────────────────────────────────────────────────────
+  // ── saved ──────────────────────────────────────────────────────────────
 
   it("records a save, and an undo after it is an edit again", () => {
     const doc = document();
@@ -373,21 +371,6 @@ describe("WatchPagesDraft", () => {
     expect(draft.canUndo).toBe(true);
     draft.undo();
     expect(draft.dirty).toBe(true);
-  });
-
-  it("discards as one step undo takes back", () => {
-    const doc = document();
-    const draft = new WatchPagesDraft(doc, 1);
-    draft.apply(withName(doc, "a"));
-    draft.apply(withName(draft.document, "b"));
-    const edited = draft.document;
-    expect(draft.discard()).toBe(true);
-    expect(draft.document).toBe(doc);
-    expect(draft.dirty).toBe(false);
-    expect(draft.undoDepth).toBe(3);
-    expect(draft.discard()).toBe(false);
-    draft.undo();
-    expect(draft.document).toBe(edited);
   });
 });
 
@@ -800,7 +783,6 @@ describe("a save that tidies the document first", () => {
     draft.undo();
     expect(draft.amend(named("A tidy"))).toBe(true);
     expect(draft.undoDepth).toBe(1);
-    expect(draft.redoDepth).toBe(1);
     expect(draft.amend(named("A tidy"))).toBe(false);
     // In a run of typing: amend ends it, so the next edit with the run's
     // key is a step of its own.

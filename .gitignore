@@ -7,3 +7,4 @@ RELEASE_NOTES_TEMPLATE.md
 frontend/dev/dist/
 # Written on the box by complication_panel.py, never committed.
 custom_components/wrist_assistant/frontend/**/*.js.gz
+.DS_Store

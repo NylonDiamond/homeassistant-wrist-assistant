@@ -23,10 +23,13 @@
 
 import statusPageDefaults from "./status-page-defaults.json";
 import statusPageKeys from "./status-page-keys.json";
+import { putKey, withKey as withStatusKey, withoutKey as withoutStatusKey } from "../watch-pages/json-keys.js";
 import { sameWatchPagesJson } from "../watch-pages/merge.js";
 import { randomWatchId } from "../watch-pages/edit.js";
-import { type JsonObject, WATCH_CONFIG_LIMIT_BYTES, isJsonObject, sizeOf } from "../watch-pages/model.js";
+import { type JsonObject, isJsonObject, sizeOf } from "../watch-pages/model.js";
 import { type StatusPagePreset, type StatusStates, STATUS_PAGE_RULES, defaultStatusIcon, readStatusRow } from "./rules.js";
+
+export { withStatusKey, withoutStatusKey };
 
 // ── the tables ───────────────────────────────────────────────────────────
 
@@ -81,8 +84,6 @@ export type StatusPagesDocument = JsonObject;
 
 /** The key of the page list. */
 export const STATUS_PAGES_KEY = "statusPages";
-
-export const STATUS_PAGES_LIMIT_BYTES = WATCH_CONFIG_LIMIT_BYTES;
 
 export function asStatusPagesDocument(value: unknown): StatusPagesDocument | undefined {
   return isJsonObject(value) ? value : undefined;
@@ -150,46 +151,10 @@ export function isSystemStatusPage(page: JsonObject): boolean {
 
 // ── writing keys ─────────────────────────────────────────────────────────
 
-function put(object: JsonObject, key: string, value: unknown): void {
-  if (key === "__proto__") Object.defineProperty(object, key, { value, enumerable: true, writable: true, configurable: true });
-  else object[key] = value;
-}
-
-/** `object` with `key` set. A key it holds keeps its place; a new key goes at
- * its sorted place, as the phone's sorted-key encoder writes it. The object
- * itself when the value is the same JSON. */
-export function withStatusKey(object: JsonObject, key: string, value: unknown): JsonObject {
-  if (Object.hasOwn(object, key)) {
-    if (sameWatchPagesJson(object[key], value) && typeof object[key] === typeof value) return object;
-    const out: JsonObject = {};
-    for (const k of Object.keys(object)) put(out, k, k === key ? value : object[k]);
-    return out;
-  }
-  const out: JsonObject = {};
-  let placed = false;
-  for (const k of Object.keys(object)) {
-    if (!placed && k > key) {
-      put(out, key, value);
-      placed = true;
-    }
-    put(out, k, object[k]);
-  }
-  if (!placed) put(out, key, value);
-  return out;
-}
-
-/** `object` without `key`, or the object itself when it has none. */
-export function withoutStatusKey(object: JsonObject, key: string): JsonObject {
-  if (!Object.hasOwn(object, key)) return object;
-  const out: JsonObject = {};
-  for (const k of Object.keys(object)) if (k !== key) put(out, k, object[k]);
-  return out;
-}
-
 /** An object with its keys in sorted order, as the phone writes a new one. */
 function sortedObject(object: JsonObject): JsonObject {
   const out: JsonObject = {};
-  for (const key of Object.keys(object).sort()) put(out, key, object[key]);
+  for (const key of Object.keys(object).sort()) putKey(out, key, object[key]);
   return out;
 }
 
@@ -269,11 +234,11 @@ export function newStatusPage(name: string, id: string): JsonObject {
   const page: JsonObject = {};
   for (const [key, spec] of Object.entries(STATUS_PAGE_KEYS.types.page.keys)) {
     if (key === "id" || key === "name" || key === "rows") continue;
-    if (spec.default !== undefined && spec.default !== null) put(page, key, spec.default);
+    if (spec.default !== undefined && spec.default !== null) putKey(page, key, spec.default);
   }
-  put(page, "id", id);
-  put(page, "name", name);
-  put(page, "rows", []);
+  putKey(page, "id", id);
+  putKey(page, "name", name);
+  putKey(page, "rows", []);
   return sortedObject(page);
 }
 

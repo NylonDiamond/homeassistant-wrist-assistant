@@ -50,12 +50,8 @@ import { type LibraryMenu, menuDocument } from "./model.js";
 export const ROW_PICTURE_W = 56;
 /** The same on an iPhone. */
 export const ROW_PICTURE_PHONE_W = 40;
-/** The tallest a row picture is drawn. */
-export const ROW_PICTURE_H = 68;
 /** A menu in a list row: its screen's height. */
 export const ROW_MENU_PICTURE_H = 56;
-/** A dimmed "Not on this watch" card's picture. */
-export const SMALL_CARD_PICTURE_W = 76;
 
 /** How much wider an iPad page is drawn where an iPhone page would stand: it
  * lies on its side, so it still ends up lower than one. */

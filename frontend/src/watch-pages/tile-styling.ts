@@ -120,11 +120,6 @@ export function watchStylingChoices(name: string): WatchStylingChoice[] {
   return (ENUMS.get(name)?.offered ?? []).map((c) => ({ ...c }));
 }
 
-/** Every value of a styling enum, offered or not: what the phone decodes. */
-export function watchStylingValues(name: string): string[] {
-  return (ENUMS.get(name)?.all ?? []).map((c) => c.value);
-}
-
 /** The words for a stored enum value, or the value itself. */
 export function watchStylingLabel(name: string, value: string): string {
   return ENUMS.get(name)?.all.find((c) => c.value === value)?.label ?? value;
@@ -166,11 +161,6 @@ export function watchStateCards(domain: string): WatchStateCard[] {
     subtitle: typeof c.subtitle === "string" ? c.subtitle : "",
     rows: strings(c.rows),
   }));
-}
-
-/** A State card's title for a domain, or undefined. */
-export function watchStateCardTitle(card: string, domain: string): string | undefined {
-  return watchStateCards(domain).find((c) => c.id === card)?.title;
 }
 
 /** The Decimals choices, and what an absent `decimalPlaces` shows. */
@@ -264,11 +254,6 @@ export function watchTitleSwatches(): string[] {
   return strings(THEME_TABLE.pageTitleSwatchHexes);
 }
 
-/** How many of the theme's background swatches the title palette adds. */
-export function watchTitleBackgroundSwatchCount(): number {
-  return typeof THEME_TABLE.pageTitleBackgroundSwatchCount === "number" ? THEME_TABLE.pageTitleBackgroundSwatchCount : 0;
-}
-
 /** The theme whose swatches a page with no known theme shows. */
 export function watchSwatchFallbackTheme(): string {
   return typeof THEME_TABLE.swatchFallbackTheme === "string" ? THEME_TABLE.swatchFallbackTheme : "";
@@ -326,6 +311,3 @@ export function watchRemapIndexLists(): string[] {
 export function watchRemapThemeOrder(): string[] {
   return strings(REMAP.themeOrder);
 }
-
-/** The table as the app wrote it, for the tests. */
-export const WATCH_STYLING_TABLE: Readonly<Json> = RAW;

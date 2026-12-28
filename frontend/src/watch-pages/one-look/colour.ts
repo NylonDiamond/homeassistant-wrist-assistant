@@ -50,10 +50,6 @@ export const ONE_LOOK_GRAPHITE: OneLookRGB = [0x2a, 0x2b, 0x30];
 export const ONE_LOOK_AMBER: OneLookRGB = [0xf2, 0xae, 0x4e];
 /** The dot before an amber word, and a camera's error glyph. */
 export const ONE_LOOK_AMBER_DOT: OneLookRGB = [0xff, 0xb3, 0x40];
-/** The red dot of the LIVE and camera chips, on black at these opacities. */
-export const ONE_LOOK_LIVE_DOT: OneLookRGB = [0xff, 0x45, 0x3a];
-export const ONE_LOOK_LIVE_CHIP_OPACITY = 0.45;
-export const ONE_LOOK_CAMERA_CHIP_OPACITY = 0.3;
 
 /** The matte graphite fill: a quiet tonal change through the base at 55%,
  * without a broad corner reflection. */
@@ -79,10 +75,6 @@ export const ONE_LOOK_LIT_BARE_GLYPH: OneLookRGB = [0xff, 0xf8, 0xea];
  * on its pearl. */
 export const ONE_LOOK_WHITE_TARGET = 3.0;
 export const ONE_LOOK_PEARL_TARGET = 3.5;
-/** The unavailable hatch (drawn only with quiet offline off). */
-export const ONE_LOOK_HATCH_STRIPE = 2;
-export const ONE_LOOK_HATCH_PERIOD = 7;
-export const ONE_LOOK_HATCH_OPACITY = 0.04;
 /** Wrist down: one even black veil. A preview never draws it. */
 export const ONE_LOOK_AOD_VEIL = 0.52;
 /** An off light's disc: its hue at this opacity. */
@@ -101,8 +93,6 @@ export const ONE_LOOK_BAR_BORDER_OPACITY = 0.25;
 export const ONE_LOOK_BAR_TINT_SHARE = 0.3;
 /** The state's black capsule (the Pill value style). */
 export const ONE_LOOK_PILL_OPACITY = 0.22;
-/** The soft light behind a bare glyph, at rest and lit. */
-export const ONE_LOOK_GLYPH_HALO_SHARE = 1.5;
 export const ONE_LOOK_GLYPH_HALO_OPACITY = 0.14;
 export const ONE_LOOK_GLYPH_HALO_LIT_OPACITY = 0.32;
 /** A unit beside its figure, at this share of the ink's opacity. */
@@ -1129,11 +1119,6 @@ export function encodeOneLookGlyphGlow(glow: OneLookGlyphGlow): Record<string, u
   if (glow.colour.kind === "tile") out.color = "tile";
   else if (glow.colour.kind === "custom") out.color = oneLookHex(glow.colour.rgb);
   return Object.keys(out).length === 0 ? undefined : out;
-}
-
-/** Whether a glow is One Look's own (writes nothing). */
-export function oneLookGlowIsNative(glow: OneLookGlyphGlow): boolean {
-  return encodeOneLookGlyphGlow(glow) === undefined;
 }
 
 /** The glow One Look draws behind a bare glyph: its opacity at the centre,

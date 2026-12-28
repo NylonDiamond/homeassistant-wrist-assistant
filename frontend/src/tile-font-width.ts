@@ -40,11 +40,6 @@ function table(weight: TileFontWeight): Table {
   return t;
 }
 
-/** Whether Inter's tables hold this character. */
-export function tileFontHas(ch: string): boolean {
-  return table("regular").advance.has(ch);
-}
-
 /** `text`'s width in ems of its size, in Inter at `weight`. A character the
  * tables do not hold counts `other(ch)` ems. */
 export function tileTextEms(text: string, weight: TileFontWeight, other: (ch: string) => number): number {

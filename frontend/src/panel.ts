@@ -948,11 +948,6 @@ function pickTick(): TemplateResult {
   return html`<span class="pick-tick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg></span>`;
 }
 
-/** The mock tile in the Control Center shape tab, CSS px. Sized to the shape
- * pictures beside it, which stand in a box 80px tall, so the control reads as
- * one more thing this design draws rather than a glyph among faces. */
-const CONTROL_TAB_TILE_SIDE = 52;
-
 /** The side of the Control Center tile a picker card draws, CSS px. A card
  * whose design is only a control has the tile as its whole picture, so it is
  * drawn at the size of the crop beside it rather than as a glyph. */

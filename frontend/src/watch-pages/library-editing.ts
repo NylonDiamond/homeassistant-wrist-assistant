@@ -62,7 +62,7 @@ export function libraryBadgeDevices(lib: Library | undefined, kind: LibraryListK
   return [...known, ...unknown];
 }
 
-/** What a row's device badge needs (`library/link-badge.ts`): the devices,
+/** What a row's device badge needs: the devices,
  * the sentence for its tooltip, and each device's color. */
 export interface LinkBadge {
   others: LinkDevice[];
