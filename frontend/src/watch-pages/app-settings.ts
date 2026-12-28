@@ -304,6 +304,7 @@ function renderTemplate(host: TileSettingsHost): TemplateResult {
         </tbody>
         </table>
         <p>Use a color name or hex code. Icons follow the text color unless set separately. A new line resets text color.</p>
+        <p>A line with one tap runs it from the whole row. With several, each belongs to the cell it is in: an icon or <code>[col]</code> starts a cell.</p>
       </div>
     </details>
     <details class="ap-template-guide ap-template-examples">

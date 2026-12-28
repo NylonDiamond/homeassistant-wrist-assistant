@@ -28,7 +28,7 @@ import { TemplateItemEditor } from "./template-item-editor.js";
 import { TemplateTapEditor } from "./template-tap-editor.js";
 import type { TemplateTapAction, TemplateTapArea } from "./template-taps.js";
 import { applyQuickAdd, QUICK_ADD_GROUPS, QUICK_ADDS, quickAddEdit } from "./template-quick-add.js";
-import { templateTapDrawnRows } from "./template-row-taps.js";
+import { templateTapDrawnCells, templateTapDrawnRows } from "./template-row-taps.js";
 
 /** The selected tile drawn for a device, from the page editor. */
 export interface TemplateTilePicture {
@@ -420,8 +420,9 @@ export class WaTemplateEditor extends LitElement {
   private tapRow = -1;
 
   /** A soft band over the rows the pointed `[tap:` marker makes on the
-   * tile, as a tap area is drawn. Nothing when it cannot be told which
-   * rows those are, or the tile shows an old answer. */
+   * tile, as a tap area is drawn, or one over each cell with an action when
+   * a row has several. Nothing when it cannot be told which rows those are,
+   * or the tile shows an old answer. */
   private lightTapRow(): void {
     const tile = this.querySelector<HTMLElement>(".te-tile");
     if (tile === null) return;
@@ -444,6 +445,11 @@ export class WaTemplateEditor extends LitElement {
       tile.appendChild(el);
     };
     for (const row of rows) {
+      const cells = free ? undefined : templateTapDrawnCells(render.value, row);
+      if (cells !== undefined) {
+        cells.forEach((cell) => this.cellBoxes(tile, row, cell).forEach(band));
+        continue;
+      }
       const parts = [...tile.querySelectorAll<HTMLElement>(`[data-tr="${row}"], [data-trow="${row}"]`)].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
       if (parts.length === 0) continue;
       // An item layout puts a row's parts anywhere: each gets its own box.
@@ -453,6 +459,21 @@ export class WaTemplateEditor extends LitElement {
       const right = face === undefined ? Math.max(...parts.map((r) => r.right)) : Math.max(face.right, ...parts.map((r) => r.right));
       band({ left, right, top, bottom });
     }
+  }
+
+  /** Where a cell is drawn: one box, or one for each line its words wrap to. */
+  private cellBoxes(tile: HTMLElement, row: number, cell: number): { left: number; right: number; top: number; bottom: number }[] {
+    const lines: { left: number; right: number; top: number; bottom: number }[] = [];
+    const rects = [...tile.querySelectorAll<HTMLElement>(`[data-tr="${row}"][data-tc="${cell}"]`)].flatMap((el) => [...el.getClientRects()]).filter((r) => r.width > 0 && r.height > 0);
+    for (const r of rects) {
+      const line = lines.find((l) => Math.min(l.bottom, r.bottom) - Math.max(l.top, r.top) > Math.min(l.bottom - l.top, r.height) / 2);
+      if (line === undefined) lines.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+      else {
+        line.left = Math.min(line.left, r.left); line.right = Math.max(line.right, r.right);
+        line.top = Math.min(line.top, r.top); line.bottom = Math.max(line.bottom, r.bottom);
+      }
+    }
+    return lines;
   }
 
   /** Whether a pointer or click event landed on the title's words. */
