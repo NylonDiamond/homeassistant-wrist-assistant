@@ -145,8 +145,6 @@ type LinePiece = { tap: string } | { src: string };
 interface LineTaps {
   /** Each marker's cell, in order. */
   cells: number[];
-  /** Whether each marker is a second one in its cell, which runs nothing. */
-  later: boolean[];
   /** The line names several actions, so each belongs to its cell. */
   split: boolean;
 }
@@ -159,38 +157,69 @@ interface LineTaps {
 function lineTaps(pieces: readonly LinePiece[]): LineTaps {
   const drawn = (list: readonly LinePiece[]): string => list.map((p) => ("src" in p ? p.src : "")).join("").replace(/\[color:[^\]]*\]|\[\/color\]/g, "");
   const count = templateRows(drawn(pieces))[0]?.length ?? 0;
-  const keys: (string | undefined)[] = [], cells: number[] = [];
+  const keys = new Set<string>(), cells: number[] = [];
   pieces.forEach((piece, i) => {
     if (!("tap" in piece)) return;
-    keys.push(actionKey(piece.tap));
-    const before = drawn(pieces.slice(0, i));
-    const icon = drawn(pieces.slice(i + 1)).startsWith("[icon:") && /(^|\s)$/.test(before);
+    const key = actionKey(piece.tap);
+    if (key !== undefined) keys.add(key);
+    const before = drawn(pieces.slice(0, i)), after = drawn(pieces.slice(i + 1));
+    // `[icon:]` names no icon: it is words, and starts no cell.
+    const icon = after.startsWith("[icon:") && templateRows(after)[0]?.[0]?.icon !== undefined && /(^|\s)$/.test(before);
     cells.push((templateRows(before + (icon ? "[icon:x]" : "x"))[0]?.length ?? 1) - 1);
   });
-  const taken = new Set<number>();
-  const later = keys.map((key, i) => {
-    if (taken.has(cells[i]!)) return true;
-    if (key !== undefined) taken.add(cells[i]!);
-    return false;
-  });
-  return { cells, later, split: count > 1 && new Set(keys.filter((key) => key !== undefined)).size > 1 };
+  return { cells, split: count > 1 && keys.size > 1 };
 }
 
-/** A source row as pieces: the white space between its parts kept as one
- * space, an expression as a word, and logic left out, since it draws nothing. */
-function sourcePieces(row: SourceRow): LinePiece[] {
-  const out: LinePiece[] = [];
-  let end = row.from;
-  for (const token of row.tokens) {
-    if (token.from > end) out.push({ src: " " });
-    end = token.to;
-    if (token.kind === "icon") out.push({ src: "[icon:x]" });
-    else if (token.kind === "text") out.push({ src: token.src });
-    else if (token.kind === "expr") out.push({ src: "x" });
-    else if (token.column === true) out.push({ src: "[col]" });
-    else if (token.src.startsWith("[tap:")) out.push({ tap: token.src.slice(5, -1) });
-  }
-  return out;
+/** One branch of an `{% if %}` or a `{% for %}`: its block, and which of the
+ * block's branches it is. */
+interface Branch {
+  block: number;
+  branch: number;
+  loop: boolean;
+}
+
+/** A piece of a source row, with the branches it is in, outermost first. */
+type SourcePiece = LinePiece & { path: readonly Branch[] };
+
+/** The branches after a logic token. */
+function branchesAfter(src: string, path: readonly Branch[], block: number): readonly Branch[] {
+  const word = /^\{%[-+]?\s*(\w+)/.exec(src)?.[1];
+  const last = path.at(-1);
+  if (word === "if" || word === "for") return [...path, { block, branch: 0, loop: word === "for" }];
+  if (last === undefined) return path;
+  if (word === "elif" || word === "else") return [...path.slice(0, -1), { ...last, branch: last.branch + 1 }];
+  return word === (last.loop ? "endfor" : "endif") ? path.slice(0, -1) : path;
+}
+
+/** Two pieces in different branches of one block are never drawn together. */
+const apart = (a: readonly Branch[], b: readonly Branch[]): boolean =>
+  a.some((x) => b.some((y) => x.block === y.block && x.branch !== y.branch));
+
+/** Whether a piece in `outer` is drawn whenever one in `inner` is. */
+const within = (outer: readonly Branch[], inner: readonly Branch[]): boolean =>
+  outer.every((x) => inner.some((y) => x.block === y.block && x.branch === y.branch));
+
+/**
+ * What can be told of one of a source row's markers. Only what can be drawn
+ * with it counts, so the markers of an `{% if %}` and its `{% else %}` do not
+ * see each other. It is a later one in its cell only when an earlier one that
+ * reads is there every time: with and without what an `{% if %}` may leave
+ * out, and not in a loop the earlier one is outside of, which can make cells
+ * and rows of its own.
+ */
+function sourceTap(pieces: readonly SourcePiece[], marker: SourcePiece): { split: boolean; later: boolean } {
+  const together = pieces.filter((p) => !apart(p.path, marker.path));
+  const line = lineTaps(together);
+  const before = (list: readonly SourcePiece[], cells: readonly number[]): SourcePiece[] => {
+    const taps: SourcePiece[] = list.filter((p) => "tap" in p);
+    const at = taps.indexOf(marker);
+    return taps.filter((p, i) => i < at && cells[i] === cells[at] && "tap" in p && actionKey(p.tap) !== undefined);
+  };
+  const sure = together.filter((p) => within(p.path, marker.path));
+  const always = before(sure, lineTaps(sure).cells);
+  const later = before(together, line.cells).some((p) =>
+    always.includes(p) && !marker.path.some((b) => b.loop && !p.path.some((x) => x.block === b.block)));
+  return { split: line.split, later };
 }
 
 /** One `[tap:` marker in the source. */
@@ -206,6 +235,8 @@ export interface SourceTap {
   later: boolean;
 }
 
+const isIcon = (token: SourceRow["tokens"][number]): boolean => token.kind === "icon" && (token.symbol ?? "").trim() !== "";
+
 /** The markers in a loop that starts and ends on their own line and makes
  * cells there, by their place in the row's tokens. */
 function cellLoopTaps(row: SourceRow): Set<number> {
@@ -217,7 +248,7 @@ function cellLoopTaps(row: SourceRow): Set<number> {
     const from = starts.pop();
     if (from === undefined) return;
     const body = row.tokens.slice(from, i);
-    if (!body.some((t) => t.kind === "icon" || t.column === true)) return;
+    if (!body.some((t) => isIcon(t) || t.column === true)) return;
     body.forEach((t, n) => { if (t.src.startsWith("[tap:")) out.add(from + n); });
   });
   return out;
@@ -229,22 +260,37 @@ const LOOP_END = /^\{%-?\s*endfor\b/;
 /** Every `[tap:` marker in the scan, in order. */
 export function templateSourceTaps(scan: SourceScan, names?: TemplateTapNames): SourceTap[] {
   const out: SourceTap[] = [];
-  let loops = 0;
+  let path: readonly Branch[] = [];
+  let blocks = 0;
   scan.rows.forEach((row, index) => {
-    const line = lineTaps(sourcePieces(row));
-    const looped = cellLoopTaps(row);
-    let nth = 0;
+    // The row as pieces: the white space between its parts kept as one space,
+    // an expression as a word, and logic left out, since it draws nothing.
+    const pieces: SourcePiece[] = [];
+    const markers: { at: number; piece: SourcePiece }[] = [];
+    let end = row.from;
     row.tokens.forEach((token, i) => {
-      if (token.kind !== "logic") return;
-      if (LOOP.test(token.src)) { loops++; return; }
-      if (LOOP_END.test(token.src)) { loops = Math.max(0, loops - 1); return; }
-      if (!token.src.startsWith("[tap:")) return;
+      if (token.from > end) pieces.push({ src: " ", path });
+      end = token.to;
+      if (token.kind === "icon") pieces.push({ src: isIcon(token) ? "[icon:x]" : token.src, path });
+      else if (token.kind === "text") pieces.push({ src: token.src, path });
+      else if (token.kind === "expr") pieces.push({ src: "x", path });
+      else if (token.column === true) pieces.push({ src: "[col]", path });
+      else if (token.src.startsWith("[tap:")) {
+        const piece = { tap: token.src.slice(5, -1), path };
+        pieces.push(piece);
+        markers.push({ at: i, piece });
+      } else path = branchesAfter(token.src, path, blocks++);
+    });
+    const looped = cellLoopTaps(row);
+    for (const { at, piece } of markers) {
+      const token = row.tokens[at]!;
+      const { split, later } = sourceTap(pieces, piece);
       // A loop's cells each name their own action only when the template
       // writes it; one action written out is the whole row's.
-      const cell = line.split || (looped.has(i) && TEMPLATED.test(token.src));
+      const cell = split || (looped.has(at) && TEMPLATED.test(token.src));
       const reading = describeTemplateTap(token.src.slice(5, -1), names, cell ? "cell" : "row");
-      out.push({ from: token.from, to: token.to, row: index, reading, loop: loops > 0 && (looped.has(i) ? "cell" : "row"), later: line.later[nth++]! });
-    });
+      out.push({ from: token.from, to: token.to, row: index, reading, loop: piece.path.some((b) => b.loop) && (looped.has(at) ? "cell" : "row"), later });
+    }
   });
   return out;
 }
