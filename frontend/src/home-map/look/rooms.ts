@@ -8,7 +8,7 @@
 // up. A wall is two shapes: what steps down when it is in the way (`base`), and
 // what hangs on it and then hides (`hung`).
 
-import { type HomeDoorSwing, homeDoorSwingsOf } from "../geometry.js";
+import { type HomeDoorSwing, homeDoorSwingsOf, homeRoomsOpenTo } from "../geometry.js";
 import type { HomeMapDecor, HomeMapFloor, HomeMapRoom, HomePoint } from "../model.js";
 import { lookInside, type LookThing, lookBedOf } from "./furnish.js";
 import { LookMesh, type LookPose, lookBall, lookBox, lookCurtain, lookFace, lookMove, lookPose, lookPost } from "./mesh.js";
@@ -56,8 +56,13 @@ export interface LookWallPlan {
   roomFrom: number;
   roomTo: number;
   thick: number;
-  /** Another room is behind it. */
+  /** A room is behind it: another one, or its own for a wall that stands
+   * inside the room. */
   inner: boolean;
+  /** The rooms of its space: its own, and those with no wall between. */
+  space: readonly string[];
+  /** Its space is on both sides of it. */
+  inSpace: boolean;
   /** The bed stands with its head to it. */
   head?: { at: number; wide: number };
   cuts: { s0: number; s1: number; z0: number; z1: number; window: boolean; opening?: number }[];
@@ -70,6 +75,22 @@ export interface LookRoomPlan {
   height: number;
   curtains: boolean;
   walls: LookWallPlan[];
+}
+
+/** The outside walls so short that one alone is a post, as where a wall steps
+ * in: each with the walls it meets at its ends. */
+export function lookShortWalls(walls: readonly Pick<LookWallPlan, "at" | "inward" | "first" | "last" | "inner" | "space">[]): Map<number, number[]> {
+  const ends = walls.map(({ at, inward, first, last }) => [first, last].map((x): HomePoint => [at[0] + inward[1] * x, at[1] - inward[0] * x]));
+  const found = new Map<number, number[]>();
+  walls.forEach((wall, i) => {
+    if (wall.inner || wall.last - wall.first >= 1.2) return;
+    const met = walls.flatMap((other, j) => {
+      if (j === i || other.inner || !wall.space.includes(other.space[0]!) || Math.abs(other.inward[0] * wall.inward[0] + other.inward[1] * wall.inward[1]) >= 0.7) return [];
+      return ends[i]!.some((p) => ends[j]!.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.2)) ? [j] : [];
+    });
+    if (met.length > 0) found.set(i, met);
+  });
+  return found;
 }
 
 const round = (v: number) => Math.round(v * 1e4) / 1e4;
@@ -110,6 +131,9 @@ function leafYaw({ hinge, shut, open }: HomeDoorSwing): number {
 export function lookRoomPlan(room: HomeMapRoom, floor: Pick<HomeMapFloor, "rooms">, lines: readonly LookWallLine[], others: readonly LookWallLine[], things: readonly LookThing[], twice: ReadonlySet<string>): LookRoomPlan {
   const height = room.height > 0 ? room.height : LOOK_ROOM_HEIGHT;
   const bed = lookBedOf(things)?.object;
+  const open = [room];
+  for (const one of open) for (const next of homeRoomsOpenTo(floor, one)) if (!open.includes(next)) open.push(next);
+  const space = open.map((r) => r.id);
   const walls = lines.map((line): LookWallPlan & { off: number } => {
     const inward: HomePoint = [line.nx, line.nz];
     // The wall's own x runs so that x, up and inward are a right hand.
@@ -136,6 +160,7 @@ export function lookRoomPlan(room: HomeMapRoom, floor: Pick<HomeMapFloor, "rooms
     };
     const turn = (x: number, way: number) => (lookInside(spot(x + way * 0.05, thick / 2 + 0.02), room.outline) ? half : -half);
     const middle = spot((first + last) / 2, -thick / 2 - 0.12);
+    const behind = floor.rooms.filter((r) => lookInside(middle, r.outline));
     const cuts = line.cuts.map((c) => {
       const ends = [s(c.s0), s(c.s1)];
       return { ...c, s0: round(Math.min(...ends)), s1: round(Math.max(...ends)) };
@@ -152,7 +177,7 @@ export function lookRoomPlan(room: HomeMapRoom, floor: Pick<HomeMapFloor, "rooms
     });
     return {
       wall: line.wall, at, inward, first, last, from: round(past(first, -1)), to: round(past(last, 1)), roomFrom: round(first - turn(first, -1)), roomTo: round(last + turn(last, 1)),
-      thick, inner: floor.rooms.some((r) => r !== room && lookInside(middle, r.outline)), cuts, leaves, off: 0,
+      thick, inner: behind.length > 0, space, inSpace: behind.some((r) => space.includes(r.id)), cuts, leaves, off: 0,
     };
   });
   if (bed !== undefined) {

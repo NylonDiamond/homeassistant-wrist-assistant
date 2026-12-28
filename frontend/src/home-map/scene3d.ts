@@ -74,7 +74,7 @@ import { type LookHour, lookHour, lookSkyPicture } from "./look/light.js";
 import { type LookDraw, type LookModel, HOME_MAP_TINTED_MATERIALS, LookSurface, lookDraws, lookModelOf, lookModelPile } from "./look/materials.js";
 import { lookBox, lookFace } from "./look/mesh.js";
 import { LookPile, lookPieceOf, lookPile, lookTelevisionPicture } from "./look/pieces.js";
-import { type LookRoomPlan, type LookWallLine, LOOK_ROOM_HEIGHT, lookRoomPlan, lookRoomShell, lookTwiceDrawn } from "./look/rooms.js";
+import { type LookRoomPlan, type LookWallLine, type LookWallPlan, LOOK_ROOM_HEIGHT, lookRoomPlan, lookRoomShell, lookShortWalls, lookTwiceDrawn } from "./look/rooms.js";
 import { LookStyle, lookColoursOf, lookFinishOf, lookFloorPaint, lookPlain, lookTinted } from "./look/style.js";
 import { type HomeMapDecor, type HomeMapFloor, type HomeMapObject, type HomeMapPin, type HomeMapRoom, type HomeMapStates, type HomePoint, homeMapPinLook, isHomeMapPartColor, sameHomeMapId } from "./model.js";
 import { type HomeMapQuality, type HomeMapQualitySettings, HOME_MAP_SLOW_FRAME_MS, homeMapMedianFrame, homeMapQualitySettings } from "./quality.js";
@@ -240,8 +240,7 @@ interface WallNow {
   /** The way into its room, and its middle. */
   inward: HomePoint;
   middle: HomePoint;
-  /** Another room is behind it. */
-  inner: boolean;
+  plan: LookWallPlan;
   height: number;
   /** How high it stands, and should. */
   now: number;
@@ -311,10 +310,15 @@ export function homeMapRoomWalls3D(room: HomeMapRoom, floor: Pick<HomeMapFloor, 
     const ux = (w.b[0] - w.a[0]) / len;
     const uy = (w.b[1] - w.a[1]) / len;
     // The room's side of this wall, so a wall between the camera and the
-    // room can fade.
+    // room can fade: the side the room is on just beside the wall's middle.
+    // A wall inside its room has it on both, and takes the side of the middle
+    // of the outline.
     let nx = -uy;
     let nz = ux;
-    if ((cx - w.a[0]) * nx + (cy - w.a[1]) * nz < 0) {
+    const [mx, my] = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2];
+    const ahead = lookInside([mx + nx * 0.1, my + nz * 0.1], room.outline);
+    const behind = lookInside([mx - nx * 0.1, my - nz * 0.1], room.outline);
+    if (ahead === behind ? (cx - w.a[0]) * nx + (cy - w.a[1]) * nz < 0 : behind) {
       nx = -nx;
       nz = -nz;
     }
@@ -455,7 +459,7 @@ function buildRoom(room: HomeMapRoom, { plan, wells }: RoomPlan, style: LookStyl
   }
   const walls = shell.walls.map(({ plan: wall, pose, base, hung, leaves, panes }): WallNow => {
     const now: WallNow = {
-      roomId: room.id, wall: wall.wall, openings: wall.cuts.flatMap((c) => c.opening ?? []), inward: wall.inward, inner: wall.inner, height: plan.height, now: plan.height, target: plan.height,
+      roomId: room.id, wall: wall.wall, openings: wall.cuts.flatMap((c) => c.opening ?? []), inward: wall.inward, plan: wall, height: plan.height, now: plan.height, target: plan.height,
       middle: [wall.at[0] + (wall.inward[1] * (wall.first + wall.last)) / 2, wall.at[1] - (wall.inward[0] * (wall.first + wall.last)) / 2],
       base: new THREE.Group(), hung: new THREE.Group(),
     };
@@ -904,6 +908,8 @@ export class HomeMapScene3D {
    * as they should at once: a floor just framed does not build itself up. */
   private stepped?: number;
   private wallsJump = true;
+  /** The walls each short one goes with, in the order of `rooms`. */
+  private shortWalls: Map<number, number[]> | undefined;
   /** The sky last set, with the floor's bounds. */
   private skyKey = "";
   private readonly rooms = new Map<string, { key: string; group: THREE.Group; walls: WallNow[] }>();
@@ -1472,12 +1478,14 @@ export class HomeMapScene3D {
       built.group.userData.pick = { kind: "room", roomId: room.id } satisfies HomeMap3DPick;
       this.scene.add(built.group);
       this.rooms.set(room.id, { key, ...built });
+      this.shortWalls = undefined;
       moved = true;
     }
     for (const [id, had] of this.rooms) {
       if (roomIds.has(id)) continue;
       this.dropRoom(had.group);
       this.rooms.delete(id);
+      this.shortWalls = undefined;
       moved = true;
     }
     const thingIds = new Set<string>();
@@ -2084,7 +2092,10 @@ export class HomeMapScene3D {
 
   /** Step the walls that are in the way down, and back up when they are not: a
    * wall before the room looked into, and with the whole floor in view the
-   * outside walls before it and, half way, those between its rooms. The picked
+   * outside walls before it and, half way, those between its rooms. Rooms with
+   * no wall between are looked into as one, and a wall that stands inside them
+   * is half way down from near and far, so it does not come and go. A short
+   * wall does not stand alone where those it goes with are down. The picked
    * wall, or a picked door's or window's, stands whole. True while any still
    * moves, a frame nearer each time. */
   private stepWalls(now: number): boolean {
@@ -2093,27 +2104,35 @@ export class HomeMapScene3D {
     const way = l > 0.01 ? [wx / l, wz / l] as const : [0, 1] as const;
     const share = this.wallsJump ? 1 : 1 - Math.exp((-Math.min(this.stepped === undefined ? 16 : now - this.stepped, 100) / 1000) * 9);
     this.wallsJump = false;
-    let moves = false, moved = false;
-    for (const room of this.rooms.values()) for (const wall of room.walls) {
+    const isPicked = (wall: WallNow) => pick !== undefined && sameHomeMapId(pick.roomId, wall.roomId) && (pick.kind === "wall" ? pick.wall === wall.wall : wall.openings.includes(pick.opening));
+    const walls = [...this.rooms.values()].flatMap((r) => r.walls);
+    this.shortWalls ??= lookShortWalls(walls.map((w) => w.plan));
+    const heights = walls.map((wall) => {
+      const { inner, space, inSpace } = wall.plan;
       const facing = wall.inward[0] * way[0] + wall.inward[1] * way[1];
-      const picked = pick !== undefined && sameHomeMapId(pick.roomId, wall.roomId) && (pick.kind === "wall" ? pick.wall === wall.wall : wall.openings.includes(pick.opening));
+      const ahead = (wall.middle[0] - target.x) * way[0] + (wall.middle[1] - target.z) * way[1] > 0.2;
       let height = wall.height;
-      if (picked) height = wall.height;
-      else if (focus === undefined) height = wall.inner ? INNER : facing < -0.12 ? STUB : wall.height;
-      else if (focus === wall.roomId) height = facing < -0.12 ? STUB : wall.height;
+      if (isPicked(wall)) return height;
+      if (focus === undefined) height = inner ? INNER : facing < -0.12 ? STUB : wall.height;
+      else if (space.includes(focus)) height = inSpace ? INNER : facing < -0.12 ? STUB : wall.height;
       // The other side of a wall of the room, or any wall between it and the
       // eye.
-      else if ((wall.middle[0] - target.x) * way[0] + (wall.middle[1] - target.z) * way[1] > 0.2) height = STUB;
-      else if (Math.abs(facing) < 0.12 && wall.inner) height = INNER;
-      else if (facing < -0.12 && !wall.inner) height = STUB;
-      wall.target = Math.min(height, wall.height);
-      if (wall.now === wall.target) continue;
+      else if (ahead) height = STUB;
+      else if (inSpace || (Math.abs(facing) < 0.12 && inner)) height = INNER;
+      else if (facing < -0.12 && !inner) height = STUB;
+      return Math.min(height, wall.height);
+    });
+    let moves = false, moved = false;
+    walls.forEach((wall, i) => {
+      const met = this.shortWalls!.get(i);
+      wall.target = met === undefined || isPicked(wall) ? heights[i]! : Math.min(heights[i]!, Math.max(...met.map((j) => heights[j]!)));
+      if (wall.now === wall.target) return;
       moved = true;
       wall.now += (wall.target - wall.now) * share;
       if (Math.abs(wall.now - wall.target) < 0.004) wall.now = wall.target;
       else moves = true;
       standWall(wall);
-    }
+    });
     this.stepped = moves ? now : undefined;
     if (moved) this.redrawShadows(true);
     return moves;

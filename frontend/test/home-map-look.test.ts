@@ -10,7 +10,8 @@ import { describe, expect, it } from "vitest";
 import { HOME_MAP_FURNITURE } from "../src/home-map/furniture.js";
 import { lookFurnished, type LookThing } from "../src/home-map/look/furnish.js";
 import { lookPieceOf, lookPile } from "../src/home-map/look/pieces.js";
-import { lookTwiceDrawn } from "../src/home-map/look/rooms.js";
+import { lookRoomPlan, lookShortWalls, lookTwiceDrawn } from "../src/home-map/look/rooms.js";
+import { homeMapRoomWalls3D } from "../src/home-map/scene3d.js";
 import { LOOK_STYLES, LOOK_TEXTURES, LookStyle, lookColoursOf, lookFinishOf, lookFloorPaint } from "../src/home-map/look/style.js";
 import type { HomeMapObject, HomeMapOpening, HomeMapRoom, HomePoint } from "../src/home-map/model.js";
 
@@ -157,5 +158,34 @@ describe("a room's floor and walls", () => {
     const door = (x: number, y: number, more: Partial<HomeMapOpening> = {}): HomeMapOpening => ({ kind: "door", a: [x, y], b: [x + 0.8, y], z0: 0, z1: 2, ...more });
     const hall = room({ id: "HALL", openings: [door(1, 0), door(3, 0)] }), bath = room({ id: "BATH", openings: [door(1.05, -0.1)] });
     expect([...lookTwiceDrawn({ rooms: [hall, bath] })]).toEqual(["HALL|0"]);
+  });
+});
+
+describe("which walls step down", () => {
+  // A room with a corner cut out, a wall standing in it, and open to a hall.
+  const wall = (a: HomePoint, b: HomePoint) => ({ a, b, t: 0.1 });
+  const room = (id: string, outline: HomePoint[], walls: ReturnType<typeof wall>[]): HomeMapRoom => ({ id, outline, height: 2.4, walls, openings: [], objects: [] });
+  const den = room("den", [[4.4, 0], [4.4, 1.7], [3.7, 1.7], [3.7, 4.9], [0, 4.9], [0, 0]], [
+    wall([4.4, 0], [4.4, 1.7]), wall([4.4, 1.7], [3.7, 1.7]), wall([3.7, 1.7], [3.7, 4.9]), wall([3.7, 4.9], [0, 4.9]), wall([0, 4.9], [0, 0]), wall([1, 3], [3, 3]),
+  ]);
+  const hall = room("hall", [[0, 0], [4.4, 0], [4.4, -2], [0, -2]], [wall([4.4, 0], [4.4, -2]), wall([4.4, -2], [0, -2]), wall([0, -2], [0, 0])]);
+  const floor = { rooms: [den, hall] };
+  const planOf = (r: HomeMapRoom) => lookRoomPlan(r, floor, homeMapRoomWalls3D(r, floor), [], [], new Set()).walls;
+
+  it("faces the wall of a notch to the room beside it", () => {
+    const [x, y] = planOf(den)[1]!.inward;
+    expect(Math.abs(x)).toBeLessThan(1e-9);
+    expect(y).toBeCloseTo(-1);
+  });
+
+  it("tells a wall inside its room from an outside one, and the rooms of one space", () => {
+    const walls = planOf(den);
+    expect(walls.map((w) => w.inner)).toEqual([false, false, false, false, false, true]);
+    expect(walls[5]!.inSpace).toBe(true);
+    for (const w of [...walls, ...planOf(hall)]) expect([...w.space].sort()).toEqual(["den", "hall"]);
+  });
+
+  it("puts a short outside wall with the two it meets", () => {
+    expect([...lookShortWalls([...planOf(den), ...planOf(hall)])]).toEqual([[1, [0, 2]]]);
   });
 });
