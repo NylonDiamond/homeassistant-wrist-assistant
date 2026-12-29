@@ -7,6 +7,7 @@ import type { LivePlain } from "../dress/plain.js";
 import { type LiveBox, type LiveDraw, type LiveStill, artId, clamp, grown } from "../kit.js";
 import { art, clockWords } from "../words.js";
 import { type Baby, type BabyLine, amountText, babyLine, babyOf, drunkOf, f1, f2, isAsleep, isDiaper, isMilk, isNarrow, longSpan, missingWords, noise, runningOf, spanOf } from "./family-book.js";
+import { babyTall, isTallBaby } from "./family-baby-tall.js";
 import { givenName, subIn } from "./time-kit.js";
 
 type Span = readonly (readonly [number: string, unit: string])[];
@@ -68,8 +69,21 @@ const babylogIn: LiveStill = (t) => {
   })}${foot > 0 ? html`<div class="ft">${(baby.missing === undefined ? babyToday(baby) : [more === "" ? why : more]).map((words) => html`<span>${words}</span>`)}</div>` : nothing}` };
 };
 
+/** The top of a page. */
+const tallLog: LiveStill = (t) => {
+  const b = t.box, w = b.watch, baby = babyOf(t), now = threeOf(t, baby), milk = now.milk, since = now.asleep?.at ?? now.sleep?.end, side = w ? 26 : 32, isIn = baby.missing === undefined;
+  const ago = (at: number | undefined): string => (at === undefined || !isIn ? "" : spanOf(baby.now - at).map((one) => one.join("")).join("")), what = milk?.kind === "breast" ? "feeding" : "bottle", more = milk?.kind === "breast" ? milk.side : milk?.amount === undefined ? undefined : `${amountText(milk.amount)} ${milk.unit ?? "oz"}`;
+  const last = baby.log.find((one) => one.kind === "bottle" && one.amount !== undefined), next = now.isBreast ? (baby.log.find((one) => one.kind === "breast")?.side === "left" ? "Right" : "Left") : `${amountText(last?.amount ?? 4)} ${last?.unit ?? "oz"}`;
+  return babyTall(b, {
+    name: givenName(t) ?? baby.name ?? "Baby log", span: milk === undefined ? NONE : spanOf(baby.now - milk.at), missing: isIn ? undefined : missingWords(baby.missing!),
+    line: milk === undefined ? (now.isBreast ? "No feeding in the log" : "No bottle in the log") : `${baby.now - milk.at < 1 ? "The last" : "since the last"} ${what}${more === undefined ? "" : `, ${more}`}`,
+    asleep: now.asleep !== undefined ? true : now.sleep !== undefined ? false : undefined, since: since === undefined ? undefined : new Date(since * 60_000),
+    buttons: [{ word: now.isBreast ? "Breast" : "Bottle", more: isIn ? next : "", picture: bottle(side * 1.12, 0.5) }, { word: "Diaper", more: ago(now.diaper?.at), picture: diaper(side * 0.86) }, { word: now.asleep !== undefined ? "Wake" : "Sleep", more: ago(now.asleep?.at), picture: moon(side * 0.94, now.asleep !== undefined) }],
+  });
+};
+
 /** On an iPad it is the tile the mock drew, larger. */
-export const babylog: LiveStill = grown(361, 185, babylogIn);
+export const babylog: LiveStill = grown(361, 185, (t) => (isTallBaby(t.box) ? tallLog(t) : babylogIn(t)));
 
 export function babyPlain(t: LiveDraw): LivePlain {
   const baby = babyOf(t), now = threeOf(t, baby), base = { icon: "waterbottle.fill", name: givenName(t) ?? "Baby log", unit: "", buttons: [] };

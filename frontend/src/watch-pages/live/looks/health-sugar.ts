@@ -7,6 +7,7 @@ import { changedOf } from "../../live-answers.js";
 import type { LiveEntity } from "../../live-tiles.js";
 import type { LivePlain } from "../dress/plain.js";
 import { line, wordsWidth } from "../fit.js";
+import { isTallSugar, sugarTall } from "./health-sugar-tall.js";
 import { type LiveDraw, type LiveStill, artId, clamp, clockWords, f, grown, isGone, lg, lh, numberOf, rg, rnd, scene, times } from "./machines-kit.js";
 
 const PER_MMOL = 18.0182;
@@ -169,7 +170,9 @@ function graph(s: Sugar, id: string, wide: number, x0: number, x1: number, y0: n
 const markWide = (s: Sugar, px: number): number => (s.value === undefined ? 0 : wordsWidth(s.figure, px) - s.figure.length * px * 0.045 + (s.trend === undefined ? 0 : px * (s.trend[1] ? 0.94 : 0.84)));
 
 const glucose: LiveStill = (t) => {
-  const s = sugarOf(t), b = t.box, w = b.watch, { w: W, h: H } = b, id = artId("gl"), wide = W > (w ? 150 : 260);
+  const s = sugarOf(t), b = t.box;
+  if (isTallSugar(b)) { const m = Math.floor(s.ago); return sugarTall(t, s, { name: nameOf(t), zone: WORD[s.zone], ago: m < 1 ? "just now" : `${m} min ago`, short: m < 1 ? "now" : `${m} min`, old: spellOld(s.ago) }); }
+  const w = b.watch, { w: W, h: H } = b, id = artId("gl"), wide = W > (w ? 150 : 260);
   const vars = `--c:${colorOf(s)}`, gone = s.value === undefined ? "na" : "";
   const y0 = wide ? (w ? 46 : 72) : w ? 41 : 62, gray = s.old || s.value === undefined;
   const y1 = wide ? H - (w ? 20 : 28) : H - (w ? (gray ? 46 : 38) : gray ? 58 : 50);
