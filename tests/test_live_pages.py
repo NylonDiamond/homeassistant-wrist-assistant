@@ -25,7 +25,6 @@ from live_home_more_rows import MORE_AREAS, full_home
 from live_home_pages_rows import PAGE_AREAS, PAGE_ENERGY, pages_home
 from live_home_rows import AREAS, DIM, ENERGY, FLOORS, THINGS, mock_home, thing
 from live_home_subject_rows import BOOK, SUBJECT_AREAS, subjects_home
-from live_subject_faces import fill_in
 
 _ROOT = Path(__file__).resolve().parents[1]
 _FIXTURES = Path(__file__).resolve().parent / "fixtures" / "live_pages"
@@ -45,9 +44,7 @@ def lib():
     with base._loaded():
         for name in ("starter_page", "new_tile", "ready_page"):
             base._load(name)
-        # The faces of the newest subjects that are still on their way.
         tiles = base._load("live_tiles")
-        fill_in(tiles.FACES)
         home, _maker, more, looks, subjects, pages, fill, pad = (
             base._load(name)
             for name in (
