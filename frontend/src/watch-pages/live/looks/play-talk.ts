@@ -43,6 +43,10 @@ export function roomsOf(t: LiveDraw): Room[] {
   });
 }
 
+/** The first so many: where not all have room, those that answer first. */
+const firstRooms = (rooms: readonly Room[], most: number): readonly Room[] =>
+  (rooms.length > most ? [...rooms.filter((room) => !room.away), ...rooms.filter((room) => room.away)] : rooms).slice(0, most);
+
 const count = (n: number): string => (n === 1 ? "1 room" : `${n} rooms`);
 /** "To Kitchen, Living, Bedroom", "To 3 rooms", "To every room". */
 export function toRooms(rooms: readonly Room[], long: boolean): string {
@@ -101,11 +105,11 @@ export const announce: LiveStill = (t) => {
   const chip = (i: number): TemplateResult | typeof nothing => (phrases[i] === undefined ? nothing : html`<div class="ph4">${w ? nothing : t.symbol(phraseIcon(phrases[i]!), 18)}<span>${phrases[i]}</span></div>`);
   const gap = w ? 5 : 8;
   return {
-    ...look, body: html`<div class="pad" style=${`padding:${w ? 9 : 14}px ${w ? 10 : 14}px ${w ? 10 : 14}px;gap:${gap}px`}>
+    ...look, body: html`<div class="pad" style=${`padding:${w ? 9 : 14}px ${w ? 10 : 14}px ${w ? 8 : 14}px;gap:${gap}px`}>
       <div class="row" style=${`height:${w ? 42 : 54}px`}><div class="col sp"><div class="nm tt">${titleOf(t, "Announce")}</div><div class="sub">${toRooms(rooms, !w)}</div></div><div class="mic">${t.symbol("microphone.fill", w ? 19 : 26)}</div></div>
       <div class="two" style=${`gap:${gap}px`}>${chip(0)}${chip(1)}</div>
       <div class="two" style=${`gap:${gap}px`}>${chip(2)}${chip(3)}${w ? nothing : html`<div class="ph4 key">${t.symbol("keyboard.fill", 21)}</div>`}</div>
-      <div class="sp"></div>${H < (w ? 195 : 240) ? nothing : html`<div class="two" style=${`gap:${gap}px`}>${rooms.length === 0 ? html`<div class="sub">Pick speakers in the settings</div>` : rooms.slice(0, 4).map((room) => html`<div class=${room.away ? "rm x" : "rm o"}>${t.symbol(room.away ? "speaker.slash.fill" : "speaker.wave.2.fill", w ? 15 : 18)}<span>${room.away ? `${room.short} off` : room.short}</span></div>`)}</div>`}</div>`,
+      <div class="sp"></div>${H < (w ? 185 : 240) ? nothing : html`<div class="two" style=${`gap:${gap}px`}>${rooms.length === 0 ? html`<div class="sub">Pick speakers in the settings</div>` : firstRooms(rooms, w ? 3 : 4).map((room) => html`<div class=${room.away ? "rm x" : "rm o"}>${t.symbol(room.away ? "speaker.slash.fill" : "speaker.wave.2.fill", w ? 15 : 18)}<span>${room.away ? `${room.short} off` : room.short}</span></div>`)}</div>`}</div>`,
   };
 };
 
@@ -168,7 +172,7 @@ export const intercom: LiveStill = (t) => {
     R = Math.min((rest - (w ? 12 : 24)) / 2, W * 0.27);
     [bx, by] = [W / 2, l.y + l.h + rest / 2 - (w ? 0 : 1)];
   }
-  const shown = full ? rooms.slice(0, w ? 3 : 4) : [];
+  const shown = full ? firstRooms(rooms, w ? 3 : 4) : [];
   const edge = w ? 7 : 12;
   const wide = (W - 2 * edge) / Math.max(1, shown.length);
   const at = (i: number): number => edge + wide * (i + 0.5);
@@ -197,7 +201,7 @@ export const TALK_STYLES = `
 .wx .k-announce .ph4,.wx.k-announce .ph4{height:36px;border-radius:18px;font-size:12px;padding:0 5px;letter-spacing:-.01em}
 .k-announce .key{flex:0 0 46px;padding:0}
 .k-announce .mic{width:56px;height:56px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;background:radial-gradient(circle at 50% 22%,#ff9d80,#f2674c 48%,#d0442c);box-shadow:0 4px 12px #0006,inset 0 1px 1px #ffffff80}.wx .k-announce .mic,.wx.k-announce .mic{width:42px;height:42px}
-.k-announce .rm{flex:1 1 0;min-width:0;height:54px;border-radius:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12.5px;font-weight:600;padding:0 3px}.wx .k-announce .rm,.wx.k-announce .rm{height:46px;font-size:11px}
+.k-announce .rm{flex:1 1 0;min-width:0;height:54px;border-radius:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12.5px;font-weight:600;padding:0 3px}.wx .k-announce .rm,.wx.k-announce .rm{height:40px;font-size:11px}
 .k-announce .rm span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .k-announce .rm.o{color:#fff;background:#f2674c4d;box-shadow:inset 0 0 0 1.5px #ff9d80}.k-announce .rm.x{color:#ffffffb8;box-shadow:inset 0 0 0 1px #ffffff1f}
 .k-announce .bub{position:absolute;color:#4d2018;font-weight:600;line-height:1.15;display:flex;align-items:center;letter-spacing:-.02em}

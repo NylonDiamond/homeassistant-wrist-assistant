@@ -244,6 +244,13 @@ describe("announce and the intercom", () => {
     expect(said("intercom", [kitchen, den])).toContain("Hold to talk");
   });
 
+  it("has the rooms that answer first where not all of them have room", () => {
+    const all = [off, kitchen, den, speaker("hall", "Hall"), speaker("bath", "Bath")];
+    expect(said("intercom", all)).toMatch(/Kitchen Den Hall Bath$/);
+    expect(said("announce", all, [12, 12], {}, true)).toMatch(/Kitchen Den Hall$/);
+    expect(said("intercom", all.slice(0, 4))).toMatch(/Office off Kitchen Den Hall$/);
+  });
+
   it("calls a room by its own name where two of them begin alike", () => {
     const [left, right] = [speaker("a", "Den Speaker"), speaker("b", "Den HomePod")];
     expect(said("announce", [left, right, off])).toContain("Den Speaker, Den HomePod");

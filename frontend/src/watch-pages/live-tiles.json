@@ -22914,7 +22914,7 @@
         "tileControl": "live",
         "live": {"face": "announce"}
       },
-      "note": "Green and red come only with the answer, and stay 4.5 s. A failed room is named: Not in Living Room, Not in 2 rooms, Not said. Which rooms are picked is kept on this device; a tile begins with all of them. The microphone runs only while the finger is on it: away from the tile it says Let go to cancel, and leaving the page, a phone call and the wrist going down stop it with nothing sent. Less than half a second is dropped. Three rings go out from what was touched while the words are on their way. With no room for the rooms, under 240 high (watch 195), they are in the sheet."
+      "note": "Green and red come only with the answer, and stay 4.5 s. A failed room is named: Not in Living Room, Not in 2 rooms, Not said. Which rooms are picked is kept on this device; a tile begins with all of them. The microphone runs only while the finger is on it: away from the tile it says Let go to cancel, and leaving the page, a phone call and the wrist going down stop it with nothing sent. Less than half a second is dropped. Three rings go out from what was touched while the words are on their way. With no room for the rooms, under 240 high (watch 185), they are in the sheet."
     },
     {
       "id": "intercom",
