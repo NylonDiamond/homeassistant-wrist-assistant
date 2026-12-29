@@ -34,6 +34,8 @@ import {
   scene,
   share,
   times,
+  bigger,
+  growth,
 } from "./yard-kit.js";
 
 const C = clamp;
@@ -254,10 +256,10 @@ function room(b: LiveBox, s: Sauna, id: string, o: Room): Drawn {
   const inside =
     S === undefined
       ? ""
-      : `${o.lamp ? lampArt(lx, ly, w ? 0.62 : 1, l) : ""}${o.dial ?? ""}${benchArt(-6, W * (wide ? 0.4 : 0.41), fy + 2, k, l)}${wide || !w ? bucketArt(W * (wide ? (w ? 0.37 : 0.31) : 0.35), fy + 2 - 54 * k, +(k * 0.95).toFixed(2), l) : ""}<g transform="translate(${f(sx)} ${f(fy + 5 * k)}) scale(${k.toFixed(2)})">${S.s}</g>${haze}`;
+      : `${o.lamp ? lampArt(lx, ly, w ? 0.62 : growth(b, 361, 218), l) : ""}${o.dial ?? ""}${benchArt(-6, W * (wide ? 0.4 : 0.41), fy + 2, k, l)}${wide || !w ? bucketArt(W * (wide ? (w ? 0.37 : 0.31) : 0.35), fy + 2 - 54 * k, +(k * 0.95).toFixed(2), l) : ""}<g transform="translate(${f(sx)} ${f(fy + 5 * k)}) scale(${k.toFixed(2)})">${S.s}</g>${haze}`;
   return {
     d: `${rg(`${id}L`, lx, ly, Math.max(W * 0.62, H * 0.8), [0, "#ffe2a6", 0.85], [0.28, "#ffc06a", 0.34], [1, "#ffb050", 0])}${rg(`${id}V`, W * 0.5, H * 0.36, Math.max(W, H) * 0.72, [0, "#000", 0], [0.55, mix("#040817", "#1a0a02", l), 0.18], [1, mix("#040817", "#1a0a02", l), 0.78])}${lg(`${id}F`, [0, mix("#1a2745", "#7d4f28", l)], [1, mix("#0a1022", "#2a160a", l)])}${S?.d ?? ""}${rg(`${id}G`, o.bare ? W : sx, o.bare ? H : fy - 58 * k, Math.max(W * 0.55, 90), [0, "#ff7a26", 0.75], [0.4, "#ff6a1a", 0.28], [1, "#ff6a1a", 0])}`,
-    s: `${wallArt(W, Math.min(H, fy), w ? 13 : 20, l, !w || wide)}${window}<path d="${raysArt(lx, ly, Math.max(W, H) * 0.75)}" fill="#ffe7b0" opacity="${f(l * 0.1)}"/><rect width="${f(W)}" height="${f(Math.min(H, fy))}" fill="url(#${id}L)" opacity="${l}"/>${fy < H ? `<rect y="${f(fy)}" width="${f(W)}" height="${f(H - fy)}" fill="url(#${id}F)"/><path d="${floor}" stroke="#000" stroke-width="2" opacity=".35"/><path d="M0 ${f(fy)}H${f(W)}" stroke="#000" stroke-width="2" opacity=".5"/>` : ""}<rect width="${f(W)}" height="${f(H)}" fill="url(#${id}V)"/><rect width="${f(W)}" height="${f(H)}" fill="url(#${id}G)" opacity="${f(h * l * 0.9)}"/>${inside}`,
+    s: `${wallArt(W, Math.min(H, fy), w ? 13 : 20 * growth(b, 361, 218), l, !w || wide)}${window}<path d="${raysArt(lx, ly, Math.max(W, H) * 0.75)}" fill="#ffe7b0" opacity="${f(l * 0.1)}"/><rect width="${f(W)}" height="${f(Math.min(H, fy))}" fill="url(#${id}L)" opacity="${l}"/>${fy < H ? `<rect y="${f(fy)}" width="${f(W)}" height="${f(H - fy)}" fill="url(#${id}F)"/><path d="${floor}" stroke="#000" stroke-width="2" opacity=".35"/><path d="M0 ${f(fy)}H${f(W)}" stroke="#000" stroke-width="2" opacity=".5"/>` : ""}<rect width="${f(W)}" height="${f(H)}" fill="url(#${id}V)"/><rect width="${f(W)}" height="${f(H)}" fill="url(#${id}G)" opacity="${f(h * l * 0.9)}"/>${inside}`,
   };
 }
 
@@ -328,23 +330,26 @@ const sauna: LiveStill = (t) => {
     narrow = b.w < 200;
   if (b.low) return { vars, cls: cls(s), body: low(t, s, narrow ? shortWords(s) : saunaWords(s)) };
   const wide = isWide(b),
+    // What hangs in the room is as large as the room.
+    g = growth(b, 361, 218),
     start = mayStart(s),
     ft = start ? (w ? 46 : 62) : w ? 35 : 50,
-    k = wide ? (w ? 0.66 : C((H - ft) / 160, 0.7, 1.1)) : w ? 0.52 : C((H - ft) / 190, 0.62, 0.86),
+    k = wide ? (w ? 0.66 : C((H - ft) / 160, 0.7, 1.1 * Math.max(1, W / 361) + C((H - 260) / 300, 0, 0.3))) : w ? 0.52 : C((H - ft) / 190, 0.62, 0.86),
     id = artId("sa");
   const tx = wide ? W * (w ? 0.67 : 0.625) : W * (w ? 0.24 : 0.18),
-    ty = wide ? (w ? 30 : 52) : H * 0.44,
+    ty = wide ? (w ? 30 : 52 * g) : H * 0.44,
     F = (value: number | undefined) => (value === undefined ? undefined : fahrenheit(value, s.celsius)),
     small = w && !wide;
   const R = room(b, s, id, {
     fy: H - ft + (w ? 6 : 8),
     k,
     lx: wide ? W * (w ? 0.51 : 0.44) : W * 0.64,
-    ly: wide ? (w ? 27 : 48) : w ? 20 : 30,
+    ly: wide ? (w ? 27 : 48 * g) : w ? 20 : 30,
     px: W * (wide ? 0.4 : 0.22),
-    lamp: wide,
+    // Beside the number there is no room for it on a narrow one.
+    lamp: wide && (w || W >= 300),
     bare: false,
-    dial: wide || (H > (w ? 95 : 170) && !(w && mayStart(s))) ? dialArt(tx, ty, wide ? (w ? 13 : 23) : w ? 10 : 16, F(s.heat), F(s.target), s.on ? 1 : 0) : "",
+    dial: wide || (H > (w ? 95 : 170) && !(w && mayStart(s))) ? dialArt(tx, ty, wide ? (w ? 13 : 23 * g) : w ? 10 : 16, F(s.heat), F(s.target), s.on ? 1 : 0) : "",
   });
   const px = W - (w ? 20 : 28),
     top = px - (s.on && !small ? 50 : 0);
@@ -355,7 +360,7 @@ const sauna: LiveStill = (t) => {
       <div class="pad">
         <div class="row" style="align-items:flex-start">
           <div class="sp">
-            <div class=${`${small ? "val" : "big"} ink`}>${numberOfRoom(s)}</div>
+            <div class=${`${small ? "val" : "big"} ink`} style=${bigger(g)}>${numberOfRoom(s)}</div>
             ${start ? html`<div style="margin-top:2px">${line("sub ink", small ? "Off" : `${s.name}, off`, wide ? W * 0.42 : top, w ? 11.5 : 12.5)}</div>` : nothing}
           </div>
           ${s.on && !small ? power(t) : nothing}
@@ -378,7 +383,9 @@ const saunaglass: LiveStill = (t) => {
     id = artId("sg"),
     l = s.on ? 1 : 0,
     start = mayStart(s),
-    wide = isWide(b),
+    // On a tile that is no wider than high the glass stands in the middle.
+    wide = isWide(b) && (w || W > H * 1.2),
+    g = growth(b, 361, 186),
     time = clock(s.left);
   if (b.low) return { vars, cls: cls(s), body: low(t, s, m === "round" ? `${time} left` : m === "over" ? "Round over" : w ? shortWords(s) : saunaWords(s)) };
   const sand = m === "heats" ? warmth(s) : m === "round" ? 1 - s.left / (s.round * 60) : 1,
@@ -387,7 +394,7 @@ const saunaglass: LiveStill = (t) => {
   const hint = m === "ready" ? `Tap for ${s.round} min` : m === "over" ? "Tap for one more" : "",
     under = w && start ? 36 : 0;
   const ft = wide ? 0 : start ? (w ? 42 : 58) : w ? 33 : hint === "" ? 48 : 50,
-    k = Math.max(0.1, wide ? (H - (w ? 12 : 16) - under) / 128 : Math.min((H - ft - (w ? 10 : 14)) / 128, (W - 16) / 84));
+    k = Math.max(0.1, wide ? Math.min((H - (w ? 12 : 16) - under) / 128, w ? Infinity : (W * 0.41 - 4) / 80) : Math.min((H - ft - (w ? 10 : 14)) / 128, (W - 16) / 84));
   const cx = wide ? W * (w ? 0.24 : 0.21) : start ? W / 2 : W * (w ? 0.35 : 0.42),
     cy = wide ? (H - under) / 2 : (H - ft) / 2 + (w ? 2 : 3),
     G = sandArt(id, flows, sand, l);
@@ -411,7 +418,7 @@ const saunaglass: LiveStill = (t) => {
             <div class="sp">${line("nm ink", name, px - (s.on ? 50 : 0), nm)}</div>
             ${s.on ? power(t) : nothing}
           </div>
-          <div class="big ink" style=${`margin:${w ? 0 : 6}px 0 ${w ? 2 : 6}px -1px`}>${big}</div>
+          <div class="big ink" style=${`margin:${w ? 0 : 6}px 0 ${w ? 2 : 6}px -1px;${bigger(g)}`}>${big}</div>
           ${line(w ? "sub ink" : "nm ink", second, px, w ? sub : nm)}${third === "" ? nothing : html`<div style="margin-top:2px">${line("sub ink", third, px, sub)}</div>`}
         </div>
         ${start ? (w ? track(t, s) : track(t, s, W * 0.59 + 4, `left:${f(W * 0.41 - 1)}px;right:13px;bottom:13px`)) : nothing}`,
@@ -427,7 +434,8 @@ const saunaglass: LiveStill = (t) => {
     body: html`${drawn}${foot(s, ft + (w ? 16 : 30), "f0 62%")}${
       start
         ? html`<div class="pad">
-              <div class="nm ink">${big}</div>
+              ${w || W <= 240 ? nothing : line("nm ink", s.name, px * 0.4, nm)}
+              <div class=${w || W <= 240 ? "nm ink" : "big ink"} style=${w || W <= 240 ? "" : `margin:5px 0 4px -1px;${bigger(Math.min(g, 1.7))}`}>${big}</div>
               <div class="sub ink">Off</div>
             </div>
             ${track(t, s)}`
@@ -435,7 +443,7 @@ const saunaglass: LiveStill = (t) => {
             <div class="pad">
               <div class="end row" style="align-items:flex-end;gap:4px">
                 <div class="col sp">${line("nm ink", first, room2, nm)}${line("sub ink", then, room2, sub)}</div>
-                ${w ? nothing : html`<div class="val ink">${big}</div>`}
+                ${w ? nothing : html`<div class=${`${W > 240 ? "big" : "val"} ink`} style=${bigger(W > 240 ? Math.min(g, 1.7) : 1)}>${big}</div>`}
               </div>
             </div>`
     }`,

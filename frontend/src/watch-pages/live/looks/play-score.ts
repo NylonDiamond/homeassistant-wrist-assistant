@@ -3,7 +3,7 @@
 
 import { type TemplateResult, html, nothing } from "lit";
 import { firstFit, sizeFor } from "../fit.js";
-import { type LiveBox, type LiveDraw, type LiveStill, artId } from "../kit.js";
+import { type LiveBox, type LiveDraw, type LiveStill, artId, clamp, grown } from "../kit.js";
 import { type Game, type Team, gameIn, mix } from "./play-game.js";
 import { type Stop, drawing, f1, lg, lh, raw } from "./play-kit.js";
 
@@ -43,7 +43,7 @@ const edges = (b: LiveBox, g: Game): string => {
 /** "21 h 49 min" with small units. */
 const untilWords = (words: string) => (/^\d/.test(words) ? words.split(" ").map((one, i) => (/^\d/.test(one) ? html`${i > 0 ? " " : ""}${one}` : html` <small>${one}</small>`)) : words);
 
-export const gamescore: LiveStill = (t: LiveDraw) => {
+const gamescoreIn: LiveStill = (t: LiveDraw) => {
   const b = t.box;
   const { watch: w, w: W, h: H } = b;
   const g = gameIn(t);
@@ -64,7 +64,7 @@ export const gamescore: LiveStill = (t: LiveDraw) => {
   if (!g.hasGame || B === undefined) {
     return {
       cls, vars, body: html`${one ? drawing(b, raw(ground + edges(b, { ...g, match: false }))) : nothing}<div class="pad" style=${b.low ? "justify-content:center" : ""}><div class="end" style=${b.low ? "margin:0" : ""}>
-        <div class="nm ink">${firstFit(W - 2 * P, nm, A.name, A.short)}</div><div class="sub ink">${firstFit(W - 2 * P, sub, g.big, g.whole)}</div></div></div>${b.low ? nothing : dots(w ? 9 : 15)}`,
+        <div class="${H > 260 && !w ? "val" : "nm"} ink">${firstFit(W - 2 * P, H > 260 && !w ? 26 : nm, A.name, A.short)}</div><div class="sub ink">${firstFit(W - 2 * P, sub, g.big, g.whole)}</div></div></div>${b.low ? nothing : dots(w ? 9 : 15)}`,
     };
   }
 
@@ -73,11 +73,13 @@ export const gamescore: LiveStill = (t: LiveDraw) => {
     const names = [A, B];
     const when = live ? g.big : [g.whole, pre ? g.line : ""].filter((s) => s !== "").join(", ");
     const large = !strip && W >= (w ? 150 : 280) && H >= (w ? 88 : 140);
+    // A high tile has room for larger names.
+    const high = large && !w && H > 260;
     const art = drawing(b, raw(ground + edges(b, { ...g, match: false })));
     if (strip) return { cls, vars, body: html`${art}<div class="pad r"><div class="nm ink sp">${firstFit(W * 0.6, nm, names.map((n) => n.name).join(", "), names.map((n) => n.short).join(", "))}</div><div class="sub ink">${when}</div></div>` };
     return {
       cls, vars, body: html`${art}<div class="pad">${large && g.event !== undefined ? html`<div class="sub ink" style="margin-bottom:6px">${g.event}</div>` : nothing}
-        ${names.map((n) => html`<div class="row" style=${`height:${large ? (w ? 24 : 32) : w ? 20 : 25}px`}><div class="nm ink sp">${firstFit(W * 0.62, nm, n.name, n.short)}</div>${pre || n.score === undefined ? nothing : html`<div class="${large ? "val" : "nm"} ink">${n.score}</div>`}</div>`)}
+        ${names.map((n) => html`<div class="row" style=${`height:${large ? (w ? 24 : clamp((H - 90) / names.length, 32, 64)) : w ? 20 : 25}px`}><div class="${high ? "val" : "nm"} ink sp">${firstFit(W * 0.62, high ? 26 : nm, n.name, n.short)}</div>${pre || n.score === undefined ? nothing : html`<div class="${large ? "val" : "nm"} ink">${n.score}</div>`}</div>`)}
         <div class="row end"><div class="sub ink sp" style="color:#fff">${when}</div>${large && !pre && g.venue !== undefined ? html`<div class="sub ink">${g.venue}</div>` : nothing}</div></div>`,
     };
   }
@@ -116,7 +118,8 @@ export const gamescore: LiveStill = (t: LiveDraw) => {
   }
 
   const sm = H < (w ? 88 : 140) || W < (w ? 150 : 280);
-  const z = w ? (sm ? 38 : 50) : sm ? 54 : 72;
+  // On a high tile the score is larger, and stands in the middle of it.
+  const z = w ? (sm ? 38 : 50) : sm ? 54 : clamp(72 + (H - 220) * 0.3, 72, 112);
   const top = w ? 8 : sm ? 11 : 13;
   const foot = w ? (H > 100 ? 30 : 12) : sm ? 0 : 36;
   const note = (team: Team): string => [team.home === undefined ? "" : team.home ? "Home" : "Away", team.record ?? ""].filter((one) => one !== "").join(", ");
@@ -127,7 +130,7 @@ export const gamescore: LiveStill = (t: LiveDraw) => {
         <div class="mid" style=${`left:0;right:0;${sm ? `bottom:${w ? 9 : 14}px` : `top:${f1(H * (w ? 0.31 : 0.42))}px`}`}><div class="${sm || !/^\d/.test(g.big) ? "val" : "big"} ink">${untilWords(g.big)}</div><div class="sub ink" style=${`margin-top:${w ? 2 : 4}px`}>${firstFit(W - 2 * P, sub, g.line, g.lineShort)}</div></div>${sm ? nothing : dots(w ? 9 : 15)}`,
     };
   }
-  const sy = sm ? top + (w ? 17 : 24) : top + (w ? 18 : 33);
+  const sy = sm ? top + (w ? 17 : 24) : top + (w ? 18 : 33) + (w ? 0 : Math.max(0, (H - 33 - top - foot - z) / 2 - 16));
   const mt = sy + z * 0.5;
   const ly = H - (sm ? (w ? 8 : 10) : foot);
   const under = w ? g.lineShort : g.line;
@@ -140,6 +143,9 @@ export const gamescore: LiveStill = (t: LiveDraw) => {
       ${foot > 20 && g.foot !== "" ? html`<div class="sub" style=${`position:absolute;left:${P}px;right:${count > 1 ? P + 54 : P}px;bottom:${w ? 8 : 10}px`}>${g.foot}</div>` : nothing}${foot > 20 ? dots(w ? 12 : 15) : nothing}`,
   };
 };
+
+/** On an iPad it is the tile the mock drew, larger. */
+export const gamescore: LiveStill = grown(361, 185, gamescoreIn);
 
 export const SCORE_STYLES = `
 .k-gamescore .sc{position:absolute;font-weight:700;letter-spacing:-.045em;line-height:1;white-space:nowrap;text-shadow:0 2px 10px #0005}

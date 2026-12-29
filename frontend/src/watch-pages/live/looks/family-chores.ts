@@ -4,7 +4,7 @@
 
 import { type TemplateResult, html, nothing } from "lit";
 import type { LivePlain } from "../dress/plain.js";
-import { type LiveBox, type LiveDraw, type LiveStill, artId, clamp } from "../kit.js";
+import { type LiveBox, type LiveDraw, type LiveStill, artId, clamp, grown } from "../kit.js";
 import { art } from "../words.js";
 import { HAND, HAND_SHARE, type Child, type Chores, type JobRow, type Mark, type Missing, askHand, childLine, choresOf, dayAfter, dayName, esc, f1, f2, handFit, handLine, handWidth, isNarrow, isOn, leftOf, missingWords, noise, onPaper, shownChildren, sortedRows, waitsOf } from "./family-book.js";
 import { givenName, nameIn, subIn } from "./time-kit.js";
@@ -41,7 +41,7 @@ const missingOf = (why: Missing): readonly [words: string, more: string] => (why
 
 // ── the jobs ─────────────────────────────────────────────────────────────
 
-export const chores: LiveStill = (t) => {
+const choresIn: LiveStill = (t) => {
   const b = t.box, w = b.watch, now = choresOf(t), child = now.child, narrow = isNarrow(b), name = givenName(t) ?? "Chores";
   const hasPoints = t.option("points") !== false;
   const vars = `--k:${now.isPicked && child !== undefined ? child.color : "#8fa3c8"};--c:var(--k)`;
@@ -58,12 +58,14 @@ export const chores: LiveStill = (t) => {
   if (now.isAll && !b.low && !(w && b.w < 150)) {
     const shown = shownChildren(now.children, w ? 3 : b.w < 250 ? 2 : b.w < 340 ? 4 : 5), isTall = b.h > 170 && !w && hasPoints, cell = b.w / shown.length - 10, tight = b.h < (w ? 118 : 165);
     // Too low for the big number: it goes into the words.
-    const flat = b.h < (w ? 108 : 142), side = flat ? clamp(b.h - (w ? 46 : 54), 26, w ? 36 : 44) : w ? (b.h < 114 ? 32 : tight ? 36 : 40) : tight ? 44 : b.h < 200 ? 46 : 52;
+    const flat = b.h < (w ? 108 : 142), side = flat ? clamp(b.h - (w ? 46 : 54), 26, w ? 36 : 44) : w ? (b.h < 114 ? 32 : tight ? 36 : 40) : tight ? 44 : b.h < 200 ? 46 : clamp(Math.min(cell * 0.82, (b.h - 80) * 0.3), 52, 104);
+    // A high tile: the number, the words and the points grow with the ring.
+    const k = side > 52 ? Math.min(1.5, 1 + (side - 52) / 90) : 1, grow = k === 1 ? "" : `zoom:${k.toFixed(3)}`, fits = cell / k;
     return { vars, body: html`<div class=${`co${flat ? " fl" : tight ? " ti" : ""}`}>${shown.map((one) => {
       const left = leftOf(one), waits = waitsOf(one), n = one.rows.length, looks = left === 0 && waits > 0;
-      return html`<div style=${`--c:${one.color}`}>${face(t, one, side, true)}${nameIn(b, one.name, cell)}${
+      return html`<div style=${`--c:${one.color}`}>${face(t, one, side, true)}<div class="un" style=${grow}>${nameIn(b, one.name, fits)}${
         flat ? nothing : left > 0 ? html`<div class="big">${left}</div>` : html`<div class="dn">${n > 0 ? art(`<svg width="${w ? 28 : 36}" height="${w ? 28 : 36}" viewBox="0 0 30 30"><path d="M6 15.5l6 6.2 12-13.4" fill="none" stroke="${looks ? "#ffbf55" : one.color}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`) : t.symbol("minus", w ? 18 : 24)}</div>`}${
-        subIn(b, left > 0 ? (flat ? `${left} left` : "left") : looks ? "To look at" : n > 0 ? "All done" : "No jobs", cell, "", looks ? "sub am" : "sub")}${isTall ? html`<div style="margin-top:11px">${stats(shown.length * (68 + 7 * `${one.streak}${one.points}`.length) <= b.w ? one : { ...one, streak: 0 }, true)}</div>` : nothing}</div>`;
+        subIn(b, left > 0 ? (flat ? `${left} left` : "left") : looks ? "To look at" : n > 0 ? "All done" : "No jobs", fits, "", looks ? "sub am" : "sub")}${isTall ? html`<div style="margin-top:11px">${stats(shown.length * (68 + 7 * `${one.streak}${one.points}`.length) * k <= b.w ? one : { ...one, streak: 0 }, true)}</div>` : nothing}</div></div>`;
     })}</div>` };
   }
   const left = leftOf(child), next = child.rows.find((row) => row.mark === "open"), has = hasPoints && child.rows.length > 0;
@@ -89,6 +91,10 @@ export const chores: LiveStill = (t) => {
     signs && hasPoints && row.mark !== "waiting" && row.points > 0 ? html`<u>${coin(14)}${row.points}</u>` : nothing}${tick(t, row.mark, w ? 26 : 30)}</div>`;
   return { vars, body: html`<div class="pad">${head}</div><div class=${`rs${narrow ? " nr" : ""}`}>${shown.map(job)}</div>` };
 };
+/** On an iPad it is the tile the mock drew, larger: everybody's, or the list of
+ * one child, which is a higher picture. */
+const [choresOfAll, choresOfOne] = [grown(361, 185, choresIn), grown(361, 316, choresIn)];
+export const chores: LiveStill = (t) => (choresOf(t).isAll ? choresOfAll(t) : choresOfOne(t));
 
 export function choresPlain(t: LiveDraw): LivePlain {
   const now = choresOf(t), name = givenName(t) ?? "Chores", base = { icon: "checklist", unit: "", buttons: [] };
@@ -168,15 +174,21 @@ export function starRows(now: Chores, columns: number, most: number): StarRow[] 
   }) }));
 }
 
-export const starchart: LiveStill = (t) => {
+export const starchart: LiveStill = grown(361, 316, (t) => {
   askHand();
   const b: LiveBox = t.box, w = b.watch, small = isNarrow(b), now = choresOf(t), all = now.isAll, id = artId("stars");
   const q = w ? { x: small ? 7 : 9, y: small ? 9 : 10, w: b.w - (small ? 14 : 18), h: b.h - (small ? 17 : 19) } : { x: small ? 12 : 17, y: small ? 13 : 17, w: b.w - (small ? 24 : 34), h: b.h - (small ? 25 : 33) };
   const head = w ? (small ? 22 : 29) : small ? 37 : 49, dayHigh = w ? (small ? 0 : 16) : small ? 20 : 24, edge = w ? (small ? 6 : 9) : small ? 9 : 14;
-  const names = small ? (all ? (w ? 34 : 56) : w ? 19 : 30) : w ? (all ? 56 : 86) : all ? 84 : 128, columns = small ? (w || all ? 3 : 4) : w && !all ? 5 : 7;
+  const names = small ? (all ? (w ? 34 : 56) : w ? 19 : 30) : w ? (all ? 56 : 86) : all ? 84 : 128, columns = small ? (w || all ? 3 : 4) : (w && !all) || (!w && b.w < 300) ? 5 : 7;
   const most = Math.max(1, Math.floor((q.h - head - dayHigh - (w ? 4 : 8)) / (small ? (w ? 15 : 24) : w ? 26 : 31)));
-  const rows = now.missing === undefined ? starRows(now, columns, most) : [], n = rows.length > 0 ? rows.length : small ? (w ? 3 : 4) : 5, right = q.x + q.w, low = q.y + q.h;
-  const left = q.x + edge + names, wide = q.w - edge - names - (w ? 6 : 10), col = wide / columns, top = q.y + head + dayHigh, high = (low - (w ? 6 : 10) - top) / n, R = Math.min(col * 0.4, high * 0.36, w ? 11 : 15);
+  const rows = now.missing === undefined ? starRows(now, columns, most) : [], n = rows.length > 0 ? rows.length : small ? (w ? 3 : 4) : 5;
+  // On a high tile the paper ends where its rows do, in the middle of the door.
+  if (!w && b.h > 350) {
+    const own = head + dayHigh + 10 + n * Math.max(34, ((q.w - edge - names - 10) / columns) * 2.5);
+    if (own < q.h) { q.y += (q.h - own) / 2; q.h = own; }
+  }
+  const right = q.x + q.w, low = q.y + q.h;
+  const left = q.x + edge + names, wide = q.w - edge - names - (w ? 6 : 10), col = wide / columns, top = q.y + head + dayHigh, high = (low - (w ? 6 : 10) - top) / n, R = Math.min(col * 0.4, high * 0.36, w ? 11 : 18);
   const color = all || now.child === undefined ? "#e5493a" : now.child.color, dark = onPaper(color), magnetAt = { x: q.x + q.w * (small ? 0.8 : 0.5), y: q.y + (w ? 4 : 7), r: w ? (small ? 6 : 7.5) : small ? 10 : 12 };
   const put = (words: string, x: number, y: number, size: number, fill = INK, anchor = "start", opacity = 1) => `<text x="${f1(x)}" y="${f1(y)}" font-size="${f1(size * HAND_SHARE)}" fill="${fill}" text-anchor="${anchor}" opacity="${opacity}">${esc(words)}</text>`;
   /** Words in the hand, smaller where they are longer than `room`, and cut before they are too small to read. */
@@ -233,7 +245,7 @@ export const starchart: LiveStill = (t) => {
   const white = (share: number) => `rgba(255,255,255,${f2(mirror * share)})`;
   const fridge = `background:linear-gradient(112deg,transparent 54%,${white(1)} 54.5% 63%,transparent 63.5% 66%,${white(0.6)} 66.5% 69%,transparent 69.5%),radial-gradient(90% 70% at 18% -6%,${light[0]} 0,${light[1]} 34%,transparent 72%),linear-gradient(150deg,${door[0]},${door[1]} 60%,${door[2]})`;
   return { vars: `--k:${color};--c:var(--k)`, body: html`<div class="fr" style=${fridge}></div>${art(`<svg class="art" viewBox="0 0 ${f1(b.w)} ${f1(b.h)}">${paper(id, q.x, q.y, q.w, q.h, w, color)}${g}${magnet(id, magnetAt.x, magnetAt.y, magnetAt.r)}</svg>`)}${signs}` };
-};
+});
 
 export const CHORE_STYLES = `
 .av{position:relative;flex:none}.av>svg{position:absolute;inset:0}.av i{position:absolute;right:-7%;bottom:-7%;width:40%;height:40%;border-radius:50%;background:#ffbf55;color:#3a2503;display:grid;place-items:center;box-shadow:0 0 0 2.5px #2a2a33}.av b{position:absolute;border-radius:50%;display:grid;place-items:center;font-weight:600;background:linear-gradient(160deg,color-mix(in srgb,var(--k) 82%,#fff),color-mix(in srgb,var(--k) 78%,#000));color:#fff;box-shadow:inset 0 1px 0 #ffffff60;text-shadow:0 1px 2px #0004}
@@ -244,6 +256,6 @@ export const CHORE_STYLES = `
 .k-chores .add{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:99px;background:#ffffff20;font-weight:600}
 .k-chores .rs{position:absolute;left:0;right:0;bottom:6px}.wx .k-chores .rs{bottom:4px}.k-chores .jb{display:flex;align-items:center;gap:12px;padding:0 14px 0 20px;position:relative}.k-chores .jb+.jb:before{content:"";position:absolute;left:54px;right:14px;top:0;height:1px;background:#ffffff14}.k-chores .jb>.ic{color:color-mix(in srgb,var(--k) 55%,#fff)}.k-chores .jb u{text-decoration:none;display:flex;gap:4px;align-items:center;font-size:12.5px;font-weight:600;color:#ffffffb8}.k-chores .jb.done .nm,.k-chores .jb.done>.ic,.k-chores .jb.done u{opacity:.46}.k-chores .jb .am{line-height:1.1}
 .k-chores .nr .jb{padding:0 10px 0 14px;gap:7px}.k-chores .nr .jb+.jb:before{left:14px}.wx .k-chores .jb{padding:0 9px 0 12px;gap:7px}.wx .k-chores .jb+.jb:before{left:12px;right:9px}
-.k-chores .co{position:absolute;inset:0;display:flex}.k-chores .co>div{flex:1;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 4px}.k-chores .co>div+div:before{content:"";position:absolute;left:0;top:16px;bottom:16px;width:1px;background:#ffffff1a}.k-chores .co .big{margin-top:9px;height:44px;line-height:44px}.k-chores .co .dn{height:44px;margin-top:9px;display:grid;place-items:center}.k-chores .co .dn>.ic{opacity:.4}.k-chores .co .nm{margin-top:6px}.wx .k-chores .co .big{font-size:30px;margin-top:4px;height:33px;line-height:33px}.wx .k-chores .co .dn{height:33px;margin-top:4px}.wx .k-chores .co .nm{margin-top:3px}.k-chores .co.ti .big,.k-chores .co.ti .dn{margin-top:4px}.k-chores .co.fl .nm{margin-top:4px}
+.k-chores .co{position:absolute;inset:0;display:flex}.k-chores .co>div{flex:1;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 4px}.k-chores .co>div+div:before{content:"";position:absolute;left:0;top:16px;bottom:16px;width:1px;background:#ffffff1a}.k-chores .co .un{display:flex;flex-direction:column;align-items:center;max-width:100%}.k-chores .co .big{margin-top:9px;height:44px;line-height:44px}.k-chores .co .dn{height:44px;margin-top:9px;display:grid;place-items:center}.k-chores .co .dn>.ic{opacity:.4}.k-chores .co .nm{margin-top:6px}.wx .k-chores .co .big{font-size:30px;margin-top:4px;height:33px;line-height:33px}.wx .k-chores .co .dn{height:33px;margin-top:4px}.wx .k-chores .co .nm{margin-top:3px}.k-chores .co.ti .big,.k-chores .co.ti .dn{margin-top:4px}.k-chores .co.fl .nm{margin-top:4px}
 .k-starchart .fr{position:absolute;inset:0}.k-starchart text{font-family:${HAND};font-weight:400}.k-starchart .sg{position:absolute;color:${INK};opacity:.78}
 `;

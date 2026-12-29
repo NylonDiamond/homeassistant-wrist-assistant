@@ -155,12 +155,13 @@ const PITS: readonly (readonly [number, number, number])[] = [[0.08, 0.62, 0.09]
 export const moonlamp: LiveStill = (t) => {
   const s = lampIn(t, sample("Bedside", 34, 2800));
   const { watch: w, w: W, h: H } = t.box;
-  const low = inOneLine(t.box);
+  // Over its words the moon of a low tile would be a dot.
+  const low = inOneLine(t.box) || (!w && W > H * 2 && H < 172);
   const id = artId("moon");
   const f = amt(s);
-  const r = low ? H * 0.34 : Math.min(W * 0.39, (H - (w ? 58 : 82)) / 2);
+  const r = low ? H * 0.34 : Math.min(W * 0.39, (H - (w ? 58 : 82 + clamp((H - 220) * 0.15, 0, 14))) / 2);
   const cx = R(low ? r + (w ? 12 : 16) : W / 2);
-  const cy = R(low ? H / 2 : (w ? 7 : 16) + r);
+  const cy = R(low ? H / 2 : w ? 7 + r : Math.max(16 + r, W < 220 ? 0 : (H - 66) / 2));
   const c = mix(colorOf(s), "#ffffff", 0.5);
   const seas = (opacity: number) => `<g opacity="${opacity}" fill="#0a0820">${SEAS.map(([x, y, a, e, turn]) => `<ellipse cx="${R(cx + x * r)}" cy="${R(cy + y * r)}" rx="${R(a * r)}" ry="${R(e * r)}" transform="rotate(${turn} ${R(cx + x * r)} ${R(cy + y * r)})"/>`).join("")}${PITS.map(([x, y, a]) => `<circle cx="${R(cx + x * r)}" cy="${R(cy + y * r)}" r="${R(a * r)}" opacity=".7"/>`).join("")}</g>`;
   /** The lit part, from the right, `g` of the whole. */
