@@ -3,6 +3,7 @@
 // history, which a still does not read: only the sample says it.
 
 import type { LivePlain } from "../dress/plain.js";
+import { firstFit } from "../fit.js";
 import { type TemplateResult, type Drawn, type LiveBox, type LiveDraw, type LiveStill, NO_READING, artId, called, clamp, f, html, isGone, isWide, lg, lh, line, mix, nothing, numberOf, rg, rnd, scene, times } from "./yard-kit.js";
 
 const C = clamp;
@@ -175,11 +176,12 @@ const tank: LiveStill = (t) => {
       )}`,
     };
   }
-  const last = s.gone ? NO_READING : leftWords(s, short) || (hasAmount || s.share === undefined ? "" : s.amount);
+  const left = firstFit(W - (w ? 14 : 28), w ? 11.5 : 12.5, leftWords(s, false), leftWords(s, true));
+  const last = s.gone ? NO_READING : left || (hasAmount || s.share === undefined ? "" : s.amount);
   const plan = tankPlan(H, s.share, w, hasAmount, 1 + (last === "" ? 0 : 1)),
     px = W - (w ? 14 : 28);
   const marks = [0.25, 0.5, 0.75].map((q) => `<path d="M${f(W - (q === 0.5 ? (w ? 7 : 10) : w ? 5 : 7))} ${f(H * q)}H${f(W)}" stroke="#fff" stroke-opacity="${s.share === undefined ? 0.25 : 0.5}" stroke-width="1.5"/>`).join("");
-  const left = w ? 10 : 14;
+  const side = w ? 10 : 14;
   return {
     vars,
     body: html`${scene(b, liquid + marks)}${onSalt(
@@ -188,12 +190,12 @@ const tank: LiveStill = (t) => {
       html`${
           s.gone
             ? nothing
-            : html`<div class="lb row" style=${`left:${left - 1}px;right:6px;top:${w ? 9 : 14}px;gap:7px;align-items:baseline`}>
+            : html`<div class="lb row" style=${`left:${side - 1}px;right:6px;top:${w ? 9 : 14}px;gap:7px;align-items:baseline`}>
                 <div class=${`${w && (H < 80 || s.share === undefined) ? "val" : "big"} ink`}>${numberWords(s)}</div>
-                ${plan.beside ? line("sub ink", s.amount, W - left - (w ? 62 : 90), w ? 11.5 : 12.5) : nothing}
+                ${plan.beside ? line("sub ink", s.amount, W - side - (w ? 62 : 90), w ? 11.5 : 12.5) : nothing}
               </div>`
-        }${plan.amount === undefined ? nothing : html`<div class="lb" style=${`left:${left}px;top:${f(plan.amount)}px`}>${line("sub ink", s.amount, px, w ? 11.5 : 12.5)}</div>`}
-        <div class="lb" style=${`left:${left}px;right:4px;bottom:${f(plan.foot)}px`}>${line("nm ink", s.name, px, w ? 13 : 14.5)}${last === "" ? nothing : line("sub ink", last, px, w ? 11.5 : 12.5)}</div>`,
+        }${plan.amount === undefined ? nothing : html`<div class="lb" style=${`left:${side}px;top:${f(plan.amount)}px`}>${line("sub ink", s.amount, px, w ? 11.5 : 12.5)}</div>`}
+        <div class="lb" style=${`left:${side}px;right:4px;bottom:${f(plan.foot)}px`}>${line("nm ink", s.name, px, w ? 13 : 14.5)}${last === "" ? nothing : line("sub ink", last, px, w ? 11.5 : 12.5)}</div>`,
     )}`,
   };
 };
