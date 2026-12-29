@@ -12,7 +12,7 @@ import { line } from "../fit.js";
 import { type LiveBox, type LiveDraw, clamp, isGone, numberOf } from "../kit.js";
 import { art, changedAt, clockWords, minutesOf } from "../art.js";
 
-export { artId, clamp, isGone, numberOf } from "../kit.js";
+export { artId, clamp, grown, isGone, numberOf } from "../kit.js";
 export type { LiveBox, LiveDraw, LiveFamily, LivePicture, LiveStill } from "../kit.js";
 export { art, changedAt, clockWords, heard, lg, minutesOf, rg } from "../art.js";
 export { mix } from "./doors-kit.js";

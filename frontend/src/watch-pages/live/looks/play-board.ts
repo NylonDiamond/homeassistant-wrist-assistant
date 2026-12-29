@@ -3,7 +3,7 @@
 
 import { type SVGTemplateResult, nothing, svg } from "lit";
 import { sizeFor, wordsWidth } from "../fit.js";
-import { type LiveStill, artId } from "../kit.js";
+import { type LiveStill, artId, grown } from "../kit.js";
 import { type Clock, type Game, type Team, gameIn } from "./play-game.js";
 import { drawing, f1, lg, raw, rg, rnd, ro } from "./play-kit.js";
 
@@ -120,7 +120,7 @@ const lamp = (id: string, x: number, y: number, r: number, on: boolean): string 
 const rivet = (x: number, y: number, r: number): string =>
   `<circle cx="${f1(x + 0.5)}" cy="${f1(y + 1)}" r="${r}" fill="#04110b" opacity=".6"/><circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="#2c654a"/><circle cx="${f1(x - r * 0.25)}" cy="${f1(y - r * 0.35)}" r="${f1(r * 0.42)}" fill="#a5cfb7" opacity=".8"/>`;
 
-function steel(W: number, H: number, id: string, w: boolean, large: boolean): { defs: string; art: string } {
+function steel(W: number, H: number, id: string, w: boolean, large: boolean, round: number): { defs: string; art: string } {
   const n = w ? 2 : Math.max(2, Math.round(W / 92));
   let seams = "";
   for (let i = 1; i < n; i++) seams += `<path d="M${f1((i * W) / n)} 0V${f1(H)}" stroke="#03120b" stroke-opacity=".5" stroke-width="1.2"/><path d="M${f1((i * W) / n + 1.1)} 0V${f1(H)}" stroke="#9fd0b4" stroke-opacity=".2"/>`;
@@ -135,7 +135,7 @@ function steel(W: number, H: number, id: string, w: boolean, large: boolean): { 
   const at = [[9, 9], [W - 9, 9], [9, H - 9], [W - 9, H - 9], ...(large ? [[W / 4, 8], [(W * 3) / 4, 8], [W / 4, H - 8], [(W * 3) / 4, H - 8]] : [])] as [number, number][];
   return {
     defs: `${lg(`${id}s`, [0, "#3f8a65"], [0.12, "#2b6a4b"], [0.6, "#1b4d36"], [1, "#103425"])}${rg(`${id}y`, W / 2, -H * 0.2, W * 0.62, [0, "#eaffe0", 0.34], [0.5, "#d8f5d0", 0.1], [1, "#fff", 0])}`,
-    art: `<rect width="${f1(W)}" height="${f1(H)}" fill="url(#${id}s)"/>${rain}${seams}<rect width="${f1(W)}" height="${f1(H)}" fill="url(#${id}y)"/><path d="${chips}" fill="#8d6142" opacity=".5"/><rect x="1" y="1" width="${f1(W - 2)}" height="${f1(H - 2)}" rx="${w ? 15 : 21}" fill="none" stroke="#b7e2c8" stroke-opacity=".28" stroke-width="1.5"/>${at.map(([x, y]) => rivet(x, y, w ? 1.7 : 2.3)).join("")}`,
+    art: `<rect width="${f1(W)}" height="${f1(H)}" fill="url(#${id}s)"/>${rain}${seams}<rect width="${f1(W)}" height="${f1(H)}" fill="url(#${id}y)"/><path d="${chips}" fill="#8d6142" opacity=".5"/><rect x="1" y="1" width="${f1(W - 2)}" height="${f1(H - 2)}" rx="${w ? 15 : f1(21 * round)}" fill="none" stroke="#b7e2c8" stroke-opacity=".28" stroke-width="1.5"/>${at.map(([x, y]) => rivet(x, y, w ? 1.7 : 2.3)).join("")}`,
   };
 }
 
@@ -148,61 +148,104 @@ export const boardName = (team: Team): string => (team.short.length <= 5 ? team.
 export const clockSign = (g: Game, rows: BulbRows, n: number): string => (g.phase === "before" ? g.time : g.phase === "over" ? "FINAL" : g.phase === "live" ? bulbSign(g.clock, rows, n) : "");
 
 const INK = "#1d3b2e";
-export const stadiumboard: LiveStill = (t) => {
+/** The two of a tall board: the clock over the scores, beside the lamps or
+ * with the lamps under it. */
+type Tall = "row" | "stack" | undefined;
+/** The heights of a tall board's parts, and the board they make. */
+function tallParts(W: number, n: number, kind: "row" | "stack"): { p: number; mp: number; all: number } {
+  const p = ((W - 2 * 15 - 14) / 2 - 6) / n;
+  const mp = ((kind === "row" ? (W - 2 * 15 - 14) / 2 : W - 2 * 15) - 6) / 29;
+  const scores = 10.6 + 7 + 7 * p + 6 + 36;
+  return { p, mp, all: 10.6 + 7 + 7 * mp + 6 + 20 + (kind === "stack" ? 52 : 0) + scores };
+}
+const tallOf = (w: boolean, W: number, H: number, n: number): Tall =>
+  w || W < 240 || H <= 255 ? undefined : H >= tallParts(W, n, "stack").all + 18 ? "stack" : W >= 300 && H >= tallParts(W, n, "row").all + 14 ? "row" : undefined;
+
+export const stadiumboard: LiveStill = grown(361, 153, (t) => {
   const { watch: w, w: W, h: H } = t.box;
   const g = gameIn(t);
   const id = artId("sb");
-  const [narrow, large] = [w && W < 150, !w && W >= 300 && H > 140];
-  const M = narrow ? 7 : w ? 9 : large ? 15 : 11;
-  const gap = narrow ? 6 : w ? 8 : 9;
   // Bulbs are bulbs only when they are large enough: the watch has five rows
   // of them where the iPhone has seven.
   const rows: BulbRows = w ? 5 : 7;
+  const narrow = w && W < 150;
   const tall: BulbRows = narrow ? 5 : 7;
   const n = tall === 5 ? (g.long ? 11 : 7) : g.long ? 17 : 11;
+  const kind = tallOf(w, W, H, n);
+  const large = !w && ((W >= 300 && H > 140) || kind !== undefined);
+  const M = narrow ? 7 : w ? 9 : large ? 15 : 11;
+  const gap = narrow ? 6 : w ? 8 : 9;
   const mid = large ? (g.long ? 96 : 113) : 0;
-  const p = ((W - 2 * M - (large ? mid + 2 * gap : gap)) / 2 - 6) / n;
   const label = narrow ? 11 : w ? 10.5 : large ? 14.5 : 13;
   const cap = label * 0.73;
   const space = large ? 7 : 6;
-  const wh = tall * p + 6;
+  let p = ((W - 2 * M - (large ? mid + 2 * gap : gap)) / 2 - 6) / n;
+  // A wide board is no higher than its room.
+  if (large && kind === undefined) p = Math.min(p, (H - 24 - cap - space - 36 - 6) / tall);
   let [mn, mp] = [29, large ? (mid - 6) / 29 : Math.min(3.25, (W - 2 * M - 6) / 29)];
+  if (kind !== undefined) ({ p, mp } = tallParts(W, n, kind));
+  const wh = tall * p + 6;
+  /** Between the two fields of a wide board. */
+  const between = W - 2 * M - 2 * gap - 2 * (n * p + 6);
+  if (large && kind === undefined) mp = Math.max(mp, Math.min((between - 6) / 29, (wh * 0.5 - 6) / rows));
   if (w) {
     const room = W - 2 * M - 6;
     mp = Math.min(room / 23, Math.max(2.4, (H - 2 * (narrow ? 9 : 8) - cap - space - wh - gap - 6) / 5), 5);
     mn = Math.floor(room / mp + 1e-6);
     mn = Math.max(23, mn % 2 === 0 ? mn - 1 : mn);
   }
-  const all = large ? cap + space + wh + 11 + 25 : cap + space + wh + (w ? gap : 7) + rows * mp + 6;
-  const y0 = (H - all) / 2 + cap;
-  const y1 = y0 + space;
+  const k = large ? g.pieces.length : 0;
+  const sign = clockSign(g, rows, mn);
+  const note = !large ? "" : !g.hasGame ? g.big : k > 0 ? "" : g.phase === "before" ? g.day || "Still to come" : g.phase === "over" ? g.day : g.clock !== undefined && g.clock.text.toUpperCase() !== sign ? g.clock.text : "";
+  const clockHigh = rows * mp + 6;
+  const clockWide = mn * mp + 6;
+  const xm = W / 2;
+  /** The clock, the word over it, and the middle of the lamps or the plate. */
+  let [cx, cy, cw, lx, ly] = [xm, 0, 0, xm, 0];
+  let y1: number;
+  if (kind === undefined) {
+    const all = large ? cap + space + wh + 11 + 25 : cap + space + wh + (w ? gap : 7) + rows * mp + 6;
+    y1 = (H - all) / 2 + cap + space;
+    [cy, cw] = [large ? y1 : y1 + wh + (w ? gap : 7), y1 - space];
+    ly = y1 + clockHigh + (wh - clockHigh) * 0.5 + (n > 11 ? 4 : 0);
+  } else {
+    const isRow = kind === "row";
+    const more = isRow || k > 0 || note !== "";
+    const all = tallParts(W, n, kind).all - (more ? 0 : 52);
+    const parts = isRow || !more ? 1 : 2;
+    const air = Math.min((H - all) / (parts + 2), 40);
+    const top = (H - all - air * parts) / 2;
+    cw = top + cap;
+    cy = cw + space;
+    if (isRow && (k > 0 || note !== "")) cx = M + clockWide / 2;
+    lx = isRow ? W - M - clockWide / 2 : xm;
+    ly = isRow ? cy + clockHigh / 2 - (k > 0 ? 2 : 5) : cy + clockHigh + 20 + air + 14;
+    y1 = H - top - 36 - wh;
+  }
+  const y0 = y1 - space;
   const L: Field = { id: `${id}a`, x: M, y: y1, n, rows: tall, p };
   const R: Field = { ...L, id: `${id}b`, x: W - M - wide(L) };
-  const C: Field = { id: `${id}c`, x: W / 2 - (mn * mp + 6) / 2, y: large ? y1 : y1 + wh + (w ? gap : 7), n: mn, rows, p: mp };
-  const xm = W / 2;
+  const C: Field = { id: `${id}c`, x: cx - clockWide / 2, y: cy, n: mn, rows, p: mp };
   const played = g.phase === "live" || g.phase === "over";
-  const { defs, art } = steel(W, H, id, w, large);
+  const { defs, art } = steel(W, H, id, w, large, t.box.round ?? 1);
   const [A, B] = [g.left, g.right];
   const homes = large && g.match && A.home !== undefined ? (A.home ? ["HOME", "GUEST"] : ["GUEST", "HOME"]) : [boardName(A), B === undefined ? "" : boardName(B)];
   const dark = !large && !g.hasGame;
-  const sign = clockSign(g, rows, mn);
   const foot = y1 + wh + 11;
-  const row = y1 + high(C) + (wh - high(C)) * 0.5;
   const more: unknown[] = [];
   if (dark) more.push(plate(xm - (w ? 38 : 44), C.y - 1, w ? 76 : 88, w ? 22 : 24, [g.whole], INK, w ? 11.5 : 13));
   if (large) {
-    if (g.hasGame) more.push(stencil(g.phase === "before" ? "STARTS" : "TIME", xm, y0, label));
-    const k = g.pieces.length;
+    if (g.hasGame) more.push(stencil(g.phase === "before" ? "STARTS" : "TIME", cx, cw, label));
     if (k > 0) {
-      const u = Math.min(mid, 113) / k;
-      const x = (i: number) => xm - (u * k) / 2 + u * (i + 0.5);
-      more.push(raw(g.pieces.map((_, i) => lamp(id, x(i), row - 4, 5.2, i < (g.period ?? 0))).join("")));
-      more.push(g.pieces.map((_, i) => svg`<text x=${f1(x(i))} y=${f1(row + 17)} font-size="12" class="sbt" fill="#efe7d2">${g.overtime && i === k - 1 ? "OT" : i + 1}</text>`));
-      more.push(stencil(g.part, xm, foot + 17.5, 12, Infinity, 0.88));
-    } else {
-      const note = !g.hasGame ? g.big : g.phase === "before" ? g.day || "Still to come" : g.phase === "over" ? g.day : g.clock !== undefined && g.clock.text.toUpperCase() !== sign ? g.clock.text : "";
-      const pw = Math.min(Math.max(80, wordsWidth(note, 13.5) + 24), mid + 6, 118);
-      if (note !== "") more.push(plate(xm - pw / 2, row - 8, pw, 26, [note], INK, 13.5));
+      const u = (kind === undefined ? Math.min(between, 113) : Math.min(clockWide, 170)) / k;
+      const x = (i: number) => lx - (u * k) / 2 + u * (i + 0.5);
+      const lampSize = kind === undefined ? 5.2 : 6.6;
+      more.push(raw(g.pieces.map((_, i) => lamp(id, x(i), ly - 4, lampSize, i < (g.period ?? 0))).join("")));
+      more.push(g.pieces.map((_, i) => svg`<text x=${f1(x(i))} y=${f1(ly + (kind === undefined ? 17 : 21))} font-size=${kind === undefined ? 12 : 13.5} class="sbt" fill="#efe7d2">${g.overtime && i === k - 1 ? "OT" : i + 1}</text>`));
+      more.push(kind === undefined ? stencil(g.part, xm, foot + 17.5, 12, Infinity, 0.88) : stencil(g.part, lx, kind === "row" ? cw : ly - 21, kind === "row" ? label : 12.5));
+    } else if (note !== "") {
+      const pw = kind === undefined ? Math.min(Math.max(80, wordsWidth(note, 13.5) + 24), mid + 6, 118) : Math.min(clockWide, Math.max(110, wordsWidth(note, 15) + 30));
+      more.push(plate(lx - pw / 2, ly - 8, pw, kind === undefined ? 26 : 30, [note], INK, kind === undefined ? 13.5 : 15));
     }
     for (const [team, f] of [[A, L], [B, R]] as const) {
       if (!g.hasGame || team === undefined) continue;
@@ -217,7 +260,7 @@ export const stadiumboard: LiveStill = (t) => {
       raw(field(L, played && A.score !== undefined ? inField(A.score, n, tall) : [], w ? 4 : 5) + field(R, played && B?.score !== undefined ? inField(B.score, n, tall) : [], w ? 4 : 5) + (dark ? "" : field(C, inMiddle(sign, mn, rows), 4))),
       ...more),
   };
-};
+});
 
 export const BOARD_STYLES = `
 .k-stadiumboard{background:#1b4d36!important}.k-stadiumboard .sbt{font-weight:700;text-anchor:middle}.k-stadiumboard .sbt text{text-anchor:middle}`;

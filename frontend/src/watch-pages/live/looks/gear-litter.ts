@@ -4,7 +4,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { line } from "../fit.js";
 import { humanize } from "../../model.js";
-import { type LiveBox, type LiveDraw, type LivePlain, type LiveStill, artId, called, clamp, dots, f, goneCls, heard, isFlat, isGone, isLow, isTiny, lg, lh, mix, numberOf, rg, scene } from "./gear-kit.js";
+import { type LiveBox, type LiveDraw, type LivePlain, type LiveStill, artId, called, clamp, dots, f, goneCls, heard, isFlat, isGone, isLow, isTiny, lg, lh, mix, numberOf, rg, scene, growth, grown } from "./gear-kit.js";
 
 // ── what the robot says ──────────────────────────────────────────────────
 
@@ -100,7 +100,7 @@ const tray = (id: string, x: number, y: number, w: number, h: number, v: number,
 <path d="M${x} ${y+3}H${x+w}V${y+h-9}q0 9 -9 9H${x+9}q-9 0 -9 -9z" fill="url(#${id}w)"/><path d="M${x+9} ${y+h-.7}H${x+w-9}" stroke="#fff" stroke-opacity=".22" stroke-width="1"/><rect x="${x-4}" y="${y}" width="${w+8}" height="7" rx="3.5" fill="url(#${id}l)"/><path d="M${x} ${y+1.2}H${x+w}" stroke="#fff" stroke-opacity=".5" stroke-width="1" stroke-linecap="round"/>`};
 const slot = (v: number | undefined, c: string, h: number): TemplateResult => html`<div class="ge4s" style=${`height:${h}px`}><i style=${`width:${clamp(v ?? 0, 0, 100)}%;background:linear-gradient(${mix(c, "#ffffff", 0.2)},${mix(c, "#1a120a", 0.2)})`}></i></div>`;
 
-const litterbox: LiveStill = (t) => {
+const litterboxIn: LiveStill = (t) => {
   const b = t.box, w = b.watch, s = litterOf(t), c = colorOf(s), n = numberText(s), name = nameOf(t, "Litter box");
   const flatW = w && b.h < 90, long = w && b.w >= 150, small = b.w < (w ? 150 : 200) || flatW, side = w ? 10 : 14;
   /** What can be done, or what goes on in its place: a cat, a ring that turns. */
@@ -126,11 +126,17 @@ const litterbox: LiveStill = (t) => {
     return { cls, vars, body: html`<div class="pad" style=${w ? b.h < 90 ? "padding:6px 10px 7px" : "padding:8px 10px" : "padding:13px 14px 12px"}><div class="row" style=${`align-items:flex-start${plain ? "" : ";min-height:44px"}`}><div class=${`${plain ? "val" : "big"} sp`}>${n}</div>${plain ? nothing : action("Clean", true)}</div><div style=${`margin:${w ? (b.h < 90 ? 3 : 5) : 4}px 0 0`}>${slot(s.v, c, w ? (b.h < 90 ? 5 : 6) : 8)}</div>${long ? html`<div class="end row"><div class="col sp">${two(b, name, said, b.w - side * 2 - 74)}</div>${action("Clean", false)}</div>` : html`<div class="end">${two(b, name, litterWords(t, s, plain), b.w - side * 2)}</div>`}</div>` };
   }
   const tx = w ? 96 : 150, tw = b.w - tx - (w ? 16 : 22), th = w ? Math.min(b.h - 64, 60) : Math.min(b.h - 86, 96), id = artId("lb");
+  // A high tile has the whole drawer under the number.
+  const under = !w && b.h > 260, deep = Math.min(b.h - 152, b.w * 0.5);
+  const box: readonly [number, number, number, number] = under ? [14, 84 + (b.h - 152 - deep) * 0.4, b.w - 28, deep] : [tx, w ? 12 : 18, tw, th];
   return {
     cls, vars,
-    body: html`${scene(b, tray(id, tx, w ? 12 : 18, tw, th, s.v ?? 0, sandOf(s), s.v === undefined))}<div class="pad"><div class="big">${n}</div>${isFlat(b) ? nothing : html`<div class="sub" style=${`margin-top:${w ? 1 : 3}px`}>${s.v === undefined ? "No reading" : w ? "full" : "of the drawer is full"}</div>`}<div class="end row"><div class="col sp">${two(b, name, said, b.w - side * 2 - (w ? 74 : 122))}</div>${action(w ? "Clean" : "Clean now", false)}</div></div>`,
+    body: html`${scene(b, tray(id, ...box, s.v ?? 0, sandOf(s), s.v === undefined))}<div class="pad"><div class="big">${n}</div>${isFlat(b) ? nothing : html`<div class="sub" style=${`margin-top:${w ? 1 : 3}px`}>${s.v === undefined ? "No reading" : w ? "full" : "of the drawer is full"}</div>`}<div class="end row"><div class="col sp">${two(b, name, said, b.w - side * 2 - (w ? 74 : 122))}</div>${action(w ? "Clean" : "Clean now", false)}</div></div>`,
   };
 };
+
+/** On an iPad it is the tile the mock drew, larger. */
+const litterbox: LiveStill = grown(361, 153, litterboxIn);
 
 // ── the cat robot ────────────────────────────────────────────────────────
 
@@ -153,7 +159,8 @@ const paw = (x: number, y: number, k: number, r: number, o: number): string => `
 
 const litterglobe: LiveStill = (t) => {
   const b = t.box, w = b.watch, s: Litter = t.sample ? { st: "cat", v: 38, lit: 72 } : litterOf(t), id = artId("gl"), name = nameOf(t, "Cat robot");
-  const low = isLow(b), wide = b.w > (w ? 150 : 240), tight = b.w < (w ? 90 : 150), side = !low && !wide && !w && b.h < 130 && !tight;
+  const low = isLow(b), /* As high as it is wide it has no room beside the robot: the words are under it. */
+    wide = b.w > (w ? 150 : 240) && (w || b.h < b.w * 0.75), tight = b.w < (w ? 90 : 150), g = wide ? growth(b, 361, 185) : b.w > 240 ? Math.min(1.6, growth(b, 177, 185)) : 1, side = !low && !wide && !w && b.h < 130 && !tight;
   const under = low ? 0 : side ? 5 : wide ? (w ? 5 : 12) : w ? 37 : 59;
   const k = low ? (b.h - 8) / 150 : Math.min((b.h - under - (w ? 7 : 12)) / 145, (b.w - (w ? 10 : 20)) / 118);
   const cx = low ? (w ? 26 : 34) : side ? b.w - 66 * k : wide ? b.w - (w ? 48 : 66) * Math.max(1, k * (w ? 1.55 : 1.02)) : b.w / 2;
@@ -168,9 +175,9 @@ const litterglobe: LiveStill = (t) => {
     return { cls, vars, body: html`${back}<div class="pad r" style=${`padding-left:${w ? 54 : 70}px${isTiny(b) ? ";padding-right:4px" : ""}`}><div class="col sp">${isTiny(b) ? html`<div class="nm ink">${n}</div>` : two(b, name, litterWords(t, s, b.w < (w ? 150 : 240)), room, true)}</div>${b.w > (w ? 150 : 200) && s.v !== undefined ? html`<div class=${`${w ? "nm" : "val"} ink`} style=${warm}>${n}</div>` : nothing}</div>` };
   }
   if (side) return { cls, vars, body: html`${back}<div class="pad" style="padding:13px 14px 12px"><div class="val ink" style=${warm}>${n}</div><div class="end">${two(b, name, litterWords(t, s, true), cx - 50 * k - 14, true)}</div></div>` };
-  if (wide) return { cls, vars, body: html`${back}<div class="pad"><div class="big ink" style=${warm}>${n}</div>${isFlat(b) ? nothing : html`<div class="sub ink" style="color:#ffffffd0;margin-top:2px">${s.v === undefined ? "No reading" : w ? "full" : "of the drawer is full"}</div>`}<div class="end">${two(b, name, litterWords(t, s), cx - 50 * k - (w ? 10 : 14), true)}</div></div>` };
+  if (wide) return { cls, vars, body: html`${back}<div class="pad"><div class="big ink" style=${`${warm};${g > 1 ? `font-size:${f(44 * g)}px;line-height:1` : ""}`}>${n}</div>${isFlat(b) ? nothing : html`<div class="sub ink" style="color:#ffffffd0;margin-top:2px">${s.v === undefined ? "No reading" : w ? "full" : "of the drawer is full"}</div>`}<div class="end">${two(b, name, litterWords(t, s), cx - 50 * k - (w ? 10 : 14), true)}</div></div>` };
   const plain = tight || w || name === "", px = b.w - (w ? 20 : 28);
-  return { cls, vars, body: html`${back}<div class="foot"></div><div class="pad"><div class="end"><div class="row" style="align-items:baseline;gap:6px"><div class="nm ink sp" style=${plain ? warm : ""}>${plain ? n : name}</div>${plain ? nothing : html`<div class="val ink" style=${warm}>${n}</div>`}</div>${line("sub ink", litterWords(t, s, plain), px, w ? 11.5 : 12.5, "color:#ffffffc4")}</div></div>` };
+  return { cls, vars, body: html`${back}<div class="foot"></div><div class="pad"><div class="end"><div class="row" style="align-items:baseline;gap:6px"><div class="nm ink sp" style=${plain ? warm : ""}>${plain ? n : name}</div>${plain ? nothing : html`<div class="val ink" style=${`${warm};${g > 1 ? `font-size:${f(25 * g)}px` : ""}`}>${n}</div>`}</div>${line("sub ink", litterWords(t, s, plain), px, w ? 11.5 : 12.5, "color:#ffffffc4")}</div></div>` };
 };
 
 export const litterStills = { litterbox, litterglobe };

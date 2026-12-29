@@ -7,7 +7,7 @@ import { changedOf } from "../../live-answers.js";
 import type { LiveEntity } from "../../live-tiles.js";
 import type { LivePlain } from "../dress/plain.js";
 import { line, wordsWidth } from "../fit.js";
-import { type LiveDraw, type LiveStill, artId, clamp, clockWords, f, isGone, lg, lh, numberOf, rg, rnd, scene, times } from "./machines-kit.js";
+import { type LiveDraw, type LiveStill, artId, clamp, clockWords, f, grown, isGone, lg, lh, numberOf, rg, rnd, scene, times } from "./machines-kit.js";
 
 const PER_MMOL = 18.0182;
 /** Minutes: older is an old reading. */
@@ -285,7 +285,8 @@ export function sugarPlain(t: LiveDraw): LivePlain {
   };
 }
 
-export const sugarStills = { glucose, steadyriver };
+/** On an iPad both are what the mock drew, larger. */
+export const sugarStills = { glucose: grown(361, 186, glucose), steadyriver: grown(361, 218, steadyriver) };
 
 export const SUGAR_STYLES = `
 .he4mk{display:flex;align-items:baseline;flex:none;font-weight:600;letter-spacing:-.045em;line-height:.98;white-space:nowrap}.he4mk svg{width:.7em;height:.7em;margin-left:.14em;overflow:visible;flex:none;transform:translateY(.01em)}.he4mk path{fill:none;stroke:currentColor;stroke-width:17.5;stroke-linecap:round;stroke-linejoin:round}

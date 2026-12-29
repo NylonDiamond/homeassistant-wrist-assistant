@@ -3,7 +3,7 @@
 
 import { html, nothing, type TemplateResult } from "lit";
 import { firstFit, line } from "../fit.js";
-import { type LiveBox, type LiveDraw, type LivePlain, type LiveStill, artId, called, clamp, count, f, goneCls, heard, isGone, isLow, isTiny, lg, lh, numberOf, rg, rnd, scene } from "./gear-kit.js";
+import { type LiveBox, type LiveDraw, type LivePlain, type LiveStill, artId, called, clamp, count, f, goneCls, heard, isGone, isLow, isTiny, lg, lh, numberOf, rg, rnd, scene, growth, grown } from "./gear-kit.js";
 
 export interface Ads {
   st: "on" | "off" | "none";
@@ -62,7 +62,7 @@ function day(id: string, y: number, w: number, h: number, s: Ads, known: boolean
   return `<defs>${lg(`${id}a`, [0, "#3ecf94", 0.5], [1, "#3ecf94", 0])}</defs>${ground(last[0])}${on ? `<path d="${d}V${f(base)}H0z" fill="url(#${id}a)"/>` : ""}<path d="${d}" fill="none" stroke="${on ? "#3ecf94" : "#ffffff30"}" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/>${on ? `<circle cx="${f(last[0])}" cy="${f(last[1])}" r="7" fill="#3ecf94" opacity=".25"/><circle cx="${f(last[0])}" cy="${f(last[1])}" r="3.600" fill="#fff"/>` : ""}`;
 }
 
-const adblock: LiveStill = (t) => {
+const adblockIn: LiveStill = (t) => {
   const b = t.box, w = b.watch, s = adsOf(t), on = s.st === "on", known = t.sample || t.card === true, id = artId("ad"), name = nameOf(t, "Ad blocker"), small = b.w < (w ? 150 : 230), side = w ? 10 : 14;
   const big = on ? (s.share === undefined ? "On" : adsPercent(s.share)) : s.st === "off" ? "Off" : "?";
   const blocked = s.blocked === undefined ? undefined : count(s.blocked), of = blocked === undefined || s.asked === undefined ? undefined : `${blocked} of ${count(s.asked)}`, today = s.today ? " today" : "";
@@ -87,6 +87,9 @@ const adblock: LiveStill = (t) => {
   };
 };
 
+/** On an iPad it is the tile the mock drew, larger. */
+const adblock: LiveStill = grown(361, 153, adblockIn);
+
 // ── the moth lamp ────────────────────────────────────────────────────────
 
 const wing = (id: string): string => `<path d="M.4 .8C4.500 1.200 9 3.600 8.600 6.800C8 9.600 3 8.600 .4 5.200z" fill="url(#${id}v)"/><path d="M.4 -3.400C3.600 -5.600 9.500 -3.800 13 1.200C14.200 3 13 4.500 10.800 4.300C7 3.900 3 3.300 .4 2.400z" fill="url(#${id}u)"/><path d="M5.200 -3.500Q6.800 -.4 5.200 3.200M9 -1.600Q9.800 1 8.600 3.900" fill="none" stroke="#6b4a2a" stroke-opacity=".4" stroke-width=".9" stroke-linecap="round"/><path d="M1 -3.700C4 -5.300 9.300 -3.500 12.700 .9" fill="none" stroke="#fff7e2" stroke-opacity=".75" stroke-width=".7" stroke-linecap="round"/>`;
@@ -107,20 +110,22 @@ export const mothsOf = (share: number, most: number): number => clamp(Math.round
 
 const mothlamp: LiveStill = (t) => {
   const b = t.box, w = b.watch, s = adsOf(t), id = artId("mo"), name = nameOf(t, "Moth lamp"), low = isLow(b), wide = b.w > (w ? 150 : 240), lit = s.st !== "none", on = s.st === "on", o = on ? 0 : 1, tight = b.w < (w ? 90 : 150);
-  const k = low ? (w ? 0.42 : 0.52) : Math.min(w ? 0.88 : 1.45, (b.h - (w ? 0 : 20)) / 128, b.w / (w ? 146 : 150)) * (wide ? 1 : w ? 0.86 : 0.92);
+  const k = low ? (w ? 0.42 : 0.52) : Math.min(w ? 0.88 : Math.max(1.45, Math.min(3.6, b.w / 170, b.w > 370 ? 3.6 : 1.45 + (b.h - 250) / 60)), (b.h - (w ? 0 : 20)) / 128, b.w / (w ? 146 : 150)) * (wide ? 1 : w ? 0.86 : 0.92);
   const cx = low ? (w ? 26 : 36) : wide ? b.w * (w ? 0.6 : 0.5) : b.w / 2, cy = low ? b.h / 2 + 2 : wide ? b.h * 0.47 : (b.h - (w ? 22 : 34)) * (w ? 0.43 : 0.48);
+  // The number and the moths grow with the lamp.
+  const g = low ? 1 : growth(b, 361, 185), wings = low || w ? 1 : clamp(Math.sqrt(k / 1.45), 1, 1.6);
   const W = 42 * k, T = cy - 55 * k, B = cy + 42 * k, R = Math.max(b.w * 0.62, b.h * 0.75), share = s.share ?? 0;
   const n = lit ? mothsOf(share, low ? 3 : w ? (wide ? 8 : 5) : tight ? 5 : wide ? 14 : 8) : 0;
   let moths = "", resting = "", left = 0, right = 0;
   for (let i = 0; i < n; i++) {
-    const inn = o > 0.5, z = (low ? 0.42 : w ? 0.5 : 0.68) + rnd(i + 3) * (low ? 0.1 : w ? 0.22 : 0.42), isLeft = wide && !low ? i % 3 === 1 : i % 2 === 1, j = isLeft ? left++ : right++, M = isLeft ? -1 : 1;
+    const inn = o > 0.5, z = (low ? 0.42 : w ? 0.5 : 0.68) + rnd(i + 3) * (low ? 0.1 : w ? 0.22 : 0.42), zoom = z * wings, isLeft = wide && !low ? i % 3 === 1 : i % 2 === 1, j = isLeft ? left++ : right++, M = isLeft ? -1 : 1;
     const ax = low ? 2 : (w ? 3 : 6) + rnd(i + 9) * (w ? 3 : 7), u = (j * 0.618 + (isLeft ? 0.35 : 0.12)) % 1, v = (j * 0.755 + 0.2) % 1;
     const room = Math.max(2, (isLeft ? cx : low && wide ? cx + 30 : b.w - cx) - W - 2 * ax - (w ? 4 : 9));
     const y0 = wide && isLeft && !low ? -0.1 * b.h : -cy + (low ? 8 : w ? 12 : 20), y1 = low ? b.h - cy - 8 : wide ? (w ? 0.12 : 0.22) * b.h : b.h - (w ? 42 : 76) - cy;
     const x = inn ? (rnd(i + 5) - 0.5) * (M > 0 ? 44 : -44) * k : low && !isLeft ? b.w * (w ? (wide ? 0.74 + 0.03 * v : 0.93 + 0.03 * v) : wide ? 0.6 + 0.16 * v : 0.76 + 0.16 * v) - cx : M * (W + ax + (w ? 3 : 5) + v * room), y = inn ? (u - 0.55) * 58 * k : y0 + u * (y1 - y0);
-    moths += `<g transform="translate(${f(x)} ${f(y)})" opacity="${f(inn ? 1 : 1 - 0.35 * v)}">${moth(id, f(z), f(rnd(i + 13) * 110 - 55))}</g>`;
+    moths += `<g transform="translate(${f(x)} ${f(y)})" opacity="${f(inn ? 1 : 1 - 0.35 * v)}">${moth(id, f(zoom), f(rnd(i + 13) * 110 - 55))}</g>`;
   }
-  if (on && !low && share > 5) for (const [x, y, r] of ([[-0.93, 0.2, 30], [0.88, -0.12, -24]] as const).slice(0, w ? 1 : 2)) resting += `<g transform="translate(${f(x * W)} ${f(y * 50 * k)}) rotate(${r})">${moth(id, w ? 0.55 : 0.85)}</g>`;
+  if (on && !low && share > 5) for (const [x, y, r] of ([[-0.93, 0.2, 30], [0.88, -0.12, -24]] as const).slice(0, w ? 1 : 2)) resting += `<g transform="translate(${f(x * W)} ${f(y * 50 * k)}) rotate(${r})">${moth(id, w ? 0.55 : 0.85 * wings)}</g>`;
   let boards = "";
   const step = w ? 11 : 17;
   for (let y = step; y < b.h + step; y += step) boards += `<path d="M0 ${f(y)}H${f(b.w)}" stroke="#04070c" stroke-opacity=".55" stroke-width="1.600"/><path d="M0 ${f(y + 1.4)}H${f(b.w)}" stroke="#a7b9d8" stroke-opacity=".1" stroke-width="1"/>`;
@@ -136,7 +141,7 @@ const mothlamp: LiveStill = (t) => {
   }
   const first = on && s.share === undefined ? "The net is shut" : on ? (tight || !wide ? "kept out" : "of ads kept out") : s.st === "none" ? name : tight || (w && !wide) ? "Net is open" : "The net is open";
   const second = on ? (blocked === undefined ? name : tight || w ? `${blocked}${s.today ? " today" : " ads"}` : `${blocked} ads${s.today ? " today" : ""}`) : s.st === "off" ? "Ads get in" : b.w < (w ? 110 : 150) ? "No answer" : "Not answering";
-  if (wide) return { cls, vars, body: html`${picture}<div class="foot"></div><div class="pad"><div class="big ink">${big}</div><div class="end row" style="align-items:flex-end"><div class="col sp">${two(b, first, second, b.w - side * 2 - (w ? 44 : 140))}</div>${pill(s, b, w ? "" : on ? `Pause ${minutesOf(t)} min` : "Turn on")}</div></div>` };
+  if (wide) return { cls, vars, body: html`${picture}<div class="foot"></div><div class="pad"><div class="big ink" style=${g > 1 ? `font-size:${f(44 * g)}px;line-height:1` : ""}>${big}</div><div class="end row" style="align-items:flex-end"><div class="col sp">${two(b, first, second, b.w - side * 2 - (w ? 44 : 140))}</div>${pill(s, b, w ? "" : on ? `Pause ${minutesOf(t)} min` : "Turn on")}</div></div>` };
   return { cls, vars, body: html`${picture}<div class="foot up"></div><div class="pad"><div class="end row" style="align-items:flex-end;gap:6px"><div class="col sp"><div class="val ink" style="margin-bottom:2px">${big}</div>${two(b, first, second, b.w - side * 2 - (tight || w ? 0 : 46))}</div>${tight || w ? nothing : pill(s, b, "")}</div></div>` };
 };
 

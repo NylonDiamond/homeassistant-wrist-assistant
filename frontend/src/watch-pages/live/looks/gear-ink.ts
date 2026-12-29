@@ -3,7 +3,7 @@
 
 import { html, nothing, type TemplateResult } from "lit";
 import { firstFit, line } from "../fit.js";
-import { type LiveBox, type LiveDraw, type LivePlain, type LiveStill, artId, clamp, dots, f, given, goneCls, isGone, isLow, isTiny, lg, lh, mix, numberOf, rg, scene } from "./gear-kit.js";
+import { type LiveBox, type LiveDraw, type LivePlain, type LiveStill, artId, clamp, dots, f, given, goneCls, isGone, isLow, isTiny, lg, lh, mix, numberOf, rg, scene, grown } from "./gear-kit.js";
 import type { LiveEntity } from "../../live-tiles.js";
 
 // ── what the printer says ────────────────────────────────────────────────
@@ -92,7 +92,7 @@ const tube = (id: string, x: number, y: number, w: number, h: number, ink: Ink, 
  return `<defs>${lh(q+'t',[0,'#0b0c0f'],[.5,'#1d2025'],[1,'#33373e'])}${lh(q+'f',[0,mix(c,l,bl?.32:.18)],[.32,mix(c,l,bl?.22:.45)],[.55,c],[1,d])}</defs><rect x="${f(x)}" y="${f(y)}" width="${w}" height="${f(h)}" rx="${r}" fill="${bl?'#50555f':`url(#${q}t)`}"/><rect x="${f(x+.5)}" y="${f(y+.5)}" width="${w-1}" height="${f(h-1)}" rx="${r-.5}" fill="none" stroke="#fff" stroke-opacity="${bl?.34:.2}"/><g opacity="${old?.42:1}">${v>0?`<rect x="${f(x+2)}" y="${f(y1)}" width="${w-4}" height="${f(fh)}" rx="${r-2}" fill="url(#${q}f)"/><ellipse cx="${f(x+w/2)}" cy="${f(y1+(w-4)*.2+.6)}" rx="${f((w-4)*.34)}" ry="${f((w-4)*.13)}" fill="#fff" opacity="${bl?.35:.5}"/>`:''}</g><rect x="${f(x+w*.24)}" y="${f(y+r)}" width="${f(Math.max(1.200,w*.1))}" height="${f(h-w)}" rx="1" fill="#fff" opacity=".28"/>`};
 /** Cyan, magenta and yellow, one over the other, in place of one color. */
 const three = (id: string, ink: Ink): string => (ink.three === true ? lg(`${id}${ink.key}f3`, [0, "#ffe100"], [0.3, "#ffe100"], [0.36, "#ec008c"], [0.64, "#ec008c"], [0.7, "#00aeef"], [1, "#00aeef"]) : "");
-const inklevels: LiveStill = (t) => {
+const inklevelsIn: LiveStill = (t) => {
   const b = t.box, w = b.watch, s = printerOf(t), id = artId("il"), n = s.inks.length, low = lowest(s), alert = isAlert(s), line1 = printerHead(s), side = w ? 10 : 14, cls = goneCls(n === 0), vars = `--c:${low === undefined ? "#8b9099" : low.black === true || !alert ? "#aeb4c2" : low.main}`;
   const list = !t.sample && t.role("list").length > 0;
   const set = (x: number, y: number, W: number, h: number, tw: number) => s.inks.map((one, i) => { const one3 = tube(id, f(x + (W / n) * (i + 0.5) - tw / 2), y, tw, h, one, false); return one.three === true ? `<defs>${three(id, one)}</defs>${one3.replace(`fill="url(#${id}${one.key}f)"`, `fill="url(#${id}${one.key}f3)"`)}` : one3; }).join("");
@@ -105,7 +105,7 @@ const inklevels: LiveStill = (t) => {
     return { cls, vars, body: html`${scene(b, set(w ? 9 : 13, w ? 8 : 9, W, b.h - (w ? 16 : 18), w ? 8 : 10))}<div class="pad r" style=${`padding-left:${from}px${tiny ? ";padding-right:4px" : ""}`}><div class="col sp">${two(b, first, second, room)}</div>${narrow ? nothing : html`<div class=${w ? "nm" : "val"}>${low.level}%</div>`}</div>` };
   }
   if (b.w > (w ? 150 : 260)) {
-    const W = n === 1 ? (w ? 40 : 70) : w ? 100 : 164, x = b.w - W - (w ? 6 : 10), y = w ? 11 : 16, h = b.h - (w ? 36 : 46), room = b.w - W - (w ? 20 : 34);
+    const W = n === 1 ? (w ? 40 : 70) : w ? 100 : b.w < 300 ? 96 : 164, x = b.w - W - (w ? 6 : 10), y = w ? 11 : 16, h = b.h - (w ? 36 : 46), room = b.w - W - (w ? 20 : 34);
     const foot = list && alert && !w ? html`<div class="row"><div class="btn ge4b" style="padding:0 14px;margin-left:-2px">Put on the list</div></div>` : two(b, w ? "" : s.name, w && !alert && n > 1 ? `Lowest ${low.level}%` : printerLine(s), room);
     return { cls, vars, body: html`${scene(b, set(x, y, W, h, w ? 13 : 20))}${numbers(x, y + h + (w ? 2 : 5), W)}<div class="pad"><div style=${`width:${f(room)}px;flex:1;display:flex;flex-direction:column`}><div class="val ge4h" style=${w ? "font-size:16.5px" : ""}>${line1}</div><div class="end">${foot}</div></div></div>` };
   }
@@ -114,6 +114,9 @@ const inklevels: LiveStill = (t) => {
     : two(b, line1, (w || tight) && n > 1 ? `Lowest ${low.level}%` : printerLine(s), room);
   return { cls, vars, body: html`${scene(b, set(x, y, W, h, w ? (n === 1 ? 13 : 11) : n === 1 ? 26 : 16))}${more ? numbers(x, y + h + (w ? 2 : 5), W) : nothing}<div class="pad" style=${w ? "padding:8px 9px 7px" : "padding:14px 14px 12px"}><div class="end">${words}</div></div>` };
 };
+
+/** On an iPad it is the tile the mock drew, larger. */
+const inklevels: LiveStill = grown(361, 153, inklevelsIn);
 
 // ── the bottles ──────────────────────────────────────────────────────────
 
@@ -127,8 +130,10 @@ const bottle = (id: string, ink: Ink, cap: boolean, old: boolean): string => {co
 <path d="M-14.500 -70H14.500Q16 -70 16 -68T14.500 -65H-14.500Q-16 -65 -16 -67.500T-14.500 -70z" fill="#e6f1f7" opacity=".5"/><path d="M-14 -69.200H9" stroke="#fff" stroke-width="1.200" stroke-linecap="round"/>
 ${cap?`<path d="M-11 -70V-81H11V-70z" fill="url(#${id}k)"/><path d="M-13.500 -80H13.500V-86Q13.500 -89 10.500 -89H-10.500Q-13.500 -89 -13.500 -86z" fill="url(#${id}k)"/><path d="M-11 -88H10" stroke="#fff6d8" stroke-opacity=".9" stroke-width="1.100" stroke-linecap="round"/><path d="${[-9,-6,-3,0,3,6,9].map(x=>`M${x} -79V-71`).join('')}" stroke="#5a3b0c" stroke-opacity=".45" stroke-width=".9"/>`:`<path d="M-10.500 -66L-12.500 -85Q-12.300 -87.500 -9.500 -87.500H9.500Q12.300 -87.500 12.500 -85L10.500 -66z" fill="url(#${id}o)"/><ellipse cy="-86" rx="11.800" ry="2.400" fill="#e9c79a"/><path d="${dots(20,-10,-83,20,14,5)}" stroke="#5f3c1c" stroke-opacity=".55" stroke-width="1.300" stroke-linecap="round"/><path d="${dots(12,-10,-83,20,14,33)}" stroke="#fff0d5" stroke-opacity=".5" stroke-width="1.100" stroke-linecap="round"/>`}`};
 
-const inkbottles: LiveStill = (t) => {
-  const b = t.box, w = b.watch, s = printerOf(t), id = artId("ib"), low = isLow(b), tiny = isTiny(b), least = lowest(s), all = tiny && least !== undefined ? [least] : s.inks, n = Math.max(1, all.length), alert = isAlert(s), narrow = b.w < (w ? 150 : 240);
+const inkbottlesIn: LiveStill = (t) => {
+  // On a high tile the shelf hangs in the middle of the wall: all but the words
+  // is drawn as if the tile ended under it.
+  const own = t.box, count = Math.max(1, printerOf(t).inks.length), lift = own.watch || own.h < 290 ? 0 : Math.max(0, own.h - 66 - 15 - 90 * ((own.w - 16) / count / 74)) * 0.42, b = lift > 0 ? { ...own, h: own.h - lift } : own, w = b.watch, s = printerOf(t), id = artId("ib"), low = isLow(b), tiny = isTiny(b), least = lowest(s), all = tiny && least !== undefined ? [least] : s.inks, n = Math.max(1, all.length), alert = isAlert(s), narrow = b.w < (w ? 150 : 240);
   const edge = low ? (w ? 6 : 7) : w ? 20 : 28, top = low ? (w ? 5 : 6) : w ? 28 : 38, pw = low ? (n === 1 ? (w ? 34 : 44) : Math.min(b.w * 0.44, (w ? 18 : 24) * n + 10)) : b.w - (w ? 10 : 16), px = low ? (w ? 7 : 10) : (b.w - pw) / 2;
   const dp = low ? 5 : w ? 12 : 24, by = b.h - edge - dp * 0.62, sw = pw / n, k = Math.min((by - top) / 90, sw / (low ? 64 : 74));
   let light = "", glass = "", defs = "";
@@ -139,7 +144,7 @@ const inkbottles: LiveStill = (t) => {
     glass += `<g transform="translate(${x} ${f(by)}) scale(${Math.round(k * 100) / 100})">${bottle(id, ink, t.option("caps") === "brass", false)}</g>`;
   });
   const grain = low ? "" : `<path d="M0 ${f(b.h - edge * 0.62)}Q${f(b.w * 0.3)} ${f(b.h - edge * 0.75)} ${f(b.w * 0.55)} ${f(b.h - edge * 0.55)}T${f(b.w)} ${f(b.h - edge * 0.66)}M0 ${f(b.h - edge * 0.25)}Q${f(b.w * 0.4)} ${f(b.h - edge * 0.4)} ${f(b.w * 0.7)} ${f(b.h - edge * 0.22)}T${f(b.w)} ${f(b.h - edge * 0.3)}" fill="none" stroke="#1d1009" stroke-opacity=".35" stroke-width="1"/>`;
-  const picture = scene(b, `<defs>${rg(`${id}w`, f(b.w * 0.12), -20, f(b.w * 1.05 + 60), [0, "#a98d6b"], [0.3, "#6f5a46"], [0.65, "#3f342c"], [1, "#231d1a"])}${lg(`${id}s`, [0, "#5d3a21"], [1, "#a06c41"])}${lg(`${id}e`, [0, "#8a5a34"], [0.12, "#6d4427"], [1, "#3a2213"])}${lh(`${id}k`, [0, "#7a5518"], [0.2, "#f3d58a"], [0.42, "#c79a3f"], [0.75, "#8f661f"], [1, "#c99c48"])}${lh(`${id}o`, [0, "#8a5d33"], [0.28, "#dcb27e"], [0.6, "#c0905a"], [1, "#7a4f2a"])}${defs}</defs><rect width="${f(b.w)}" height="${f(b.h)}" fill="url(#${id}w)"/>${low ? "" : `<path d="M${f(b.w * 0.1)} 0L${f(b.w * 0.62)} ${f(by)}H${f(b.w * 0.98)}L${f(b.w * 0.34)} 0z" fill="#ffe2b0" opacity=".07"/>`}<rect y="${f(by - dp * 0.38)}" width="${f(b.w)}" height="${f(dp)}" fill="url(#${id}s)"/><rect y="${f(by - dp * 0.38)}" width="${f(b.w)}" height="1.500" fill="#1d1009" opacity=".6"/><rect y="${f(by + dp * 0.62)}" width="${f(b.w)}" height="${f(edge + 1)}" fill="url(#${id}e)"/>${grain}${light}<path d="M0 ${f(by + dp * 0.62 + 0.6)}H${f(b.w)}" stroke="#ffd9a4" stroke-opacity=".5" stroke-width="1.200"/>${glass}`);
+  const picture = scene(own, `<defs>${rg(`${id}w`, f(b.w * 0.12), -20, f(b.w * 1.05 + 60), [0, "#a98d6b"], [0.3, "#6f5a46"], [0.65, "#3f342c"], [1, "#231d1a"])}${lg(`${id}s`, [0, "#5d3a21"], [1, "#a06c41"])}${lg(`${id}e`, [0, "#8a5a34"], [0.12, "#6d4427"], [1, "#3a2213"])}${lh(`${id}k`, [0, "#7a5518"], [0.2, "#f3d58a"], [0.42, "#c79a3f"], [0.75, "#8f661f"], [1, "#c99c48"])}${lh(`${id}o`, [0, "#8a5d33"], [0.28, "#dcb27e"], [0.6, "#c0905a"], [1, "#7a4f2a"])}${defs}</defs><rect width="${f(b.w)}" height="${f(b.h)}" fill="url(#${id}w)"/>${low ? "" : `<path d="M${f(b.w * 0.1)} 0L${f(b.w * 0.62)} ${f(by)}H${f(b.w * 0.98)}L${f(b.w * 0.34)} 0z" fill="#ffe2b0" opacity=".07"/>`}<rect y="${f(by - dp * 0.38)}" width="${f(b.w)}" height="${f(dp)}" fill="url(#${id}s)"/><rect y="${f(by - dp * 0.38)}" width="${f(b.w)}" height="1.500" fill="#1d1009" opacity=".6"/><rect y="${f(by + dp * 0.62)}" width="${f(b.w)}" height="${f(edge + 1)}" fill="url(#${id}e)"/>${grain}${light}<path d="M0 ${f(by + dp * 0.62 + 0.6)}H${f(b.w)}" stroke="#ffd9a4" stroke-opacity=".5" stroke-width="1.200"/>${glass}${lift > 0 ? `<defs>${lg(`${id}u`, [0, "#0a0604", 0.85], [0.16, "#0a0604", 0.35], [1, "#0a0604", 0.1])}</defs><rect y="${f(b.h)}" width="${f(b.w)}" height="${f(lift + 1)}" fill="#3a3029"/><rect y="${f(b.h)}" width="${f(b.w)}" height="${f(lift + 1)}" fill="url(#${id}u)"/>` : ""}`);
   const cls = goneCls(false), vars = `--c:${least === undefined ? "#8b9099" : least.black === true ? "#aeb4c2" : least.main}`, side = w ? 10 : 14;
   if (least === undefined) return { cls, vars, body: html`${picture}<div class=${low ? "pad r" : "pad"}><div class="col">${two(b, s.name, s.gone && b.w < (w ? 110 : 150) ? "No answer" : printerLine(s), b.w - side * 2, true)}</div></div>` };
   if (low) {
@@ -147,8 +152,11 @@ const inkbottles: LiveStill = (t) => {
     return { cls, vars, body: html`${picture}<div class="pad r" style=${`padding-left:${f(from)}px${tiny ? ";padding-right:4px" : ""}`}><div class="col sp">${tiny ? html`<div class="nm ink">${least.level}%</div>` : two(b, first, narrow && !alert && s.inks.length > 1 ? `Lowest ${least.level}%` : printerLine(s), room, true)}</div></div>` };
   }
   const room = b.w - side * 2 - (narrow || w ? 0 : Math.min(120, s.name.length * 7 + 10)), head = alert ? firstFit(room, w ? 13 : 14.5, printerHead(s), `${least.name} ${shortState(s).toLowerCase()}`, `${least.name} ${least.level}%`) : printerHead(s);
-  return { cls, vars, body: html`${picture}<div class="shd2"></div><div class="pad"><div class="row" style="align-items:baseline"><div class="nm ink sp">${head}</div>${narrow || w ? nothing : html`<div class="sub ink" style="color:#ffffffc4;max-width:45%">${s.name}</div>`}</div></div>${all.map((ink, i) => html`<div class=${`ge4n ${alert && ink === least ? "lo" : ""}`} style=${`left:${f(px + sw * i)}px;width:${f(sw)}px;bottom:${w ? 3 : 5}px`}>${ink.level}${sw < (w ? 30 : 34) ? "" : "%"}</div>`)}` };
+  return { cls, vars, body: html`${picture}<div class="shd2"></div><div class="pad"><div class="row" style="align-items:baseline"><div class="nm ink sp">${head}</div>${narrow || w ? nothing : html`<div class="sub ink" style="color:#ffffffc4;max-width:45%">${s.name}</div>`}</div></div>${all.map((ink, i) => html`<div class=${`ge4n ${alert && ink === least ? "lo" : ""}`} style=${`left:${f(px + sw * i)}px;width:${f(sw)}px;bottom:${f(lift + (w ? 3 : 5))}px`}>${ink.level}${sw < (w ? 30 : 34) ? "" : "%"}</div>`)}` };
 };
+
+/** On an iPad it is the shelf the mock drew, larger. */
+const inkbottles: LiveStill = grown(361, 185, inkbottlesIn);
 
 export const inkStills = { inklevels, inkbottles };
 export const INK_STYLES = `

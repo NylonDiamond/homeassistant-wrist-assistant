@@ -8,7 +8,7 @@ import { type TemplateResult, html, nothing } from "lit";
 import type { LiveEntity } from "../../live-tiles.js";
 import type { LivePlain } from "../dress/plain.js";
 import { firstFit, line } from "../fit.js";
-import { type LiveDraw, type LiveStill, artId, clamp, f, isGone, lg, lh, numberOf, rg, scene, times } from "./machines-kit.js";
+import { type LiveDraw, type LiveStill, artId, clamp, f, grown, isGone, lg, lh, numberOf, rg, scene, times } from "./machines-kit.js";
 
 const RED = "#ff5648";
 type Unit = "in" | "cm";
@@ -178,7 +178,8 @@ export function deskPlain(t: LiveDraw): LivePlain {
   };
 }
 
-export const deskStills = { standdesk, deskside };
+/** On an iPad both are what the mock drew, larger. */
+export const deskStills = { standdesk: grown(361, 218, standdesk), deskside: grown(361, 218, deskside) };
 
 export const DESK_STYLES = `
 .k-standdesk .nu,.k-deskside .nu{font-weight:600;letter-spacing:-.045em;line-height:.95;white-space:nowrap;flex:none}.k-standdesk .nu small{font-size:.4em;letter-spacing:0;font-weight:600;opacity:.72;margin-left:.22em}.k-deskside .nu small{font-size:.42em;letter-spacing:0;font-weight:600;opacity:.75;margin-left:.14em}

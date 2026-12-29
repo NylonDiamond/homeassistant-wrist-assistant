@@ -12,7 +12,7 @@ export { html, nothing } from "lit";
 export type { TemplateResult } from "lit";
 export { lg, rg } from "../art.js";
 export { line } from "../fit.js";
-export { artId, clamp, isGone, numberOf } from "../kit.js";
+export { artId, asStrip, clamp, growth, isGone, numberOf } from "../kit.js";
 export type { LiveBox, LiveDraw, LiveFamily, LivePicture, LiveStill } from "../kit.js";
 export { mix } from "./doors-kit.js";
 export { called, cut, f, given, lh, rnd, scene, times } from "./machines-kit.js";
@@ -44,6 +44,9 @@ export function arc(x: number, y: number, r: number, from: number, to: number): 
   const at = (angle: number) => `${one(x + r * Math.cos((angle * Math.PI) / 180))} ${one(y + r * Math.sin((angle * Math.PI) / 180))}`;
   return `M${at(from)}A${one(r)} ${one(r)} 0 ${to - from > 180 ? 1 : 0} 1 ${at(to)}`;
 }
+
+/** The large number, larger on an iPad's page with the thing it is of. */
+export const bigger = (k: number): string => (k > 1.02 ? `font-size:${(44 * k).toFixed(1)}px;line-height:1` : "");
 
 export const isWide = (b: LiveBox): boolean => b.w > (b.watch ? 150 : 240);
 export const NO_READING = "No reading";

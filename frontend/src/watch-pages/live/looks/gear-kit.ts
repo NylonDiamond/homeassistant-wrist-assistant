@@ -4,6 +4,7 @@
 import { type LiveBox, f, rnd } from "./machines-kit.js";
 
 export { type LiveBox, type LiveDraw, type LiveStill, art, artId, called, clamp, cut, f, given, goneCls, heard, isGone, lg, lh, mix, numberOf, rg, rnd, scene, times } from "./machines-kit.js";
+export { growth, grown } from "../kit.js";
 export type { LivePlain } from "../dress/plain.js";
 
 /** Low: one line of things beside each other. Tiny: low and narrow, so only the

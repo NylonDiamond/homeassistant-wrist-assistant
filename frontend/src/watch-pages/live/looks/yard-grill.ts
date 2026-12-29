@@ -128,7 +128,7 @@ function low(t: LiveDraw, s: Grill, id: string, defs: string): TemplateResult {
     w = b.watch,
     side = w ? 9 : 12,
     order = s.on ? nearest(s) : [];
-  const shown = (s.on ? [...order, ...s.probes.map((_, i) => i).filter((i) => !order.includes(i))] : []).slice(0, b.w > 300 ? 3 : b.w > 180 ? 2 : 1).map((i) => s.probes[i]!);
+  const shown = (s.on ? [...order, ...s.probes.map((_, i) => i).filter((i) => !order.includes(i))] : []).slice(0, b.w > 480 ? 4 : b.w > 300 ? 3 : b.w > 180 ? 2 : 1).map((i) => s.probes[i]!);
   if (shown.length === 0)
     return html`<div class="pad" style=${`flex-direction:row;align-items:center;gap:${w ? 8 : 11}px;padding:0 ${side}px`}>
       <div class="well">${t.symbol("flame.fill", w ? 15 : 19)}</div>
@@ -171,27 +171,48 @@ function single(b: LiveBox, p: Probe, id: string, defs: string): TemplateResult 
     <div class="pad"><div class="end">${line("nm", p.name, px, w ? 13 : 14.5)}${line("sub", probeWords(p), px, w ? 11.5 : 12.5, dn ? DONE : "")}</div></div>`;
 }
 
-/** A column for each. */
+/** A column for each, and on a high tile a second row where the rings are
+ * larger then. */
 function columns(b: LiveBox, s: Grill, id: string, defs: string): TemplateResult {
   const w = b.watch,
     N = s.probes.length,
     side = w ? 6 : 10,
-    cw = (b.w - 2 * side) / N,
     tight = w && N > 3,
     head = w ? 24 : 36,
     words = tight ? 15 : w ? 29 : 35,
     under = w ? 8 : 13;
-  const R = Math.max(6, Math.min(cw / 2 - (tight ? 2 : w ? 3 : 2), (b.h - head - words - under - (w ? (tight ? 6 : 8) : 10)) / 1.86)),
-    sw = tight ? 4.5 : w ? 5 : 6.5,
-    cy = head + R + sw / 2 + (w ? 2 : 1),
+  const tall = !w && (b.h > 255 || b.w > 370);
+  const radius = (rows: number) => {
+    const wide = (b.w - 2 * side) / Math.ceil(N / rows),
+      high = (b.h - head - under + (w ? 0 : 6)) / rows - (w ? 0 : 6) - words - (w ? (tight ? 6 : 8) : 10);
+    // A full disc is whole, a ring is open at its foot.
+    return Math.max(6, Math.min(wide / 2 - (tight ? 2 : w ? 3 : 2) - (tall && wide > 180 ? 12 : !w && b.w > 370 ? 5 : 0), high / 1.86, !tall ? Infinity : (high + 8 - Math.max(0, Math.min(14, (high - 92) * 0.4) + Math.max(0, high - 300) * 0.05)) / 2));
+  };
+  let rows = 1;
+  for (let more = 2; tall && more <= N; more++) if (radius(more) > radius(rows) * 1.2) rows = more;
+  const per = Math.ceil(N / rows),
+    cw = (b.w - 2 * side) / per,
+    R = radius(rows),
+    far = !tall ? 1 : Math.max(1, R / 52),
+    sw = tight ? 4.5 : w ? 5 : 6.5 * Math.min(2.2, far),
     small = w || R < 37;
+  // The names stand under their rings, and what is left is round them all.
+  const cell = (b.h - head - under) / rows,
+    block = Math.min(cell, 1.93 * R + words + (w ? 0 : 18 + sw * 0.4)),
+    slack = !tall || cell - block < 24 ? 0 : cell - block;
+  const place = (i: number) => {
+    const line = Math.floor(i / per),
+      last = line === rows - 1 ? N - per * (rows - 1) : per,
+      top = head + cell * line + slack * 0.4;
+    return { x: side + (b.w - 2 * side - cw * last) / 2 + cw * ((i % per) + 0.5), cy: top + R + sw / 2 + (w ? 2 : 1), foot: slack === 0 ? b.h - under - cell * (rows - 1 - line) : top + block };
+  };
   const done = s.probes.find(isDone),
     next = nearest(s)
       .map((i) => s.probes[i]!)
       .find((p) => !isDone(p));
   const right = tight && done !== undefined ? `${done.name} is done` : tight && next?.minutes !== undefined ? `${next.name} ${probeWords(next)}` : s.pit === undefined ? "" : `${w ? "" : "Grill at "}${heatWords(s.pit)}`;
   const rightPx = Math.min(b.w * 0.62, right.length * (w ? 6.4 : 7));
-  return html`${scene(b, `<defs>${defs}</defs>${s.probes.map((p, i) => ring(id, side + cw * (i + 0.5), cy, R - sw / 2, p, sw)).join("")}`)}
+  return html`${scene(b, `<defs>${defs}</defs>${s.probes.map((p, i) => ring(id, place(i).x, place(i).cy, R - sw / 2, p, sw)).join("")}`)}
     <div class="pad">
       <div class="row">
         <div class="sp">${line("nm", s.name, b.w - (w ? 27 : 38) - rightPx, w ? 13 : 14.5)}</div>
@@ -199,16 +220,20 @@ function columns(b: LiveBox, s: Grill, id: string, defs: string): TemplateResult
       </div>
     </div>
     ${s.probes.map((p, i) => {
-      const dn = isDone(p);
-      return html`<div class="c" style=${`left:${f(side + cw * i)}px;width:${f(cw)}px`}>
-        <div class=${`n ${small ? "nm" : "val"}${dn ? " dn" : ""}`} style=${`top:${f(cy - (w ? 8 : small ? 9 : 13))}px`}>${heatOf(p)}</div>
-        ${dn || small || p.target === undefined ? nothing : html`<div class="tg" style=${`top:${f(cy + (R - sw / 2) * 0.71 - (w ? 5 : 4))}px`}>${heatWords(p.target)}</div>`}
-        <div class="lb" style=${`left:0;right:0;bottom:${under}px`}>
+      const dn = isDone(p),
+        { x, cy, foot } = place(i),
+        size = 25 * Math.min(2.6, far);
+      return html`<div class="c" style=${`left:${f(x - cw / 2)}px;width:${f(cw)}px`}>
+        <div class=${`n ${small ? "nm" : "val"}${dn ? " dn" : ""}`} style=${`top:${f(cy - (w ? 8 : small ? 9 : far > 1 ? size * 0.6 : 13))}px${far > 1 ? `;font-size:${f(size)}px;line-height:1.2` : ""}`}>${heatOf(p)}</div>
+        ${dn || small || p.target === undefined ? nothing : html`<div class="tg" style=${`top:${f(cy + (R - sw / 2) * 0.71 - (w ? 5 : 4))}px${far > 1 ? `;font-size:${f(12 * Math.min(1.5, far))}px` : ""}`}>${heatWords(p.target)}</div>`}
+        <div class="lb" style=${`left:0;right:0;bottom:${f(b.h - foot)}px`}>
           ${tight ? line("sub", p.name, cw - 2, 11.5, "color:#fff") : html`${line("nm", p.name, cw - 4, w ? 13 : 14.5)}${line("sub", w && p.minutes !== undefined && !dn ? timeWords(p.minutes) : probeWords(p), cw - 4, w ? 11.5 : 12.5, dn ? DONE : "")}`}
         </div>
       </div>`;
     })}`;
 }
+
+const isRow = (b: LiveBox, probes: number): boolean => b.low || (!b.watch && ((b.w > 370 && b.h < 112) || (probes > 1 && b.w >= 300 && b.h < 135)));
 
 const grill: LiveStill = (t) => {
   const b = t.box,
@@ -217,7 +242,8 @@ const grill: LiveStill = (t) => {
     id = artId("gr");
   const defs = `${lh(`${id}a`, [0, "#ffb35a"], [1, "#ff5a1a"])}${lg(`${id}f`, [0, "#ffc36a"], [1, "#ff6f22"])}`;
   const look = (body: TemplateResult) => ({ cls: s.on ? "on" : "", vars: "--c:#ff7a2f", body });
-  if (b.low) return look(low(t, s, id, defs));
+  // One line. Four rows have no room for two rings over their names.
+  if (isRow(b, s.probes.length)) return look(low(t, s, id, defs));
   if (!s.on || s.probes.length === 0) {
     const middle = s.on && s.pit !== undefined ? html`<div class=${w ? "nm" : "val"} style="color:#fff">${heatWords(s.pit)}</div>` : t.symbol("flame.fill", w ? 20 : 26);
     return look(
@@ -245,7 +271,7 @@ export function grillPlain(t: LiveDraw): LivePlain {
     return { ...base, kind: { is: "words" }, value: gone ? "?" : s.on ? (s.pit === undefined ? "On" : heatWords(s.pit)) : "Off", line: gone ? NO_READING : s.on ? "No probes in" : "Off", tone: s.on && !gone ? "warm" : "rest", isGone: gone };
   }
   const first = s.probes[reads[0]!]!;
-  if (s.probes.length > 1 && !t.box.low) {
+  if (s.probes.length > 1 && !isRow(t.box, s.probes.length)) {
     return {
       ...base,
       kind: { is: "list", rows: s.probes.map((p, i) => ({ id: `p${i}`, name: p.name, value: isDone(p) ? "Done" : heatOf(p), tone: isDone(p) ? "good" : p.heat === undefined ? "rest" : "warm" })) },
