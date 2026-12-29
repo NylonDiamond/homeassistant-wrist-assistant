@@ -235,6 +235,8 @@ interface Room {
   ly: number;
   px: number;
   lamp: boolean;
+  /** The words lie where the bucket stands. */
+  noBucket?: boolean;
   bare: boolean;
   dial?: string;
 }
@@ -257,7 +259,7 @@ function room(b: LiveBox, s: Sauna, id: string, o: Room): Drawn {
   const inside =
     S === undefined
       ? ""
-      : `${o.lamp ? lampArt(lx, ly, w ? 0.62 : growth(b, 361, 218), l) : ""}${o.dial ?? ""}${benchArt(-6, W * (wide ? 0.4 : 0.41), fy + 2, k, l)}${wide || !w ? bucketArt(W * (wide ? (w ? 0.37 : 0.31) : 0.35), fy + 2 - 54 * k, +(k * 0.95).toFixed(2), l) : ""}<g transform="translate(${f(sx)} ${f(fy + 5 * k)}) scale(${k.toFixed(2)})">${S.s}</g>${haze}`;
+      : `${o.lamp ? lampArt(lx, ly, w ? 0.62 : growth(b, 361, 218), l) : ""}${o.dial ?? ""}${benchArt(-6, W * (wide ? 0.4 : 0.41), fy + 2, k, l)}${!o.noBucket && (wide || !w) ? bucketArt(W * (wide ? (w ? 0.37 : 0.31) : 0.35), fy + 2 - 54 * k, +(k * 0.95).toFixed(2), l) : ""}<g transform="translate(${f(sx)} ${f(fy + 5 * k)}) scale(${k.toFixed(2)})">${S.s}</g>${haze}`;
   return {
     d: `${rg(`${id}L`, lx, ly, Math.max(W * 0.62, H * 0.8), [0, "#ffe2a6", 0.85], [0.28, "#ffc06a", 0.34], [1, "#ffb050", 0])}${rg(`${id}V`, W * 0.5, H * 0.36, Math.max(W, H) * 0.72, [0, "#000", 0], [0.55, mix("#040817", "#1a0a02", l), 0.18], [1, mix("#040817", "#1a0a02", l), 0.78])}${lg(`${id}F`, [0, mix("#1a2745", "#7d4f28", l)], [1, mix("#0a1022", "#2a160a", l)])}${S?.d ?? ""}${rg(`${id}G`, o.bare ? W : sx, o.bare ? H : fy - 58 * k, Math.max(W * 0.55, 90), [0, "#ff7a26", 0.75], [0.4, "#ff6a1a", 0.28], [1, "#ff6a1a", 0])}`,
     s: `${wallArt(W, Math.min(H, fy), w ? 13 : 20 * growth(b, 361, 218), l, !w || wide)}${window}<path d="${raysArt(lx, ly, Math.max(W, H) * 0.75)}" fill="#ffe7b0" opacity="${f(l * 0.1)}"/><rect width="${f(W)}" height="${f(Math.min(H, fy))}" fill="url(#${id}L)" opacity="${l}"/>${fy < H ? `<rect y="${f(fy)}" width="${f(W)}" height="${f(H - fy)}" fill="url(#${id}F)"/><path d="${floor}" stroke="#000" stroke-width="2" opacity=".35"/><path d="M0 ${f(fy)}H${f(W)}" stroke="#000" stroke-width="2" opacity=".5"/>` : ""}<rect width="${f(W)}" height="${f(H)}" fill="url(#${id}V)"/><rect width="${f(W)}" height="${f(H)}" fill="url(#${id}G)" opacity="${f(h * l * 0.9)}"/>${inside}`,
@@ -355,6 +357,7 @@ const sauna: LiveStill = (own) => {
     px: W * (wide ? 0.4 : 0.22),
     // Beside the number there is no room for it on a narrow one.
     lamp: wide && (w || W >= 300),
+    noBucket: tight,
     bare: false,
     dial: wide || (H > (w ? 95 : 170) && !(w && mayStart(s))) ? dialArt(tx, ty, wide ? (w ? 13 : 23 * g) : w ? 10 : 16, F(s.heat), F(s.target), s.on ? 1 : 0) : "",
   });
