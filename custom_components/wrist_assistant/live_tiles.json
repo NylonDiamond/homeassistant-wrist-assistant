@@ -24578,7 +24578,9 @@
             "cooking",
             "state",
             "status",
-            "pellet",
+            "pellet level",
+            "pellets",
+            "hopper",
             "signal"
           ],
           "many": true,

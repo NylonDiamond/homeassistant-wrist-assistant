@@ -258,6 +258,12 @@ def test_a_cookout_takes_the_grill_at_work_and_only_its_probes(lib) -> None:  # 
     # One that is off has no reading at all.
     off = [(row, {**state, "state": "unavailable"}) for row, state in smoker]
     assert probes(*meater, *off) == ["sensor.meater_internal"]
+    # The name of the grill is in the names of its probes, and what is in its hopper is none.
+    pellet = [
+        thing(f"sensor.pellet_grill_{key}", f"Pellet Grill {name}", None, "160", heat, device_class="temperature", device_id="pellet")
+        for key, name in (("probe_1", "Probe 1"), ("probe_2", "Probe 2"), ("pellet_level", "Pellet level"))
+    ]
+    assert probes(*pellet) == ["sensor.pellet_grill_probe_1", "sensor.pellet_grill_probe_2"]
 
 
 def test_a_cookout_without_the_gas_the_lamps_or_the_music(lib) -> None:  # noqa: F811
