@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { answerLive, liveConnection } from "../dev/live-answers.js";
 import { LIVE_HOME, LIVE_STATES } from "../dev/live-home.js";
-import { NO_ANSWERS, askEvents, askItems, askLiveAnswers, askMark, askPrices, liveAnswersOf, liveCountKey, liveDoneKey, onLiveAnswers } from "../src/watch-pages/live-answers.js";
+import { NO_ANSWERS, askBook, askEvents, askItems, askLiveAnswers, askMark, askPrices, liveAnswersOf, liveCountKey, liveDoneKey, onLiveAnswers } from "../src/watch-pages/live-answers.js";
 import { LIVE_FACES, LIVE_PAGES, liveFace } from "../src/watch-pages/live-tiles.js";
 import { loadAllLooks } from "../src/watch-pages/live/looks/index.js";
 import { type LiveStillInput, liveStillDrawn } from "../src/watch-pages/live/still.js";
@@ -59,6 +59,54 @@ describe("the answers of a home", () => {
     askLiveAnswers(connection, [askPrices("sensor.a"), askPrices("sensor.b")], Date.now() + 86_400_000);
     expect(asked).toBe(1);
     expect(liveAnswersOf(connection, () => undefined).prices("sensor.a")).toBeUndefined();
+  });
+
+  it("of the family book are read again once it changed, and the old page stays until then", async () => {
+    let rev = 5, say: ((event: { rev: number }) => void) | undefined, told = 0, subscribed = 0;
+    const sent: Record<string, unknown>[] = [];
+    const connection = {
+      sendMessagePromise: async (message: Record<string, unknown>) => { sent.push(message); const at = rev; await settled(); return { rev: at, today: "2026-12-23" }; },
+      subscribeMessage: async (listener: typeof say) => { subscribed++; say = listener; listener!({ rev }); return async () => undefined; },
+    } as never;
+    onLiveAnswers(connection, () => told++);
+    const now = Date.now(), ask = askBook("meals", { days: 7 });
+    const page = () => liveAnswersOf(connection, () => undefined).book("meals", { days: 7 });
+    expect(page()).toBeUndefined();
+    askLiveAnswers(connection, [ask, askBook("chores")], now);
+    await settled(); await settled();
+    expect(sent.map((one) => one.type)).toEqual(["wrist_assistant/meals_get", "wrist_assistant/chores_get"]);
+    expect(sent[0]).toEqual({ type: "wrist_assistant/meals_get", days: 7 });
+    askLiveAnswers(connection, [ask], now + 1000);
+    expect(sent).toHaveLength(2);
+    // The same number again is no news.
+    const before = told;
+    say!({ rev });
+    expect(told).toBe(before);
+    say!({ rev: ++rev });
+    expect(told).toBe(before + 1);
+    expect(page()!.rev).toBe(5);
+    askLiveAnswers(connection, [ask], now + 2000);
+    // And once more while that one is on its way: it may be older than that.
+    say!({ rev: ++rev });
+    askLiveAnswers(connection, [ask], now + 2001);
+    expect(sent).toHaveLength(3);
+    expect(page()!.rev).toBe(5);
+    await settled(); await settled();
+    askLiveAnswers(connection, [ask], now + 2002);
+    expect(sent).toHaveLength(4);
+    await settled(); await settled();
+    expect(page()!.rev).toBe(7);
+    expect(subscribed).toBe(1);
+  });
+
+  it("of the family book say when the integration has none", async () => {
+    const connection = { sendMessagePromise: async () => { throw { code: "unknown_command" }; }, subscribeMessage: async () => { throw { code: "unknown_command" }; } } as never;
+    const page = () => liveAnswersOf(connection, () => undefined).book("chores");
+    askLiveAnswers(connection, [askBook("chores")]);
+    expect(page()).toBeUndefined();
+    await settled();
+    expect(page()).toBeNull();
+    expect(NO_ANSWERS.book("chores")).toBeUndefined();
   });
 
   it("are read as the drawings want them", async () => {

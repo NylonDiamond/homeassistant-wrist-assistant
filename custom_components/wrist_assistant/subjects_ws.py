@@ -7,6 +7,10 @@ and ``frame_picture``, each as ``wrist_assistant/<op>`` with the same keys. One 
 has another name here, since every WebSocket message has an ``id`` of its own:
 the ``id`` of ``baby_change``, ``baby_remove`` and ``frame_picture`` is ``entry``.
 
+``family_book_subscribe`` is the panel's alone: it says the book's number at once
+and after each change, as a phone reads it in its delta, so an open panel shows
+what somebody else ticked. The number is all it says.
+
 Any signed-in user may ask. What only a parent may change is refused inside, by
 the user of the connection. Every refusal is a WebSocket error with the code of
 the signed op.
@@ -31,6 +35,7 @@ from .frame_pictures import FrameError, frame_pictures
 
 @callback
 def async_register_subjects_commands(hass: HomeAssistant) -> None:
+    websocket_api.async_register_command(hass, ws_family_book_subscribe)
     websocket_api.async_register_command(hass, ws_chores_get)
     websocket_api.async_register_command(hass, ws_chore_done)
     websocket_api.async_register_command(hass, ws_chore_check)
@@ -66,6 +71,23 @@ async def _book(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str
         connection.send_error(msg["id"], err.code, err.message)
         return
     connection.send_result(msg["id"], reply)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "wrist_assistant/family_book_subscribe"})
+@callback
+def ws_family_book_subscribe(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    book = getattr(hass.data.get(DOMAIN), "family_book", None)
+    if book is None:
+        connection.send_error(msg["id"], "unavailable", "integration not ready")
+        return
+
+    @callback
+    def say() -> None:
+        connection.send_event(msg["id"], {"rev": book.rev})
+
+    connection.subscriptions[msg["id"]] = book.async_add_listener(say)
+    connection.send_result(msg["id"])
+    say()
 
 
 async def _frame(connection: ActiveConnection, msg: dict[str, Any], asked: Any) -> None:
