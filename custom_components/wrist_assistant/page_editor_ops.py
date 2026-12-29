@@ -20,7 +20,8 @@ pages_list                                      pages: [{page_id, device_kind,
                                                 shared_with}],
                                                 device_kind, form,
                                                 screen_size, app_version,
-                                                draws_live, draws_looks
+                                                draws_live, draws_looks,
+                                                draws_subjects
 page_get       page_id, since_revision?         page, revision, device_kind,
                                                 owners, editable; or
                                                 unchanged, revision
@@ -57,11 +58,13 @@ live tiles (``live_pages.PAGE_IDS``), with what the person picked. Whether the
 device draws live tiles is read from its app version, and for the iPhone
 itself from ``live`` in ``ready`` when it says so; for the ten newer pages
 (``live_pages.NEWER_PAGE_IDS``) and the nineteen of the later looks
-(``LOOKS_PAGE_IDS``) only the version counts. ``unknown_room``, ``empty``
+(``LOOKS_PAGE_IDS``), and those with tiles for new subjects
+(``SUBJECTS_PAGE_IDS``), only the version counts. ``unknown_room``, ``empty``
 and ``app_too_old`` 409 are its refusals. ``draws_live`` in ``pages_list``
 says the same of the device whose pages they are, and ``draws_looks`` whether
 its app draws the later looks and the whole styles too: a tile made for one that
-does not starts as an older look, or as a button.
+does not starts as an older look, or as a button. ``draws_subjects`` says it
+of the tiles for new subjects.
 
 ``my_devices_get`` lists the devices of the person who asks: this phone or iPad
 (``is_me``), their others, and their watches (``pad_pages.persons_devices``).
@@ -115,6 +118,7 @@ from .ready_page import (
     build_ready_page,
     device_draws_live,
     device_draws_looks,
+    device_draws_subjects,
 )
 from .watch_config_store import WatchConfigStoreError
 
@@ -294,6 +298,7 @@ def _pages_list(call: _Call) -> dict[str, Any]:
         "app_version": getattr(entry, "app_version", None),
         "draws_live": device_draws_live(entry, kind),
         "draws_looks": device_draws_looks(entry, kind),
+        "draws_subjects": device_draws_subjects(entry, kind),
     }
 
 
@@ -394,6 +399,7 @@ def _page_create(call: _Call) -> dict[str, Any]:
             live=device_draws_live(entry, kind, ready.get("live") if own else None),
             newer=device_draws_live(entry, kind),
             looks=device_draws_looks(entry, kind),
+            subjects=device_draws_subjects(entry, kind),
         )
         if call.preview:
             return {"page": page}
@@ -499,6 +505,7 @@ def _page_tiles_make(call: _Call) -> dict[str, Any]:
         raise _Refused("invalid", "gradient must be true or false")
     page = None if page_id is None else call.store.device_page(call.owner, page_id)["page"]
     entry = call.secrets.get(call.owner)
+    kind = "iphone" if is_iphone_entry(entry) else "watch"
     unsent = {
         key: value
         for key, value in (("themeOverride", theme), ("useGradientColors", gradient))
@@ -516,7 +523,8 @@ def _page_tiles_make(call: _Call) -> dict[str, Any]:
             "iphone" if call.field("live") == "ipad" else call.field("live"),
             call.field("faces"),
             # Of its watch only the stored version says what it draws.
-            device_draws_looks(entry, "iphone" if is_iphone_entry(entry) else "watch"),
+            device_draws_looks(entry, kind),
+            device_draws_subjects(entry, kind),
         )
     }
 

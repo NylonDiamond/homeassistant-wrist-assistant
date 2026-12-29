@@ -391,6 +391,28 @@ export function liveIsLook(face: LiveFace): boolean {
   return (face.board ?? 0) >= LOOKS_FROM;
 }
 
+/** The first board of the tiles for new subjects. */
+const SUBJECTS_FROM = 53;
+
+/** Whether the face is one of those (`subjectsFor`, version.ts). They are later
+ * looks too: an app that draws them draws all of them. */
+export function liveIsSubject(face: LiveFace): boolean {
+  return (face.board ?? 0) >= SUBJECTS_FROM;
+}
+
+/** What of the live tiles a device of the page does not draw, each with why. */
+export interface LiveOff {
+  readonly liveOff?: string | undefined;
+  readonly looksOff?: string | undefined;
+  readonly subjectsOff?: string | undefined;
+}
+
+/** Why this face is a plain button on a device of the page; undefined where all
+ * of them draw it. */
+export function liveFaceOff(off: LiveOff, face: LiveFace): string | undefined {
+  return off.liveOff ?? (liveIsLook(face) ? off.looksOff : undefined) ?? (liveIsSubject(face) ? off.subjectsOff : undefined);
+}
+
 /** The faces the tile may be drawn as, by its entity id alone: the one it
  * stores, or every first face of its kind, since a cover, a temperature or a TV
  * is told by its device class. A later look is among them only when its words

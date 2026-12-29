@@ -315,8 +315,8 @@ def ops(monkeypatch, tmp_path):
     rows, states = _home()
     monkeypatch.setattr(ready, "_home", lambda _hass: (rows, states))
 
-    def build(_hass, kind, page_id, new_id, *, name=None, area_id=None, entity_ids=None, device_kind="iphone", live=False, newer=False, looks=False):
-        env.built.append((kind, live, newer, looks))
+    def build(_hass, kind, page_id, new_id, *, name=None, area_id=None, entity_ids=None, device_kind="iphone", live=False, newer=False, looks=False, subjects=False):
+        env.built.append((kind, live, newer, looks, subjects))
         if kind == "security":
             if not live:
                 raise ready.ReadyPageError("app_too_old", "This page needs a newer HouseLit")
@@ -330,8 +330,8 @@ def ops(monkeypatch, tmp_path):
             raise ready.ReadyPageError("empty", "Pick at least one speaker")
         return ready.new_music_page(page_id, name or "Music", speakers, set(states), new_id)
 
-    async def choices(_hass, newer, looks=None):
-        env.newer, env.looks = newer, looks
+    async def choices(_hass, newer, looks=None, subjects=None):
+        env.newer, env.looks, env.subjects = newer, looks, subjects
         return {"rooms": [{"id": ROOM, "name": "Living Room", "count": 11}], "speakers": []}
 
     env.built = []
@@ -339,6 +339,7 @@ def ops(monkeypatch, tmp_path):
         uuid=uuid,
         device_draws_live=ready.device_draws_live,
         device_draws_looks=ready.device_draws_looks,
+        device_draws_subjects=ready.device_draws_subjects,
         ReadyPageError=ready.ReadyPageError,
         build_ready_page=build,
         async_ready_choices=choices,
@@ -395,19 +396,20 @@ def test_the_choices_are_answered(ops) -> None:
 
 def test_an_iphones_live_tiles_are_told_by_the_app_or_by_its_stored_version(ops) -> None:
     entry = ops.domain.widget_secret_store.get(base.IPHONE)
-    for version, build, said, live, newer, looks in (
-        ("3.2.4", "9", None, False, False, False), ("3.3.0", "5", None, False, False, False),
-        ("3.3.0", "6", None, True, True, False), ("3.3.0", "6", False, False, True, False),
-        ("3.3.0", "7", None, True, True, True), ("3.3.1", "1", None, True, True, True),
+    for version, build, said, live, newer, looks, subjects in (
+        ("3.2.4", "9", None, False, False, False, False), ("3.3.0", "5", None, False, False, False, False),
+        ("3.3.0", "6", None, True, True, False, False), ("3.3.0", "6", False, False, True, False, False),
+        ("3.3.0", "8", None, True, True, True, False), ("3.3.0", "9", None, True, True, True, True),
+        ("3.3.1", "1", None, True, True, True, True),
         # One that says so may be from before the newer pages.
-        ("3.3.0", "5", True, True, False, False), (None, None, True, True, False, False),
+        ("3.3.0", "5", True, True, False, False, False), (None, None, True, True, False, False, False),
     ):
         entry.app_version, entry.app_build = version, build
         ops.built.clear()
         ask = {"kind": "security"} if said is None else {"kind": "security", "live": said}
         reply = _ask(ops, "_op_ready_page_add", ask)
-        assert ops.built == [("security", live, newer, looks)]
-        assert _ask(ops, "_op_ready_page_choices", {}).status == 200 and (ops.newer, ops.looks) == (newer, looks)
+        assert ops.built == [("security", live, newer, looks, subjects)]
+        assert _ask(ops, "_op_ready_page_choices", {}).status == 200 and (ops.newer, ops.looks, ops.subjects) == (newer, looks, subjects)
         assert (reply.status, reply.body.get("error")) == ((200, None) if live else (409, "app_too_old"))
 
 

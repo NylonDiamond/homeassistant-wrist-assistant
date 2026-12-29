@@ -106,7 +106,7 @@ import {
 } from "./catalog.js";
 import { type AddTileHost, hostDevice, hostDeviceNoun, phoneWordsFor, watchLinkDocument } from "./editor-host.js";
 import { type LiveCar, liveAsksCar, liveAsksRoom, liveEntityOf, liveOffers } from "./live-home.js";
-import { type LiveFace, PAD_FACES, isLiveEntityId, isLiveTile, liveIsLook, liveTileFace, readLive } from "./live-tiles.js";
+import { type LiveFace, PAD_FACES, isLiveEntityId, isLiveTile, liveFaceOff, liveTileFace, readLive } from "./live-tiles.js";
 import { type HomeMapFloor, homeMapFloorName } from "../home-map/model.js";
 import { WATCH_HOME_MAP_ADD_WORDS, watchHomeMapAddFloors, watchHomeMapAddedText } from "./home-map-tile.js";
 import { WATCH_MAP_PAGE_WORDS, makeWatchMapPage, watchMapPageAddRemovedCount } from "./map-page.js";
@@ -693,7 +693,7 @@ function otherTiles(host: AddTileViewHost, view: AddTileView, pool: WatchAddPool
     if (PAD_FACES.includes(face) && host.form !== "ipad") return undefined;
     // A device of the page that does not draw it would show a button that does
     // nothing: the card stays, off, and says why.
-    const why = host.liveOff ?? (liveIsLook(face) ? host.looksOff : undefined);
+    const why = liveFaceOff(host, face);
     const base = { key, words, icon: face.icon };
     const own = view.pageRoom ?? undefined;
     const asksRoom = liveAsksRoom(face);
@@ -721,7 +721,7 @@ function otherTiles(host: AddTileViewHost, view: AddTileView, pool: WatchAddPool
     if (!searching || host.liveOff !== undefined) return [];
     const room = view.pageRoom == null ? undefined : host.hass.areas?.[view.pageRoom]?.name ?? undefined;
     const tiles = watchPageTiles(host.page);
-    return watchAddLooks(view.query, view.kind === "" ? pool.candidates : pool.candidates.filter((c) => c.kind === view.kind), host.hass, { room, later: host.looksOff === undefined }).map(({ face, devices }): Spec => {
+    return watchAddLooks(view.query, view.kind === "" ? pool.candidates : pool.candidates.filter((c) => c.kind === view.kind), host.hass, { room, later: host.looksOff === undefined, subjects: host.subjectsOff === undefined }).map(({ face, devices }): Spec => {
       const look = liveLook(face), key = `look:${face.id}` as const, first = devices[0]!;
       const list = `look:${face.id}` as const;
       const offers = devices.map((c) => ({ offer: { ...deviceOffer(host, c, look), label: rowName(c), after: (tileId: string) => { view.links = undefined; deviceOffer(host, c, look).after?.(tileId); } }, room: c.area }));
@@ -907,6 +907,8 @@ function otherTiles(host: AddTileViewHost, view: AddTileView, pool: WatchAddPool
       : catalog.noPhone === true ? noPhoneLine(watchNoPhoneLibraryText(catalog))
       : nothing;
     const go = group("go", searching ? "" : "n3");
+    // The line the cards that are off point to.
+    const off = host.liveOff ?? host.looksOff ?? (WATCH_LIVE_GROUP_KEYS.some((key) => groups.some((g) => g.key === key && g.cards.some((c) => c.options.why === host.subjectsOff))) ? host.subjectsOff : undefined);
     return html`<section class="at-other" id="at-other" aria-labelledby="at-other-h">
       <div class="at-sec-h"><h3 class="at-other-h" id="at-other-h">${WATCH_ADD_VIEW_WORDS.others}</h3>${searching ? nothing : html`<span>${WATCH_ADD_VIEW_WORDS.othersLine}</span>`}</div>
       <div class="at-board">
@@ -914,7 +916,7 @@ function otherTiles(host: AddTileViewHost, view: AddTileView, pool: WatchAddPool
           <div class="at-sub">${WATCH_ADD_VIEW_WORDS.looks}</div>
           ${lookCards.map((c) => cardOf(c, false, next && c === likely))}
         </div>`}
-        ${(host.liveOff ?? host.looksOff) === undefined || searching || !WATCH_LIVE_GROUP_KEYS.some((key) => groups.some((g) => g.key === key && g.cards.length > 0)) ? nothing : html`<div class="at-muted at-off" id="at-live-off">${host.liveOff ?? host.looksOff}</div>`}
+        ${off === undefined || searching || !WATCH_LIVE_GROUP_KEYS.some((key) => groups.some((g) => g.key === key && g.cards.length > 0)) ? nothing : html`<div class="at-muted at-off" id="at-live-off">${off}</div>`}
         ${WATCH_LIVE_GROUP_KEYS.map((key) => group(key, "many"))}
         ${go}
         ${

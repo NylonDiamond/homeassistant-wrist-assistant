@@ -104,7 +104,7 @@ import { uiIcon } from "../ui-icons.js";
 import { type SettingDevice, pagesUnreadableText, watchAppDevices, watchRecordUnreadable } from "../watch-settings.js";
 import { renderLibraryWaitOuts } from "../move-wait-out.js";
 import { joinWords, type LinkDevice, kindWord, linkDevicesOf, pictureOwnerId } from "./devices.js";
-import { liveOffText, looksOffText } from "./ready-pages.js";
+import { liveOffText, looksOffText, subjectsOffText } from "./ready-pages.js";
 import { renderPageRowPicture } from "../library/row-picture.js";
 import { copyToKindLabel, copyTargets } from "./copy-to-kind.js";
 import { ToPageDialog, renderGoMenu } from "./to-page-dialog.js";
@@ -1590,6 +1590,7 @@ export class WaPageEditor extends LitElement {
       pickers: () => this.pagePickers(),
       liveOff: () => this.liveOff(),
       looksOff: () => this.looksOff(),
+      subjectsOff: () => subjectsOffText(this.drawnOn()),
       styleOff: () => this.looksOff("a style"),
       smartRuleId: () => {
         const id = this.selectedSmartRuleId;

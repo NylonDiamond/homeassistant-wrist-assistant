@@ -1645,6 +1645,7 @@ def ws_ready_page_build(
             # devices the page is for itself.
             newer=True,
             looks=True,
+            subjects=True,
         )
     except ReadyPageError as err:
         connection.send_error(msg["id"], err.code, err.message)
