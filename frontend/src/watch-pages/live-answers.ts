@@ -19,6 +19,8 @@ export interface LiveAsk {
   good: number;
   /** A count of the integration: all that are asked at once go in one message. */
   mark?: string;
+  /** A page of the family book: old as soon as the book says it changed. */
+  isBook?: boolean;
 }
 
 export interface LiveEvent { calendar: string; title: string; start: Date; end: Date; allDay: boolean; place: string; details: string }
@@ -47,12 +49,18 @@ export interface LiveAnswers {
   prices: (sensor: string) => LivePriceRows | undefined;
   usual: (meter: string) => LiveUsual | undefined;
   forecast: (weather: string, kind: "daily" | "hourly") => readonly LiveAhead[] | undefined;
+  /** A page of the family book as the integration says it (`chores_get` and so
+   * on, docs/new_subjects_plan_2026-12.md in the app repo). null: this home's
+   * integration has no book. A page is read again when the book changes, and
+   * the old one stays until the new one is here. */
+  book: (page: LiveBookPage, more?: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>> | null | undefined;
   /** The pictures of a folder of Home Assistant's media, the newest first. */
   frames: (folder: string) => readonly LiveFrameRow[] | undefined;
   /** One of them as an address, and when it was taken where it says so. */
   framePicture: (id: string) => { url: string; taken: Date | undefined } | undefined;
 }
 export interface LiveFrameRow { id: string; name: string }
+export type LiveBookPage = "chores" | "meals" | "baby" | "medicines";
 
 // ── the keys of the integration's counts ─────────────────────────────────
 
@@ -88,6 +96,8 @@ export function askEvents(calendars: readonly string[], days: number, now: Date)
 }
 export const askForecast = (weather: string, kind: "daily" | "hourly"): LiveAsk => service("weather", "get_forecasts", [weather], { type: kind }, 15 * MINUTE, kind);
 
+export const askBook = (page: LiveBookPage, more: Readonly<Record<string, unknown>> = {}): LiveAsk =>
+  ({ key: `book ${page} ${JSON.stringify(more)}`, message: { ...more, type: `${WA}/${page}_get` }, good: MINUTE, isBook: true });
 export const askFrames = (folder: string): LiveAsk => ({ key: `${WA}/frame_list ${folder}`, message: { type: `${WA}/frame_list`, source: folder }, good: 10 * MINUTE });
 /** Its id on the socket is `entry`: `id` is the message's own. */
 export const askFramePicture = (id: string): LiveAsk => ({ key: `${WA}/frame_picture ${id}`, message: { type: `${WA}/frame_picture`, entry: id, width: FRAME_WIDTH }, good: 24 * 60 * MINUTE });
@@ -95,8 +105,8 @@ const FRAME_WIDTH = 600;
 
 // ── what was asked ───────────────────────────────────────────────────────
 
-interface Held { answer: unknown; at: number; asking: boolean; ask: LiveAsk }
-interface Store { held: Map<string, Held>; missing: Set<string>; listeners: Set<() => void> }
+interface Held { answer: unknown; at: number; asking: boolean; ask: LiveAsk; old?: boolean }
+interface Store { held: Map<string, Held>; missing: Set<string>; listeners: Set<() => void>; rev?: number; hears?: boolean }
 
 /** A question that failed is asked again after a while, one this home's
  * integration does not know not before the panel is loaded again. */
@@ -124,16 +134,40 @@ export function onLiveAnswers(connection: Connection, listener: () => void): () 
   return () => void listeners.delete(listener);
 }
 
+/** Whether this home's integration does not know the question. */
+const isMissing = (connection: Connection | undefined, ask: LiveAsk): boolean => connection !== undefined && stores.get(connection)?.missing.has(typeOf(ask)) === true;
+
+/** Hears the book's number once for the whole panel, from the first tile that
+ * reads the book on. Another number makes its pages old: whoever draws them
+ * then asks again. Without it (an older integration) a page is read by the
+ * minute, as everything else. */
+function hearBook(store: Store, connection: Connection): void {
+  if (store.hears === true || typeof connection.subscribeMessage !== "function") return;
+  store.hears = true;
+  connection.subscribeMessage<{ rev?: unknown }>((event) => {
+    const rev = number(event?.rev);
+    if (rev === undefined || rev === store.rev) return;
+    // The first one is no change: the pages were asked for with it.
+    const isNews = store.rev !== undefined;
+    store.rev = rev;
+    if (!isNews) return;
+    // One on its way may have been read before the change.
+    for (const held of store.held.values()) if (held.ask.isBook === true) held.old = true;
+    for (const listener of [...store.listeners]) listener();
+  }, { type: `${WA}/family_book_subscribe` }).catch(() => { store.hears = undefined; });
+}
+
 /** Asks for what is not here or is old, each once. */
 export function askLiveAnswers(connection: Connection, asks: readonly LiveAsk[], now = Date.now()): void {
   if (typeof connection.sendMessagePromise !== "function") return;
   const store = storeOf(connection);
+  if (asks.some((ask) => ask.isBook === true && !store.missing.has(typeOf(ask)))) hearBook(store, connection);
   const due = asks.flatMap((ask) => {
     if (store.missing.has(typeOf(ask))) return [];
     let held = store.held.get(ask.key);
     if (held === undefined) store.held.set(ask.key, (held = { answer: undefined, at: 0, asking: false, ask }));
-    if (held.asking || (held.at > 0 && now - held.at < (held.answer === undefined ? FAILED_FOR : ask.good))) return [];
-    Object.assign(held, { asking: true, at: now });
+    if (held.asking || (held.old !== true && held.at > 0 && now - held.at < (held.answer === undefined ? FAILED_FOR : ask.good))) return [];
+    Object.assign(held, { asking: true, at: now, old: false });
     return [held];
   });
   for (const [key, held] of store.held) if (store.held.size > MOST && !held.asking) store.held.delete(key);
@@ -219,6 +253,11 @@ export function liveAnswersOf(connection: Connection | undefined, asked: (ask: L
     }),
     usual: (meter) => when(read(askUsual(meter)), (answer) => ({ today: number(of(answer, "today")) ?? 0, byNow: number(of(answer, "by_now")) ?? 0, day: number(of(answer, "day")) ?? 0, days: number(of(answer, "days")) ?? 0 })),
     forecast: (weather, kind) => when(read(askForecast(weather, kind)), (answer) => rowsOf(of(of(answer, weather), "forecast")).flatMap(aheadOf)),
+    book: (page, more) => {
+      const ask = askBook(page, more), answer = read(ask);
+      if (answer === undefined) return isMissing(connection, ask) ? null : undefined;
+      return typeof answer === "object" && answer !== null ? (answer as Row) : undefined;
+    },
     frames: (folder) => when(read(askFrames(folder)), (answer) => rowsOf(of(answer, "pictures")).flatMap((row) => (text(row.id) === "" ? [] : [{ id: text(row.id), name: text(row.name) }]))),
     framePicture: (id) => when<{ url: string; taken: Date | undefined } | undefined>(read(askFramePicture(id)), (answer) => {
       const [jpeg, at] = [text(of(answer, "jpeg")), number(of(answer, "at"))];

@@ -235,6 +235,31 @@ def test_a_phone_and_the_panel_share_one_book(home, signed, panel) -> None:
     assert signed("medicines_edit", who={"name": "Ann"})[0] == 200
 
 
+def test_an_open_panel_hears_that_the_book_changed(home, signed, panel) -> None:
+    from homeassistant.components.websocket_api.connection import ActiveConnection
+
+    said = []
+
+    async def listen():
+        connection = ActiveConnection(logging.getLogger("test.socket"), home.hass, said.append, home.people["kid"], None, None)
+        connection.async_handle({"id": 3, "type": "wrist_assistant/family_book_subscribe"})
+        return connection
+
+    def heard():
+        rows = [json.loads(one) if isinstance(one, bytes | str) else one for one in said]
+        return [row["event"] for row in rows if row["type"] == "event"]
+
+    connection = home.run(listen())
+    first = heard()
+    assert [list(one) for one in first] == [["rev"]] and first[0]["rev"] == home.book.rev
+    signed("chores_edit", kid={"name": "Emma"})
+    # Only the number, never who or what.
+    assert heard()[1:] == [{"rev": home.book.rev}] and home.book.rev > first[0]["rev"]
+    connection.subscriptions.pop(3)()
+    panel("baby_edit", baby={"name": "Mia"})
+    assert len(heard()) == 2
+
+
 def test_nothing_that_is_refused_is_written_to_the_log(panel, caplog) -> None:
     caplog.set_level(logging.INFO)
     for op, payload in (

@@ -1058,6 +1058,12 @@
     "photofull",
     "announce",
     "intercom",
+    "chores",
+    "starchart",
+    "mealweek",
+    "chalkmenu",
+    "babylog",
+    "babyday",
     "grill"
    ]
   },
