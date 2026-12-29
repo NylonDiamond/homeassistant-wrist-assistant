@@ -38,6 +38,16 @@ describe("a new live tile", () => {
     expect(madeOf(c)).toEqual(c.tile);
   });
 
+  it("starts as the older look where a device of the page does not draw the newer one", () => {
+    const scale = { entity_id: "sensor.scale", state: "72", attributes: { device_class: "weight" } };
+    const made = (off?: { looksOff?: string; subjectsOff?: string }) => essence(newWatchEntityTile({ ...watchEntityAddFromHass({ states: { "sensor.scale": scale } }, "sensor.scale"), live: { device: "iphone", ...(off === undefined ? {} : { off }) } }, undefined, ids()));
+    expect(made().live).toEqual({ face: "weight" });
+    for (const off of [{ subjectsOff: "Older" }, { looksOff: "Older" }]) {
+      expect(made(off).live).toBeUndefined();
+      expect([made(off).colSpan, made(off).rowSpan]).toEqual(liveFace("stepscale")!.size.iphone.first);
+    }
+  });
+
   it("is a tile of before where nothing asks for a live one", () => {
     const tile = newWatchEntityTile({ entityId: "light.sofa" }, undefined, ids());
     expect(tile.tileControl).toBeUndefined();

@@ -123,6 +123,15 @@ def test_a_new_live_tile_is_the_panels(case: dict) -> None:
     assert ("live" in tile) == ("live" in case["tile"])
 
 
+def test_a_new_tile_starts_as_the_older_look_on_an_older_app() -> None:
+    scale = {"entity_id": "sensor.scale", "state": "72", "attributes": {"device_class": "weight"}}
+    plain = nt.new_entity_tile("sensor.scale", "t", {"themeOverride": nt.DEFAULT_THEME})
+    assert nt.as_live_tile(plain, scale, "iphone")["live"] == {"face": "weight"}
+    old = nt.as_live_tile(plain, scale, "iphone", subjects=False)
+    assert "live" not in old
+    assert [old["colSpan"], old["rowSpan"]] == lt.FACES["stepscale"]["size"]["iphone"]["first"]
+
+
 def test_a_stored_face_goes_by_the_kind_alone() -> None:
     assert lt.tile_face(_live("1", "light.a")) == "light"
     assert lt.tile_face(_live("1", "cover.a", {"face": "lock"})) == "lock"

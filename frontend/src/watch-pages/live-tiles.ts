@@ -196,6 +196,7 @@ const TABLE = liveTiles as unknown as {
   faces: LiveFace[];
   pages: LivePage[];
   outsideWords: string[];
+  modern: Record<string, string>;
 };
 
 /** The value of `tileControl`, the key beside it, and how the id of a tile
@@ -302,6 +303,14 @@ export function liveFaceFits(face: LiveFace, entity: LiveEntity, found: Iterable
 export function liveFirstFace(entity: LiveEntity, found: Iterable<string> = []): LiveFace | undefined {
   const roles = new Set(found);
   return LIVE_FACES.find((face) => face.fits.some((fit) => fit.first === true && fitHolds(fit, entity, roles)));
+}
+
+/** The look a new tile of the entity takes in place of this one: the table's
+ * `modern` when it fits the entity and every device of the page draws it, else
+ * the same (`modern_face` in live_tiles.py). */
+export function liveModernFace(face: LiveFace, entity: LiveEntity, off: LiveOff = {}): LiveFace {
+  const modern = liveFace(TABLE.modern[face.id] ?? "");
+  return modern !== undefined && liveFaceOff(off, modern) === undefined && liveFaceFits(modern, entity) ? modern : face;
 }
 
 /** Month and day as one number, in the home's own time zone. */
