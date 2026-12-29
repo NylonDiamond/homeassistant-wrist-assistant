@@ -51,8 +51,8 @@ export const chores: LiveStill = (t) => {
   const add = html`<div class="add" style=${`height:${w ? 34 : 42}px;font-size:${w ? 12.5 : 14}px`}>${t.symbol("plus", w ? 12 : 14)}${w && b.w < 150 ? "Add" : "Add the first"}</div>`;
   if (now.missing !== undefined || child === undefined) {
     const why = now.missing ?? "waiting", [words, more] = missingOf(why);
-    if (low) return { vars, body: html`<div class="lo">${face(t, undefined, w ? 30 : 36)}<div class="col sp">${nameIn(b, why === "waiting" ? name : words, px - 50)}${more === "" ? nothing : subIn(b, more, px - 50)}</div></div>` };
-    return { vars, body: html`<div class="pad"><div class="row">${face(t, undefined, w ? 30 : 40)}${nameIn(b, name, px - 52)}</div><div class="end">${why === "nobody" ? add : why === "waiting" ? nothing : html`${nameIn(b, words, px)}${more === "" ? nothing : html`<div class="sub two">${more}</div>`}`}</div></div>` };
+    if (low) return { vars, body: html`<div class="lo">${face(t, undefined, w ? 30 : 36)}<div class="col sp">${nameIn(b, why === "waiting" ? name : words, px - 50)}${more === "" || (w && why === "old") ? nothing : subIn(b, more, px - 50)}</div></div>` };
+    return { vars, body: html`<div class="pad"><div class="row">${face(t, undefined, w ? 30 : 40)}${nameIn(b, name, px - 52)}</div><div class="end">${why === "nobody" ? add : why === "waiting" ? nothing : w && b.w < 150 ? html`<div class="nm two" style="font-size:12.5px">${words}</div>` : html`${nameIn(b, words, px)}${more === "" || (w && b.h < 90) ? nothing : html`<div class="sub two">${more}</div>`}`}</div></div>` };
   }
   // Half a watch has no room for columns: the first who has something to do.
   if (now.isAll && !b.low && !(w && b.w < 150)) {

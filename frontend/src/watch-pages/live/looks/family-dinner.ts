@@ -34,8 +34,10 @@ export const mealweek: LiveStill = (t) => {
   const px = b.w - (w ? 11 : 16) - Math.max(edge, w ? 9 : 14), lines = !narrow || flat ? 2 : 3;
   // A word that is longer than the line makes them all smaller.
   const longest = Math.max(1, ...headline.split(/\s+/).map((word) => word.length)), fit = Math.min(size, px / (longest * 0.6));
-  const hasLine = line !== "" && ((!narrow && !(w && tonight.text.length > 11) && !(flat && headline.length > 22)) || !isKnown);
-  const head = html`<div class="tn" style=${`height:${f1(H)}px;padding-right:${f1(edge)}px`}><div class="lb">Tonight</div><div class=${`ml${faint}`} style=${`font-size:${f1(Math.max(size * 0.62, fit))}px;-webkit-line-clamp:${lines}`}>${headline}</div>${hasLine ? html`<div class="sub">${line}</div>` : nothing}</div>`;
+  // Where the whole hint has no room, the big words stand alone.
+  const hintRoom = narrow ? (w ? 140 : 150) : w ? 106 : 0;
+  const hasLine = line !== "" && (isKnown ? !narrow && !(w && tonight.text.length > 11) && !(flat && headline.length > 22) : b.h >= hintRoom);
+  const head = html`<div class="tn" style=${`height:${f1(H)}px;padding-right:${f1(edge)}px`}><div class="lb">Tonight</div><div class=${`ml${faint}`} style=${`font-size:${f1(Math.max(size * 0.62, fit))}px;-webkit-line-clamp:${lines}`}>${headline}</div>${hasLine ? html`<div class="sub" style=${`-webkit-line-clamp:${isKnown ? 2 : 4}`}>${line}</div>` : nothing}</div>`;
   const top = side > 0 ? plate(side, tonight.food, `right:${narrow ? -20 : w ? -14 : -12}px;top:${narrow ? -16 : w ? -6 : -10}px`) : nothing;
   if (picks) {
     const often = now.often.slice(0, clamp(Math.floor((b.h - 100) / 47), 1, 3));
