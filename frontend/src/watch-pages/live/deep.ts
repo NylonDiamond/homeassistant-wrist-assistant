@@ -36,7 +36,7 @@ export function words(said: string, size: number, x: number, y: number, px: numb
 
 /** One number whose digits start at a height of the tile. */
 export const number = (said: string, unit: string, size: number, top: number, left: number, share = 0.5): TemplateResult =>
-  html`<div class="wkn" style=${`left:${f(left - size * 0.05)}px;top:${f(top - size * RISE)}px;font-size:${f(size)}px`}>${said}${unit === "" ? nothing : html`<small style=${`font-size:${share}em${unit === "°" ? ";font-weight:700;opacity:1" : ""}`}>${unit}</small>`}</div>`;
+  html`<div class="wkn" style=${`left:${f(left - size * 0.05)}px;top:${f(top - size * RISE)}px;font-size:${f(size)}px`}>${said.replace(/^-/, "\u2212")}${unit === "" ? nothing : html`<small style=${`font-size:${share}em${unit === "°" ? ";font-weight:700;opacity:1" : ""}`}>${unit}</small>`}</div>`;
 
 /** Where a number and the line under it stand on a level, so that its edge goes
  * through neither of them, and how large the number is there: where the edge is

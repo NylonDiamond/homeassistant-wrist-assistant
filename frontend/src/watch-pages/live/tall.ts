@@ -151,7 +151,7 @@ export function tallAppliance(t: LiveDraw, s: TallWork): TemplateResult {
   const colors: Three = [mix(base, "#ffffff", 0.18), base, mix(base, DARK, 0.45)],
     deep: Pair = done ? [mix(base, DARK, 0.12), mix(base, DARK, 0.5)] : run ? [mix(base, DARK, 0.62), mix(base, DARK, 0.82)] : CALM;
   return html`${ground(deep)}${run && s.part !== undefined ? level(b, high, colors) : nothing}
-    ${head(b, { number: said, unit, name: s.name, line: done ? s.still : run && said !== s.phase ? s.phase : "", tint: done ? "#fff" : mix(base, "#ffffff", 0.62), more: end, most: digits ? (w ? 46 : 88) : w ? 30 : 56, share: digits ? 0.66 : 0.62 })}
+    ${head(b, { number: said, unit, name: s.name, line: done ? s.still : run && said !== s.phase ? s.phase : "", tint: done ? "#fff" : mix(base, "#ffffff", 0.62), more: end, most: digits ? (w ? 46 : 88) : w ? 30 : 56, share: 0.62 })}
     ${done ? html`<div class="btn" style=${`position:absolute;${w ? "left" : "right"}:${w ? 10 : pad}px;bottom:${w ? 10 : pad}px;padding:0 ${w ? 12 : 16}px`}>${s.button}</div>` : nothing}`;
 }
 
