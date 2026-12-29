@@ -7,6 +7,7 @@ import { HEALTH_ENTITIES } from "../dev/live-home-health.js";
 import { LIVE_HOME, LIVE_STATES } from "../dev/live-home.js";
 import { type LiveEntity, LIVE_FACES, liveFace, liveFacesFor, liveFirstFace } from "../src/watch-pages/live-tiles.js";
 import { agoOf, bandOf, sugarOf, sugarPlain, trendOf } from "../src/watch-pages/live/looks/health-sugar.js";
+import { deskOf, deskWords } from "../src/watch-pages/live/looks/health-desk.js";
 import { healthLooks } from "../src/watch-pages/live/looks/health.js";
 import { loadLooks } from "../src/watch-pages/live/looks/index.js";
 import { type LiveStillInput, liveDraw, livePicture } from "../src/watch-pages/live/still.js";
@@ -146,5 +147,78 @@ describe("blood sugar", () => {
   it("says the sensor's own Low and High as words", () => {
     expect(sugarOf(draw("glucose", sugar("LOW")))).toMatchObject({ figure: "Low", zone: "low" });
     expect(sugarOf(draw("glucose", sugar("High")))).toMatchObject({ figure: "High", zone: "high" });
+  });
+});
+
+describe("the desk", () => {
+  const inch = { min: 26, max: 50, step: 0.1, unit_of_measurement: "in" }, up = one("number.desk", "42.5", inch), low = one("number.desk", "29", inch);
+  const cover = (state: string, supported_features = 15) => one("cover.desk", state, { current_position: 50, supported_features });
+  const height = one("sensor.desk_height", "36", { unit_of_measurement: "in" });
+
+  it("says its height with one decimal and its own unit", () => {
+    for (const face of ["standdesk", "deskside"]) {
+      expect(said(face, up)).toContain("42.5|in");
+      expect(said(face, one("number.desk", "108", { min: 66, max: 127, unit_of_measurement: "cm" }))).toContain("108.0|cm");
+      expect(said(face, one("number.desk", "740", { min: 660, max: 1270, unit_of_measurement: "mm" }))).toContain("74.0|cm");
+      expect(said(face, one("number.desk", "0.74", { min: 0.66, max: 1.27, unit_of_measurement: "m" }))).toContain("74.0|cm");
+    }
+  });
+
+  it("is up from half way between Sit and Stand, which a person can write in either unit", () => {
+    expect(deskWords(deskOf(draw("standdesk", up)), "word")).toBe("Standing");
+    expect(deskWords(deskOf(draw("standdesk", low)), "word")).toBe("Sitting");
+    const asked = deskOf(draw("standdesk", low, { set: { sit: 76.2, stand: 100 } }));
+    expect(asked.sit).toBeCloseTo(30);
+    expect(asked.stand).toBeCloseTo(39.37, 1);
+    // The other way round is no reason to stand when it is down.
+    expect(deskOf(draw("standdesk", low, { set: { sit: 44, stand: 28 } }))).toMatchObject({ sit: 28, stand: 44 });
+  });
+
+  it("shows no stop where it cannot stop", () => {
+    for (const face of ["standdesk", "deskside"]) {
+      const can = said(face, cover("opening"), { with: { height: [height] } }), not = said(face, cover("opening", 7), { with: { height: [height] } });
+      expect(can).toContain("Stop");
+      if (face === "standdesk") expect(can).toContain("Going up");
+      expect(not).toContain("Moving");
+      expect(not).not.toContain("Stop");
+      expect(drawn(face, cover("opening", 7), { with: { height: [height] } })).not.toContain("[stop.fill]");
+    }
+    expect(deskOf(draw("standdesk", up)).canStop).toBe(false);
+    expect(deskOf(draw("standdesk", up, { set: { holds: true } })).canStop).toBe(true);
+    expect(deskOf(draw("standdesk", up, { with: { stopkey: [one("button.stop", "unknown")] } })).canStop).toBe(true);
+  });
+
+  it("has no number and nobody at it when it does not answer", () => {
+    for (const face of ["standdesk", "deskside"]) for (const gone of [one("number.desk", "unavailable", inch), one("number.desk", "unknown", inch), one("number.desk", "400", inch)]) {
+      expect(said(face, gone), face).toMatch(/Not answering|No answer/);
+      expect(said(face, gone), face).not.toMatch(/\d\|in/);
+    }
+    expect(drawn("deskside", one("number.desk", "unavailable", inch))).not.toContain("#3b2419");
+    expect(drawn("deskside", up)).toContain("#3b2419");
+  });
+
+  it("knows a height in percent only between two heights a person wrote", () => {
+    expect(deskOf(draw("standdesk", cover("open"))).height).toBeUndefined();
+    expect(deskOf(draw("standdesk", cover("open"), { set: { low: 26, high: 50 } })).height).toBeCloseTo(38);
+    expect(deskOf(draw("standdesk", cover("open"), { with: { height: [height] } })).height).toBe(36);
+  });
+
+  it("invents no past: no bar and no time on a real desk", () => {
+    expect(said("standdesk", up, { size: [12, 7, 361, 218] })).not.toMatch(/Stood|Aim|for \d/);
+    expect(said("standdesk", undefined, { size: [12, 7, 361, 218] })).toContain("Stood 2 h 10 min");
+  });
+
+  it("lights the lamp only when its own light is on", () => {
+    const light = (state: string) => drawn("deskside", up, { with: { lamp: [one("light.lamp", state)] } });
+    expect(light("on")).toContain("#fffbe6");
+    expect(light("off")).not.toContain("#fffbe6");
+    expect(drawn("deskside", up)).toContain("#fffbe6");
+  });
+
+  it("is offered for a desk and not for its lamp", () => {
+    const ids = (e: LiveEntity) => liveFacesFor(e).map((face) => face.id);
+    expect(ids(one("number.desk", "42", { ...inch, friendly_name: "Desk" }))).toEqual(expect.arrayContaining(["standdesk", "deskside"]));
+    expect(ids(one("number.desk_lamp", "42", { min: 0, max: 100, unit_of_measurement: "%", friendly_name: "Desk lamp brightness" }))).not.toContain("standdesk");
+    expect(liveFirstFace(one("number.desk", "42", { ...inch, friendly_name: "Desk" }))?.id).not.toBe("standdesk");
   });
 });

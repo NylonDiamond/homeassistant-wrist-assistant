@@ -22646,6 +22646,669 @@
         "live": {"face": "steadyriver"}
       },
       "note": "A quick look, never an alarm and never advice: the sheet always says to trust the meter and your own alarms. Low and High are always words too, never only a color. The line breaks where readings are more than 15 minutes apart. The slide stops at real readings only. A limit over 35 is read as mg/dL and one up to 35 as mmol/L, whatever the tile's unit. Names and readings are private with the wrist down and never go in a log, a shared page or a count of use. The upper bank is the high limit, the lower one the low limit. The river bends slowly with the last hours and the boat's way is drawn on it. Past a limit the boat is pulled up on that bank and stands still. An old or a missing reading makes the whole picture gray and still; with none there is no boat. By itself only the light on the water drifts, the wake fades in and out and the boat rocks."
+    },
+    {
+      "id": "standdesk",
+      "board": 55,
+      "mock": "standdesk",
+      "code": "55E",
+      "name": "Standing Desk",
+      "for": "Sit, stand, the height, and how long you stood today.",
+      "icon": "arrow.up.and.down",
+      "color": "#4a9bff",
+      "feel": "clear",
+      "fits": [
+        {
+          "domains": [
+            "number",
+            "input_number"
+          ],
+          "words": [
+            "desk",
+            "table",
+            "standing"
+          ],
+          "units": [
+            "in",
+            "\"",
+            "ft",
+            "cm",
+            "mm",
+            "m"
+          ]
+        },
+        {
+          "domains": [
+            "cover"
+          ],
+          "words": [
+            "desk",
+            "table",
+            "standing"
+          ]
+        }
+      ],
+      "with": [
+        {
+          "role": "height",
+          "label": "Height",
+          "domains": [
+            "sensor"
+          ],
+          "words": [
+            "height",
+            "position"
+          ],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": [
+            "device"
+          ],
+          "what": "The sensor that says how high it is, when the desk does not say it itself",
+          "not": [
+            "battery",
+            "signal",
+            "min",
+            "max"
+          ]
+        },
+        {
+          "role": "sitkey",
+          "label": "Sit button",
+          "domains": [
+            "button",
+            "input_button",
+            "script",
+            "scene"
+          ],
+          "words": [
+            "sit",
+            "preset 1",
+            "memory 1"
+          ],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": [
+            "device"
+          ],
+          "what": "The desk's own button that brings it down to sit",
+          "not": [
+            "stop"
+          ]
+        },
+        {
+          "role": "standkey",
+          "label": "Stand button",
+          "domains": [
+            "button",
+            "input_button",
+            "script",
+            "scene"
+          ],
+          "words": [
+            "stand",
+            "preset 2",
+            "memory 2"
+          ],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": [
+            "device"
+          ],
+          "what": "The desk's own button that brings it up to stand",
+          "not": [
+            "stop"
+          ]
+        },
+        {
+          "role": "stopkey",
+          "label": "Stop button",
+          "domains": [
+            "button",
+            "input_button",
+            "script",
+            "scene"
+          ],
+          "words": [
+            "stop"
+          ],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": [
+            "device"
+          ],
+          "what": "The desk's own button that stops it"
+        }
+      ],
+      "set": [
+        {
+          "key": "sit",
+          "label": "Sit at",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Empty: 29 in, or 74 cm. In inches or centimeters"
+        },
+        {
+          "key": "stand",
+          "label": "Stand at",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Empty: 42.5 in, or 108 cm. In inches or centimeters"
+        },
+        {
+          "key": "low",
+          "label": "Lowest height",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Only for a desk that says its place in percent"
+        },
+        {
+          "key": "high",
+          "label": "Highest height",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Only for a desk that says its place in percent"
+        },
+        {
+          "key": "aim",
+          "label": "Stand each day",
+          "kind": "choice",
+          "default": "180",
+          "choices": [
+            {
+              "value": "0",
+              "label": "No aim"
+            },
+            {
+              "value": "60",
+              "label": "1 hour"
+            },
+            {
+              "value": "90",
+              "label": "1.5 hours"
+            },
+            {
+              "value": "120",
+              "label": "2 hours"
+            },
+            {
+              "value": "180",
+              "label": "3 hours"
+            },
+            {
+              "value": "240",
+              "label": "4 hours"
+            },
+            {
+              "value": "300",
+              "label": "5 hours"
+            },
+            {
+              "value": "360",
+              "label": "6 hours"
+            }
+          ]
+        },
+        {
+          "key": "holds",
+          "label": "Stops when sent its height",
+          "kind": "switch",
+          "default": false,
+          "why": "Only for a desk with no stop button: turn it on when sending the height it is at makes it stand still"
+        }
+      ],
+      "size": {
+        "iphone": {
+          "least": [
+            [
+              5,
+              5
+            ],
+            [
+              12,
+              2
+            ]
+          ],
+          "first": [
+            12,
+            7
+          ],
+          "drawn": [
+            [
+              12,
+              7
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              12,
+              2
+            ],
+            [
+              5,
+              5
+            ]
+          ]
+        },
+        "watch": {
+          "least": [
+            [
+              6,
+              7
+            ],
+            [
+              12,
+              3
+            ]
+          ],
+          "first": [
+            12,
+            8
+          ],
+          "drawn": [
+            [
+              12,
+              8
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              12,
+              3
+            ]
+          ]
+        }
+      },
+      "y": {
+        "label": "Height",
+        "words": "Between its lowest and its highest, in steps of 0.5 in or 1 cm. It goes when the finger lifts",
+        "sets": "One order when the finger lifts: number.set_value, or cover.set_cover_position"
+      },
+      "x": null,
+      "tap": "Sit and Stand go there. Elsewhere: the places as a sheet. While it moves: Stop.",
+      "hold": "Sit and Stand with their heights, how long you stood today, and one row that opens the desk.",
+      "gives": [
+        "Height: the Height sensor, the number itself, or a cover's place between the lowest and the highest height",
+        "Order to a height: number.set_value or cover.set_cover_position; Sit and Stand press the desk's own buttons where it has them",
+        "Stop: the stop button, cover.stop_cover, or the present height where the person says that stops it",
+        "Moving: the height changed in the last 2 seconds, the cover says so, or it was asked less than 6 seconds ago",
+        "History of 24 hours: how long it was over half way since midnight, and since when it is where it is"
+      ],
+      "lacks": [
+        {
+          "what": "No height: unknown, unavailable or out of reach",
+          "instead": "Not answering, no number, and nobody at the desk"
+        },
+        {
+          "what": "A desk with no stop",
+          "instead": "Moving in place of Stop, and it asks before every move"
+        },
+        {
+          "what": "A cover or a number in percent without its lowest and highest height",
+          "instead": "Sit and Stand say that these two are missing in the settings, unless the desk has buttons for them"
+        },
+        {
+          "what": "No history",
+          "instead": "No bar and no time beside Standing or Sitting"
+        }
+      ],
+      "example": {
+        "entityId": "number.desk",
+        "colSpan": 12,
+        "rowSpan": 7,
+        "tileControl": "live",
+        "live": {
+          "face": "standdesk"
+        }
+      },
+      "note": "Nothing moves until the finger lets go, and then one order goes. The first move from a device asks once; a desk that cannot stop asks each time. While it moves the whole tile is Stop, with no slide and no hold. It is never said to be there before the desk says so. A height a person writes is centimeters from 58 up, else inches. The bar ends at 1.16 times the aim. Heights always have one decimal."
+    },
+    {
+      "id": "deskside",
+      "board": 55,
+      "mock": "deskside",
+      "code": "55F",
+      "name": "Desk from the Side",
+      "for": "The desk itself, that rises under your finger with somebody at it.",
+      "icon": "figure.stand",
+      "color": "#f0b46a",
+      "feel": "real",
+      "fits": [
+        {
+          "domains": [
+            "number",
+            "input_number"
+          ],
+          "words": [
+            "desk",
+            "table",
+            "standing"
+          ],
+          "units": [
+            "in",
+            "\"",
+            "ft",
+            "cm",
+            "mm",
+            "m"
+          ]
+        },
+        {
+          "domains": [
+            "cover"
+          ],
+          "words": [
+            "desk",
+            "table",
+            "standing"
+          ]
+        }
+      ],
+      "with": [
+        {
+          "role": "height",
+          "label": "Height",
+          "domains": [
+            "sensor"
+          ],
+          "words": [
+            "height",
+            "position"
+          ],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": [
+            "device"
+          ],
+          "what": "The sensor that says how high it is, when the desk does not say it itself",
+          "not": [
+            "battery",
+            "signal",
+            "min",
+            "max"
+          ]
+        },
+        {
+          "role": "sitkey",
+          "label": "Sit button",
+          "domains": [
+            "button",
+            "input_button",
+            "script",
+            "scene"
+          ],
+          "words": [
+            "sit",
+            "preset 1",
+            "memory 1"
+          ],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": [
+            "device"
+          ],
+          "what": "The desk's own button that brings it down to sit",
+          "not": [
+            "stop"
+          ]
+        },
+        {
+          "role": "standkey",
+          "label": "Stand button",
+          "domains": [
+            "button",
+            "input_button",
+            "script",
+            "scene"
+          ],
+          "words": [
+            "stand",
+            "preset 2",
+            "memory 2"
+          ],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": [
+            "device"
+          ],
+          "what": "The desk's own button that brings it up to stand",
+          "not": [
+            "stop"
+          ]
+        },
+        {
+          "role": "stopkey",
+          "label": "Stop button",
+          "domains": [
+            "button",
+            "input_button",
+            "script",
+            "scene"
+          ],
+          "words": [
+            "stop"
+          ],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": [
+            "device"
+          ],
+          "what": "The desk's own button that stops it"
+        },
+        {
+          "role": "lamp",
+          "label": "Desk lamp",
+          "domains": [
+            "light"
+          ],
+          "words": [
+            "desk",
+            "lamp"
+          ],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": [
+            "device"
+          ],
+          "what": "A light of yours: the lamp in the picture is lit when it is on"
+        }
+      ],
+      "set": [
+        {
+          "key": "sit",
+          "label": "Sit at",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Empty: 29 in, or 74 cm. In inches or centimeters"
+        },
+        {
+          "key": "stand",
+          "label": "Stand at",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Empty: 42.5 in, or 108 cm. In inches or centimeters"
+        },
+        {
+          "key": "low",
+          "label": "Lowest height",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Only for a desk that says its place in percent"
+        },
+        {
+          "key": "high",
+          "label": "Highest height",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Only for a desk that says its place in percent"
+        },
+        {
+          "key": "aim",
+          "label": "Stand each day",
+          "kind": "choice",
+          "default": "180",
+          "choices": [
+            {
+              "value": "0",
+              "label": "No aim"
+            },
+            {
+              "value": "60",
+              "label": "1 hour"
+            },
+            {
+              "value": "90",
+              "label": "1.5 hours"
+            },
+            {
+              "value": "120",
+              "label": "2 hours"
+            },
+            {
+              "value": "180",
+              "label": "3 hours"
+            },
+            {
+              "value": "240",
+              "label": "4 hours"
+            },
+            {
+              "value": "300",
+              "label": "5 hours"
+            },
+            {
+              "value": "360",
+              "label": "6 hours"
+            }
+          ]
+        },
+        {
+          "key": "holds",
+          "label": "Stops when sent its height",
+          "kind": "switch",
+          "default": false,
+          "why": "Only for a desk with no stop button: turn it on when sending the height it is at makes it stand still"
+        }
+      ],
+      "size": {
+        "iphone": {
+          "least": [
+            [
+              5,
+              5
+            ]
+          ],
+          "first": [
+            12,
+            7
+          ],
+          "drawn": [
+            [
+              12,
+              7
+            ],
+            [
+              6,
+              6
+            ]
+          ]
+        },
+        "watch": {
+          "least": [
+            [
+              6,
+              7
+            ]
+          ],
+          "first": [
+            12,
+            8
+          ],
+          "drawn": [
+            [
+              12,
+              8
+            ],
+            [
+              6,
+              7
+            ]
+          ]
+        }
+      },
+      "y": {
+        "label": "Height",
+        "words": "Between its lowest and its highest, in steps of 0.5 in or 1 cm. It goes when the finger lifts",
+        "sets": "One order when the finger lifts: number.set_value, or cover.set_cover_position"
+      },
+      "x": null,
+      "tap": "Goes to the other one of Sit and Stand. While it moves: Stop.",
+      "hold": "Sit and Stand with their heights, how long you stood today, and one row that opens the desk.",
+      "gives": [
+        "Height: the Height sensor, the number itself, or a cover's place between the lowest and the highest height",
+        "Order to a height: number.set_value or cover.set_cover_position; Sit and Stand press the desk's own buttons where it has them",
+        "Stop: the stop button, cover.stop_cover, or the present height where the person says that stops it",
+        "Moving: the height changed in the last 2 seconds, the cover says so, or it was asked less than 6 seconds ago",
+        "History of 24 hours: how long it was over half way since midnight, and since when it is where it is",
+        "Desk lamp: on or off"
+      ],
+      "lacks": [
+        {
+          "what": "No height: unknown, unavailable or out of reach",
+          "instead": "Not answering, no number, and nobody at the desk"
+        },
+        {
+          "what": "A desk with no stop",
+          "instead": "Moving in place of Stop, and it asks before every move"
+        },
+        {
+          "what": "A cover or a number in percent without its lowest and highest height",
+          "instead": "Sit and Stand say that these two are missing in the settings, unless the desk has buttons for them"
+        },
+        {
+          "what": "No history",
+          "instead": "No bar and no time beside Standing or Sitting"
+        },
+        {
+          "what": "No lamp chosen",
+          "instead": "The lamp is lit while the desk answers"
+        }
+      ],
+      "example": {
+        "entityId": "number.desk",
+        "colSpan": 12,
+        "rowSpan": 7,
+        "tileControl": "live",
+        "live": {
+          "face": "deskside"
+        }
+      },
+      "note": "Nothing moves until the finger lets go, and then one order goes. The first move from a device asks once; a desk that cannot stop asks each time. While it moves the whole tile is Stop, with no slide and no hold. It is never said to be there before the desk says so. A height a person writes is centimeters from 58 up, else inches. The bar ends at 1.16 times the aim. Heights always have one decimal. One inch is as long everywhere in the picture: the person is 67 inches, and the board is really as high as the desk says."
     }
   ],
   "plain": {
