@@ -38,7 +38,18 @@ from .live_page_maker import HIGH, MAX_CAMERAS, Band, Maker, Tile, grow, is_rout
 from .live_pages_looks import LOOK_LAYOUTS, LOOK_WHY, STYLES, look_asks
 from .live_pages_more import MORE_LAYOUTS, MORE_WHY, more_asks
 from .live_pages_subjects import SUBJECT_LAYOUTS, SUBJECT_WHY, in_order, is_filled, subject_asks
-from .live_tiles import DRESS_KEY, PAGES, device_class, domain_of, face_fits, first_face, has_features, has_word
+from .live_tiles import (
+    DRESS_KEY,
+    FACES,
+    PAGES,
+    TABLE,
+    device_class,
+    domain_of,
+    face_fits,
+    first_face,
+    has_features,
+    has_word,
+)
 from .ready_page import _Page, room_icon, room_rows
 
 PAGE_IDS: tuple[str, ...] = tuple(PAGES)
@@ -729,6 +740,12 @@ def page_asks(home: Home, page: str) -> dict[str, Any] | None:
     return {"what": what, "words": words, "send": send, "options": options} if len(options) > 1 else None
 
 
+def _has_faces(spec: dict[str, Any]) -> bool:
+    """Whether the table has every tile the page names. One page that is ahead
+    of its tiles would else take the whole list with it."""
+    return all(face in FACES or face in TABLE["plain"] for ids in spec["faces"].values() for face in ids)
+
+
 def page_choices(home: Home, newer: bool = True, looks: bool = True, subjects: bool = True) -> list[dict[str, Any]]:
     """Every page in the table's order, but for one of the family book that has
     something in it, which comes right after Home: ``kind``, ``name``, ``icon``,
@@ -741,7 +758,7 @@ def page_choices(home: Home, newer: bool = True, looks: bool = True, subjects: b
     for page, spec in PAGES.items():
         if (
             (page in NEWER_PAGE_IDS and not newer) or (page in LOOKS_PAGE_IDS and not looks)
-            or (page in SUBJECTS_PAGE_IDS and not subjects)
+            or (page in SUBJECTS_PAGE_IDS and not subjects) or not _has_faces(spec)
         ):
             continue
         # What the table asks of a home, and never a page that comes out empty.
