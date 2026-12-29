@@ -62,7 +62,7 @@ export function fillOf(t: LiveDraw): Fill {
 export function fillPlan(height: number, share: number | undefined, rest: number, high: number, digit: number, wave: number): { name: number; number: number } {
   if (share === undefined || share <= 0 || share >= 1) return { name: rest, number: rest };
   const level = height * share, edge = height - level, air = wave + 2;
-  const name = edge > rest - air && edge < rest + high + air ? edge + air : rest, number = level > rest - air && level < rest + digit + air ? level + air : rest;
+  const name = edge > rest - air && edge < rest + high + air ? edge + air : rest, number = level > rest - air && level < rest + digit + air ? level + air + wave : rest;
   return { name, number: height - number - digit < name + high ? rest : number };
 }
 
@@ -114,15 +114,16 @@ export const airnow: LiveStill = (t) => {
   const b = t.box, w = b.watch, s = airNow(t), wide = isWide(b), strip = isStrip(b), edge = edgeOf(b), look = s.gone ? undefined : s.level !== undefined ? AIRS[s.level] : s.on ? PLAIN_AIR : undefined;
   const vars = `--c:${look?.[2] ?? "#8a8d96"};${look === undefined ? ground(REST, 150) : ground([[0, look[0]], [1, look[1]]], 150, { color: look[2], strength: 0.24, x: 0.72, y: 0.4, wide: 0.6, high: 0.95 })}`;
   // Beside the words, never on them.
-  const clear = strip ? (wide ? (w ? 0.4 : 0.36) : 0.3) : wide ? (w ? 0.5 : 0.46) : w ? 0.74 : 0.62, until = strip ? (wide ? 0.64 : 0.4) : 1;
-  const dust = look === undefined || s.level === undefined ? nothing : scene(b, times(Math.round(s.haze * (wide ? 110 : 60)), (i) => { const way = rnd(i + 1); return `<circle cx="${f(b.w * (clear + way * (until - clear)))}" cy="${f(b.h * (0.04 + 0.92 * rnd(i + 202)))}" r="${f([0.8, 1.1, 1.5, 2.1][i % 4]! * (w ? 0.8 : 1))}" fill="${look[2]}" opacity="${f((0.3 + 0.6 * rnd(i + 60)) * Math.min(1, way * 4, (1 - way) * 6))}"/>`; }).join(""));
+  const large = strip ? (w ? 23 : 30) : wide ? Math.min(w ? 46 : 80, b.h * 0.4) : w ? 28 : 40, reach = wordsWidth(s.word, large) + 8, beside = strip ? Math.max(wordsWidth(s.name, w ? 13 : 15), wordsWidth(`${s.number} ${s.kind}`, 12.5)) + 10 : reach;
+  const clear = Math.max(strip ? (wide ? 0.36 : 0.3) : wide ? (w ? 0.5 : 0.46) : w ? 0.76 : 0.62, (edge + beside) / b.w), until = strip ? 1 - (reach + (s.fan ? (w ? 49 : 58) : edge)) / b.w : 1, high = wide || strip ? 0.04 : (w ? 25 : 34) / b.h;
+  const dust = look === undefined || s.level === undefined || until - clear <= 0.1 ? nothing : scene(b, times(Math.round(s.haze * (wide ? 110 : 60)), (i) => { const way = rnd(i + 1); return `<circle cx="${f(b.w * (clear + way * (until - clear)))}" cy="${f(b.h * (high + (0.96 - high) * rnd(i + 202)))}" r="${f([0.8, 1.1, 1.5, 2.1][i % 4]! * (w ? 0.8 : 1))}" fill="${look[2]}" opacity="${f((0.3 + 0.6 * rnd(i + 60)) * Math.min(1, way * 4, (1 - way) * 6))}"/>`; }).join(""));
   const fan = (size: number, style = "") => html`<div class="cmr" style=${`width:${size}px;height:${size}px;${s.on ? `background:#fff;color:${look?.[0] ?? "#2a5568"}` : "background:#ffffff24"};${s.gone ? "opacity:.5;" : ""}${style}`}>${blades(size * 0.56)}</div>`, dim = s.gone ? "opacity:.75;" : "";
   if (strip) {
     const size = s.gone ? (w ? 15 : 20) : w ? 23 : 30, taken = wordsWidth(s.word, size) + (s.fan ? (w ? 42 : 54) : 6);
     return { vars, body: html`${dust}<div class="pad r row" style=${`flex-direction:row;gap:8px;padding:0 ${s.fan ? (w ? 7 : 10) : edge}px 0 ${edge}px`}><div class="col sp">${nameLine(b, s.name, b.w - 2 * edge - taken - 8)}${s.number === "" || !wide ? nothing : underLine(b, `${s.number} ${s.kind}`, b.w - 2 * edge - taken - 8)}</div><div class="cmw" style=${`font-size:${size}px;letter-spacing:-.03em;${dim}`}>${s.word}</div>${s.fan ? fan(w ? 30 : 36, "margin-left:4px") : nothing}</div>` };
   }
   const size = wide ? Math.min(w ? 46 : 80, b.h * 0.4) : w ? 28 : 40, px = b.w - 2 * edge, small = w ? (wide ? 15 : 13) : wide ? 20 : 17;
-  return { vars, body: html`${dust}<div class="pad" style=${`padding:${w ? (wide ? 9 : 7) : 13}px ${edge}px`}>${nameLine(b, s.name, px - (s.fan && wide ? (w ? 36 : 48) : 0))}<div class="end">${word(s.word, px, s.gone ? Math.min(size * 0.62, w ? 20 : 30) : size, `line-height:.94;letter-spacing:-.035em;${dim}`)}${s.number === "" ? nothing : html`<div class="row" style=${`gap:10px;margin-top:${w ? 1 : 3}px;align-items:baseline`}>${big([[s.number, s.kind]], small, "height:auto;line-height:1.2", Math.max(0.5, 12 / small))}${wide && s.fan ? underLine(b, s.on ? "Fan on" : "Fan off", 90) : nothing}</div>`}</div></div>${s.fan && (wide || (!w && !s.gone)) ? fan(w ? 32 : wide ? 46 : 38, `position:absolute;right:${w ? 8 : 12}px;${wide ? "top" : "bottom"}:${w ? 8 : 12}px`) : nothing}` };
+  return { vars, body: html`${dust}<div class="pad" style=${`padding:${w ? (wide ? 9 : 7) : 13}px ${edge}px`}>${nameLine(b, s.name, px - (s.fan && wide ? (w ? 36 : 48) : 0))}<div class="end">${word(s.word, px, s.gone ? Math.min(size * 0.62, w ? 20 : 30) : size, `line-height:.94;letter-spacing:-.035em;${dim}`)}${s.number === "" ? nothing : html`<div class="row" style=${`gap:10px;margin-top:${w ? 1 : 3}px;align-items:baseline`}>${big([[s.number, s.kind]], small, "height:auto;line-height:1.2", Math.max(0.5, 12 / small))}${wide && !w && s.fan ? underLine(b, s.on ? "Fan on" : "Fan off", 90) : nothing}</div>`}</div></div>${s.fan && (wide || (!w && !s.gone)) ? fan(w ? 32 : wide ? 46 : 38, `position:absolute;right:${w ? 8 : 12}px;${wide ? "top" : "bottom"}:${w ? 8 : 12}px`) : nothing}` };
 };
 
 export function airPlain(t: LiveDraw): LivePlain {

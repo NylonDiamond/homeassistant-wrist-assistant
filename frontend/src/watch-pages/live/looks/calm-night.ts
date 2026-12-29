@@ -108,7 +108,7 @@ function blocks(b: LiveBox, totals: Night["totals"], tall: boolean): TemplateRes
   const w = b.watch, sum = totals.reduce((all, [, s]) => all + s, 0), gap = w ? 1.5 : 2.5, free = b.w - gap * (totals.length - 1), high = tall ? b.h * (w ? 0.34 : 0.4) : w ? 14 : 20;
   return html`<div class="cml row" style=${`left:0;right:0;bottom:0;height:${f(high)}px;gap:${gap}px;align-items:stretch`}>${totals.map(([stage, s]) => {
     const wide = Math.max(4, (free * s) / sum), color = STAGE_COLORS[stage];
-    return html`<div style=${`width:${f(wide)}px;flex:none;position:relative;background:linear-gradient(${mix(color, "#ffffff", 0.12)},${color})`}>${tall && wide > (w ? 44 : 62) ? html`<div class="cml sub cms" style=${`left:${w ? 9 : 14}px;bottom:${w ? 8 : 12}px;color:#fff`}>${STAGE_WORDS[stage]}</div>` : nothing}</div>`;
+    return html`<div style=${`width:${f(wide)}px;flex:none;position:relative;background:linear-gradient(${mix(color, "#ffffff", 0.12)},${color})`}>${tall && wide > (w ? 44 : 62) ? html`<div class="cml sub cms" style=${`left:${w ? 9 : 14}px;bottom:${w ? 8 : 12}px;color:${stage === "deep" ? "#fff" : "#17163c"}`}>${STAGE_WORDS[stage]}</div>` : nothing}</div>`;
   })}</div>`;
 }
 
@@ -211,25 +211,27 @@ function fir(x: number, y: number, high: number, wide: number): string {
 }
 
 /** The sound as a picture, beside the words. */
-function soundDrawing(b: LiveBox, scene: number, foot: number): string {
-  const w = b.watch, { w: W, h: H } = b, from = isWide(b) ? 0.38 : 0, x0 = W * from, rw = W - x0, rh = H - foot, id = artId("ns"), what = SOUND_SCENES[scene]?.[0];
+function soundDrawing(b: LiveBox, scene: number, foot: number, clear: number): string {
+  const w = b.watch, { w: W, h: H } = b, from = isWide(b) ? clear : 0, x0 = W * from, rw = W - x0, rh = H - foot, id = artId("ns"), what = SOUND_SCENES[scene]?.[0];
   let drawn = "";
   if (what === "rain") drawn = times(w ? 34 : 80, (i) => { const long = (w ? 6 : 9) + rnd(i + 6) * (w ? 6 : 11), way = rnd(i + 202), y = -long + way * (rh + long * 2), x = x0 + rnd(i + 401) * (rw + 20) - way * rh * 0.28; return `<path d="M${f(x)} ${f(y)}l${f(-long * 0.28)} ${f(long)}" stroke="#a5e0ff" stroke-opacity="${f(0.25 + 0.6 * rnd(i + 80))}" stroke-width="${f([1.1, 1.5, 2][i % 3]! * (w ? 0.8 : 1))}" stroke-linecap="round"/>`; }).join("");
   else if (what === "waves") drawn = [0.62, 0.46, 0.3].map((share, i) => `<path d="${liquid(W, H, share, i * 0.3, w ? 3 : 5, W * [0.42, 0.34, 0.27][i]!)}" fill="url(#${id}${i})"/>`).join("");
   else if (what === "forest") drawn = [0, 1].map((row) => times(w ? 6 : 8, (i) => { const n = w ? 6 : 8, h = H * ([0.74, 0.52][row]! + 0.2 * rnd(i + row * 20 + 3)), wd = h * 0.5, x = x0 + (rw * (i + 0.5 * row + 0.4 * rnd(i + 70 + row))) / (n - 1); return `<path d="${fir(x, H, h, wd)}" fill="${["#3b8a5f", "#1b5a3c"][row]}" opacity="${[0.55, 0.85][row]}"/>`; }).join("")).join("");
   else if (what === "fire") drawn = times(w ? 18 : 40, (i) => { const way = rnd(i + 2); return `<circle cx="${f(x0 + rw * (0.1 + 0.8 * rnd(i + 101)))}" cy="${f(rh - way * rh)}" r="${f((0.9 + 1.5 * rnd(i + 6)) * (w ? 0.8 : 1))}" fill="#ffc27a" opacity="${f((1 - way) * (0.4 + 0.6 * rnd(i + 9)))}"/>`; }).join("");
-  else drawn = times(w ? 24 : 52, (i) => `<circle cx="${f(W * (from > 0 ? 0.52 + 0.48 * rnd(i + 101) : rnd(i + 101)))}" cy="${f(rh * rnd(i + 202))}" r="${f(1 + rnd(i + 6))}" fill="#c9cdff" opacity="${f(0.2 + 0.5 * rnd(i + 44))}"/>`).join("");
+  else drawn = times(w ? 24 : 52, (i) => `<circle cx="${f(x0 + rw * rnd(i + 101))}" cy="${f(rh * rnd(i + 202))}" r="${f(1 + rnd(i + 6))}" fill="#c9cdff" opacity="${f(0.2 + 0.5 * rnd(i + 44))}"/>`).join("");
   const grads = what !== "waves" ? "" : [0.62, 0.46, 0.3].map((share, i) => `<linearGradient id="${id}${i}" gradientUnits="userSpaceOnUse" x1="0" y1="${f(H * (1 - share))}" x2="0" y2="${f(H)}"><stop stop-color="${["#2e93a8", "#3fb0c2", "#7fd6de"][i]}" stop-opacity="${[0.5, 0.5, 0.42][i]}"/><stop offset="1" stop-color="#0a2a3c" stop-opacity=".2"/></linearGradient>`).join("");
-  return `<defs>${grads}<linearGradient id="${id}f" gradientUnits="userSpaceOnUse" ${from > 0 ? `x1="${f(x0)}" y1="0" x2="${f(x0 + rw * 0.3)}" y2="0"` : `x1="0" y1="${f(H * 0.3)}" x2="0" y2="${f(H * 0.62)}"`}><stop stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="${f(W)}" height="${f(H)}"><rect x="${f(x0)}" width="${f(rw)}" height="${f(H)}" fill="url(#${id}f)"/></mask></defs><g mask="url(#${id}m)">${drawn}</g>`;
+  return `<defs>${grads}<linearGradient id="${id}f" gradientUnits="userSpaceOnUse" ${from > 0 ? `x1="${f(x0)}" y1="0" x2="${f(x0 + rw * 0.3)}" y2="0"` : `x1="0" y1="${f(H * 0.5)}" x2="0" y2="${f(H * 0.72)}"`}><stop stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="${f(W)}" height="${f(H)}"><rect x="${f(x0)}" width="${f(rw)}" height="${f(H)}" fill="url(#${id}f)"/></mask></defs><g mask="url(#${id}m)">${drawn}</g>`;
 }
 
 export const whitenoise: LiveStill = (t) => {
   const b = t.box, w = b.watch, s = noiseOf(t), wide = isWide(b), edge = edgeOf(b), hasPicks = wide && b.h >= (w ? 100 : 140) && s.picks.length > 1 && !s.gone, chip = w ? 32 : 38;
   const [top, foot] = s.scene < 0 ? PLAIN_SOUND : [SOUND_SCENES[s.scene]![4], SOUND_SCENES[s.scene]![5]];
   const vars = s.gone ? ground(REST) : s.on ? ground([[0, top], [1, foot]], 165, SOUND_SCENES[s.scene]?.[0] === "fire" ? { color: "#ff9a3c", strength: 0.6, x: 0.68, y: 1, wide: 0.5, high: 0.9 } : undefined) : ground([[0, mix(top, "#24262c", 0.72)], [1, mix(foot, "#1b1c20", 0.7)]], 165);
-  const drawn = s.gone ? nothing : html`<div style=${`position:absolute;inset:0;opacity:${s.on ? 1 : 0.3}`}>${scene(b, soundDrawing(b, s.scene, hasPicks ? chip + (w ? 12 : 18) : 0))}</div>`;
   const size = wide ? (w ? (hasPicks ? 28 : 26) : hasPicks ? 38 : 32) : w ? 22 : 32, button = wide ? (w ? 38 : hasPicks ? 52 : 48) : w ? 32 : 42, icon = s.on ? "pause.fill" : "play.fill";
   const px = b.w - 2 * edge - (wide && !s.gone ? button + 10 : 0), large = word(s.word, px, size, `line-height:1.08;letter-spacing:-.03em;${s.gone ? "opacity:.75" : ""}`);
+  // The picture begins where the longest of its words ends.
+  const clear = Math.min(0.72, Math.max(0.38, (edge + Math.max(wordsWidth(s.word, size), wordsWidth(s.line, 13)) + 8) / b.w));
+  const drawn = s.gone ? nothing : html`<div style=${`position:absolute;inset:0;opacity:${s.on ? 1 : 0.3}`}>${scene(b, soundDrawing(b, s.scene, hasPicks ? chip + (w ? 12 : 18) : 0, clear))}</div>`;
   if (!wide) return { vars, body: html`${drawn}<div class="pad" style=${`padding:${edge - 2}px`}>${large}${underLine(b, s.line, px)}${s.gone ? nothing : html`<div class="end" style="align-self:flex-end">${round(t, icon, button, foot)}</div>`}</div>` };
   const plate = s.on ? top : "#34363d";
   return { vars, body: html`${drawn}<div class="pad" style=${`padding:${hasPicks ? (w ? 5 : 8) : 0}px ${edge}px ${hasPicks ? (w ? 8 : 12) : 0}px`}><div class="row" style="flex:1;gap:8px"><div class="col sp" style=${`gap:${w ? 0 : 1}px`}>${b.h >= (w ? 100 : 140) ? underLine(b, s.name, px) : nothing}${large}${underLine(b, s.line, px)}</div>${s.gone ? nothing : round(t, icon, button, foot)}</div>${hasPicks ? html`<div class="row" style=${`gap:${w ? 5 : 7}px;margin:0 ${w ? -2 : -4}px`}>${s.picks.map((one) => html`<div class="cmp" style=${`height:${chip}px;${one.on ? `background:#fff;color:${foot}` : `background:linear-gradient(${mix(plate, "#ffffff", 0.1)},${mix(plate, "#ffffff", 0.06)})`}`}>${t.symbol(one.icon, 15)}${w ? nothing : line("", one.name, (b.w - 2 * edge) / s.picks.length - 36, 14)}</div>`)}</div>` : nothing}</div>` };
