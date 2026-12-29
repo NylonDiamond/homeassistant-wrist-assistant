@@ -163,7 +163,11 @@ class Home:
         areas: Iterable[Mapping[str, Any]],
         floors: Iterable[Mapping[str, Any]] = (),
         energy: Mapping[str, Any] | None = None,
+        book: Mapping[str, Sequence[str]] | None = None,
     ) -> None:
+        # Who is in the family book (by id alone, ``FamilyBook.ids``); None in a
+        # home that keeps none.
+        self.book = book
         areas = [area for area in areas if isinstance(area.get("id"), str)]
         self.area_names: dict[str, str] = {area["id"]: str(area.get("name") or area["id"]) for area in areas}
         self._area_place = {area_id: at for at, area_id in enumerate(_area_order(floors, areas))}

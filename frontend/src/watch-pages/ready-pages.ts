@@ -158,6 +158,7 @@ export const READY_GROUPS: readonly { key: ReadyGroupKey; title: string; line: s
 const READY_GROUPED: Readonly<Record<string, ReadyGroupKey>> = {
   bathroom: "rooms", bedroom: "rooms", living: "rooms", laundry: "rooms", garage: "rooms", hallway: "rooms",
   movie: "moments", dinner: "moments", game: "moments", focus: "moments", workout: "moments", holidays: "moments",
+  gameday: "moments", cookout: "moments", chores: "home", health: "home", baby: "home", lab: "home",
 };
 
 /** The group of a page. A later one of no other group is read at a glance. */

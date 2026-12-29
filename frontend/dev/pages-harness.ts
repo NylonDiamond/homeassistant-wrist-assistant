@@ -565,7 +565,7 @@ function owner(fields: Partial<OwnerSummary> & Pick<OwnerSummary, "owner_watch_i
 /** The app on Alex's devices: the newest, which draws every look there is.
  * `?app=3.0.1` for another. Sam's stay on an old one. */
 const NEW_APP = new URLSearchParams(location.search).get("app") ?? "3.3.0";
-const NEW_BUILD = "7";
+const NEW_BUILD = "9";
 
 /** `?livehome` adds the made-up home of the live tiles (`live-home.ts`), with
  * its rooms, for every look a device has; and the ready-made pages of live

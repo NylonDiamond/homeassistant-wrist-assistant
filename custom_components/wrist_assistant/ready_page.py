@@ -1,4 +1,4 @@
-"""Ready-made pages: a room, music, or one of the forty-two pages of live
+"""Ready-made pages: a room, music, or one of the forty-eight pages of live
 tiles, with every tile already in its place.
 
 A ready-made page is a plain page of plain tiles. Nothing in it is special:
@@ -25,8 +25,9 @@ take the height the rest leaves of one screen (:data:`SCREEN_ROWS`).
 (a tap adds it, a slide sets its volume), the favorites and the search bar.
 The big picture gives way as speakers are added.
 
-**The pages of live tiles** (Home, Security, Good Night and thirty-nine more) are
-in ``live_pages.py``, ``live_pages_more.py`` and ``live_pages_looks.py``. A device
+**The pages of live tiles** (Home, Security, Good Night and forty-five more) are
+in ``live_pages.py``, ``live_pages_more.py``, ``live_pages_looks.py`` and
+``live_pages_subjects.py``. A device
 whose app draws live tiles gets its room page made of them too; an older app gets
 the one above (``live``).
 
@@ -545,7 +546,16 @@ def live_home(hass: Any, rows: list[dict[str, Any]], states: dict[str, dict[str,
     from .home_areas import home_areas, home_floors
     from .live_home import Home
 
-    return Home(rows, states, home_areas(hass), home_floors(hass), _energy_settings(hass))
+    return Home(rows, states, home_areas(hass), home_floors(hass), _energy_settings(hass), _book_ids(hass))
+
+
+def _book_ids(hass: Any) -> dict[str, list[str]] | None:
+    """Who is in the family book (``family_book.py``), by id alone, or None
+    before the integration has one."""
+    from .const import DOMAIN
+
+    book = getattr(getattr(hass, "data", {}).get(DOMAIN), "family_book", None)
+    return book.ids() if book is not None else None
 
 
 def device_draws_live(entry: Any, kind: str, said: Any = None) -> bool:
@@ -596,7 +606,7 @@ async def async_ready_choices(
     asks for a device and says only ``newer`` gets none of the last two. For ``ipad`` also the pages only an iPad has
     (``live_pages_pad.pad_choices``).
 
-    The home is read here and the rest runs in the executor: forty-two pages
+    The home is read here and the rest runs in the executor: forty-eight pages
     laid out twice for a home of thousands of entities is no work for the
     event loop."""
     from .home_areas import home_areas, home_floors
@@ -609,10 +619,11 @@ async def async_ready_choices(
     newer = newer is not False
     rows, states = _home(hass)
     areas, floors, energy = home_areas(hass), home_floors(hass), _energy_settings(hass)
+    book = _book_ids(hass)
     home_map = _home_map(hass) if device_kind == "ipad" else None
 
     def pages() -> list[dict[str, Any]]:
-        home = Home(rows, states, areas, floors, energy)
+        home = Home(rows, states, areas, floors, energy, book)
         if device_kind != "ipad":
             return page_choices(home, newer, looks, subjects)
         from .live_pages_pad import pad_choices
@@ -665,7 +676,7 @@ def build_ready_page(
     them, and ``kind`` may be one of ``live_pages.PAGE_IDS``. Such a page
     takes what the person picked where the home has more than one: a room in
     ``area_id`` (Good Night, Kitchen, Office and the other pages of one room), a
-    TV, a car or a style in ``entity_ids``. ``newer`` says that its version draws the faces of
+    TV, a car, a team or a style in ``entity_ids``. ``newer`` says that its version draws the faces of
     ``live_pages.NEWER_PAGE_IDS`` too: an app that says it draws live tiles
     may be one from before them, so for a device this is
     :func:`device_draws_live` with nothing said. ``looks`` says the same of
