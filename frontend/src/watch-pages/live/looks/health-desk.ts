@@ -139,9 +139,13 @@ const deskside: LiveStill = (t) => {
   }
   const inches = (v: number) => from(v, s.unit, "in"), sit = inches(s.sit), stand = inches(s.stand), h = no ? sit : inches(s.height!), half = (sit + stand) / 2, turn = no ? 0 : smooth(half - 2.6, half + 2.6, h);
   const wide = W > (w ? 150 : 260), foot = w ? (H > 95 ? 38 : 18) : wide ? 40 : 46, fy = H - foot, DL = wide ? 50 : 34, x0 = 9;
-  const px = w ? (wide ? 25 : 19) : wide ? (H < 150 ? 32 : 44) : W < 150 ? 26 : 30, k0 = wide ? Math.min((fy - (w ? 6 : 12)) / 70, (W * (w ? 0.92 : 0.72)) / (DL + 38)) : Math.min((fy - (w ? 21 : 24)) / 68, W / (DL + 25));
+  const px = w ? (wide ? 25 : 19) : wide ? (H < 150 ? 32 : 44) : W < 150 ? 26 : 30, k0 = wide ? Math.min((fy - (w ? 6 : 12)) / 70, (W * (w ? 0.92 : 0.72)) / (DL + 38), w ? Infinity : (W * 0.585 - 72) / (DL + x0)) : Math.min((fy - (w ? 21 : 24)) / 68, W / (DL + 25));
   // The head stands beside the number, else under it.
   const k = !wide && W + 2 - 47.5 * k0 < (w ? 10 : 14) + px * 2.55 ? (fy - px - (w ? 11 : 18)) / 71 : k0, X0 = wide ? (w ? W * 0.44 : W * 0.415) : W - (DL + 9) * k + 2;
+  // The number ends before whoever stands there, and before whoever sits where
+  // their head comes as high as the number.
+  const sits = fy - 52 * k < (w ? 7 : 14) + px * 0.85, ems = no ? 1 : [...deskFigure(s.height!)].reduce((sum, c) => sum + (/\d/.test(c) ? 0.6 : 0.24), 0.09 + 0.3 * s.unit.length);
+  const figure = wide ? Math.min(px, (X0 - (sits ? 12 : 5) * k - (w ? 15 : 22)) / ems) : px;
   const lamp = t.role("lamp")[0], glow = !no && (t.sample || lamp === undefined || lamp.state === "on");
   const lx = x0 + DL - (wide ? 9 : 4), hd: Spot = [lx - 9.5, h + 16.4], sx = x0 + DL * (wide ? 0.44 : 0.4), who = person(id, h, turn);
   const leg = (x: number) => `<rect x="${x - 3.6}" y="-1.7" width="7.2" height="1.7" rx=".8" fill="#5a6274"/><rect x="${x - 1.25}" y="${f2(-h + 1.4)}" width="2.5" height="${f2(Math.max(1, h - 22))}" fill="url(#${id}c2)"/><rect x="${x - 1.9}" y="-24.5" width="3.8" height="23.2" rx=".5" fill="url(#${id}c1)"/><rect x="${x - 2.1}" y="-25" width="4.2" height="1.2" rx=".5" fill="#aab2c4"/><rect x="${x - 4}" y="${f2(-h + 1.4)}" width="8" height="1.2" rx=".4" fill="#5a6274"/>`;
@@ -158,7 +162,7 @@ const deskside: LiveStill = (t) => {
   const words = s.way !== 0 ? html`<div class="sp2" style=${`height:${Math.max(foot, w ? 30 : 40)}px`}>${t.symbol(s.canStop ? "stop.fill" : s.way > 0 ? "arrow.up" : "arrow.down", w ? 13 : 17)}${stops}</div>`
     : wide && !w ? html`<div class="pad" style=${`top:auto;height:${foot}px;padding:0 15px;flex-direction:row;align-items:center;justify-content:space-between;gap:10px`}>${big(name, W - (no ? 30 : 170), w)}${no ? nothing : html`<div class="sub ink" style=${soft}>${deskWords(s, "full")}</div>`}</div>`
       : html`<div class="pad" style=${`top:auto;height:${foot}px;padding:0 ${pad}px;justify-content:center`}>${big(name, W - 2 * pad, w)}${foot < 30 || (no && wide) ? nothing : small(deskWords(s, W < (w ? 110 : 180) ? (w ? "word" : "short") : "full"), W - 2 * pad, w, soft)}</div>`;
-  return { cls, vars, body: html`${scene(b, drawn)}${words}<div class="pad" style=${`pointer-events:none;${w ? "padding:7px 10px" : ""}`}>${no && wide ? html`<div class="nm ink">Not answering</div>` : number(s, px)}</div>` };
+  return { cls, vars, body: html`${scene(b, drawn)}${words}<div class="pad" style=${`pointer-events:none;${w ? "padding:7px 10px" : ""}`}>${no && wide ? html`<div class="nm ink">Not answering</div>` : number(s, Math.round(figure * 10) / 10)}</div>` };
 };
 
 /** The same in plain facts, for a whole style. */
