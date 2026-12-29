@@ -58,7 +58,7 @@ const choresIn: LiveStill = (t) => {
   if (now.isAll && !b.low && !(w && b.w < 150)) {
     const shown = shownChildren(now.children, w ? 3 : b.w < 250 ? 2 : b.w < 340 ? 4 : 5), isTall = b.h > 170 && !w && hasPoints, cell = b.w / shown.length - 10, tight = b.h < (w ? 118 : 165);
     // Too low for the big number: it goes into the words.
-    const flat = b.h < (w ? 108 : 142), side = flat ? clamp(b.h - (w ? 46 : 54), 26, w ? 36 : 44) : w ? (b.h < 114 ? 32 : tight ? 36 : 40) : tight ? 44 : b.h < 200 ? 46 : clamp(Math.min(cell * 0.82, (b.h - 80) * 0.3), 52, 104);
+    const flat = b.h < (w ? 108 : 142), side = flat ? clamp(b.h - (w ? 46 : 54), 26, w ? 36 : 44) : w ? (b.h < 114 ? 32 : tight ? 36 : 40) : tight ? 44 : b.h < 200 ? 46 : b.h < 270 ? 52 : clamp(Math.min(cell * 0.82, (b.h - 80) * 0.3), 52, 104);
     // A high tile: the number, the words and the points grow with the ring.
     const k = side > 52 ? Math.min(1.5, 1 + (side - 52) / 90) : 1, grow = k === 1 ? "" : `zoom:${k.toFixed(3)}`, fits = cell / k;
     return { vars, body: html`<div class=${`co${flat ? " fl" : tight ? " ti" : ""}`}>${shown.map((one) => {
