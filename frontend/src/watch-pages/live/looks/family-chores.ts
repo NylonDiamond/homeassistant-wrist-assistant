@@ -45,11 +45,13 @@ export const chores: LiveStill = (t) => {
   const b = t.box, w = b.watch, now = choresOf(t), child = now.child, narrow = isNarrow(b), name = givenName(t) ?? "Chores";
   const hasPoints = t.option("points") !== false;
   const vars = `--k:${now.isPicked && child !== undefined ? child.color : "#8fa3c8"};--c:var(--k)`;
+  // Also where a head and a job have no room under each other.
+  const low = b.low || (!w && b.h < 100);
   const px = b.w - (w ? 20 : 28);
   const add = html`<div class="add" style=${`height:${w ? 34 : 42}px;font-size:${w ? 12.5 : 14}px`}>${t.symbol("plus", w ? 12 : 14)}${w && b.w < 150 ? "Add" : "Add the first"}</div>`;
   if (now.missing !== undefined || child === undefined) {
     const why = now.missing ?? "waiting", [words, more] = missingOf(why);
-    if (b.low) return { vars, body: html`<div class="lo">${face(t, undefined, w ? 30 : 36)}<div class="col sp">${nameIn(b, why === "waiting" ? name : words, px - 50)}${more === "" ? nothing : subIn(b, more, px - 50)}</div></div>` };
+    if (low) return { vars, body: html`<div class="lo">${face(t, undefined, w ? 30 : 36)}<div class="col sp">${nameIn(b, why === "waiting" ? name : words, px - 50)}${more === "" ? nothing : subIn(b, more, px - 50)}</div></div>` };
     return { vars, body: html`<div class="pad"><div class="row">${face(t, undefined, w ? 30 : 40)}${nameIn(b, name, px - 52)}</div><div class="end">${why === "nobody" ? add : why === "waiting" ? nothing : html`${nameIn(b, words, px)}${more === "" ? nothing : html`<div class="sub two">${more}</div>`}`}</div></div>` };
   }
   // Half a watch has no room for columns: the first who has something to do.
@@ -65,7 +67,7 @@ export const chores: LiveStill = (t) => {
     })}</div>` };
   }
   const left = leftOf(child), next = child.rows.find((row) => row.mark === "open"), has = hasPoints && child.rows.length > 0;
-  if (b.low) {
+  if (low) {
     const room = b.w - (w ? 18 : 26) - (w ? 38 : 48) - (next === undefined ? (has ? statsWide(child, w) : 0) : w ? 36 : 44);
     return { vars, body: html`<div class="lo">${face(t, child, w ? 30 : 36)}<div class="col sp">${nameIn(b, next?.name ?? childLine(child), room)}${subIn(b, next === undefined ? child.name : `${child.name}, ${left} left`, room)}</div>${next !== undefined ? tick(t, "open", w ? 28 : 32) : has ? stats(child, w) : nothing}</div>` };
   }
@@ -78,7 +80,7 @@ export const chores: LiveStill = (t) => {
   if (child.rows.length === 0) return { vars, body: html`<div class="pad">${head}<div class="end">${now.isParent ? add : html`<div class="sub two">A parent adds the jobs</div>`}</div></div>` };
   const high = w ? 36 : 42, fits = Math.max(0, Math.floor((b.h - (w ? 51 : 68)) / high));
   if (fits < (narrow ? 3 : 2)) {
-    return { vars, body: html`<div class="pad">${head}${next !== undefined ? html`<div class="end row" style=${`gap:${w ? (narrow ? 4 : 5) : 10}px`}><div class="col sp">${w ? nothing : html`<div class="sub">Next</div>`}<div class="nm two" style=${`font-size:${w ? (narrow ? 12.5 : 13) : 16}px`}>${next.name}</div></div>${tick(t, "open", w ? (narrow ? 26 : 30) : 44)}</div>`
+    return { vars, body: html`<div class="pad">${head}${next !== undefined ? html`<div class="end row" style=${`gap:${w ? (narrow ? 4 : 5) : 10}px`}><div class="col sp">${w || b.h < 130 ? nothing : html`<div class="sub">Next</div>`}<div class="nm two" style=${`font-size:${w ? (narrow ? 12.5 : 13) : 16}px`}>${next.name}</div></div>${tick(t, "open", w ? (narrow ? 26 : 30) : 44)}</div>`
       : waitsOf(child) > 0 ? html`<div class="end row">${tick(t, "waiting", w ? 26 : 32)}</div>`
       : html`<div class="end row" style=${`gap:${w ? 6 : 9}px`}>${flame(w ? 26 : 32, child.streak > 0)}<div class="val">${child.streak}</div>${w ? nothing : html`<div class="sub" style="align-self:flex-end;padding-bottom:3px">${child.streak === 1 ? "day" : "days"}</div>`}</div>`}</div>` };
   }
