@@ -108,6 +108,14 @@ function empty(t: LiveDraw, { none, canAdd }: { none: string; canAdd: boolean },
   return hasIcon ? html`<div class="pad"><span style="color:#ffffff90">${t.symbol("pills.fill", w ? 20 : 26)}</span><div class="end">${words}${more}</div></div>` : html`<div class="pad">${words}${more}</div>`;
 }
 
+/** What a row says under its name, the longest that fits. */
+function rowWords(p: Pills, one: Person, next: Dose | undefined, single: Dose | undefined, w: boolean, px: number): string {
+  if (next === undefined) return single?.taken !== undefined ? `Taken ${single.taken}` : w ? "All done" : "All done today";
+  const time = clock(next.minute), late = next.minute < p.minute ? `${time}, not taken yet` : time;
+  if (w) return time;
+  return single !== undefined ? firstFit(px, 12.5, late, time) : firstFit(px, 12.5, `${one.name}, ${late}`, `${one.name}, ${time}`, late, time);
+}
+
 const medicines: LiveStill = (t) => {
   const s = shownOf(t), b = t.box, w = b.watch, { w: W, h: H } = b, wide = W > (w ? 150 : 260), low = H < (w ? 62 : 110), vars = "--c:#5aa2ff";
   if (!("pills" in s)) return { vars, body: empty(t, s, low, true) };
@@ -125,11 +133,13 @@ const medicines: LiveStill = (t) => {
     const pills = W > 150 ? own(who).slice(-4) : [], beside = pills.length * (w ? 10 : 13) + (pills.length > 0 ? 10 : 0), px = W - (w ? 20 : 28);
     return { vars, body: html`<div class="he" style=${`${pc};bottom:0`}></div><div class="pad" style=${pc}><div class="row">${disc(t, who, w ? 22 : 34)}<div class="col sp">${nm(who.name, px - (w ? 30 : 44) - beside, w)}${w ? nothing : sub(at, px - 44 - beside, w, white)}</div>${pills.length > 0 ? caps(p, pills) : nothing}</div><div style=${`margin-top:${w ? 4 : H < 165 ? 7 : 11}px`}>${w ? nm(n.medicine.name, px, w) : m1(n.medicine.name, px, 19)}</div>${sub(w ? at : firstFit(px, 12.5, dose, soon(p, n), n.medicine.dose), px, w, white)}<div class="end tk" style=${`min-width:0;height:${w ? 34 : H < 165 ? 38 : 42}px`}>Take</div></div>` };
   }
-  const others = p.people.filter((one) => one.id !== who.id).map((one) => ({ one, all: own(one), next: own(one).find((d) => d.taken === undefined) })).filter((q) => q.all.length > 0).sort((a, c) => (a.next?.minute ?? 9999) - (c.next?.minute ?? 9999));
+  // Where one person is on the tile, the rows are what else they take today.
+  const mine = p.doses.filter((d) => d !== n), isMine = p.people.length === 1;
+  const others: { one: Person; all: Dose[]; next: Dose | undefined; dose?: Dose }[] = isMine ? [...mine.filter((d) => d.taken === undefined), ...mine.filter((d) => d.taken !== undefined).reverse()].map((d) => ({ one: who, all: [], next: d.taken === undefined ? d : undefined, dose: d })) : p.people.filter((one) => one.id !== who.id).map((one) => ({ one, all: own(one), next: own(one).find((d) => d.taken === undefined) })).filter((q) => q.all.length > 0).sort((a, c) => (a.next?.minute ?? 9999) - (c.next?.minute ?? 9999));
   const rh = w ? 37 : 52, count = clamp(Math.floor((H - (w ? 48 : 86)) / (rh - 2)), 0, others.length), top = H - count * rh - (count > 0 ? (w ? 2 : 4) : 0), room = W - (w ? 110 : 178);
-  return { vars, body: html`<div class="he" style=${`${pc};height:${f(top)}px`}>${disc(t, who, w ? 26 : 46)}<div class="col sp" style=${`gap:${w ? 0 : 2}px`}>${m1(n.medicine.name, room, w ? 15.5 : 21)}${line("nm", firstFit(room, w ? 11 : 14.5, whoT, at), room, w ? 12 : 14.5, "font-weight:500;color:#ffffffdc")}${w ? nothing : sub(dose, room, w, "color:#ffffffb8")}</div><div class="tk">Take</div></div>${others.slice(0, count).map(({ one, all, next }, i) => {
+  return { vars, body: html`<div class="he" style=${`${pc};height:${f(top)}px`}>${disc(t, who, w ? 26 : 46)}<div class="col sp" style=${`gap:${w ? 0 : 2}px`}>${m1(n.medicine.name, room, w ? 15.5 : 21)}${line("nm", firstFit(room, w ? 11 : 14.5, whoT, at), room, w ? 12 : 14.5, "font-weight:500;color:#ffffffdc")}${w ? nothing : sub(dose, room, w, "color:#ffffffb8")}</div><div class="tk">Take</div></div>${others.slice(0, count).map(({ one, all, next, dose: single }, i) => {
     const shown = all.slice(-(w ? 5 : 6)), px = W - (w ? 48 : 71) - shown.length * (w ? 10 : 13) - (w ? 8 : next === undefined ? 11 : 62);
-    return html`<div class="rw" style=${`--p:${one.color};height:${rh}px;top:${f(top + i * rh + (w ? 0 : 2))}px`}>${disc(t, one, w ? 22 : 32, next === undefined)}<div class="col sp">${nm(w || next === undefined ? one.name : next.medicine.name, px, w)}${sub(next === undefined ? (w ? "All done" : "All done today") : w ? clock(next.minute) : `${one.name}, ${clock(next.minute)}${next.minute < p.minute ? ", not taken yet" : ""}`, px, w)}</div>${caps(p, shown)}${next !== undefined && !w ? html`<div class="rg">${t.symbol("checkmark", 17)}</div>` : nothing}</div>`;
+    return html`<div class="rw" style=${`--p:${one.color};height:${rh}px;top:${f(top + i * rh + (w ? 0 : 2))}px`}>${disc(t, one, w ? 22 : 32, next === undefined)}<div class="col sp">${nm(single?.medicine.name ?? (w || next === undefined ? one.name : next.medicine.name), px, w)}${sub(rowWords(p, one, next, single, w, px), px, w)}</div>${caps(p, shown)}${next !== undefined && !w ? html`<div class="rg">${t.symbol("checkmark", 17)}</div>` : nothing}</div>`;
   })}` };
 };
 

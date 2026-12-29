@@ -138,7 +138,7 @@ const deskside: LiveStill = (t) => {
     return { cls, vars, body: html`<div class="pad r">${s.way !== 0 ? disc(t, s, w ? 28 : 36) : nothing}<div class="col sp">${big(s.way !== 0 ? stops : name, room, w)}${small(s.way !== 0 ? going(s, true) : firstFit(room, w ? 11.5 : 12.5, deskWords(s, "full"), deskWords(s, "short"), deskWords(s, "word")), room, w)}</div>${number(s, w ? 25 : 32)}</div>` };
   }
   const inches = (v: number) => from(v, s.unit, "in"), sit = inches(s.sit), stand = inches(s.stand), h = no ? sit : inches(s.height!), half = (sit + stand) / 2, turn = no ? 0 : smooth(half - 2.6, half + 2.6, h);
-  const wide = W > (w ? 150 : 260), foot = w ? (H > 95 ? 35 : 18) : wide ? 40 : 46, fy = H - foot, DL = wide ? 50 : 34, x0 = 9;
+  const wide = W > (w ? 150 : 260), foot = w ? (H > 95 ? 38 : 18) : wide ? 40 : 46, fy = H - foot, DL = wide ? 50 : 34, x0 = 9;
   const px = w ? (wide ? 25 : 19) : wide ? (H < 150 ? 32 : 44) : W < 150 ? 26 : 30, k0 = wide ? Math.min((fy - (w ? 6 : 12)) / 70, (W * (w ? 0.92 : 0.72)) / (DL + 38)) : Math.min((fy - (w ? 21 : 24)) / 68, W / (DL + 25));
   // The head stands beside the number, else under it.
   const k = !wide && W + 2 - 47.5 * k0 < (w ? 10 : 14) + px * 2.55 ? (fy - px - (w ? 11 : 18)) / 71 : k0, X0 = wide ? (w ? W * 0.44 : W * 0.415) : W - (DL + 9) * k + 2;
@@ -156,8 +156,8 @@ const deskside: LiveStill = (t) => {
 <g transform="translate(${f(X0)} ${f(fy)}) scale(${f2(k)})">${chair(-6.5 - 15 * smooth(0.15, 0.9, turn), id)}${no ? "" : who.back}${leg(x0 + (wide ? 10 : 8))}${leg(x0 + DL - (wide ? 8 : 6))}<rect x="${x0 + 6}" y="${f2(-h + 1.5)}" width="${DL - 12}" height="1.3" fill="#49505f"/>${light}${things}<rect x="${x0}" y="${f2(-h)}" width="${DL}" height="1.9" rx=".7" fill="url(#${id}tp)"/>${no ? "" : `<rect x="${f2(x0 + DL / 2 - 6)}" y="${f2(-h + 0.55)}" width="12" height=".95" rx=".5" fill="#fff" opacity=".9"/>${who.front}`}${glow ? `<circle cx="${f2(hd[0] - 1)}" cy="${f2(-hd[1] + 1.2)}" r="4" fill="url(#${id}bl)"/>` : ""}</g>`;
   const pad = w ? 10 : 14, soft = "color:#ffffffd8";
   const words = s.way !== 0 ? html`<div class="sp2" style=${`height:${Math.max(foot, w ? 30 : 40)}px`}>${t.symbol(s.canStop ? "stop.fill" : s.way > 0 ? "arrow.up" : "arrow.down", w ? 13 : 17)}${stops}</div>`
-    : wide && !w ? html`<div class="pad" style=${`top:auto;height:${foot}px;padding:0 15px;flex-direction:row;align-items:center;justify-content:space-between;gap:10px`}>${big(name, W - 170, w)}<div class="sub ink" style=${soft}>${deskWords(s, "full")}</div></div>`
-      : html`<div class="pad" style=${`top:auto;height:${foot}px;padding:0 ${pad}px;justify-content:center`}>${big(name, W - 2 * pad, w)}${foot < 30 ? nothing : small(deskWords(s, W < (w ? 110 : 180) ? (w ? "word" : "short") : "full"), W - 2 * pad, w, soft)}</div>`;
+    : wide && !w ? html`<div class="pad" style=${`top:auto;height:${foot}px;padding:0 15px;flex-direction:row;align-items:center;justify-content:space-between;gap:10px`}>${big(name, W - (no ? 30 : 170), w)}${no ? nothing : html`<div class="sub ink" style=${soft}>${deskWords(s, "full")}</div>`}</div>`
+      : html`<div class="pad" style=${`top:auto;height:${foot}px;padding:0 ${pad}px;justify-content:center`}>${big(name, W - 2 * pad, w)}${foot < 30 || (no && wide) ? nothing : small(deskWords(s, W < (w ? 110 : 180) ? (w ? "word" : "short") : "full"), W - 2 * pad, w, soft)}</div>`;
   return { cls, vars, body: html`${scene(b, drawn)}${words}<div class="pad" style=${`pointer-events:none;${w ? "padding:7px 10px" : ""}`}>${no && wide ? html`<div class="nm ink">Not answering</div>` : number(s, px)}</div>` };
 };
 

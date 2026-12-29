@@ -253,6 +253,13 @@ describe("medicines", () => {
     expect(withBook("pillbottles", { ...healthBook(at), people: [], medicines: [] })).toContain("No medicines yet");
   });
 
+  it("show what else one person takes today under what is next, with its time", () => {
+    const sam = withBook("medicines", healthBook(), { who: "sam" });
+    expect(sam).toContain("Magnesium");
+    expect(sam).toMatch(/Iron.*Taken/);
+    expect(withBook("medicines", healthBook())).not.toContain("Taken ");
+  });
+
   it("have the day of the home, not of the browser", () => {
     const book = { ...healthBook(at), time_zone: "Pacific/Kiritimati" };
     expect(pillsOf(book, "", new Date(Date.UTC(2026, 11, 16, 12, 0))).minute).toBe(120);
