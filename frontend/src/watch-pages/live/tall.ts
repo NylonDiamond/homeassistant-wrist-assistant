@@ -175,7 +175,7 @@ function skyStops(s: TallEnergy, until: number, room: number): string {
 export function tallEnergy(t: LiveDraw, s: TallEnergy): TemplateResult {
   const b = t.box,
     { w: W, h: H, watch: w } = b,
-    room = W * (w ? 0.68 : 0.73),
+    room = W * (w ? 0.65 : 0.73),
     top = footOf(b) + (w ? 46 : 22),
     foot = H - (w ? 8 : 12),
     until = s.hours.at(-1)?.at ?? 21,
@@ -185,7 +185,8 @@ export function tallEnergy(t: LiveDraw, s: TallEnergy): TemplateResult {
     x = (at: number) => (room * (at - from)) / (until - from),
     id = artId("wkd"),
     digits = isNumber(s.value);
-  const curve = (key: "sun" | "home", color: string, light: string, fill: number): string => {
+  /** Its area, its line and its end, each over those of the other. */
+  const curve = (key: "sun" | "home", color: string, light: string): [string, string, string] => {
     const p = s.hours.map((one): [number, number] => [f(x(one.at)), f(y(one[key]))]),
       last = p.at(-1)!,
       dot = w ? 4 : 6;
@@ -197,14 +198,14 @@ export function tallEnergy(t: LiveDraw, s: TallEnergy): TemplateResult {
         const [ax, ay] = p[i - 1]!, third = (px - ax) / 3;
         return `C${f(ax + third)} ${f(ay + lean[i - 1]! * third)} ${f(px - third)} ${f(py - lean[i]! * third)} ${px} ${py}`;
       }).join("");
-    return `<defs>${lg(`${id}${key}`, [0, color, fill], [1, color, fill * 0.6])}</defs><path d="${d}V${f(H)}H0z" fill="url(#${id}${key})"/><path d="${d}" fill="none" stroke="${light}" stroke-width="${w ? 2 : 3}" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${last[0]}" cy="${last[1]}" r="${dot * 1.55}" fill="${color}"/><circle cx="${last[0]}" cy="${last[1]}" r="${dot}" fill="#fff"/>`;
+    return [`<defs>${lg(`${id}${key}`, [0, color, 0.92], [1, color, 0.55])}</defs><path d="${d}V${f(H)}H0z" fill="url(#${id}${key})"/>`, `<path d="${d}" fill="none" stroke="${light}" stroke-width="${w ? 2 : 3}" stroke-linecap="round" stroke-linejoin="round"/>`, `<circle cx="${last[0]}" cy="${last[1]}" r="${dot * 1.55}" fill="${color}"/><circle cx="${last[0]}" cy="${last[1]}" r="${dot}" fill="#fff"/>`];
   };
   const labels = (): TemplateResult | typeof nothing => {
     if (s.now === undefined || s.hours.length < 2) return nothing;
     const high = w ? 15 : 19,
       size = w ? 12 : 14.5,
-      left = room + (w ? 9 : 15),
-      px = W - left - 4,
+      left = room + (w ? 8 : 15),
+      px = W - left - 3,
       kw = (v: number) => (v >= 9.95 ? v.toFixed(0) : v.toFixed(1));
     let [home, sun] = [y(s.now.home), y(s.now.sun)];
     if (s.hasSun && Math.abs(home - sun) < high) {
@@ -216,10 +217,10 @@ export function tallEnergy(t: LiveDraw, s: TallEnergy): TemplateResult {
   };
   // The larger one stands behind.
   const sum = (key: "sun" | "home") => s.hours.reduce((all, one) => all + one[key], 0),
-    day = s.hours.length < 2 ? [] : [...(s.hasSun ? [curve("sun", "#ffb52e", "#ffdd8a", 0.92)] : []), curve("home", "#3e7bea", "#bbd8ff", 0.92)];
+    day = s.hours.length < 2 ? [] : [...(s.hasSun ? [curve("sun", "#ffb52e", "#ffdd8a")] : []), curve("home", "#3e7bea", "#bbd8ff")];
   if (sum("home") > sum("sun")) day.reverse();
-  return html`<div class="wkg" style=${`background:linear-gradient(#00000024,#0000 50%,#00000038),linear-gradient(98deg,${skyStops(s, until, 0.73)})`}></div>
-    ${s.hours.length < 2 ? nothing : scene(b, day.join(""))}
+  return html`<div class="wkg" style=${`background:linear-gradient(#00000024,#0000 50%,#00000038),linear-gradient(98deg,${skyStops(s, until, room / W)})`}></div>
+    ${s.hours.length < 2 ? nothing : scene(b, [0, 1, 2].map((part) => day.map((one) => one[part]!).join("")).join(""))}
     ${head(b, { number: s.value, unit: s.unit, name: s.name, line: s.line, tint: s.spare ? "#ffdd8a" : "#ffffffe6", ...(digits ? {} : { most: w ? 22 : 34 }), share: 0.56 })}${labels()}`;
 }
 
