@@ -33,7 +33,7 @@ import {
   watchMediaPlayersFromHass,
 } from "./tile-new.js";
 import { liveEntityOf, liveFoundRoles, liveInSeasonOf } from "./live-home.js";
-import { LIVE_FACES, type LiveFace, liveFace, liveFaceFits, liveFacesWithoutEntity, liveIsLook } from "./live-tiles.js";
+import { LIVE_FACES, type LiveFace, liveFace, liveFaceFits, liveFacesWithoutEntity, liveIsLook, liveIsSubject } from "./live-tiles.js";
 import { VIRTUAL_TILE_KINDS, tileKindPlural } from "./model.js";
 import { generalCopy } from "../device-platform.js";
 
@@ -420,13 +420,13 @@ export function watchAddLooks(
   query: string,
   candidates: readonly WatchAddCandidate[],
   hass: HassLike,
-  o: { room?: string | undefined; later: boolean },
+  o: { room?: string | undefined; later: boolean; subjects?: boolean },
 ): { face: LiveFace; devices: WatchAddCandidate[] }[] {
   const typed = query.trim().toLowerCase().split(/\s+/).filter((word) => word !== "");
   if (typed.join("").length < 3) return [];
   const faces = LIVE_FACES.filter((face) => {
     const name = face.name.toLowerCase();
-    return typed.every((word) => name.includes(word)) && !face.fits.some((fit) => fit.none) && (o.later || !liveIsLook(face)) && liveInSeasonOf(hass, face);
+    return typed.every((word) => name.includes(word)) && !face.fits.some((fit) => fit.none) && (o.later || !liveIsLook(face)) && (o.subjects !== false || !liveIsSubject(face)) && liveInSeasonOf(hass, face);
   });
   return faces.slice(0, WATCH_ADD_LOOKS).flatMap((face) => {
     const byRole = face.fits.some((fit) => fit.roles !== undefined);

@@ -306,7 +306,7 @@ def test_an_ipads_page_on_an_iphone_and_a_watch_is_their_own_kind(pad) -> None:
 
 def test_tiles_for_an_ipads_page_are_an_iphones(pad, monkeypatch) -> None:
     asked = []
-    monkeypatch.setattr(pad.ops, "make_tiles", lambda _h, _ids, _new, _page, live, _faces, _looks: asked.append(live) or [])
+    monkeypatch.setattr(pad.ops, "make_tiles", lambda _h, _ids, _new, _page, live, _faces, _looks, _subjects: asked.append(live) or [])
     for live in ("ipad", "iphone", "watch"):
         _ok(pad, "page_tiles_make", entity_ids=["light.a"], live=live)
     assert asked == ["iphone", "iphone", "watch"]
@@ -318,6 +318,8 @@ def test_new_tiles_for_another_phone_or_ipad_are_asked_as_a_phones(pad, monkeypa
     asked = []
     monkeypatch.setattr(pad.ops, "make_tiles", lambda *args: [])
     monkeypatch.setattr(pad.ops, "device_draws_looks", lambda entry, kind: asked.append(kind) or True)
+    newest = []
+    monkeypatch.setattr(pad.ops, "device_draws_subjects", lambda entry, kind: newest.append(kind) or True)
     for where in ({}, {"owner_id": PAD}, {"owner_watch_id": WATCH}):
         _ok(pad, "page_tiles_make", entity_ids=["light.a"], **where)
-    assert asked == ["iphone", "iphone", "watch"]
+    assert asked == newest == ["iphone", "iphone", "watch"]

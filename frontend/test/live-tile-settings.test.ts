@@ -144,6 +144,46 @@ describe("a live tile's settings", () => {
   });
 });
 
+describe("a tile for a new subject", () => {
+  const why = "Old iPhone needs a newer HouseLit for the newest tiles.";
+  const siren = liveFace("beacon")!, board = siren.board;
+  afterEach(() => { siren.board = board; });
+  const hass = { ...HASS, states: { ...STATES, "siren.hall": state("siren.hall", "off", { friendly_name: "Hall" }) } };
+  const looks = (more: Record<string, unknown>) => flat(renderLooks(hostOf([tile("siren.hall", { live: { face: "beacon" } })], { hass, ...more }).host, "Works as"));
+  const added = (more: Record<string, unknown>) => {
+    const { host, tiles } = hostOf([], { hass, ...more });
+    bound(renderAddTile(host), "id=at-o-siren.hall", "@click=")({ target: { closest: () => ({}) } });
+    return tiles()[0]!.tileControl;
+  };
+
+  it("is said to be a button on a device whose app is older, and starts as one", () => {
+    const settings = (more: Record<string, unknown>) => flat(renderTileSettings(hostOf([tile("siren.hall", { live: { face: "beacon" } })], { hass, ...more }).host));
+    // Not one yet: nothing is said of it, and nothing changes.
+    expect(settings({ subjectsOff: why })).not.toContain(why);
+    expect(looks({ subjectsOff: why })).not.toContain(why);
+    expect(added({ subjectsOff: why })).toBe("live");
+    siren.board = 53;
+    expect(settings({ subjectsOff: why })).toContain(`${why} It is drawn as a button there.`);
+    expect(settings({})).not.toContain(why);
+    expect(looks({ subjectsOff: why })).toContain(why);
+    expect([added({}), added({ subjectsOff: why })]).toEqual(["live", undefined]);
+  });
+
+  it("stands in Add a tile, off, with the reason once", () => {
+    const line = `id="at-live-off">${why}</div>`;
+    const text = () => flat(renderAddTile(hostOf([], { subjectsOff: why }).host));
+    expect(text()).not.toContain("at-live-off");
+    const face = liveFace("count")!, was = face.board;
+    face.board = 53;
+    try {
+      expect(text()).toContain(line);
+      expect(text()).toContain("aria-describedby=at-live-off");
+    } finally {
+      face.board = was;
+    }
+  });
+});
+
 describe("an option that names somebody of the family book", () => {
   // No face has one yet, so one that is there gets it for the test.
   const face = liveFace("count")!;
