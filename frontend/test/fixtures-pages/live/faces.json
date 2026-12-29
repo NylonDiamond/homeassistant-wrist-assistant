@@ -185,6 +185,7 @@
     "heatsteps",
     "heatpresets",
     "heatday",
+    "poolnow",
     "pool",
     "cabin",
     "galileo",
@@ -197,8 +198,7 @@
     "twoneedles",
     "heatclothes",
     "frostglass",
-    "telegraph",
-    "poolnow"
+    "telegraph"
    ]
   },
   {
@@ -245,12 +245,12 @@
    "faces": [
     "number",
     "sensor",
+    "fill",
     "glowtubes",
     "spiritlevel",
     "marblejar",
     "hundreddots",
-    "woodruler",
-    "fill"
+    "woodruler"
    ]
   },
   {
@@ -394,10 +394,10 @@
    "first": "heater",
    "faces": [
     "heater",
-    "pool",
-    "glasskettle",
     "heatlevel",
-    "poolnow"
+    "poolnow",
+    "pool",
+    "glasskettle"
    ]
   },
   {
@@ -594,8 +594,8 @@
     "dressedbear",
     "snowglobe",
     "pixelsky",
-    "windsock",
-    "windnow"
+    "windnow",
+    "windsock"
    ]
   },
   {
@@ -730,13 +730,13 @@
    "faces": [
     "sensor",
     "car",
+    "solarday",
     "glowjar",
     "nightcandle",
     "walnutdash",
     "reachring",
     "glowtubes",
-    "spiritlevel",
-    "solarday"
+    "spiritlevel"
    ]
   },
   {
@@ -959,10 +959,13 @@
     "usebar",
     "daychart",
     "fourkeys",
+    "printjob",
     "printer",
     "packages",
     "petfeeder",
+    "poolnow",
     "pool",
+    "plantbeds",
     "plants",
     "guestwifi",
     "internet",
@@ -975,6 +978,7 @@
     "routine",
     "count",
     "daysuntil",
+    "trashnext",
     "trashday",
     "sunpath",
     "car",
@@ -1005,6 +1009,7 @@
     "initials",
     "inorout",
     "postcard",
+    "finditem",
     "doorhooks",
     "dinnertable",
     "dayribbons",
@@ -1016,6 +1021,7 @@
     "cockpit",
     "bellboard",
     "allquiet",
+    "solarday",
     "suntree",
     "spinningmeter",
     "cheaphills",
@@ -1028,6 +1034,7 @@
     "monthquilt",
     "tapelimit",
     "oddoneout",
+    "serverload",
     "serverrack",
     "dandelion",
     "tideboat",
@@ -1035,6 +1042,7 @@
     "frontpage",
     "sunclock",
     "yeartree",
+    "bigclock",
     "flipclock",
     "wordclock",
     "roundclock",
@@ -1045,6 +1053,7 @@
     "stationboard",
     "fridgedoor",
     "birthdaycake",
+    "fill",
     "handtally",
     "adventstreet",
     "cutglass",
@@ -1072,16 +1081,7 @@
     "babyday",
     "medicines",
     "pillbottles",
-    "grill",
-    "printjob",
-    "poolnow",
-    "plantbeds",
-    "trashnext",
-    "finditem",
-    "solarday",
-    "serverload",
-    "bigclock",
-    "fill"
+    "grill"
    ]
   },
   {
@@ -1520,12 +1520,12 @@
    "faces": [
     "count",
     "sensor",
+    "fill",
     "handtally",
     "glowtubes",
     "spiritlevel",
     "marblejar",
-    "datestamp",
-    "fill"
+    "datestamp"
    ]
   },
   {
@@ -1540,8 +1540,8 @@
    "first": "wakeup",
    "faces": [
     "wakeup",
-    "flipclock",
-    "bigclock"
+    "bigclock",
+    "flipclock"
    ]
   },
   {
@@ -1572,9 +1572,9 @@
    "faces": [
     "wakeup",
     "daysuntil",
+    "bigclock",
     "flipclock",
-    "horizondays",
-    "bigclock"
+    "horizondays"
    ]
   },
   {
@@ -1595,8 +1595,8 @@
    "first": "wakeup",
    "faces": [
     "wakeup",
-    "flipclock",
-    "bigclock"
+    "bigclock",
+    "flipclock"
    ]
   },
   {
@@ -1644,12 +1644,12 @@
    "faces": [
     "calendar",
     "daysuntil",
+    "trashnext",
     "trashday",
     "familylines",
     "horizondays",
     "stationboard",
-    "litsign",
-    "trashnext"
+    "litsign"
    ]
   },
   {
@@ -1660,8 +1660,8 @@
    },
    "first": "",
    "faces": [
-    "trashday",
-    "trashnext"
+    "trashnext",
+    "trashday"
    ]
   },
   {
@@ -1700,8 +1700,8 @@
    },
    "first": "",
    "faces": [
-    "printer",
-    "printjob"
+    "printjob",
+    "printer"
    ]
   },
   {
@@ -1715,14 +1715,14 @@
     "camera",
     "camact",
     "camlog",
+    "printjob",
     "printer",
     "nursery",
     "peephole",
     "snapprints",
     "videowall",
     "photoframe",
-    "photofull",
-    "printjob"
+    "photofull"
    ]
   },
   {
@@ -1739,6 +1739,7 @@
     "heatsteps",
     "heatpresets",
     "heatday",
+    "poolnow",
     "pool",
     "cabin",
     "galileo",
@@ -1751,8 +1752,7 @@
     "twoneedles",
     "heatclothes",
     "frostglass",
-    "telegraph",
-    "poolnow"
+    "telegraph"
    ]
   },
   {
@@ -1767,6 +1767,7 @@
    "first": "sensor",
    "faces": [
     "sensor",
+    "poolnow",
     "pool",
     "cozycat",
     "colorchip",
@@ -1774,8 +1775,7 @@
     "inkchart",
     "woolyear",
     "glowtubes",
-    "spiritlevel",
-    "poolnow"
+    "spiritlevel"
    ]
   },
   {
@@ -1790,11 +1790,11 @@
    "first": "sensor",
    "faces": [
     "sensor",
+    "plantbeds",
     "plants",
     "glowtubes",
     "spiritlevel",
-    "hundreddots",
-    "plantbeds"
+    "hundreddots"
    ]
   },
   {

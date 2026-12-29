@@ -135,14 +135,14 @@ describe("the apps that draw them", () => {
 
 describe("the apps that draw the tiles for new subjects", () => {
   it("are of another build on Android, and of any later version", () => {
-    expect([["3.3.0", "8"], ["3.3.0", "9"], ["3.3.0", null], ["3.3.1", "1"], ["3.2.9", "40"], [null, null]].map(([v, b]) => subjectsFor(v, b))).toEqual([false, true, false, true, false, true]);
-    expect(["6", "7", "100000006", "100000007"].map((build) => subjectsFor("3.3.0", build, true))).toEqual([false, true, false, true]);
+    expect([["3.3.0", "9"], ["3.3.0", "10"], ["3.3.0", null], ["3.3.1", "1"], ["3.2.9", "40"], [null, null]].map(([v, b]) => subjectsFor(v, b))).toEqual([false, true, false, true, false, true]);
+    expect(["7", "8", "100000007", "100000008"].map((build) => subjectsFor("3.3.0", build, true))).toEqual([false, true, false, true]);
   });
 
   it("are asked for by name, and only where a page needs them", () => {
-    const now: LinkDevice = { ownerId: "A", name: "Alex's iPhone", kind: "iphone", appVersion: "3.3.0", appBuild: "9" };
-    const before: LinkDevice = { ...now, name: "Old iPhone", appBuild: "8" };
-    const pixel: LinkDevice = { ...now, name: "Pixel", platform: "android", appBuild: "7" };
+    const now: LinkDevice = { ownerId: "A", name: "Alex's iPhone", kind: "iphone", appVersion: "3.3.0", appBuild: "10" };
+    const before: LinkDevice = { ...now, name: "Old iPhone", appBuild: "9" };
+    const pixel: LinkDevice = { ...now, name: "Pixel", platform: "android", appBuild: "8" };
     expect([now, before, pixel].map(deviceDrawsSubjects)).toEqual([true, false, true]);
     expect(subjectsOffText([now, pixel])).toBeUndefined();
     expect(subjectsOffText([now, before])).toBe("Old iPhone needs a newer HouseLit for the newest tiles.");

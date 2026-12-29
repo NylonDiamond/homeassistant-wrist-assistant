@@ -39,7 +39,8 @@ describe("the pages of live tiles", () => {
     for (const tile of page.items as WatchPageTile[]) {
       if (name.endsWith("ipad") && tile.homeMapLive === true) continue;
       if (!isLiveTile(tile)) {
-        expect(tile.tileControl, tileEntityId(tile)).toBe("player");
+        // Words somebody wrote, and a script to run, are plain tiles.
+        if (!["input_text", "script", "sensor"].includes(tileEntityId(tile).split(".")[0]!)) expect(tile.tileControl, tileEntityId(tile)).toBe("player");
         continue;
       }
       const id = tileEntityId(tile);
