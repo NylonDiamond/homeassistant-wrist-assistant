@@ -138,7 +138,7 @@ export const sleepnight: LiveStill = (t) => {
 
 export function nightPlain(t: LiveDraw): LivePlain {
   const s = nightOf(t), base = { icon: t.icon, name: given(t) || s.title, unit: "", buttons: [] };
-  if (s.asleep === undefined) return { ...base, kind: { is: "words" }, value: s.empty ?? t.name, line: "", tone: "rest", isGone: false };
+  if (s.asleep === undefined) return { ...base, kind: { is: "words" }, name: given(t) || t.name, value: s.empty ?? "Last night", line: "", tone: "rest", isGone: false };
   const whole = NIGHT.reduce((sum, [, h]) => sum + h, 0);
   const at = (share: number): number => { let sum = 0; for (const [stage, h] of NIGHT) { sum += h; if (sum >= share * whole) return 1 - DEPTH[stage]; } return 0.5; };
   return { ...base, kind: s.picture === "stages" ? { is: "chart", values: times(48, (i) => at((i + 0.5) / 48)), marks: [] } : s.picture === "nights" ? { is: "chart", values: [...WEEK.map((share) => share * 0.8), Math.min(1, s.asleep / 36_000)], marks: [], isBars: true } : { is: "words" }, value: timeSpell(s.asleep), line: s.second, tone: "cool", isGone: false };

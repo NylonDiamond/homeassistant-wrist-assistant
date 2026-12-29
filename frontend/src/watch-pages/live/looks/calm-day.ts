@@ -125,3 +125,8 @@ export const airnow: LiveStill = (t) => {
   return { vars, body: html`${dust}<div class="pad" style=${`padding:${w ? (wide ? 9 : 7) : 13}px ${edge}px`}>${nameLine(b, s.name, px - (s.fan && wide ? (w ? 36 : 48) : 0))}<div class="end">${word(s.word, px, s.gone ? Math.min(size * 0.62, w ? 20 : 30) : size, `line-height:.94;letter-spacing:-.035em;${dim}`)}${s.number === "" ? nothing : html`<div class="row" style=${`gap:10px;margin-top:${w ? 1 : 3}px;align-items:baseline`}>${big([[s.number, s.kind]], small, "height:auto;line-height:1.2", Math.max(0.5, 12 / small))}${wide && s.fan ? underLine(b, s.on ? "Fan on" : "Fan off", 90) : nothing}</div>`}</div></div>${s.fan && (wide || (!w && !s.gone)) ? fan(w ? 32 : wide ? 46 : 38, `position:absolute;right:${w ? 8 : 12}px;${wide ? "top" : "bottom"}:${w ? 8 : 12}px`) : nothing}` };
 };
 
+export function airPlain(t: LiveDraw): LivePlain {
+  const s = airNow(t), v = t.sample ? 40 : fanOf(t.entity).v, tones = ["good", "warm", "warm", "bad"] as const;
+  const line = [s.number === "" ? "" : `${s.number} ${s.kind}`, s.fan && s.level !== undefined ? (s.on ? (v === undefined ? "Fan on" : `Fan at ${v}%`) : "Fan off") : ""].filter((one) => one !== "").join(", ");
+  return { kind: s.fan ? { is: "level", share: s.gone ? undefined : s.on ? (v === undefined ? undefined : v / 100) : 0 } : { is: "words" }, icon: t.icon, name: s.name, value: s.gone ? "?" : s.word, unit: "", line: s.gone ? s.word : line, tone: s.level !== undefined ? tones[s.level]! : s.on ? "cool" : "rest", buttons: [], isGone: s.gone };
+}

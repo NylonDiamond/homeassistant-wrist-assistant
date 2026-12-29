@@ -25,7 +25,7 @@ export interface BabyTall {
 function sky(b: LiveBox, asleep: boolean, long: boolean): string {
   const w = b.watch, r = w ? 24 : long ? 44 : 52, x = b.w - r * 1.3, y = w ? 34 : 84;
   if (!asleep) return `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 1.5)}" fill="#ffd98a" opacity=".14"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="#ffd98a"/>`;
-  const stars = times(w ? 12 : 26, (i) => { const sx = b.w * (0.6 + 0.4 * rnd(i + 11)), sy = (w ? 90 : 165) * rnd(i + 123); return Math.hypot(sx - x, sy - y) < r * 1.25 ? "" : `<circle cx="${f(sx)}" cy="${f(sy)}" r="${[0.8, 1.1, 1.5][i % 3]}" fill="#fff" opacity="${f(0.3 + 0.5 * rnd(i + 37))}"/>`; }).join("");
+  const stars = times(w ? 12 : 26, (i) => { const sx = b.w * ((w ? 0.68 : 0.6) + (w ? 0.32 : 0.4) * rnd(i + 11)), sy = (w ? 60 : 165) * rnd(i + 123); return Math.hypot(sx - x, sy - y) < r * 1.25 ? "" : `<circle cx="${f(sx)}" cy="${f(sy)}" r="${[0.8, 1.1, 1.5][i % 3]}" fill="#fff" opacity="${f(0.3 + 0.5 * rnd(i + 37))}"/>`; }).join("");
   // The disc less another one beside it, as one outline.
   const R = r * 0.86, dx = -r * 0.42, dy = -r * 0.3, d = Math.hypot(dx, dy), a = (r * r - R * R + d * d) / (2 * d), h = Math.sqrt(r * r - a * a), mx = x + (a * dx) / d, my = y + (a * dy) / d;
   const one = `${f(mx - (h * dy) / d)} ${f(my + (h * dx) / d)}`, two = `${f(mx + (h * dy) / d)} ${f(my - (h * dx) / d)}`;
