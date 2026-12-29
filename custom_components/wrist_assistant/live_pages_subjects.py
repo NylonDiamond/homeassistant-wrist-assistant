@@ -217,13 +217,14 @@ def _chores(m: Maker, _pick: Any) -> list[Band]:
         return []
     # The list shows an only child large by itself, and a second one later.
     one = len(_held(home, "kids")) == 1
-    high = (9 if one else 7) if m.phone else (13 if one else 8)
+    high = (9 if one else 8) if m.phone else (13 if one else 8)
     out = wide(m.free("chores", "Chores"), high)
     calendars = [row for row in home.calendars() if not has_word(name_text(row), _FEAST)]
     if not calendars:
         return out
     lines = {"calendars": [row["id"] for row in calendars[1:MAX_LINES]]}
-    return out + wide(m.entity("calendar", calendars[0], "The Family's Day" if len(calendars) > 1 else None, lines), 5 if m.phone else 6)
+    days = m.entity("calendar", calendars[0], "The Family's Day" if len(calendars) > 1 else None, lines)
+    return out + _rows(m, _whole(m, days, *(((12, 8), (12, 5)) if m.phone else ((12, 6),))))
 
 
 def _health(m: Maker, _pick: Any) -> list[Band]:

@@ -212,6 +212,11 @@ def whole(m: Maker, tile: Tile | None, *like: Size) -> Thing | None:
     return None if tile is None else Thing((look_of(m, tile),), lambda _face: tile, like)
 
 
+def big_room(m: Maker, area_id: str) -> Thing | None:
+    """A whole room as the big tile of its page."""
+    return whole(m, m.room(area_id), *(((12, 8), (12, 5)) if m.phone else ((12, 9), (12, 5))))
+
+
 # ── a whole page ─────────────────────────────────────────────────────────
 
 

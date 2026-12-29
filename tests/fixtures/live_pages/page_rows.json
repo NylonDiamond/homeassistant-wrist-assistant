@@ -103,7 +103,7 @@
 },
 "chores": {
  "iphone": [
-  "chores 12x7",
+  "chores 12x8",
   "calendar 12x5"
  ],
  "watch": [
@@ -128,7 +128,7 @@
 },
 "climate": {
  "iphone": [
-  "climate 12x8",
+  "climate 12x9",
   "temps 12x4",
   "climate 12x2",
   "sensor 6x4, humid 6x4",
@@ -136,7 +136,7 @@
   "shade 6x5, heatlevel 6x5"
  ],
  "watch": [
-  "climate 12x11",
+  "climate 12x12",
   "temps 12x7",
   "sensor 12x3"
  ]
@@ -182,7 +182,7 @@
 },
 "energy": {
  "iphone": [
-  "energy 12x6",
+  "energy 12x8",
   "usebar 6x5, daychart 6x5",
   "car 6x5, heatlevel 6x5",
   "head 12x1",
@@ -190,7 +190,7 @@
   "plug 6x2, plug 6x2"
  ],
  "watch": [
-  "energy 12x7",
+  "energy 12x9",
   "usebar 12x7",
   "daychart 12x5"
  ]
@@ -252,7 +252,7 @@
 },
 "gameday": {
  "iphone": [
-  "gamescore 12x5",
+  "gamescore 12x8",
   "tv 12x5",
   "number 12x2",
   "homeline 12x2",
@@ -260,7 +260,7 @@
   "todo 12x8"
  ],
  "watch": [
-  "gamescore 12x7",
+  "gamescore 12x9",
   "tv 12x6",
   "number 12x3",
   "homeline 12x3",
@@ -426,14 +426,14 @@
 },
 "laundry": {
  "iphone": [
-  "appliance 12x4",
+  "appliance 12x8",
   "appliance 12x4",
   "yesno 6x5, onfor 6x5",
   "opening 12x2",
   "light 12x2"
  ],
  "watch": [
-  "appliance 12x6",
+  "appliance 12x9",
   "appliance 12x6",
   "yesno 6x6, onfor 6x6",
   "opening 12x3",
@@ -465,7 +465,7 @@
 },
 "living": {
  "iphone": [
-  "scenes 12x7",
+  "room 12x8",
   "lampdots 12x2",
   "bigtitle 12x3",
   "toggle 12x2",
@@ -473,7 +473,7 @@
   "light 6x3, light 6x3"
  ],
  "watch": [
-  "scenes 12x8",
+  "room 12x9",
   "lampdots 12x3",
   "bigtitle 12x4",
   "toggle 12x3",
@@ -496,7 +496,7 @@
 },
 "movie": {
  "iphone": [
-  "tv 12x5",
+  "tv 12x8",
   "routine 12x2",
   "keys 6x6, light 3x6, light 3x6",
   "number 12x2",
@@ -506,7 +506,7 @@
   "toggle 6x3, toggle 6x3"
  ],
  "watch": [
-  "tv 12x6",
+  "tv 12x9",
   "routine 12x3",
   "keys 12x8",
   "number 12x3",
@@ -551,17 +551,15 @@
   "garagedoor 12x2",
   "camera 12x6",
   "timer 6x6, appliance 6x6",
-  "packages 12x4",
   "player 12x2",
-  "trashnext 12x2",
+  "packages 6x5, trashnext 6x5",
   "house 12x2"
  ],
  "watch": [
   "garagedoor 12x3",
   "timer 6x5, appliance 6x5",
-  "packages 12x3",
   "player 12x3",
-  "trashnext 12x3",
+  "packages 6x6, trashnext 6x6",
   "house 12x3"
  ]
 },
@@ -758,16 +756,15 @@
 },
 "tv": {
  "iphone": [
-  "tv 12x5",
+  "tv 12x8",
   "number 12x2",
   "keys 6x6, light 3x6, light 3x6",
   "apps 12x2",
-  "light 12x2",
   "shade 6x4, shade 6x4",
   "routine 12x2"
  ],
  "watch": [
-  "tv 12x6",
+  "tv 12x9",
   "keys 8x9, number 4x9",
   "apps 12x5",
   "routine 12x3",

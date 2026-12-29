@@ -260,10 +260,13 @@ def _now(m: Maker, _pick: Any) -> list[Band]:
     if len(busy) % 2:
         # The packages stand beside the odd one.
         busy, parcel = [*busy, *parcel], []
-    out += spread(busy, {1: 4, 2: 6} if m.phone else {1: 3, 2: 5}) + spread(parcel, {1: 5 if m.phone else 6})
-    # The next bin in one line, so that nothing is missing beside it.
-    line = low if m.subjects else 5
-    out += spread(players, {1: low}) + wide(trash, line)
+    out += spread(busy, {1: 4, 2: 6} if m.phone else {1: 3, 2: 5})
+    out += spread(players, {1: low})
+    if parcel and trash is not None:
+        out += spread([*parcel, trash], {2: 5 if m.phone else 6})
+    else:
+        # The next bin alone is one line.
+        out += spread(parcel, {1: 5 if m.phone else 6}) + wide(trash, low if m.subjects else 5)
     return out + wide(m.house("check"), low) if out else []
 
 

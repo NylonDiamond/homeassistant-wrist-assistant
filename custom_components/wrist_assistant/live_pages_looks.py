@@ -34,6 +34,7 @@ from .live_home import Home, Row, opens
 from .live_page_maker import Band, Maker, Tile, is_routine_shade, spread, wide
 from .live_pages_more import _low, _packages, _printer, _shade_look
 from .live_rows import Thing as _Thing
+from .live_rows import big_room
 from .live_rows import free as _free
 from .live_rows import rows_of as _rows
 from .live_rows import thing as _of
@@ -408,21 +409,24 @@ def _good_night(m: Maker) -> _Thing | None:
 
 
 def _living(m: Maker, pick: str | None) -> list[Band]:
-    """The evenings to pick from on top, then the lamps, what plays, the fire,
+    """The whole room on top, how warm it is and how light, then the lamps, what plays, the fire,
     the shade and the heat."""
     home = m.home
     room = _pick(m, "living", pick)
     if room is None:
         return []
     scenes = [row["id"] for row in _safe_scenes(home, room)][:MAX_CARDS]
-    if scenes:
+    if len(home.lights(room)) >= 2:
+        # Its scenes are on it: a slide goes from one to the next.
+        out = _rows(m, big_room(m, room))
+    elif scenes:
+        # A room with one lamp is that lamp.
         out = wide(
             m.free("cardhand", "Tonight", {"scenes": scenes}, {"area": room}, held=("scenes",), places=home.places(area=room)),
             7 if m.phone else 8,
         )
     else:
-        # A room with one lamp is that lamp.
-        out = wide(m.room(room), 5) if len(home.lights(room)) >= 2 else []
+        out = []
     out += _lamps_dots(m, room)
     out += _rows(m, _of(m, _music(m, room), "coverframe", "player", phone=((12, 3),), watch=((12, 4),)))
     fires = _by_name([*home.of("switch", "input_boolean", area=room), *home.lights(room)], _FIRE)
@@ -444,7 +448,9 @@ def _laundry(m: Maker, pick: str | None) -> list[Band]:
     here = [one for one in machines if one["row"]["area_id"] == room] or machines
     if not here:
         return []
-    out = [band for one in here[:3] for band in wide(m.appliance(one), 4 if m.phone else 6)]
+    first, *more = [m.appliance(one) for one in here[:3]]
+    out = _rows(m, _whole(m, first, *(((12, 8), (12, 4)) if m.phone else ((12, 9), (12, 6)))))
+    out += [band for tile in more for band in wide(tile, 4 if m.phone else 6)]
     price = home.found("yesno", "price")
     sunny = "solar" in home.sources and home.found("yesno", "grid")
     ask = "Run the dryer?" if any(one["type"] == "dryer" for one in here) else "Run the washer?"

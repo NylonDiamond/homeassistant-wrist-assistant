@@ -27742,8 +27742,8 @@
       "line": "Only what is going on this minute. A tile comes when something starts, opens or arrives, and goes when it is over.",
       "wash": ["#c96a3a", "#33507a"],
       "faces": {
-        "iphone": ["garagedoor", "lock", "opening", "camera", "timer", "appliance", "packages", "player", "trashnext", "house"],
-        "watch": ["garagedoor", "lock", "opening", "timer", "appliance", "packages", "player", "trashnext", "house"]
+        "iphone": ["garagedoor", "lock", "opening", "camera", "timer", "appliance", "player", "packages", "trashnext", "house"],
+        "watch": ["garagedoor", "lock", "opening", "timer", "appliance", "player", "packages", "trashnext", "house"]
       },
       "needs": [
         {
@@ -28109,8 +28109,8 @@
       "line": "What kind of evening is it? Pick a card, and the whole room follows.",
       "wash": ["#9c5a2f", "#2f4f4a"],
       "faces": {
-        "iphone": ["scenes", "lampdots", "bigtitle", "toggle", "shade", "climate", "light", "room", "curtain"],
-        "watch": ["scenes", "lampdots", "bigtitle", "toggle", "shade", "climate", "room", "light", "curtain"]
+        "iphone": ["room", "lampdots", "bigtitle", "toggle", "shade", "climate", "light", "scenes", "curtain"],
+        "watch": ["room", "lampdots", "bigtitle", "toggle", "shade", "climate", "light", "scenes", "curtain"]
       },
       "needs": [
         {"words": "A room with a light", "rooms": 1}

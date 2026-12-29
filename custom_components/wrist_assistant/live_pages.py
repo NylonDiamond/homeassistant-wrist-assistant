@@ -66,7 +66,7 @@ from .live_pages_subjects import (
     is_filled,
     subject_asks,
 )
-from .live_rows import Thing, free, rows_of, settle, thing, whole
+from .live_rows import Thing, big_room, free, rows_of, settle, thing, whole
 from .live_tiles import (
     DRESS_KEY,
     FACES,
@@ -106,7 +106,7 @@ MAX_TIMERS = 2
 MAX_ROOM_THINGS = 48
 
 # How long the mocks' own pages are, in rows. Extras stop there.
-_CLIMATE_ROWS = {"iphone": 26, "watch": 21}
+_CLIMATE_ROWS = {"iphone": 27, "watch": 22}
 _TV_ROWS = 24
 
 # The volumes people use, in percent.
@@ -238,7 +238,7 @@ def _climate(m: Maker, _pick: Any) -> list[Band]:
     def build(count: Mapping[str, int]) -> list[Band]:
         out: list[Band] = []
         if climates:
-            out += rows_of(m, thing(m, climates[0], "climate", phone=((12, 8),), watch=((12, 11),), in_room=False))
+            out += rows_of(m, thing(m, climates[0], "climate", phone=((12, 9), (12, 8)), watch=((12, 12), (12, 11)), in_room=False))
         if climates and m.phone and len(apart) in (3, 6):
             out += spread([m.entity("sensor", row, home.area_names.get(row["area_id"] or "")) for row in apart], {3: 4})
         elif len(rooms) >= 2:
@@ -321,7 +321,7 @@ def _tv(m: Maker, pick: str | None) -> list[Band]:
     shades = home.shades(room) if room else []
     screen, keys, sound, apps, movie = tv_parts(m, tv)
     if not m.phone:
-        out = rows_of(m, whole(m, screen, (12, 6)))
+        out = rows_of(m, whole(m, screen, (12, 9), (12, 6)))
         if keys is not None and sound is not None:
             out.append([(8, [(keys, 9)]), (4, [(sound, 9)])])
         else:
@@ -634,8 +634,8 @@ def live_room_rows(home: Home, area_id: str) -> list[Row]:
     return [row for row in home.rows if row["area_id"] == area_id and row["id"] in kept]
 
 
-def _room_bands(m: Maker, rows: Sequence[Row]) -> list[Band]:
-    """A room from the top: its camera, its lights, shades and windows, how
+def _room_bands(m: Maker, area_id: str, rows: Sequence[Row]) -> list[Band]:
+    """A room from the top: the whole room, where it has lights to speak of, its camera, its lights, shades and windows, how
     warm it is, what plays, its machines and doors, then the rest as small
     buttons."""
     home = m.home
@@ -676,7 +676,7 @@ def _room_bands(m: Maker, rows: Sequence[Row]) -> list[Band]:
         for row in take(lambda row: row["id"] in meters or first_face(row, looks=False) == "plug", 8)
     ]
     numbers = tiles("number", of("number", "input_number", most=4))
-    out: list[Band] = []
+    out = rows_of(m, big_room(m, area_id)) if len(lights) >= 2 else []
 
     if m.phone:
         out += camera
@@ -773,7 +773,7 @@ def live_room_page(
     """A room's page of live tiles. ``rows`` are of ``home`` (``home.by_id``)."""
     room = home.area_names[area_id]
     maker = Maker(home, device_kind, new_id, subjects)
-    bands = settle(maker, _room_bands(maker, rows))
+    bands = settle(maker, _room_bands(maker, area_id, rows))
     return _lay(bands, page_id, name or room, room_icon(room), new_id)
 
 

@@ -383,7 +383,7 @@ def test_a_small_home(lib) -> None:  # noqa: F811
         "bedroom": ["bigclock 12x7", "light 12x2", "routine 12x2"],
         "living": ["light 12x2"],
         "hallway": ["weather 12x8", "lock 12x2", "light 12x2", "routine 12x2"],
-        "movie": ["tv 12x5", "routine 12x2", "light 12x2"],
+        "movie": ["tv 12x8", "routine 12x2", "light 12x2"],
         "game": ["fill 6x5, fill 6x5", "light 12x2", "lock 12x2"],
         "workout": ["fill 6x5, fill 6x5", "light 12x2"],
         "holidays": ["horizondays 12x6"],

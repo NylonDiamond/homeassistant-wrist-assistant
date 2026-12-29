@@ -224,6 +224,7 @@ _OPEN = {
         "ws_script_fields_get",
         "ws_prices_get",
         "ws_usual_get",
+        "ws_usual_day_get",
         "ws_tile_marks_get",
         "ws_reported_get",
     },
