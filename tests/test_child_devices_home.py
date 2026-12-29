@@ -7,6 +7,10 @@ Every place that asks which room a thing is in is asked here, on the real
 area, device and entity registries: a child that inherits, a child with an area
 of its own, and a child of a product with no area.
 
+A child has no maker, model or version either. Home Assistant still answers
+None with a warning, and stops in 2027.9, so every test here fails when one of
+its registries reports a use of anything it has deprecated.
+
 Home Assistant is no part of the test requirements, so these are skipped
 without it, and on one from before child devices. To run them:
 
@@ -66,8 +70,13 @@ PRODUCTS = {
 
 
 @pytest.fixture
-def home(tmp_path):
-    """A Home Assistant with its registries and nothing else running."""
+def home(tmp_path, monkeypatch):
+    """A Home Assistant with its registries and nothing else running. The test
+    fails when a registry reports a deprecated use."""
+    reports: list[str] = []
+    for registry in (ar, dr, er):
+        if hasattr(registry, "report_usage"):
+            monkeypatch.setattr(registry, "report_usage", lambda what, **_: reports.append(what))
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
 
@@ -135,6 +144,7 @@ def home(tmp_path):
     )
     loop.run_until_complete(hass.async_stop(force=True))
     loop.close()
+    assert reports == []
 
 
 def test_the_registry_leaves_an_inherited_area_empty(home) -> None:
@@ -243,6 +253,24 @@ def test_the_device_tab_names_the_room(home) -> None:
         # As Home Assistant names it: a part in a room of its own goes without its product.
         name = {"own": "own part"}.get(key, f"{key} product {key} part")
         assert (found["name"], found.get("area")) == (name, room)
+        assert not {"manufacturer", "model", "model_id", "sw_version", "hw_version"} & set(found)
+
+
+def test_a_child_has_no_maker_and_no_model(home) -> None:
+    """Its product's are not given to it, and nothing asks it for them."""
+    child = home.children["inherits"]
+    product = dr.async_get(home.hass).async_get(child).parent_device_id
+    home.children["product"] = product
+    home.add("camera.part", "inherits")
+    home.add("camera.whole", "product")
+    rows = {row["id"]: row for row in _module("home_areas").home_entities(home.hass)}
+    assert (rows["camera.part"]["device_model"], rows["camera.whole"]["device_model"]) == (None, "Plus 2PM")
+    groups = {row["device_id"]: row for row in _module("camera_devices").build_camera_device_groups(home.hass)}
+    assert (groups[child]["manufacturer"], groups[child]["model"]) == (None, None)
+    assert (groups[product]["manufacturer"], groups[product]["model"]) == ("Shelly", "Plus 2PM")
+    hooks = _module("live_activities").HassHooks(home.hass)
+    assert hooks.describe("camera.part") == "camera.part Part shelly inherits part"
+    assert hooks.describe("camera.whole") == "camera.whole Whole shelly inherits product Plus 2PM Shelly"
 
 
 def test_a_script_asks_for_the_room_of_a_child(home, caplog) -> None:

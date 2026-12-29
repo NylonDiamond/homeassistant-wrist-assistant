@@ -245,3 +245,32 @@ def test_an_entitys_name_goes_after_the_product() -> None:
         told("Hub Power", device="other"), told("Hub", device=None), told("Hub", device="gone"), told(None),
     ):
         assert unchanged is None
+
+
+# ── what only a whole product has ─────────────────────────────────────
+
+
+class _Child:
+    """A child device from 2027.9 on: it has no maker, model or version, and
+    asking for one is an error, never a None."""
+
+    parent_device_id = "strip"
+    name = "Outlet 1"
+
+    def __getattribute__(self, name):
+        if name in ("manufacturer", "model", "model_id", "sw_version", "hw_version"):
+            raise AssertionError(f"a child device was asked for its {name}")
+        return super().__getattribute__(name)
+
+
+def test_a_child_is_never_asked_for_its_maker() -> None:
+    field = real_module().product_field
+    strip = types.SimpleNamespace(manufacturer="Shelly", model="Strip 4", parent_device_id=None)
+    before_2026_9 = types.SimpleNamespace(manufacturer="Shelly", model="Strip 4")
+    for device in (strip, before_2026_9):
+        assert (field(device, "manufacturer"), field(device, "model")) == ("Shelly", "Strip 4")
+        # A field this Home Assistant does not have yet.
+        assert field(device, "model_id") is None
+    for key in ("manufacturer", "model", "model_id", "sw_version", "hw_version"):
+        assert field(_Child(), key) is None
+        assert field(None, key) is None

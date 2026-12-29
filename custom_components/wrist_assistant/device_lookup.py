@@ -12,7 +12,9 @@ of a dual module). One with no area of its own is in its parent's area, and
 its ``area_id`` stays None, so nothing reads a device's ``area_id`` itself:
 :func:`effective_area_id` does. Its name is often short too ("Channel 1"), and
 an entity's friendly name has only that: :func:`full_device_name` and
-:func:`full_entity_name` put the product's name in front.
+:func:`full_entity_name` put the product's name in front. It has no maker,
+model or version either, and from 2027.9 asking it for one raises:
+:func:`product_field` reads those.
 
 Takes the registry object rather than ``hass`` and imports nothing from Home
 Assistant, so the stubbed test packages can load it as is.
@@ -46,6 +48,16 @@ def effective_area_id(dev_reg: Any, device: Any | None) -> str | None:
     parent_id = getattr(device, "parent_device_id", None)
     parent = dev_reg.async_get(parent_id) if parent_id is not None else None
     return parent.area_id if parent is not None else None
+
+
+def product_field(device: Any | None, key: str) -> Any | None:
+    """What only a whole product has: its ``manufacturer``, ``model``,
+    ``model_id``, ``sw_version`` or ``hw_version``. None for a child device,
+    which has none of its own and is not given its parent's, for no device,
+    and for a field this Home Assistant does not have."""
+    if getattr(device, "parent_device_id", None) is not None:
+        return None
+    return getattr(device, key, None)
 
 
 def _own_name(device: Any) -> str | None:

@@ -199,7 +199,7 @@ async def async_device(hass: Any, entity_id: Any, user_id: str | None) -> dict[s
     from homeassistant.helpers import device_registry as dr
     from homeassistant.helpers import entity_registry as er
 
-    from .device_lookup import effective_area_id, full_device_name
+    from .device_lookup import effective_area_id, full_device_name, product_field
 
     if not isinstance(entity_id, str) or "." not in entity_id:
         raise DeviceError("invalid", "entity_id is required")
@@ -225,7 +225,7 @@ async def async_device(hass: Any, entity_id: Any, user_id: str | None) -> dict[s
     # The parts' names have only the device's own in front, which is cut below.
     info: dict[str, Any] = {"name": full_device_name(devices, device) or entity_id}
     for key in ("manufacturer", "model", "model_id", "sw_version", "hw_version"):
-        if value := _text(getattr(device, key, None)):
+        if value := _text(product_field(device, key)):
             info[key] = value
     area_id = effective_area_id(devices, device)
     if area_id and (area := ar.async_get(hass).async_get_area(area_id)) is not None:

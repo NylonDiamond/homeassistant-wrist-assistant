@@ -250,7 +250,7 @@ def _home(hass: HomeAssistant, may_read: Callable[[str], bool]) -> Home:
     from homeassistant.helpers import device_registry as dr
     from homeassistant.helpers import entity_registry as er
 
-    from .device_lookup import effective_area_id, every_device
+    from .device_lookup import effective_area_id, every_device, product_field
 
     entities, home = er.async_get(hass), Home()
     home.areas = {area.id: area.name for area in ar.async_get(hass).async_list_areas()}
@@ -273,8 +273,7 @@ def _home(hass: HomeAssistant, may_read: Callable[[str], bool]) -> Home:
         }
         # A child device has no maker and no model, and Home Assistant's own
         # filters do not give it its parent's.
-        child = getattr(device, "parent_device_id", None) is not None
-        made = (None, None, None) if child else (device.manufacturer, device.model, getattr(device, "model_id", None))
+        made = [product_field(device, key) for key in ("manufacturer", "model", "model_id")]
         home.devices[device.id] = DeviceRow(effective_area_id(devices, device), frozenset(integrations), *made)
     return home
 

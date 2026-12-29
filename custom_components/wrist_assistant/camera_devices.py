@@ -16,6 +16,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
+from .device_lookup import product_field
+
 _LOGGER = logging.getLogger(__name__)
 
 # Platform-specific suffix → role mappings (checked in order, first match wins)
@@ -201,8 +203,8 @@ def build_camera_device_groups(hass: HomeAssistant) -> list[dict[str, Any]]:
             device = dev_reg.async_get(device_id)
             if device:
                 device_name = device.name_by_user or device.name
-                manufacturer = device.manufacturer
-                model = device.model
+                manufacturer = product_field(device, "manufacturer")
+                model = product_field(device, "model")
 
         # Fallback name from first entity's friendly name
         if not device_name:

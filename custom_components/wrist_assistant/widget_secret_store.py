@@ -1289,21 +1289,22 @@ def build_device_info(
 
     # Respect manual renames: if the device already exists in HA's registry
     # with `name_by_user` set, don't push a new `name` value. HA leaves the
-    # stored `name` alone when DeviceInfo omits the field.
+    # stored `name` alone when DeviceInfo omits the field; a `name` of None
+    # would erase it.
     dev_reg = async_get_device_registry(hass) if hass is not None else None
     if dev_reg is not None:
         existing = find_paired_device(dev_reg, watch_id)
         if existing is not None and existing.name_by_user:
             name = None
 
-    info = DeviceInfo(
+    # All in one go: a DeviceInfo is a dict before Home Assistant 2026.11 and a
+    # dataclass from then on, so nothing can be set on it later that fits both.
+    return DeviceInfo(
         identifiers={paired_identifier(watch_id)},
         manufacturer="HouseLit",
         model=model,
         # "Visit" on the device page opens the panel, where the device is set up.
         configuration_url=PANEL_CONFIGURATION_URL,
+        **({"name": name} if name is not None else {}),
         **parent_device_fields(dev_reg, via_device),
     )
-    if name is not None:
-        info["name"] = name
-    return info

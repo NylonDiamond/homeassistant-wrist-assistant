@@ -623,6 +623,8 @@ class _Registries:
 
 def _battery_rows(hass: Any, regs: _Registries, may_read: Callable[[str], bool]) -> list[dict[str, Any]]:
     """Every battery sensor that may count, with its reading (no fit yet)."""
+    from .device_lookup import product_field
+
     rows: list[dict[str, Any]] = []
     for domain in ("sensor", "binary_sensor"):
         for state in hass.states.async_all(domain):
@@ -633,7 +635,7 @@ def _battery_rows(hass: Any, regs: _Registries, may_read: Callable[[str], bool])
             if entry is not None and (entry.disabled_by is not None or entry.hidden_by is not None):
                 continue
             device = regs.device(getattr(entry, "device_id", None))
-            names = [getattr(device, key, None) for key in ("model", "name", "name_by_user")] if device else []
+            names = [product_field(device, "model"), getattr(device, "name", None), getattr(device, "name_by_user", None)]
             names.append(state.attributes.get("friendly_name"))
             if is_portable(getattr(entry, "platform", None), names):
                 continue
@@ -731,6 +733,8 @@ def _offline(
     hass: Any, regs: _Registries, may_read: Callable[[str], bool], now: float
 ) -> tuple[list[dict[str, Any]], list[str], list[dict[str, Any]]]:
     """``(offline, waiting keys, gone)`` from the device registry."""
+    from .device_lookup import product_field
+
     by_device: dict[str, list[Any]] = {}
     for entry in regs.entities.values():
         if entry.device_id and entry.disabled_by is None:
@@ -756,7 +760,7 @@ def _offline(
         if not readable:
             continue
         name = regs.device_name(device) or device_id
-        slow = is_slow_device([name, getattr(device, "name", None), getattr(device, "model", None)], tv)
+        slow = is_slow_device([name, getattr(device, "name", None), product_field(device, "model")], tv)
         status, since = device_offline(seen, now, slow)
         if status == "ok":
             continue

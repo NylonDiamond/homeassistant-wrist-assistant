@@ -2379,6 +2379,8 @@ class HassHooks:
         from homeassistant.helpers import device_registry as dr
         from homeassistant.helpers import entity_registry as er
 
+        from .device_lookup import product_field
+
         state = self._hass.states.get(entity_id)
         entry = er.async_get(self._hass).async_get(entity_id)
         if state is None and entry is None:
@@ -2393,7 +2395,8 @@ class HassHooks:
             if entry.device_id:
                 device = dr.async_get(self._hass).async_get(entry.device_id)
                 if device is not None:
-                    texts += [device.name, device.name_by_user, device.model, device.manufacturer]
+                    made = [product_field(device, key) for key in ("model", "manufacturer")]
+                    texts += [device.name, device.name_by_user, *made]
         return " ".join(str(text) for text in texts if text)
 
     def parts(self, entity_id: str) -> list[Part]:

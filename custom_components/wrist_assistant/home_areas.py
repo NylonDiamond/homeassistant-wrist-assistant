@@ -28,7 +28,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import floor_registry as fr
 
-from .device_lookup import effective_area_id
+from .device_lookup import effective_area_id, product_field
 
 
 def areas_from_registries(
@@ -190,7 +190,7 @@ def entities_from_states(
             "device_name": (
                 (_text(device.name_by_user) or _text(device.name)) if device is not None else None
             ),
-            "device_model": _text(device.model) if device is not None else None,
+            "device_model": _text(product_field(device, "model")),
             "entity_category": category,
             "hidden": hidden,
         }
