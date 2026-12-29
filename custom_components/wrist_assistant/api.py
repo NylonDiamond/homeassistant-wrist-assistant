@@ -750,6 +750,11 @@ class DeltaCoordinator:
         # a body as `light_favorites`, kept and woken as the timers are.
         self._light_favorites: Any | None = None
         self._favorites_sent: dict[str, int] = {}
+        # The family book (family_book.py): only its number rides, as
+        # `family_book`, on every reply with a body, kept and woken as the
+        # timers are.
+        self._family_book: Any | None = None
+        self._family_book_sent: dict[str, int] = {}
         # Live watts (live_watts.py): what each linked plug, light or fan
         # draws rides every reply with a body as `watts`, and a power
         # sensor's change wakes only the devices subscribed to its switch,
@@ -958,6 +963,7 @@ class DeltaCoordinator:
         self._home_map_sent.pop(watch_id, None)
         self._timers_sent.pop(watch_id, None)
         self._favorites_sent.pop(watch_id, None)
+        self._family_book_sent.pop(watch_id, None)
         self._alerts_sent.pop(watch_id, None)
         if self._live_watts is not None:
             self._live_watts.forget(watch_id)
@@ -1199,6 +1205,7 @@ class DeltaCoordinator:
             or self._home_map_behind(watch_id)
             or self._timers_behind(watch_id)
             or self._favorites_behind(watch_id)
+            or self._family_book_behind(watch_id)
             or self._alerts_behind(watch_id)
             or (self._live_watts is not None and self._live_watts.wake_due(watch_id))
             or self._client_certificate_behind(watch_id, held)
@@ -1222,6 +1229,8 @@ class DeltaCoordinator:
             self._timers_sent[watch_id] = int(self._timed_actions.rev)
         if watch_id not in self._favorites_sent and self._light_favorites is not None:
             self._favorites_sent[watch_id] = int(self._light_favorites.rev)
+        if watch_id not in self._family_book_sent and self._family_book is not None:
+            self._family_book_sent[watch_id] = int(self._family_book.rev)
         if watch_id not in self._alerts_sent and self._tell_me_when is not None:
             self._alerts_sent[watch_id] = int(self._tell_me_when.rev(self._alerts_user_key(watch_id)))
         if watch_id not in self._client_certificate_sent:
@@ -1356,6 +1365,29 @@ class DeltaCoordinator:
     def light_favorites_changed(self) -> None:
         """Favorites listener: a save, rename or delete wakes every parked
         poll, each of which answers at once with the new lists."""
+        for watch_id in list(self._waiters):
+            self.wake_watch(watch_id, renotify=False)
+
+    # ── the family book on the poll ───────────────────────────────────
+
+    @callback
+    def attach_family_book(self, book: Any) -> None:
+        """Wire the family book in: every reply with a body carries its number
+        as ``family_book``, never a name or a line of it. Setup adds
+        family_book_changed as a listener for the wake."""
+        self._family_book = book
+
+    def _family_book_behind(self, watch_id: str) -> bool:
+        book = self._family_book
+        if book is None:
+            return False
+        sent = self._family_book_sent.get(watch_id)
+        return sent is not None and int(book.rev) != sent
+
+    @callback
+    def family_book_changed(self) -> None:
+        """Book listener: a tick or a change wakes every parked poll, each of
+        which answers at once with the new number."""
         for watch_id in list(self._waiters):
             self.wake_watch(watch_id, renotify=False)
 
@@ -1832,6 +1864,7 @@ class DeltaCoordinator:
         self._home_map_sent.pop(watch_id, None)
         self._timers_sent.pop(watch_id, None)
         self._favorites_sent.pop(watch_id, None)
+        self._family_book_sent.pop(watch_id, None)
         self._alerts_sent.pop(watch_id, None)
         if self._live_watts is not None:
             self._live_watts.forget(watch_id)
@@ -2090,6 +2123,11 @@ class DeltaCoordinator:
             # Whole on every reply with a body, an empty object when none.
             body["light_favorites"] = favorites.snapshot()
             self._favorites_sent[watch_id] = int(favorites.rev)
+        book = self._family_book
+        if book is not None:
+            # Lean replies too: the poll does not say which one it holds.
+            body["family_book"] = int(book.rev)
+            self._family_book_sent[watch_id] = int(book.rev)
         live_watts = self._live_watts
         session = self._sessions.get(watch_id)
         if live_watts is not None and session is not None:
@@ -3510,6 +3548,7 @@ class DeltaCoordinator:
             self._home_map_sent.pop(watch_id, None)
             self._timers_sent.pop(watch_id, None)
             self._favorites_sent.pop(watch_id, None)
+            self._family_book_sent.pop(watch_id, None)
             self._alerts_sent.pop(watch_id, None)
             if self._live_watts is not None:
                 self._live_watts.forget(watch_id)

@@ -63,7 +63,7 @@ import logging
 import math
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -244,6 +244,7 @@ from .ready_page import (
     build_ready_page,
     device_draws_live,
     device_draws_looks,
+    device_draws_subjects,
 )
 from .starter_page import new_starter_page, starter_sections, tile_count, tile_entity_ids, tile_state
 from .wa_pair_requests import (
@@ -2180,6 +2181,66 @@ async def _op_phone_ring(ctx: _OpContext) -> Response:
         ctx,
         people_call(ctx.hass).async_ring(ctx.payload.get("entity_id"), ctx.user_id, ctx.new_context()),
         CallError,
+    )
+
+
+# The family book (family_book.py), the photo frame (frame_pictures.py) and
+# saying words in rooms (announce.py). Their refusals are signed as those above.
+_ANSWER_STATUS |= {"full": 409, "no_picture": 409, "no_voice": 409, "unavailable": 503}
+
+
+def _family_op(op: str) -> Callable[[_OpContext], Awaitable[Response]]:
+    """An op of the family book, one of ``family_book.OPS``. What each takes and
+    answers is in the plan (app repo docs/new_subjects_plan_2026-12.md) and in
+    the method of its name."""
+
+    async def run(ctx: _OpContext) -> Response:
+        from .family_book import BookError, async_run
+
+        book = getattr(ctx.domain_data, "family_book", None)
+        return await _answer(ctx, async_run(ctx.hass, book, op, ctx.payload, ctx.user_id), BookError)
+
+    return run
+
+
+async def _op_frame_folders(ctx: _OpContext) -> Response:
+    """The media folders that hold pictures: ``{}``. Reply ``{"ok": true,
+    "folders": [{"id", "name", "count"}]}``."""
+    from .frame_pictures import FrameError, frame_pictures
+
+    return await _answer(ctx, frame_pictures(ctx.hass).async_folders(ctx.user_id), FrameError)
+
+
+async def _op_frame_list(ctx: _OpContext) -> Response:
+    """The pictures of one folder: ``{source}``, an ``id`` of
+    ``frame_folders``. Reply ``{"ok": true, "rev", "pictures": [{"id", "at",
+    "name"}]}``, the newest first, at most 500."""
+    from .frame_pictures import FrameError, frame_pictures
+
+    return await _answer(ctx, frame_pictures(ctx.hass).async_list(ctx.payload.get("source"), ctx.user_id), FrameError)
+
+
+async def _op_frame_picture(ctx: _OpContext) -> Response:
+    """One picture ``frame_list`` gave: ``{id, width}``. Reply ``{"ok": true,
+    "jpeg": base64, "at"?}``, at most 1200 wide, 420 for a watch."""
+    from .frame_pictures import MAX_WATCH_WIDTH, MAX_WIDTH, FrameError, frame_pictures
+
+    p, most = ctx.payload, MAX_WIDTH if _caller_is_iphone(ctx) else MAX_WATCH_WIDTH
+    return await _answer(ctx, frame_pictures(ctx.hass).async_picture(p.get("id"), p.get("width"), ctx.user_id, most), FrameError)
+
+
+async def _op_announce(ctx: _OpContext) -> Response:
+    """Say words in rooms: ``{rooms, text, volume?, voice?}``. Reply ``{"ok":
+    true, "said": [room], "failed": [room]}``."""
+    from .announce import AnnounceError, announcer
+
+    p = ctx.payload
+    return await _answer(
+        ctx,
+        announcer(ctx.hass).async_announce(
+            p.get("rooms"), p.get("text"), ctx.user_id, ctx.new_context(), volume=p.get("volume"), voice=p.get("voice")
+        ),
+        AnnounceError,
     )
 
 
@@ -8217,6 +8278,7 @@ async def _op_ready_page_choices(ctx: _OpContext) -> Response:
     elif device_kind not in (None, "iphone"):
         return _ready_page_refusal(ctx, "invalid", "device_kind must be iphone or ipad")
     newer, looks = device_draws_live(entry, "iphone"), device_draws_looks(entry, "iphone")
+    asked["subjects"] = device_draws_subjects(entry, "iphone")
     return ctx.signed_json({"ok": True, **await async_ready_choices(ctx.hass, newer, looks, **asked)})
 
 
@@ -8238,8 +8300,8 @@ async def _op_ready_page_add(ctx: _OpContext) -> Response:
              has nothing to show, or no speaker was picked),
              ``app_too_old`` 409 (a page of live tiles for an app without
              them, or one of the ten newer ones or of the nineteen of the
-             later looks for an app whose stored version does not draw
-             them, whatever ``live`` says),
+             later looks or of those with tiles for new subjects for an
+             app whose stored version does not draw them, whatever ``live`` says),
              ``no_pages_record`` 409 (the iPhone holds no pages yet),
              ``wrong_kind`` 409 (an iPad's page for no iPad),
              ``unavailable`` 503; any other refusal of the store as for
@@ -8296,6 +8358,7 @@ async def _op_ready_page_add(ctx: _OpContext) -> Response:
             live=device_draws_live(entry, "iphone", ctx.payload.get("live")),
             newer=device_draws_live(entry, "iphone"),
             looks=device_draws_looks(entry, "iphone"),
+            subjects=device_draws_subjects(entry, "iphone"),
         )
         added = pages.library_add_page(
             owner, {"schemaVersion": 1, "pages": [page]}, updated_by=owner, device_kind=page_kind
@@ -8959,6 +9022,28 @@ _OP_HANDLERS: dict[str, Any] = {
     "tile_mark_get": _op_tile_mark_get,
     "tile_mark_set": _op_tile_mark_set,
     "tile_marks_get": _op_tile_marks_get,
+    # The family book (family_book.py), the photo frame (frame_pictures.py) and
+    # words in rooms (announce.py).
+    "chores_get": _family_op("chores_get"),
+    "chore_done": _family_op("chore_done"),
+    "chore_check": _family_op("chore_check"),
+    "reward_take": _family_op("reward_take"),
+    "reward_undo": _family_op("reward_undo"),
+    "chores_edit": _family_op("chores_edit"),
+    "meals_get": _family_op("meals_get"),
+    "meal_set": _family_op("meal_set"),
+    "baby_get": _family_op("baby_get"),
+    "baby_add": _family_op("baby_add"),
+    "baby_change": _family_op("baby_change"),
+    "baby_remove": _family_op("baby_remove"),
+    "baby_edit": _family_op("baby_edit"),
+    "medicines_get": _family_op("medicines_get"),
+    "medicine_take": _family_op("medicine_take"),
+    "medicines_edit": _family_op("medicines_edit"),
+    "frame_folders": _op_frame_folders,
+    "frame_list": _op_frame_list,
+    "frame_picture": _op_frame_picture,
+    "announce": _op_announce,
     # Prices, what is usual, where somebody was and calling people
     # (prices.py, usual.py, places.py, people_call.py).
     "prices_get": _op_prices_get,

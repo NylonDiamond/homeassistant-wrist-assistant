@@ -16,6 +16,7 @@
     "partOf": "Drawn on that face's sheet, and a tile of its own.",
     "text": "An option of kind text is words the person types, at most max long, spaces at the ends taken off. With secret it is a password: never in a page that is shared, exported, copied to a library or logged (live_tiles.strip_secrets).",
     "date": "An option of kind date is YYYY-MM-DD.",
+    "book": "An option of kind book is somebody of the family book: its key says of which list (kid, a child; baby; who, a person with medicines), its value is the id there as text, and null is everybody. An id the book has no more is nobody: the tile shows its empty state, never everybody. It never leaves the home (live_tiles.strip_secrets).",
     "looks": "A device has several faces: the person picks one by its look. In the table they stand after the face they are another look of.",
     "mark": "A count or a done mark no entity holds: the ops tile_mark_get and tile_mark_set (tile_marks.py), by the tile's name, so every device in the home sees the same.",
     "feel": "The kind of look, for the picker's filter: clear (calm and plain), real (looks like the real object), fun (makes you smile, for children too), scenic (a picture of a place, a sky, a story), numbers (the figures first).",

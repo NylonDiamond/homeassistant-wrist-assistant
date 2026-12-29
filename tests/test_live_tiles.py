@@ -334,6 +334,29 @@ def test_a_copy_between_devices_of_one_home_keeps_it() -> None:
     assert tile["live"] == WIFI
 
 
+def test_who_of_the_family_book_it_is_stays_in_the_home(monkeypatch) -> None:
+    kid = {"key": "kid", "label": "Who", "kind": "book", "default": None}
+    monkeypatch.setitem(lt.FACES, "count", {**lt.FACES["count"], "set": [*lt.FACES["count"]["set"], kid]})
+
+    def left(live):
+        return lt.strip_secrets(_live("1", OWN, live)).get("live")
+
+    assert left({"face": "count", "set": {"kid": "emma2345", "name": "Cups"}}) == {"face": "count", "set": {"name": "Cups"}}
+    assert left({"face": "later", "set": {"who": "ann23456"}}) == {"face": "later"} and left({"set": {"baby": "mia23456"}}) is None
+    # The help cord's "Who it calls" is words of its own.
+    assert left({"face": "helpcord", "set": {"who": "Grandma"}}) == {"face": "helpcord", "set": {"who": "Grandma"}}
+    # A new tile leaves everybody out, and keeps an id as it is.
+    made = [lt.live_fields("count", {"id": OWN}, options={"kid": one})["live"].get("set") for one in (None, "emma2345")]
+    assert made == [None, {"kid": "emma2345"}]
+
+
+def test_every_book_option_names_a_list_of_the_book() -> None:
+    for face in lt.TABLE["faces"]:
+        for option in face["set"]:
+            if option["kind"] == "book":
+                assert option["key"] in lt._BOOK_KEYS and option["default"] is None
+
+
 def test_every_secret_is_words_a_person_types() -> None:
     secret = {(face["id"], option["key"]) for face in lt.TABLE["faces"] for option in face["set"] if option.get("secret")}
     assert secret == {("guestwifi", "password")}
@@ -484,7 +507,7 @@ def test_new_tiles_start_as_their_live_tile_when_asked(hass) -> None:
     assert list(light) == sorted(light)
 
 
-def test_an_app_without_the_later_looks_is_never_given_one(hass) -> None:
+def test_an_app_without_the_later_looks_is_never_given_one(hass, monkeypatch) -> None:
     [now] = nt.make_tiles(hass, ["siren.hall"], _ids(), live="watch")
     [before] = nt.make_tiles(hass, ["siren.hall"], _ids(), live="watch", looks=False)
     assert now["tileControl"] == "live" and "tileControl" not in before
@@ -494,6 +517,14 @@ def test_an_app_without_the_later_looks_is_never_given_one(hass) -> None:
     assert nt.make_tiles(hass, None, _ids(), live="watch", faces=asked)
     with pytest.raises(nt.NewTileError, match="needs a newer app"):
         nt.make_tiles(hass, None, _ids(), live="watch", faces=asked, looks=False)
+    # The same of the tiles for new subjects.
+    monkeypatch.setattr(nt, "SUBJECT_FACES", frozenset({asked[0]["face"]}))
+    monkeypatch.setattr(lt, "SUBJECT_FACES", frozenset({"beacon"}))
+    assert nt.make_tiles(hass, None, _ids(), live="watch", faces=asked)
+    with pytest.raises(nt.NewTileError, match="newer app"):
+        nt.make_tiles(hass, None, _ids(), live="watch", faces=asked, subjects=False)
+    [before] = nt.make_tiles(hass, ["siren.hall"], _ids(), live="watch", subjects=False)
+    assert before.get("tileControl") != "live"
 
 
 def test_a_switch_with_a_hidden_meter_is_no_plug(hass) -> None:

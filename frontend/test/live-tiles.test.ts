@@ -118,9 +118,10 @@ describe("the table", () => {
         if (role.named) expect(role.words, `${f.id} ${role.role}`).toBeDefined();
       }
       for (const o of f.set) {
+        if (o.kind === "book") expect(["kid", "baby", "who"], `${f.id} ${o.key}`).toContain(o.key);
         if (o.kind === "choice" || o.kind === "several") expect(new Set(o.choices?.map((c) => c.value)).size, `${f.id} ${o.key}`).toBe(o.choices!.length);
         // Without one, what it does by itself is said beside it.
-        if (o.default === null) expect(o.auto === true || o.kind === "area" || o.kind === "page" || o.kind === "date" || o.why?.startsWith("Empty: ") === true, `${f.id} ${o.key}`).toBe(true);
+        if (o.default === null) expect(o.auto === true || o.kind === "area" || o.kind === "page" || o.kind === "book" || o.kind === "date" || o.why?.startsWith("Empty: ") === true, `${f.id} ${o.key}`).toBe(true);
         else expect(liveOptionAccepts(o, o.default), `${f.id} ${o.key}`).toEqual(o.default);
         for (const [key, value] of Object.entries(o.when ?? {})) expect(liveOptionAccepts(option(f.id, key), value)).toBe(value);
         for (const step of o.choices?.flatMap((c) => c.steps ?? []) ?? []) expect(liveRole(f, step.role), `${f.id} ${step.key}`).toBeDefined();

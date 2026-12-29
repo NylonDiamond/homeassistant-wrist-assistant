@@ -263,7 +263,7 @@ def _of(
         return None
     fits = tuple(face for face in faces if face == "player" or face_fits(face, row))
     if not fits:
-        own = first_face(row)
+        own = first_face(row, subjects=False)
         if own is None:
             return None
         fits = (own,)
@@ -624,7 +624,7 @@ def _garage(m: Maker, pick: str | None) -> list[Band]:
         more = {"more": [row["id"] for row in levers[1:]]}
         plate = _of(m, levers[0], "brassplate", phone=((8, 6), (12, 5)), watch=((12, 6),), roles=more, label="Switches")
     alone = m.lights(levers) if len(levers) == 1 and levers[0] in lights else [
-        m.entity(first_face(row) or "toggle", row, in_room=True) for row in levers[:1]
+        m.entity(first_face(row, subjects=False) or "toggle", row, in_room=True) for row in levers[:1]
     ]
     printer = _printer(m) if m.phone else None
     out += _rows(m, power, plate) if m.phone else _rows(m, power, air) + _rows(m, plate)
@@ -889,7 +889,7 @@ def _focus(m: Maker, _pick: Any) -> list[Band]:
             words = m.free("litwords", "May Interrupt You", {"keys": [row["id"] for row in tells]}, held=("keys",))
             out += head + wide(words, 3 if m.phone else 5)
         else:
-            out += head + spread([m.entity(first_face(row) or "toggle", row) for row in tells], {1: _low(m)}, 1)
+            out += head + spread([m.entity(first_face(row, subjects=False) or "toggle", row) for row in tells], {1: _low(m)}, 1)
     lamp = _lamp(m, _first(home.lamps(room)) if room is not None else None, "light", phone=((12, 2),), watch=((12, 3),), style="ink")
     out += _rows(m, lamp)
     sound = _speaks(home, room, 512) if room is not None else None

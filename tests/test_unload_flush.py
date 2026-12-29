@@ -189,6 +189,7 @@ _STORES = {
     "watch_logs_store": ("WatchLogsStore", lambda s: s._schedule_save()),
     "looks_store": ("LooksStore", lambda s: s._schedule_save()),
     "tile_marks": ("TileMarks", lambda s: s._schedule_save()),
+    "family_book": ("FamilyBook", lambda s: s._schedule_save()),
     "parts_store": ("PartsStore", lambda s: s._schedule_save()),
     "card_preview_store": ("CardPreviewStore", lambda s: s._save()),
     "snapshot_crop_store": ("SnapshotCropStore", lambda s: s._schedule_save()),

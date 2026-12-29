@@ -88,6 +88,8 @@ export interface WatchPagesEditorHost {
   /** The same of the later looks (`looksOffText`): these devices draw live
    * tiles, and not all of them. A getter. */
   readonly looksOff?: string | undefined;
+  /** The same of the tiles for new subjects (`subjectsOffText`). A getter. */
+  readonly subjectsOff?: string | undefined;
   /** The same of a style. A getter. */
   readonly styleOff?: string | undefined;
   /** Take the last edit back, as the editor's Undo button does. Absent where

@@ -140,6 +140,17 @@ export function looksFor(appVersion: string | null | undefined, appBuild: string
   return fromBuild(appVersion, appBuild, MIN_BUILD_FOR_LOOKS);
 }
 
+/** The first builds of the same version that draw the tiles for new subjects
+ * (`live_tiles.MIN_SUBJECTS_BUILD`): boards 53 and on. The Android apps count
+ * their own. */
+export const MIN_BUILD_FOR_SUBJECTS = { apple: 9, android: 7 } as const;
+
+/** Whether an app at this version and build draws the tiles for new subjects,
+ * read as `liveTilesFor` reads it. */
+export function subjectsFor(appVersion: string | null | undefined, appBuild: string | null | undefined, isAndroid = false): boolean {
+  return fromBuild(appVersion, appBuild, MIN_BUILD_FOR_SUBJECTS[isAndroid ? "android" : "apple"]);
+}
+
 function fromBuild(appVersion: string | null | undefined, appBuild: string | null | undefined, least: number): boolean {
   const have = parseVersion(appVersion);
   const need = parseVersion(MIN_VERSION_FOR_LIVE_TILES);

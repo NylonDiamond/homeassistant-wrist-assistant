@@ -570,7 +570,7 @@ def pad_asks(home: Home, page: str) -> dict[str, Any] | None:
     return {"what": "room", "words": "Which living room", "send": "area_id", "options": options}
 
 
-def pad_choices(home: Home, newer: bool = True, looks: bool = True, home_map: Any = None) -> list[dict[str, Any]]:
+def pad_choices(home: Home, newer: bool = True, looks: bool = True, home_map: Any = None, subjects: bool = True) -> list[dict[str, Any]]:
     """``live_pages.page_choices`` for an iPad: the pages only it has come
     right after Home, and its own Living Room is there in place of the iPhone's."""
     own = []
@@ -582,5 +582,5 @@ def pad_choices(home: Home, newer: bool = True, looks: bool = True, home_map: An
         elif (ask := pad_asks(home, page)) is not None:
             row["ask"] = ask
         own.append(row)
-    every = [row for row in page_choices(home, newer, looks) if row["kind"] not in PAD_PAGES]
+    every = [row for row in page_choices(home, newer, looks, subjects) if row["kind"] not in PAD_PAGES]
     return [*every[:1], *own, *every[1:]]

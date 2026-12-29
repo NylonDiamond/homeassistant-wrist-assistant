@@ -34,13 +34,15 @@ gating decision about fails here instead of shipping open. And any command
 whose schema names an owner must be owner scoped, so a new one that forgets
 the check fails here too.
 
-Eight modules hold commands: ``complication_ws.py`` (the editor),
+Nine modules hold commands: ``complication_ws.py`` (the editor),
 ``watch_config_ws.py`` (the Watch settings view and the page editor),
 ``pairing_ws.py`` (confirming a pairing code, and the QR offers),
 ``http_actions_ws.py`` (the home's HTTP action library),
 ``page_images_ws.py`` (the home's page photos),
 ``camera_framing_ws.py`` (the cameras' notification framing),
-``media_picks_ws.py`` (what the live tiles ask) and
+``media_picks_ws.py`` (what the live tiles ask),
+``subjects_ws.py`` (the family book, whose chores only a parent changes, which
+is checked inside, and the photo frame) and
 ``client_certificate_ws.py`` (the user's own client certificate). Each is
 checked on its own, since each has its own registration function.
 """
@@ -61,6 +63,7 @@ _PAGE_IMAGES_MODULE = _PKG / "page_images_ws.py"
 _CAMERA_FRAMING_MODULE = _PKG / "camera_framing_ws.py"
 _CLIENT_CERTIFICATE_MODULE = _PKG / "client_certificate_ws.py"
 _MEDIA_PICKS_MODULE = _PKG / "media_picks_ws.py"
+_SUBJECTS_MODULE = _PKG / "subjects_ws.py"
 
 _MODULES = [
     _MODULE,
@@ -71,6 +74,7 @@ _MODULES = [
     _CAMERA_FRAMING_MODULE,
     _CLIENT_CERTIFICATE_MODULE,
     _MEDIA_PICKS_MODULE,
+    _SUBJECTS_MODULE,
 ]
 
 # The gallery key lets whoever holds it delete this home's gallery uploads.
@@ -221,6 +225,27 @@ _OPEN = {
         "ws_prices_get",
         "ws_usual_get",
         "ws_tile_marks_get",
+    },
+    _SUBJECTS_MODULE.name: {
+        "ws_chores_get",
+        "ws_chore_done",
+        "ws_chore_check",
+        "ws_reward_take",
+        "ws_reward_undo",
+        "ws_chores_edit",
+        "ws_meals_get",
+        "ws_meal_set",
+        "ws_baby_get",
+        "ws_baby_add",
+        "ws_baby_change",
+        "ws_baby_remove",
+        "ws_baby_edit",
+        "ws_medicines_get",
+        "ws_medicine_take",
+        "ws_medicines_edit",
+        "ws_frame_folders",
+        "ws_frame_list",
+        "ws_frame_picture",
     },
 }
 
