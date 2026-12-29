@@ -85,8 +85,12 @@ export interface LiveChoice {
   heat?: number;
 }
 
-export type LiveOptionKind = "choice" | "several" | "switch" | "number" | "marks" | "area" | "page" | "entities" | "sources" | "steps" | "text" | "date";
+export type LiveOptionKind = "choice" | "several" | "switch" | "number" | "marks" | "area" | "page" | "entities" | "sources" | "steps" | "text" | "date" | "book";
 export type LiveValue = string | number | boolean | string[];
+
+/** The lists of the family book an option of kind `book` picks from. */
+export const LIVE_BOOK_KEYS = ["kid", "baby", "who"] as const;
+export type LiveBookKey = (typeof LIVE_BOOK_KEYS)[number];
 
 export interface LiveOption {
   key: string;
@@ -387,6 +391,28 @@ export function liveIsLook(face: LiveFace): boolean {
   return (face.board ?? 0) >= LOOKS_FROM;
 }
 
+/** The first board of the tiles for new subjects. */
+const SUBJECTS_FROM = 53;
+
+/** Whether the face is one of those (`subjectsFor`, version.ts). They are later
+ * looks too: an app that draws them draws all of them. */
+export function liveIsSubject(face: LiveFace): boolean {
+  return (face.board ?? 0) >= SUBJECTS_FROM;
+}
+
+/** What of the live tiles a device of the page does not draw, each with why. */
+export interface LiveOff {
+  readonly liveOff?: string | undefined;
+  readonly looksOff?: string | undefined;
+  readonly subjectsOff?: string | undefined;
+}
+
+/** Why this face is a plain button on a device of the page; undefined where all
+ * of them draw it. */
+export function liveFaceOff(off: LiveOff, face: LiveFace): string | undefined {
+  return off.liveOff ?? (liveIsLook(face) ? off.looksOff : undefined) ?? (liveIsSubject(face) ? off.subjectsOff : undefined);
+}
+
 /** The faces the tile may be drawn as, by its entity id alone: the one it
  * stores, or every first face of its kind, since a cover, a temperature or a TV
  * is told by its device class. A later look is among them only when its words
@@ -516,6 +542,9 @@ export function liveOptionAccepts(option: LiveOption, value: unknown): LiveValue
       return Math.min(option.max ?? Infinity, Math.max(option.min ?? -Infinity, value)) + 0;
     case "area":
     case "page":
+    // An id the book has no more stays: the tile then shows nobody. Read as
+    // none it would show everybody.
+    case "book":
       return typeof value === "string" && value !== "" ? value : undefined;
     case "text":
       return typeof value === "string" ? value.trim().slice(0, option.max) : undefined;
@@ -665,12 +694,17 @@ export function liveWithoutPages(tile: WatchPageTile, gone: (pageId: string) => 
  * the look it had before. */
 const SECRET_KEYS: ReadonlySet<string> = new Set(LIVE_FACES.flatMap((face) => face.set.filter((option) => option.secret).map((option) => option.key)));
 
-/** The tile without a password typed on it, for a page that leaves the home:
- * shared, exported or sent to the gallery. The very tile when it has none. The
+/** The tile without a password typed on it, and without who of the family book
+ * it is about, for a page that leaves the home: shared, exported or sent to the
+ * gallery. The very tile when it has none. The
  * integration does the same (`live_tiles.strip_secrets`). */
 export function liveWithoutSecrets(tile: WatchPageTile): WatchPageTile {
   let out = tile;
-  for (const key of Object.keys(readLive(tile).set)) if (SECRET_KEYS.has(key)) out = changePart(out, "set", key, undefined);
+  const live = readLive(tile);
+  // Another face may have words under such a key ("Who it calls").
+  const words = new Set((live.face === undefined ? undefined : liveFace(live.face))?.set.filter((option) => option.kind !== "book").map((option) => option.key));
+  const isPrivate = (key: string) => SECRET_KEYS.has(key) || ((LIVE_BOOK_KEYS as readonly string[]).includes(key) && !words.has(key));
+  for (const key of Object.keys(live.set)) if (isPrivate(key)) out = changePart(out, "set", key, undefined);
   return out;
 }
 

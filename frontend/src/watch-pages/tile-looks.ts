@@ -5,7 +5,7 @@
 
 import type { HassLike } from "../ha-api.js";
 import { liveEntityOf, liveFoundRoles, liveInSeasonOf } from "./live-home.js";
-import { LIVE_CONTROL, LIVE_FEELS, type LiveFeel, type LiveDevice, type LiveEntity, type LiveFace, isLiveEntityId, liveFacesFor, liveIsLook, liveRole, liveSizeFits, liveTileFace, readLive, setLiveFace, setLiveRole } from "./live-tiles.js";
+import { LIVE_CONTROL, LIVE_FEELS, type LiveFeel, type LiveDevice, type LiveEntity, type LiveFace, type LiveOff, isLiveEntityId, liveFacesFor, liveIsLook, liveIsSubject, liveRole, liveSizeFits, liveTileFace, readLive, setLiveFace, setLiveRole } from "./live-tiles.js";
 import { type WatchPageTile, type WatchPagesDocument, tileEntityId, tileKind, watchPageTiles, watchPagesOf } from "./model.js";
 import { sameWatchId } from "./edit.js";
 import { moveNewSize } from "./page-moves.js";
@@ -43,15 +43,23 @@ export function liveLook(face: LiveFace): TileLook {
 /** Every look of the entity's tile, the ones for another season left out. Both
  * lists are empty for one with a single way to be drawn: a tile that is for no
  * single entity, or a kind of its own. Without `later`, only what an app from
- * before the later looks draws. */
-export function tileLooksFor(hass: HassLike, entityId: string, later = true): TileLooks {
+ * before the later looks draws, and without `subjects` what one from before the
+ * tiles for new subjects does. */
+export function tileLooksFor(hass: HassLike, entityId: string, later = true, subjects = true): TileLooks {
   if (isLiveEntityId(entityId)) return { live: [], plain: [] };
   const live = byFeel(liveFacesFor(liveEntityOf(hass, entityId), liveFoundRoles(hass, entityId))
-    .filter((face) => (later || !liveIsLook(face)) && liveInSeasonOf(hass, face)).map(liveLook));
+    .filter((face) => (later || !liveIsLook(face)) && (subjects || !liveIsSubject(face)) && liveInSeasonOf(hass, face)).map(liveLook));
   const offers = watchTileControlOffers({ entityId } as WatchPageTile, hass.states).filter((one) => one.value !== LIVE_CONTROL);
   const own = offers.length > 0 ? offers : live.length > 0 ? [{ value: WATCH_TILE_CONTROL_ABSENT, label: "Button" }] : [];
   const plain = own.map((one): TileLook => ({ key: plainKey(one.value), name: one.label, hint: watchTileControlHelp(tileKind(entityId), one.value), control: one.value }));
   return { live, plain };
+}
+
+/** Why some looks of the entity are not among them; undefined where none is
+ * left out for an older app's sake. */
+export function tileLooksNote(host: { hass: HassLike } & LiveOff, entityId: string): string | undefined {
+  if (host.looksOff !== undefined || host.subjectsOff === undefined) return host.looksOff;
+  return liveFacesFor(liveEntityOf(host.hass, entityId), liveFoundRoles(host.hass, entityId)).some(liveIsSubject) ? host.subjectsOff : undefined;
 }
 
 /** The device's first look, then the first of each other kind of look, then the

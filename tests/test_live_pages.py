@@ -468,8 +468,20 @@ def test_a_room_page_is_live_only_for_a_device_that_draws_it(lib, monkeypatch) -
     assert older == [page for page in choices["pages"] if page["kind"] in _NAMES], "the ten and the nineteen newer ones are left out"
     assert [page["kind"] for page in choices["pages"]] == list(lib.tiles.PAGES), "the panel gets all"
     kinds = lambda *said: [page["kind"] for page in asyncio.run(lib.ready.async_ready_choices(hass, *said))["pages"]]
-    # Who asks for a device and does not say that it draws the later looks.
-    assert kinds(True) == kinds(True, False) == list(lib.tiles.PAGES)[:23] and kinds(True, True) == list(lib.tiles.PAGES)
+    # Who asks for a device and does not say that it draws the later looks, or
+    # the tiles for new subjects.
+    looks = [page for page in lib.tiles.PAGES if page not in lib.pages.SUBJECTS_PAGE_IDS]
+    assert kinds(True) == kinds(True, False) == looks[:23] and kinds(True, True) == kinds(True, True, "iphone", False) == looks
+    assert kinds(True, True, "iphone", True) == list(lib.tiles.PAGES)
+    # A page with those is for an app that draws them alone, on an iPad too.
+    monkeypatch.setattr(lib.pages, "SUBJECTS_PAGE_IDS", frozenset({"storm"}))
+    assert "storm" not in kinds(True, True) and "storm" in kinds(True, True, "iphone", True)
+    assert "storm" not in kinds(True, True, "ipad") and "storm" in kinds(True, True, "ipad", True) and "storm" in kinds(None, None, "ipad")
+    for device in ("iphone", "ipad"):
+        with pytest.raises(lib.ready.ReadyPageError) as err:
+            build("storm", live=True, newer=True, looks=True, device_kind=device)
+        assert err.value.code == "app_too_old"
+        assert build("storm", live=True, newer=True, looks=True, subjects=True, device_kind=device)["items"]
     assert all(page["ready"] for page in choices["pages"] if page["kind"] in _NAMES) and choices["rooms"]
     # Energy that is not there yet, as in the first moments of a start.
     hass.data = {}
