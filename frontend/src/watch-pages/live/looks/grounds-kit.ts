@@ -35,6 +35,9 @@ export const wide = (words: string, size: number): number => (wordsWidth(words, 
 /** The unit behind a number is half as high, but still to be read. */
 export const unitOf = (size: number): number => Math.max(12, size * 0.5);
 
+/** What is measured here is a little more than what is drawn. */
+const SPARE = 1.06;
+
 export interface Line {
   size: number;
   x: number;
@@ -52,14 +55,15 @@ export interface Line {
 
 /** Words on a line, in a style of their own, as the sheet of the older weather
  * has one for every `text`: the longest that fit their room, the last ones a little
- * smaller, never under 12 points. */
+ * smaller, never under 12 points. An empty last one leaves them out. */
 export function words(said: string | readonly string[], o: Line): SVGTemplateResult | typeof nothing {
-  const list = (typeof said === "string" ? [said] : said).filter((one) => one !== "");
-  if (list.length === 0 || o.room <= 0) return nothing;
+  const list = typeof said === "string" ? [said] : said;
+  if (list.every((one) => one === "") || o.room <= 0) return nothing;
   const unit = o.unit ?? "", tail = unit === "" ? 0 : wide(unit, unitOf(o.size)) + 2;
-  const first = list.find((one) => wide(one, o.size) + tail <= o.room) ?? list[list.length - 1]!;
+  const fits = list.find((one) => one !== "" && wide(one, o.size) + tail <= o.room * SPARE), first = fits ?? list[list.length - 1]!;
+  if (first === "") return nothing;
   const small = Math.min(o.size, Math.max(12, o.size * (o.least ?? 0.8)));
-  const text = tail > 0 ? first : wholeWords(first, o.room * (o.size > TIGHT ? 1.07 : 1), small);
+  const text = fits !== undefined || tail > 0 ? first : wholeWords(first, o.room * SPARE, small);
   const size = clamp((o.size * o.room) / Math.max(1, wide(text, o.size) + tail), small, o.size);
   return svg`<text x=${f(o.x)} y=${f(o.y)} text-anchor=${o.side ?? "start"} style=${`font-size:${f(size)}px;font-weight:${o.weight ?? 600};letter-spacing:${o.size > TIGHT ? "-.035em" : "-.01em"};fill:${o.color ?? "#fff"}`}>${text}${unit === "" ? nothing : svg`<tspan style=${`font-size:${f(unitOf(size))}px;letter-spacing:0`}>${unit}</tspan>`}</text>`;
 }
