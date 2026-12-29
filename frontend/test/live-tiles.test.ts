@@ -1,6 +1,7 @@
 // The live tiles' table of record (`live-tiles.json`) and its rules
 // (`live-tiles.ts`). App repo docs/live_tiles_plan_2026-12.md.
 
+import { headNote } from "../src/watch-pages/live/time.js";
 import { describe, expect, it } from "vitest";
 import raw from "../src/watch-pages/live-tiles.json";
 import {
@@ -446,5 +447,20 @@ describe("the pages a home can fill", () => {
     expect(missing("energy", home([], { energy: true }))).toEqual([]);
     expect(missing("car", home([], { devices: ["car"] }))).toEqual([]);
     expect(missing("home", home([], { rooms: 2 }))).toEqual([]);
+  });
+});
+
+describe("a heading", () => {
+  const all = (...pairs: [string, string, Record<string, unknown>?][]) => pairs.map(([entity_id, state, attributes]) => ({ entity_id, state, attributes: attributes ?? {} }));
+  it("counts in the word of its things", () => {
+    expect(headNote(all(["light.a", "on"], ["light.b", "off"]))).toBe("1 on");
+    expect(headNote(all(["cover.a", "open"], ["cover.b", "opening"], ["cover.c", "closed"]))).toBe("2 open");
+    expect(headNote(all(["lock.a", "unlocked"], ["lock.b", "locked"]))).toBe("1 unlocked");
+    expect(headNote(all(["lock.a", "locked"]))).toBe("All locked");
+    expect(headNote(all(["cover.a", "closed"], ["lock.b", "locked"]))).toBe("All closed");
+    expect(headNote(all(["media_player.a", "playing"]))).toBe("1 playing");
+    expect(headNote(all(["binary_sensor.a", "on", { device_class: "window" }]))).toBe("1 open");
+    expect(headNote(all(["light.a", "off"], ["cover.b", "closed"]))).toBe("All off");
+    expect(headNote(all(["cover.a", "unavailable"]))).toBe("");
   });
 });

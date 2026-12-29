@@ -40,6 +40,7 @@ from .live_tiles import (
     has_word,
     is_numeric,
     name_text,
+    plain_words,
     role_found,
 )
 from .ready_page import MUSIC_ASSISTANT, light_dims, room_rows, short_name
@@ -109,6 +110,40 @@ _PLAIN_WORDS = frozenset(
     ).split()
 )
 
+# Whatever has one of these in its name is never run by one touch: a door, a
+# gate, a garage, to unlock and to open, also as an entity id spells them.
+_OPENS = (
+    "unlock", "open", "garage", "gate", "door", "lock", "disarm", "alarm",
+    # German
+    "tür", "tuer", "türen", "tueren", "haustur", "garagentur", "tor", "tore", "garagen", "öffnen", "oeffnen", "offnen",
+    "aufschließen", "aufschliessen", "aufsperren", "entriegeln", "entsperren",
+    # French
+    "porte", "portes", "portail", "portillon", "ouvrir", "ouvre", "ouverture", "déverrouiller", "deverrouiller",
+    "déverrouillage", "deverrouillage",
+    # Spanish
+    "puerta", "puertas", "portón", "porton", "verja", "garaje", "cochera", "abrir", "abre", "desbloquear",
+    # Italian
+    "porta", "portone", "cancello", "cancelletto", "aprire", "apri", "apertura", "sbloccare", "sblocca",
+    # Dutch
+    "deur", "deuren", "poort", "poorten", "hek", "openen", "ontgrendelen", "ontgrendel",
+    # Portuguese
+    "portas", "portão", "portao", "garagem", "destrancar",
+    # Swedish, Danish and Norwegian
+    "dörr", "dörren", "dorr", "dør", "døren", "dor", "port", "porten", "garageport", "garasjeport", "grind", "grinden",
+    "låge", "garasje", "öppna", "oppna", "åbn", "åbne", "abne", "åpne", "apne", "lås upp", "las upp", "lås op", "las op",
+    "lås opp", "las opp",
+    # Polish
+    "drzwi", "brama", "bramę", "brame", "bramka", "furtka", "garaż", "garaz", "otwórz", "otworz", "otwieranie", "otwarcie",
+    "odblokuj",
+)
+# A word of German, Dutch, Swedish, Danish or Norwegian that ends in a door or
+# a gate: Garagentor, Haustür, Tuinpoort, Ytterdörr, and what opens one. Not a
+# motor, a monitor, a ventilator, a projector, an office (kontor) or big (stor).
+_OPENS_AT_THE_END = re.compile(
+    r"(?:tür|tuer|deur|poort|dörr|dør|öffner|oeffner|opener"
+    r"|(?<!mo)(?<!ro)(?<!kon)(?<![aiuc])(?<![aeiou]k)(?<! s)tor) "
+)
+
 _STATE_WORDS = ("state", "status", "job", "operation")
 _NOT_A_TIMER = ("motion", "light", "lights", "delay", "irrigation", "sprinkler", "automation", "occupancy", "presence")
 # The keys of the Energy settings' battery that name a sensor of it: in total, or
@@ -153,6 +188,12 @@ def room_kind(name: str) -> str | None:
         return any(word in (start, f"{start}s", f"{start}room") for word in words)
 
     return next((kind for kind, starts in _ROOM_KINDS if any(map(says, starts))), None)
+
+
+def opens(row: Row) -> bool:
+    """Whether its name has to do with a door, a gate or an alarm."""
+    text = name_text(row)
+    return has_word(text, _OPENS) or _OPENS_AT_THE_END.search(plain_words(text)) is not None
 
 
 class Home:
@@ -745,7 +786,8 @@ class Home:
     def scenes(self, area: str | None) -> list[Row]:
         """The scenes of a room, the usual ones first, without those of the
         whole home unless it has no others; of None those of the whole home,
-        else the scenes in no room, else all."""
+        else the scenes in no room, else all. None that opens something: a
+        tap starts a scene at once."""
         words = ("relax", "bright", "dinner", "movie", "focus", "night")
         same = {"relax": ("relax", "calm", "cozy"), "bright": ("bright", "day"), "dinner": ("dinner", "evening"),
                 "movie": ("movie", "film", "cinema"), "focus": ("focus", "work", "read"), "night": ("night", "sleep", "bedtime")}
@@ -753,7 +795,7 @@ class Home:
         def key(row: Row) -> int:
             return next((at for at, word in enumerate(words) if has_word(name_text(row), same[word])), len(words))
 
-        rows = self.of("scene")
+        rows = [row for row in self.of("scene") if not opens(row)]
         whole = [row for row in rows if row["name"].casefold().startswith(_WHOLE_HOME)]
         if area is not None:
             rows = [row for row in rows if row["area_id"] == area]

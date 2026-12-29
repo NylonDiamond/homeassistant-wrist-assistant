@@ -20,11 +20,10 @@ Pure, so it is tested without Home Assistant.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
-from .live_home import Home, Row
+from .live_home import Home, Row, opens
 from .live_page_maker import Band, Maker, Tile, pair, spread, wide
 from .live_rows import rows_of, thing, whole
 from .live_tiles import (
@@ -37,7 +36,6 @@ from .live_tiles import (
     is_numeric,
     name_text,
     not_words,
-    plain_words,
     role_found,
 )
 from .ready_page import split_even
@@ -73,40 +71,6 @@ _WARM_LAMP = ("heat lamp", "basking", "uvb", "heat mat", "aquarium light", "terr
 _LIVED_IN = (("lived in", "presence simulation", "simulate presence"), ("vacation",), ("away",))
 _RESTART = ("restart", "reboot", "power cycle")
 _ROUTER = ("router", "gateway", "modem", "fritz", "access point", "wifi", "wi fi", "internet")
-# Whatever has one of these in its name is never run by one touch: a door, a
-# gate, a garage, to unlock and to open, also as an entity id spells them.
-_OPENS = (
-    "unlock", "open", "garage", "gate", "door", "lock", "disarm", "alarm",
-    # German
-    "tür", "tuer", "türen", "tueren", "haustur", "garagentur", "tor", "tore", "garagen", "öffnen", "oeffnen", "offnen",
-    "aufschließen", "aufschliessen", "aufsperren", "entriegeln", "entsperren",
-    # French
-    "porte", "portes", "portail", "portillon", "ouvrir", "ouvre", "ouverture", "déverrouiller", "deverrouiller",
-    "déverrouillage", "deverrouillage",
-    # Spanish
-    "puerta", "puertas", "portón", "porton", "verja", "garaje", "cochera", "abrir", "abre", "desbloquear",
-    # Italian
-    "porta", "portone", "cancello", "cancelletto", "aprire", "apri", "apertura", "sbloccare", "sblocca",
-    # Dutch
-    "deur", "deuren", "poort", "poorten", "hek", "openen", "ontgrendelen", "ontgrendel",
-    # Portuguese
-    "portas", "portão", "portao", "garagem", "destrancar",
-    # Swedish, Danish and Norwegian
-    "dörr", "dörren", "dorr", "dør", "døren", "dor", "port", "porten", "garageport", "garasjeport", "grind", "grinden",
-    "låge", "garasje", "öppna", "oppna", "åbn", "åbne", "abne", "åpne", "apne", "lås upp", "las upp", "lås op", "las op",
-    "lås opp", "las opp",
-    # Polish
-    "drzwi", "brama", "bramę", "brame", "bramka", "furtka", "garaż", "garaz", "otwórz", "otworz", "otwieranie", "otwarcie",
-    "odblokuj",
-)
-# A word of German, Dutch, Swedish, Danish or Norwegian that ends in a door or
-# a gate: Garagentor, Haustür, Tuinpoort, Ytterdörr, and what opens one. Not a
-# motor, a monitor, a ventilator, a projector, an office (kontor) or big (stor).
-_OPENS_AT_THE_END = re.compile(
-    r"(?:tür|tuer|deur|poort|dörr|dør|öffner|oeffner|opener"
-    r"|(?<!mo)(?<!ro)(?<!kon)(?<![aiuc])(?<![aeiou]k)(?<! s)tor) "
-)
-
 # The states of a machine that does nothing now, in the words the makers use
 # (the app's own list, ``LiveApplianceModel``).
 _AT_REST = (
@@ -252,12 +216,6 @@ def _until(m: Maker, name: str, *words: str) -> Tile:
 def _finds(m: Maker, face: str, label: str, *roles: str) -> Tile | None:
     """A tile that fills itself from the whole home, when there is something."""
     return m.free(face, label) if any(m.home.found(face, role) for role in roles) else None
-
-
-def _opens(row: Row) -> bool:
-    """Whether its name has to do with a door, a gate or an alarm."""
-    text = name_text(row)
-    return has_word(text, _OPENS) or _OPENS_AT_THE_END.search(plain_words(text)) is not None
 
 
 def _is_desk(row: Row) -> bool:
@@ -446,7 +404,7 @@ def _office(m: Maker, pick: str | None) -> list[Band]:
         if has_word(name_text(row), _IN_A_CALL) and row["area_id"] in (room, None)
     ]
     # Not the relay of a gate: one touch would open it.
-    others = [row for row in home.of("switch", "input_boolean", area=room) if not _opens(row)]
+    others = [row for row in home.of("switch", "input_boolean", area=room) if not opens(row)]
     switches = [*calls, *(row for row in others if row not in calls)]
     toggles = [m.entity("toggle", row, in_room=True) for row in switches[: 4 if m.phone else 1]]
     if not m.phone:
@@ -491,7 +449,7 @@ def _nursery(m: Maker, pick: str | None) -> list[Band]:
     keys = [
         row
         for row in home.of("scene", "script", "button", "input_button", "switch", "input_boolean", "media_player")
-        if not _opens(row)
+        if not opens(row)
         and (
             (row["area_id"] == room and (domain_of(row["id"]) in ("scene", "script") or has_word(name_text(row), _SOUNDS)))
             # In no room it has to say that it is for a baby or for sleep.
@@ -565,13 +523,13 @@ def _away(m: Maker, _pick: Any) -> list[Band]:
     # A sensor's tile is a little higher than the mock's on a watch.
     out += spread([_until(m, "Home", "vacation", "return", "home again", "back home", "trip"), *leaks[:1]],
                   {1: 4, 2: 4} if m.phone else {1: 5, 2: 6})
-    return out + spread(leaks[1:], {1: low, 2: 2} if m.phone else {1: low}) + wide(plants, 5 if m.phone else 6)
+    return out + spread(leaks[1:], {1: low, 2: 4} if m.phone else {1: low}) + wide(plants, 5 if m.phone else 6)
 
 
 def _lived_in(home: Home) -> Row | None:
     """What makes the house look lived in: only an automation or a helper
     whose name says so, and never one that has to do with a door."""
-    rows = [row for row in home.of("automation", "input_boolean") if not _opens(row)]
+    rows = [row for row in home.of("automation", "input_boolean") if not opens(row)]
     for words in _LIVED_IN:
         found = [row for row in rows if has_word(name_text(row), words)]
         if found:
@@ -731,7 +689,7 @@ def _upkeep(m: Maker, _pick: Any) -> list[Band]:
             *wide(updates, 2),
             *spread(dates, {1: 4, 2: 4}),
             *pair(internet, printer, 5, 6, 5),
-            *spread(leaks, {1: 2, 2: 2}),
+            *spread(leaks, {1: 2, 2: 4}),
             *wide(run, 2),
         ]
     return [

@@ -84,6 +84,16 @@ draws one whole page on both devices, with `--light` for an iPhone in light mode
 says which faces the app draws in another way in a whole style than the panel
 does, and prints the lists `live/dress/pictures.ts` should have.
 
+## Ready pages
+
+    node dev/shot-pages.mjs --out FOLDER --sheet
+    node dev/shot-pages.mjs storm dinner --device both --out FOLDER
+
+draws the ready pages as a phone (402 wide) or a watch shows them, one PNG for
+each page, over the full demo home of the page tests, and with `--sheet` one
+picture with all of them. The pages come from `tests/fixtures/live_pages/`, so
+write those again first when a page changed.
+
 ## Walk through it
 
     uv run --with playwright python3 dev/walk/page_walk.py --width 1440 --width 900 --width 390

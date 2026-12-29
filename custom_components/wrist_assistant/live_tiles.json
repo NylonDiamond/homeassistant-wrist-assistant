@@ -27340,7 +27340,9 @@
     "flipclock": "bigclock",
     "fogwindow": "sensor",
     "fridgedoor": "mealweek",
-    "cinemaseats": "soundbar",
+    "cinemaseats": "number",
+    "soundbar": "number",
+    "hundreddots": "sensor",
     "gamepad": "keys",
     "handtally": "fill",
     "cardhand": "scenes",
@@ -27765,7 +27767,7 @@
       "line": "The next meeting, the light, the desk and the air.",
       "wash": ["#5b6f94", "#3f4654"],
       "faces": {
-        "iphone": ["calendar", "light", "heatsteps", "shadeslider", "number", "toggle", "sensor", "player", "shade", "curtain"],
+        "iphone": ["calendar", "light", "heatsteps", "shadeslider", "number", "toggle", "sensor", "player", "shade", "climate", "curtain"],
         "watch": ["toggle", "light", "heatsteps", "number", "calendar", "shade", "shadeslider"]
       },
       "needs": [{"words": "A room with a light in it", "rooms": 1}],
@@ -28198,8 +28200,8 @@
       "line": "The TV, one tap for the whole room, and nobody has to leave the sofa.",
       "wash": ["#a83a34", "#3a3f7a"],
       "faces": {
-        "iphone": ["tv", "routine", "keys", "light", "soundbar", "shade", "climate", "toggle", "lampdots", "curtain"],
-        "watch": ["tv", "routine", "keys", "soundbar", "lampdots", "toggle", "light"]
+        "iphone": ["tv", "routine", "keys", "light", "number", "shade", "climate", "toggle", "lampdots", "curtain"],
+        "watch": ["tv", "routine", "keys", "number", "lampdots", "toggle", "light"]
       },
       "needs": [
         {"words": "A TV", "any": [{"domains": ["media_player"], "classes": ["tv"]}]}
@@ -28228,11 +28230,11 @@
       "board": 68,
       "name": "Dinner",
       "icon": "fork.knife",
-      "line": "Who is home, how long until it is ready, and the light for the table.",
+      "line": "What is for dinner, who is home, and how long until it is ready?",
       "wash": ["#a8642c", "#4a3a5a"],
       "faces": {
-        "iphone": ["homeline", "timer", "appliance", "lampdots", "bigtitle", "scenes", "toggle", "light"],
-        "watch": ["homeline", "timer", "appliance", "lampdots", "bigtitle", "scenes", "toggle", "light"]
+        "iphone": ["homeline", "timer", "appliance", "lampdots", "bigtitle", "scenes", "toggle", "mealweek", "light"],
+        "watch": ["homeline", "timer", "appliance", "lampdots", "bigtitle", "scenes", "toggle", "mealweek", "light"]
       },
       "needs": [
         {"words": "Two people", "any": [{"domains": ["person"], "least": 2}]}
@@ -28300,8 +28302,8 @@
       "line": "How much longer, and what may still disturb me?",
       "wash": ["#4a5870", "#343a46"],
       "faces": {
-        "iphone": ["timer", "toggle", "head", "litwords", "light", "player", "scenes"],
-        "watch": ["timer", "toggle", "head", "litwords", "light", "player", "scenes"]
+        "iphone": ["timer", "toggle", "head", "light", "player", "scenes"],
+        "watch": ["timer", "toggle", "head", "light", "player", "scenes"]
       },
       "needs": [
         {
@@ -28373,8 +28375,8 @@
       "line": "How many days until Christmas? The tree and the lights are right under it.",
       "wash": ["#a8323a", "#1f6a4a"],
       "faces": {
-        "iphone": ["horizondays", "toggle", "bigtitle", "hundreddots", "packages", "scenes"],
-        "watch": ["horizondays", "toggle", "bigtitle", "hundreddots", "packages", "scenes"]
+        "iphone": ["horizondays", "toggle", "bigtitle", "sensor", "packages", "scenes"],
+        "watch": ["horizondays", "toggle", "bigtitle", "sensor", "packages", "scenes"]
       },
       "needs": [
         {
@@ -28530,8 +28532,8 @@
       "line": "How bad will it get, and is the house ready? Good to have before you need it.",
       "wash": ["#7f9fdc", "#7a4a2a"],
       "faces": {
-        "iphone": ["weather", "windnow", "sensor", "cockpit", "lightcrack", "opening"],
-        "watch": ["weather", "windnow", "sensor", "cockpit"]
+        "iphone": ["weather", "windnow", "sensor", "still"],
+        "watch": ["weather", "windnow", "sensor", "still"]
       },
       "needs": [
         {"words": "Weather", "any": [{"domains": ["weather"]}]}
@@ -28555,7 +28557,7 @@
           "any": [{"domains": ["binary_sensor"], "classes": ["smoke", "moisture", "window"]}]
         }
       ],
-      "fills": "The forecast, warnings, the home battery or the wind, the house's sensors and its doors.",
+      "fills": "The forecast, warnings, the home battery, the wind, and what is still open.",
       "note": "Without a home battery the wind is there. The doors are on the iPhone."
     },
     {
@@ -28619,8 +28621,8 @@
       "line": "What is the score, what do we still need, and who is here?",
       "wash": ["#0c7f8f", "#7a3b2c"],
       "faces": {
-        "iphone": ["gamescore", "tv", "soundbar", "homeline", "lampdots", "todo"],
-        "watch": ["gamescore", "tv", "soundbar", "homeline", "lampdots", "todo"]
+        "iphone": ["gamescore", "tv", "number", "homeline", "lampdots", "todo"],
+        "watch": ["gamescore", "tv", "number", "homeline", "lampdots", "todo"]
       },
       "needs": [
         {"words": "A team that Home Assistant follows, as Team Tracker does", "any": [{"domains": ["sensor"], "attributes": ["team_abbr", "opponent_abbr", "date"]}]}

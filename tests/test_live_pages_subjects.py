@@ -262,11 +262,11 @@ def test_a_game_without_the_tv_or_the_list(lib) -> None:  # noqa: F811
     assert _layout(lib, _of(lib, team), "gameday") == ["gamescore 12x5"]
     tv = thing("media_player.tv", "TV", "a", "off", {"supported_features": 4}, device_class="tv")
     living = [{"id": "a", "name": "Living Room"}]
-    assert _layout(lib, _of(lib, team, tv, areas=living), "gameday") == ["gamescore 12x5", "tv 12x5", "soundbar 12x2"]
+    assert _layout(lib, _of(lib, team, tv, areas=living), "gameday") == ["gamescore 12x5", "tv 12x5", "number 12x2"]
     lamps = [thing(f"light.{at}", f"Lamp {at}", "a", attributes=dict(DIM)) for at in range(2)]
     assert _layout(lib, _of(lib, team, *lamps, areas=living), "gameday") == ["gamescore 12x5", "lampdots 12x2"]
     shop = thing("todo.shopping", "Shopping List", None, "4")
-    assert _layout(lib, _of(lib, team, tv, shop, areas=living), "gameday") == ["gamescore 12x5", "tv 12x5", "soundbar 12x2", "todo 12x8"]
+    assert _layout(lib, _of(lib, team, tv, shop, areas=living), "gameday") == ["gamescore 12x5", "tv 12x5", "number 12x2", "todo 12x8"]
 
 
 def test_health_without_a_sensor_starts_with_the_medicines(lib) -> None:  # noqa: F811

@@ -215,7 +215,8 @@
   "timer 12x4",
   "toggle 12x2",
   "head 12x1",
-  "litwords 12x3",
+  "toggle 6x3, toggle 6x3",
+  "toggle 6x3, toggle 6x3",
   "light 12x2",
   "player 12x2",
   "scenes 12x2"
@@ -224,7 +225,8 @@
   "timer 12x6",
   "toggle 12x3",
   "head 12x2",
-  "litwords 12x5",
+  "toggle 6x4, toggle 6x4",
+  "toggle 12x3",
   "light 12x3",
   "player 12x3",
   "scenes 12x3"
@@ -252,7 +254,7 @@
  "iphone": [
   "gamescore 12x5",
   "tv 12x5",
-  "soundbar 12x2",
+  "number 12x2",
   "homeline 12x2",
   "lampdots 12x2",
   "todo 12x8"
@@ -260,7 +262,7 @@
  "watch": [
   "gamescore 12x7",
   "tv 12x6",
-  "soundbar 12x3",
+  "number 12x3",
   "homeline 12x3",
   "lampdots 12x3",
   "todo 12x6"
@@ -341,7 +343,7 @@
   "toggle 6x3, toggle 6x3",
   "toggle 12x2",
   "bigtitle 12x3",
-  "hundreddots 6x5, packages 6x5",
+  "sensor 6x4, packages 6x4",
   "toggle 12x2",
   "scenes 12x2"
  ],
@@ -350,7 +352,7 @@
   "toggle 6x5, toggle 6x5",
   "toggle 12x3",
   "bigtitle 12x4",
-  "hundreddots 6x6, packages 6x6",
+  "sensor 6x5, packages 6x5",
   "toggle 12x3",
   "scenes 12x3"
  ]
@@ -497,7 +499,7 @@
   "tv 12x5",
   "routine 12x2",
   "keys 6x6, light 3x6, light 3x6",
-  "soundbar 12x2",
+  "number 12x2",
   "light 6x3, light 6x3",
   "shade 6x5, climate 6x5",
   "button 12x2",
@@ -507,7 +509,7 @@
   "tv 12x6",
   "routine 12x3",
   "keys 12x8",
-  "soundbar 12x3",
+  "number 12x3",
   "lampdots 12x3",
   "button 12x3",
   "toggle 12x3"
@@ -662,7 +664,8 @@
   "still 12x4",
   "alarm 12x2",
   "lock 4x4, lock 4x4, garagedoor 4x4",
-  "opening 4x6, opening 4x6, opening 4x6"
+  "opening 6x4, opening 6x4",
+  "opening 12x2"
  ],
  "watch": [
   "still 12x6",
@@ -693,14 +696,13 @@
   "weather 12x8",
   "button 12x2",
   "windnow 6x4, sensor 6x4",
-  "cockpit 12x4",
-  "lightcrack 3x4, lightcrack 3x4, lightcrack 3x4, lightcrack 3x4"
+  "still 12x4"
  ],
  "watch": [
   "weather 12x6",
   "button 12x3",
   "windnow 6x5, sensor 6x5",
-  "cockpit 12x6"
+  "still 12x6"
  ]
 },
 "style": {

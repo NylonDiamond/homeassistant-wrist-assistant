@@ -132,7 +132,7 @@ def test_no_tap_opens_the_house(lib, house: str) -> None:  # noqa: F811
                             # Leaving locks and never opens; a dash has its own slide.
                             assert face in _SLIDES or face in ("routine", "car"), (name, face, entity_id)
                         elif domain in ("scene", "script", "button", "input_button", "switch", "input_boolean", "automation"):
-                            opens = lib.more._opens(row)
+                            opens = lib.home.opens(row)
                             # A garage's own switch is known by the rest of its name.
                             assert not opens or (name == "garage" and lib.looks._harmless(home, row)), (name, face, entity_id)
 
@@ -390,7 +390,7 @@ def test_a_small_home(lib) -> None:  # noqa: F811
         "nightstand": ["bigclock 12x7", "light 12x2"],
         "big": ["bigclock 12x7", "light 12x3", "tv 12x5", "lock 12x3"],
         "kids": ["dressedbear 12x6", "marblejar 6x6, nightowl 6x6"],
-        "storm": ["weather 12x8", "windnow 12x2"],
+        "storm": ["weather 12x8", "windnow 12x2", "still 12x4"],
         "style": ["weather 12x7", "light 12x2", "lock 12x2"],
     }
 
@@ -469,3 +469,29 @@ def test_a_look_that_needs_something_waits_for_it(lib) -> None:  # noqa: F811
     for home in (_of(lib), _of(lib, lamp, areas=[{"id": "a", "name": "Hallway"}]), _of(lib, lamp, areas=[{"id": "a", "name": "Bedroom"}])):
         faces = {_face(lib, home, tile) for name in _NAMES for kind in KINDS for tile in _page(lib, home, name, kind)["items"]}
         assert not faces & {"bedhalves", "doorhooks", "helpcord", "familylines", "finditem", "sliderun"}
+
+
+def test_no_page_starts_a_scene_that_opens_something(lib) -> None:  # noqa: F811
+    home = _full(lib)
+    garage = next(row["id"] for row in home.of("scene") if "garage" in row["id"])
+    for name in lib.tiles.PAGES:
+        for kind in (*KINDS, "ipad"):
+            assert garage not in json.dumps(_page(lib, home, name, kind)), (name, kind)
+
+
+def test_dinner_shows_the_book_and_only_a_timer_for_cooking(lib) -> None:  # noqa: F811
+    home = _full(lib)
+    rows, states = pages_home()
+    booked = _home(lib, rows, states, PAGE_AREAS, FLOORS, PAGE_ENERGY, book={"kids": [], "babies": [], "medicines": []})
+    # A helper with tonight's dinner is a button that does not say it.
+    assert _rows(lib, home, _page(lib, home, "dinner", "iphone"))[0] == "button 12x2"
+    page = _page(lib, booked, "dinner", "iphone")
+    assert _rows(lib, booked, page)[0] == "mealweek 12x8"
+    timers = [tile["entityId"] for tile in page["items"] if tile["entityId"].startswith("timer.")]
+    assert timers and "timer.teeth" not in timers
+
+
+def test_what_may_interrupt_is_named_for_what_it_tells(lib) -> None:  # noqa: F811
+    page = _page(lib, _full(lib), "focus", "iphone")
+    names = [tile["customLabel"] for tile in page["items"] if tile["entityId"].startswith("input_boolean.")]
+    assert {"Doorbell", "Laundry", "Package", "Vacuum"} <= set(names) and "Quiet Doorbell" not in names

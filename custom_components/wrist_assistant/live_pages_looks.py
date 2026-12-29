@@ -12,7 +12,7 @@ They keep the rules of ``live_pages.py``, and a few of their own:
   every device that draws that (``Maker.modern``);
 - a page of one room asks which, and starts with the one whose name fits;
 - what one tap runs has nothing to do with a door, a gate, a garage or an alarm
-  (:func:`_opens`), and a scene that has is left out. A list a tap runs is held
+  (:func:`opens`), and a scene that has is left out. A list a tap runs is held
   by the tile, so nothing joins it later unseen;
 - **Kids** has only what a child may use, and keeps its fun looks; **Big and
   Simple** has no small tile;
@@ -26,12 +26,13 @@ Pure, so it is tested without Home Assistant.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Collection, Iterable, Sequence
 from typing import Any
 
-from .live_home import Home, Row
+from .live_home import Home, Row, opens
 from .live_page_maker import Band, Maker, Tile, is_routine_shade, spread, wide
-from .live_pages_more import _low, _opens, _packages, _printer, _shade_look
+from .live_pages_more import _low, _packages, _printer, _shade_look
 from .live_rows import Thing as _Thing
 from .live_rows import free as _free
 from .live_rows import rows_of as _rows
@@ -54,7 +55,6 @@ STYLES: tuple[tuple[str, str], ...] = (("paper", "Paper"), ("ink", "Ink"), ("neo
 # At most this many of each on one page.
 MAX_CARDS = 8
 MAX_LEVERS = 4
-MAX_KEYS = 6
 MAX_THINGS = {"iphone": 4, "watch": 3}
 
 # Words that say what a room or a thing is for.
@@ -89,8 +89,12 @@ _CONSOLES = (
 )
 _TELLS = ("notify", "notifications", "notification", "doorbell", "laundry", "washer", "dryer", "vacuum", "package", "packages",
           "reminder", "reminders", "announce", "announcements", "calls", "messages")
+_TELLS_END = re.compile(r"\s+notifications?$", re.IGNORECASE)
 _QUIET = ("focus", "do not disturb", "dnd", "in a call", "meeting", "quiet", "on air", "deep work")
+# One that keeps something quiet is on when nothing disturbs.
+_HUSHES = ("quiet", "mute", "muted", "silent", "silence")
 _WORKS = ("focus", "pomodoro", "study", "deep work", "work")
+_COOKS = ("dinner", "kitchen", "cooking", "cook", "oven", "pasta", "rice", "egg", "eggs", "pizza", "food", "stove", "tea")
 _FESTIVE = (
     "christmas", "xmas", "christmas tree", "tree", "fairy lights", "string lights", "garland", "garlands", "holiday", "advent",
     "wreath", "candles", "star", "menorah",
@@ -185,7 +189,7 @@ def _pick(m: Maker, page: str, pick: str | None) -> str | None:
 
 def _safe_scenes(home: Home, area: str | None, words: Collection[str] = ()) -> list[Row]:
     """The scenes of a room, else of the home, that one tap may start."""
-    rows = [row for row in home.scenes(area) if not _opens(row)]
+    rows = home.scenes(area)
     return _by_name(rows, words) if words else rows
 
 
@@ -236,7 +240,7 @@ def _timer(home: Home, *words: str) -> Row | None:
 
 def _switched(home: Home, words: Collection[str]) -> list[Row]:
     """Switches and helpers named so, none that has to do with a door."""
-    return [row for row in _by_name(home.of("switch", "input_boolean"), words) if not _opens(row)]
+    return [row for row in _by_name(home.of("switch", "input_boolean"), words) if not opens(row)]
 
 
 def _lamps_dots(m: Maker, room: str | None, label: str = "Lamps") -> list[Band]:
@@ -429,7 +433,7 @@ def _harmless(home: Home, row: Row) -> bool:
     for, and beside the room's own name nothing of a door."""
     room = set(plain_words(home.area_names.get(row["area_id"] or "", "")).split())
     name = " ".join(word for word in plain_words(name_text(row)).split() if word not in room)
-    return has_word(name, _LEVERS) and not has_word(name, (*_HOT, *_KEEPS_ON)) and not _opens({"id": "", "name": name})
+    return has_word(name, _LEVERS) and not has_word(name, (*_HOT, *_KEEPS_ON)) and not opens({"id": "", "name": name})
 
 
 def _garage(m: Maker, pick: str | None) -> list[Band]:
@@ -508,7 +512,7 @@ def _carried(home: Home, most: int) -> tuple[list[str], list[str]]:
     rows.sort(key=lambda row: (row["state"] == "unavailable", rank[row["id"]], row["name"].casefold(), row["id"]))
     rows = rows[:most]
     devices = {row.get("device_id") for row in rows} - {None, ""}
-    rings = [row for row in _by_name(home.of("button"), _RINGS) if row.get("device_id") in devices and not _opens(row)]
+    rings = [row for row in _by_name(home.of("button"), _RINGS) if row.get("device_id") in devices and not opens(row)]
     return [row["id"] for row in rows], [row["id"] for row in rings][:most]
 
 
@@ -556,7 +560,7 @@ def _movie(m: Maker, pick: str | None) -> list[Band]:
     with_remote = {"remote": remote["id"]} if remote is not None else None
     out = _rows(m, _of(m, tv, "tv", phone=((12, 8), (12, 5)), watch=((12, 6),), label=tv["name"], roles=with_remote, in_room=False))
     out += wide(_movie_button(m, tv), 2 if m.phone else 3)
-    keys = [row for row in home.of("button", "input_button", "script", "scene") if not _opens(row)]
+    keys = [row for row in home.of("button", "input_button", "script", "scene") if not opens(row)]
     snack = _first(_by_name(keys, ("snack", "snacks", "intermission", "popcorn", "movie break")))
     ways = [
         *_switched(home, ("doorbell quiet", "quiet doorbell", "mute doorbell", "silent doorbell", "doorbell silent", "quiet door")),
@@ -607,20 +611,23 @@ def _dinner(m: Maker, _pick: Any) -> list[Band]:
     rooms = [*home.rooms_of("dining"), *home.rooms_of("kitchen")]
     room = next((one for one in rooms if home.lights(one)), None)
     # The week's dinners are kept in the family book, or in a calendar of the
-    # home. A helper that only says today's is shown as it is.
+    # home. A helper that only says today's is a button, which does not even show
+    # what it holds, so it is there only in a home without the book.
     menu = _first(home.found("fridgedoor", "dinner"))
     out: list[Band] = []
-    if menu is not None and domain_of(menu["id"]) != "calendar":
+    said = menu is not None and domain_of(menu["id"]) != "calendar"
+    if said and (home.book is None or not m.subjects):
         out = wide(m.button(menu, "Tonight"), low)
     elif m.subjects and (menu is not None or home.book is not None):
-        roles = {"calendar": menu["id"]} if menu is not None else None
+        roles = {"calendar": menu["id"]} if menu is not None and not said else None
         out = _rows(m, _free(m, "mealweek", lambda: m.free("mealweek", "Dinner", roles, held=("calendar",)), ((12, 8),), ((12, 12),)))
     out += _rows(m, _free(m, "homeline", lambda: m.free("homeline", "Dinner With"), ((12, 2),) if out else ((12, 3), (12, 2)),
                           ((12, 3),) if out else ((12, 4), (12, 3))))
     oven = _first(home.appliances("oven"))
     dish = _first(home.appliances("dish"))
-    clock = _of(m, _first(home.timers()), "timer", phone=((12, 4),), watch=((12, 6),), in_room=False)
-    out += _rows(m, clock)
+    # Not the timer for the teeth or for the homework.
+    cooks = [*_by_name(home.timers(), _COOKS), *(row for row in home.timers() if row["area_id"] in rooms)]
+    out += _rows(m, _of(m, _first(cooks), "timer", phone=((12, 4),), watch=((12, 6),), in_room=False))
     out += _rows(m, *(_whole(m, m.appliance(one), *(((6, 5), (12, 4)) if m.phone else ((6, 5), (12, 3)))) for one in (oven, dish) if one))
     if room is not None:
         # A table in the kitchen has its lamps among the kitchen's.
@@ -708,15 +715,15 @@ def _focus(m: Maker, _pick: Any) -> list[Band]:
     tells = [
         row
         for row in _by_name(home.of("input_boolean", "switch", "automation"), _TELLS)
-        if not _opens(row) and row is not sign and home.meter(row) is None
-    ][:MAX_KEYS]
+        if not opens(row) and row is not sign and home.meter(row) is None and not has_word(name_text(row), _HUSHES)
+    ][: 4 if m.phone else 3]
     if tells:
         head = wide(m.head("May Interrupt You"), 1 if m.phone else 2)
-        if len(tells) >= 3:
-            words = m.free("litwords", "May Interrupt You", {"keys": [row["id"] for row in tells]}, held=("keys",))
-            out += head + wide(words, 3 if m.phone else 5)
-        else:
-            out += head + spread([m.entity(first_face(row, subjects=False) or "toggle", row) for row in tells], {1: _low(m)}, 1)
+        # The heading says what they are: "Doorbell Notifications" is "Doorbell".
+        out += head + spread(
+            [m.entity(first_face(row, subjects=False) or "toggle", row, _TELLS_END.sub("", home.label(row)) or None) for row in tells],
+            {1: _low(m), 2: 3 if m.phone else 4},
+        )
     lamp = _lamp(m, _first(home.lamps(room)) if room is not None else None, "light", phone=((12, 2),), watch=((12, 3),))
     out += _rows(m, lamp)
     sound = _speaks(home, room, 512) if room is not None else None
@@ -754,7 +761,7 @@ def _workout(m: Maker, pick: str | None) -> list[Band]:
 
 def _holidays(m: Maker, _pick: Any) -> list[Band]:
     home = m.home
-    scenes = [row for row in home.of("scene") if not _opens(row) and not has_word(name_text(row), _AWAY)]
+    scenes = [row for row in home.of("scene") if not opens(row) and not has_word(name_text(row), _AWAY)]
     room = next(iter(_of_kind(home, "living")), None)
     # Carols where everybody is, and nobody who sleeps is woken.
     awake = [row for row in home.speakers() if home.kind_of(row["area_id"]) not in ("bedroom", "bath")]
@@ -764,13 +771,13 @@ def _holidays(m: Maker, _pick: Any) -> list[Band]:
         return []
     christmas = {"name": "Christmas", "date": "2026-12-25", "yearly": True}
     until = _free(m, "horizondays", lambda: m.free("horizondays", "Christmas", options=christmas), ((12, 6),), ((6, 7), (12, 7)))
-    box = _free(m, "packages", lambda: _packages(m)[0], ((6, 5),), ((6, 6),)) if _packages(m)[0] is not None else None
+    box = _free(m, "packages", lambda: _packages(m)[0], ((6, 4),), ((6, 5),)) if _packages(m)[0] is not None else None
     out = _rows(m, until)
     lit = [
         row
         for row in _by_name(home.of("switch", "input_boolean", "light"), _FESTIVE)
         if (domain_of(row["id"]) == "light" or (has_word(name_text(row), _FESTIVE_SWITCH) and not has_word(name_text(row), _NO_LIGHT)))
-        and not _opens(row) and home.of(domain_of(row["id"]))
+        and not opens(row) and home.of(domain_of(row["id"]))
     ][:MAX_LEVERS]
     # Each light of the feast by its own name, to turn on with one tap.
     out += spread(
@@ -781,12 +788,15 @@ def _holidays(m: Maker, _pick: Any) -> list[Band]:
     fire = _of(m, _first(row for row in fires if row not in lit), "toggle", "light", phone=((6, 4), (12, 2)), watch=((12, 3),),
                in_room=False)
     water = _first(row for row in _by_name(home.of("sensor"), ("tree", "christmas tree", "tree water")) if face_fits("hundreddots", row))
-    dots = _of(m, water, "hundreddots", phone=((6, 5), (12, 3)), watch=((6, 6),), label="Tree Water", in_room=False)
+    dots = _of(m, water, "hundreddots", phone=((6, 4), (12, 2)), watch=((6, 5),), label="Tree Water", in_room=False)
     out += _rows(m, _of(m, speaker or any_player, "musicbox", phone=((12, 3),), watch=((12, 4),), label="Carols"))
     out += _rows(m, dots, box) + _rows(m, fire)
     if scenes:
-        ids = [row["id"] for row in scenes if has_word(name_text(row), _FESTIVE)] or [row["id"] for row in scenes]
-        out += wide(m.free("scenes", "Scenes", {"scenes": ids[:4]}, held=("scenes",)), _low(m))
+        # Those of the feast, else the living room's, whose names are short there.
+        ids = [row["id"] for row in scenes if has_word(name_text(row), _FESTIVE)]
+        own = None if ids or room is None else m.scenes(room, home.area_names[room])
+        ids = ids or [row["id"] for row in scenes]
+        out += wide(own or m.free("scenes", "Scenes", {"scenes": ids[:3]}, held=("scenes",)), _low(m))
     return out
 
 
@@ -847,7 +857,7 @@ def _big(m: Maker, pick: str | None) -> list[Band]:
     warm = _first(home.of("climate", area=room)) or _first(home.climates())
     out += _rows(m, _of(m, warm, "warmwords", phone=((12, 5),), watch=((12, 7),), in_room=False))
     out += spread(m.locks(home.locks()[:1]), {1: 3 if m.phone else 4})
-    calls = [row for row in _by_name(home.of("script", "scene", "input_button", "button"), _HELP) if not _opens(row)]
+    calls = [row for row in _by_name(home.of("script", "scene", "input_button", "button"), _HELP) if not opens(row)]
     # A slide, so that nobody calls by leaning on it.
     return out + (wide(m.entity("helpcord", calls[0], "Call for Help"), 3 if m.phone else 4) if calls else [])
 
@@ -920,15 +930,8 @@ def _storm(m: Maker, _pick: Any) -> list[Band]:
         _of(m, home.weather(), "windsock", phone=((6, 4),), watch=((6, 5),), label="Wind", in_room=False),
         _of(m, battery, "sensor", phone=((6, 4),), watch=((6, 5),), label="Battery", in_room=False),
     )
-    warned = ("smoke", "gas", "leaks", "cold", "windows", "power", "online")
-    if any(home.found("cockpit", role) for role in warned):
-        out += wide(m.free("cockpit", "The House"), 4 if m.phone else 6)
-    if not m.phone:
-        return out
-    doors = [row for row in home.openings() if face_fits("lightcrack", row)][:4]
-    if len(doors) == 1:
-        return out + spread([m.entity("opening", doors[0])], {1: 2})
-    return out + _rows(m, *(_of(m, row, "lightcrack", phone=((3, 4), (4, 4)), in_room=False) for row in doors))
+    # What is still open or wet, each with its own name.
+    return out + wide(m.still(storm=True), 4 if m.phone else 6)
 
 
 def _sunpower(m: Maker, _pick: Any) -> list[Band]:
@@ -949,7 +952,7 @@ def _sunpower(m: Maker, _pick: Any) -> list[Band]:
     if m.phone:
         level = _of(m, battery, "sensor", phone=((12, 2), (6, 4)), label="Home Battery", in_room=False)
         out += _rows(m, level)
-        own = [row for row in _by_name(home.of("automation"), _SUNNY) if not _opens(row)]
+        own = [row for row in _by_name(home.of("automation"), _SUNNY) if not opens(row)]
         own = [row for row in own if not has_word(name_text(row), ("sunset", "sunrise", "sunday"))]
         out += spread([m.entity("automation", row) for row in own[:2]], {1: 2}, 1)
     return out

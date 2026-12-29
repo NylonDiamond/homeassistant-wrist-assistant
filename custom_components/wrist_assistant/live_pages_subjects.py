@@ -28,10 +28,10 @@ import math
 from collections.abc import Callable, Collection, Sequence
 from typing import Any
 
-from .live_home import Home, Row
+from .live_home import Home, Row, opens
 from .live_page_maker import Band, Maker, wide
 from .live_pages_looks import _by_name, _can, _first, _lamps_dots, _speaks, _timer
-from .live_pages_more import _finds, _low, _opens, _printer
+from .live_pages_more import _finds, _low, _printer
 from .live_rows import free as _free
 from .live_rows import rows_of as _rows
 from .live_rows import thing as _of
@@ -117,7 +117,7 @@ def _scale(home: Home) -> Row | None:
 
 
 def _blocker(home: Home) -> Row | None:
-    return _first(row for row in home.of("switch") if face_fits("mothlamp", row) and not _opens(row))
+    return _first(row for row in home.of("switch") if face_fits("mothlamp", row) and not opens(row))
 
 
 def _seat(home: Home, wanted: Callable[[str], Any]) -> str | None:

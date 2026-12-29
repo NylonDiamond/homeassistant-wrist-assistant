@@ -824,7 +824,7 @@ def test_the_fixture_is_what_this_code_makes(lib) -> None:
     rows, states = full_home()
     more = _home(lib, rows, states, MORE_AREAS)
     rows, states = pages_home()
-    third = _home(lib, rows, states, PAGE_AREAS, energy=PAGE_ENERGY)
+    third = _home(lib, rows, states, PAGE_AREAS, energy=PAGE_ENERGY, book=BOOK)
     rows, states = subjects_home()
     last = _home(lib, rows, states, SUBJECT_AREAS, energy=PAGE_ENERGY, book=BOOK)
     homes = {**dict.fromkeys(lib.tiles.PAGES, last), **dict.fromkeys(lib.looks.LOOK_LAYOUTS, third), **dict.fromkeys(lib.more.MORE_LAYOUTS, more), **dict.fromkeys(_NAMES, home)}
@@ -839,6 +839,18 @@ def test_the_fixture_is_what_this_code_makes(lib) -> None:
                 },
             }
             for row in rows
+        },
+        # Where each thing is, as the panel has it (``frontend/dev/live-pages.ts``).
+        "home": {
+            "areas": {area["id"]: {"name": area["name"]} for area in SUBJECT_AREAS},
+            "devices": {row["device_id"]: {"name": row["device_name"]} for row in rows if row["device_id"]},
+            "entities": {
+                row["id"]: {
+                    key: row[of] for key, of in (("area_id", "area_id"), ("device_id", "device_id"), ("platform", "platform"), ("entity_category", "entity_category"))
+                    if row.get(of)
+                }
+                for row in rows
+            },
         },
         "choices": lib.pages.page_choices(last),
         "pages": {

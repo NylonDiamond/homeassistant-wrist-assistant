@@ -48,7 +48,8 @@ HIGH: dict[str, dict[str, dict[int, int]]] = {
         "light": {1: 2, 2: 3, 3: 6},
         "lock": {1: 2, 2: 4, 3: 4},
         "garagedoor": {1: 2, 2: 4, 3: 4},
-        "opening": {1: 2, 2: 4, 3: 6},
+        # No three in a row: "Kitchen Window" is only "Window" there.
+        "opening": {1: 2, 2: 4},
         "shade": {1: 5, 2: 5},
         "curtain": {1: 5, 2: 5},
         "awning": {1: 5, 2: 5},
@@ -363,13 +364,17 @@ class Maker:
         name = self.home.area_names[area_id]
         return self.free("room", name, options={"area": area_id}, icon=room_icon(name) or "house.fill")
 
-    def still(self, night: bool = False) -> Tile | None:
+    def still(self, night: bool = False, storm: bool = False) -> Tile | None:
+        """What is still open; before bed also what is on, and in bad weather
+        what is wet."""
         home = self.home
-        if not (home.locks() or home.gates() or home.way_in() or (night and home.lights())):
+        if not (home.locks() or home.gates() or home.way_in() or (night and home.lights()) or (storm and home.leaks())):
             return None
         options: dict[str, Any] = {"skip": home.not_the_house()}
         if night:
             options.update(watch=["doors", "windows", "locks", "lights", "leaks"], calm="night")
+        if storm:
+            options["watch"] = ["doors", "windows", "locks", "leaks"]
         return self.free("still", "Before bed" if night else "Still open", options=options)
 
     def alarms(self, most: int = 1) -> list[Tile]:
