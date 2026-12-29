@@ -71,7 +71,7 @@ export function tankOf(t: LiveDraw): Tank {
   return { ...tank, gone: false, share, amount, number: share === undefined ? amountWords(value, "") : String(Math.round(share * 100)), unit: share === undefined ? unit : "%", low: share !== undefined && share <= lowAt + 0.0001 };
 }
 
-const leftWords = (s: Tank, short: boolean): string => (s.days !== undefined ? `About ${s.days} ${s.days === 1 ? "day" : "days"}${short ? "" : " left"}` : s.low ? "Low" : "");
+const leftWords = (s: Tank, short: boolean): string => (s.days !== undefined ? `About ${s.days} ${s.days === 1 ? "day" : "days"}${short ? "" : " left"}` : s.low ? (s.share === 0 ? "Empty" : "Low") : "");
 const numberWords = (s: Tank) => html`${s.number}${s.unit === "" ? nothing : html`<small class=${s.unit === "%" ? "" : "u"}>${s.unit}</small>`}`;
 
 /** Where the words stand, so that the edge of what is in the tank never goes

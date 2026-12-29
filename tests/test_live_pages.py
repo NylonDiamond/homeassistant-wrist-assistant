@@ -531,6 +531,14 @@ def test_which_pages_a_home_can_fill_and_what_is_asked(lib) -> None:
     assert next(page for page in empty if page["kind"] == "security")["why"] == "No locks or door sensors yet"
 
 
+def test_a_page_that_is_ahead_of_its_tiles_is_left_out_and_takes_no_other_with_it(lib, monkeypatch) -> None:
+    every = [page["kind"] for page in lib.pages.page_choices(_home(lib))]
+    monkeypatch.delitem(lib.tiles.FACES, "steadyriver")
+    left = [page["kind"] for page in lib.pages.page_choices(_home(lib))]
+    assert "health" in every
+    assert left == [kind for kind in every if kind != "health"]
+
+
 def test_two_bedrooms_are_asked_about_the_main_one_first(lib) -> None:
     areas = [{"id": word, "name": name} for word, name in (("guest", "Guest Bedroom"), ("kids", "Kids Bedroom"), ("main", "Main Bedroom"))]
     home = _of(

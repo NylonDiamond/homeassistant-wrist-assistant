@@ -24574,7 +24574,12 @@
             "elapsed",
             "time",
             "timer",
-            "duration"
+            "duration",
+            "cooking",
+            "state",
+            "status",
+            "pellet",
+            "signal"
           ],
           "many": true,
           "needed": true,

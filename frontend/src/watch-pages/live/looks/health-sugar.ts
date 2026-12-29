@@ -123,7 +123,7 @@ const ARROW = "M-41 0H35M5 -33L38 0L5 33";
 function mark(s: Sugar, px: number): TemplateResult | typeof nothing {
   if (s.value === undefined) return nothing;
   const a = s.trend;
-  return html`<div class="he4mk ink" style=${`font-size:${px}px${s.old ? ";color:#a9adb6" : ""}`}>${s.figure}${a === undefined ? nothing : html`<svg viewBox="-50 -50 100 100" style=${`color:${colorOf(s)}`} aria-hidden="true"><g transform=${`rotate(${a[0]})`}>${a[1] ? svg`<path d=${ARROW} transform="translate(0 -27) scale(.8)"/><path d=${ARROW} transform="translate(0 27) scale(.8)"/>` : svg`<path d=${ARROW}/>`}</g></svg>`}</div>`;
+  return html`<div class="he4mk ink" style=${`font-size:${px}px${s.old ? ";color:#a9adb6" : ""}`}>${s.figure}${a === undefined ? nothing : html`<svg viewBox="-50 -50 100 100" style=${`color:${colorOf(s)}${a[1] ? ";margin-left:.24em" : ""}`} aria-hidden="true"><g transform=${`rotate(${a[0]})`}>${a[1] ? svg`<path d=${ARROW} transform="translate(0 -27) scale(.8)"/><path d=${ARROW} transform="translate(0 27) scale(.8)"/>` : svg`<path d=${ARROW}/>`}</g></svg>`}</div>`;
 }
 
 /** Name and word; of an old one its age is the biggest. */
@@ -166,7 +166,7 @@ function graph(s: Sugar, id: string, wide: number, x0: number, x1: number, y0: n
   };
 }
 /** How wide the number and its arrow are. */
-const markWide = (s: Sugar, px: number): number => (s.value === undefined ? 0 : wordsWidth(s.figure, px) - s.figure.length * px * 0.045 + (s.trend === undefined ? 0 : px * 0.84));
+const markWide = (s: Sugar, px: number): number => (s.value === undefined ? 0 : wordsWidth(s.figure, px) - s.figure.length * px * 0.045 + (s.trend === undefined ? 0 : px * (s.trend[1] ? 0.94 : 0.84)));
 
 const glucose: LiveStill = (t) => {
   const s = sugarOf(t), b = t.box, w = b.watch, { w: W, h: H } = b, id = artId("gl"), wide = W > (w ? 150 : 260);

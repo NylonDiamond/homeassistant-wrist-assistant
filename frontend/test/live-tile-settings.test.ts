@@ -223,7 +223,7 @@ describe("an option that names somebody of the family book", () => {
 
   it("asks each list where it is", async () => {
     const baby = await shown(async () => ({ babies: [{ id: "mia23456", name: "Mia" }] }), undefined, { ...kid, key: "baby" });
-    expect([baby.options, baby.asked]).toEqual([["Everybody", "Mia"], [{ type: "wrist_assistant/baby_get", hours: 1 }]]);
+    expect([baby.options, baby.asked]).toEqual([["The first one", "Mia"], [{ type: "wrist_assistant/baby_get", hours: 1 }]]);
     const who = await shown(async () => ({ people: [{ id: "ann23456", name: "Ann" }] }), undefined, { ...kid, key: "who" });
     expect([who.options, who.asked]).toEqual([["Everybody", "Ann"], [{ type: "wrist_assistant/medicines_get" }]]);
   });

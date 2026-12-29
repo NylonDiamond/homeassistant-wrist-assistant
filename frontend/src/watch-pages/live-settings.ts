@@ -60,6 +60,8 @@ export const LIVE_WORDS = {
   asking: "Asking Home Assistant…",
   noPicks: "Nothing to pick from here.",
   everybody: "Everybody",
+  // A baby's tile has room for one.
+  firstBaby: "The first one",
   noBook: "The family book cannot be read just now.",
   noFolder: "No folder",
   noFolders: "The folders cannot be read just now.",
@@ -261,9 +263,9 @@ function renderOption(host: TileSettingsHost, face: LiveFace, option: LiveOption
       const now = picks === undefined ? (asking ? LIVE_WORDS.asking : "The one picked before") : LIVE_BOOK_WORDS[key].gone;
       const says = asking ? undefined : picks === undefined ? LIVE_WORDS.noBook : picks.length === 0 ? LIVE_BOOK_WORDS[key].none : undefined;
       return html`${menuField(option.label, {
-        options: [{ value: "", label: LIVE_WORDS.everybody }, ...(known ? [] : [{ value: held, label: now, disabled: true }]), ...(picks ?? []).map((one) => ({ value: one.value, label: one.name }))],
+        options: [{ value: "", label: key === "baby" ? LIVE_WORDS.firstBaby : LIVE_WORDS.everybody }, ...(known ? [] : [{ value: held, label: now, disabled: true }]), ...(picks ?? []).map((one) => ({ value: one.value, label: one.name }))],
         selected: held,
-      }, (v) => set(v === "" ? null : v))}${says === undefined ? why : html`<div class="hint ts-under" role="status">${says}</div>`}`;
+      }, (v) => set(v === "" ? null : v))}${says === undefined ? nothing : html`<div class="hint ts-under" role="status">${says}</div>`}`;
     }
     case "folder": {
       const { picks, asking } = liveFolderPicks(host);
