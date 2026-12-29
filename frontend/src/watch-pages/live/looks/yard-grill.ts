@@ -7,6 +7,7 @@ import { liveMark } from "../../live-tiles.js";
 import { minutesOf } from "../art.js";
 import { firstFit, sizeFor } from "../fit.js";
 import type { LivePlain } from "../dress/plain.js";
+import { tallOf } from "../tall.js";
 import { type LiveBox, type LiveDraw, type LiveStill, NO_READING, type TemplateResult, arc, artId, cut, f, given, heatWords, html, isCelsius, isGone, isWide, lg, lh, line, nothing, numberOf, probeHeat, rule, scene, share, timeWords } from "./yard-kit.js";
 
 export interface Probe {
@@ -236,6 +237,8 @@ function columns(b: LiveBox, s: Grill, id: string, defs: string): TemplateResult
 const isRow = (b: LiveBox, probes: number): boolean => b.low || (!b.watch && ((b.w > 370 && b.h < 112) || (probes > 1 && b.w >= 300 && b.h < 135)));
 
 const grill: LiveStill = (t) => {
+  const tall = tallOf("grill", t);
+  if (tall !== undefined) return tall;
   const b = t.box,
     w = b.watch,
     s = grillOf(t),
