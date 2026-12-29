@@ -1,19 +1,15 @@
-// The six pages of the new subjects (`live_pages_subjects.py`), as far as only
-// the table with every new face can tell. Until all of them are there these
-// tests are skipped, and the skipped one names those that are not. Then
-// `PAGES_THAT_WAIT` is empty and the tests of all pages hold these too.
+// The six pages of the new subjects (`live_pages_subjects.py`), held to the
+// table itself.
 
 import { describe, expect, it } from "vitest";
 import raw from "../src/watch-pages/live-tiles.json";
 import { LIVE_PAGES, liveFace, liveIsSubject, liveNeedHolds, livePage } from "../src/watch-pages/live-tiles.js";
 import { READY_GROUPS, readyGroupOf, readyNeedsSubjects } from "../src/watch-pages/ready-pages.js";
-import { FACES_THAT_WAIT, PAGES_THAT_WAIT } from "./live-subject-faces.js";
 
 const pages = LIVE_PAGES.filter((page) => readyNeedsSubjects(page.id));
 
-describe.skipIf(FACES_THAT_WAIT.length > 0)(`the six pages, once the table has ${FACES_THAT_WAIT.join(", ") || "every face"}`, () => {
+describe("the six pages and the table", () => {
   it("name faces that are there", () => {
-    expect(PAGES_THAT_WAIT.size).toBe(0);
     for (const page of pages) for (const id of [...page.faces.iphone, ...page.faces.watch]) expect(liveFace(id) !== undefined || id in raw.plain, `${page.id} ${id}`).toBe(true);
   });
 
