@@ -69,6 +69,10 @@ LOOK_FACES: frozenset[str] = frozenset(
 SUBJECT_FACES: frozenset[str] = frozenset(
     face["id"] for face in TABLE["faces"] if (face["board"] or 0) >= 53
 )
+# The two for an ad blocker, whose pause must never last (timed_actions.py).
+AD_BLOCKER_FACES = ("adblock", "mothlamp")
+# Those of a switch that only a hold and a slide over the whole tile may turn on.
+SLIDE_TO_START_FACES: frozenset[str] = frozenset({"sauna", "saunaglass"})
 DRESS_KEY = "dress"
 
 # The first app that draws live tiles, by platform (device_platform.py). A
@@ -260,6 +264,23 @@ def face_fits(face: str, row: Mapping[str, Any], found: Collection[str] = ()) ->
     """Whether the face is offered for the entity. ``found`` are the roles
     something was found for (:func:`found_roles`)."""
     return any(_fit_holds(fit, row, found) for fit in FACES[face]["fits"])
+
+
+def is_ad_blocker(row: Mapping[str, Any]) -> bool:
+    """Whether the switch is an ad blocker: one of its faces is offered for it."""
+    return any(face_fits(face, row) for face in AD_BLOCKER_FACES)
+
+
+def slides_to_start(document: Mapping[str, Any], entity_id: str) -> bool:
+    """Whether a device's pages have a tile of this switch that starts it only
+    with a slide."""
+    pages = document.get("pages")
+    return any(
+        isinstance(tile, Mapping) and tile.get("entityId") == entity_id and is_live(tile)
+        and _live(tile).get("face") in SLIDE_TO_START_FACES
+        for page in (pages if isinstance(pages, list) else ()) if isinstance(page, Mapping)
+        for tile in (page.get("items") if isinstance(page.get("items"), list) else ())
+    )
 
 
 def first_face(

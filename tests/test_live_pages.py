@@ -490,8 +490,13 @@ def test_a_room_page_is_live_only_for_a_device_that_draws_it(lib, monkeypatch) -
         assert build("storm", live=True, newer=True, looks=True, subjects=True, device_kind=device)["items"]
     assert all(page["ready"] for page in choices["pages"] if page["kind"] in _NAMES) and choices["rooms"]
     # The family book is asked who is in it, and the page is made for them.
-    book = types.SimpleNamespace(ids=lambda: {"kids": ["kidmia22"], "babies": [], "medicines": []})
+    book = types.SimpleNamespace(ids=lambda: {"kids": ["kidmia22"], "babies": [], "medicines": []}, is_read=False)
     hass.data["wrist_assistant"] = types.SimpleNamespace(family_book=book)
+    # One the disk did not give is no empty one, so nothing is made of it.
+    with pytest.raises(lib.ready.ReadyPageError) as err:
+        build("chores", live=True, newer=True, looks=True, subjects=True)
+    assert err.value.code == "empty"
+    book.is_read = True
     chores = build("chores", live=True, newer=True, looks=True, subjects=True)
     assert [tile["live"].get("set") for tile in chores["items"][:2]] == [{"kid": "kidmia22"}, None]
     assert kinds()[:3] == ["home", "chores", "security"]

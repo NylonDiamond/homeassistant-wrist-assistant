@@ -555,7 +555,7 @@ def _book_ids(hass: Any) -> dict[str, list[str]] | None:
     from .const import DOMAIN
 
     book = getattr(getattr(hass, "data", {}).get(DOMAIN), "family_book", None)
-    return book.ids() if book is not None else None
+    return book.ids() if book is not None and book.is_read else None
 
 
 def device_draws_live(entry: Any, kind: str, said: Any = None) -> bool:

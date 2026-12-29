@@ -823,6 +823,8 @@ def _service_env(handler: Any, window: float = 0.05) -> tuple[Any, Any, list, li
             "_log_late_service_failure",
             "_not_permitted_response",
             "_signed_refusal_response",
+            "_would_start_by_a_tap",
+            "SLIDE_TO_START_MESSAGE",
             "NOT_PERMITTED_ERROR",
             "NOT_PERMITTED_MESSAGE",
             "NOT_PERMITTED_STATUS",
@@ -905,6 +907,71 @@ def test_a_refused_call_inside_the_window_is_a_signed_409_not_permitted(caplog) 
     # One line for the refusal, not a second for a "failed" call.
     logged = [r for r in caplog.records if r.name == "test_service_refusal"]
     assert len(logged) == 1 and logged[0].levelno == logging.WARNING
+
+
+_SAUNA = "switch.barrel_sauna"
+
+
+def _sauna_env(*, draws: bool = False, state: str = "off", face: str = "sauna", pages: Any = None) -> tuple[Any, Any, list]:
+    """A device whose page has the tile of a sauna that is a switch, and
+    whether its app draws that tile."""
+    async def works() -> None:
+        return None
+
+    unavailable = type("WatchConfigUnavailableError", (Exception,), {})
+    namespace, hass, calls, _signed = _service_env(works)
+    spec = importlib.util.spec_from_file_location("wa_sauna_live_tiles", _MODULE.with_name("live_tiles.py"))
+    live_tiles = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(live_tiles)
+    tile = {"id": "A", "entityId": _SAUNA, "tileControl": "live", "live": {"face": face}}
+    document = {"pages": [None, {"items": [{"id": "B", "entityId": "switch.fan"}, tile]}]} if pages is None else pages
+
+    def get(watch_id: str, kind: str) -> Any:
+        assert (watch_id, kind) == ("SIMULATOR", "pages")
+        if document == "unreadable":
+            raise unavailable
+        return types.SimpleNamespace(document=document) if document else None
+
+    namespace.update(
+        slides_to_start=live_tiles.slides_to_start, device_draws_subjects=lambda entry, kind: draws,
+        _caller_is_iphone=lambda _ctx: False, WatchConfigUnavailableError=unavailable,
+    )
+    hass.states = types.SimpleNamespace(get=lambda _id: types.SimpleNamespace(state=state))
+    data = types.SimpleNamespace(
+        widget_secret_store=types.SimpleNamespace(get=lambda _id: None), watch_config_store=types.SimpleNamespace(get=get)
+    )
+
+    def ask(**payload: Any) -> Any:
+        ctx = _ServiceCtx(hass, {"domain": "switch", "service": "toggle", "entity_id": _SAUNA, **payload})
+        ctx.domain_data = data
+        return asyncio.run(namespace["_op_service"](ctx))
+
+    return ask, hass, calls
+
+
+@pytest.mark.parametrize("asked", [
+    {}, {"service": "turn_on"}, {"domain": "homeassistant"}, {"entity_id": None, "service_data": {"entity_id": [_SAUNA]}},
+    {"entity_id": f"switch.fan, {_SAUNA}"},
+])
+def test_an_app_too_old_for_the_sauna_tile_cannot_start_the_heat_with_a_tap(asked) -> None:
+    for face in ("sauna", "saunaglass"):
+        ask, _hass, calls = _sauna_env(face=face)
+        reply = ask(**asked)
+        assert reply.status == 400 and calls == []
+        assert reply.body == {"ok": False, "error": "Update HouseLit on this device to start the sauna."}
+
+
+def test_what_an_app_too_old_for_the_sauna_tile_still_does() -> None:
+    # Off always goes, and so does every other switch and service.
+    ask, _hass, calls = _sauna_env(state="on")
+    assert ask().status == ask(service="turn_off").status == 200 and len(calls) == 2
+    ask, _hass, calls = _sauna_env()
+    assert ask(service="turn_off").status == ask(entity_id="switch.fan").status == ask(domain="light", entity_id="light.a").status == 200
+    # An app that draws the tile, and a device with no such tile: a plain button
+    # somebody made of it is their own choice.
+    for more in ({"draws": True}, {"face": "toggle"}, {"pages": {}}, {"pages": {"pages": "odd"}}, {"pages": "unreadable"}):
+        ask, _hass, calls = _sauna_env(**more)
+        assert ask().status == 200 and len(calls) == 1, more
 
 
 def test_a_blocking_call_refused_for_the_user_s_rights_is_the_same_409() -> None:
