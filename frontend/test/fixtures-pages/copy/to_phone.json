@@ -15,7 +15,7 @@
 {"page":"focus","expected":[["timer",0,0,12,6],["input_boolean",0,6,12,4],["live",0,10,12,2],["input_boolean",0,12,12,7],["input_boolean",0,19,12,7],["input_boolean",0,26,12,6],["input_boolean",0,32,12,6],["light",0,38,12,3],["media_player",0,41,12,2],["live",0,43,12,4]]},
 {"page":"game","expected":[["timer",0,0,12,10],["live",0,10,4,10],["live",4,10,4,10],["live",8,10,4,10],["remote",0,20,12,8],["live",0,28,12,4],["light",0,32,6,6],["light",6,32,6,6],["lock",0,38,12,3]]},
 {"page":"gameday","expected":[["sensor",0,0,12,13],["media_player",0,13,12,8],["media_player",0,21,12,3],["live",0,24,12,3],["live",0,27,12,3],["todo",0,30,12,12]]},
-{"page":"garage","expected":[["cover",0,0,12,10],["switch",0,10,6,5],["switch",6,10,6,5],["switch",0,15,12,3],["light",0,18,12,3],["live",0,21,12,10],["binary_sensor",0,31,12,3],["sensor",0,34,12,8]]},
+{"page":"garage","expected":[["cover",0,0,12,10],["switch",0,10,6,5],["switch",6,10,6,5],["switch",0,15,12,3],["light",0,18,12,3],["live",0,21,12,7],["binary_sensor",0,28,12,7],["sensor",0,35,12,7]]},
 {"page":"guests","expected":[["live",0,0,12,14],["light",0,14,12,7],["climate",0,21,12,6],["cover",0,27,12,4],["switch",0,31,12,7],["media_player",0,38,12,4]]},
 {"page":"hallway","expected":[["live",0,0,12,12],["weather",0,12,12,8],["lock",0,20,12,4],["live",0,24,12,10],["light",0,34,12,4],["live",0,38,12,3]]},
 {"page":"health","expected":[["sensor",0,0,12,14],["sensor",0,14,12,7],["live",0,21,12,11],["sensor",0,32,6,8],["live",6,32,6,8],["fan",0,40,12,2]]},

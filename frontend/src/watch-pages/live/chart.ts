@@ -38,6 +38,7 @@ export const stepAt = (scale: Scale, v: number): Step | undefined => scale.steps
 /** A day of each kind, every two hours, from 0 (its lowest) to 1 (now). */
 const DAYS: Readonly<Record<string, readonly [part: number, shape: readonly number[]]>> = {
   co2: [0.644, [0.62, 0.42, 0.24, 0.12, 0.06, 0.34, 0.2, 0.1, 0.13, 0.12, 0.3, 0.7, 1]],
+  co: [0.2, [0.9, 0.7, 0.6, 0.5, 0.45, 0.6, 0.9, 1.2, 1.1, 0.9, 1.05, 1.15, 1]],
   temp: [6, [0.9, 0.6, 0.35, 0.2, 0.05, 0.4, 0.75, 0.7, 0.8, 0.78, 0.85, 1.05, 1]],
   humidity: [12, [0.8, 0.9, 1, 1.05, 1.1, 1.7, 0.9, 0.6, 0.5, 0.45, 0.7, 1.2, 1]],
   pm25: [1.5, [1.1, 1, 0.9, 0.8, 0.9, 1.5, 1.1, 0.9, 0.9, 1, 2.1, 1.6, 1]],
@@ -47,7 +48,7 @@ const DAYS: Readonly<Record<string, readonly [part: number, shape: readonly numb
   meter: [0.55, [0, 0.02, 0.05, 0.07, 0.1, 0.2, 0.32, 0.42, 0.5, 0.6, 0.75, 0.9, 1]],
 };
 /** Of these the day's swing is a part of the value, not a number of its own. */
-const BY_PART: ReadonlySet<string> = new Set(["co2", "pm25", "other", "meter"]);
+const BY_PART: ReadonlySet<string> = new Set(["co2", "co", "pm25", "other", "meter"]);
 
 interface Reading {
   name: string;
@@ -74,7 +75,7 @@ export function dayOf(type: string, v: number, celsius: boolean, seed: number, l
 /** A number as it reads best: a kind of the table whole (halves of a degree in
  * Celsius), any other by its size. */
 export function readingWords(v: number, type: string, celsius: boolean): string {
-  if (type !== "other" && type !== "meter") return digits(v, celsius && type !== "humidity" && type !== "co2" && type !== "pm25" ? 1 : 0);
+  if (type !== "other" && type !== "meter") return digits(v, celsius && type !== "humidity" && type !== "co2" && type !== "co" && type !== "pm25" ? 1 : 0);
   const size = Math.abs(v);
   return size >= 100_000 ? `${digits(v / 1000, 0)}k` : digits(v, size >= 100 ? 0 : size >= 10 ? 1 : 2);
 }

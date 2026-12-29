@@ -40,6 +40,7 @@ from .live_rows import rows_of as _rows
 from .live_rows import thing as _of
 from .live_rows import whole as _whole
 from .live_tiles import (
+    auto_choice,
     domain_of,
     face_fits,
     first_face,
@@ -502,13 +503,24 @@ def _garage(m: Maker, pick: str | None) -> list[Band]:
         ]
         if row["area_id"] in (room, None)
     ]
-    out += spread([m.entity("toggle", row, in_room=True) for row in levers], {1: low, 2: 3 if m.phone else 4})
+    # A saw asks before it starts: a tap is too easy.
+    out += spread(
+        [
+            {**m.entity("toggle", row, in_room=True), **({"requiresConfirmation": True} if has_word(name_text(row), _MACHINES) else {})}
+            for row in levers
+        ],
+        {1: low, 2: 3 if m.phone else 4},
+    )
     out += spread(m.lights(lights[: 4 if m.phone else 2]), {1: low, 2: 3 if m.phone else 5})
     out += wide(_dash(m), 6 if m.phone else 7)
-    # Is the air all right? Said in a word, with nothing to press.
-    # The plain tile's own red triangle would look like a warning at rest.
+    # Is the air all right? A number has its levels, and one that is not in
+    # them, or an alarm that only says yes or no, the look made for it: each
+    # turns red and says to go outside.
     for row in gas[: 2 if m.phone else 1]:
-        out += wide({**m.button(row, in_room=True), "icon": "carbon.monoxide.cloud.fill", "color": "#9AA5B1"}, low)
+        if m.subjects and domain_of(row["id"]) == "sensor" and auto_choice("sensor", "type", row) == "co":
+            out += _rows(m, _of(m, row, "sensor", phone=((12, 2),), watch=((12, 3),)))
+        else:
+            out += _rows(m, _of(m, row, "canary", phone=((12, 5),), watch=((12, 6),)))
     if m.phone:
         printer = _printer(m)
         cold = home.freezer()

@@ -117,7 +117,7 @@ const poolnow: LiveStill = (t) => {
   const b = t.box, w = b.watch, own = t.entity, heater = HEATS.has(domain(own)) ? own : t.role("heater")[0], pump = t.role("pump")[0];
   // The tile's own thermometer first, then what the heater reads.
   const sensor = domain(own) === "sensor" ? own : undefined, known = firstNumber(sensor) ?? (isGone(heater) ? undefined : numberOf(heater, "current_temperature")) ?? firstNumber(...t.role("temperature").filter((one) => (textOf(one, "unit_of_measurement") ?? "").startsWith("°")));
-  const now = t.sample ? 81 : known, celsius = !t.sample && (textOf(sensor, "unit_of_measurement") === "°C" || (numberOf(heater, "max_temp") ?? 100) <= 45);
+  const now = t.sample ? 81 : known, celsius = !t.sample && (textOf(sensor, "unit_of_measurement") === "°C" || (numberOf(heater, "max_temp") ?? 100) < (heater?.entity_id.startsWith("water_heater.") === true ? 100 : 70));
   const off = !t.sample && (heater === undefined || isGone(heater) || heater.state === "off"), aim = off ? undefined : t.sample ? 84 : numberOf(heater, "temperature") ?? numberOf(heater, "target_temp_low");
   const long = t.sample ? "Heating to 84°" : heater === undefined || isGone(heater) ? "" : poolWords(heater, false), short = t.sample ? "To 84°" : heater === undefined || isGone(heater) ? "" : poolWords(heater, true);
   const works = /^(Heating|Cooling)/.test(long), pumpOn = t.sample || pump?.state === "on", pumpWords = t.sample ? "Pump is on" : pump === undefined ? "" : isGone(pump) ? "Pump does not answer" : pumpOn ? "Pump is on" : "Pump is off";

@@ -38,9 +38,12 @@ export interface Night {
   empty: string | undefined;
 }
 
-/** Of a sensor that says a length of time: "7.9" h, "472" min, "7:52". */
-export function sleepSeconds(entity: LiveEntity | undefined): number | undefined {
+/** Of a sensor that says a length of time: "7.9" h, "472" min, "7:52". A part
+ * of the night is found by its name, so it has to say that it is one: "Wake
+ * Time" is a time of day and "Wake Count" no hours. */
+export function sleepSeconds(entity: LiveEntity | undefined, isPart = false): number | undefined {
   if (isGone(entity)) return undefined;
+  if (isPart && (textOf(entity, "unit_of_measurement") ?? "") === "" && textOf(entity, "device_class") !== "duration") return undefined;
   const clock = /^(\d{1,2}):(\d{2})(:\d{2})?$/.exec(entity!.state ?? "");
   if (clock !== null) return Number(clock[1]) * 3600 + Number(clock[2]) * 60;
   const v = numberOf(entity);
@@ -66,7 +69,7 @@ export function nightOf(t: LiveDraw, now = new Date()): Night {
   const good: Night = { picture: "stages", asleep: 7 * 3600 + 52 * 60, title: "Last night", second: "30 min more than usual", ends: [clockWords(new Date(2026, 11, 22, 23, 8)), clockWords(new Date(2026, 11, 23, 7, 31))], totals: [], empty: undefined };
   if (t.sample || (t.card === true && (isGone(t.entity) || isStage(t.entity!.state ?? "")))) return good;
   const own = sleepSeconds(t.entity);
-  const totals = STAGES.flatMap((stage) => { const s = sleepSeconds(t.role(stage)[0]); return s !== undefined && s > 0 ? [[stage, s] as const] : []; });
+  const totals = STAGES.flatMap((stage) => { const s = sleepSeconds(t.role(stage)[0], true); return s !== undefined && s > 0 ? [[stage, s] as const] : []; });
   const sum = totals.filter(([stage]) => stage !== "awake").reduce((all, [, s]) => all + s, 0), asleep = own !== undefined && own > 0 ? own : sum > 0 ? sum : undefined;
   const none: Night = { ...good, picture: "none", asleep: undefined, second: "", ends: undefined };
   if (asleep !== undefined) {

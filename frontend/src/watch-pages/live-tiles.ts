@@ -74,6 +74,8 @@ export interface LiveChoice {
   label: string;
   domains?: string[];
   classes?: string[];
+  /** Its number is in one of these units. */
+  units?: string[];
   features?: number;
   words?: string[];
   icon?: string;
@@ -535,6 +537,7 @@ export function liveChoiceFor(option: LiveOption, entity: LiveEntity): string | 
   for (const choice of option.choices ?? []) {
     if (choice.domains && !choice.domains.includes(tileKind(entity.entity_id))) continue;
     if (choice.classes && !choice.classes.includes(deviceClass(entity))) continue;
+    if (choice.units && !choice.units.includes(entity.attributes?.unit_of_measurement as string)) continue;
     if (choice.features !== undefined && !hasFeatures(entity, choice.features)) continue;
     if (choice.words && !liveHasWord(nameText(entity), choice.words)) continue;
     const rank = choice.words ? 2 : choice.classes || choice.domains || choice.features !== undefined ? 1 : 0;
@@ -661,6 +664,15 @@ function changePart(tile: WatchPageTile, part: "with" | "set", key: string, valu
 /** Makes the tile a live tile with this face. The entity's own first face is
  * left out of the JSON, unless only a found role makes it the first; roles and options stay, as a face passes over those
  * it does not know. A face that is not for the entity changes nothing. */
+/** When a count starts again is part of which count it is. Looks start with
+ * different answers, so what the look before did by itself is written out. */
+function keepsCounting(tile: WatchPageTile, own: LiveEntity, face: LiveFace): WatchPageTile {
+  const live = readLive(tile), before = live.face === undefined ? liveFirstFace(own) : liveFace(live.face);
+  const was = before && liveOption(before, "every"), next = liveOption(face, "every");
+  if (!was || !next || live.set.every !== undefined || was.default === next.default || typeof was.default !== "string") return tile;
+  return next.choices?.some((one) => one.value === was.default) ? changePart(tile, "set", "every", was.default) : tile;
+}
+
 export function setLiveFace(document: WatchPagesDocument, pageId: string, tileId: string, faceId: string, entity?: LiveEntity, found: Iterable<string> = []): WatchPagesDocument {
   const roles = [...found];
   return editTile(document, pageId, tileId, (tile) => {
@@ -668,7 +680,7 @@ export function setLiveFace(document: WatchPagesDocument, pageId: string, tileId
     const own = entity ?? { entity_id: tileEntityId(tile) };
     if (face === undefined || !liveFaceFits(face, own, roles)) return tile;
     const written = liveFirstFace(own) === face ? undefined : faceId;
-    return changeLive(withKey(tile, "tileControl", LIVE_CONTROL), "face", written);
+    return changeLive(withKey(keepsCounting(tile, own, face), "tileControl", LIVE_CONTROL), "face", written);
   });
 }
 

@@ -389,6 +389,14 @@ describe("the setters", () => {
   const page = (tile: WatchPageTile): WatchPagesDocument => ({ pages: [{ id: "P", items: [{ id: "T", ...tile }] }] });
   const tile = (document: WatchPagesDocument) => (document.pages as { items: WatchPageTile[] }[])[0]!.items[0]!;
 
+  it("keeps when a count starts again as the look changes", () => {
+    const every = (from: Record<string, unknown>, to: string) => (tile(setLiveFace(page({ entityId: "live.1", tileControl: "live", live: from }), "P", "T", to)).live as { set?: Record<string, unknown> }).set?.every;
+    expect(every({ face: "marblejar" }, "fill")).toBe("never");
+    expect(every({ face: "fill" }, "marblejar")).toBe("day");
+    expect(every({ face: "marblejar", set: { every: "week" } }, "fill")).toBe("week");
+    expect(every({ face: "handtally" }, "fill")).toBeUndefined();
+  });
+
   it("writes a face, and leaves the first one out", () => {
     const start = page({ entityId: "climate.a" });
     const first = setLiveFace(start, "P", "T", "climate");

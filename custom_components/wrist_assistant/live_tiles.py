@@ -518,6 +518,8 @@ def auto_choice(face: str, key: str, row: Mapping[str, Any]) -> str | None:
             continue
         if "classes" in choice and device_class(row) not in choice["classes"]:
             continue
+        if "units" in choice and _attributes(row).get("unit_of_measurement") not in choice["units"]:
+            continue
         if "features" in choice and not has_features(row, choice["features"]):
             continue
         if "words" in choice and not has_word(name_text(row), choice["words"]):

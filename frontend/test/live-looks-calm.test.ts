@@ -108,6 +108,13 @@ describe("last night", () => {
     expect(sleepSeconds(one("sensor.a", "82", { unit_of_measurement: "%" }))).toBeUndefined();
   });
 
+  it("takes no wake-up time and no count for a part of the night", () => {
+    for (const state of ["2026-12-29T07:10:00+00:00", "07:10", "3"]) expect(sleepSeconds(one("sensor.wake", state), true), state).toBeUndefined();
+    expect(sleepSeconds(one("sensor.a", "2026-12-29T07:10:00+00:00"))).toBeUndefined();
+    expect(sleepSeconds(one("sensor.a", "21", { unit_of_measurement: "min" }), true)).toBe(1260);
+    expect(sleepSeconds(one("sensor.a", "0:21", { device_class: "duration" }), true)).toBe(1260);
+  });
+
   it("draws a bar only from totals, and says no number of a night only the history knows", () => {
     const deep = one("sensor.deep", "102", { unit_of_measurement: "min" });
     expect(nightOf(draw("sleepnight", one("sensor.a", "7.87", HOURS), { with: { deep: [deep] } }))).toMatchObject({ picture: "totals", second: "Deep 1 h 42 min" });

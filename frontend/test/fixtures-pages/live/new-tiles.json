@@ -1104,13 +1104,10 @@
     }
    },
    "tile": {
-    "colSpan": 6,
+    "colSpan": 4,
     "customLabel": "Co",
     "entityId": "sensor.co",
-    "live": {
-     "face": "sensor"
-    },
-    "rowSpan": 5,
+    "rowSpan": 7,
     "tileControl": "live"
    }
   },
@@ -1221,13 +1218,10 @@
     }
    },
    "tile": {
-    "colSpan": 6,
+    "colSpan": 4,
     "customLabel": "Co",
     "entityId": "sensor.co",
-    "live": {
-     "face": "sensor"
-    },
-    "rowSpan": 4,
+    "rowSpan": 6,
     "tileControl": "live"
    }
   }

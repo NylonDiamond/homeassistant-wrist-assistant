@@ -2636,6 +2636,19 @@
               ]
             },
             {
+              "value": "co",
+              "label": "Carbon monoxide",
+              "classes": ["carbon_monoxide"],
+              "units": ["ppm", "mg/m³"],
+              "icon": "carbon.monoxide.cloud.fill",
+              "good": {"low": 0, "high": 10},
+              "levels": [
+                {"from": null, "color": "#36cf78", "words": "Air is safe"},
+                {"from": 10, "color": "#ffb02e", "words": "Air the room"},
+                {"from": 30, "color": "#ff5a4d", "words": "Go outside"}
+              ]
+            },
+            {
               "value": "freezer",
               "label": "Freezer",
               "classes": ["temperature"],
@@ -22542,7 +22555,7 @@
           "role": "awake",
           "label": "Awake",
           "domains": ["sensor"],
-          "words": ["awake", "time awake", "wake"],
+          "words": ["awake", "time awake"],
           "many": false,
           "needed": false,
           "find": ["device"],
@@ -27356,7 +27369,6 @@
     "babyday": "babylog",
     "stepscale": "weight",
     "brassplate": "toggle",
-    "canary": "sensor",
     "waxcandle": "light",
     "nightcandle": "sensor",
     "cozycat": "sensor",
@@ -28170,8 +28182,8 @@
       "line": "Is the door shut, is the power to the machines off, and is the air all right?",
       "wash": ["#8a6a2f", "#3a4450"],
       "faces": {
-        "iphone": ["garagedoor", "toggle", "light", "car", "printjob"],
-        "watch": ["garagedoor", "toggle", "light", "car"]
+        "iphone": ["garagedoor", "toggle", "light", "car", "canary", "sensor", "printjob"],
+        "watch": ["garagedoor", "toggle", "light", "car", "canary", "sensor"]
       },
       "needs": [
         {

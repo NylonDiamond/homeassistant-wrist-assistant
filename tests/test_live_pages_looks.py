@@ -322,6 +322,35 @@ def test_the_big_switch_is_that_of_the_machines(lib) -> None:  # noqa: F811
     assert _tiles(lib, home, _page(lib, home, "garage", "iphone"), "toggle")[0]["entityId"] == "switch.c"
 
 
+@pytest.mark.parametrize(("name", "asks"), [("Table Saw", True), ("Machines", True), ("All Power", True), ("Dust Collector", False), ("Radio", False)])
+def test_a_machine_asks_before_it_starts(lib, name: str, asks: bool) -> None:  # noqa: F811
+    home = _of(lib, thing("switch.a", name, "garage"), areas=[{"id": "garage", "name": "Garage"}])
+    for kind in ("iphone", "watch"):
+        tile = _tiles(lib, home, _page(lib, home, "garage", kind), "toggle")[0]
+        assert tile.get("requiresConfirmation", False) is asks, kind
+
+
+def test_the_garage_warns_of_carbon_monoxide(lib) -> None:  # noqa: F811
+    """A number in ppm has the levels of the Sensor look; one in another unit and
+    an alarm that says yes or no have the look that knows them."""
+    areas = [{"id": "garage", "name": "Garage"}]
+
+    def looks(row) -> list[str]:
+        home = _of(lib, row, thing("light.a", "Lamp", "garage", attributes=dict(DIM)), areas=areas)
+        pages = [_page(lib, home, "garage", kind) for kind in ("iphone", "watch")]
+        return [face for face in ("sensor", "canary") for page in pages for _ in _tiles(lib, home, page, face)]
+
+    def level(unit: str):
+        return thing("sensor.co", "CO", "garage", "85", {"unit_of_measurement": unit}, device_class="carbon_monoxide")
+
+    assert looks(level("ppm")) == ["sensor"] * 2
+    assert looks(level("µg/m³")) == ["canary"] * 2
+    assert looks(thing("binary_sensor.co", "CO", "garage", "on", device_class="carbon_monoxide")) == ["canary"] * 2
+    ppm, ppb = (_of(lib, level(unit), areas=areas).by_id["sensor.co"] for unit in ("ppm", "ppb"))
+    assert [lib.tiles.auto_choice("sensor", "type", row) for row in (ppm, ppb)] == ["co", "other"]
+    assert lib.tiles.first_face(ppm) == "canary" == lib.tiles.modern_face("canary", ppm)
+
+
 def test_each_child_has_a_jar_and_each_player_a_count(lib) -> None:  # noqa: F811
     lamps = [thing(f"light.{one}", "Lamp", one, attributes=dict(DIM)) for one in ("ann", "ben")]
     areas = [{"id": "ann", "name": "Ann Kids Room"}, {"id": "ben", "name": "Ben Kids Room"}]
