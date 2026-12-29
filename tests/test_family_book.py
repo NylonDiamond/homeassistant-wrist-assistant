@@ -39,6 +39,17 @@ def fb():
         clock.as_local = lambda value: value.astimezone(HOME)
         clock.utc_from_timestamp = lambda at: datetime.fromtimestamp(at, UTC)
         clock.parse_datetime = datetime.fromisoformat
+        # What waits: [seconds, what runs then].
+        event = types.ModuleType("homeassistant.helpers.event")
+        event.waits = []
+
+        def async_call_later(_hass, delay, action):
+            one = [delay, action]
+            event.waits.append(one)
+            return lambda: event.waits.remove(one) if one in event.waits else None
+
+        event.async_call_later = async_call_later
+        sys.modules["homeassistant.helpers.event"] = event
         util = types.ModuleType("homeassistant.util")
         util.dt = clock
         sys.modules["homeassistant.util"], sys.modules["homeassistant.util.dt"] = util, clock
@@ -72,7 +83,18 @@ class Book:
         self.hass.auth = types.SimpleNamespace(async_get_user=user)
         self.load()
 
+    @property
+    def later(self) -> list:
+        return sys.modules["homeassistant.helpers.event"].waits
+
+    def run_later(self) -> None:
+        for one in list(self.later):
+            self.later.remove(one)
+            asyncio.run(one[1](None))
+
     def load(self) -> None:
+        # The one before is gone with its waits, as at a restart.
+        self.later.clear()
         self.book = self.fb.FamilyBook(self.hass)
         asyncio.run(self.book.async_load())
 
@@ -298,6 +320,33 @@ def test_rewards_are_a_parents_and_come_back_for_ten_minutes(home) -> None:
     assert home.refusal("reward_undo", kid=kid) == "not_found" and "took" not in home.ask("chores_get")["kids"][0]
 
 
+def test_a_reward_that_is_asked_for_twice_by_one_press_costs_once(home) -> None:
+    kid = _kid(home)
+    job = _job(home, kid, points=30)
+    treat = home.ask("chores_edit", reward={"name": "Film night", "cost": 10})["id"]
+    home.ask("chore_done", job=job, on=True)
+    first = home.ask("reward_take", kid=kid, reward=treat, request="press-1")
+    again = home.ask("reward_take", kid=kid, reward=treat, request="press-1")
+    assert again == first and _of(again, kid, "points") == 20
+    # Another press is another one, and so is one with no id, as before.
+    assert _of(home.ask("reward_take", kid=kid, reward=treat, request="press-2"), kid, "points") == 10
+    assert _of(home.ask("reward_take", kid=kid, reward=treat), kid, "points") == 0
+    # It is the same press also with nothing left, after a restart and after Undo.
+    assert _of(home.ask("reward_take", kid=kid, reward=treat, request="press-2"), kid, "points") == 0
+    home.load()
+    home.ask("reward_undo", kid=kid)
+    assert _of(home.ask("reward_take", kid=kid, reward=treat, request="press-2"), kid, "points") == 10
+    # A press that was refused was none.
+    _go(minutes=11)
+    assert _of(home.ask("reward_take", kid=kid, reward=treat, request="press-2"), kid, "points") == 0
+    assert home.refusal("reward_take", kid=kid, reward=treat, request="press-3") == "invalid"
+    home.ask("chore_done", job=_job(home, kid, points=10), on=True)
+    assert _of(home.ask("reward_take", kid=kid, reward=treat, request="press-3"), kid, "points") == 0
+    for odd in ("", "x" * 65, 5, [], {}):
+        assert home.refusal("reward_take", kid=kid, reward=treat, request=odd) == "invalid"
+    assert home.refusal("reward_take", by="kid", kid=kid, reward=treat, request="press-3") == "not_permitted"
+
+
 def test_only_a_parent_changes_chores(home) -> None:
     kid = _kid(home)
     for by in ("kid", None, "gone", "nobody"):
@@ -451,6 +500,25 @@ def test_a_new_sleep_ends_the_one_that_runs(home) -> None:
     assert other["sleeping"] == other["id"] and home.ask("baby_get", baby=mia)["sleeping"] == second["id"]
 
 
+def test_a_sleep_that_ran_for_more_than_a_day_can_be_ended(home) -> None:
+    home.ask("baby_edit", baby={"name": "Mia"})
+    start, day = int(FRIDAY.timestamp()), 24 * 3600
+    # Nobody said that it was over.
+    line = home.ask("baby_add", kind="sleep")["id"]
+    _go(hours=40)
+    now = start + 40 * 3600
+    reply = home.ask("baby_change", id=line, end=now)
+    assert reply["sleeping"] is None and _log(reply) == [("sleep", start, start + day)]
+    # With a better start it is not cut.
+    home.ask("baby_change", id=line, end=None)
+    assert _log(home.ask("baby_change", id=line, at=now - 7200, end=now)) == [("sleep", now - 7200, now)]
+    # A new sleep ends it the same way.
+    home.ask("baby_change", id=line, at=start, end=None)
+    assert _log(home.ask("baby_add", kind="sleep"))[1] == ("sleep", start, start + day)
+    # One that is over is still no longer than a day.
+    assert home.refusal("baby_change", id=line, end=now) == "invalid"
+
+
 def test_the_log_takes_each_kind_with_its_own_parts(home) -> None:
     home.ask("baby_edit", baby={"name": "Mia"})
     now = int(FRIDAY.timestamp())
@@ -508,6 +576,72 @@ def test_a_dose_counts_once_and_comes_back(home) -> None:
     home.ask("medicines_edit", medicine={"id": pill, "left": 1})
     assert home.ask("medicine_take", medicine=pill, time="20:00", on=True)["medicines"][0]["left"] == 0
     assert home.ask("medicine_take", medicine=pill, time="20:00", on=False)["medicines"][0]["left"] == 1
+
+
+def test_no_day_before_a_medicine_was_made_is_missed(home) -> None:
+    pill = _pill(home)
+    assert home.ask("medicines_get")["medicines"][0]["since"] == "2026-12-25"
+    assert home.refusal("medicine_take", medicine=pill, time="08:00", on=True, day="2026-12-24") == "invalid"
+    _go(days=3)
+    # It is the integration's own.
+    home.ask("medicines_edit", medicine={"id": pill, "since": "2020-01-01", "times": ["07:00"]})
+    assert home.ask("medicines_get")["medicines"][0]["since"] == "2026-12-25"
+    home.load()
+    assert home.ask("medicines_get")["medicines"][0]["since"] == "2026-12-25"
+
+
+def test_a_medicine_from_before_has_the_day_of_its_first_dose(home) -> None:
+    first, second, none = _pill(home), _pill(home, as_needed=True), _pill(home)
+    home.ask("medicine_take", medicine=first, time="08:00", on=True)
+    home.ask("medicine_take", medicine=second, on=True)
+    _go(days=2)
+    home.ask("medicine_take", medicine=first, time="08:00", on=True)
+    for medicine in _FakeStore.files[KEY]["medicines"].values():
+        del medicine["since"]
+    home.load()
+    since = {one["id"]: one["since"] for one in home.ask("medicines_get")["medicines"]}
+    assert since == {first: "2026-12-25", second: "2026-12-25", none: "2026-12-27"}
+
+
+def _taken(reply, pill) -> list[str]:
+    return sorted(reply["taken"].get("2026-12-25", {}).get(pill, {}))
+
+
+@pytest.mark.parametrize(("times", "taken", "after", "stays"), [
+    (["08:00"], ["08:00"], ["09:30"], ["09:30"]),
+    (["08:00", "20:00"], ["08:00"], ["09:00", "21:00"], ["09:00"]),
+    # In their order, also where another is nearer.
+    (["08:00", "12:00"], ["08:00"], ["11:00", "15:00"], ["11:00"]),
+    (["08:00"], ["08:00"], ["09:00", "20:00"], ["09:00"]),
+    (["08:00"], ["08:00"], ["06:00", "08:00"], ["08:00"]),
+    # The evening's dose is not taken by the one that is gone.
+    (["08:00", "20:00"], ["08:00"], ["20:00"], ["08:00"]),
+    (["08:00", "20:00"], ["08:00"], ["20:30"], ["08:00"]),
+    (["08:00", "20:00"], ["08:00", "20:00"], ["20:30"], ["08:00", "20:30"]),
+])
+def test_a_dose_that_was_taken_stays_taken_when_its_time_moves(home, times, taken, after, stays) -> None:
+    pill = _pill(home, times=times, left=10)
+    for time in taken:
+        home.ask("medicine_take", medicine=pill, time=time, on=True)
+    at = int(FRIDAY.timestamp())
+    _go(minutes=5)
+    reply = home.ask("medicines_edit", medicine={"id": pill, "times": after})
+    assert _taken(reply, pill) == stays and set(reply["taken"]["2026-12-25"][pill].values()) == {at}
+    # The same dose again costs nothing, and taken back it all comes back.
+    for time in set(stays) & set(after):
+        reply = home.ask("medicine_take", medicine=pill, time=time, on=True)
+    assert reply["medicines"][0]["left"] == 10 - len(taken)
+    for time in stays:
+        reply = home.ask("medicine_take", medicine=pill, time=time, on=False)
+    assert reply["medicines"][0]["left"] == 10 and reply["taken"] == {}
+
+
+def test_a_dose_stays_taken_over_as_needed_and_back(home) -> None:
+    pill = _pill(home, times=["08:00"])
+    home.ask("medicine_take", medicine=pill, time="08:00", on=True)
+    home.ask("medicines_edit", medicine={"id": pill, "as_needed": True})
+    reply = home.ask("medicines_edit", medicine={"id": pill, "as_needed": False, "times": ["09:00"]})
+    assert _taken(reply, pill) == ["09:00"]
 
 
 def test_one_that_is_taken_as_needed(home) -> None:
@@ -598,16 +732,68 @@ def test_a_damaged_file_never_stops_it(home) -> None:
     good = json.loads(json.dumps(_FakeStore.files[KEY]))
     asked = ("chores_get", "meals_get", "baby_get", "medicines_get")
     tried = 0
-    for bad in (*_spoiled(good, []), None, [], "x", 5):
+    for bad in (*_spoiled(good, []), None):
         _FakeStore.files[KEY] = bad
         home.load()
         for op in asked:
             home.ask(op)
         tried += 1
     assert tried > 300
+
+
+def test_a_file_that_cannot_be_read_is_never_saved_over(fb, home) -> None:
+    _full(home)
+    kept = json.loads(json.dumps(_FakeStore.files[KEY]))
+    heard = []
     _FakeStore.unreadable = {KEY}
     home.load()
-    assert home.ask("chores_get")["kids"] == []
+    home.book.async_add_listener(lambda: heard.append(home.book.rev))
+    for op, sent in (("chores_get", {}), ("meals_get", {}), ("chores_edit", {"kid": {"name": "Leo"}}), ("baby_add", {"kind": "wet"})):
+        with pytest.raises(fb.BookError) as refused:
+            home.ask(op, **sent)
+        assert refused.value.code == "unavailable"
+    asyncio.run(home.book.async_shutdown())
+    assert _FakeStore.files[KEY] == kept and not home.book.is_read and heard == []
+    # The disk is there again: it is read at the next ask, but not at each.
+    home.load()
+    _FakeStore.unreadable = set()
+    with pytest.raises(fb.BookError):
+        home.ask("chores_get")
+    home.book.async_add_listener(lambda: heard.append(home.book.rev))
+    _go(minutes=1)
+    assert [one["name"] for one in home.ask("chores_get")["kids"]] == ["Emma"]
+    # Who shows such a tile hears that there is something to ask for.
+    assert heard == [home.book.rev] and home.book.rev >= kept["rev"]
+    home.ask("chores_edit", kid={"name": "Leo"})
+    assert len(_FakeStore.files[KEY]["kids"]) == 2 and _FakeStore.files[KEY]["medicines"] == kept["medicines"]
+
+
+@pytest.mark.parametrize("odd", ["x", 5, [1]])
+def test_a_file_that_is_no_book_is_left_alone(fb, home, odd) -> None:
+    _FakeStore.files[KEY] = odd
+    home.load()
+    with pytest.raises(fb.BookError) as refused:
+        home.ask("chores_edit", kid={"name": "Leo"})
+    assert refused.value.code == "unavailable" and _FakeStore.files[KEY] == odd
+
+
+def test_a_book_that_could_not_be_read_is_tried_again_by_itself(fb, home) -> None:
+    _full(home)
+    _FakeStore.unreadable = {KEY}
+    home.load()
+    assert len(home.later) == 1
+    _go(minutes=1)
+    home.run_later()
+    assert not home.book.is_read and len(home.later) == 1
+    _FakeStore.unreadable = set()
+    _go(minutes=6)
+    home.run_later()
+    assert home.book.is_read and home.later == [] and len(home.ask("chores_get")["kids"]) == 1
+    # One that is unloaded asks no more.
+    _FakeStore.unreadable = {KEY}
+    home.load()
+    asyncio.run(home.book.async_shutdown())
+    assert home.later == []
 
 
 def test_every_change_raises_the_number_and_tells(home) -> None:
@@ -668,7 +854,7 @@ def test_the_rest_of_the_integration_only_knows_its_number() -> None:
             assert "family_book" not in file.read_text(), file.name
     # But a ready-made page, which asks whether there is a child in it and gets ids.
     lines = [line.strip() for line in (_DIR / "ready_page.py").read_text().splitlines() if "book." in line and "``" not in line]
-    assert lines == ["return book.ids() if book is not None else None"]
+    assert lines == ["return book.ids() if book is not None and book.is_read else None"]
     lines = [line.strip() for line in (_DIR / "api.py").read_text().splitlines() if 'body["family_book"]' in line]
     assert lines == ['body["family_book"] = int(book.rev)']
 

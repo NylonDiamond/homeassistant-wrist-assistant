@@ -123,6 +123,11 @@ class ActivityContexts:
         self._contexts.move_to_end(context_id)
         self._prune()
 
+    def source_of(self, context_id: str | None) -> str | None:
+        """The device id or ``SOURCE_TIMER`` a context was noted for."""
+        found = self._contexts.get(context_id) if context_id is not None else None
+        return None if found is None else found[0]
+
     def knows(self, context_id: str | None) -> bool:
         return context_id is not None and context_id in self._contexts
 
@@ -161,6 +166,17 @@ class ActivityContexts:
                 marks.popleft()
             if not marks:
                 del self._marks[entity_id]
+
+
+def is_by_hand(context: Any, source: str | None) -> bool:
+    """Whether a person, an automation or a script made the change of this
+    context, for a paused ad blocker (timed_actions.py). ``source`` is what was
+    noted for it (:meth:`ActivityContexts.source_of`): a paired device, which may
+    be bound to no user, or the timers themselves. What an integration reads from
+    its device comes in a context with nobody in it."""
+    if source is not None:
+        return source != SOURCE_TIMER
+    return getattr(context, "user_id", None) is not None or getattr(context, "parent_id", None) is not None
 
 
 def _when(raw: Any) -> float | None:

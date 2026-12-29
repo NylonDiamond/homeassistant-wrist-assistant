@@ -229,6 +229,7 @@ from .pairing_ws import (
     takeover_refusal,
     wrong_entry_refusal,
 )
+from .live_tiles import slides_to_start
 from .panel_access import device_may_take_item
 from .sealed_box import (
     PAIRED_SECRET_BYTES,
@@ -1433,6 +1434,39 @@ def _not_permitted_response(ctx: _OpContext, domain: str, service: str) -> Respo
     )
 
 
+SLIDE_TO_START_MESSAGE = "Update HouseLit on this device to start the sauna."
+
+
+def _would_start_by_a_tap(ctx: _OpContext, domain: str, service: str, data: dict[str, Any]) -> bool:
+    """Whether this call starts a sauna from an app that is too old for its tile.
+
+    The tile of a sauna starts the heat only with a slide over the whole of it.
+    An older app draws it as a plain button, so on a sauna that is a switch one
+    tap would do it. Such an app may not start a switch that has that tile on its
+    own pages; it still turns it off. Every other call is left alone."""
+    if domain not in ("switch", "homeassistant") or service not in ("turn_on", "toggle"):
+        return False
+    named = data.get("entity_id")
+    switches = [
+        entity_id for entity_id in (
+            [one.strip() for one in named.split(",")] if isinstance(named, str) else named if isinstance(named, list) else ()
+        )
+        if isinstance(entity_id, str) and entity_id.startswith("switch.")
+        and getattr(ctx.hass.states.get(entity_id), "state", None) != "on"
+    ]
+    if not switches:
+        return False
+    secrets, config = ctx.domain_data.widget_secret_store, ctx.domain_data.watch_config_store
+    entry = secrets.get(ctx.watch_id) if secrets is not None else None
+    if config is None or device_draws_subjects(entry, "iphone" if _caller_is_iphone(ctx) else "watch"):
+        return False
+    try:
+        record = config.get(ctx.watch_id, "pages")
+    except WatchConfigUnavailableError:
+        return False
+    return record is not None and any(slides_to_start(record.document, entity_id) for entity_id in switches)
+
+
 async def _op_service(ctx: _OpContext) -> Response:
     """Generic service call. Optionally returns the service response.
 
@@ -1471,6 +1505,9 @@ async def _op_service(ctx: _OpContext) -> Response:
         for key, value in extra.items():
             if isinstance(key, str) and key not in service_data:
                 service_data[key] = value
+
+    if _would_start_by_a_tap(ctx, domain, service, service_data):
+        return ctx.signed_json({"ok": False, "error": SLIDE_TO_START_MESSAGE}, status=400)
 
     return_response = ctx.payload.get("return_response") is True
 
@@ -2137,6 +2174,16 @@ async def _op_usual_get(ctx: _OpContext) -> Response:
     from .usual import UsualError, async_usual
 
     return await _answer(ctx, async_usual(ctx.hass, ctx.payload.get("entity_id"), ctx.user_id), UsualError)
+
+
+async def _op_reported_get(ctx: _OpContext) -> Response:
+    """When sensors last said anything, also the same again: ``{entity_ids}``,
+    at most 20. Reply ``{"ok": true, "reported": {entity_id: {"at": t,
+    "changed": t}}}``, without those that are not there or that this user may
+    not read."""
+    from .reported import ReportedError, async_reported
+
+    return await _answer(ctx, async_reported(ctx.hass, ctx.payload.get("entity_ids"), ctx.user_id), ReportedError)
 
 
 async def _op_places_get(ctx: _OpContext) -> Response:
@@ -9045,9 +9092,11 @@ _OP_HANDLERS: dict[str, Any] = {
     "frame_picture": _op_frame_picture,
     "announce": _op_announce,
     # Prices, what is usual, where somebody was and calling people
-    # (prices.py, usual.py, places.py, people_call.py).
+    # (prices.py, usual.py, places.py, people_call.py), and when a sensor last
+    # said the same again (reported.py).
     "prices_get": _op_prices_get,
     "usual_get": _op_usual_get,
+    "reported_get": _op_reported_get,
     "places_get": _op_places_get,
     "people_call": _op_people_call,
     "people_call_get": _op_people_call_get,

@@ -47,8 +47,8 @@ export function belongs(base: string, place: number, count: number, list: readon
 }
 
 /** A probe as it is now. `typed` is what the person wrote for its target. */
-export function probeOf(entity: LiveEntity | undefined, name: string, aim: LiveEntity | undefined, typed: number | undefined, left: LiveEntity | undefined, now = Date.now()): Probe {
-  const heat = probeHeat(entity, now),
+export function probeOf(entity: LiveEntity | undefined, name: string, aim: LiveEntity | undefined, typed: number | undefined, left: LiveEntity | undefined, now = Date.now(), said?: number): Probe {
+  const heat = probeHeat(entity, now, said),
     aimed = isGone(aim) ? undefined : numberOf(aim);
   const target = aimed !== undefined && aimed > 0 ? Math.round(aimed) : typed;
   const minutes = heat !== undefined && target !== undefined && heat < target && !isGone(left) ? minutesOf(left, now) : undefined;
@@ -78,6 +78,7 @@ export function grillOf(t: LiveDraw, now = Date.now()): Grill {
   if (t.sample) return { ...SAMPLE, name: given(t) || SAMPLE.name };
   const own = t.entity,
     ownIsPit = own !== undefined && PIT.test(String(own.attributes?.friendly_name ?? own.entity_id.replace(/_/g, " "))) && !/probe|meat/i.test(own.entity_id);
+  t.answers.ages();
   const pit = t.role("pit")[0] ?? (ownIsPit ? own : undefined);
   const list = [...(own === undefined || ownIsPit ? [] : [own]), ...t.role("probes").filter((one) => one !== own && one !== pit)].slice(0, 4);
   const device = list[0] === undefined ? undefined : t.deviceOf(list[0]);
@@ -85,9 +86,9 @@ export function grillOf(t: LiveDraw, now = Date.now()): Grill {
   const base = (one: LiveEntity) => probeName(t.nameOf(one), device).toLowerCase();
   const probes = list.map((one, i) => {
     const of = (role: string) => belongs(base(one), i, list.length, t.role(role), base);
-    return probeOf(one, foods[i]?.name ?? probeName(t.nameOf(one), device), of("targets"), foods[i]?.value, of("minutes"), now);
+    return probeOf(one, foods[i]?.name ?? probeName(t.nameOf(one), device), of("targets"), foods[i]?.value, of("minutes"), now, t.answers.said(one));
   });
-  const heat = probeHeat(pit, now),
+  const heat = probeHeat(pit, now, t.answers.said(pit)),
     power = t.role("power")[0];
   const on = power !== undefined && !isGone(power) ? (power.entity_id.startsWith("climate.") ? power.state !== "off" : power.state === "on") : heat === undefined || probes.some((p) => p.heat !== undefined) || heat >= rule(120, isCelsius(pit));
   return { name: given(t) || device || "Grill", on, pit: heat, probes };

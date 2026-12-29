@@ -32,6 +32,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 from .activity import SOURCE_TIMER as ACTIVITY_SOURCE_TIMER
+from .activity import is_by_hand
 from .activity import ActivityContexts
 from .api import DeltaCoordinator
 from .apns_client import APNsClient
@@ -63,6 +64,7 @@ from .const import (
     FAMILY_BOOK_CAPABILITY,
     FRAME_PICTURES_CAPABILITY,
     ANNOUNCE_CAPABILITY,
+    REPORTED_CAPABILITY,
     HOUSE_LOCKUP_CAPABILITY,
     HOME_CHECK_CAPABILITY,
     LIVE_PAGES_CAPABILITY,
@@ -1477,6 +1479,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
                 entity_id,
                 None if new_state is None else new_state.state,
                 None if old_state is None else old_state.state,
+                by_hand=is_by_hand(event.context, activity_contexts.source_of(event.context.id)),
             )
         )
 
@@ -1539,6 +1542,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # its words gets its volume back at the latest now.
     coordinator.register_capability(FRAME_PICTURES_CAPABILITY)
     coordinator.register_capability(ANNOUNCE_CAPABILITY)
+    # When a sensor last said the same again (reported.py).
+    coordinator.register_capability(REPORTED_CAPABILITY)
 
     async def _announce_over() -> None:
         await announcer(hass).async_shutdown()

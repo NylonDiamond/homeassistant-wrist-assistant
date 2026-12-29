@@ -249,3 +249,21 @@ def test_a_change_from_an_android_phone_names_it(act):
         person_name=PEOPLE.get,
     )[0]["by"]
     assert got.get("via") == "android"
+
+
+def test_who_made_a_change_as_a_paused_ad_blocker_asks_it(act):
+    from types import SimpleNamespace as NS
+
+    notes = act.ActivityContexts(now=lambda: NOW)
+    notes.note_context("ours", act.SOURCE_TIMER)
+    notes.note_context("tap", "phone1")
+
+    def by_hand(context_id, user_id=None, parent_id=None):
+        return act.is_by_hand(NS(id=context_id, user_id=user_id, parent_id=parent_id), notes.source_of(context_id))
+
+    # A person in Home Assistant, an automation, and a device bound to no user.
+    assert by_hand("a", user_id="u1") and by_hand("b", parent_id="run") and by_hand("tap")
+    # What an integration reads by itself, and the timer's own call as its user.
+    assert not by_hand("poll") and not by_hand("ours", user_id="u1") and not by_hand(None)
+    setup = (Path(act.__file__).parent / "__init__.py").read_text()
+    assert "by_hand=is_by_hand(event.context, activity_contexts.source_of(event.context.id))," in setup

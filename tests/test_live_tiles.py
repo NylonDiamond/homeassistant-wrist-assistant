@@ -597,3 +597,22 @@ def test_the_limits_are_the_consts() -> None:
     tree = ast.parse((_DIR / "const.py").read_text())
     names = {n.targets[0].id for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)}
     assert {"LIVE_MAX_BYTES", "LIVE_MAX_LIST", "LIVE_MAX_TEXT", "LIVE_TILES_CAPABILITY"} <= names
+
+
+def test_which_switch_is_an_ad_blocker() -> None:
+    for entity_id, name in (("switch.pi_hole", None), ("switch.a", "Pi-hole"), ("switch.adguard_home_protection", "Protection")):
+        assert lt.is_ad_blocker({"id": entity_id, "attributes": {"friendly_name": name} if name else {}}), entity_id
+    for entity_id, name in (
+        ("switch.heater_plug", "Heater"), ("switch.adguard_home_parental_control", "AdGuard Parental control"),
+        ("light.pi_hole", "Pi-hole"), ("switch.sauna", "Sauna"), ("switch.nightlight", None),
+    ):
+        assert not lt.is_ad_blocker({"id": entity_id, "attributes": {"friendly_name": name} if name else {}}), entity_id
+    assert set(lt.AD_BLOCKER_FACES) == {
+        face for face, spec in lt.FACES.items() if face in lt.SUBJECT_FACES and "end: on" in str(spec.get("x"))
+    }
+
+
+def test_the_faces_that_start_only_with_a_slide_are_all_known() -> None:
+    assert lt.SLIDE_TO_START_FACES == {
+        face for face, spec in lt.FACES.items() if "switch.turn_on" in str((spec.get("x") or {}).get("sets")) and "Hold, then" in spec["x"]["words"]
+    }

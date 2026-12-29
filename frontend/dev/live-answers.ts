@@ -85,6 +85,8 @@ export function answerLive(message: Row): unknown {
     }
     case "todo/item/list": return { items: (ITEMS[id] ?? []).map((name, i) => ({ uid: String(i), summary: name.replace("*", ""), status: name.startsWith("*") ? "completed" : "needs_action" })) };
     case "wrist_assistant/tile_marks_get": return { marks: Object.fromEntries((message.entity_ids as string[]).map((key) => [key, mark(key)])) };
+    // Every sensor of this home said the same again a moment ago.
+    case "wrist_assistant/reported_get": return { reported: Object.fromEntries((message.entity_ids as string[]).flatMap((key) => { const since = Date.parse(String((LIVE_STATES[key] as { last_changed?: unknown } | undefined)?.last_changed)); return Number.isFinite(since) ? [[key, { at: Math.max(since, Date.now() - 20_000) / 1000, changed: since / 1000 }]] : []; })) };
     case "wrist_assistant/media_picks": return { picks: PICKS.map(([name, kind], i) => ({ id: `pick-${i}`, name, kind })), now: "Morning Jazz", started: seconds(24) };
     case "wrist_assistant/script_fields_get": return { fields: id === "script.set_the_evening" ? [{ key: "mood", name: "Mood", default: "calm", choices: [{ value: "calm", name: "Calm" }, { value: "party", name: "Party" }] }, { key: "music", name: "Music", default: true, choices: [{ value: true, name: "On" }, { value: false, name: "Off" }] }] : [] };
     case "wrist_assistant/prices_get": return { unit: "USD/kWh", prices: Array.from({ length: 48 }, (_, i) => [seconds(day(0, i)), PRICE[i % 24]]) };

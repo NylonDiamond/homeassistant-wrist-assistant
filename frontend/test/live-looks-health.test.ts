@@ -5,14 +5,14 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { HEALTH_ENTITIES, healthBook } from "../dev/live-home-health.js";
 import { LIVE_HOME, LIVE_STATES } from "../dev/live-home.js";
-import { NO_ANSWERS } from "../src/watch-pages/live-answers.js";
+import { NO_ANSWERS, askLiveAnswers } from "../src/watch-pages/live-answers.js";
 import { type LiveEntity, LIVE_FACES, liveFace, liveFacesFor, liveFirstFace } from "../src/watch-pages/live-tiles.js";
 import { agoOf, bandOf, sugarOf, sugarPlain, trendOf } from "../src/watch-pages/live/looks/health-sugar.js";
 import { deskOf, deskWords } from "../src/watch-pages/live/looks/health-desk.js";
 import { drawnPills, pillsOf, soon, wordParts } from "../src/watch-pages/live/looks/health-pills.js";
 import { healthLooks } from "../src/watch-pages/live/looks/health.js";
 import { loadLooks } from "../src/watch-pages/live/looks/index.js";
-import { type LiveStillInput, liveDraw, livePicture } from "../src/watch-pages/live/still.js";
+import { type LiveStillInput, liveDraw, livePicture, liveStillDrawn } from "../src/watch-pages/live/still.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
 
 function text(value: unknown): string {
@@ -44,6 +44,18 @@ function input(face: string, own: LiveEntity | undefined, { with: roles = {}, se
 const drawn = (...args: Parameters<typeof input>): string => text(livePicture(input(...args)).body);
 const said = (...args: Parameters<typeof input>): string => words(drawn(...args));
 const draw = (...args: Parameters<typeof input>) => liveDraw(input(...args));
+
+/** A home where a sensor that is `since` minutes the same said so again `at`
+ * minutes ago. */
+async function heard(one: LiveStillInput, at: number, since: number): Promise<LiveStillInput> {
+  const connection = { sendMessagePromise: (message: { entity_ids: string[] }) => Promise.resolve({ reported: Object.fromEntries(message.entity_ids.map((id) => [id, { at: (NOW - at * 60_000) / 1000, changed: (NOW - since * 60_000) / 1000 }])) }) };
+  const input = { ...one, home: { ...one.home, connection } } as unknown as LiveStillInput;
+  const { wants } = liveStillDrawn(input, 1);
+  expect(wants.ages).toBe(true);
+  askLiveAnswers(connection as never, [...wants.asks.values()]);
+  await new Promise((done) => setTimeout(done, 5));
+  return input;
+}
 
 const FACES = LIVE_FACES.filter((face) => face.board === 55);
 beforeAll(() => loadLooks(55));
@@ -135,6 +147,28 @@ describe("blood sugar", () => {
     // A day alone and a time still to come are none.
     expect(agoOf(sugar("112", { date: "2026-12-16" }, 3), NOW)).toBeCloseTo(3, 3);
     expect(agoOf(sugar("112", { timestamp: new Date(NOW + 3_600_000).toISOString() }, 3), NOW)).toBeCloseTo(3, 3);
+  });
+
+  it("goes by the time sensor beside the reading before what Home Assistant heard", () => {
+    const time = (state: string) => ({ taken: [one("sensor.time", state, { device_class: "timestamp" })] });
+    for (const face of LOOKS) {
+      expect(said(face, sugar("112", {}, 1), { with: time(ago(31)) })).toContain("31 min old");
+      expect(said(face, sugar("112", {}, 28), { with: time(ago(4)) })).toMatch(/4 min/);
+      expect(said(face, sugar("112", {}, 28), { with: time("unavailable") })).toContain("28 min old");
+    }
+  });
+
+  it("is new when the same number came again, and old once nothing comes", async () => {
+    for (const face of LOOKS) {
+      const same = input(face, sugar("112", { trend_description: "steady" }, 28));
+      expect(words(text(livePicture(same).body))).toContain("28 min old");
+      const fresh = words(text(livePicture(await heard(same, 3, 28)).body));
+      expect(fresh).toMatch(/In range|3 min ago/);
+      expect(fresh).not.toContain("old");
+      expect(words(text(livePicture(await heard(same, 16, 28)).body))).toContain("16 min old");
+      // What was heard of another number says nothing of this one.
+      expect(words(text(livePicture(await heard(same, 1, 4)).body))).toContain("28 min old");
+    }
   });
 
   it("reads an arrow from words alone", () => {

@@ -6,7 +6,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { LIVE_HOME, LIVE_STATES } from "../dev/live-home.js";
 import { YARD_ENTITIES, YARD_ROWS } from "../dev/live-home-yard.js";
-import { liveCountKey } from "../src/watch-pages/live-answers.js";
+import { askLiveAnswers, liveCountKey } from "../src/watch-pages/live-answers.js";
 import { type LiveEntity, LIVE_FACES, liveFace } from "../src/watch-pages/live-tiles.js";
 import { loadLooks } from "../src/watch-pages/live/looks/index.js";
 import { MEATS, cutOf, meatWord } from "../src/watch-pages/live/looks/yard-cut.js";
@@ -15,7 +15,7 @@ import { heatWords, probeHeat, rule, timeWords } from "../src/watch-pages/live/l
 import { saunaOf, saunaPlain } from "../src/watch-pages/live/looks/yard-sauna.js";
 import { tankOf, tankPlan } from "../src/watch-pages/live/looks/yard-tank.js";
 import { yardLooks } from "../src/watch-pages/live/looks/yard.js";
-import { type LiveStillInput, liveDraw, livePicture } from "../src/watch-pages/live/still.js";
+import { type LiveStillInput, liveDraw, livePicture, liveStillDrawn } from "../src/watch-pages/live/still.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
 
 function text(value: unknown): string {
@@ -105,7 +105,28 @@ describe("the family", () => {
   });
 });
 
+/** A home where a sensor that is `since` minutes the same said so again `at`
+ * minutes ago. */
+async function heard(one: LiveStillInput, at: number, since: number): Promise<LiveStillInput> {
+  const connection = { sendMessagePromise: (message: { entity_ids: string[] }) => Promise.resolve({ reported: Object.fromEntries(message.entity_ids.map((id) => [id, { at: (NOW - at * 60_000) / 1000, changed: (NOW - since * 60_000) / 1000 }])) }) };
+  const input = { ...one, home: { ...one.home, connection } } as unknown as LiveStillInput;
+  const { wants } = liveStillDrawn(input, 1);
+  expect(wants.ages).toBe(true);
+  askLiveAnswers(connection as never, [...wants.asks.values()]);
+  await new Promise((done) => setTimeout(done, 5));
+  return input;
+}
+
 describe("a probe", () => {
+  it("counts at a steady heat for as long as it is said again", async () => {
+    const at = (minutes: number) => ({ ...one("sensor.p", "188", F, minutes) }) as LiveEntity;
+    for (const face of ["grill", "steakcut"]) {
+      const same = input(face, at(40));
+      expect(words(text(livePicture(same).body)), face).toContain("No reading");
+      expect(words(text(livePicture(await heard(same, 4, 40)).body)), face).toContain("188°");
+      expect(words(text(livePicture(await heard(same, 16, 40)).body)), face).toContain("No reading");
+    }
+  });
   const probe = (state: string, minutes = 1, attributes: Record<string, unknown> = F) => one("sensor.p", state, attributes, minutes);
   it("does not count once it is 15 minutes old", () => {
     expect(probeHeat(probe("188", 14), NOW)).toBe(188);

@@ -225,8 +225,10 @@ _OPEN = {
         "ws_prices_get",
         "ws_usual_get",
         "ws_tile_marks_get",
+        "ws_reported_get",
     },
     _SUBJECTS_MODULE.name: {
+        "ws_family_book_subscribe",
         "ws_chores_get",
         "ws_chore_done",
         "ws_chore_check",
