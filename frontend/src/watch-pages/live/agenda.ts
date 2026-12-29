@@ -8,9 +8,10 @@
 import { html, nothing } from "lit";
 import type { LiveEntity } from "../live-tiles.js";
 import { type LiveStill, clamp, isGone } from "./kit.js";
+import { tallOf } from "./tall-grounds.js";
 import { hourNow, hourWords } from "./words.js";
 
-const COLORS = ["#ff9d42", "#b98aff", "#38c98b", "#5aa2ff", "#ff6f91", "#4cc9d8"] as const;
+export const COLORS = ["#ff9d42", "#b98aff", "#38c98b", "#5aa2ff", "#ff6f91", "#4cc9d8"] as const;
 
 /** Hours from today's midnight; tomorrow starts at 24. */
 export interface Plan { from: number; to: number; name: string; place: string; color: string; allDay: boolean }
@@ -25,7 +26,7 @@ export interface Agenda {
   plans: readonly Plan[];
 }
 
-const SAMPLE: Agenda = {
+export const SAMPLE_AGENDA: Agenda = {
   now: 21.683, seg: [[18, 23], [32.5, 45]],
   ticks: [[18, ""], [21, ""], [32.5, "Tomorrow"], [38, ""], [42, ""]], few: [[18, ""], [32.5, "Tomorrow"], [42, ""]],
   plans: ([[18.5, 21.5, "Piano rehearsal", "Music school", 1], [22.083, 22.5, "Pick up Mia", "Music school", 0], [33.5, 34.25, "Dentist", "Dr. Lane", 3], [36.5, 37.5, "Lunch with Ben", "Cafe Nord", 3], [39.5, 40.25, "Haircut", "Elm Street", 2], [42, 44.5, "Dinner at Grandma's", "12 Lake Road", 0]] as const)
@@ -121,9 +122,11 @@ export function planWhen(one: Plan, now: number): string {
 }
 
 export const calendar: LiveStill = (t) => {
+  const tall = tallOf("calendar", t);
+  if (tall !== undefined) return tall;
   const calendars = t.sample ? [] : [...(t.entity === undefined ? [] : [t.entity]), ...t.role("calendars").filter((one) => one.entity_id !== t.entity?.entity_id)];
   const gone = !t.sample && calendars.every(isGone);
-  const D = t.sample ? SAMPLE : agendaOf(plansOf(calendars), hourNow());
+  const D = t.sample ? SAMPLE_AGENDA : agendaOf(plansOf(calendars), hourNow());
   const b = t.box;
   const w = b.watch;
   const i = D.plans.findIndex((one) => one.to > D.now);

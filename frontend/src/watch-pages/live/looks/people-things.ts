@@ -198,7 +198,7 @@ interface Hanging { shape: Hung | "tag"; name: string; here: boolean; gone: bool
 
 /** Which room a tag is in: the sensor in the same place of the list or with its
  * name, else one of the home that is named for its room. */
-function tagRoom(t: LiveDraw, thing: LiveEntity, i: number): string | undefined {
+export function tagRoom(t: LiveDraw, thing: LiveEntity, i: number): string | undefined {
   const slug = thing.entity_id.split(".")[1]!;
   const picked = t.picked("rooms") ? t.role("rooms") : [];
   const own = picked.find((one) => one.entity_id.split(".")[1]!.startsWith(slug)) ?? picked[i] ?? ["room", "area"].map((word) => t.state(`sensor.${slug}_${word}`)).find((one) => one !== undefined);
