@@ -248,7 +248,8 @@ export function grillPlain(t: LiveDraw): LivePlain {
     return {
       ...base,
       kind: { is: "list", rows: s.probes.map((p, i) => ({ id: `p${i}`, name: p.name, value: isDone(p) ? "Done" : heatOf(p), tone: isDone(p) ? "good" : p.heat === undefined ? "rest" : "warm" })) },
-      value: heatOf(first),
+      // Beside the grill's name stands its own heat, never a probe's.
+      value: s.pit === undefined ? "On" : heatWords(s.pit),
       line: s.pit === undefined ? "" : `Grill at ${heatWords(s.pit)}`,
       tone: "warm",
       isGone: false,

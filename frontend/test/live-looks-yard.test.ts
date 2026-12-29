@@ -10,7 +10,7 @@ import { liveCountKey } from "../src/watch-pages/live-answers.js";
 import { type LiveEntity, LIVE_FACES, liveFace } from "../src/watch-pages/live-tiles.js";
 import { loadLooks } from "../src/watch-pages/live/looks/index.js";
 import { MEATS, cutOf, meatWord } from "../src/watch-pages/live/looks/yard-cut.js";
-import { belongs, farOf, grillOf, isDone, probeName, probeOf, probeWords } from "../src/watch-pages/live/looks/yard-grill.js";
+import { belongs, farOf, grillOf, grillPlain, isDone, probeName, probeOf, probeWords } from "../src/watch-pages/live/looks/yard-grill.js";
 import { heatWords, probeHeat, rule, timeWords } from "../src/watch-pages/live/looks/yard-kit.js";
 import { saunaOf, saunaPlain } from "../src/watch-pages/live/looks/yard-sauna.js";
 import { tankOf, tankPlan } from "../src/watch-pages/live/looks/yard-tank.js";
@@ -152,6 +152,13 @@ describe("the grill", () => {
     const probes = [one("sensor.a", "188", { ...F, friendly_name: "Probe 1" }), one("sensor.b", "165", { ...F, friendly_name: "Probe 2" })];
     const all = grillOf(draw("grill", undefined, { with: { probes }, set: { foods: ["Brisket=203", "Chicken=165"] } }), NOW).probes;
     expect(all.map((p) => [p.name, p.target, isDone(p)])).toEqual([["Brisket", 203, false], ["Chicken", 165, true]]);
+  });
+  it("says its own heat beside its name in a plain style", () => {
+    const now = new Date().toISOString();
+    const probes = ["188", "165"].map((heat, i) => ({ ...one(`sensor.p${i}`, heat, { ...F, friendly_name: `Probe ${i + 1}` }), last_updated: now, last_changed: now }));
+    const pit = one("sensor.pit", "250", { ...F, friendly_name: "Smoker Temperature" });
+    expect(grillPlain(draw("grill", undefined, { with: { probes, pit: [pit] } }))).toMatchObject({ kind: { is: "list" }, value: "250°" });
+    expect(grillPlain(draw("grill", undefined, { with: { probes } })).value).toBe("On");
   });
 });
 
