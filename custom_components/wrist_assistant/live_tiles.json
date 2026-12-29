@@ -2551,9 +2551,9 @@
         "iphone": {
           "least": [[4, 4], [12, 2]],
           "first": [6, 4],
-          "drawn": [[12, 8], [4, 4], [6, 4], [12, 2], [12, 3]]
+          "drawn": [[12, 9], [12, 8], [4, 4], [6, 4], [12, 2], [12, 3]]
         },
-        "watch": {"least": [[6, 5], [12, 3]], "first": [12, 6], "drawn": [[12, 6], [6, 5], [12, 3]]}
+        "watch": {"least": [[6, 5], [12, 3]], "first": [12, 6], "drawn": [[12, 8], [12, 6], [6, 5], [12, 3]]}
       },
       "y": null,
       "x": {
@@ -2835,8 +2835,8 @@
       ],
       "set": [],
       "size": {
-        "iphone": {"least": [[6, 4], [12, 2]], "first": [12, 5], "drawn": [[12, 5], [6, 4], [12, 2], [12, 4]]},
-        "watch": {"least": [[6, 5], [12, 3]], "first": [12, 6], "drawn": [[12, 6], [6, 5], [12, 3]]}
+        "iphone": {"least": [[6, 4], [12, 2]], "first": [12, 5], "drawn": [[12, 8], [12, 5], [6, 4], [12, 2], [12, 4]]},
+        "watch": {"least": [[6, 5], [12, 3]], "first": [12, 6], "drawn": [[12, 8], [12, 6], [6, 5], [12, 3]]}
       },
       "y": null,
       "x": {"label": "Events", "words": "From event to event, then back to the next", "looks": true},
@@ -4114,8 +4114,7 @@
         "water_heater.set_temperature"
       ],
       "lacks": [{"what": "A pool with only a thermometer", "instead": "No slide; how warm it is"}],
-      "example": {"entityId": "climate.hot_tub", "colSpan": 12, "rowSpan": 8, "tileControl": "live", "live": {"face": "poolnow"}},
-      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+      "example": {"entityId": "climate.hot_tub", "colSpan": 12, "rowSpan": 8, "tileControl": "live", "live": {"face": "poolnow"}}
     },
     {
       "id": "pool",
@@ -4273,8 +4272,8 @@
       "hold": "Which plants, and how dry is too dry.",
       "gives": ["A soil sensor's %; a plant entity's moisture and problem"],
       "lacks": [
-        {"what": "Which plant it is", "instead": "One of three drawings, by its name, else by turns"},
-        {"what": "More than four plants (three on the watch)", "instead": "The driest first; the last words say how many more"}
+        {"what": "Which plant it is", "instead": "One of three leaves, by its name, else by turns"},
+        {"what": "More than ten plants (three on the watch)", "instead": "The driest first; a number says how many more"}
       ],
       "example": {
         "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000112",
@@ -4282,8 +4281,7 @@
         "rowSpan": 8,
         "tileControl": "live",
         "live": {"face": "plantbeds", "with": {"plants": ["sensor.monstera_moisture", "sensor.basil_moisture", "sensor.fig_moisture"]}}
-      },
-      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+      }
     },
     {
       "id": "plants",
@@ -5979,7 +5977,7 @@
       ],
       "lacks": [
         {"what": "Which bin it is, when the calendar does not say", "instead": "Trash, in gray"},
-        {"what": "Two on one day", "instead": "Both names, the first one's color"}
+        {"what": "Two on one day", "instead": "A lid in each one's color, and both names"}
       ],
       "example": {
         "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000109",
@@ -5987,8 +5985,7 @@
         "rowSpan": 4,
         "tileControl": "live",
         "live": {"face": "trashnext"}
-      },
-      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+      }
     },
     {
       "id": "trashday",
@@ -14110,13 +14107,13 @@
         {"what": "A button that makes it ring", "instead": "The tap shows where it is and since when; nothing shakes"},
         {"what": "The room", "instead": "Home, instead of Hall"},
         {
-          "what": "Whether something hangs on the hook",
-          "instead": "A thing hangs there when it is home, in whatever room; only the words say the room"
+          "what": "Whether it is in the room you think",
+          "instead": "Green when it is home, in whatever room; only the words say the room"
         },
         {"what": "A name for where it is", "instead": "Out"},
-        {"what": "A tag that does not answer", "instead": "The dashed outline, gray, and Unknown"},
-        {"what": "More than four (three on the watch)", "instead": "Those that are gone first, then the first ones of the list"},
-        {"what": "No things yet", "instead": "Four empty hooks, and Pick your things"}
+        {"what": "A tag that does not answer", "instead": "A dashed ring on gray, and No place known"},
+        {"what": "More than fit", "instead": "Those that are gone first, then the first ones of the list; a number says how many more"},
+        {"what": "No things yet", "instead": "Pick your things"}
       ],
       "example": {
         "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000004614",
@@ -14127,8 +14124,7 @@
           "face": "finditem",
           "with": {"things": ["device_tracker.keys", "device_tracker.umbrella", "device_tracker.backpack", "device_tracker.helmet"]}
         }
-      },
-      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+      }
     },
     {
       "id": "doorhooks",
@@ -19297,10 +19293,9 @@
       "lacks": [
         {"what": "Gusts: many weather services give none", "instead": "A tap says No gusts known"},
         {"what": "Where the wind comes from", "instead": "The line under the number is left out, or Calm"},
-        {"what": "Wind from a weather service that gives none", "instead": "The sock hangs, gray, and No data"}
+        {"what": "Wind from a weather service that gives none", "instead": "A calm, gray tile that says No data"}
       ],
-      "example": {"entityId": "weather.home", "colSpan": 12, "rowSpan": 6, "tileControl": "live", "live": {"face": "windnow"}},
-      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+      "example": {"entityId": "weather.home", "colSpan": 12, "rowSpan": 6, "tileControl": "live", "live": {"face": "windnow"}}
     },
     {
       "id": "windsock",
@@ -25908,8 +25903,8 @@
         }
       ],
       "size": {
-        "iphone": {"least": [[6, 2]], "first": [12, 6], "drawn": [[12, 6], [6, 5], [12, 2], [6, 2]]},
-        "watch": {"least": [[6, 3]], "first": [12, 7], "drawn": [[12, 7], [6, 7], [12, 3], [6, 3]]}
+        "iphone": {"least": [[6, 2]], "first": [12, 6], "drawn": [[12, 9], [12, 6], [6, 5], [12, 2], [6, 2]]},
+        "watch": {"least": [[6, 3]], "first": [12, 7], "drawn": [[12, 9], [12, 7], [6, 7], [12, 3], [6, 3]]}
       },
       "y": {
         "label": "Target",
