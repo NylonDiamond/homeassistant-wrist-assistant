@@ -91,14 +91,24 @@ export function tankPlan(height: number, share: number | undefined, watch: boole
   return place + small > height - foot - block ? { amount: undefined, beside: true, foot } : { amount: place, beside: false, foot };
 }
 
-/** White words are lost on salt: over them stand the same words, dark, from its
- * edge down. */
-function onSalt(s: Tank, height: number, words: TemplateResult): TemplateResult {
+/** The outline of a heap of grains in a tile of this size. */
+function heapPath(W: number, H: number, share: number): string {
+  const top = H * (1 - share) - 7,
+    n = Math.max(3, Math.floor(W / 11)),
+    rise = (i: number) => 9 - 3 * Math.sin((i / n) * 4.6 + 1) - 1.4 * Math.sin((i / n) * 11) + (rnd(i + 70) - 0.5) * 2.6;
+  const heap = times(n, (j) => {
+    const i = j + 1;
+    return `Q${f(((i - 0.5 + (rnd(i + 20) - 0.5) * 0.5) * W) / n)} ${f(top + rise(i - 0.5) - 1.6 * rnd(i))} ${f((i * W) / n)} ${f(top + rise(i))}`;
+  }).join("");
+  return `M0 ${f(top + 10)}${heap}V${f(H)}H0z`;
+}
+
+/** White words are lost on salt: over it stand the same words, dark. */
+function onSalt(s: Tank, b: LiveBox, words: TemplateResult): TemplateResult {
   if (s.kind !== "salt" || s.low || s.share === undefined) return words;
-  // The heap stands a little over its level on the left.
-  const edge = Math.max(0, height * (1 - s.share) - 2);
-  return html`<div class="over" style=${`clip-path:inset(0 0 ${f(height - edge)}px 0)`}>${words}</div>
-    <div class="over salt" aria-hidden="true" style=${`clip-path:inset(${f(edge)}px 0 0 0)`}>${words}</div>`;
+  const heap = heapPath(b.w, b.h, s.share);
+  return html`<div class="over" style=${`clip-path:path(evenodd,"M0 0H${f(b.w)}V${f(b.h)}H0z${heap}")`}>${words}</div>
+    <div class="over salt" aria-hidden="true" style=${`clip-path:path("${heap}")`}>${words}</div>`;
 }
 
 /** What is in it, from its edge down. A still's waves stand still. */
@@ -112,14 +122,8 @@ function filling(id: string, b: LiveBox, s: Tank): string {
     dry = s.kind === "salt" || s.kind === "pellets";
   const paint = `<linearGradient id="${id}l" gradientUnits="userSpaceOnUse" x1="0" y1="${f(top + 4)}" x2="0" y2="${f(top + Math.max(40, h + 7))}"><stop offset="0" stop-color="${mix(K[0], K[2], 0.18)}"/><stop offset=".22" stop-color="${K[0]}"/><stop offset="1" stop-color="${K[1]}"/></linearGradient>`;
   if (dry) {
-    const n = Math.max(3, Math.floor(W / 11)),
-      rise = (i: number) => 9 - 3 * Math.sin((i / n) * 4.6 + 1) - 1.4 * Math.sin((i / n) * 11) + (rnd(i + 70) - 0.5) * 2.6;
-    const heap = times(n, (j) => {
-      const i = j + 1;
-      return `Q${f(((i - 0.5 + (rnd(i + 20) - 0.5) * 0.5) * W) / n)} ${f(top + rise(i - 0.5) - 1.6 * rnd(i))} ${f((i * W) / n)} ${f(top + rise(i))}`;
-    }).join("");
     const grains = times(w ? 34 : 90, (i) => `M${f(rnd(i) * W)} ${f(top + 12 + rnd(i + 200) * H)}l${f(3 + rnd(i + 9) * 3)} ${f(rnd(i + 33) * 4 - 2)}`).join("");
-    return `<defs>${paint}</defs><path d="M0 ${f(top + 10)}${heap}V${f(H)}H0z" fill="url(#${id}l)"/><path d="${grains}" stroke="${K[2]}" stroke-opacity=".34" stroke-width="${w ? 2.4 : 3.4}" stroke-linecap="round" fill="none"/>`;
+    return `<defs>${paint}</defs><path d="${heapPath(W, H, s.share)}" fill="url(#${id}l)"/><path d="${grains}" stroke="${K[2]}" stroke-opacity=".34" stroke-width="${w ? 2.4 : 3.4}" stroke-linecap="round" fill="none"/>`;
   }
   const wave = (phase: number) => times(17, (i) => `${i === 0 ? "M" : "L"}${f((i * W) / 16)} ${f(top + 7 + high * Math.sin(phase + (i / 16) * Math.PI * 2))}`).join("");
   return `<defs>${paint}</defs><path d="${wave(2.2)}V${f(H)}H0z" fill="${K[2]}" opacity=".38"/><path d="${wave(0)}V${f(H)}H0z" fill="url(#${id}l)"/><path d="${wave(0)}" fill="none" stroke="${K[2]}" stroke-opacity="${b.low ? 0.3 : 0.85}" stroke-width="1.5"/>`;
@@ -151,7 +155,7 @@ const tank: LiveStill = (t) => {
         vars,
         body: html`${scene(b, liquid)}${onSalt(
           s,
-          H,
+          b,
           html`<div class="pad" style="justify-content:center;padding:0 11px">
             <div class="nm ink">${numberWords(s)}</div>
             ${line("sub ink", s.name, W - 22, 11.5)}
@@ -163,7 +167,7 @@ const tank: LiveStill = (t) => {
       body: html`${scene(b, liquid)}
       ${onSalt(
         s,
-        H,
+        b,
         html`<div class="pad" style=${`flex-direction:row;align-items:center;gap:8px;padding:0 ${w ? 11 : 15}px`}>
           <div class="col sp">${line("nm ink", s.name, px, w ? 13 : 14.5)}${said === "" ? nothing : line("sub ink", said, px, w ? 11.5 : 12.5)}</div>
           ${s.gone ? nothing : html`<div class="val ink">${numberWords(s)}</div>`}
@@ -180,7 +184,7 @@ const tank: LiveStill = (t) => {
     vars,
     body: html`${scene(b, liquid + marks)}${onSalt(
       s,
-      H,
+      b,
       html`${
           s.gone
             ? nothing
@@ -324,7 +328,7 @@ const realtank: LiveStill = (t) => {
   const k = Math.max(0.1, Math.min((H - foot - (w ? 7 : 11)) / 118, (wide ? W * 0.5 : W - (small ? 16 : w ? 12 : 30)) / broad)),
     cx = wide ? W * 0.27 : W / 2,
     fy = H - foot - (wide ? 0 : 3);
-  const T = THINGS[s.kind](id, (s.share ?? 0) * 100, s.share === undefined);
+  const T = THINGS[s.kind](id, (s.share ?? 0) * 100, !s.share);
   const boards = w ? 5 : 9,
     brick = w ? 15 : 22;
   const wall =
