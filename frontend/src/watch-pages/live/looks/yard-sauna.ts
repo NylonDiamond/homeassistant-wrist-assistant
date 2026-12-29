@@ -235,6 +235,8 @@ interface Room {
   ly: number;
   px: number;
   lamp: boolean;
+  /** The words lie where the bucket stands. */
+  noBucket?: boolean;
   bare: boolean;
   dial?: string;
 }
@@ -257,7 +259,7 @@ function room(b: LiveBox, s: Sauna, id: string, o: Room): Drawn {
   const inside =
     S === undefined
       ? ""
-      : `${o.lamp ? lampArt(lx, ly, w ? 0.62 : growth(b, 361, 218), l) : ""}${o.dial ?? ""}${benchArt(-6, W * (wide ? 0.4 : 0.41), fy + 2, k, l)}${wide || !w ? bucketArt(W * (wide ? (w ? 0.37 : 0.31) : 0.35), fy + 2 - 54 * k, +(k * 0.95).toFixed(2), l) : ""}<g transform="translate(${f(sx)} ${f(fy + 5 * k)}) scale(${k.toFixed(2)})">${S.s}</g>${haze}`;
+      : `${o.lamp ? lampArt(lx, ly, w ? 0.62 : growth(b, 361, 218), l) : ""}${o.dial ?? ""}${benchArt(-6, W * (wide ? 0.4 : 0.41), fy + 2, k, l)}${!o.noBucket && (wide || !w) ? bucketArt(W * (wide ? (w ? 0.37 : 0.31) : 0.35), fy + 2 - 54 * k, +(k * 0.95).toFixed(2), l) : ""}<g transform="translate(${f(sx)} ${f(fy + 5 * k)}) scale(${k.toFixed(2)})">${S.s}</g>${haze}`;
   return {
     d: `${rg(`${id}L`, lx, ly, Math.max(W * 0.62, H * 0.8), [0, "#ffe2a6", 0.85], [0.28, "#ffc06a", 0.34], [1, "#ffb050", 0])}${rg(`${id}V`, W * 0.5, H * 0.36, Math.max(W, H) * 0.72, [0, "#000", 0], [0.55, mix("#040817", "#1a0a02", l), 0.18], [1, mix("#040817", "#1a0a02", l), 0.78])}${lg(`${id}F`, [0, mix("#1a2745", "#7d4f28", l)], [1, mix("#0a1022", "#2a160a", l)])}${S?.d ?? ""}${rg(`${id}G`, o.bare ? W : sx, o.bare ? H : fy - 58 * k, Math.max(W * 0.55, 90), [0, "#ff7a26", 0.75], [0.4, "#ff6a1a", 0.28], [1, "#ff6a1a", 0])}`,
     s: `${wallArt(W, Math.min(H, fy), w ? 13 : 20 * growth(b, 361, 218), l, !w || wide)}${window}<path d="${raysArt(lx, ly, Math.max(W, H) * 0.75)}" fill="#ffe7b0" opacity="${f(l * 0.1)}"/><rect width="${f(W)}" height="${f(Math.min(H, fy))}" fill="url(#${id}L)" opacity="${l}"/>${fy < H ? `<rect y="${f(fy)}" width="${f(W)}" height="${f(H - fy)}" fill="url(#${id}F)"/><path d="${floor}" stroke="#000" stroke-width="2" opacity=".35"/><path d="M0 ${f(fy)}H${f(W)}" stroke="#000" stroke-width="2" opacity=".5"/>` : ""}<rect width="${f(W)}" height="${f(H)}" fill="url(#${id}V)"/><rect width="${f(W)}" height="${f(H)}" fill="url(#${id}G)" opacity="${f(h * l * 0.9)}"/>${inside}`,
@@ -322,8 +324,11 @@ function low(t: LiveDraw, s: Sauna, said: string): TemplateResult {
 
 const cls = (s: Sauna): string => (s.known ? "" : "off");
 
+/** One line: over the slide there is no room for a word of its own. */
+const asLine = (own: LiveDraw): LiveDraw => (own.box.low || own.box.watch || own.box.h >= 100 ? asStrip(own) : { ...own, box: { ...own.box, low: true } });
+
 const sauna: LiveStill = (own) => {
-  const t = asStrip(own);
+  const t = asLine(own);
   const s = saunaOf(t),
     b = t.box,
     w = b.watch,
@@ -335,21 +340,24 @@ const sauna: LiveStill = (own) => {
     // What hangs in the room is as large as the room.
     g = growth(b, 361, 218),
     start = mayStart(s),
+    // Over the slide there is one line: the number and the name beside each other.
+    tight = !w && start && H < 144,
     ft = start ? (w ? 46 : 62) : w ? 35 : 50,
     k = wide ? (w ? 0.66 : C((H - ft) / 160, 0.7, 1.1 * Math.max(1, W / 361) + C((H - 260) / 300, 0, 0.3))) : w ? 0.52 : C((H - ft) / 190, 0.62, 0.86),
     id = artId("sa");
   const tx = wide ? W * (w ? 0.67 : 0.625) : W * (w ? 0.24 : 0.18),
-    ty = wide ? (w ? 30 : 52 * g) : H * 0.44,
+    ty = wide ? (w ? 30 : tight ? 34 : 52 * g) : H * 0.44,
     F = (value: number | undefined) => (value === undefined ? undefined : fahrenheit(value, s.celsius)),
     small = w && !wide;
   const R = room(b, s, id, {
     fy: H - ft + (w ? 6 : 8),
     k,
     lx: wide ? W * (w ? 0.51 : 0.44) : W * 0.64,
-    ly: wide ? (w ? 27 : 48 * g) : w ? 20 : 30,
+    ly: wide ? (w ? 27 : tight ? 32 : 48 * g) : w ? 20 : 30,
     px: W * (wide ? 0.4 : 0.22),
     // Beside the number there is no room for it on a narrow one.
     lamp: wide && (w || W >= 300),
+    noBucket: tight,
     bare: false,
     dial: wide || (H > (w ? 95 : 170) && !(w && mayStart(s))) ? dialArt(tx, ty, wide ? (w ? 13 : 23 * g) : w ? 10 : 16, F(s.heat), F(s.target), s.on ? 1 : 0) : "",
   });
@@ -360,13 +368,16 @@ const sauna: LiveStill = (own) => {
     cls: cls(s),
     body: html`${scene(b, `<defs>${R.d}</defs>${R.s}`)}${foot(s, ft + (w ? 14 : 26), "e8 70%")}
       <div class="pad">
-        <div class="row" style="align-items:flex-start">
+        ${tight ? html`<div class="row" style="align-items:baseline;gap:8px">
+          <div class="val ink">${numberOfRoom(s)}</div>
+          <div class="sub ink">${firstFit((wide ? W * 0.5 : W) - 82, 12.5, `${s.name}, off`, "Off")}</div>
+        </div>` : html`<div class="row" style="align-items:flex-start">
           <div class="sp">
             <div class=${`${small ? "val" : "big"} ink`} style=${bigger(g)}>${numberOfRoom(s)}</div>
             ${start ? html`<div style="margin-top:2px">${line("sub ink", small ? "Off" : `${s.name}, off`, wide ? W * 0.42 : top, w ? 11.5 : 12.5)}</div>` : nothing}
           </div>
           ${s.on && !small ? power(t) : nothing}
-        </div>
+        </div>`}
         ${start ? nothing : html`<div class="end">${line("nm ink", s.name, px, w ? 13 : 14.5)}${line("sub ink", wide ? saunaWords(s) : shortWords(s), px, w ? 11.5 : 12.5)}</div>`}
       </div>
       ${start ? track(t, s) : nothing}`,
@@ -376,7 +387,7 @@ const sauna: LiveStill = (own) => {
 // ── the sand glass ───────────────────────────────────────────────────────
 
 const saunaglass: LiveStill = (own) => {
-  const t = asStrip(own);
+  const t = asLine(own);
   const s = saunaOf(t),
     b = t.box,
     w = b.watch,
@@ -411,19 +422,30 @@ const saunaglass: LiveStill = (own) => {
     const left = W * (w ? 0.44 : 0.41),
       px = W - left - (w ? 9 : 14);
     const second = m === "round" ? `of ${s.round} min, ${numberOfRoom(s)}` : m === "over" ? (w ? hint : "Round over") : m === "ready" && w ? hint : m === "heats" && w ? shortWords(s) : saunaWords(s);
-    const third = w || start ? "" : hint !== "" ? hint : m === "heats" && s.heat !== undefined && s.target !== undefined ? "Then your round" : "";
+    // On a lower tile the words stand closer, and the number beside the name
+    // where the slide is under them.
+    const close = !w && H < 170, lower = close && H < 140;
+    const third = w || start || lower ? "" : hint !== "" ? hint : m === "heats" && s.heat !== undefined && s.target !== undefined ? "Then your round" : "";
     return {
       vars,
       cls: cls(s),
       body: html`${drawn}
-        <div class="pad" style=${`left:${f(left)}px;padding-left:0`}>
+        ${close ? html`<div class="pad" style=${`left:${f(left)}px;padding-left:0`}>
+          <div class="row" style="align-items:flex-start;gap:6px">
+            <div class="col sp">${line("nm ink", name, px - (s.on ? 46 : start ? (lower ? 52 : 80) : 0), nm)}
+              ${start || big === "" ? nothing : html`<div class="big ink" style="margin-left:-1px">${big}</div>`}
+              ${line(lower || start ? "sub ink" : "nm ink", second, px, lower || start ? sub : nm)}${third === "" ? nothing : html`<div style="margin-top:2px">${line("sub ink", third, px, sub)}</div>`}
+            </div>
+            ${start ? html`<div class=${lower ? "val ink" : "big ink"}>${big}</div>` : s.on ? power(t) : nothing}
+          </div>
+        </div>` : html`<div class="pad" style=${`left:${f(left)}px;padding-left:0`}>
           <div class="row" style=${`min-height:${start ? 0 : w ? 34 : 40}px`}>
             <div class="sp">${line("nm ink", name, px - (s.on ? 50 : 0), nm)}</div>
             ${s.on ? power(t) : nothing}
           </div>
           <div class="big ink" style=${`margin:${w ? 0 : 6}px 0 ${w ? 2 : 6}px -1px;${bigger(g)}`}>${big}</div>
           ${line(w ? "sub ink" : "nm ink", second, px, w ? sub : nm)}${third === "" ? nothing : html`<div style="margin-top:2px">${line("sub ink", third, px, sub)}</div>`}
-        </div>
+        </div>`}
         ${start ? (w ? track(t, s) : track(t, s, W * 0.59 + 4, `left:${f(W * 0.41 - 1)}px;right:13px;bottom:13px`)) : nothing}`,
     };
   }
