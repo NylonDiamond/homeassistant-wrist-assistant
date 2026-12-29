@@ -178,7 +178,7 @@ function columns(b: LiveBox, s: Grill, id: string, defs: string): TemplateResult
     head = w ? 24 : 36,
     words = tight ? 15 : w ? 29 : 35,
     under = w ? 8 : 13;
-  const R = Math.max(6, Math.min(cw / 2 - (tight ? 2 : w ? 3 : 2), (b.h - head - words - under - (w ? 6 : 10)) / 1.86)),
+  const R = Math.max(6, Math.min(cw / 2 - (tight ? 2 : w ? 3 : 2), (b.h - head - words - under - (w ? (tight ? 6 : 10) : 10)) / 1.86)),
     sw = tight ? 4.5 : w ? 5 : 6.5,
     cy = head + R + sw / 2 + (w ? 2 : 1),
     small = w || R < 37;
@@ -199,7 +199,7 @@ function columns(b: LiveBox, s: Grill, id: string, defs: string): TemplateResult
       const dn = isDone(p);
       return html`<div class="c" style=${`left:${f(side + cw * i)}px;width:${f(cw)}px`}>
         <div class=${`n ${small ? "nm" : "val"}${dn ? " dn" : ""}`} style=${`top:${f(cy - (w ? 8 : small ? 9 : 13))}px`}>${heatOf(p)}</div>
-        ${dn || tight || p.target === undefined ? nothing : html`<div class="tg" style=${`top:${f(cy + (R - sw / 2) * 0.71 - (w ? 5 : 4))}px`}>${heatWords(p.target)}</div>`}
+        ${dn || tight || w || p.target === undefined ? nothing : html`<div class="tg" style=${`top:${f(cy + (R - sw / 2) * 0.71 - (w ? 5 : 4))}px`}>${heatWords(p.target)}</div>`}
         <div class="lb" style=${`left:0;right:0;bottom:${under}px`}>
           ${tight ? line("sub", p.name, cw - 2, 11.5, "color:#fff") : html`${line("nm", p.name, cw - 4, w ? 13 : 14.5)}${line("sub", w && p.minutes !== undefined && !dn ? timeWords(p.minutes) : probeWords(p), cw - 4, w ? 11.5 : 12.5, dn ? DONE : "")}`}
         </div>

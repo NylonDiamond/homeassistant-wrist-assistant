@@ -14,6 +14,7 @@ import { LOOKS_1_AREAS, LOOKS_1_DEVICES, LOOKS_1_ENTITIES, LOOKS_1_ROWS } from "
 import { LOOKS_2_AREAS, LOOKS_2_DEVICES, LOOKS_2_ENTITIES, LOOKS_2_ROWS } from "./live-home-looks-2.js";
 import { LOOKS_3_AREAS, LOOKS_3_DEVICES, LOOKS_3_ENTITIES, LOOKS_3_HIDDEN, LOOKS_3_ROWS } from "./live-home-looks-3.js";
 import { LOOKS_4_AREAS, LOOKS_4_DEVICES, LOOKS_4_ENTITIES, LOOKS_4_HIDDEN, LOOKS_4_ROWS } from "./live-home-looks-4.js";
+import { YARD_AREAS, YARD_DEVICES, YARD_ENTITIES, YARD_HIDDEN, YARD_ROWS } from "./live-home-yard.js";
 import type { HassEntityState } from "../src/ha-api.js";
 import type { LiveHomeView } from "../src/watch-pages/live/still.js";
 
@@ -89,6 +90,7 @@ const ROWS: readonly Row[] = [
   ...LOOKS_2_ROWS,
   ...LOOKS_3_ROWS,
   ...LOOKS_4_ROWS,
+  ...YARD_ROWS,
 ];
 
 const AT = new Date(Date.now() - 12 * 60_000).toISOString();
@@ -96,9 +98,9 @@ export const LIVE_STATES: Readonly<Record<string, HassEntityState>> = Object.fro
   [id, { entity_id: id, state, attributes: { friendly_name: name, ...attributes }, last_changed: AT, last_updated: AT }]));
 
 export const LIVE_HOME: LiveHomeView = {
-  areas: { living: { name: "Living Room" }, living_room: { name: "Living Room" }, nursery: { name: "Nursery" }, kitchen: { name: "Kitchen" }, bedroom: { name: "Bedroom" }, office: { name: "Office" }, garage: { name: "Garage" }, ...LOOKS_1_AREAS, ...LOOKS_2_AREAS, ...LOOKS_3_AREAS, ...LOOKS_4_AREAS },
-  devices: { car: { name: "Kona" }, washer: { name: "Washer" }, coffee: { name: "Coffee Maker" }, bell: { name: "Doorbell" }, front: { name: "Front Door Lock" }, ...LOOKS_1_DEVICES, ...LOOKS_2_DEVICES, ...LOOKS_3_DEVICES, ...LOOKS_4_DEVICES },
-  entities: { ...Object.fromEntries(ROWS.map(([id, , , , area, device]) => [id, { area_id: area ?? null, device_id: device ?? null }])), ...LOOKS_3_HIDDEN, ...LOOKS_4_HIDDEN },
+  areas: { living: { name: "Living Room" }, living_room: { name: "Living Room" }, nursery: { name: "Nursery" }, kitchen: { name: "Kitchen" }, bedroom: { name: "Bedroom" }, office: { name: "Office" }, garage: { name: "Garage" }, ...LOOKS_1_AREAS, ...LOOKS_2_AREAS, ...LOOKS_3_AREAS, ...LOOKS_4_AREAS, ...YARD_AREAS },
+  devices: { car: { name: "Kona" }, washer: { name: "Washer" }, coffee: { name: "Coffee Maker" }, bell: { name: "Doorbell" }, front: { name: "Front Door Lock" }, ...LOOKS_1_DEVICES, ...LOOKS_2_DEVICES, ...LOOKS_3_DEVICES, ...LOOKS_4_DEVICES, ...YARD_DEVICES },
+  entities: { ...Object.fromEntries(ROWS.map(([id, , , , area, device]) => [id, { area_id: area ?? null, device_id: device ?? null }])), ...LOOKS_3_HIDDEN, ...LOOKS_4_HIDDEN, ...YARD_HIDDEN },
 };
 
 /** Tiles that show what a face does with other things than its example: by
@@ -117,4 +119,5 @@ export const LIVE_ENTITIES: Readonly<Record<string, readonly string[]>> = {
   ...LOOKS_2_ENTITIES,
   ...LOOKS_3_ENTITIES,
   ...LOOKS_4_ENTITIES,
+  ...YARD_ENTITIES,
 };

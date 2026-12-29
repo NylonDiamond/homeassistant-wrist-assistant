@@ -22490,7 +22490,13 @@
             "tank",
             "outside",
             "outdoor",
-            "battery"
+            "battery",
+            "left",
+            "remaining",
+            "elapsed",
+            "time",
+            "timer",
+            "duration"
           ],
           "many": true,
           "needed": true,
@@ -22664,10 +22670,26 @@
           "classes": ["temperature"],
           "words": ["target", "setpoint", "set point", "goal", "done at"],
           "named": true,
-          "not": ["pit", "chamber", "ambient", "grill", "smoker", "time"],
+          "not": [
+            "pit",
+            "chamber",
+            "ambient",
+            "grill target",
+            "grill set",
+            "grill setpoint",
+            "grill temperature",
+            "grill temp",
+            "smoker target",
+            "smoker set",
+            "smoker setpoint",
+            "smoker temperature",
+            "smoker temp",
+            "time"
+          ],
           "many": false,
           "needed": false,
-          "find": ["device"]
+          "find": ["device"],
+          "apart": [["1"], ["2"], ["3"], ["4"], ["5"], ["6"]]
         },
         {
           "role": "minutes",
@@ -22680,7 +22702,8 @@
           "many": false,
           "needed": false,
           "find": ["device"],
-          "what": "What the maker says"
+          "what": "What the maker says",
+          "apart": [["1"], ["2"], ["3"], ["4"], ["5"], ["6"]]
         }
       ],
       "set": [
@@ -22901,7 +22924,7 @@
         "tileControl": "live",
         "live": {"face": "tank", "set": {"what": "water", "low": 20}}
       },
-      "note": "The level is the tile's own height. Two waves, 9 s and 14 s for one width; salt and pellets have an edge of grains that never moves. Days left = today's level by the mean of the days on which it fell, of the last 14; a day it was filled or stood still is left out, and it takes 5 days that fell. At or under Low at the liquid is orange, whatever is in it. The words are never cut by the liquid's edge."
+      "note": "The level is the tile's own height. Two waves, 9 s and 14 s for one width; salt and pellets have an edge of grains that never moves. Days left = today's level by the mean of the days on which it fell, of the last 14; a day it was filled is left out, and it takes 5 days that fell. At or under Low at the liquid is orange, whatever is in it. The words are never cut by the liquid's edge."
     },
     {
       "id": "realtank",
@@ -23094,7 +23117,7 @@
         "when": "it is off"
       },
       "tap": "On: off, at once. Off: only the words Hold, then slide to heat.",
-      "hold": "How hot, how it went, and Turn off after. Nothing there starts it.",
+      "hold": "How hot, how it went, and Turn off. Nothing there starts it.",
       "gives": [
         "climate: state, current_temperature, temperature, min_temp, max_temp, hvac_modes, hvac_action",
         "climate.set_hvac_mode, climate.set_temperature, switch.turn_on, switch.turn_off",
@@ -23185,7 +23208,7 @@
         "when": "it is off"
       },
       "tap": "Ready: turns the glass and starts your round. Its round button turns the sauna off. Off: only the words Hold, then slide to heat.",
-      "hold": "How hot, how it went, End this round, and Turn off after. Nothing there starts it.",
+      "hold": "How hot, how it went, and End this round. Nothing there starts it.",
       "gives": [
         "climate: state, current_temperature, temperature, min_temp, max_temp, hvac_modes, hvac_action",
         "climate.set_hvac_mode, climate.set_temperature, switch.turn_on, switch.turn_off",
