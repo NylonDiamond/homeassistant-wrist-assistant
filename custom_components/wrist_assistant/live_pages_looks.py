@@ -990,8 +990,9 @@ def _sunpower(m: Maker, _pick: Any) -> list[Band]:
         good = _free(m, "yesno", lambda: m.free("yesno", "Good Time?", options=ask), ((6, 5),), ((12, 3),))
     out += _rows(m, today, good)
     if m.phone:
-        level = _of(m, battery, "sensor", phone=((12, 2), (6, 4)), label="Home Battery", in_room=False)
-        out += _rows(m, level)
+        if not m.subjects:
+            # The older look of the sun has no battery in it.
+            out += _rows(m, _of(m, battery, "sensor", phone=((12, 2), (6, 4)), label="Home Battery", in_room=False))
         own = [row for row in _by_name(home.of("automation"), _SUNNY) if not opens(row)]
         own = [row for row in own if not has_word(name_text(row), ("sunset", "sunrise", "sunday"))]
         out += spread([m.entity("automation", row) for row in own[:2]], {1: 2}, 1)
