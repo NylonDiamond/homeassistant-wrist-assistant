@@ -27538,7 +27538,7 @@
       "board": 4,
       "name": "Climate",
       "icon": "thermometer.medium",
-      "line": "Is it warm enough, and which room is not? One dial for the house, every room on one scale, then the air and the shades.",
+      "line": "Is it warm enough, and which room is not? The thermostat first, every room on one scale, then the air and the shades.",
       "wash": ["#ff7a3d", "#3d5a9e"],
       "faces": {
         "iphone": ["climate", "temps", "sensor", "humid", "fanspeeds", "shade", "heatlevel"],
@@ -28125,7 +28125,7 @@
       "board": 63,
       "name": "Living Room",
       "icon": "sofa.fill",
-      "line": "What kind of evening is it? Pick a card, and the whole room follows.",
+      "line": "What kind of evening is it? Pick a scene, and the whole room follows.",
       "wash": ["#9c5a2f", "#2f4f4a"],
       "faces": {
         "iphone": ["room", "lampdots", "bigtitle", "toggle", "shade", "climate", "light", "scenes", "curtain"],

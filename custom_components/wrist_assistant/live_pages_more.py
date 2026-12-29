@@ -752,9 +752,9 @@ MORE_LAYOUTS: dict[str, Callable[[Maker, str | None], list[Band]]] = {
 }
 
 _ASKS = {
-    "office": ("Which room you work in", _OFFICE),
+    "office": ("Which room do you work in", _OFFICE),
     "nursery": ("Which room is the nursery", _BABY),
-    "guests": ("Which room guests sleep in", _GUEST),
+    "guests": ("Which room do guests sleep in", _GUEST),
 }
 
 

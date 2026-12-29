@@ -1051,13 +1051,13 @@ LOOK_LAYOUTS: dict[str, Callable[[Maker, str | None], list[Band]]] = {
 _ASKS: dict[str, tuple[str, tuple[str, ...] | Callable[[Home], list[str]]]] = {
     "bathroom": ("Which bathroom", _BATH),
     "bedroom": ("Which bedroom", lambda home: _of_kind(home, "bedroom")),
-    "living": ("Which room you spend the evening in", lambda home: _of_kind(home, "living")),
+    "living": ("Which room do you spend the evening in", lambda home: _of_kind(home, "living")),
     "laundry": ("Which laundry room", _laundries),
     "garage": ("Which garage or workshop", _garages),
-    "hallway": ("Which room the front door is in", _HALL),
-    "workout": ("Which room you work out in", _GYM),
+    "hallway": ("Which room is the front door in", _HALL),
+    "workout": ("Which room do you work out in", _GYM),
     "nightstand": ("Which bedroom", lambda home: _of_kind(home, "bedroom")),
-    "big": ("Which room it is for", lambda home: _of_kind(home, "living")),
+    "big": ("Which room is it for", lambda home: _of_kind(home, "living")),
     "kids": ("Which room is the child's", _KID),
 }
 
