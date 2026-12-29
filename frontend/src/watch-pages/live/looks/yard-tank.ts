@@ -3,7 +3,7 @@
 // history, which a still does not read: only the sample says it.
 
 import type { LivePlain } from "../dress/plain.js";
-import { type Drawn, type LiveBox, type LiveDraw, type LiveStill, NO_READING, artId, called, clamp, f, html, isGone, isWide, lg, lh, line, mix, nothing, numberOf, rg, rnd, scene, times } from "./yard-kit.js";
+import { type TemplateResult, type Drawn, type LiveBox, type LiveDraw, type LiveStill, NO_READING, artId, called, clamp, f, html, isGone, isWide, lg, lh, line, mix, nothing, numberOf, rg, rnd, scene, times } from "./yard-kit.js";
 
 const C = clamp;
 
@@ -91,6 +91,16 @@ export function tankPlan(height: number, share: number | undefined, watch: boole
   return place + small > height - foot - block ? { amount: undefined, beside: true, foot } : { amount: place, beside: false, foot };
 }
 
+/** White words are lost on salt: over them stand the same words, dark, from its
+ * edge down. */
+function onSalt(s: Tank, height: number, words: TemplateResult): TemplateResult {
+  if (s.kind !== "salt" || s.low || s.share === undefined) return words;
+  // The heap stands a little over its level on the left.
+  const edge = Math.max(0, height * (1 - s.share) - 2);
+  return html`<div class="over" style=${`clip-path:inset(0 0 ${f(height - edge)}px 0)`}>${words}</div>
+    <div class="over salt" aria-hidden="true" style=${`clip-path:inset(${f(edge)}px 0 0 0)`}>${words}</div>`;
+}
+
 /** What is in it, from its edge down. A still's waves stand still. */
 function filling(id: string, b: LiveBox, s: Tank): string {
   if (s.share === undefined || s.share <= 0) return "";
@@ -126,35 +136,61 @@ const tank: LiveStill = (t) => {
   const liquid = filling(id, b, s),
     hasAmount = !s.gone && s.share !== undefined && s.amount !== "" && H >= (w ? 100 : 128);
   if (b.low) {
-    const said = s.gone ? NO_READING : short ? leftWords(s, true) || (s.share === undefined ? "" : s.amount) : [s.share === undefined ? "" : s.amount, leftWords(s, w)].filter((one) => one !== "").join(", ").replace(", About", ", about");
+    const said = s.gone
+      ? NO_READING
+      : short
+        ? leftWords(s, true) || (s.share === undefined ? "" : s.amount)
+        : [s.share === undefined ? "" : s.amount, leftWords(s, w)]
+            .filter((one) => one !== "")
+            .join(", ")
+            .replace(", About", ", about");
     const px = W - (w ? 22 : 30) - (s.gone ? 0 : (s.number.length + s.unit.length * 0.7) * (w ? 12 : 15) + 8);
     // A watch tile this narrow has no room beside the number.
-    if (w && short && !s.gone) return { vars, body: html`${scene(b, liquid)}<div class="pad" style="justify-content:center;padding:0 11px"><div class="nm ink">${numberWords(s)}</div>${line("sub ink", s.name, W - 22, 11.5)}</div>` };
+    if (w && short && !s.gone)
+      return {
+        vars,
+        body: html`${scene(b, liquid)}${onSalt(
+          s,
+          H,
+          html`<div class="pad" style="justify-content:center;padding:0 11px">
+            <div class="nm ink">${numberWords(s)}</div>
+            ${line("sub ink", s.name, W - 22, 11.5)}
+          </div>`,
+        )}`,
+      };
     return {
       vars,
       body: html`${scene(b, liquid)}
-        <div class="pad" style=${`flex-direction:row;align-items:center;gap:8px;padding:0 ${w ? 11 : 15}px`}>
+      ${onSalt(
+        s,
+        H,
+        html`<div class="pad" style=${`flex-direction:row;align-items:center;gap:8px;padding:0 ${w ? 11 : 15}px`}>
           <div class="col sp">${line("nm ink", s.name, px, w ? 13 : 14.5)}${said === "" ? nothing : line("sub ink", said, px, w ? 11.5 : 12.5)}</div>
           ${s.gone ? nothing : html`<div class="val ink">${numberWords(s)}</div>`}
         </div>`,
+      )}`,
     };
   }
   const last = s.gone ? NO_READING : leftWords(s, short) || (hasAmount || s.share === undefined ? "" : s.amount);
   const plan = tankPlan(H, s.share, w, hasAmount, 1 + (last === "" ? 0 : 1)),
     px = W - (w ? 14 : 28);
-  const marks = [0.25, 0.5, 0.75].map((q) => `<path d="M${f(W - (q === 0.5 ? 10 : 7))} ${f(H * q)}H${f(W)}" stroke="#fff" stroke-opacity="${s.share === undefined ? 0.25 : 0.5}" stroke-width="1.5"/>`).join("");
+  const marks = [0.25, 0.5, 0.75].map((q) => `<path d="M${f(W - (q === 0.5 ? (w ? 7 : 10) : w ? 5 : 7))} ${f(H * q)}H${f(W)}" stroke="#fff" stroke-opacity="${s.share === undefined ? 0.25 : 0.5}" stroke-width="1.5"/>`).join("");
   const left = w ? 10 : 14;
   return {
     vars,
-    body: html`${scene(b, liquid + marks)}${
-        s.gone
-          ? nothing
-          : html`<div class="lb row" style=${`left:${left - 1}px;right:6px;top:${w ? 9 : 14}px;gap:7px;align-items:baseline`}>
-              <div class=${`${w && H < 80 ? "val" : "big"} ink`}>${numberWords(s)}</div>
-              ${plan.beside ? line("sub ink", s.amount, W - left - (w ? 62 : 90), w ? 11.5 : 12.5) : nothing}
-            </div>`
-      }${plan.amount === undefined ? nothing : html`<div class="lb" style=${`left:${left}px;top:${f(plan.amount)}px`}>${line("sub ink", s.amount, px, w ? 11.5 : 12.5)}</div>`}
-      <div class="lb" style=${`left:${left}px;right:4px;bottom:${f(plan.foot)}px`}>${line("nm ink", s.name, px, w ? 13 : 14.5)}${last === "" ? nothing : line("sub ink", last, px, w ? 11.5 : 12.5)}</div>`,
+    body: html`${scene(b, liquid + marks)}${onSalt(
+      s,
+      H,
+      html`${
+          s.gone
+            ? nothing
+            : html`<div class="lb row" style=${`left:${left - 1}px;right:6px;top:${w ? 9 : 14}px;gap:7px;align-items:baseline`}>
+                <div class=${`${w && (H < 80 || s.share === undefined) ? "val" : "big"} ink`}>${numberWords(s)}</div>
+                ${plan.beside ? line("sub ink", s.amount, W - left - (w ? 62 : 90), w ? 11.5 : 12.5) : nothing}
+              </div>`
+        }${plan.amount === undefined ? nothing : html`<div class="lb" style=${`left:${left}px;top:${f(plan.amount)}px`}>${line("sub ink", s.amount, px, w ? 11.5 : 12.5)}</div>`}
+        <div class="lb" style=${`left:${left}px;right:4px;bottom:${f(plan.foot)}px`}>${line("nm ink", s.name, px, w ? 13 : 14.5)}${last === "" ? nothing : line("sub ink", last, px, w ? 11.5 : 12.5)}</div>`,
+    )}`,
   };
 };
 
@@ -340,4 +376,6 @@ export function tankPlain(t: LiveDraw): LivePlain {
 export const tankStills = { tank, realtank };
 export const TANK_STYLES = `
 .k-realtank{background:#1b1f24}
-.k-realtank .foot{background:linear-gradient(transparent,#00000059)}`;
+.k-realtank .foot{background:linear-gradient(transparent,#00000059)}
+.k-tank .over{position:absolute;inset:0}
+.k-tank .salt .ink{color:#172234;text-shadow:none}.k-tank .salt .sub.ink{color:#172234c4}`;

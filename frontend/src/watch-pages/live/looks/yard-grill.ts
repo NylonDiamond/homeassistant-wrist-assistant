@@ -137,13 +137,15 @@ function low(t: LiveDraw, s: Grill, id: string, defs: string): TemplateResult {
       </div>
     </div>`;
   const cw = (b.w - 2 * side) / shown.length,
-    r = w ? 13 : 15;
-  return html`${scene(b, `<defs>${defs}</defs>${shown.map((p, i) => ring(id, side + i * cw + r + 3, b.h / 2, r, p, w ? 4 : 5)).join("")}`)}${shown.map((p, i) => {
-    const px = cw - 2 * r - (w ? 12 : 18),
+    r = w ? 13 : 15,
+    // Where nothing reads and there is no room, the words are worth more.
+    hasRing = (p: Probe) => p.heat !== undefined || cw - 2 * r - (w ? 12 : 18) > 75;
+  return html`${scene(b, `<defs>${defs}</defs>${shown.map((p, i) => (hasRing(p) ? ring(id, side + i * cw + r + 3, b.h / 2, r, p, w ? 4 : 5) : "")).join("")}`)}${shown.map((p, i) => {
+    const px = hasRing(p) ? cw - 2 * r - (w ? 12 : 18) : cw - 4,
       of = shown.length === 1 && px > 75 && p.heat !== undefined && p.target !== undefined;
-    return html`<div class="lb" style=${`left:${f(side + i * cw + 2 * r + (w ? 11 : 15))}px;width:${f(px)}px;top:${f(b.h / 2 - (w ? 15 : 17))}px`}>
-      <div class="nm">${p.heat === undefined ? NO_READING : heatOf(p)}${of ? html` <span style="opacity:.62;font-weight:500">of ${heatWords(p.target!)}</span>` : nothing}</div>
-      ${line("sub", isDone(p) ? firstFit(px, w ? 11.5 : 12.5, `${p.name} done`, p.name) : p.name, px, w ? 11.5 : 12.5, isDone(p) ? DONE : "")}
+    return html`<div class="lb" style=${`left:${f(side + i * cw + (hasRing(p) ? 2 * r + (w ? 11 : 15) : 3))}px;width:${f(px)}px;top:${f(b.h / 2 - (w ? 15 : 17))}px`}>
+      ${p.heat === undefined ? line("nm", p.name, px, w ? 13 : 14.5) : html`<div class="nm">${heatOf(p)}${of ? html` <span style="opacity:.62;font-weight:500">of ${heatWords(p.target!)}</span>` : nothing}</div>`}
+      ${line("sub", p.heat === undefined ? NO_READING : isDone(p) ? firstFit(px, w ? 11.5 : 12.5, `${p.name} done`, p.name) : p.name, px, w ? 11.5 : 12.5, isDone(p) ? DONE : "")}
     </div>`;
   })}`;
 }
@@ -178,7 +180,7 @@ function columns(b: LiveBox, s: Grill, id: string, defs: string): TemplateResult
     head = w ? 24 : 36,
     words = tight ? 15 : w ? 29 : 35,
     under = w ? 8 : 13;
-  const R = Math.max(6, Math.min(cw / 2 - (tight ? 2 : w ? 3 : 2), (b.h - head - words - under - (w ? (tight ? 6 : 10) : 10)) / 1.86)),
+  const R = Math.max(6, Math.min(cw / 2 - (tight ? 2 : w ? 3 : 2), (b.h - head - words - under - (w ? (tight ? 6 : 8) : 10)) / 1.86)),
     sw = tight ? 4.5 : w ? 5 : 6.5,
     cy = head + R + sw / 2 + (w ? 2 : 1),
     small = w || R < 37;
@@ -199,7 +201,7 @@ function columns(b: LiveBox, s: Grill, id: string, defs: string): TemplateResult
       const dn = isDone(p);
       return html`<div class="c" style=${`left:${f(side + cw * i)}px;width:${f(cw)}px`}>
         <div class=${`n ${small ? "nm" : "val"}${dn ? " dn" : ""}`} style=${`top:${f(cy - (w ? 8 : small ? 9 : 13))}px`}>${heatOf(p)}</div>
-        ${dn || tight || w || p.target === undefined ? nothing : html`<div class="tg" style=${`top:${f(cy + (R - sw / 2) * 0.71 - (w ? 5 : 4))}px`}>${heatWords(p.target)}</div>`}
+        ${dn || small || p.target === undefined ? nothing : html`<div class="tg" style=${`top:${f(cy + (R - sw / 2) * 0.71 - (w ? 5 : 4))}px`}>${heatWords(p.target)}</div>`}
         <div class="lb" style=${`left:0;right:0;bottom:${under}px`}>
           ${tight ? line("sub", p.name, cw - 2, 11.5, "color:#fff") : html`${line("nm", p.name, cw - 4, w ? 13 : 14.5)}${line("sub", w && p.minutes !== undefined && !dn ? timeWords(p.minutes) : probeWords(p), cw - 4, w ? 11.5 : 12.5, dn ? DONE : "")}`}
         </div>

@@ -254,7 +254,7 @@ function room(b: LiveBox, s: Sauna, id: string, o: Room): Drawn {
   const inside =
     S === undefined
       ? ""
-      : `${o.lamp ? lampArt(lx, ly, w ? 0.62 : 1, l) : ""}${o.dial ?? ""}${benchArt(-6, W * (wide ? 0.4 : 0.41), fy + 2, k, l)}${wide || !w ? bucketArt(W * (wide ? 0.31 : 0.35), fy + 2 - 54 * k, +(k * 0.95).toFixed(2), l) : ""}<g transform="translate(${f(sx)} ${f(fy + 5 * k)}) scale(${k.toFixed(2)})">${S.s}</g>${haze}`;
+      : `${o.lamp ? lampArt(lx, ly, w ? 0.62 : 1, l) : ""}${o.dial ?? ""}${benchArt(-6, W * (wide ? 0.4 : 0.41), fy + 2, k, l)}${wide || !w ? bucketArt(W * (wide ? (w ? 0.37 : 0.31) : 0.35), fy + 2 - 54 * k, +(k * 0.95).toFixed(2), l) : ""}<g transform="translate(${f(sx)} ${f(fy + 5 * k)}) scale(${k.toFixed(2)})">${S.s}</g>${haze}`;
   return {
     d: `${rg(`${id}L`, lx, ly, Math.max(W * 0.62, H * 0.8), [0, "#ffe2a6", 0.85], [0.28, "#ffc06a", 0.34], [1, "#ffb050", 0])}${rg(`${id}V`, W * 0.5, H * 0.36, Math.max(W, H) * 0.72, [0, "#000", 0], [0.55, mix("#040817", "#1a0a02", l), 0.18], [1, mix("#040817", "#1a0a02", l), 0.78])}${lg(`${id}F`, [0, mix("#1a2745", "#7d4f28", l)], [1, mix("#0a1022", "#2a160a", l)])}${S?.d ?? ""}${rg(`${id}G`, o.bare ? W : sx, o.bare ? H : fy - 58 * k, Math.max(W * 0.55, 90), [0, "#ff7a26", 0.75], [0.4, "#ff6a1a", 0.28], [1, "#ff6a1a", 0])}`,
     s: `${wallArt(W, Math.min(H, fy), w ? 13 : 20, l, !w || wide)}${window}<path d="${raysArt(lx, ly, Math.max(W, H) * 0.75)}" fill="#ffe7b0" opacity="${f(l * 0.1)}"/><rect width="${f(W)}" height="${f(Math.min(H, fy))}" fill="url(#${id}L)" opacity="${l}"/>${fy < H ? `<rect y="${f(fy)}" width="${f(W)}" height="${f(H - fy)}" fill="url(#${id}F)"/><path d="${floor}" stroke="#000" stroke-width="2" opacity=".35"/><path d="M0 ${f(fy)}H${f(W)}" stroke="#000" stroke-width="2" opacity=".5"/>` : ""}<rect width="${f(W)}" height="${f(H)}" fill="url(#${id}V)"/><rect width="${f(W)}" height="${f(H)}" fill="url(#${id}G)" opacity="${f(h * l * 0.9)}"/>${inside}`,
@@ -302,7 +302,12 @@ function low(t: LiveDraw, s: Sauna, said: string): TemplateResult {
   const drawn = `<defs>${rg(`${id}g`, b.w, b.h, b.w * 0.6, [0, "#ff7a26", 0.8], [1, "#ff6a1a", 0])}${lh(`${id}v`, [0, "#000", 0.45], [1, "#000", 0.1])}</defs>${wallArt(b.w, b.h, w ? 13 : 19, s.on ? 1 : 0, true)}<rect width="${f(b.w)}" height="${f(b.h)}" fill="url(#${id}v)"/><rect width="${f(b.w)}" height="${f(b.h)}" fill="url(#${id}g)" opacity="${s.on ? f(warmth(s)) : 0}"/>`;
   if (mayStart(s)) return html`${scene(b, drawn)}${track(t, s)}`;
   // A watch tile this narrow has no room beside the number.
-  if (w && b.w <= 150 && number !== "") return html`${scene(b, drawn)}<div class="pad" style="justify-content:center;padding:0 11px"><div class="nm ink">${number}</div>${line("sub ink", said, b.w - 22, 11.5)}</div>`;
+  if (w && b.w <= 150 && number !== "")
+    return html`${scene(b, drawn)}
+      <div class="pad" style="justify-content:center;padding:0 11px">
+        <div class="nm ink">${number}</div>
+        ${line("sub ink", said, b.w - 22, 11.5)}
+      </div>`;
   const px = b.w - (w ? 17 : 24) - 9 - (number === "" ? 0 : w ? 42 : 54) - (button ? (w ? 43 : 49) : 0);
   return html`${scene(b, drawn)}
     <div class="pad" style=${`flex-direction:row;align-items:center;gap:9px;padding:0 ${w ? 6 : 9}px 0 ${w ? 11 : 15}px`}>
@@ -339,7 +344,7 @@ const sauna: LiveStill = (t) => {
     px: W * (wide ? 0.4 : 0.22),
     lamp: wide,
     bare: false,
-    dial: wide || H > (w ? 95 : 170) ? dialArt(tx, ty, wide ? (w ? 13 : 23) : w ? 10 : 16, F(s.heat), F(s.target), s.on ? 1 : 0) : "",
+    dial: wide || (H > (w ? 95 : 170) && !(w && mayStart(s))) ? dialArt(tx, ty, wide ? (w ? 13 : 23) : w ? 10 : 16, F(s.heat), F(s.target), s.on ? 1 : 0) : "",
   });
   const px = W - (w ? 20 : 28),
     top = px - (s.on && !small ? 50 : 0);
