@@ -1,13 +1,13 @@
 // What a still asks the home beside its states: each question once, all the
 // counts in one message, and nothing where nobody drew it.
 
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { answerLive, liveConnection } from "../dev/live-answers.js";
 import { LIVE_HOME, LIVE_STATES } from "../dev/live-home.js";
-import { NO_ANSWERS, askBook, askEvents, askItems, askLiveAnswers, askMark, askPrices, liveAnswersOf, liveCountKey, liveDoneKey, onLiveAnswers } from "../src/watch-pages/live-answers.js";
-import { LIVE_FACES, LIVE_PAGES, liveFace } from "../src/watch-pages/live-tiles.js";
+import { NO_ANSWERS, askSaid, askBook, askEvents, askItems, askLiveAnswers, askMark, askPrices, liveAnswersOf, liveCountKey, liveDoneKey, onLiveAnswers } from "../src/watch-pages/live-answers.js";
+import { type LiveEntity, LIVE_FACES, LIVE_PAGES, liveFace } from "../src/watch-pages/live-tiles.js";
 import { loadAllLooks } from "../src/watch-pages/live/looks/index.js";
-import { type LiveStillInput, liveStillDrawn } from "../src/watch-pages/live/still.js";
+import { type LiveStillInput, WaLiveStill, liveStillDrawn } from "../src/watch-pages/live/still.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
 
 beforeAll(async () => { await loadAllLooks(); });
@@ -134,6 +134,64 @@ describe("the answers of a home", () => {
     expect(got.fields!.map((one) => one.key)).toEqual(["mood", "music"]);
   });
 
+  describe("when a sensor last said the same again", () => {
+    const NOW = new Date();
+    const at = (minutes: number) => NOW.getTime() - minutes * 60_000;
+    const sensor = (id: string, minutes: number) => ({ entity_id: id, state: "112", attributes: {}, last_changed: new Date(at(minutes)).toISOString(), last_updated: new Date(at(minutes)).toISOString() }) as unknown as LiveEntity;
+    /** A home where each sensor said so at a time of its own, since another. */
+    const home = (said: Record<string, readonly [at: number, since: number]>) => {
+      const sent: string[][] = [];
+      return { sent, connection: { sendMessagePromise: (message: { type: string; entity_ids: string[] }) => {
+        expect(message.type).toBe("wrist_assistant/reported_get");
+        sent.push(message.entity_ids);
+        return Promise.resolve({ reported: Object.fromEntries(message.entity_ids.flatMap((id) => (said[id] === undefined ? [] : [[id, { at: said[id]![0] / 1000, changed: said[id]![1] / 1000 }]]))) });
+      } } as never };
+    };
+    const said = (connection: never, one: LiveEntity, asks: Parameters<typeof askLiveAnswers>[1][number][] = []) => liveAnswersOf(connection, (ask) => asks.push(ask), NOW).said(one);
+
+    it("is asked for only once its change is some minutes old", () => {
+      const { connection } = home({});
+      const asks: Parameters<typeof askLiveAnswers>[1][number][] = [];
+      expect(said(connection, sensor("sensor.a", 2.9), asks)).toBe(at(2.9));
+      expect(asks).toEqual([]);
+      expect(said(connection, sensor("sensor.a", 3.1), asks)).toBe(at(3.1));
+      expect(asks.map((ask) => ask.key)).toEqual([askSaid("sensor.a").key]);
+      expect(NO_ANSWERS.said(undefined)).toBeUndefined();
+    });
+
+    it("counts for the number it was said of, and for no other", async () => {
+      const { connection } = home({ "sensor.a": [at(1), at(28)], "sensor.b": [at(1), at(6)] });
+      askLiveAnswers(connection, [askSaid("sensor.a"), askSaid("sensor.b"), askSaid("sensor.c")], NOW.getTime());
+      await settled();
+      const asks: Parameters<typeof askLiveAnswers>[1][number][] = [];
+      expect(said(connection, sensor("sensor.a", 28), asks)).toBe(at(1));
+      // Heard of a minute ago: that is new enough.
+      expect(asks).toEqual([]);
+      // Another number came since, that these states do not have yet.
+      expect(said(connection, sensor("sensor.b", 28))).toBe(at(28));
+      expect(said(connection, sensor("sensor.c", 28))).toBe(at(28));
+    });
+
+    it("goes in one message of at most 20, about once a minute", async () => {
+      const { connection, sent } = home({});
+      const asks = Array.from({ length: 23 }, (_, i) => askSaid(`sensor.s${i}`));
+      askLiveAnswers(connection, asks, 1_000_000);
+      await settled();
+      expect(sent.map((ids) => ids.length)).toEqual([20, 3]);
+      const some = home({ "sensor.a": [at(1), at(28)] });
+      for (const now of [0, 30, 54, 60, 90, 120]) { askLiveAnswers(some.connection, [askSaid("sensor.a")], 1_000_000 + now * 1000); await settled(); }
+      expect(some.sent.length).toBe(3);
+    });
+
+    it("stays the last change where the integration does not know the question", async () => {
+      let sent = 0;
+      const connection = { sendMessagePromise: () => { sent++; return Promise.reject({ code: "unknown_command" }); } } as never;
+      for (const now of [1, 2, 3]) { askLiveAnswers(connection, [askSaid("sensor.a")], now * 600_000); await settled(); }
+      expect(sent).toBe(1);
+      expect(said(connection, sensor("sensor.a", 28))).toBe(at(28));
+    });
+  });
+
   it("have the keys the app counts under", () => {
     expect(liveCountKey("Clara's Coffee", "week")).toBe("count:week:clara-s-coffee");
     expect(liveCountKey("  ", "never")).toBe("count:never:tile");
@@ -169,6 +227,29 @@ describe("a still that asks", () => {
     expect(text(liveStillDrawn(input("receiptlist", { home }), 1).body)).toContain("2 lb potatoes");
   });
 
+  it("goes on with an age by the minute in a home where nothing changes, for as long as it is on the page", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("CSSStyleSheet", class {});
+    try {
+      const drawnAgain = (face: string, minutes: number) => {
+        const still = new WaLiveStill() as unknown as { render(): unknown; updated(): void; disconnectedCallback(): void; requestUpdate(): void };
+        let times = 0;
+        still.requestUpdate = () => { times++; still.render(); still.updated(); };
+        Object.defineProperties(still, { isConnected: { value: true }, renderRoot: { value: { adoptedStyleSheets: [] } }, input: { value: input(face, { home: LIVE_HOME }) } });
+        still.requestUpdate();
+        vi.advanceTimersByTime(minutes * 60_000 + 1);
+        still.disconnectedCallback();
+        vi.advanceTimersByTime(600_000);
+        return times - 1;
+      };
+      expect(["glucose", "steadyriver", "grill", "steakcut"].map((face) => drawnAgain(face, 5))).toEqual([5, 5, 5, 5]);
+      expect(drawnAgain("tank", 5)).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
   it("wants nothing with no home behind it", () => {
     for (const face of LIVE_FACES) {
       const { wants } = liveStillDrawn(input(face.id, { states: undefined, home: undefined }), 1);
@@ -179,7 +260,8 @@ describe("a still that asks", () => {
   it("asks only what this home was made to answer", () => {
     const home = { ...LIVE_HOME, connection: liveConnection() };
     for (const face of LIVE_FACES) for (const ask of liveStillDrawn(input(face.id, { home }), 1).wants.asks.values()) {
-      if (ask.mark === undefined) expect(answerLive(ask.message), `${face.id} ${ask.key}`).toBeDefined();
+      if (ask.said !== undefined) expect(LIVE_STATES[ask.said], face.id).toBeDefined();
+      else if (ask.mark === undefined) expect(answerLive(ask.message), `${face.id} ${ask.key}`).toBeDefined();
       else expect(ask.mark, face.id).toMatch(/^(count:(day|week|never)|done:\d{4}-\d\d-\d\d):[\p{L}\p{N}\p{M}-]+$/u);
     }
   });

@@ -2,6 +2,7 @@
 // mock (tiles/yard.js of docs/new-subjects-mocks-2026-12 in the app repo), and a
 // heat as the app reads it (LiveYardParts.swift).
 
+import { changedOf } from "../../live-answers.js";
 import type { LiveEntity } from "../../live-tiles.js";
 import { lg } from "../art.js";
 import { type LiveBox, clamp, isGone, numberOf } from "../kit.js";
@@ -59,13 +60,12 @@ export const heatWords = (value: number): string => `${Math.floor(value + 0.001)
 /** How long a probe's number counts: one that was pulled out often keeps its
  * last number for ever. */
 const GOOD = 15 * 60_000;
-/** A probe's heat, undefined for "No reading". */
-export function probeHeat(entity: LiveEntity | undefined, now = Date.now()): number | undefined {
+/** A probe's heat, undefined for "No reading". `said`: when it last said so,
+ * which at a steady heat is later than its last change. */
+export function probeHeat(entity: LiveEntity | undefined, now = Date.now(), said = changedOf(entity)): number | undefined {
   const value = isGone(entity) ? undefined : numberOf(entity);
   if (value === undefined) return undefined;
-  const { last_changed, last_updated } = entity as { last_changed?: unknown; last_updated?: unknown };
-  const read = Math.max(...[last_changed, last_updated].map((at) => (typeof at === "string" ? Date.parse(at) : NaN)).filter(Number.isFinite), -Infinity);
-  return Number.isFinite(read) && now - read > GOOD ? undefined : Math.floor(value + 0.001);
+  return said !== undefined && now - said > GOOD ? undefined : Math.floor(value + 0.001);
 }
 
 /** "40 min", "2 h": to the minute up to 20, then to 5. */

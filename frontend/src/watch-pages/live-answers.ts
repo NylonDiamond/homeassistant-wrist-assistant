@@ -7,6 +7,7 @@
 // many_more_looks_plan_2026-12.md in the app repo, "Answers the new looks need").
 
 import type { HassLike } from "../ha-api.js";
+import type { LiveEntity } from "./live-tiles.js";
 
 type Connection = HassLike["connection"];
 type Row = Readonly<Record<string, unknown>>;
@@ -21,6 +22,8 @@ export interface LiveAsk {
   mark?: string;
   /** A page of the family book: old as soon as the book says it changed. */
   isBook?: boolean;
+  /** When a sensor last said anything: as with counts, all in one message. */
+  said?: string;
 }
 
 export interface LiveEvent { calendar: string; title: string; start: Date; end: Date; allDay: boolean; place: string; details: string }
@@ -58,6 +61,12 @@ export interface LiveAnswers {
   frames: (folder: string) => readonly LiveFrameRow[] | undefined;
   /** One of them as an address, and when it was taken where it says so. */
   framePicture: (id: string) => { url: string; taken: Date | undefined } | undefined;
+  /** When a sensor last said what it says now, in milliseconds. The home tells
+   * of a change and not of the same number said again, so once the change is
+   * some minutes old it is asked for. Where nobody can say it, the change. */
+  said: (entity: LiveEntity | undefined) => number | undefined;
+  /** The drawing says how old something is: it is drawn again by the minute. */
+  ages: () => void;
 }
 export interface LiveFrameRow { id: string; name: string }
 export type LiveBookPage = "chores" | "meals" | "baby" | "medicines";
@@ -102,6 +111,11 @@ export const askFrames = (folder: string): LiveAsk => ({ key: `${WA}/frame_list 
 /** Its id on the socket is `entry`: `id` is the message's own. */
 export const askFramePicture = (id: string): LiveAsk => ({ key: `${WA}/frame_picture ${id}`, message: { type: `${WA}/frame_picture`, entry: id, width: FRAME_WIDTH }, good: 24 * 60 * MINUTE });
 const FRAME_WIDTH = 600;
+/** A little under the minute after which a still that says an age is drawn
+ * again (`WaLiveStill`), so that it asks each time. */
+export const askSaid = (entityId: string): LiveAsk => ({ key: `said ${entityId}`, message: {}, good: 55_000, said: entityId });
+/** A sign of it so new needs no question: no age it says is wrong by more. */
+export const SAID_NEW = 3 * MINUTE;
 
 // ── what was asked ───────────────────────────────────────────────────────
 
@@ -114,6 +128,7 @@ const FAILED_FOR = 5 * MINUTE;
 /** Pictures of many tiles ask for many things; the oldest go. */
 const MOST = 300;
 const MARKS_AT_ONCE = 100;
+const SAID_AT_ONCE = 20;
 
 const stores = new WeakMap<object, Store>();
 function storeOf(connection: Connection): Store {
@@ -171,16 +186,21 @@ export function askLiveAnswers(connection: Connection, asks: readonly LiveAsk[],
     return [held];
   });
   for (const [key, held] of store.held) if (store.held.size > MOST && !held.asking) store.held.delete(key);
-  const marks = due.filter((held) => held.ask.mark !== undefined);
-  for (let i = 0; i < marks.length; i += MARKS_AT_ONCE) {
-    const some = marks.slice(i, i + MARKS_AT_ONCE);
-    send(store, connection, MARKS, { type: MARKS, entity_ids: some.map((held) => held.ask.mark) }, some, (reply, held) => (reply.marks as Row | undefined)?.[held.ask.mark!]);
-  }
-  for (const held of due) if (held.ask.mark === undefined) send(store, connection, typeOf(held.ask), held.ask.message, [held], (reply) => reply.response ?? reply);
+  const together = (type: string, field: string, most: number, idOf: (ask: LiveAsk) => string | undefined): void => {
+    const all = due.filter((held) => idOf(held.ask) !== undefined);
+    for (let i = 0; i < all.length; i += most) {
+      const some = all.slice(i, i + most);
+      send(store, connection, type, { type, entity_ids: some.map((held) => idOf(held.ask)) }, some, (reply, held) => (reply[field] as Row | undefined)?.[idOf(held.ask)!]);
+    }
+  };
+  together(MARKS, "marks", MARKS_AT_ONCE, (ask) => ask.mark);
+  together(SAID, "reported", SAID_AT_ONCE, (ask) => ask.said);
+  for (const held of due) if (held.ask.mark === undefined && held.ask.said === undefined) send(store, connection, typeOf(held.ask), held.ask.message, [held], (reply) => reply.response ?? reply);
 }
 
 const MARKS = `${WA}/tile_marks_get`;
-const typeOf = (ask: LiveAsk): string => (ask.mark === undefined ? String(ask.message.type) : MARKS);
+const SAID = `${WA}/reported_get`;
+const typeOf = (ask: LiveAsk): string => (ask.mark !== undefined ? MARKS : ask.said !== undefined ? SAID : String(ask.message.type));
 
 function send(store: Store, connection: Connection, type: string, message: Record<string, unknown>, all: readonly Held[], read: (reply: Row, held: Held) => unknown): void {
   connection.sendMessagePromise<Row | undefined>(message).then(
@@ -225,6 +245,13 @@ const aheadOf = (row: Row): LiveAhead[] => {
   }];
 };
 
+/** When an entity last changed or was updated, as the home's states have it. */
+export function changedOf(entity: LiveEntity | undefined): number | undefined {
+  const { last_changed, last_updated } = (entity ?? {}) as { last_changed?: unknown; last_updated?: unknown };
+  const all = [last_changed, last_updated].map((at) => (typeof at === "string" ? Date.parse(at) : NaN)).filter(Number.isFinite);
+  return all.length === 0 ? undefined : Math.max(...all);
+}
+
 /** What the drawings of a home may read. Each question it is asked goes to
  * `asked`, for whoever draws to send. */
 export function liveAnswersOf(connection: Connection | undefined, asked: (ask: LiveAsk) => void, now = new Date()): LiveAnswers {
@@ -263,6 +290,19 @@ export function liveAnswersOf(connection: Connection | undefined, asked: (ask: L
       const [jpeg, at] = [text(of(answer, "jpeg")), number(of(answer, "at"))];
       return jpeg === "" ? undefined : { url: `data:image/jpeg;base64,${jpeg}`, taken: at === undefined ? undefined : new Date(at * 1000) };
     }),
+    said: (entity) => {
+      const changed = changedOf(entity);
+      if (entity === undefined || changed === undefined) return undefined;
+      const ask = askSaid(entity.entity_id), answer = liveAnswer(connection, ask);
+      const [at, since] = [number(of(answer, "at")), number(of(answer, "changed"))];
+      // The report counts for the number it was made of. After another one the
+      // states of the home are a moment behind it, or it is behind them.
+      const own = Date.parse(String((entity as { last_changed?: unknown }).last_changed));
+      const last = at === undefined || since === undefined || !(Math.abs(since * 1000 - own) < 1000) ? changed : Math.max(changed, at * 1000);
+      if (connection !== undefined && now.getTime() - last >= SAID_NEW) asked(ask);
+      return last;
+    },
+    ages: () => undefined,
   };
 }
 
