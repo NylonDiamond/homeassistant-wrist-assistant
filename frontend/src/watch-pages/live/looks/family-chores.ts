@@ -56,7 +56,7 @@ export const chores: LiveStill = (t) => {
   if (now.isAll && !b.low && !(w && b.w < 150)) {
     const shown = shownChildren(now.children, w ? 3 : b.w < 250 ? 2 : b.w < 340 ? 4 : 5), isTall = b.h > 170 && !w && hasPoints, cell = b.w / shown.length - 10, tight = b.h < (w ? 118 : 165);
     // Too low for the big number: it goes into the words.
-    const flat = b.h < (w ? 108 : 142), side = flat ? clamp(b.h - (w ? 46 : 54), 26, w ? 36 : 44) : w ? (b.h < 114 ? 32 : tight ? 36 : 40) : tight ? 44 : 52;
+    const flat = b.h < (w ? 108 : 142), side = flat ? clamp(b.h - (w ? 46 : 54), 26, w ? 36 : 44) : w ? (b.h < 114 ? 32 : tight ? 36 : 40) : tight ? 44 : b.h < 200 ? 46 : 52;
     return { vars, body: html`<div class=${`co${flat ? " fl" : tight ? " ti" : ""}`}>${shown.map((one) => {
       const left = leftOf(one), waits = waitsOf(one), n = one.rows.length, looks = left === 0 && waits > 0;
       return html`<div style=${`--c:${one.color}`}>${face(t, one, side, true)}${nameIn(b, one.name, cell)}${
@@ -72,7 +72,9 @@ export const chores: LiveStill = (t) => {
   // On the watch the name goes before the days in a row.
   const told = w && `${child.streak}${child.points}`.length > 4 ? { ...child, streak: 0 } : child;
   const hasStats = has && !narrow, line = childLine(child), room = px - (w ? 37 : 50) - (hasStats ? statsWide(told, w) + 8 : 0);
-  const head = html`<div class="row">${face(t, child, w ? 30 : 40)}<div class="col sp">${nameIn(b, child.name, room)}${subIn(b, w && narrow ? line.replace("All done", "Done").replace("No jobs yet", "No jobs") : line, room, "", left === 0 && waitsOf(child) > 0 ? "sub am" : "sub")}</div>${hasStats ? stats(told, w) : nothing}</div>`;
+  // Half a tile says it in fewer words, and half a watch without a job below.
+  const short = !narrow || left > 0 ? line : child.rows.length === 0 ? (w ? "" : line) : waitsOf(child) > 0 ? (w ? "Waits" : "To look at") : w ? "Done" : line;
+  const head = html`<div class="row">${face(t, child, w ? 30 : 40)}<div class="col sp">${nameIn(b, child.name, room)}${short === "" ? nothing : subIn(b, short, room, "", left === 0 && waitsOf(child) > 0 ? "sub am" : "sub")}</div>${hasStats ? stats(told, w) : nothing}</div>`;
   if (child.rows.length === 0) return { vars, body: html`<div class="pad">${head}<div class="end">${now.isParent ? add : html`<div class="sub two">A parent adds the jobs</div>`}</div></div>` };
   const high = w ? 36 : 42, fits = Math.max(0, Math.floor((b.h - (w ? 51 : 68)) / high));
   if (fits < (narrow ? 3 : 2)) {

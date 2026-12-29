@@ -192,6 +192,7 @@ describe("the dinners", () => {
 describe("chalk", () => {
   it("knows accents, and leaves another alphabet to the school hand as a whole", () => {
     expect(chalkLetters("Crème brûlée")).toHaveLength(12);
+    expect(chalkLetters("Bœuf")).toHaveLength(5);
     expect(chalkLetters("Борщ")).toBeUndefined();
     expect(chalkLetters("Tacos Борщ")).toBeUndefined();
     expect(drawn(draw("chalkmenu", { meals: { today: TODAY, meals: { [TODAY]: { text: "Борщ" } }, often: [] } }))).toContain(">Борщ</text>");
@@ -252,5 +253,6 @@ describe("the baby", () => {
     expect(middleOf(own, "sleep")).toEqual({ span: [["1:12:00", ""]], words: ["asleep"] });
     expect(middleOf(babyOf(draw("babyday", page([]))), "bottle").words).toEqual(["Nothing yet", "Log the first"]);
     expect(middleOf(babyOf(draw("babyday", page([{ kind: "wet", at: minute(3) }]))), "bottle").words).toEqual(["No bottle yet"]);
+    expect(middleOf(babyOf(draw("babyday", page([{ kind: "breast", at: minute(63) }]))), "bottle").words).toEqual(["since the last", "feeding"]);
   });
 });

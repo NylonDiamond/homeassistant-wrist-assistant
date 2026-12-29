@@ -69,7 +69,7 @@ interface Letter { width: number; d: string; sign: string }
  * text takes the school hand. */
 export function chalkLetters(words: string): Letter[] | undefined {
   const out: Letter[] = [];
-  const plain = words.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d\u201e]/g, '"').replace(/[\u2013\u2014]/g, "-").replace(/\u2026/g, "...").replace(/\u00a0/g, " ");
+  const plain = words.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d\u201e]/g, '"').replace(/[\u2013\u2014]/g, "-").replace(/\u2026/g, "...").replace(/\u00a0/g, " ").replace(/œ/gi, "oe").replace(/æ/gi, "ae");
   for (const sign of plain.toUpperCase().normalize("NFD")) {
     const accent = Object.hasOwn(CHALK_ACCENTS, sign) ? CHALK_ACCENTS[sign] : undefined, last = out.at(-1), own = Object.hasOwn(CHALK_LETTERS, sign) ? CHALK_LETTERS[sign] : undefined;
     if (accent !== undefined && last !== undefined) last.d += accent;

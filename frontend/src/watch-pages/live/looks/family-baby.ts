@@ -111,7 +111,7 @@ export function middleOf(baby: Baby, middle: string): { span: Span; words: reado
     if (asleep !== undefined) return { span: [[runningOf(baby.now - asleep.at), ""]], words: ["asleep"] };
     return last?.end === undefined ? { span: [], words: ["No sleep yet"] } : { span: spanOf(baby.now - last.end), words: ["awake"] };
   }
-  const isBottle = middle !== "diaper", last = lastOf(baby, isBottle ? isMilk : isDiaper), word = isBottle ? "bottle" : "diaper";
+  const isBottle = middle !== "diaper", last = lastOf(baby, isBottle ? isMilk : isDiaper), word = !isBottle ? "diaper" : last?.kind === "breast" ? "feeding" : "bottle";
   if (last === undefined) return { span: [], words: [`No ${word} yet`] };
   return { span: spanOf(baby.now - last.at), words: baby.now - last.at < 1 ? [babyLine(last)] : ["since the last", word] };
 }
