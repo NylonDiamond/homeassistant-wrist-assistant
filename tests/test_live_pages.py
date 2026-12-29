@@ -752,6 +752,12 @@ def test_an_area_around_the_house_is_outside(lib, name: str) -> None:
     assert next(page for page in lib.pages.page_choices(home) if page["kind"] == "outside")["ready"]
 
 
+def test_a_sauna_is_no_room_to_compare(lib) -> None:
+    areas = [{"id": "sauna", "name": "Sauna"}, {"id": "den", "name": "Den"}]
+    home = _of(lib, thing("climate.sauna", "Sauna", "sauna"), thing("climate.den", "Den", "den"), areas=areas)
+    assert [row["id"] for row in home.temperatures()] == ["climate.den"]
+
+
 def test_outside_is_offered_for_an_awning_and_not_for_the_gas(lib) -> None:
     areas = [{"id": "terrace", "name": "Terrace"}]
     awning = _of(lib, thing("cover.a", "Awning", "terrace", device_class="awning"), areas=areas)

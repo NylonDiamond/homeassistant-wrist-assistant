@@ -691,7 +691,7 @@ class Home:
 
     def temperatures(self) -> list[Row]:
         """One for each room inside: the sensor named for it, else its first
-        one, else its thermostat."""
+        one, else its thermostat. What heats a sauna or a pool is no room's."""
         found = []
         for area_id in self.rooms:
             if self.is_outside(area_id):
@@ -703,7 +703,8 @@ class Home:
             ]
             room = self.area_names[area_id]
             sensors.sort(key=lambda row: short_name(row["name"], room).casefold() not in ("temperature", room.casefold()))
-            row = _first(sensors) or _first(self.of("climate", area=area_id))
+            warms = [row for row in self.of("climate", area=area_id) if not has_word(name_text(row), _NOT_A_ROOM)]
+            row = _first(sensors) or _first(warms)
             if row is not None:
                 found.append(row)
         return found
