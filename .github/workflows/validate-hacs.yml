@@ -1,7 +1,10 @@
 name: Validate
 
+# Work branches are not checked on their own, only main, releases and pull requests.
 on:
   push:
+    branches: [main]
+    tags: ["v*"]
   pull_request:
   schedule:
     - cron: "0 0 * * *"
