@@ -57,6 +57,8 @@ _MEATER = _device("meater", "Meater")
 _RAIN = _device("rain", "Rain Barrel")
 _SAUNA = _device("sauna", "Sauna")
 _BARREL_SAUNA = _device("barrel_sauna", "Barrel Sauna")
+_DEXCOM = _device("dexcom", "Dexcom")
+_LIFT = _device("lift", "Lift Desk")
 _PURIFIER = _device("fog", "Humidifier")
 
 PERCENT = {"unit_of_measurement": "%"}
@@ -295,6 +297,16 @@ _LOOKS = [
     thing("climate.sauna", "Sauna", "outside", "off", {"hvac_modes": ["off", "heat"], "min_temp": 104, "max_temp": 230}, **_SAUNA),
     thing("switch.barrel_sauna", "Barrel Sauna Heater", "outside", "off", **_BARREL_SAUNA),
     _sensor("barrel_sauna_heat", "Barrel Sauna Temperature", "outside", "64", "temperature", dict(WARM), **_BARREL_SAUNA),
+    # blood sugar with its arrow, and a desk that goes up and down, with a lamp of its own
+    _sensor("dexcom_glucose", "Dexcom Glucose Value", None, "112", "blood_glucose_concentration", {"unit_of_measurement": "mg/dL"}, **_DEXCOM),
+    _sensor("dexcom_trend", "Dexcom Glucose Trend", None, "rising_slightly", "enum", **_DEXCOM),
+    _sensor("dexcom_battery", "Dexcom Trend Battery", None, "80", "battery", dict(PERCENT), **_DEXCOM),
+    thing("cover.lift_desk", "Lift Desk", "office", "open", {"current_position": 40, "supported_features": 15}, device_class="damper", **_LIFT),
+    _sensor("lift_desk_height", "Lift Desk Height", "office", "29", "distance", {"unit_of_measurement": "in"}, **_LIFT),
+    thing("button.lift_desk_sit", "Lift Desk Sit", "office", "unknown", **_LIFT),
+    thing("button.lift_desk_stand", "Lift Desk Stand", "office", "unknown", **_LIFT),
+    thing("button.lift_desk_stop", "Lift Desk Stop", "office", "unknown", **_LIFT),
+    thing("light.lift_desk", "Lift Desk Lamp", "office", "off", **_LIFT),
     # a home whose names say little
     thing("switch.fridge", "Fridge", "kitchen", "on"), thing("switch.server", "Server", "office", "on"),
     _sensor("bathroom_scale", "Bathroom Scale", "hall", "154", "weight", {"unit_of_measurement": "lb"}),
