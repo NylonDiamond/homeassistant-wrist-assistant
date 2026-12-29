@@ -495,3 +495,23 @@ def test_what_may_interrupt_is_named_for_what_it_tells(lib) -> None:  # noqa: F8
     page = _page(lib, _full(lib), "focus", "iphone")
     names = [tile["customLabel"] for tile in page["items"] if tile["entityId"].startswith("input_boolean.")]
     assert {"Doorbell", "Laundry", "Package", "Vacuum"} <= set(names) and "Quiet Doorbell" not in names
+
+
+def _with_tracker(lib, *names: tuple[str, str, str | None]):  # noqa: F811
+    rows, states = pages_home(["sensor.sleep_stage"])
+    more = [thing(entity_id, name, area, "7.4", {"unit_of_measurement": unit}) for entity_id, name, area, unit in names]
+    return _home(lib, [*rows, *(row for row, _ in more)], {**states, **{row["id"]: state for row, state in more}},
+                 PAGE_AREAS, FLOORS, PAGE_ENERGY)
+
+
+def test_a_tracker_that_says_only_the_hours_is_last_night_too(lib) -> None:  # noqa: F811
+    home = _with_tracker(
+        lib, ("sensor.ring_deep", "Ring Deep Sleep", None, "h"), ("sensor.ring_goal", "Ring Sleep Goal", None, "h"),
+        ("sensor.ring_score", "Ring Sleep Score", None, "%"), ("sensor.crib_sleep", "Baby Sleep Duration", None, "h"),
+        ("sensor.ring_asleep", "Ring Time Asleep", None, "h"),
+    )
+    page = _page(lib, home, "bedroom", "iphone")
+    nights = [tile["entityId"] for tile in page["items"] if tile.get("live", {}).get("face") == "sleepnight"]
+    assert nights == ["sensor.ring_asleep"]
+    older = _page(lib, home, "bedroom", "iphone", subjects=False)
+    assert "sensor.ring_asleep" not in json.dumps(older)

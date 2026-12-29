@@ -148,7 +148,7 @@ def _home(m: Maker, _pick: Any) -> list[Band]:
     else:
         # An app from before that line shows where they are.
         who = wide(m.people_map(), 4) if m.phone and not m.looks else []
-    out = wide(m.weather(), 8 if m.phone else 6)
+    out = rows_of(m, whole(m, m.weather(), *(((12, 9), (12, 8)) if m.phone else ((12, 6),))))
     if m.phone:
         tiles = [m.room(area_id) for area_id in rooms[: MAX_ROOMS["iphone"]]]
         out += spread(tiles[:2], {1: 5, 2: 4})
@@ -238,7 +238,7 @@ def _climate(m: Maker, _pick: Any) -> list[Band]:
     def build(count: Mapping[str, int]) -> list[Band]:
         out: list[Band] = []
         if climates:
-            out += rows_of(m, thing(m, climates[0], "climate", phone=((12, 8),), watch=((12, 11),), in_room=False))
+            out += rows_of(m, thing(m, climates[0], "climate", phone=((12, 9), (12, 8)), watch=((12, 11),), in_room=False))
         if climates and m.phone and len(apart) in (3, 6):
             out += spread([m.entity("sensor", row, home.area_names.get(row["area_id"] or "")) for row in apart], {3: 4})
         elif len(rooms) >= 2:
@@ -406,7 +406,7 @@ def _energy(m: Maker, _pick: Any) -> list[Band]:
     if not home.energy:
         return []
     now = m.free("energy", "Home")
-    out = rows_of(m, whole(m, now, (12, 8) if m.phone else (12, 7)))
+    out = rows_of(m, whole(m, now, *(((12, 8),) if m.phone else ((12, 9), (12, 7)))))
     metered = home.meters or home.of("sensor", classes={"power"})
     top = m.free("usebar", "Using the most") if metered else None
     today = m.free("daychart", "Used today")
@@ -478,13 +478,13 @@ def _morning(m: Maker, _pick: Any) -> list[Band]:
     calendar = m.entity("calendar", calendars[0]) if calendars else None
     weather = m.weather()
     if not m.phone:
-        return rows_of(m, whole(m, calendar, (12, 6))) + wide(weather, 6) + wide(routine, 3)
+        return rows_of(m, whole(m, calendar, (12, 8), (12, 6))) + wide(weather, 6) + wide(routine, 3)
     # One shade of each room before a second of any.
     first = [next((row for row in shades if row["area_id"] == area_id), None) for area_id in wakes]
     shown = [row for row in first if row is not None]
     shown = [*shown, *(row for row in shades if row not in shown)][:2]
     sky = whole(m, weather, (6, 4), (12, 3))
-    out = rows_of(m, whole(m, calendar, (12, 8), (12, 5))) if calendar is not None else wide(weather, 8)
+    out = rows_of(m, whole(m, calendar, (12, 8), (12, 5))) if calendar is not None else rows_of(m, whole(m, weather, (12, 9), (12, 8)))
     out += rows_of(
         m,
         whole(m, routine, (6, 4), (12, 5)),
@@ -557,7 +557,7 @@ def _outside(m: Maker, _pick: Any) -> list[Band]:
         lights = m.lights(rows[:4], in_room=False)
         few = not (lights or doors or camera)
         return [
-            *wide(m.weather(), 6),
+            *rows_of(m, whole(m, m.weather(), (12, 8), (12, 6))),
             *m.spread("light", lights),
             *([] if lights else m.spread("valve", valves[:2])),
             *spread(doors[:3], {1: 3}, 1),
@@ -568,7 +568,7 @@ def _outside(m: Maker, _pick: Any) -> list[Band]:
     lights = m.lights(rows[:6], in_room=False)
     growing = [*lights, *valves[:3]]
     return [
-        *wide(m.weather(), 8),
+        *rows_of(m, whole(m, m.weather(), (12, 9), (12, 8))),
         *camera,
         *spread(growing, {1: 2 if lights else 4, 2: 4, 3: 5}),
         *spread(doors[:6], {1: 2, 2: 2}),

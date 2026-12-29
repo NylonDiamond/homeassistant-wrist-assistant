@@ -30,7 +30,15 @@ from typing import Any
 
 from .live_home import Home, Row, opens
 from .live_page_maker import Band, Maker, wide
-from .live_pages_looks import _by_name, _can, _first, _lamps_dots, _speaks, _timer
+from .live_pages_looks import (
+    _by_name,
+    _can,
+    _first,
+    _lamps_dots,
+    _last_night,
+    _speaks,
+    _timer,
+)
 from .live_pages_more import _finds, _low, _printer
 from .live_rows import free as _free
 from .live_rows import rows_of as _rows
@@ -156,7 +164,7 @@ def _gameday(m: Maker, pick: str | None) -> list[Band]:
     team = next((row for row in teams if row["id"] == pick), _first(teams))
     if team is None:
         return []
-    out = _rows(m, _of(m, team, "stadiumboard", phone=((12, 9), (12, 8), (12, 5)), watch=((12, 7),), in_room=False))
+    out = _rows(m, _of(m, team, "stadiumboard", phone=((12, 9), (12, 8), (12, 5)), watch=((12, 9), (12, 7)), in_room=False))
     tv = _first(home.tvs())
     room = (tv["area_id"] if tv is not None else None) or next(iter(home.rooms_of("living")), None)
     screen = _of(m, tv, "tubetv", "tv", phone=((12, 5),), watch=((12, 6),), label="TV")
@@ -183,7 +191,7 @@ def _cookout(m: Maker, _pick: Any) -> list[Band]:
         return []
     name = str(probes[0].get("device_name") or "")
     grill = m.free("grill", name if 0 < len(name) <= 20 else "Grill", {"probes": [row["id"] for row in probes]}, held=("probes",))
-    out = _rows(m, _whole(m, grill, *(((12, 9), (12, 8), (12, 6)) if m.phone else ((12, 7),))))
+    out = _rows(m, _whole(m, grill, *(((12, 9), (12, 8), (12, 6)) if m.phone else ((12, 9), (12, 7)))))
     timer = _timer(home, *_GRILLS) or _timer(home, "food", "cooking", "cook", "kitchen", "oven", "egg") or _first(home.timers())
     tanks = [row for row in home.of("sensor") if face_fits("realtank", row) and has_word(home.text(row), _GAS) and is_numeric(row)]
     # The percent before the pounds of the same bottle.
@@ -223,12 +231,13 @@ def _health(m: Maker, _pick: Any) -> list[Band]:
     home = m.home
     if home.book is None:
         return []
-    out = _rows(m, _of(m, _glucose(home), "steadyriver", phone=((12, 8), (12, 6)), watch=((12, 7),), label="Blood Sugar", in_room=False))
+    out = _rows(m, _of(m, _glucose(home), "steadyriver", phone=((12, 8), (12, 6)), watch=((12, 10), (12, 7)), label="Blood Sugar", in_room=False))
     medicines = _rows(m, _whole(m, m.free("medicines", "Medicines"), (12, 7) if m.phone else (12, 8)))
     if not out and _held(home, "medicines"):
         # What to take next is what the page is about then.
         out, medicines = medicines, []
-    night = _of(m, _first(row for row in home.of("sensor") if face_fits("nightdive", row)), "nightdive",
+    asleep, look = _last_night(m)
+    night = _of(m, asleep, look,
                 phone=((12, 4),) if out else ((12, 7),), watch=((12, 5),) if out else ((12, 8),), label="Last Night", in_room=False)
     out += _rows(m, night) + medicines
     scale = _of(m, _scale(home), "stepscale", phone=((6, 4),), watch=((6, 5), (12, 3)), label="Weight", in_room=False)

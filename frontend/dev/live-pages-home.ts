@@ -10,6 +10,7 @@ type Row = Record<string, unknown>;
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const ahead = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+const tomorrow = () => { const day = new Date(Date.now() + 86_400_000); return [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((part) => String(part).padStart(2, "0")).join("-"); };
 const lamp = (percent: number, kelvin: number): Row => ({ brightness: Math.round(percent * 2.55), color_temp_kelvin: kelvin, color_mode: "color_temp", min_color_temp_kelvin: 2200, max_color_temp_kelvin: 6500 });
 const heat = (now: number, to: number, does = "idle"): Row => ({ current_temperature: now, temperature: to, hvac_action: does, hvac_modes: ["off", "heat", "cool", "auto"], min_temp: 50, max_temp: 90, temperature_unit: "°F" });
 const song = (title: string, artist: string, volume = 0.35): Row => ({ media_title: title, media_artist: artist, volume_level: volume });
@@ -52,6 +53,7 @@ const SAYS: Readonly<Record<string, readonly [state: string | undefined, attribu
   "person.alex": [undefined, { latitude: 40.713, longitude: -74.006 }], "person.sam": [undefined, { latitude: 40.75, longitude: -73.98 }], "person.mia": [undefined, { latitude: 40.72, longitude: -74.01 }],
   "input_datetime.wake_up": [undefined, { hour: 6, minute: 45, timestamp: 24300 }],
   "alarm_control_panel.home": [undefined, { code_format: "number" }],
+  "calendar.trash": ["off", { message: "Recycling", start_time: `${tomorrow()} 00:00:00`, all_day: true }],
   "sensor.weather_alerts": ["1", { title: "Wind Advisory", severity: "Moderate" }],
 };
 

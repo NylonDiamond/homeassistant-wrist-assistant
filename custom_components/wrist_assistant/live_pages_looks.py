@@ -57,6 +57,14 @@ MAX_CARDS = 8
 MAX_LEVERS = 4
 MAX_THINGS = {"iphone": 4, "watch": 3}
 
+# The time asleep, and not a part of it, a goal or an average.
+_HOURS = ("s", "min", "h")
+_PART_OF_A_NIGHT = (
+    "deep", "rem", "light", "core", "awake", "wake", "dreaming", "latency", "time to", "fall asleep", "goal", "target", "need", "debt", "average", "avg",
+    "in bed", "nap", "timer",
+)
+_BABIES = ("baby", "nursery", "crib", "cot")
+
 # Words that say what a room or a thing is for.
 _BATH = ("bath", "shower", "toilet", "powder", "wc", "ensuite", "washroom")
 _BED = ("bedroom", "bed")
@@ -307,6 +315,24 @@ def _bed_halves(home: Home, room: str) -> tuple[Row, Row] | None:
     return (left, right) if left is not None and right is not None else None
 
 
+def _last_night(m: Maker, room: str | None = None) -> tuple[Row | None, str]:
+    """What tells how somebody slept, and the look for it: a tracker that says
+    the stages, or, where the Modern look is drawn, one that says only for how
+    long. ``room`` leaves out what stands in another one."""
+    found = [
+        row for row in m.home.of("sensor")
+        if (room is None or row["area_id"] in (room, None)) and not has_word(f"{name_text(row)} {row.get('device_name') or ''}", _BABIES)
+    ]
+    stages = _first(row for row in found if face_fits("nightdive", row))
+    if stages is not None or not m.subjects:
+        return stages, "nightdive"
+    hours = [
+        row for row in found
+        if face_fits("sleepnight", row) and row["attributes"].get("unit_of_measurement") in _HOURS and not has_word(name_text(row), _PART_OF_A_NIGHT)
+    ]
+    return _first(hours), "sleepnight"
+
+
 def _bedroom(m: Maker, pick: str | None) -> list[Band]:
     """The clock with the way to the morning in it, a sound to sleep to, then
     the lamp, the shade, how warm it is, and the bed."""
@@ -350,8 +376,8 @@ def _bedroom(m: Maker, pick: str | None) -> list[Band]:
         sides = [_bed_side(m, row, side) for row, side in zip(halves, ("Bed, Left", "Bed, Right"), strict=True)]
         out += _rows(m, *sides)
     if m.phone:
-        dive = _first(row for row in home.of("sensor") if face_fits("nightdive", row) and row["area_id"] in (room, None))
-        out += _rows(m, _of(m, dive, "nightdive", phone=((12, 4),), label="Last Night", in_room=False))
+        night, look = _last_night(m, room)
+        out += _rows(m, _of(m, night, look, phone=((12, 4),), label="Last Night", in_room=False))
         out += _rows(m, _good_night(m))
     return out + _more_lights(m, room, {row["id"] for row in beside})
 
@@ -558,7 +584,7 @@ def _movie(m: Maker, pick: str | None) -> list[Band]:
     room = tv["area_id"]
     remote = home.tv_remote(tv)
     with_remote = {"remote": remote["id"]} if remote is not None else None
-    out = _rows(m, _of(m, tv, "tv", phone=((12, 8), (12, 5)), watch=((12, 6),), label=tv["name"], roles=with_remote, in_room=False))
+    out = _rows(m, _of(m, tv, "tv", phone=((12, 8), (12, 5)), watch=((12, 9), (12, 6)), label=tv["name"], roles=with_remote, in_room=False))
     out += wide(_movie_button(m, tv), 2 if m.phone else 3)
     keys = [row for row in home.of("button", "input_button", "script", "scene") if not opens(row)]
     snack = _first(_by_name(keys, ("snack", "snacks", "intermission", "popcorn", "movie break")))
@@ -684,7 +710,7 @@ def _game(m: Maker, _pick: Any) -> list[Band]:
     three = ((4, 4),) if len(names) == 3 else ((6, 5),)
 
     def score(name: str) -> _Thing:
-        return _free(m, "handtally", lambda: m.free("handtally", name, options={"name": name, "of": 20, "every": "never"}),
+        return _free(m, "handtally", lambda: m.free("handtally", name, options={"name": name, "every": "never"}),
                      three, ((6, 6), (6, 5)))
 
     most = 3 if len(names) == 3 else 2
@@ -898,7 +924,7 @@ def _trip(m: Maker, _pick: Any) -> list[Band]:
     drives = home.found("roadsign", "drives")
     if not calendars and not drives and not home.found("stationboard", "departures"):
         return []
-    out = _rows(m, _of(m, _first(calendars), "calendar", phone=((12, 8), (12, 5)), watch=((12, 6),), label="Next Up", in_room=False))
+    out = _rows(m, _of(m, _first(calendars), "calendar", phone=((12, 8), (12, 5)), watch=((12, 8), (12, 6)), label="Next Up", in_room=False))
     out += wide(m.free("roadsign", "Drive Times") if drives else None, 5 if m.phone else 7)
     if not out:
         # Only the times of trains and buses: the board is all there is.
@@ -920,7 +946,7 @@ def _storm(m: Maker, _pick: Any) -> list[Band]:
     weather = m.weather()
     if weather is None:
         return []
-    out = wide(weather, 8 if m.phone else 6)
+    out = _rows(m, _whole(m, weather, *(((12, 9), (12, 8)) if m.phone else ((12, 8), (12, 6)))))
     # A warning in its own words, as Home Assistant has it.
     alerts = home.found("frontpage", "alerts")[: 2 if m.phone else 1]
     out += [band for row in alerts for band in wide(m.button(row), low)]
