@@ -14,6 +14,7 @@ import { LOOKS_1_AREAS, LOOKS_1_DEVICES, LOOKS_1_ENTITIES, LOOKS_1_ROWS } from "
 import { LOOKS_2_AREAS, LOOKS_2_DEVICES, LOOKS_2_ENTITIES, LOOKS_2_ROWS } from "./live-home-looks-2.js";
 import { LOOKS_3_AREAS, LOOKS_3_DEVICES, LOOKS_3_ENTITIES, LOOKS_3_HIDDEN, LOOKS_3_ROWS } from "./live-home-looks-3.js";
 import { LOOKS_4_AREAS, LOOKS_4_DEVICES, LOOKS_4_ENTITIES, LOOKS_4_HIDDEN, LOOKS_4_ROWS } from "./live-home-looks-4.js";
+import { HEALTH_ENTITIES, HEALTH_ROWS } from "./live-home-health.js";
 import type { HassEntityState } from "../src/ha-api.js";
 import type { LiveHomeView } from "../src/watch-pages/live/still.js";
 
@@ -89,6 +90,7 @@ const ROWS: readonly Row[] = [
   ...LOOKS_2_ROWS,
   ...LOOKS_3_ROWS,
   ...LOOKS_4_ROWS,
+  ...HEALTH_ROWS,
 ];
 
 const AT = new Date(Date.now() - 12 * 60_000).toISOString();
@@ -117,4 +119,5 @@ export const LIVE_ENTITIES: Readonly<Record<string, readonly string[]>> = {
   ...LOOKS_2_ENTITIES,
   ...LOOKS_3_ENTITIES,
   ...LOOKS_4_ENTITIES,
+  ...HEALTH_ENTITIES,
 };

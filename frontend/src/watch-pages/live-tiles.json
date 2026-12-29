@@ -22439,6 +22439,212 @@
         }
       },
       "note": "The stick leans the way of the tap for 0.26 s and comes back; it is not dragged. The touch areas are the whole upper, lower, left and right parts, at least 40 high (watch 35). A button that is on glows in its thing's own color with a white icon, one that is off is a dark cap with a hint of that color. Without round buttons the stick stands in the middle. Names are cut by the room's name. A scene, script or button whose name says it opens the house (LiveDoorWords, _OPENS in live_pages_more.py) is never found by itself, and one a person picked asks first."
+    },
+    {
+      "id": "glucose",
+      "board": 55,
+      "mock": "glucose",
+      "code": "55A",
+      "name": "Blood Sugar",
+      "for": "See blood sugar now, where it goes and the hours before.",
+      "icon": "drop.fill",
+      "color": "#4fd8a8",
+      "feel": "numbers",
+      "fits": [
+        {"domains": ["sensor"], "classes": ["blood_glucose_concentration"], "units": ["mg/dL", "mmol/L"], "first": true},
+        {
+          "domains": ["sensor"],
+          "units": ["mg/dL", "mmol/L"],
+          "words": ["glucose", "blood sugar", "dexcom", "nightscout", "libre", "sgv"],
+          "first": true
+        }
+      ],
+      "with": [
+        {
+          "role": "trend",
+          "label": "Arrow",
+          "domains": ["sensor"],
+          "words": ["trend", "arrow", "direction"],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "The sensor that says rising or falling, when the reading does not say it itself",
+          "not": ["battery", "signal"]
+        }
+      ],
+      "set": [
+        {
+          "key": "low",
+          "label": "In range from",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Empty: 70 mg/dL, or 3.9 mmol/L"
+        },
+        {
+          "key": "high",
+          "label": "In range to",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Empty: 180 mg/dL, or 10.0 mmol/L"
+        },
+        {
+          "key": "unit",
+          "label": "Unit",
+          "kind": "choice",
+          "default": "sensor",
+          "choices": [
+            {"value": "sensor", "label": "As the sensor has it"},
+            {"value": "mgdl", "label": "mg/dL"},
+            {"value": "mmol", "label": "mmol/L"}
+          ]
+        },
+        {
+          "key": "hours",
+          "label": "Time on the tile",
+          "kind": "choice",
+          "default": "3",
+          "choices": [{"value": "3", "label": "3 hours"}, {"value": "6", "label": "6 hours"}, {"value": "12", "label": "12 hours"}]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[5, 5], [12, 2]], "first": [12, 6], "drawn": [[12, 6], [6, 5], [12, 2]]},
+        "watch": {"least": [[6, 6], [12, 3]], "first": [12, 7], "drawn": [[12, 7], [6, 6]]}
+      },
+      "y": null,
+      "x": {
+        "label": "Earlier",
+        "words": "Back through the last 3 hours, from reading to reading, then back to now",
+        "looks": true
+      },
+      "tap": "The last 24 hours: the line, the highest, the lowest and how much was in range.",
+      "hold": "What the tile goes by: the range, the unit and the hours. One row opens the sensor.",
+      "gives": [
+        "State and unit of the sensor; its trend or direction as a word, or the Arrow sensor's word",
+        "When the reading was taken: the sensor's own time (date, timestamp, last_reading), else when it last changed or was reported",
+        "History of the last hours, and of 24 hours for the sheet"
+      ],
+      "lacks": [
+        {
+          "what": "A reading older than 15 minutes",
+          "instead": "The number is gray, how old it is stands biggest beside it, and there is no arrow"
+        },
+        {"what": "No reading: unknown, unavailable or no number", "instead": "No reading, with no number and no arrow"},
+        {
+          "what": "A trend as a bare number",
+          "instead": "No arrow: 1 is up for one maker and down for another. trend_description is read beside it"
+        },
+        {"what": "The sensor says Low or High and no number", "instead": "That word in place of the number"}
+      ],
+      "example": {
+        "entityId": "sensor.blood_sugar",
+        "colSpan": 12,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "glucose"}
+      },
+      "note": "A quick look, never an alarm and never advice: the sheet always says to trust the meter and your own alarms. Low and High are always words too, never only a color. The line breaks where readings are more than 15 minutes apart. The slide stops at real readings only. A limit over 35 is read as mg/dL and one up to 35 as mmol/L, whatever the tile's unit. Names and readings are private with the wrist down and never go in a log, a shared page or a count of use. The scale is logarithmic from 52 to 235 mg/dL and grows for a higher reading. The arrow stands on the number's line in the color of its zone."
+    },
+    {
+      "id": "steadyriver",
+      "board": 55,
+      "mock": "steadyriver",
+      "code": "55B",
+      "name": "Steady River",
+      "for": "See blood sugar as a boat between two banks, your limits.",
+      "icon": "water.waves",
+      "color": "#f2a37c",
+      "feel": "scenic",
+      "fits": [
+        {"domains": ["sensor"], "classes": ["blood_glucose_concentration"], "units": ["mg/dL", "mmol/L"]},
+        {
+          "domains": ["sensor"],
+          "units": ["mg/dL", "mmol/L"],
+          "words": ["glucose", "blood sugar", "dexcom", "nightscout", "libre", "sgv"]
+        }
+      ],
+      "with": [
+        {
+          "role": "trend",
+          "label": "Arrow",
+          "domains": ["sensor"],
+          "words": ["trend", "arrow", "direction"],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "The sensor that says rising or falling, when the reading does not say it itself",
+          "not": ["battery", "signal"]
+        }
+      ],
+      "set": [
+        {
+          "key": "low",
+          "label": "In range from",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Empty: 70 mg/dL, or 3.9 mmol/L"
+        },
+        {
+          "key": "high",
+          "label": "In range to",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Empty: 180 mg/dL, or 10.0 mmol/L"
+        },
+        {
+          "key": "unit",
+          "label": "Unit",
+          "kind": "choice",
+          "default": "sensor",
+          "choices": [
+            {"value": "sensor", "label": "As the sensor has it"},
+            {"value": "mgdl", "label": "mg/dL"},
+            {"value": "mmol", "label": "mmol/L"}
+          ]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[5, 5], [12, 2]], "first": [12, 7], "drawn": [[12, 7], [6, 6], [5, 5], [7, 5]]},
+        "watch": {"least": [[6, 7], [12, 3]], "first": [12, 8], "drawn": [[12, 8], [6, 7]]}
+      },
+      "y": null,
+      "x": {
+        "label": "Earlier",
+        "words": "Back through the last 3 hours, from reading to reading, then back to now",
+        "looks": true
+      },
+      "tap": "The last 24 hours: the line, the highest, the lowest and how much was in range.",
+      "hold": "What the tile goes by: the range, the unit and the hours. One row opens the sensor.",
+      "gives": [
+        "State and unit of the sensor; its trend or direction as a word, or the Arrow sensor's word",
+        "When the reading was taken: the sensor's own time (date, timestamp, last_reading), else when it last changed or was reported",
+        "History of the last hours, and of 24 hours for the sheet"
+      ],
+      "lacks": [
+        {
+          "what": "A reading older than 15 minutes",
+          "instead": "The number is gray, how old it is stands biggest beside it, and there is no arrow"
+        },
+        {"what": "No reading: unknown, unavailable or no number", "instead": "No reading, with no number and no arrow"},
+        {
+          "what": "A trend as a bare number",
+          "instead": "No arrow: 1 is up for one maker and down for another. trend_description is read beside it"
+        },
+        {"what": "The sensor says Low or High and no number", "instead": "That word in place of the number"}
+      ],
+      "example": {
+        "entityId": "sensor.blood_sugar",
+        "colSpan": 12,
+        "rowSpan": 7,
+        "tileControl": "live",
+        "live": {"face": "steadyriver"}
+      },
+      "note": "A quick look, never an alarm and never advice: the sheet always says to trust the meter and your own alarms. Low and High are always words too, never only a color. The line breaks where readings are more than 15 minutes apart. The slide stops at real readings only. A limit over 35 is read as mg/dL and one up to 35 as mmol/L, whatever the tile's unit. Names and readings are private with the wrist down and never go in a log, a shared page or a count of use. The upper bank is the high limit, the lower one the low limit. The river bends slowly with the last hours and the boat's way is drawn on it. Past a limit the boat is pulled up on that bank and stands still. An old or a missing reading makes the whole picture gray and still; with none there is no boat. By itself only the light on the water drifts, the wake fades in and out and the boat rocks."
     }
   ],
   "plain": {
