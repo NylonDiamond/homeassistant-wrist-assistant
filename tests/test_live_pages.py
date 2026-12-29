@@ -609,7 +609,7 @@ def test_a_small_home(lib) -> None:
         "bathroom", "bedroom", "living", "hallway", "game", "workout", "holidays", "nightstand", "big", "kids", "storm", "style",
     ]
     # The sky over the whole width, then the rooms, the door and the way out.
-    assert _rows(lib, home, pages["home", "iphone"]) == ["weather 12x8", "room 6x4, room 6x4", "lock 12x2", "house 6x2, house 6x2"]
+    assert _rows(lib, home, pages["home", "iphone"]) == ["weather 12x9", "room 6x4, room 6x4", "lock 12x2", "house 6x2, house 6x2"]
     assert [_face(lib, home, tile) for tile in pages["night", "iphone"]["items"]] == ["routine", "still", "weather"]
 
 

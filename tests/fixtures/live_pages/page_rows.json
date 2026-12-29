@@ -16,7 +16,7 @@
 },
 "baby": {
  "iphone": [
-  "babylog 12x6",
+  "babylog 12x8",
   "camera 12x5",
   "light 6x4, whitenoise 6x4",
   "climate 12x2"
@@ -104,7 +104,7 @@
 "chores": {
  "iphone": [
   "chores 12x8",
-  "calendar 12x5"
+  "calendar 12x8"
  ],
  "watch": [
   "chores 12x8",
@@ -143,14 +143,14 @@
 },
 "cookout": {
  "iphone": [
-  "grill 12x6",
+  "grill 12x9",
   "timer 6x6, tank 6x6",
   "weather 12x3",
   "lampdots 12x2",
   "bigtitle 12x3"
  ],
  "watch": [
-  "grill 12x7",
+  "grill 12x9",
   "timer 6x6, tank 6x6",
   "weather 12x3",
   "lampdots 12x3",
@@ -323,14 +323,14 @@
 },
 "health": {
  "iphone": [
-  "glucose 12x6",
+  "glucose 12x8",
   "sleepnight 12x4",
   "medicines 12x7",
   "weight 6x5, fill 6x5",
   "airnow 12x2"
  ],
  "watch": [
-  "glucose 12x7",
+  "glucose 12x10",
   "sleepnight 12x5",
   "medicines 12x8",
   "weight 6x6, fill 6x6",
@@ -359,7 +359,7 @@
 },
 "home": {
  "iphone": [
-  "weather 12x8",
+  "weather 12x9",
   "room 6x4, room 6x4",
   "lock 12x2",
   "homeline 12x2",
@@ -482,14 +482,14 @@
 },
 "morning": {
  "iphone": [
-  "calendar 12x5",
+  "calendar 12x8",
   "routine 6x4, plug 6x4",
   "weather 6x4, cabin 6x4",
   "shade 6x4, shade 6x4",
   "light 12x2"
  ],
  "watch": [
-  "calendar 12x6",
+  "calendar 12x8",
   "weather 12x6",
   "routine 12x3"
  ]
@@ -595,14 +595,14 @@
 },
 "outside": {
  "iphone": [
-  "weather 12x8",
+  "weather 12x9",
   "camera 12x5",
   "light 4x5, light 4x5, valve 4x5",
   "lock 6x2, garagedoor 6x2",
   "vacuum 12x2"
  ],
  "watch": [
-  "weather 12x6",
+  "weather 12x8",
   "light 6x5, light 6x5",
   "lock 12x3",
   "garagedoor 12x3",
@@ -693,13 +693,13 @@
 },
 "storm": {
  "iphone": [
-  "weather 12x8",
+  "weather 12x9",
   "button 12x2",
   "windnow 6x4, sensor 6x4",
   "still 12x4"
  ],
  "watch": [
-  "weather 12x6",
+  "weather 12x8",
   "button 12x3",
   "windnow 6x5, sensor 6x5",
   "still 12x6"
@@ -739,14 +739,14 @@
 },
 "trip": {
  "iphone": [
-  "calendar 12x5",
+  "calendar 12x8",
   "roadsign 12x5",
   "weather 6x4, cabin 6x4",
   "garagedoor 12x2",
   "house 12x2"
  ],
  "watch": [
-  "calendar 12x6",
+  "calendar 12x8",
   "roadsign 12x7",
   "cabin 12x6",
   "weather 12x3",

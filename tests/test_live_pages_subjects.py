@@ -184,7 +184,7 @@ def test_what_looks_alike_is_left_out(lib) -> None:  # noqa: F811
 
 def test_a_child_or_a_baby_is_told_only_by_id(lib) -> None:  # noqa: F811
     one = _full(lib, book={**EMPTY_BOOK, "kids": ["kidmia22"]})
-    assert _layout(lib, one, "chores") == ["chores 12x9", "calendar 12x5"]
+    assert _layout(lib, one, "chores") == ["chores 12x9", "calendar 12x8"]
     assert _layout(lib, one, "chores", "watch") == ["chores 12x13", "calendar 12x6"]
     page = _page(lib, one, "chores", "iphone")
     # The list shows an only child by itself, and a second one later.
@@ -204,12 +204,12 @@ def test_an_empty_book_asks_for_the_first(lib) -> None:  # noqa: F811
     assert _layout(lib, bare, "chores") == ["chores 12x8"] and _layout(lib, bare, "chores", "watch") == ["chores 12x8"]
     assert _layout(lib, bare, "health") == ["medicines 12x7", "fill 12x2"]
     assert _layout(lib, bare, "health", "watch") == ["medicines 12x8", "fill 12x3"]
-    assert _layout(lib, bare, "baby") == ["babylog 12x6"] and _layout(lib, bare, "baby", "watch") == ["babylog 12x10"]
+    assert _layout(lib, bare, "baby") == ["babylog 12x8"] and _layout(lib, bare, "baby", "watch") == ["babylog 12x10"]
 
 
 def test_one_calendar_is_the_familys_day(lib) -> None:  # noqa: F811
     home = _of(lib, thing("calendar.family", "Family", None, "off"), thing("calendar.bins", "Garbage", None, "off"), book=BOOK)
-    assert _layout(lib, home, "chores")[-1] == "calendar 12x5" and _layout(lib, home, "chores", "watch")[-1] == "calendar 12x6"
+    assert _layout(lib, home, "chores")[-1] == "calendar 12x8" and _layout(lib, home, "chores", "watch")[-1] == "calendar 12x6"
 
 
 def test_a_cookout_takes_the_grill_at_work_and_only_its_probes(lib) -> None:  # noqa: F811
@@ -245,16 +245,16 @@ def test_a_cookout_takes_the_grill_at_work_and_only_its_probes(lib) -> None:  # 
 
 def test_a_cookout_without_the_gas_the_lamps_or_the_music(lib) -> None:  # noqa: F811
     probe = thing("sensor.meat", "Meat Probe", None, "48", {"unit_of_measurement": "°C"}, device_class="temperature")
-    assert _layout(lib, _of(lib, probe), "cookout") == ["grill 12x6"]
+    assert _layout(lib, _of(lib, probe), "cookout") == ["grill 12x9"]
     timer = thing("timer.kitchen", "Kitchen", None, "idle")
-    assert _layout(lib, _of(lib, probe, timer), "cookout") == ["grill 12x6", "timer 12x4"]
+    assert _layout(lib, _of(lib, probe, timer), "cookout") == ["grill 12x9", "timer 12x4"]
     lamp = thing("light.patio", "Patio Lamp", "patio", attributes=dict(DIM))
     # A speaker whose sound level nothing can set is the plain player.
     radio = thing("media_player.patio", "Patio", "patio", "idle", {"supported_features": 1})
-    assert _layout(lib, _of(lib, probe, lamp, radio, areas=_PATIO), "cookout") == ["grill 12x6", "light 12x2", "player 12x2"]
+    assert _layout(lib, _of(lib, probe, lamp, radio, areas=_PATIO), "cookout") == ["grill 12x9", "light 12x2", "player 12x2"]
     # Lights and music of the garage or the kitchen are no part of it.
     inside = [{"id": "patio", "name": "Garage"}]
-    assert _layout(lib, _of(lib, probe, lamp, radio, areas=inside), "cookout") == ["grill 12x6"]
+    assert _layout(lib, _of(lib, probe, lamp, radio, areas=inside), "cookout") == ["grill 12x9"]
 
 
 def test_a_game_without_the_tv_or_the_list(lib) -> None:  # noqa: F811
@@ -278,7 +278,7 @@ def test_a_nursery_with_only_some_of_it(lib) -> None:  # noqa: F811
     lamp = thing("light.night", "Nursery Night Light", "nursery", attributes=dict(DIM))
     camera = thing("camera.crib", "Crib", "nursery", "idle")
     warm = thing("climate.nursery", "Nursery", "nursery", "heat", {"supported_features": 1})
-    top = ["babylog 12x6"]
+    top = ["babylog 12x8"]
     for things, rows in (
         ((lamp, warm), ["light 12x2", "climate 12x2"]), ((camera, lamp), ["camera 12x5", "light 12x2"]),
         ((lamp,), ["light 12x2"]), ((camera, warm), ["camera 12x5", "climate 12x2"]), ((), []),

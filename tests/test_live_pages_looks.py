@@ -390,7 +390,7 @@ def test_a_small_home(lib) -> None:  # noqa: F811
         "nightstand": ["bigclock 12x7", "light 12x2"],
         "big": ["bigclock 12x7", "light 12x3", "tv 12x5", "lock 12x3"],
         "kids": ["dressedbear 12x6", "marblejar 6x6, nightowl 6x6"],
-        "storm": ["weather 12x8", "windnow 12x2", "still 12x4"],
+        "storm": ["weather 12x9", "windnow 12x2", "still 12x4"],
         "style": ["weather 12x7", "light 12x2", "lock 12x2"],
     }
 
