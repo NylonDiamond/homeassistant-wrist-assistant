@@ -128,7 +128,7 @@ export function liveDraw(input: LiveStillInput, wants?: LiveWants): LiveDraw {
     sample: states === undefined || (none && !says && !(face.id === "guestwifi" && input.kindOnly !== true)) || (input.kindOnly === true && own && face.with.length === 0),
     card: input.kindOnly === true,
     energy: says ? { settings, holds: face.id === "nightcandle" && settings && !own ? liveHomeBatteryHolds(hass, entityId, role("battery").map((one) => one.entity_id), settings) : undefined, past: (need) => { wants?.past.push(need); return liveEnergyPast(connection, need); }, now: new Date() } : undefined,
-    answers: { ...answers, said: (one) => { if (wants !== undefined && one !== undefined) wants.ages = true; return answers.said(one); } },
+    answers: { ...answers, ages: () => { if (wants !== undefined) wants.ages = true; } },
     deviceOf: (one) => deviceName(input.home, one.entity_id),
     nameOf: (one) => shortName(String(one.attributes?.friendly_name ?? "").trim() || sentence((one.entity_id.split(".")[1] ?? one.entity_id).replace(/_/g, " ")), room),
     areaName,

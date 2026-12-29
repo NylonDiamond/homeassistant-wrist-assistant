@@ -78,6 +78,7 @@ export function grillOf(t: LiveDraw, now = Date.now()): Grill {
   if (t.sample) return { ...SAMPLE, name: given(t) || SAMPLE.name };
   const own = t.entity,
     ownIsPit = own !== undefined && PIT.test(String(own.attributes?.friendly_name ?? own.entity_id.replace(/_/g, " "))) && !/probe|meat/i.test(own.entity_id);
+  t.answers.ages();
   const pit = t.role("pit")[0] ?? (ownIsPit ? own : undefined);
   const list = [...(own === undefined || ownIsPit ? [] : [own]), ...t.role("probes").filter((one) => one !== own && one !== pit)].slice(0, 4);
   const device = list[0] === undefined ? undefined : t.deviceOf(list[0]);

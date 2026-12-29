@@ -157,6 +157,7 @@ export function cutOf(t: LiveDraw, now = Date.now()) {
     celsius = t.entity?.attributes?.unit_of_measurement === "°C";
   const typed = typeof goal === "number" ? goal : meat === "chicken" ? rule(165, celsius) : undefined;
   const name = own || (t.entity === undefined ? t.name : probeName(t.nameOf(t.entity), t.deviceOf(t.entity)));
+  t.answers.ages();
   return { name, meat, probe: probeOf(t.entity, name, t.role("target")[0], typed, t.role("minutes")[0], now, t.answers.said(t.entity)) };
 }
 

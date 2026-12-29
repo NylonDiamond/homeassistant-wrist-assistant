@@ -1,13 +1,13 @@
 // What a still asks the home beside its states: each question once, all the
 // counts in one message, and nothing where nobody drew it.
 
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { answerLive, liveConnection } from "../dev/live-answers.js";
 import { LIVE_HOME, LIVE_STATES } from "../dev/live-home.js";
 import { NO_ANSWERS, askSaid, askBook, askEvents, askItems, askLiveAnswers, askMark, askPrices, liveAnswersOf, liveCountKey, liveDoneKey, onLiveAnswers } from "../src/watch-pages/live-answers.js";
 import { type LiveEntity, LIVE_FACES, LIVE_PAGES, liveFace } from "../src/watch-pages/live-tiles.js";
 import { loadAllLooks } from "../src/watch-pages/live/looks/index.js";
-import { type LiveStillInput, liveStillDrawn } from "../src/watch-pages/live/still.js";
+import { type LiveStillInput, WaLiveStill, liveStillDrawn } from "../src/watch-pages/live/still.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
 
 beforeAll(async () => { await loadAllLooks(); });
@@ -225,6 +225,29 @@ describe("a still that asks", () => {
     askLiveAnswers(home.connection, [...before.wants.asks.values()]);
     await settled();
     expect(text(liveStillDrawn(input("receiptlist", { home }), 1).body)).toContain("2 lb potatoes");
+  });
+
+  it("goes on with an age by the minute in a home where nothing changes, for as long as it is on the page", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("CSSStyleSheet", class {});
+    try {
+      const drawnAgain = (face: string, minutes: number) => {
+        const still = new WaLiveStill() as unknown as { render(): unknown; updated(): void; disconnectedCallback(): void; requestUpdate(): void };
+        let times = 0;
+        still.requestUpdate = () => { times++; still.render(); still.updated(); };
+        Object.defineProperties(still, { isConnected: { value: true }, renderRoot: { value: { adoptedStyleSheets: [] } }, input: { value: input(face, { home: LIVE_HOME }) } });
+        still.requestUpdate();
+        vi.advanceTimersByTime(minutes * 60_000 + 1);
+        still.disconnectedCallback();
+        vi.advanceTimersByTime(600_000);
+        return times - 1;
+      };
+      expect(["glucose", "steadyriver", "grill", "steakcut"].map((face) => drawnAgain(face, 5))).toEqual([5, 5, 5, 5]);
+      expect(drawnAgain("tank", 5)).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
   });
 
   it("wants nothing with no home behind it", () => {

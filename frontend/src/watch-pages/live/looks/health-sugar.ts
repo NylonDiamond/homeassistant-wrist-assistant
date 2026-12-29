@@ -97,6 +97,7 @@ export function sugarOf(t: LiveDraw, now = Date.now()): Sugar {
   const none: Sugar = { unit, low, high, value: undefined, ago: 0, old: false, zone: "in", figure: "", trend: undefined, past: [] };
   if (t.sample || (t.card === true && isGone(of))) return { ...none, value: from(112, "mg/dL"), ago: 2, figure: sugarFigure(from(112, "mg/dL"), unit), trend: [-45], past };
   if (of === undefined || isGone(of)) return none;
+  t.answers.ages();
   const word = { low: "Low", lo: "Low", high: "High", hi: "High" }[(of.state ?? "").toLowerCase()];
   const number = numberOf(of);
   const value = word !== undefined ? from(word === "Low" ? 39 : 401, "mg/dL") : number === undefined ? undefined : from(number, mine);

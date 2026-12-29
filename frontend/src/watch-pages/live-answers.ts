@@ -65,6 +65,8 @@ export interface LiveAnswers {
    * of a change and not of the same number said again, so once the change is
    * some minutes old it is asked for. Where nobody can say it, the change. */
   said: (entity: LiveEntity | undefined) => number | undefined;
+  /** The drawing says how old something is: it is drawn again by the minute. */
+  ages: () => void;
 }
 export interface LiveFrameRow { id: string; name: string }
 export type LiveBookPage = "chores" | "meals" | "baby" | "medicines";
@@ -300,6 +302,7 @@ export function liveAnswersOf(connection: Connection | undefined, asked: (ask: L
       if (connection !== undefined && now.getTime() - last >= SAID_NEW) asked(ask);
       return last;
     },
+    ages: () => undefined,
   };
 }
 
