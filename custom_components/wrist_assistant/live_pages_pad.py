@@ -527,6 +527,7 @@ def pad_page(
     name: str | None = None,
     pick: str | None = None,
     home_map: Any = None,
+    subjects: bool = True,
 ) -> dict[str, Any]:
     """One of the pages for an iPad: of ``live_pages.PAGE_IDS``, or of
     :data:`PAD_PAGES`. ``home_map`` is the stored map of the home
@@ -538,7 +539,7 @@ def pad_page(
     room = _living_room(home, chosen) if page == "living" else None
     # That page is of one room, so it has the room's own name: Family Room.
     title = name or (home.area_names[room] if room is not None else spec["name"])
-    pad = PAD_LAYOUTS[page](Maker(home, "iphone", new_id), chosen, home_map) if page in PAD_LAYOUTS else None
+    pad = PAD_LAYOUTS[page](Maker(home, "iphone", new_id, subjects), chosen, home_map) if page in PAD_LAYOUTS else None
     placed = _lay(pad) if pad is not None else None
     if placed is not None:
         return _whole(_page(placed, page_id, title, spec["icon"], new_id))
@@ -548,11 +549,11 @@ def pad_page(
         return filled(_page(zip(*_tiles_of(bands)), page_id, title, spec["icon"], new_id))
     if room is not None:
         # No TV in it: the room's own page.
-        whole = live_room_page(home, room, live_room_rows(home, room), page_id, new_id, "iphone", title)
+        whole = live_room_page(home, room, live_room_rows(home, room), page_id, new_id, "iphone", title, subjects)
         return filled({**whole, "switcherIcon": spec["icon"]})
     if page in PAD_PAGES:
         return _whole(_page((), page_id, title, spec["icon"], new_id))
-    return filled(live_page(home, page, page_id, new_id, "iphone", name=name, pick=pick))
+    return filled(live_page(home, page, page_id, new_id, "iphone", name=name, pick=pick, subjects=subjects))
 
 
 # ── which pages ──────────────────────────────────────────────────────────

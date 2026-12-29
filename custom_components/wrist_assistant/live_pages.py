@@ -655,14 +655,16 @@ def live_page(
     *,
     name: str | None = None,
     pick: str | None = None,
+    subjects: bool = True,
 ) -> dict[str, Any]:
-    """One of the pages. ``pick`` is what the person chose of
+    """One of the pages, with only tiles the device draws (``subjects``:
+    ``live_tiles.draws_subjects``). ``pick`` is what the person chose of
     :func:`page_asks`: an area's id, the id of a TV or of a car's battery, or a
     style's; one that is no answer falls back to the first. A page the home has nothing
     for has no tiles."""
     asked = page_asks(home, page)
     pick = pick if asked and any(option["id"] == pick for option in asked["options"]) else None
-    bands = _LAYOUTS[page](Maker(home, device_kind, new_id), pick)
+    bands = _LAYOUTS[page](Maker(home, device_kind, new_id, subjects), pick)
     if page != "style":
         return _lay(bands, page_id, name or PAGES[page]["name"], PAGES[page]["icon"], new_id)
     # The one page in a whole style, which is its name too.
@@ -678,10 +680,11 @@ def live_room_page(
     new_id: Callable[[], str],
     device_kind: str,
     name: str | None = None,
+    subjects: bool = True,
 ) -> dict[str, Any]:
     """A room's page of live tiles. ``rows`` are of ``home`` (``home.by_id``)."""
     room = home.area_names[area_id]
-    bands = _room_bands(Maker(home, device_kind, new_id), rows)
+    bands = _room_bands(Maker(home, device_kind, new_id, subjects), rows)
     return _lay(bands, page_id, name or room, room_icon(room), new_id)
 
 

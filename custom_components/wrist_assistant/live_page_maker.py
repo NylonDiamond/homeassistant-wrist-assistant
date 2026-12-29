@@ -174,8 +174,10 @@ def is_routine_shade(row: Row) -> bool:
 class Maker:
     """The tiles of one page of one home, for one kind of device."""
 
-    def __init__(self, home: Home, kind: str, new_id: Callable[[], str]) -> None:
+    def __init__(self, home: Home, kind: str, new_id: Callable[[], str], subjects: bool = True) -> None:
         self.home, self.kind, self.new_id = home, kind, new_id
+        # Whether the device draws the tiles of ``live_tiles.SUBJECT_FACES``.
+        self.subjects = subjects
         self.phone = kind == "iphone"
         self.high = HIGH[kind]
 

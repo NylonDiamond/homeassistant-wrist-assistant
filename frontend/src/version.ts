@@ -141,9 +141,10 @@ export function looksFor(appVersion: string | null | undefined, appBuild: string
 }
 
 /** The first builds of the same version that draw the tiles for new subjects
- * (`live_tiles.MIN_SUBJECTS_BUILD`): boards 53 and on. The Android apps count
- * their own. */
-export const MIN_BUILD_FOR_SUBJECTS = { apple: 9, android: 7 } as const;
+ * (`live_tiles.MIN_SUBJECTS_BUILD`): boards 53 and on,
+ * with the looks the ready-made pages are made of. The Android apps count their
+ * own. */
+export const MIN_BUILD_FOR_SUBJECTS = { apple: 10, android: 8 } as const;
 
 /** Whether an app at this version and build draws the tiles for new subjects,
  * read as `liveTilesFor` reads it. */

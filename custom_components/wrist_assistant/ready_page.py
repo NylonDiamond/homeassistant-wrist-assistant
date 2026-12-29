@@ -716,7 +716,8 @@ def build_ready_page(
             )
             if shown:
                 return live_room_page(
-                    home, area["id"], shown, page_id, new_id, device_kind, name.strip() if name else None
+                    home, area["id"], shown, page_id, new_id, device_kind, name.strip() if name else None,
+                    subjects=subjects,
                 )
         if not things:
             raise ReadyPageError("empty", f"{area['name']} has nothing to show")
@@ -761,6 +762,7 @@ def build_ready_page(
         device_kind,
         name=name.strip() if name else None,
         pick=next(iter(entity_ids), None) if entity_ids else area_id,
+        subjects=subjects,
     )
     if not page["items"]:
         raise ReadyPageError("empty", "This home has nothing for that page yet")
@@ -802,6 +804,7 @@ def _build_pad_page(
         name=name.strip() if name else None,
         pick=next(iter(entity_ids), None) if entity_ids else area_id,
         home_map=_home_map(hass),
+        subjects=subjects,
     )
     if not page["items"]:
         raise ReadyPageError("empty", PAD_PAGES[kind]["why"] if kind in PAD_PAGES else "This home has nothing for that page yet")

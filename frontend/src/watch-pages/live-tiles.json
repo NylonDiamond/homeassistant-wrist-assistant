@@ -12,7 +12,7 @@
     "auto": "An option with auto has no default to write: absent, it is read from the entity. A choice fits when everything it names fits (classes, domains, features, and one of its words in the name or id). Of those that fit, one with words wins over one with classes, domains or features, and that over one that names nothing; then the first. None fits: the first choice. Low, high, heat and leave: the note and lacks of the face say from what.",
     "size": "Columns by rows of the 12 column grid. least: the tile must be at least one of these, else a button is drawn. first: how a new tile starts. drawn: the sizes the mocks show.",
     "axes": "y is up and down, x is sideways, after a hold of 0.17 s. looks: it only shows and goes back on the lift. when: only then the slide is there. sets: what is called on the lift.",
-    "board": "The number on the mocks' boards; null has none of its own. 1 to 23: docs/advanced-tiles-mocks-2026-12. 31 to 38: boards 1 to 8 of docs/more-tiles-and-pages-mocks-2026-12, where mock is the name of the drawing and code its number there. 41 to 52: boards 9 to 20 of docs/more-looks-mocks-2026-12. 53: board play4 of docs/new-subjects-mocks-2026-12.",
+    "board": "The number on the mocks' boards; null has none of its own. 1 to 23: docs/advanced-tiles-mocks-2026-12. 31 to 38: boards 1 to 8 of docs/more-tiles-and-pages-mocks-2026-12, where mock is the name of the drawing and code its number there. 41 to 52: boards 9 to 20 of docs/more-looks-mocks-2026-12. 53 to 57: docs/new-subjects-mocks-2026-12. 58 to 60: docs/modern-pages-mocks-2026-12.",
     "partOf": "Drawn on that face's sheet, and a tile of its own.",
     "text": "An option of kind text is words the person types, at most max long, spaces at the ends taken off. With secret it is a password: never in a page that is shared, exported, copied to a library or logged (live_tiles.strip_secrets).",
     "date": "An option of kind date is YYYY-MM-DD.",
@@ -21,6 +21,7 @@
     "looks": "A device has several faces: the person picks one by its look. In the table they stand after the face they are another look of.",
     "mark": "A count or a done mark no entity holds: the ops tile_mark_get and tile_mark_set (tile_marks.py), by the tile's name, so every device in the home sees the same.",
     "feel": "The kind of look, for the picker's filter: clear (calm and plain), real (looks like the real object), fun (makes you smile, for children too), scenic (a picture of a place, a sky, a story), numbers (the figures first).",
+    "modern": "Which look a ready-made page takes in place of an older one (docs/modern_pages_plan_2026-12.md): one that is read at once. It is taken when it fits the thing, else the older one stays. A new tile of a thing whose first face is here starts with it, and it is written. A tile that is there never changes.",
     "season": "Month and day, then month and day: the face is offered only between them. A tile that is on a page stays."
   },
   "faces": [
@@ -1978,6 +1979,97 @@
       }
     },
     {
+      "id": "heatlevel",
+      "board": 60,
+      "name": "Hot water",
+      "for": "How warm the water is on the way to its target, and how long it takes: a water heater or a kettle.",
+      "icon": "drop.degreesign.fill",
+      "color": "#ff9a5a",
+      "feel": "clear",
+      "fits": [
+        {"domains": ["water_heater"]},
+        {"domains": ["sensor"], "classes": ["temperature"], "words": ["kettle", "boiler", "water heater", "hot water"]}
+      ],
+      "with": [
+        {
+          "role": "power",
+          "label": "Power",
+          "domains": ["sensor"],
+          "classes": ["power"],
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        },
+        {
+          "role": "minutes",
+          "label": "Time left",
+          "domains": ["sensor"],
+          "classes": ["duration", "timestamp"],
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        },
+        {
+          "role": "showers",
+          "label": "Hot water left",
+          "domains": ["sensor"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "words": ["hot water", "showers", "available"]
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[4, 4], [12, 2]], "first": [12, 8], "drawn": [[12, 8], [6, 5], [4, 4], [12, 2]]},
+        "watch": {"least": [[6, 5], [12, 3]], "first": [12, 8], "drawn": [[12, 8], [6, 5], [12, 3]]}
+      },
+      "y": {
+        "label": "Water",
+        "words": "min_temp to max_temp",
+        "sets": "water_heater.set_temperature {temperature}",
+        "when": "it is a water heater with supported_features 1"
+      },
+      "x": {
+        "label": "Mode",
+        "words": "Its own modes, such as Eco, Normal, Boost",
+        "sets": "water_heater.set_operation_mode {operation_mode}",
+        "when": "supported_features 2"
+      },
+      "tap": "Opens it big: water now, target and modes. A sensor: its chart.",
+      "hold": "The same.",
+      "gives": [
+        "current_temperature, temperature, min_temp, max_temp, operation_mode, operation_list; the state is the mode",
+        "water_heater.set_temperature, and set_operation_mode in the full controls",
+        "A sensor of the class temperature"
+      ],
+      "lacks": [
+        {
+          "what": "The water's temperature now (many heaters do not tell)",
+          "instead": "The water has one calm color for the target, no number on the glass, no steam, and it says Set to 125°"
+        },
+        {
+          "what": "How full it is",
+          "instead": "The water always stands at the same height; only the color in it climbs, and nothing says a level"
+        },
+        {
+          "what": "Whether it heats now",
+          "instead": "The power sensor of the same device; without one it heats while it is well under the target, as on Water heater"
+        },
+        {
+          "what": "A target on a temperature sensor",
+          "instead": "A picture only: the color climbs from 60 to 212 °F for a kettle, to 140 °F for the others (15 to 100, 60 °C); no bubbles, no word on heating, no slide"
+        },
+        {"what": "A heater that is off", "instead": "The number stays, no bubbles and no glow, and it says Off"},
+        {
+          "what": "An answer (unavailable or unknown)",
+          "instead": "Cold gray water, no number, it says No answer (Offline where that does not fit), there is no number, no slide, and a tap only shakes"
+        }
+      ],
+      "example": {"entityId": "water_heater.garage", "colSpan": 12, "rowSpan": 8, "tileControl": "live", "live": {"face": "heatlevel"}},
+      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+    },
+    {
       "id": "heater",
       "board": 20,
       "name": "Water heater",
@@ -3499,6 +3591,116 @@
       }
     },
     {
+      "id": "printjob",
+      "board": 60,
+      "name": "Print job",
+      "for": "How far the print is and when it is done.",
+      "icon": "cube.fill",
+      "color": "#ff9f6b",
+      "feel": "clear",
+      "fits": [
+        {"domains": ["sensor"], "words": ["print", "printer", "3d", "bambu", "prusa", "octoprint", "klipper", "moonraker"]},
+        {"domains": ["camera"], "words": ["printer", "bambu", "prusa", "octoprint"]},
+        {"none": true}
+      ],
+      "with": [
+        {
+          "role": "progress",
+          "label": "Progress",
+          "domains": ["sensor"],
+          "words": ["progress", "percentage", "completion", "job percentage"],
+          "many": false,
+          "needed": true,
+          "find": ["device", "ask"],
+          "named": true,
+          "not": ["fan", "humidity"]
+        },
+        {
+          "role": "status",
+          "label": "Status",
+          "domains": ["sensor"],
+          "words": ["status", "state", "print status", "current state", "stage"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "named": true
+        },
+        {
+          "role": "left",
+          "label": "Time left",
+          "domains": ["sensor"],
+          "classes": ["duration", "timestamp"],
+          "words": ["remaining", "time left", "finish", "end"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "named": true
+        },
+        {"role": "camera", "label": "Camera", "domains": ["camera"], "many": false, "needed": false, "find": ["device"]},
+        {
+          "role": "pause",
+          "label": "Pause",
+          "domains": ["button", "switch"],
+          "words": ["pause"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "named": true
+        },
+        {
+          "role": "resume",
+          "label": "Go on",
+          "domains": ["button", "switch"],
+          "words": ["resume"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "named": true
+        },
+        {
+          "role": "stop",
+          "label": "Stop",
+          "domains": ["button"],
+          "words": ["stop", "cancel"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "named": true
+        },
+        {
+          "role": "more",
+          "label": "Temperatures",
+          "domains": ["sensor"],
+          "classes": ["temperature"],
+          "many": true,
+          "needed": false,
+          "find": ["device"]
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 4], [12, 2]], "first": [12, 8], "drawn": [[12, 8], [12, 5], [6, 5], [12, 2]]},
+        "watch": {"least": [[6, 5], [12, 3]], "first": [12, 8], "drawn": [[12, 8], [6, 5], [12, 3]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "Its camera when it has one, else its progress and temperatures. The button: pauses, or goes on.",
+      "hold": "Pause, stop, tell me when it is done.",
+      "gives": ["Bambu, OctoPrint, Moonraker and PrusaLink all have a progress in % and a status"],
+      "lacks": [
+        {"what": "What it prints", "instead": "The shape on the tile is always the same; it only grows"},
+        {"what": "No time left", "instead": "Only the %"}
+      ],
+      "example": {
+        "entityId": "sensor.printer_print_progress",
+        "colSpan": 12,
+        "rowSpan": 8,
+        "tileControl": "live",
+        "live": {"face": "printjob", "with": {"progress": "sensor.printer_print_progress"}}
+      },
+      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+    },
+    {
       "id": "printer",
       "board": 38,
       "mock": "print3",
@@ -3795,6 +3997,108 @@
       "note": "Only one meal for a tap: the plus waits until Home Assistant answers."
     },
     {
+      "id": "poolnow",
+      "board": 59,
+      "name": "Pool water",
+      "for": "The water's warmth and what it is set to, with the pump and the water's values.",
+      "icon": "figure.pool.swim",
+      "color": "#3fc3e8",
+      "feel": "clear",
+      "fits": [
+        {"domains": ["climate", "water_heater"], "words": ["pool", "spa", "hot tub", "jacuzzi", "whirlpool"]},
+        {"domains": ["climate", "water_heater"]},
+        {"domains": ["sensor"], "classes": ["temperature"], "words": ["pool", "spa", "hot tub", "jacuzzi", "whirlpool"]},
+        {"none": true}
+      ],
+      "with": [
+        {
+          "role": "heater",
+          "label": "Heater",
+          "domains": ["climate", "water_heater"],
+          "words": ["pool", "spa", "hot tub", "jacuzzi", "whirlpool"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "home"],
+          "named": true,
+          "apart": [["pool"], ["spa", "hot tub", "jacuzzi", "whirlpool"]]
+        },
+        {
+          "role": "temperature",
+          "label": "Water",
+          "domains": ["sensor"],
+          "classes": ["temperature"],
+          "words": ["pool", "spa", "hot tub"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "home"],
+          "named": true,
+          "not": ["boiler", "heater tank", "shower", "washer", "softener", "meter"],
+          "apart": [["pool"], ["spa", "hot tub", "jacuzzi", "whirlpool"]]
+        },
+        {
+          "role": "pump",
+          "label": "Pump",
+          "domains": ["switch", "fan", "input_boolean"],
+          "words": ["pump", "filter pump", "circulation"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "area"],
+          "named": true,
+          "not": [
+            "sump",
+            "well",
+            "heat pump",
+            "boiler",
+            "heating",
+            "aquarium",
+            "fish tank",
+            "pond",
+            "fountain",
+            "irrigation",
+            "sprinkler",
+            "sprinklers",
+            "watering",
+            "hot water",
+            "recirculation",
+            "condensate"
+          ],
+          "apart": [["pool"], ["spa", "hot tub", "jacuzzi", "whirlpool"]]
+        },
+        {
+          "role": "water",
+          "label": "Water values",
+          "domains": ["sensor"],
+          "words": ["ph", "chlorine", "orp", "salt", "alkalinity"],
+          "many": true,
+          "needed": false,
+          "find": ["device"],
+          "named": true,
+          "apart": [["pool"], ["spa", "hot tub", "jacuzzi", "whirlpool"]]
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 5]], "first": [12, 8], "drawn": [[12, 8], [12, 5], [6, 5]]},
+        "watch": {"least": [[6, 5]], "first": [12, 8], "drawn": [[12, 8], [6, 6]]}
+      },
+      "y": {
+        "label": "Warmth",
+        "words": "min_temp to max_temp",
+        "sets": "climate.set_temperature, water_heater.set_temperature",
+        "when": "it has a heater"
+      },
+      "x": null,
+      "tap": "Turns the pump on or off; it asks first. With no pump: the full controls.",
+      "hold": "The heater's controls.",
+      "gives": [
+        "current_temperature, temperature or target_temp_low and target_temp_high, hvac_mode, hvac_action, min_temp, max_temp, target_temp_step",
+        "water_heater.set_temperature"
+      ],
+      "lacks": [{"what": "A pool with only a thermometer", "instead": "No slide; how warm it is"}],
+      "example": {"entityId": "climate.hot_tub", "colSpan": 12, "rowSpan": 8, "tileControl": "live", "live": {"face": "poolnow"}},
+      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+    },
+    {
       "id": "pool",
       "board": 38,
       "mock": "pool",
@@ -3906,6 +4210,61 @@
         "tileControl": "live",
         "live": {"face": "pool"}
       }
+    },
+    {
+      "id": "plantbeds",
+      "board": 59,
+      "name": "Plant levels",
+      "for": "How wet each plant's soil is, the dry ones first.",
+      "icon": "leaf.fill",
+      "color": "#6fcf7c",
+      "feel": "clear",
+      "fits": [{"none": true}, {"domains": ["sensor"], "classes": ["moisture"]}],
+      "with": [
+        {
+          "role": "plants",
+          "label": "Plants",
+          "domains": ["sensor", "plant"],
+          "classes": ["moisture"],
+          "many": true,
+          "needed": true,
+          "find": ["home"],
+          "not": ["basement", "leak", "wood", "wall", "air", "bathroom"]
+        }
+      ],
+      "set": [
+        {
+          "key": "dry",
+          "label": "Needs water under",
+          "kind": "number",
+          "default": 25,
+          "min": 5,
+          "max": 60,
+          "step": 1,
+          "unit": "%"
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[6, 4]], "first": [12, 8], "drawn": [[12, 8], [12, 5], [6, 5]]},
+        "watch": {"least": [[12, 4]], "first": [12, 8], "drawn": [[12, 8], [12, 5]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "A plant: its last week.",
+      "hold": "Which plants, and how dry is too dry.",
+      "gives": ["A soil sensor's %; a plant entity's moisture and problem"],
+      "lacks": [
+        {"what": "Which plant it is", "instead": "One of three drawings, by its name, else by turns"},
+        {"what": "More than four plants (three on the watch)", "instead": "The driest first; the last words say how many more"}
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000112",
+        "colSpan": 12,
+        "rowSpan": 8,
+        "tileControl": "live",
+        "live": {"face": "plantbeds", "with": {"plants": ["sensor.monstera_moisture", "sensor.basil_moisture", "sensor.fig_moisture"]}}
+      },
+      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
     },
     {
       "id": "plants",
@@ -5553,6 +5912,64 @@
         "tileControl": "live",
         "live": {"face": "daysuntil", "set": {"name": "Vacation", "date": "2027-01-06"}}
       }
+    },
+    {
+      "id": "trashnext",
+      "board": 59,
+      "name": "Next collection",
+      "for": "Which bin goes out, and when.",
+      "icon": "trash.fill",
+      "color": "#8fbf6a",
+      "feel": "clear",
+      "fits": [
+        {"none": true},
+        {
+          "domains": ["calendar"],
+          "words": ["trash", "waste", "garbage", "recycling", "bin", "bins", "rubbish", "refuse", "collection"]
+        },
+        {
+          "domains": ["sensor"],
+          "words": ["trash", "waste", "garbage", "recycling", "bin", "bins", "rubbish", "refuse", "compost"]
+        }
+      ],
+      "with": [
+        {
+          "role": "days",
+          "label": "Collection",
+          "domains": ["calendar", "sensor"],
+          "words": ["trash", "waste", "garbage", "recycling", "bin", "bins", "rubbish", "refuse", "collection", "compost"],
+          "many": true,
+          "needed": true,
+          "find": ["home"],
+          "named": true,
+          "not": ["drawer", "litter", "battery", "level", "water", "tank"]
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 4], [12, 2]], "first": [12, 4], "drawn": [[12, 4], [6, 4], [12, 2]]},
+        "watch": {"least": [[6, 5], [12, 3]], "first": [12, 5], "drawn": [[12, 5], [6, 5], [12, 3]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "It is out: everybody sees it. A second tap takes it back.",
+      "hold": "Next: which one, and when.",
+      "gives": [
+        "A calendar's events of the next 14 days; a sensor whose state is a date, a number of days or words",
+        "tile_mark_get and tile_mark_set: that the bin is out, until the day is over"
+      ],
+      "lacks": [
+        {"what": "Which bin it is, when the calendar does not say", "instead": "Trash, in gray"},
+        {"what": "Two on one day", "instead": "Both names, the first one's color"}
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000109",
+        "colSpan": 12,
+        "rowSpan": 4,
+        "tileControl": "live",
+        "live": {"face": "trashnext"}
+      },
+      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
     },
     {
       "id": "trashday",
@@ -9549,6 +9966,72 @@
       "note": "The picked piece is full size and bright, the others 0.84 of it and half as bright; none is picked when it is off. Foot: the name, 64° now, heating to 66°, and at the right Sweater weather; on the watch 64° now and Sweater. The clothes are the five drawings of the mock (G in climate.js) on wooden hangers on one steel rail, always in this order. On the watch a piece takes the whole height of the rail's part as its place to tap. For somebody who does not like degrees: the clothes say it first."
     },
     {
+      "id": "airnow",
+      "board": 58,
+      "name": "Air now",
+      "for": "How clean the air is, and the last hours.",
+      "icon": "aqi.medium",
+      "color": "#6fd3a6",
+      "feel": "clear",
+      "fits": [
+        {"domains": ["fan"], "roles": ["air"]},
+        {"domains": ["fan"], "words": ["purifier", "air cleaner"]},
+        {"domains": ["sensor"], "classes": ["pm25", "pm10", "aqi"]}
+      ],
+      "with": [
+        {
+          "role": "air",
+          "label": "Air quality",
+          "domains": ["sensor"],
+          "classes": ["aqi", "pm25", "pm10"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "area"]
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 4], [12, 2]], "first": [12, 5], "drawn": [[12, 5], [6, 4], [12, 2]]},
+        "watch": {"least": [[6, 5], [12, 3]], "first": [12, 6], "drawn": [[12, 6], [6, 5], [12, 3]]}
+      },
+      "y": {
+        "label": "Speed",
+        "words": "0 to 100%, 0 is Off",
+        "sets": "fan.set_percentage {percentage}, in steps of percentage_step",
+        "when": "it is a purifier or fan with supported_features 1"
+      },
+      "x": null,
+      "tap": "Turns the purifier on or off. A sensor: its chart.",
+      "hold": "The full controls. A sensor: what is good, tell me when it is not.",
+      "gives": [
+        "The air sensor's number and its class",
+        "percentage, percentage_step, preset_mode; fan.set_percentage, fan.turn_on, fan.turn_off"
+      ],
+      "lacks": [
+        {
+          "what": "An air sensor on the purifier or in its room",
+          "instead": "The view is half hazy and gray blue with no word and no number on the air; only the name and on at 40%"
+        },
+        {
+          "what": "A purifier, on an air sensor",
+          "instead": "A picture only: the word on the air, the number and the name; no slide"
+        },
+        {"what": "A percentage while it runs, as in a preset", "instead": "On, or the preset's name, in place of on at 40%"},
+        {
+          "what": "An answer (unavailable or unknown)",
+          "instead": "The view is gray and still, it says No answer (Offline where that does not fit), there is no number, no slide, and a tap only shakes"
+        }
+      ],
+      "example": {
+        "entityId": "fan.purifier",
+        "colSpan": 12,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "airnow", "with": {"air": "sensor.purifier_pm25"}}
+      },
+      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+    },
+    {
       "id": "hazeview",
       "board": 43,
       "mock": "cl3far",
@@ -10861,6 +11344,128 @@
         }
       },
       "note": "Flipping starts nothing; the front record stays on this device for ten minutes, then the one that plays comes to the front again. The one that plays has its record 34% out of the sleeve to the right (on a wide tile 19% up), in 0.5 s. On the wood: its name, and Playing in the office (Playing on the watch), Paused, or Tap to play. Higher than wide: records stand behind each other, each 8 points higher and 7% smaller, three behind the front one, darker the further back; those flipped away go down into the crate. Wider than 1.6 of its height: they fan out to both sides, four each. Without the crate's front edge over the sleeves the picture is lost: keep it. A sleeve is never wider than the tile less 28 points, so 6 by 7 needs a cap the mock does not have."
+    },
+    {
+      "id": "whitenoise",
+      "board": 58,
+      "name": "Sounds for sleep",
+      "for": "Rain, sea or fan: one tap, and it goes quiet by itself.",
+      "icon": "speaker.zzz.fill",
+      "color": "#6d8fd6",
+      "feel": "clear",
+      "fits": [
+        {"domains": ["media_player"], "classes": ["speaker", "receiver"], "features": 512},
+        {"domains": ["media_player"], "noClass": true, "features": 512},
+        {
+          "domains": ["select", "input_select"],
+          "words": ["sound", "sounds", "noise", "soundscape", "sleep", "ambient", "nature"]
+        }
+      ],
+      "with": [
+        {
+          "role": "volume",
+          "label": "Volume",
+          "domains": ["number", "media_player"],
+          "words": ["volume", "loudness"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "Of a sound machine"
+        },
+        {
+          "role": "switch",
+          "label": "On and off",
+          "domains": ["switch", "fan", "light"],
+          "words": ["power", "sound", "noise", "machine"],
+          "own": ["switch"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "Of a sound machine that has no Off among its sounds"
+        }
+      ],
+      "set": [
+        {
+          "key": "sounds",
+          "label": "Sounds",
+          "kind": "sources",
+          "default": [],
+          "max": 4,
+          "why": "Empty: rain, waves, forest and fire, found by their names"
+        },
+        {
+          "key": "minutes",
+          "label": "Stop after",
+          "kind": "number",
+          "default": 45,
+          "min": 5,
+          "max": 480,
+          "step": 5,
+          "unit": "min"
+        },
+        {
+          "key": "softer",
+          "label": "Softer at the end",
+          "kind": "switch",
+          "default": true,
+          "why": "The last two minutes; the volume comes back after it stopped"
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[12, 3], [6, 4]], "first": [12, 5], "drawn": [[12, 5], [12, 3], [6, 4]]},
+        "watch": {"least": [[12, 4]], "first": [12, 7], "drawn": [[12, 7], [12, 4]]}
+      },
+      "y": {
+        "label": "Volume",
+        "words": "0 to 100%",
+        "sets": "media_player.volume_set {volume_level}, also while it slides; on a muted one media_player.volume_mute {is_volume_muted: false} first",
+        "when": "the player has supported_features 4, or a sound machine has its volume"
+      },
+      "x": null,
+      "tap": "A window: plays it, a second tap stops it. The name at the top: stops, or plays the last one.",
+      "hold": "Which sound each window plays, stop after, and softer at the end.",
+      "gives": [
+        "What it can start, by name: source_list with media_player.select_source {source}, without Line-in, TV and the like (on Sonos the list holds its favorites); on Music Assistant music_assistant.get_library {config_entry_id, media_type, favorite: true} for radio, playlist and album, then music_assistant.play_media {media_id, media_type}; else media_player.browse_media (its answer has title, thumbnail, can_play) and media_player.play_media {media_content_id, media_content_type}",
+        "Sound files in the media folder of Home Assistant: media_player.browse_media, media_player.play_media {media_content_id, media_content_type}, media_player.repeat_set (supported_features 262144) so a short file goes on",
+        "A sound machine: options and select.select_option {option} (input_select the same); its volume a number or a player, its power a switch",
+        "The end runs in Home Assistant (this integration's timed actions), so the music stops without the phone or the watch; the minutes left are its end time"
+      ],
+      "lacks": [
+        {
+          "what": "The sounds: Home Assistant brings none",
+          "instead": "Each window finds one by its name; a window with none is dim, and a tap on it opens the hold at that window"
+        },
+        {
+          "what": "A sound that is none of the four pictures (white noise)",
+          "instead": "It takes the first free picture, and the window has the sound's own name"
+        },
+        {
+          "what": "Which sound plays, when the player only says a file name",
+          "instead": "The one last started from HouseLit, as the home remembers it"
+        },
+        {
+          "what": "Going on forever, for a short file on a player that cannot repeat",
+          "instead": "It ends with the file, and the tile says Off then"
+        },
+        {
+          "what": "Off, on a sound machine with no switch and no Off among its choices",
+          "instead": "A second tap does nothing but say that it has no off"
+        },
+        {"what": "A sound machine with no volume", "instead": "No slide up and down"},
+        {"what": "Home Assistant did not take the end", "instead": "The sound does not start, and the tile says so"},
+        {
+          "what": "A player that does not answer",
+          "instead": "The drawing fades, the word is Offline, and a tap says that it does not answer"
+        }
+      ],
+      "example": {
+        "entityId": "media_player.bedroom",
+        "colSpan": 12,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "whitenoise", "set": {"sounds": ["Rain on the roof", "Ocean waves", "Forest at night", "Fireplace"]}}
+      },
+      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
     },
     {
       "id": "sleepsounds",
@@ -13436,6 +14041,82 @@
       "note": "The lock is one tap, opening needs the hold and the slide sideways, as every lock. The option Tap counts only for a lock whose name says it is a flap or a pet door; any other lock that was picked always takes the slide, and a garage or gate is never offered. Under the name: In since 8:50 PM, or Out 40 min (from 60 min on: Out 2 h 10 min; from a day on the day). The watch has only the name. Sign: shut lock.fill on white, open lock.open.fill. Coats change the sleeping cat; the one on the fence is always a silhouette in front of the moon. The window is always at night. Breathing and the tail move only with the tile in view."
     },
     {
+      "id": "finditem",
+      "board": 59,
+      "name": "Find my things",
+      "for": "Where the keys, the wallet and the bag are, and a button that makes one ring.",
+      "icon": "location.magnifyingglass",
+      "color": "#f0b35a",
+      "feel": "clear",
+      "fits": [{"none": true}],
+      "with": [
+        {
+          "role": "things",
+          "label": "Things",
+          "domains": ["device_tracker"],
+          "many": true,
+          "needed": true,
+          "find": ["ask"],
+          "what": "Trackers and tags: keys, umbrella, backpack, helmet"
+        },
+        {
+          "role": "ring",
+          "label": "Make it ring",
+          "domains": ["button"],
+          "many": true,
+          "needed": false,
+          "find": ["ask"],
+          "what": "Only when a tag's own button is not found"
+        },
+        {
+          "role": "rooms",
+          "label": "Room",
+          "domains": ["sensor"],
+          "many": true,
+          "needed": false,
+          "find": ["ask"],
+          "what": "Which room a tag is in, from a Bluetooth sensor"
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[12, 3], [6, 5]], "first": [12, 4], "drawn": [[12, 4], [12, 6], [6, 5]]},
+        "watch": {"least": [[12, 5]], "first": [12, 6], "drawn": [[12, 6], [12, 8]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "A thing: it rings. One that cannot ring: where it is and since when, on the map.",
+      "hold": "Which things, tell me when one is left behind.",
+      "gives": [
+        "device_tracker: home, not_home, the name of a place; last_changed",
+        "Ring: button.press on the button of the thing's own device named ring, play sound, find, locate, beep or identify",
+        "Room: a sensor of the thing's own device that names a room (Bermuda, ESPresense)"
+      ],
+      "lacks": [
+        {"what": "A button that makes it ring", "instead": "The tap shows where it is and since when; nothing shakes"},
+        {"what": "The room", "instead": "Home, instead of Hall"},
+        {
+          "what": "Whether something hangs on the hook",
+          "instead": "A thing hangs there when it is home, in whatever room; only the words say the room"
+        },
+        {"what": "A name for where it is", "instead": "Out"},
+        {"what": "A tag that does not answer", "instead": "The dashed outline, gray, and Unknown"},
+        {"what": "More than four (three on the watch)", "instead": "Those that are gone first, then the first ones of the list"},
+        {"what": "No things yet", "instead": "Four empty hooks, and Pick your things"}
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000004614",
+        "colSpan": 12,
+        "rowSpan": 4,
+        "tileControl": "live",
+        "live": {
+          "face": "finditem",
+          "with": {"things": ["device_tracker.keys", "device_tracker.umbrella", "device_tracker.backpack", "device_tracker.helmet"]}
+        }
+      },
+      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+    },
+    {
       "id": "doorhooks",
       "board": 46,
       "mock": "pe3rack",
@@ -15645,6 +16326,90 @@
       "note": "In this order: smoke, gas or a leak now: red, Smoke in the kitchen, Gas in the kitchen or Water in the kitchen, with Everybody out, now for the first two only. Then a detector that does not answer: Not sure, gray. Then a door or window open now: Front door is open, or 3 are open, in the calm green with an amber dot. Else All quiet, Nothing opened since 8:52 PM (watch and narrow: Since 8:52 PM); nothing since midnight: Nothing opened today. Motion moves the line but never the words. The line is from midnight to now: a jump for each opening, 1 high for a door, 0.9 garage or gate, 0.8 window, 0.4 motion; of motion one for each room in 15 minutes. Under the finger the nearest thing within 24 minutes is named, else Quiet and the time. History of at most 16 sensors, doors first, then windows, then motion; the words look at every one. A garage opens nothing here: it is only read. Under 4 rows (3 on the watch and below) it is the low layout: the words and a short line. The dot at now pulses every 3.2 s, still with Reduce Motion."
     },
     {
+      "id": "solarday",
+      "board": 60,
+      "name": "Sun and battery",
+      "for": "What the sun makes now and made today, and how full the battery is.",
+      "icon": "sun.max.fill",
+      "color": "#ffc94d",
+      "feel": "clear",
+      "fits": [
+        {"none": true},
+        {
+          "domains": ["sensor"],
+          "classes": ["energy"],
+          "words": ["solar", "pv", "photovoltaic", "inverter", "sun", "yield", "production", "produced", "generated"]
+        },
+        {"domains": ["sensor"], "classes": ["battery"]}
+      ],
+      "with": [
+        {
+          "role": "solar",
+          "label": "Solar",
+          "domains": ["sensor"],
+          "classes": ["power"],
+          "many": true,
+          "needed": false,
+          "find": ["energy"]
+        },
+        {
+          "role": "battery",
+          "label": "Battery level",
+          "domains": ["sensor"],
+          "classes": ["battery"],
+          "words": ["home battery", "powerwall", "battery", "storage"],
+          "many": false,
+          "needed": false,
+          "find": ["ask"],
+          "what": "How full the home's battery is"
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 5]], "first": [12, 8], "drawn": [[12, 8], [12, 5], [6, 5]]},
+        "watch": {"least": [[6, 5]], "first": [12, 8], "drawn": [[12, 8], [6, 6]]}
+      },
+      "y": null,
+      "x": {"label": "Earlier today", "words": "Back through today, then back to now", "looks": true},
+      "tap": "The day: made, used at home and sold, and how long the battery lasts.",
+      "hold": "What a full tree is, tell me at a record.",
+      "gives": [
+        "The Energy settings by the signed op energy_get, energy_sources of type solar, battery and grid with stat_energy_from, stat_energy_to and stat_rate, as the energy face reads them; a tile of a sensor reads that sensor alone",
+        "Today: recorder/statistics_during_period (type change, hour rows since midnight at home) through this integration's statistics series, and the five minute rows for the hour that runs now",
+        "The best day: the largest day row (type change) of its statistics",
+        "sun.sun: next_rising, next_setting, elevation, for the sky and where the sun stands"
+      ],
+      "lacks": [
+        {
+          "what": "A home that never set up Energy",
+          "instead": "The roles by hand; with none it says No reading and the tap opens what is missing"
+        },
+        {
+          "what": "The best day of a year: the statistics series answers at most 120 rows",
+          "instead": "The best of the last 120 days, and the sheet says of how many days"
+        },
+        {
+          "what": "A meter newer than 7 days",
+          "instead": "A full tree is the best day so far, and at least 5 kWh; the sheet says so"
+        },
+        {"what": "A solar sensor picked by hand that gives power and not energy", "instead": "The mean of each hour, added up"},
+        {"what": "Hours before now, on a sensor with no statistics", "instead": "No slide; the total of now only"},
+        {"what": "Used at home and sold, with no grid meter", "instead": "Those rows are left out"},
+        {
+          "what": "No reading, or a home with no sun.sun",
+          "instead": "The bare tree and No reading; with no sun.sun the sky goes by the clock, 6 AM to 8 PM is day"
+        }
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000001601",
+        "colSpan": 12,
+        "rowSpan": 8,
+        "tileControl": "live",
+        "live": {"face": "solarday"}
+      },
+      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+    },
+    {
       "id": "suntree",
       "board": 48,
       "mock": "pw3tree",
@@ -17387,6 +18152,111 @@
       "note": "A dot leaves the line from the option on, up for more and down for less: 26 points at 40% (17 on the watch), and stays on a thread to its place on the line. Colors: power #8d9cff, water #3aa8e0, gas #ff8a3d, data #c58bff; a dot at rest is gray, so one glance is enough. Words: Water is up 38%, and under it The rest is as usual, or the second one when two are odd; the farthest first. A usual day with Nothing stands out when none is. Under 130 points wide: Water +38%. The drawing stays in the middle of the tile when a dot is up. Whole percent. More is not called bad: a color says odd, never danger. Smaller than 12 by 3 or 6 by 4 on the iPhone or 12 by 5 on the watch it is the low row: a check, Today, Water is up; under 230 points wide (140 on the watch) the number stands over its name."
     },
     {
+      "id": "serverload",
+      "board": 60,
+      "name": "Servers now",
+      "for": "How busy and how warm each server is.",
+      "icon": "server.rack",
+      "color": "#7aa7ff",
+      "feel": "clear",
+      "fits": [{"none": true}],
+      "with": [
+        {
+          "role": "servers",
+          "label": "Servers",
+          "domains": ["sensor"],
+          "words": ["cpu", "processor", "cpu usage", "cpu load", "processor use", "cpu utilization", "cpu percent"],
+          "many": true,
+          "needed": true,
+          "find": ["home"],
+          "named": true,
+          "all": true,
+          "what": "How hard each one works, in percent",
+          "not": [
+            "temperature",
+            "temp",
+            "frequency",
+            "clock",
+            "speed",
+            "power",
+            "fan",
+            "voltage",
+            "limit",
+            "core",
+            "user",
+            "system",
+            "iowait",
+            "1m",
+            "5m",
+            "15m"
+          ]
+        }
+      ],
+      "set": [
+        {
+          "key": "hot",
+          "label": "Warm from",
+          "kind": "number",
+          "default": null,
+          "min": 30,
+          "max": 250,
+          "step": 1,
+          "unit": "°",
+          "auto": true
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[6, 4]], "first": [12, 5], "drawn": [[12, 5], [12, 8], [6, 5]]},
+        "watch": {"least": [[12, 4]], "first": [12, 7], "drawn": [[12, 7], [12, 5]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "Opens the list: each one with its load, its temperature and since when it runs.",
+      "hold": "Which servers, tell me above a temperature, restart one with a slide.",
+      "gives": [
+        "The load: a sensor in %, one for each device (System Monitor, Glances, Proxmox, Synology, a router's own integration)",
+        "On the same device, found for each: a temperature with cpu or processor in its name, else its only one; a connectivity or running sensor; a button of class restart",
+        "Its name: the device's name",
+        "button.press for a restart, after a slide on the sheet"
+      ],
+      "lacks": [
+        {"what": "A temperature (most virtual machines and many boxes)", "instead": "The load alone; its place stays empty"},
+        {
+          "what": "A sensor that says whether it runs",
+          "instead": "It runs while its load answers; with no answer it is Off, dark lamp, name at 0.55"
+        },
+        {
+          "what": "Whether Off is off or only not reached: Home Assistant does not know",
+          "instead": "The sheet says Does not answer, with since when"
+        },
+        {"what": "A restart button", "instead": "No row for it; never on the tile itself"},
+        {"what": "The load in percent on the watch: no room at 11 px", "instead": "The bar shows it; the number is in the list"},
+        {
+          "what": "More servers than the tile has room for",
+          "instead": "The warm and the off ones first, then the others by name; the sheet has all"
+        },
+        {"what": "One sensor for each core", "instead": "Only the one for the whole; the person can pick another"}
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000001616",
+        "colSpan": 12,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {
+          "face": "serverload",
+          "with": {
+            "servers": [
+              "sensor.home_server_processor_use",
+              "sensor.storage_cpu_usage",
+              "sensor.cameras_cpu_usage",
+              "sensor.media_cpu_usage"
+            ]
+          }
+        }
+      },
+      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+    },
+    {
       "id": "serverrack",
       "board": 48,
       "mock": "pw3rack",
@@ -18341,6 +19211,61 @@
       "note": "24 hours round, noon on top, midnight below, one hour is 15 degrees, clockwise. Same facts as the face sunpath, another idea: a dial. Ring, by the hour, blended: night #0a1130 until dawn, #4a4478 between dawn and sunrise, #f0a06a at sunrise, #8fb9e8 an hour after it, #4d9bf0 at noon, #8fb9e8 an hour before sunset, #ff9c55 at sunset, #5b4480 at dusk, #151d49 an hour after dusk. Middle at rest: Sunrise or Sunset, whichever is next, its time, In 9 h 34 min; the watch only the word and the time. While sliding: Sunset in, 4 hours (minutes under 100 min), At 12 PM; the watch the word and the hour. The sun has a glow; by night the disc is a small moon. 24 lines inside the ring, long ones at 0, 6, 12 and 18. The slide goes 23.75 hours by quarters."
     },
     {
+      "id": "windnow",
+      "board": 59,
+      "name": "Wind now",
+      "for": "How strong the wind is, its gusts, and where it comes from.",
+      "icon": "wind",
+      "color": "#8ec5e8",
+      "feel": "clear",
+      "fits": [{"domains": ["weather"]}, {"domains": ["sensor"], "classes": ["wind_speed"]}],
+      "with": [
+        {
+          "role": "gusts",
+          "label": "Gusts",
+          "domains": ["sensor"],
+          "classes": ["wind_speed"],
+          "words": ["gust", "gusts"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "named": true
+        },
+        {
+          "role": "direction",
+          "label": "Wind direction",
+          "domains": ["sensor"],
+          "classes": ["wind_direction"],
+          "words": ["wind direction", "wind bearing"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "not": ["gust"],
+          "what": "In degrees or letters"
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 4], [12, 2]], "first": [12, 6], "drawn": [[12, 6], [6, 4], [12, 2]]},
+        "watch": {"least": [[6, 5], [12, 3]], "first": [12, 7], "drawn": [[12, 7], [6, 5], [12, 3]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "The wind, or its gusts.",
+      "hold": "A sensor: its chart, a day or a week. The weather: the forecast.",
+      "gives": [
+        "weather: wind_speed, wind_gust_speed, wind_bearing (degrees or letters), wind_speed_unit",
+        "A wind sensor's state and unit_of_measurement, and those of the gusts and the direction"
+      ],
+      "lacks": [
+        {"what": "Gusts: many weather services give none", "instead": "A tap says No gusts known"},
+        {"what": "Where the wind comes from", "instead": "The line under the number is left out, or Calm"},
+        {"what": "Wind from a weather service that gives none", "instead": "The sock hangs, gray, and No data"}
+      ],
+      "example": {"entityId": "weather.home", "colSpan": 12, "rowSpan": 6, "tileControl": "live", "live": {"face": "windnow"}},
+      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+    },
+    {
       "id": "windsock",
       "board": 49,
       "mock": "sk3sock",
@@ -18449,6 +19374,69 @@
         "live": {"face": "yeartree"}
       },
       "note": "Today's word is the Season sensor's when the tile has one, else the date's; the picture is always the date's. In the last 30 days of a season by the date, today says Late fall. Autumn is Fall in American English. Below it the date. m is the month as a number from 0 (Jan 1) to 12, plus 6 in the south. Leaves, their colors, the sky and the ground are the mock's tables LEAF, LC, SKT and GRD, by m: blossom from about Apr 1, green by May, orange in October, bare from the middle of December; a white ground and snow on the branches from Dec 21 to the middle of March; fallen leaves from October to the middle of December. The sun stands higher in summer. A slide goes 12 months ahead by three days; a tap takes 2.2 s to Apr 18 (Oct 18 in the south; from spring to Oct 18), back in 1.2 s. The branches are the same on every tile (fixed seed): keep them as one picture and draw about 200 leaves in one canvas. It sways by half a degree, and only for the first seconds."
+    },
+    {
+      "id": "bigclock",
+      "board": 58,
+      "name": "Big clock",
+      "for": "The time, as large as it goes, and your next alarm.",
+      "icon": "clock.fill",
+      "color": "#e9ecf5",
+      "feel": "clear",
+      "fits": [
+        {"none": true},
+        {"domains": ["input_datetime"], "has": "has_time"},
+        {"domains": ["time"]},
+        {"domains": ["sensor"], "classes": ["timestamp"]}
+      ],
+      "with": [
+        {
+          "role": "alarm",
+          "label": "Next alarm",
+          "domains": ["input_datetime", "time", "sensor"],
+          "classes": ["timestamp"],
+          "many": false,
+          "needed": false,
+          "find": ["home"],
+          "words": ["alarm", "wake"],
+          "named": true,
+          "not": ["panel", "siren", "smoke"],
+          "what": "Shown when you hold the tile"
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 3]], "first": [12, 7], "drawn": [[12, 7], [12, 4], [6, 4]]},
+        "watch": {"least": [[6, 4]], "first": [12, 8], "drawn": [[12, 8], [12, 5], [6, 5]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "The date for 4 seconds, then the time again.",
+      "hold": "The whole date, and the next alarm.",
+      "gives": [
+        "No thing of the home: the device's own clock and calendar, 12 or 24 hours as the device is set",
+        "A thing of its own: the state, 06:45:00 or a date and time; input_datetime has_date",
+        "The next alarm, only on the hold: input_datetime or time state 06:45:00, or a sensor of class timestamp (the phone app's next alarm)"
+      ],
+      "lacks": [
+        {
+          "what": "No alarm in the home: Home Assistant cannot read the phone's own alarms on an iPhone",
+          "instead": "The hold shows only the date"
+        },
+        {
+          "what": "A time with no date (a wake up time)",
+          "instead": "The date side shows the day it comes next: today, or tomorrow once it is past"
+        },
+        {"what": "A thing that is not known yet", "instead": "Two empty cards and its name, never a made up time"}
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000001801",
+        "colSpan": 12,
+        "rowSpan": 7,
+        "tileControl": "live",
+        "live": {"face": "bigclock"}
+      },
+      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
     },
     {
       "id": "flipclock",
@@ -19391,6 +20379,66 @@
       "note": "Up to 12 years: one candle a year, white, coral and blue in turn, in two staggered rows. From 13 on: number candles with the age. Flames and glow only on the day itself and until they are blown out; other birthdays show the cake unlit. A blow puts them out one by one, 35 ms apart, at once with Reduce Motion. Words on iPhone: Mia is 9 today and Tap to blow them out, then Happy birthday; Sam turns 41 and January 9, in 17 days (tomorrow for one day). Without an age: Mia's birthday, and the day. Watch: Mia is 9, Today; Sam, in 17 days. The next birthday first; two on one day follow each other. The 29th of February is the 28th in a year without one. The options name and date are for a tile with no calendar; they come first among several. A tile of a helper is that one person, named by the helper without the word birthday."
     },
     {
+      "id": "fill",
+      "board": 58,
+      "name": "Fill up",
+      "for": "A count that fills the tile up to its goal: glasses of water, points, chores.",
+      "icon": "drop.fill",
+      "color": "#4fb4f2",
+      "feel": "clear",
+      "fits": [{"domains": ["counter", "input_number"]}, {"none": true}],
+      "with": [],
+      "set": [
+        {"key": "name", "label": "Name", "kind": "text", "default": "", "max": 30},
+        {"key": "of", "label": "Goal", "kind": "number", "default": null, "min": 2, "max": 200, "step": 1, "auto": true},
+        {
+          "key": "every",
+          "label": "Starts again",
+          "kind": "choice",
+          "default": "day",
+          "choices": [
+            {"value": "day", "label": "Every day"},
+            {"value": "week", "label": "Every week"},
+            {"value": "never", "label": "Never"}
+          ]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[4, 4], [12, 2]], "first": [12, 6], "drawn": [[12, 6], [6, 5], [4, 4], [12, 2]]},
+        "watch": {"least": [[6, 5], [12, 3]], "first": [12, 7], "drawn": [[12, 7], [6, 6], [12, 3]]}
+      },
+      "y": {
+        "label": "In the jar",
+        "words": "0 to the goal: 14 of 20",
+        "sets": "counter.set_value {value}, input_number.set_value {value}, or tile_mark_set {n}"
+      },
+      "x": null,
+      "tap": "One more.",
+      "hold": "One less, and back to zero.",
+      "gives": [
+        "A counter helper: its state, step, minimum, maximum; counter.increment, decrement, set_value, reset",
+        "A number helper: min, max, step; input_number.set_value",
+        "With no entity: tile_mark_get and tile_mark_set of this integration, key count:<every>:<name>, so every device in the home has the same count"
+      ],
+      "lacks": [
+        {
+          "what": "The goal, when none is set",
+          "instead": "The counter's maximum, or the number helper's max when it is 200 or less; else 20"
+        },
+        {
+          "what": "A goal over 30",
+          "instead": "One marble for several: the goal divided by 30, rounded up. The number is always the true one"
+        },
+        {
+          "what": "A counter or a number that starts again each day",
+          "instead": "That is an automation; only the tile's own count does it by itself"
+        },
+        {"what": "A home that did not say the number yet", "instead": "The empty jar and Not loaded, or Unknown"}
+      ],
+      "example": {"entityId": "counter.coffee", "colSpan": 12, "rowSpan": 6, "tileControl": "live", "live": {"face": "fill"}},
+      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+    },
+    {
       "id": "handtally",
       "board": 50,
       "mock": "ti3tally",
@@ -20066,6 +21114,51 @@
         "live": {"face": "dishsign", "with": {"door": "binary_sensor.dishwasher_door"}, "set": {"turns": "tap"}}
       },
       "note": "The newest of three wins: the end of a wash (Clean), the door emptied it (Dirty), a turn by hand. Nothing known yet: Dirty. Three signs: teal Clean with Done at 8:50 PM (watch: At 8:50 PM), brown Dirty with Put yours in too (watch: Not run yet), blue Washing with the minutes and a white bar at the foot. When the end is over a day ago its day stands before the time. The sign turns over the horizontal axis in .7 s with a small swing, by itself too. The plate is brushed steel. Tiles with the same name turn together. The mark counter of LiveSource.setMark is enough."
+    },
+    {
+      "id": "weight",
+      "board": 58,
+      "name": "Weight now",
+      "for": "Your weight, and where it has been going.",
+      "icon": "scalemass.fill",
+      "color": "#69c9b0",
+      "feel": "clear",
+      "fits": [
+        {"domains": ["sensor"], "classes": ["weight"]},
+        {"domains": ["sensor", "input_number"], "words": ["weight", "body weight"], "numeric": true}
+      ],
+      "with": [],
+      "set": [{"key": "hide", "label": "Hide the number", "kind": "switch", "default": false, "why": "A tap shows it for 10 seconds"}],
+      "size": {
+        "iphone": {"least": [[6, 4], [12, 2]], "first": [12, 4], "drawn": [[12, 4], [6, 4], [12, 2]]},
+        "watch": {"least": [[6, 5], [12, 3]], "first": [12, 6], "drawn": [[12, 6], [6, 5], [12, 3]]}
+      },
+      "y": null,
+      "x": {"label": "Days", "words": "Back through the last ten days with a weight, then back to now", "looks": true},
+      "tap": "The last weeks, larger.",
+      "hold": "The last weeks as a chart, tell me when it changes.",
+      "gives": [
+        "The state with its unit (lb, kg, st)",
+        "The days before: this integration's statistics series, one mean a day, with gaps; it needs state_class. Without it the 7 days the history gives"
+      ],
+      "lacks": [
+        {"what": "No weight yet", "instead": "The dial stands at 0 and the tile says No weight yet; no slide"},
+        {"what": "Days with no weight", "instead": "They are passed over: the words say how many days ago it was"},
+        {
+          "what": "Something to compare with",
+          "instead": "Up and Down stay away until there is a weight that is 7 days old or older"
+        },
+        {
+          "what": "Whose weight it is, when a scale knows several people",
+          "instead": "Each has a sensor; the tile is the one the person picked"
+        },
+        {
+          "what": "The gain of the day",
+          "instead": "The one weight Home Assistant holds; the time of the last one is on the sheet"
+        }
+      ],
+      "example": {"entityId": "sensor.weight", "colSpan": 12, "rowSpan": 4, "tileControl": "live", "live": {"face": "weight"}},
+      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
     },
     {
       "id": "stepscale",
@@ -21372,6 +22465,94 @@
         "live": {"face": "weeklids", "set": {"name": "Evening pills", "when": "evening"}}
       },
       "note": "Seven lids, Monday to Sunday of this week; today is wider, has a white edge and three letters. Taken: the lid stands open and there is a green check. Missed: a past day that is known to be not taken, orange edge. Words at the right: Take them now (watch: Take now) in orange from the time of day on (morning 5:00, noon 11:00, evening 17:00, bedtime 20:00, any time from midnight), before it Later today in gray; then Taken at 7:58 PM in green (watch: the time). A new day begins at midnight of Home Assistant; until 3:00 a bedtime tile still shows the day before when it was not taken. Three pills in each box are decoration, not a count. Tiles with the same name share it. It reminds, it is no medical device: never a word about a dose."
+    },
+    {
+      "id": "sleepnight",
+      "board": 58,
+      "name": "Last night",
+      "for": "How long you slept, and how deep, hour by hour.",
+      "icon": "bed.double.fill",
+      "color": "#7f8cff",
+      "feel": "clear",
+      "fits": [
+        {"domains": ["sensor"], "words": ["sleep stage", "sleep stages", "sleep phase", "sleep state"]},
+        {"domains": ["sensor"], "words": ["sleep", "asleep", "slept", "time asleep", "sleep duration"], "numeric": true}
+      ],
+      "with": [
+        {
+          "role": "deep",
+          "label": "Deep sleep",
+          "domains": ["sensor"],
+          "words": ["deep", "deep sleep"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "Time in deep sleep last night"
+        },
+        {
+          "role": "rem",
+          "label": "Dreaming",
+          "domains": ["sensor"],
+          "words": ["rem", "rem sleep", "dreaming"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "Time dreaming last night"
+        },
+        {
+          "role": "light",
+          "label": "Light sleep",
+          "domains": ["sensor"],
+          "words": ["light", "light sleep", "core", "core sleep"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "Time in light sleep last night"
+        },
+        {
+          "role": "awake",
+          "label": "Awake",
+          "domains": ["sensor"],
+          "words": ["awake", "time awake", "wake"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "Time awake last night"
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 4]], "first": [12, 7], "drawn": [[12, 7], [12, 4], [6, 4]]},
+        "watch": {"least": [[6, 5]], "first": [12, 8], "drawn": [[12, 8], [12, 5], [6, 5]]}
+      },
+      "y": null,
+      "x": {
+        "label": "The night",
+        "words": "From when you fell asleep to when you woke up, then back to the whole night",
+        "looks": true
+      },
+      "tap": "Deep, dreaming, light and awake, and the last seven nights.",
+      "hold": "The nights of this week.",
+      "gives": [
+        "Stages as they happen: a sensor whose state is the stage now, and its history of the night",
+        "Only totals: the four roles, or a sensor whose stages all came in the morning",
+        "Only hours: a sensor with the time asleep, and its last seven nights"
+      ],
+      "lacks": [
+        {
+          "what": "Times of stages that came all at once in the morning",
+          "instead": "One bar of deep, dreaming, light and awake, with no times"
+        },
+        {"what": "No night yet", "instead": "No sleep yet, and nothing drawn that looks like a night"}
+      ],
+      "example": {
+        "entityId": "sensor.alex_sleep_stage",
+        "colSpan": 12,
+        "rowSpan": 7,
+        "tileControl": "live",
+        "live": {"face": "sleepnight"}
+      },
+      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
     },
     {
       "id": "nightdive",
@@ -26131,6 +27312,94 @@
         "A low tile, 12 by 2 on iPhone and 12 by 3 on watch, with the cover, the artist, the room and Next."
       ]
     }
+  },
+  "modern": {
+    "printer": "printjob",
+    "nightdive": "sleepnight",
+    "adventstreet": "daysuntil",
+    "awning": "shadeslider",
+    "babyday": "babylog",
+    "stepscale": "weight",
+    "brassplate": "toggle",
+    "canary": "sensor",
+    "waxcandle": "light",
+    "nightcandle": "reachring",
+    "cozycat": "sensor",
+    "chandelier": "light",
+    "cheaphills": "daybill",
+    "dishsign": "yesno",
+    "washline": "appliance",
+    "curtain": "shadeslider",
+    "datestamp": "count",
+    "scenedice": "scenes",
+    "dimmer": "lightlevels",
+    "dinnertable": "homeline",
+    "dressedbear": "weather",
+    "eggtimer": "timer",
+    "familylines": "calendar",
+    "fan": "fanspeeds",
+    "hazeview": "airnow",
+    "brickfire": "light",
+    "flipclock": "bigclock",
+    "fogwindow": "humid",
+    "fridgedoor": "mealweek",
+    "frontpage": "opening",
+    "cinemaseats": "soundbar",
+    "gamepad": "keys",
+    "handtally": "fill",
+    "cardhand": "scenes",
+    "helpcord": "sliderun",
+    "doorhooks": "finditem",
+    "inkbottles": "inklevels",
+    "irisblades": "light",
+    "glowjar": "solarday",
+    "glasskettle": "heatlevel",
+    "knifeswitch": "toggle",
+    "litsign": "toggle",
+    "littlehouse": "homeline",
+    "marblejar": "fill",
+    "moonshade": "shadeslider",
+    "moonlamp": "light",
+    "mothlamp": "adblock",
+    "velvetnight": "routine",
+    "musicbox": "bigtitle",
+    "nightowl": "light",
+    "walnutdash": "car",
+    "coverframe": "bigtitle",
+    "sunorange": "usebar",
+    "latticepie": "timer",
+    "plants": "plantbeds",
+    "pool": "poolnow",
+    "puddle": "opening",
+    "push": "routine",
+    "tunerdial": "bigtitle",
+    "receiptlist": "todo",
+    "record": "bigtitle",
+    "rocker": "toggle",
+    "heatroller": "climate",
+    "screenhearts": "number",
+    "serverrack": "serverload",
+    "shelfstrip": "lightcolors",
+    "sleepsounds": "whitenoise",
+    "stadiumboard": "gamescore",
+    "starchart": "chores",
+    "stationboard": "calendar",
+    "steadyriver": "glucose",
+    "sunpatch": "shadeslider",
+    "suntree": "solarday",
+    "realtank": "tank",
+    "filmticket": "routine",
+    "trashday": "trashnext",
+    "tubetv": "tv",
+    "bedhalves": "heatpresets",
+    "umbrella": "weather",
+    "shadebuttons": "shadestops",
+    "knob": "number",
+    "heater": "heatlevel",
+    "watermain": "valve",
+    "windsock": "windnow",
+    "frostglass": "cabin",
+    "streetdoor": "lock"
   },
   "pages": [
     {

@@ -64,7 +64,11 @@ OUTSIDE_WORDS: tuple[str, ...] = tuple(TABLE["outsideWords"])
 LOOK_FACES: frozenset[str] = frozenset(
     face["id"] for face in TABLE["faces"] if (face["board"] or 0) >= 41
 )
-# Those for new subjects (boards 53 and on: a game, the family book, a grill),
+# The look a ready-made page takes in place of an older one, by the older one:
+# one that is read at once (:func:`modern_face`).
+MODERN: dict[str, str] = TABLE["modern"]
+# Those for new subjects (boards 53 and on: a game, the family book, a grill) and
+# those the ready-made pages are made of since (boards 58 to 60),
 # which are later looks too: an app that draws these draws all of them.
 SUBJECT_FACES: frozenset[str] = frozenset(
     face["id"] for face in TABLE["faces"] if (face["board"] or 0) >= 53
@@ -93,7 +97,7 @@ MIN_LOOKS_VERSION: dict[str, tuple[int, int, int]] = dict.fromkeys(MIN_APP_VERSI
 MIN_LOOKS_BUILD: dict[str, int] = {"ios": 7, "watchos": 7, "android": 7, "wearos": 100000007}
 # And for what :func:`needs_subjects` names.
 MIN_SUBJECTS_VERSION: dict[str, tuple[int, int, int]] = dict.fromkeys(MIN_APP_VERSION, (3, 3, 0))
-MIN_SUBJECTS_BUILD: dict[str, int] = {"ios": 9, "watchos": 9, "android": 7, "wearos": 100000007}
+MIN_SUBJECTS_BUILD: dict[str, int] = {"ios": 10, "watchos": 10, "android": 8, "wearos": 100000008}
 
 # The domains whose entities are told apart by their device class.
 _CLASSED = frozenset({"sensor", "binary_sensor", "cover", "media_player", "event"})
@@ -605,6 +609,18 @@ def tile_faces(tile: Mapping[str, Any]) -> list[str]:
     ]
     older = any(face not in LOOK_FACES for face, _ in found)
     return list(dict.fromkeys(face for face, named in found if named or not older or face not in LOOK_FACES))
+
+
+def modern_face(face: str, row: Mapping[str, Any] | None = None, subjects: bool = True) -> str:
+    """The look a ready-made page and a new tile take in place of this one: the
+    table's ``modern`` when it fits the thing (``row``, none for a tile with no
+    single entity) and the app draws it (``subjects``), else the same."""
+    new = MODERN.get(face)
+    if new is None or (not subjects and new in SUBJECT_FACES):
+        return face
+    if row is None:
+        return new if any(fit.get("none") for fit in FACES[new]["fits"]) else face
+    return new if face_fits(new, row) else face
 
 
 # ── what stays in the home ─────────────────────────────────────────────────
