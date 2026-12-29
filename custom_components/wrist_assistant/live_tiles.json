@@ -24140,6 +24140,796 @@
         "live": {"face": "saunaglass", "set": {"round": "10"}}
       },
       "note": "While it heats the sand below is the heat, the same number as in Sauna. Ready: all of it is below. In a round it is the time gone by the round. Mark name: count:never:sauna-round-<slug of the thing's id>, n = its minutes, at = its start, n 0 when it was ended. A round that is over says so for 30 minutes. Turning takes 0.85 s; the stream runs only while sand falls. Turning the sauna off ends the round."
+    },
+    {
+      "id": "litterbox",
+      "board": 57,
+      "mock": "ge4.lb",
+      "code": "57A",
+      "name": "Litter box",
+      "for": "How full the litter robot's drawer is, the last visit, and Clean now.",
+      "icon": "pawprint.fill",
+      "color": "#e2bf8c",
+      "feel": "clear",
+      "fits": [
+        {
+          "domains": ["vacuum"],
+          "words": ["litter", "litterbox", "litter box", "litter robot", "cat toilet", "scooper"]
+        },
+        {
+          "domains": ["sensor"],
+          "units": ["%"],
+          "words": ["waste drawer", "waste drawer level", "litter box", "litterbox", "litter robot"]
+        }
+      ],
+      "with": [
+        {
+          "role": "drawer",
+          "label": "Waste drawer",
+          "domains": ["sensor"],
+          "words": ["waste drawer", "waste drawer level", "waste level", "waste bin", "drawer level"],
+          "named": true,
+          "not": ["litter level", "weight", "count"],
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        },
+        {
+          "role": "litter",
+          "label": "Litter in it",
+          "domains": ["sensor"],
+          "words": ["litter level", "sand level", "litter percent"],
+          "named": true,
+          "not": ["waste", "drawer", "weight"],
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        },
+        {
+          "role": "status",
+          "label": "Status",
+          "domains": ["sensor"],
+          "words": ["status code", "status", "work state", "device status"],
+          "named": true,
+          "not": ["hopper", "error", "network", "wifi", "firmware"],
+          "all": true,
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "Says when a cat is inside. Without it the tile never offers to clean"
+        },
+        {
+          "role": "weight",
+          "label": "Cat's weight",
+          "domains": ["sensor"],
+          "words": ["pet weight", "cat weight"],
+          "named": true,
+          "not": ["litter weight"],
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        },
+        {
+          "role": "inside",
+          "label": "Cat inside",
+          "domains": ["binary_sensor"],
+          "words": ["pet detected", "cat detected", "occupied", "occupancy", "cat inside", "pet inside"],
+          "named": true,
+          "all": true,
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        },
+        {"role": "robot", "label": "Robot", "domains": ["vacuum"], "many": false, "needed": false, "find": ["device"]},
+        {
+          "role": "clean",
+          "label": "Clean button",
+          "domains": ["button"],
+          "words": ["clean now", "start cleaning", "clean cycle", "scoop", "scoop now", "start clean"],
+          "named": true,
+          "not": ["reset", "drawer", "empty", "dump", "filter", "deodorize"],
+          "all": true,
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        },
+        {
+          "role": "emptied",
+          "label": "I emptied it",
+          "domains": ["button"],
+          "words": ["reset waste drawer", "reset drawer", "drawer emptied", "reset waste", "reset"],
+          "named": true,
+          "not": ["cycle", "filter", "deodorizer", "deodorant", "n50", "factory", "network", "wifi"],
+          "all": true,
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "The button that sets the drawer back. A Litter-Robot 4 only has Reset, which may start a cycle too: it is there only with the status codes of a Litter-Robot, it asks first, and no cat may be inside"
+        },
+        {
+          "role": "cats",
+          "label": "Your cats",
+          "domains": ["sensor"],
+          "words": ["visits today"],
+          "named": true,
+          "many": true,
+          "needed": false,
+          "find": ["home"],
+          "what": "A sensor of each cat that counts its visits: it says who was the last one"
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[4, 3], [6, 2]], "first": [12, 5], "drawn": [[12, 5], [6, 4], [12, 2]]},
+        "watch": {"least": [[6, 3]], "first": [12, 7], "drawn": [[12, 7], [6, 5]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "The button: Clean now, only while the robot says it is ready and the drawer is under 95%. The rest of the tile: the sheet.",
+      "hold": "Clean now when it may, the last visit, the cat's weight, the litter in it, I emptied it.",
+      "gives": [
+        "Status codes of a Litter-Robot: cd and csi a cat is inside, cst it waits, ccp and ec it cleans, rdy, ccc, df1 and df2 it is ready, dfs and sdf the drawer is full; the others a fault; offline, pwrd and pwru no answer",
+        "The vacuum: cleaning is cleaning. Its docked is not read as ready, because it is docked with a cat inside too",
+        "Waste drawer and litter level in %; the last visit from this integration's history of the status (2 days): the end of the last cd, csi or cst",
+        "vacuum.start, or the clean button (button.press); the status is read again (template) right before",
+        "Which cat: the visits today of each pet's own device, the one that went up last; its weight from the same device"
+      ],
+      "lacks": [
+        {
+          "what": "When a cat was there last: a Litter-Robot's last_seen is when it was last online",
+          "instead": "Read from the history of its status; none in it: No visit yet, or No visit in 2 days"
+        },
+        {"what": "Which cat it is, while it is inside", "instead": "A cat is inside, never a name"},
+        {"what": "Which cat it was, without a device for each pet", "instead": "Last visit, 12 min ago"},
+        {"what": "How far a cycle is", "instead": "Cleaning, with no time and no percent"},
+        {
+          "what": "A status sensor",
+          "instead": "The drawer alone; no button to clean, because nothing says whether a cat is inside"
+        },
+        {"what": "A drawer in %", "instead": "No number: the state is the big word"},
+        {"what": "A button for the emptied drawer", "instead": "The words I emptied it are left out"}
+      ],
+      "example": {
+        "entityId": "vacuum.litter_box",
+        "colSpan": 12,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "litterbox"}
+      },
+      "note": "Clean now is never there with a cat inside, while it waits after one, in a fault, or when the state is not known, and the state is asked again right before it is sent. While it cleans there is no button: a ring turns in its place, with the word Cleaning. The number is sand's white, from 80% amber, from 95% red with Empty the drawer. No sign of cleaning 60 s after the tap: The robot did not start."
+    },
+    {
+      "id": "litterglobe",
+      "board": 57,
+      "mock": "ge4.gl",
+      "code": "57B",
+      "name": "Cat robot",
+      "for": "A round robot with a cat in its door when one is inside, and the drawer that fills.",
+      "icon": "cat.fill",
+      "color": "#e2bf8c",
+      "feel": "fun",
+      "fits": [
+        {
+          "domains": ["vacuum"],
+          "words": ["litter", "litterbox", "litter box", "litter robot", "cat toilet", "scooper"]
+        },
+        {
+          "domains": ["sensor"],
+          "units": ["%"],
+          "words": ["waste drawer", "waste drawer level", "litter box", "litterbox", "litter robot"]
+        }
+      ],
+      "with": [
+        {
+          "role": "drawer",
+          "label": "Waste drawer",
+          "domains": ["sensor"],
+          "words": ["waste drawer", "waste drawer level", "waste level", "waste bin", "drawer level"],
+          "named": true,
+          "not": ["litter level", "weight", "count"],
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        },
+        {
+          "role": "litter",
+          "label": "Litter in it",
+          "domains": ["sensor"],
+          "words": ["litter level", "sand level", "litter percent"],
+          "named": true,
+          "not": ["waste", "drawer", "weight"],
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        },
+        {
+          "role": "status",
+          "label": "Status",
+          "domains": ["sensor"],
+          "words": ["status code", "status", "work state", "device status"],
+          "named": true,
+          "not": ["hopper", "error", "network", "wifi", "firmware"],
+          "all": true,
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "Says when a cat is inside. Without it the tile never offers to clean"
+        },
+        {
+          "role": "weight",
+          "label": "Cat's weight",
+          "domains": ["sensor"],
+          "words": ["pet weight", "cat weight"],
+          "named": true,
+          "not": ["litter weight"],
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        },
+        {
+          "role": "inside",
+          "label": "Cat inside",
+          "domains": ["binary_sensor"],
+          "words": ["pet detected", "cat detected", "occupied", "occupancy", "cat inside", "pet inside"],
+          "named": true,
+          "all": true,
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        },
+        {"role": "robot", "label": "Robot", "domains": ["vacuum"], "many": false, "needed": false, "find": ["device"]},
+        {
+          "role": "clean",
+          "label": "Clean button",
+          "domains": ["button"],
+          "words": ["clean now", "start cleaning", "clean cycle", "scoop", "scoop now", "start clean"],
+          "named": true,
+          "not": ["reset", "drawer", "empty", "dump", "filter", "deodorize"],
+          "all": true,
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        },
+        {
+          "role": "emptied",
+          "label": "I emptied it",
+          "domains": ["button"],
+          "words": ["reset waste drawer", "reset drawer", "drawer emptied", "reset waste", "reset"],
+          "named": true,
+          "not": ["cycle", "filter", "deodorizer", "deodorant", "n50", "factory", "network", "wifi"],
+          "all": true,
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "The button that sets the drawer back. A Litter-Robot 4 only has Reset, which may start a cycle too: it is there only with the status codes of a Litter-Robot, it asks first, and no cat may be inside"
+        },
+        {
+          "role": "cats",
+          "label": "Your cats",
+          "domains": ["sensor"],
+          "words": ["visits today"],
+          "named": true,
+          "many": true,
+          "needed": false,
+          "find": ["home"],
+          "what": "A sensor of each cat that counts its visits: it says who was the last one"
+        }
+      ],
+      "set": [
+        {
+          "key": "coat",
+          "label": "Coat",
+          "kind": "choice",
+          "default": "gray",
+          "choices": [
+            {"value": "gray", "label": "Gray", "color": "#7f838e"},
+            {"value": "orange", "label": "Orange", "color": "#c87a35"},
+            {"value": "black", "label": "Black", "color": "#2f2f38"},
+            {"value": "white", "label": "White", "color": "#ddd5c8"}
+          ]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[4, 3], [6, 2]], "first": [6, 6], "drawn": [[12, 6], [6, 6]]},
+        "watch": {"least": [[6, 3]], "first": [12, 7], "drawn": [[12, 7], [6, 7]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "It cleans, by the same rule as the Litter box tile. Not allowed: the tile shakes and says why.",
+      "hold": "The same sheet as the Litter box tile.",
+      "gives": [
+        "Status codes of a Litter-Robot: cd and csi a cat is inside, cst it waits, ccp and ec it cleans, rdy, ccc, df1 and df2 it is ready, dfs and sdf the drawer is full; the others a fault; offline, pwrd and pwru no answer",
+        "The vacuum: cleaning is cleaning. Its docked is not read as ready, because it is docked with a cat inside too",
+        "Waste drawer and litter level in %; the last visit from this integration's history of the status (2 days): the end of the last cd, csi or cst",
+        "vacuum.start, or the clean button (button.press); the status is read again (template) right before",
+        "Which cat: the visits today of each pet's own device, the one that went up last; its weight from the same device"
+      ],
+      "lacks": [
+        {
+          "what": "When a cat was there last: a Litter-Robot's last_seen is when it was last online",
+          "instead": "Read from the history of its status; none in it: No visit yet, or No visit in 2 days"
+        },
+        {"what": "Which cat it is, while it is inside", "instead": "A cat is inside, never a name"},
+        {"what": "Which cat it was, without a device for each pet", "instead": "Last visit, 12 min ago"},
+        {"what": "How far a cycle is", "instead": "Cleaning, with no time and no percent"},
+        {
+          "what": "A status sensor",
+          "instead": "The drawer alone; no button to clean, because nothing says whether a cat is inside"
+        },
+        {"what": "A drawer in %", "instead": "No number: the state is the big word"},
+        {"what": "A button for the emptied drawer", "instead": "The words I emptied it are left out"}
+      ],
+      "example": {
+        "entityId": "vacuum.litter_box",
+        "colSpan": 12,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "litterglobe"}
+      },
+      "note": "The ball turns only while the robot says it cleans. The cat blinks, tilts its head and moves its tail only while a cat is inside, and sits still with the wrist down, off screen and with Reduce Motion. The paw prints are there in the first hour after a visit and fade."
+    },
+    {
+      "id": "adblock",
+      "board": 57,
+      "mock": "ge4.ad",
+      "code": "57C",
+      "name": "Ad blocker",
+      "for": "The share of ads it stopped, the day as a line, and a pause that ends by itself.",
+      "icon": "shield.lefthalf.filled",
+      "color": "#3ecf94",
+      "feel": "numbers",
+      "fits": [
+        {
+          "domains": ["switch"],
+          "words": [
+            "pi hole",
+            "pihole",
+            "adguard home protection",
+            "adguard protection",
+            "ad blocker",
+            "adblocker",
+            "ad blocking",
+            "adblock"
+          ]
+        }
+      ],
+      "with": [
+        {
+          "role": "share",
+          "label": "Share stopped",
+          "domains": ["sensor"],
+          "words": [
+            "percentage blocked",
+            "ads percentage blocked",
+            "blocked ratio",
+            "percent blocked",
+            "blocked percentage",
+            "ads percentage"
+          ],
+          "named": true,
+          "not": ["parental", "safe browsing"],
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        },
+        {
+          "role": "blocked",
+          "label": "Ads stopped",
+          "domains": ["sensor"],
+          "words": [
+            "ads blocked",
+            "queries blocked",
+            "blocked queries",
+            "blocked today",
+            "requests blocked",
+            "blocked requests"
+          ],
+          "named": true,
+          "not": ["percentage", "percent", "ratio", "parental", "safe browsing", "domains", "clients"],
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        },
+        {
+          "role": "asked",
+          "label": "Asked in all",
+          "domains": ["sensor"],
+          "words": ["dns queries", "queries today", "total queries", "dns requests"],
+          "named": true,
+          "not": ["blocked", "percentage", "percent", "ratio", "cached", "forwarded", "unique", "clients", "domains"],
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        }
+      ],
+      "set": [
+        {
+          "key": "pause",
+          "label": "Pause for",
+          "kind": "choice",
+          "default": "5",
+          "choices": [
+            {"value": "1", "label": "1 minute"},
+            {"value": "5", "label": "5 minutes"},
+            {"value": "10", "label": "10 minutes"},
+            {"value": "30", "label": "30 minutes"}
+          ]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[4, 3], [6, 2]], "first": [12, 5], "drawn": [[12, 5], [6, 4]]},
+        "watch": {"least": [[6, 3]], "first": [12, 6], "drawn": [[12, 6], [6, 5]]}
+      },
+      "y": null,
+      "x": {
+        "label": "Pause for",
+        "words": "Not at all, 1, 5, 10, 30 min, 1 h, 2 h",
+        "sets": "timed_action_start {end: on}, switch.turn_on at Not at all",
+        "when": "the switch answers"
+      },
+      "tap": "The button: pauses for the time of the option, or turns it on again. The rest of the tile: the sheet.",
+      "hold": "Stopped today, pause 5 or 30 minutes, turn it off until you turn it on.",
+      "gives": [
+        "The switch: on, off, unavailable; switch.turn_on, switch.turn_off",
+        "A pause: this integration's timed_action_start with the end on, so Home Assistant turns it on again also when no app is open; ends_at and started_at come with timers",
+        "Of the same device: the share in %, how many were stopped and how many asked",
+        "The day's line: how much the count of stopped ads went up in each hour, from this integration's history of 25 hours"
+      ],
+      "lacks": [
+        {
+          "what": "A count of today: AdGuard and newer Pi-holes count over a time of their own",
+          "instead": "The word today is only said when the sensor has it in its name"
+        },
+        {"what": "A share", "instead": "Stopped divided by asked; without both On, with Stopping ads"},
+        {"what": "Three hours of the past", "instead": "Only the dotted ground"},
+        {
+          "what": "Why it is off: another app may have paused it",
+          "instead": "Off, with Ads get in; only a timer of Home Assistant is a pause"
+        },
+        {"what": "AdGuard's six other switches", "instead": "Not offered: only its protection is the ad blocker"}
+      ],
+      "example": {
+        "entityId": "switch.pi_hole",
+        "colSpan": 12,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "adblock"}
+      },
+      "note": "A pause is always one that Home Assistant ends (timed_action_start), so it never stays off because an app was closed. Off with no timer is Off. When the time is up and the switch is still off: Turning on, never a clock below zero. To turn it off for good is only on the sheet."
+    },
+    {
+      "id": "mothlamp",
+      "board": 57,
+      "mock": "ge4.mo",
+      "code": "57D",
+      "name": "Moth lamp",
+      "for": "Ads are moths round a lamp, and a net keeps them out.",
+      "icon": "lightbulb.led.fill",
+      "color": "#ffb54a",
+      "feel": "fun",
+      "fits": [
+        {
+          "domains": ["switch"],
+          "words": [
+            "pi hole",
+            "pihole",
+            "adguard home protection",
+            "adguard protection",
+            "ad blocker",
+            "adblocker",
+            "ad blocking",
+            "adblock"
+          ]
+        }
+      ],
+      "with": [
+        {
+          "role": "share",
+          "label": "Share stopped",
+          "domains": ["sensor"],
+          "words": [
+            "percentage blocked",
+            "ads percentage blocked",
+            "blocked ratio",
+            "percent blocked",
+            "blocked percentage",
+            "ads percentage"
+          ],
+          "named": true,
+          "not": ["parental", "safe browsing"],
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        },
+        {
+          "role": "blocked",
+          "label": "Ads stopped",
+          "domains": ["sensor"],
+          "words": [
+            "ads blocked",
+            "queries blocked",
+            "blocked queries",
+            "blocked today",
+            "requests blocked",
+            "blocked requests"
+          ],
+          "named": true,
+          "not": ["percentage", "percent", "ratio", "parental", "safe browsing", "domains", "clients"],
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        },
+        {
+          "role": "asked",
+          "label": "Asked in all",
+          "domains": ["sensor"],
+          "words": ["dns queries", "queries today", "total queries", "dns requests"],
+          "named": true,
+          "not": ["blocked", "percentage", "percent", "ratio", "cached", "forwarded", "unique", "clients", "domains"],
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        }
+      ],
+      "set": [
+        {
+          "key": "pause",
+          "label": "Pause for",
+          "kind": "choice",
+          "default": "5",
+          "choices": [
+            {"value": "1", "label": "1 minute"},
+            {"value": "5", "label": "5 minutes"},
+            {"value": "10", "label": "10 minutes"},
+            {"value": "30", "label": "30 minutes"}
+          ]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[4, 3], [6, 2]], "first": [12, 6], "drawn": [[12, 6], [6, 6]]},
+        "watch": {"least": [[6, 3]], "first": [12, 7], "drawn": [[12, 7], [6, 7]]}
+      },
+      "y": null,
+      "x": {
+        "label": "Pause for",
+        "words": "Not at all, 1, 5, 10, 30 min, 1 h, 2 h",
+        "sets": "timed_action_start {end: on}, switch.turn_on at Not at all",
+        "when": "the switch answers"
+      },
+      "tap": "Pauses for the time of the option, or turns it on again.",
+      "hold": "The same sheet as the Ad blocker tile.",
+      "gives": [
+        "The switch: on, off, unavailable; switch.turn_on, switch.turn_off",
+        "A pause: this integration's timed_action_start with the end on, so Home Assistant turns it on again also when no app is open; ends_at and started_at come with timers",
+        "Of the same device: the share in %, how many were stopped and how many asked",
+        "The day's line: how much the count of stopped ads went up in each hour, from this integration's history of 25 hours"
+      ],
+      "lacks": [
+        {
+          "what": "A count of today: AdGuard and newer Pi-holes count over a time of their own",
+          "instead": "The word today is only said when the sensor has it in its name"
+        },
+        {"what": "A share", "instead": "Stopped divided by asked; without both On, with Stopping ads"},
+        {"what": "Three hours of the past", "instead": "Only the dotted ground"},
+        {
+          "what": "Why it is off: another app may have paused it",
+          "instead": "Off, with Ads get in; only a timer of Home Assistant is a pause"
+        },
+        {"what": "AdGuard's six other switches", "instead": "Not offered: only its protection is the ad blocker"}
+      ],
+      "example": {
+        "entityId": "switch.pi_hole",
+        "colSpan": 12,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "mothlamp"}
+      },
+      "note": "Moths: 2 + share x 0.36, at least 3 with a share above 0, at most what the size has room for. Paused or off the net is tied open and they fly to the lamp. Off always says Off in words. They rest with the wrist down, off screen, in low power mode and with Reduce Motion."
+    },
+    {
+      "id": "inklevels",
+      "board": 57,
+      "mock": "ge4.il",
+      "code": "57E",
+      "name": "Printer ink",
+      "for": "Each color's level, and which one to buy.",
+      "icon": "printer.fill",
+      "color": "#00aeef",
+      "feel": "clear",
+      "fits": [{"domains": ["sensor"], "units": ["%"], "words": ["ink", "toner", "cartridge"]}],
+      "with": [
+        {
+          "role": "inks",
+          "label": "Ink and toner",
+          "domains": ["sensor"],
+          "words": ["ink", "toner", "cartridge", "cyan", "magenta", "yellow", "black", "tri color"],
+          "named": true,
+          "not": [
+            "drum",
+            "waste",
+            "maintenance",
+            "fuser",
+            "belt",
+            "laser",
+            "kit",
+            "capture box",
+            "pages",
+            "page",
+            "developer",
+            "filament",
+            "status",
+            "printhead"
+          ],
+          "many": true,
+          "needed": false,
+          "find": ["device"],
+          "what": "The levels of one printer"
+        },
+        {
+          "role": "list",
+          "label": "Shopping list",
+          "domains": ["todo"],
+          "many": false,
+          "needed": false,
+          "find": ["ask"],
+          "what": "Where what runs out is put. None: no such button"
+        }
+      ],
+      "set": [
+        {
+          "key": "warn",
+          "label": "Warn at",
+          "kind": "choice",
+          "default": "25",
+          "choices": [
+            {"value": "10", "label": "10%"},
+            {"value": "15", "label": "15%"},
+            {"value": "25", "label": "25%"},
+            {"value": "30", "label": "30%"}
+          ]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[4, 3], [6, 2]], "first": [12, 5], "drawn": [[12, 5], [4, 5]]},
+        "watch": {"least": [[6, 3]], "first": [12, 6], "drawn": [[12, 6], [6, 6]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "The sheet with each color and its level. Put on the list: adds the lowest one to the shopping list, a second tap takes it off.",
+      "hold": "The same sheet.",
+      "gives": [
+        "Every % sensor of the printer with a word of ink, toner, cartridge or a color",
+        "marker_type of the IPP sensors: toner or ink",
+        "While the printer sleeps: the last levels from this integration's history of 14 days, and when it was last seen",
+        "todo.add_item and todo.remove_item on the list; whether the line is on it from its open items"
+      ],
+      "lacks": [
+        {
+          "what": "A printer that sleeps is unavailable",
+          "instead": "The last known levels, pale, with Seen Monday; no warning and no button on them"
+        },
+        {"what": "Nothing from before", "instead": "No levels yet"},
+        {"what": "A color in the name", "instead": "The sensor's own words; Tri-color is drawn in three bands"},
+        {"what": "More than six inks", "instead": "The first six: cyan, magenta, yellow, black, then the rest"},
+        {
+          "what": "Which part to buy",
+          "instead": "The color, and the maker's number only where the sensor's own name has it"
+        }
+      ],
+      "example": {
+        "entityId": "sensor.printer_yellow_ink",
+        "colSpan": 12,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "inklevels", "with": {"list": "todo.shopping"}}
+      },
+      "note": "Words for the lowest: 0 is empty, to 10 is almost empty, to the warning level is low, else Enough ink or Enough toner. Two that are equally low: the first of cyan, magenta, yellow, black. The line put on the list is Yellow ink, Printer. The button is only on a wide iPhone tile, with a list picked and one that is low."
+    },
+    {
+      "id": "inkbottles",
+      "board": 57,
+      "mock": "ge4.ib",
+      "code": "57F",
+      "name": "Ink bottles",
+      "for": "Glass bottles on a shelf, as full as the printer's own.",
+      "icon": "waterbottle.fill",
+      "color": "#ec008c",
+      "feel": "real",
+      "fits": [{"domains": ["sensor"], "units": ["%"], "words": ["ink", "toner", "cartridge"]}],
+      "with": [
+        {
+          "role": "inks",
+          "label": "Ink and toner",
+          "domains": ["sensor"],
+          "words": ["ink", "toner", "cartridge", "cyan", "magenta", "yellow", "black", "tri color"],
+          "named": true,
+          "not": [
+            "drum",
+            "waste",
+            "maintenance",
+            "fuser",
+            "belt",
+            "laser",
+            "kit",
+            "capture box",
+            "pages",
+            "page",
+            "developer",
+            "filament",
+            "status",
+            "printhead"
+          ],
+          "many": true,
+          "needed": false,
+          "find": ["device"],
+          "what": "The levels of one printer"
+        },
+        {
+          "role": "list",
+          "label": "Shopping list",
+          "domains": ["todo"],
+          "many": false,
+          "needed": false,
+          "find": ["ask"],
+          "what": "Where what runs out is put. None: no such button"
+        }
+      ],
+      "set": [
+        {
+          "key": "caps",
+          "label": "Caps",
+          "kind": "choice",
+          "default": "cork",
+          "choices": [{"value": "cork", "label": "Cork"}, {"value": "brass", "label": "Brass"}]
+        },
+        {
+          "key": "warn",
+          "label": "Warn at",
+          "kind": "choice",
+          "default": "25",
+          "choices": [
+            {"value": "10", "label": "10%"},
+            {"value": "15", "label": "15%"},
+            {"value": "25", "label": "25%"},
+            {"value": "30", "label": "30%"}
+          ]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[4, 3], [6, 2]], "first": [12, 6], "drawn": [[12, 6], [8, 5], [4, 5]]},
+        "watch": {"least": [[6, 3]], "first": [12, 7], "drawn": [[12, 7], [6, 6]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "A bottle: its ink rocks and the tile says how much is left. Again, or beside the bottles: the sheet of Printer ink.",
+      "hold": "The same sheet.",
+      "gives": [
+        "Every % sensor of the printer with a word of ink, toner, cartridge or a color",
+        "marker_type of the IPP sensors: toner or ink",
+        "While the printer sleeps: the last levels from this integration's history of 14 days, and when it was last seen",
+        "todo.add_item and todo.remove_item on the list; whether the line is on it from its open items"
+      ],
+      "lacks": [
+        {
+          "what": "A printer that sleeps is unavailable",
+          "instead": "The last known levels, pale, with Seen Monday; no warning and no button on them"
+        },
+        {"what": "Nothing from before", "instead": "No levels yet"},
+        {"what": "A color in the name", "instead": "The sensor's own words; Tri-color is drawn in three bands"},
+        {"what": "More than six inks", "instead": "The first six: cyan, magenta, yellow, black, then the rest"},
+        {
+          "what": "Which part to buy",
+          "instead": "The color, and the maker's number only where the sensor's own name has it"
+        }
+      ],
+      "example": {
+        "entityId": "sensor.printer_yellow_ink",
+        "colSpan": 12,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "inkbottles", "with": {"list": "todo.shopping"}}
+      },
+      "note": "The height of the liquid is the level; an empty bottle is dry and its foot has no color. The light comes from the top left and falls through the ink onto the shelf, stronger the fuller the bottle."
     }
   ],
   "plain": {
