@@ -364,6 +364,15 @@ def test_the_kitchen_shows_the_timer_that_runs(lib) -> None:
     assert shown == ["timer.c", "timer.a"]
 
 
+def test_a_speaker_comes_before_a_film_box(lib) -> None:
+    home = _of(
+        lib, thing("media_player.box", "Film Box", "living", "idle"),
+        thing("media_player.living", "Speaker", "living", "playing", device_class="speaker"),
+        areas=[{"id": "living", "name": "Living Room"}],
+    )
+    assert home.speaker("living")["id"] == "media_player.living"
+
+
 def test_the_kitchen_starts_with_the_timer_for_the_food(lib) -> None:
     home = _of(lib, thing("timer.bed", "Bedtime", None, "active"), thing("timer.pasta", "Pasta", None, "active"))
     for device in ("iphone", "watch"):

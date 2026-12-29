@@ -650,15 +650,21 @@ class Home:
 
     @cached_property
     def _speakers(self) -> list[tuple[str | None, Row]]:
-        """Each speaker with its room. Music Assistant puts its players in no
-        room, so one of the same name as a speaker in just one room is that one."""
+        """Each speaker with its room, those that say they are one before a film
+        box or a receiver. Music Assistant puts its players in no room, so one
+        of the same name as a speaker in just one room is that one."""
         rows = [
             row
             for row in self.of("media_player")
             if row["device_class"] != "tv" and not has_word(row["name"], ("tv",))
         ]
         rows.sort(
-            key=lambda row: (row["state"] == "unavailable", row.get("platform") != MUSIC_ASSISTANT, row["area_id"] is None)
+            key=lambda row: (
+                row["state"] == "unavailable",
+                row.get("platform") != MUSIC_ASSISTANT,
+                row["area_id"] is None,
+                row["device_class"] != "speaker",
+            )
         )
         rooms: dict[str, set[str]] = defaultdict(set)
         for row in rows:
