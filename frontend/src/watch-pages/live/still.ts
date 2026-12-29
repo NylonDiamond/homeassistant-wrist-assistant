@@ -69,7 +69,7 @@ export interface LiveWants {
 export const liveWants = (): LiveWants => ({ asks: new Map(), past: [] });
 
 /** Looks that say something with nothing of the home behind them: the time. */
-const ALONE: ReadonlySet<string> = new Set(["flipclock", "wordclock", "roundclock", "greeting"]);
+const ALONE: ReadonlySet<string> = new Set(["flipclock", "wordclock", "roundclock", "greeting", "bigclock"]);
 
 /** What the drawer reads. What it asks for beside the states goes to `wants`. */
 export function liveDraw(input: LiveStillInput, wants?: LiveWants): LiveDraw {

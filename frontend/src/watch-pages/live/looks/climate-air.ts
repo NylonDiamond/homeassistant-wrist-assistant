@@ -95,7 +95,7 @@ const acribbons: LiveStill = (t) => {
 // ── folding fan: opens as far as it blows ────────────────────────────────
 
 /** A fan's speed in percent; none while it runs as in a preset. */
-function fanOf(entity: LiveEntity | undefined): { gone: boolean; on: boolean; v: number | undefined; steps: boolean; words: string } {
+export function fanOf(entity: LiveEntity | undefined): { gone: boolean; on: boolean; v: number | undefined; steps: boolean; words: string } {
   const on = entity?.state === "on";
   const steps = ((numberOf(entity, "supported_features") ?? 1) & 1) !== 0;
   const v = numberOf(entity, "percentage");

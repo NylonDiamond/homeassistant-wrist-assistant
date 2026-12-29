@@ -3,5 +3,12 @@
 // first load may import this file.
 
 import type { LiveFamily } from "../kit.js";
+import { airPlain, airnow, fill, fillPlain, weight, weightPlain } from "./calm-day.js";
+import { KIT_STYLES } from "./calm-kit.js";
+import { NIGHT_STYLES, bigclock, clockPlain, nightPlain, noisePlain, sleepnight, whitenoise } from "./calm-night.js";
 
-export const calmLooks: LiveFamily = { stills: {}, styles: "" };
+export const calmLooks: LiveFamily = {
+  stills: { sleepnight, weight, fill, airnow, bigclock, whitenoise },
+  plain: { sleepnight: nightPlain, weight: weightPlain, fill: fillPlain, airnow: airPlain, bigclock: clockPlain, whitenoise: noisePlain },
+  styles: KIT_STYLES + NIGHT_STYLES,
+};
