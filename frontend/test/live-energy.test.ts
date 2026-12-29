@@ -4,12 +4,13 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  askLiveEnergy, askLiveEnergyPast, liveEnergyPast, liveEnergyPrefs, liveEnergyRole, liveEnergySettings, liveSlots, liveSpanStart, liveWeekStart, onLiveEnergy,
+  askLiveEnergy, askLiveEnergyPast, liveBatteryHolds, liveEnergyPast, liveEnergyPrefs, liveEnergyRole, liveEnergySettings, liveSlots, liveSpanStart, liveWeekStart, onLiveEnergy,
 } from "../src/watch-pages/live-energy.js";
 import { liveRoleEntities } from "../src/watch-pages/live-home.js";
 import { liveFace, liveRole } from "../src/watch-pages/live-tiles.js";
 import { flowOf, shareOut } from "../src/watch-pages/live/energy.js";
 import { type LiveStillInput, liveDraw, livePicture, liveStillDrawn } from "../src/watch-pages/live/still.js";
+import { loadLooks } from "../src/watch-pages/live/looks/index.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
 
 const PREFS = {
@@ -84,6 +85,42 @@ describe("the settings", () => {
       .toEqual({ fromBattery: ["sensor.home_out", "sensor.grid_out"], toBattery: ["sensor.grid_in", "sensor.sun_in"] });
     expect(read({ stat_energy_from_solar: "sensor.sun_in", stat_energy_to_home: "sensor.home_out" })).toEqual({ fromBattery: ["sensor.home_out"], toBattery: ["sensor.sun_in"] });
     expect(read({ stat_energy_from: "sensor.out", stat_energy_to: "sensor.in" })).toEqual({ fromBattery: ["sensor.out"], toBattery: ["sensor.in"] });
+  });
+
+  // A battery's size is a number in the settings, or since 2026.12 a sensor.
+  it("knows how much the batteries hold", () => {
+    const holds = (batteries: object[], value?: string, unit?: string) =>
+      liveBatteryHolds(liveEnergySettings({ energy_sources: batteries.map((one) => ({ type: "battery", ...one })) }).sizes, (id) => (id === "sensor.size" && value !== undefined ? state(id, value, unit) : undefined) as never);
+    const sensor = { entity_capacity: "sensor.size" }, five = { capacity: 5 };
+    expect([holds([]), holds([{}]), holds([five]), holds([sensor])]).toEqual([undefined, undefined, 5, undefined]);
+    for (const [value, unit] of [["13500", "Wh"], ["13.5", "kWh"], ["0.0135", "MWh"]] as const) expect(holds([sensor], value, unit)).toBeCloseTo(13.5);
+    // Together only when every one is known; else what it was before: the numbers.
+    expect([holds([sensor, five], "13.5", "kWh"), holds([sensor, {}], "13.5", "kWh"), holds([sensor, five, {}], "13.5", "kWh")]).toEqual([18.5, undefined, 5]);
+    for (const [value, unit] of [["unavailable", "kWh"], ["unknown", "kWh"], ["0", "kWh"], ["-3", "kWh"], ["13.5", "Ah"], ["13.5", ""]] as const) {
+      expect([holds([sensor], value, unit), holds([sensor, five], value, unit)], `${value} ${unit}`).toEqual([undefined, 5]);
+    }
+  });
+
+  // The candle, and what a person typed goes before it. Another battery of the
+  // home is not the one in the settings.
+  it("says until when the battery lasts by the size in the settings", async () => {
+    const said = async (size: object, set: object = {}, own = "sensor.bat_level") => {
+      const box = home({ energy_sources: [{ type: "battery", stat_energy_from: "sensor.bat_out", stat_energy_to: "sensor.bat_in", stat_rate: "sensor.bat_p", ...size }] });
+      askLiveEnergy(box.connection);
+      await arrived();
+      const states = { ...STATES, "sensor.bat_p": state("sensor.bat_p", "1000"), "sensor.size": state("sensor.size", "10000", "Wh", "energy_storage"), "sensor.other": state("sensor.other", "52", "%", "battery") };
+      await loadLooks(48);
+      return words(livePicture({ ...input(box, tile("nightcandle", { with: { battery: ["sensor.bat_p"] }, set }, own)), states: states as never }).body);
+    };
+    const number = await said({ capacity: 10 });
+    expect(number).toContain("Until");
+    expect(await said({ entity_capacity: "sensor.size" })).toBe(number);
+    expect(await said({})).not.toContain("Until");
+    expect(await said({ capacity: 10 }, {}, "sensor.other")).not.toContain("Until");
+    const typed = await said({ entity_capacity: "sensor.size" }, { holds: 5 });
+    expect(typed).toContain("Until");
+    expect(typed).not.toBe(number);
+    expect(await said({}, { holds: 5 })).toBe(typed);
   });
 
   // It may have a power sensor for each direction: one on its device is no guess

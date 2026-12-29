@@ -99,8 +99,8 @@ export const boughtOf = (f: Flow): number => f.gh + f.gb;
 /** The tiles that say themselves that the home has no Energy settings. */
 export const ENERGY_FACES: ReadonlySet<string> = new Set(["energy", "usebar", "daychart"]);
 /** Whether a tile is filled by Home Assistant's Energy settings, or draws a past
- * that comes the same way. */
-export const isOfEnergy = (face: LiveFace): boolean => ENERGY_FACES.has(face.id) || PAST_FACES.has(face.id) || face.with.some((role) => role.find.includes("energy"));
+ * that comes the same way. The candle has the size of its battery from there. */
+export const isOfEnergy = (face: LiveFace): boolean => ENERGY_FACES.has(face.id) || face.id === "nightcandle" || PAST_FACES.has(face.id) || face.with.some((role) => role.find.includes("energy"));
 const PAST_FACES: ReadonlySet<string> = new Set(["bathtub", "oddoneout"]);
 
 /** Whether the person picked the sensors of the streams: the settings have no

@@ -5,7 +5,7 @@
 
 import type { HassLike } from "../ha-api.js";
 import { homeMapEntityAreaId } from "../home-map/devices-model.js";
-import { liveEnergyPrefs, liveEnergyRole, liveEnergySettings } from "./live-energy.js";
+import { type LiveEnergySettings, liveBatteryHolds, liveEnergyPrefs, liveEnergyRole, liveEnergySettings } from "./live-energy.js";
 import {
   LIVE_FACES,
   type LiveEntity,
@@ -193,6 +193,16 @@ function ownScenes(ids: string[], area: readonly LiveEntity[] | undefined): stri
 export function liveEnergyEntities(hass: HassLike | undefined, role: string): string[] {
   const prefs = liveEnergyPrefs(hass?.connection);
   return prefs ? liveEnergyRole(role, prefs, (meter) => liveBeside(hass, meter).find((one) => one.attributes?.device_class === "power")?.entity_id) : [];
+}
+
+/** kWh the home's battery holds by the Energy settings, for a tile of its
+ * charge; undefined for another battery of the home. `power` is what the tile
+ * has for its power in and out. */
+export function liveHomeBatteryHolds(hass: HassLike | undefined, entityId: string, power: readonly string[], settings: LiveEnergySettings): number | undefined {
+  const device = hass?.entities?.[entityId]?.device_id;
+  const meters = [...settings.fromBattery, ...settings.toBattery, ...power.filter((id) => settings.rates.includes(id))];
+  const isIts = settings.level === entityId || (!!device && meters.some((id) => hass?.entities?.[id]?.device_id === device));
+  return isIts ? liveBatteryHolds(settings.sizes, (id) => liveEntityOf(hass, id)) : undefined;
 }
 
 /** The charge of the home's battery, and how much to keep in it: what the

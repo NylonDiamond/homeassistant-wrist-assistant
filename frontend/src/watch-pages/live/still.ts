@@ -9,7 +9,7 @@ import type { HassLike } from "../../ha-api.js";
 import type { IconProvider } from "../../renderer.js";
 import { type LiveAsk, askLiveAnswers, liveAnswersOf, onLiveAnswers } from "../live-answers.js";
 import { type LiveEnergyNeed, askLiveEnergy, askLiveEnergyPast, liveEnergyPast, liveEnergyPrefs, liveEnergySettings, onLiveEnergy } from "../live-energy.js";
-import { liveAreaOf, liveRoleEntities, liveTileArea } from "../live-home.js";
+import { liveAreaOf, liveHomeBatteryHolds, liveRoleEntities, liveTileArea } from "../live-home.js";
 import { type LiveDevice, type LiveEntity, type LiveFace, isLiveEntityId, liveOption, liveOptionAccepts, liveOptionValue, liveRole, liveSizeFits, readLive } from "../live-tiles.js";
 import { type WatchPageTile, tileEntityId, tileLabel } from "../model.js";
 import { sentence } from "./art.js";
@@ -101,6 +101,7 @@ export function liveDraw(input: LiveStillInput, wants?: LiveWants): LiveDraw {
   const prefs = liveEnergyPrefs(connection);
   // Nor does any of them claim an example while the settings are on their way.
   const says = connection !== undefined && !(input.kindOnly === true && none) && (!none || prefs === undefined || ENERGY_FACES.has(face.id));
+  const settings = prefs && liveEnergySettings(prefs);
   const areaName = (id: string) => input.home?.areas?.[id]?.name ?? undefined;
   const area = liveTileArea(hass, tile, face);
   const room = area === undefined ? undefined : areaName(area);
@@ -123,7 +124,7 @@ export function liveDraw(input: LiveStillInput, wants?: LiveWants): LiveDraw {
     // example where the kind has no devices at all.
     sample: states === undefined || (none && !says && !(face.id === "guestwifi" && input.kindOnly !== true)) || (input.kindOnly === true && own && face.with.length === 0),
     card: input.kindOnly === true,
-    energy: says ? { settings: prefs && liveEnergySettings(prefs), past: (need) => { wants?.past.push(need); return liveEnergyPast(connection, need); }, now: new Date() } : undefined,
+    energy: says ? { settings, holds: face.id === "nightcandle" && settings && !own ? liveHomeBatteryHolds(hass, entityId, role("battery").map((one) => one.entity_id), settings) : undefined, past: (need) => { wants?.past.push(need); return liveEnergyPast(connection, need); }, now: new Date() } : undefined,
     answers: liveAnswersOf(states === undefined ? undefined : input.home?.connection, (ask) => wants?.asks.set(ask.key, ask)),
     deviceOf: (one) => deviceName(input.home, one.entity_id),
     nameOf: (one) => shortName(String(one.attributes?.friendly_name ?? "").trim() || sentence((one.entity_id.split(".")[1] ?? one.entity_id).replace(/_/g, " ")), room),

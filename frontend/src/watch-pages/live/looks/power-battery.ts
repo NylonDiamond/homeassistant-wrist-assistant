@@ -75,9 +75,10 @@ function waxOf(t: LiveDraw): Wax {
   const left = isGone(t.role("left")[0]) ? undefined : minutesOf(t.role("left")[0]);
   if (left !== undefined && left > 0 && (out === undefined || out >= 0.05)) return until(v, left / 60);
   const stored = readingOf(t.role("stored")[0]);
-  const holds = stored !== undefined ? stored / (v / 100) : numberOption(t, "holds");
+  // What a person typed goes before the Energy settings.
+  const holds = numberOption(t, "holds") ?? t.energy?.holds ?? (stored === undefined ? undefined : stored / (v / 100));
   if (out === undefined || out < 0.05 || holds === undefined) return plain(v >= 99 ? "Full" : `${Math.round(v)}% left`);
-  const spare = ((v - (percentOf(t.role("reserve")[0]) ?? 0)) / 100) * holds;
+  const spare = (stored ?? (v / 100) * holds) - ((percentOf(t.role("reserve")[0]) ?? 0) / 100) * holds;
   return spare <= 0 ? plain(`${Math.round(v)}% left`) : until(v, spare / out);
 }
 

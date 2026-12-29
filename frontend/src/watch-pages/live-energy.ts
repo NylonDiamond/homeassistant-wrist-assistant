@@ -7,6 +7,7 @@
 // Without any drawing. The app's `LiveEnergyModel.swift` has the same rules.
 
 import type { HassLike } from "../ha-api.js";
+import type { LiveEntity } from "./live-tiles.js";
 
 type Row = Readonly<Record<string, unknown>>;
 type Connection = HassLike["connection"];
@@ -20,6 +21,11 @@ export interface LiveEnergySettings {
   sold: string[];
   /** The battery's charge in percent, where the settings name it. */
   level: string | undefined;
+  /** How much each battery holds in kWh: a number, or since 2026.12 a sensor
+   * that says it. */
+  sizes: { kwh: number | undefined; sensor: string | undefined }[];
+  /** The batteries' live power, also the sensors that count the other way. */
+  rates: string[];
   devices: { name: string | undefined; meter: string | undefined; power: string | undefined }[];
 }
 
@@ -28,13 +34,15 @@ const textOf = (row: Row, key: string): string | undefined => {
   const value = row[key];
   return typeof value === "string" && value.trim() !== "" ? value : undefined;
 };
-const some = (...values: (string | undefined)[]): string[] => values.filter((one): one is string => one !== undefined);
+const some = <T>(...values: (T | undefined)[]): T[] => values.filter((one): one is T => one !== undefined);
+
+const isEntity = (id: string): boolean => /^[a-z0-9_]+\.[a-z0-9_]+$/i.test(id);
 
 /** `energy/get_prefs`, in the forms homes of these two years have: a grid with
  * its meters on the row, or in `flow_from` and `flow_to`, and a battery measured
  * in total or, since 2026.12, per direction. */
 export function liveEnergySettings(prefs: Row): LiveEnergySettings {
-  const out: LiveEnergySettings = { sun: [], fromBattery: [], toBattery: [], bought: [], sold: [], level: undefined, devices: [] };
+  const out: LiveEnergySettings = { sun: [], fromBattery: [], toBattery: [], bought: [], sold: [], level: undefined, sizes: [], rates: [], devices: [] };
   for (const row of rowsOf(prefs.energy_sources)) {
     const meters = (key: string, list: string) => [...some(textOf(row, key)), ...rowsOf(row[list]).flatMap((one) => some(textOf(one, key)))];
     const from = () => meters("stat_energy_from", "flow_from");
@@ -51,6 +59,9 @@ export function liveEnergySettings(prefs: Row): LiveEnergySettings {
       out.fromBattery.push(...gives);
       out.toBattery.push(...takes);
       out.level ??= textOf(row, "stat_soc");
+      const size = typeof row.capacity === "number" && row.capacity > 0 ? row.capacity : undefined;
+      out.sizes.push({ kwh: size, sensor: some(textOf(row, "entity_capacity")).find(isEntity) });
+      out.rates.push(...some(textOf(row, "stat_rate"), ...rowsOf([row.power_config]).map((one) => textOf(one, "stat_rate_inverted"))));
     } else if (row.type === "grid") {
       out.bought.push(...from());
       out.sold.push(...to());
@@ -60,7 +71,26 @@ export function liveEnergySettings(prefs: Row): LiveEnergySettings {
   return out;
 }
 
-const isEntity = (id: string): boolean => /^[a-z0-9_]+\.[a-z0-9_]+$/i.test(id);
+/** What one of a unit is in kWh, the app's `LiveEnergyUnit.energy`. */
+const KWH: Readonly<Record<string, number>> = {
+  Wh: 0.001, kWh: 1, MWh: 1000, GWh: 1e6, TWh: 1e9, J: 1 / 3.6e6, kJ: 1 / 3600, MJ: 1 / 3.6, GJ: 1000 / 3.6,
+  cal: 4.184 / 3.6e6, kcal: 4.184 / 3600, Mcal: 4.184 / 3.6, Gcal: 4184 / 3.6,
+};
+
+/** kWh the batteries hold. What sensors say counts only when the size of every
+ * battery is known; else it is the numbers alone. The app has the same
+ * (`LiveEnergySettings.holds` in LiveEnergyModel.swift). */
+export function liveBatteryHolds(sizes: LiveEnergySettings["sizes"], state: (id: string) => LiveEntity | undefined): number | undefined {
+  const sum = (all: readonly number[]) => (all.length === 0 ? undefined : all.reduce((a, b) => a + b, 0));
+  const plain = sum(some(...sizes.map((one) => one.kwh)));
+  const all = some(...sizes.map(({ kwh, sensor }) => {
+    if (kwh !== undefined || sensor === undefined) return kwh;
+    const said = state(sensor);
+    const value = Number.parseFloat(said?.state ?? "") * (KWH[String(said?.attributes?.unit_of_measurement ?? "")] ?? Number.NaN);
+    return Number.isFinite(value) && value > 0 ? value : undefined;
+  }));
+  return all.length === sizes.length ? sum(all) : plain;
+}
 
 /** The roles filled with a meter, and the kind of source each is the meter of. */
 const METERS: Readonly<Record<string, string>> = { meter: "grid", water: "water", gas: "gas" };
