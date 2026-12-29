@@ -48,6 +48,14 @@ export function litterOf(t: LiveDraw): Litter {
   return s;
 }
 
+/** Whether "I emptied it" is there. A Litter-Robot 4 only has a Reset, which may
+ * start a cycle too: that counts only with the codes of a Litter-Robot. */
+export function canEmpty(t: LiveDraw): boolean {
+  const button = t.role("emptied")[0];
+  if (button === undefined) return t.sample;
+  return /drawer|waste|empt/i.test(`${button.entity_id} ${String(button.attributes?.friendly_name ?? "")}`) || /^(rdy|df1|df2|dfs|sdf)$/i.test((t.role("status")[0]?.state ?? "").trim());
+}
+
 const SAND = "#e2bf8c", WARN = "#ff9f43", RED = "#ff6257";
 const sandOf = (s: Litter): string => ((s.v ?? 0) >= 95 ? "#e0966a" : (s.v ?? 0) >= 80 ? "#e8ab66" : SAND);
 const colorOf = (s: Litter): string => (s.v === undefined ? "#8b9099" : s.v >= 95 ? RED : s.v >= 80 ? WARN : SAND);
@@ -102,7 +110,7 @@ const litterbox: LiveStill = (t) => {
       const z = round || !says ? (w ? 32 : 40) : w ? 22 : 26;
       return html`<div class="ge4go">${html`<div class="ge4rg" style=${`--s:${z}px`}><i></i>${t.symbol("sparkles", Math.round(z * 0.46))}</div>`}${says && !round ? html`<b>Cleaning</b>` : nothing}</div>`;
     }
-    if (s.st === "full" && !round && (t.sample || t.role("emptied").length > 0)) return html`<div class="btn ge4b">${word === "Clean" ? "Emptied" : "I emptied it"}</div>`;
+    if (s.st === "full" && !round && canEmpty(t)) return html`<div class="btn ge4b">${word === "Clean" ? "Emptied" : "I emptied it"}</div>`;
     return s.st !== "ready" ? nothing : round ? html`<div class="btn w ge4b rd">${t.symbol("sparkles", w ? 15 : 18)}</div>` : html`<div class="btn w ge4b">${word}</div>`;
   };
   const cls = goneCls(s.st === "none", (s.v ?? 0) >= 80 ? "warn" : ""), vars = `--c:${c}`;

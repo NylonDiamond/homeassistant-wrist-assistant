@@ -490,6 +490,8 @@
   {"face": "cardhand", "area": "living_room", "found": {"scenes": ["scene.living_movie", "scene.living_night", "scene.living_relax"]}},
   {"face": "litwords", "area": "living_room", "found": {"keys": ["switch.aquarium_filter", "light.aquarium", "switch.heat_lamp", "light.living_room_ceiling", "light.living_room", "fan.living_purifier", "light.living_room_shelf", "light.living_room_sofa", "light.party", "switch.projector", "switch.tv_plug"]}},
   {"face": "scenedice", "area": "living_room", "found": {"scenes": ["scene.living_movie", "scene.living_night", "scene.living_relax"]}},
-  {"face": "arcadestick", "area": "living_room", "found": {"scenes": ["scene.living_movie", "scene.living_night", "scene.living_relax"], "keys": ["switch.aquarium_filter", "light.aquarium", "switch.heat_lamp", "light.living_room_ceiling", "light.living_room", "fan.living_purifier", "light.living_room_shelf", "light.living_room_sofa", "light.party", "switch.projector", "switch.tv_plug"]}}
+  {"face": "arcadestick", "area": "living_room", "found": {"scenes": ["scene.living_movie", "scene.living_night", "scene.living_relax"], "keys": ["switch.aquarium_filter", "light.aquarium", "switch.heat_lamp", "light.living_room_ceiling", "light.living_room", "fan.living_purifier", "light.living_room_shelf", "light.living_room_sofa", "light.party", "switch.projector", "switch.tv_plug"]}},
+  {"face": "announce", "found": {"rooms": ["media_player.kitchen_speaker", "media_player.office"]}},
+  {"face": "intercom", "found": {"rooms": ["media_player.kitchen_speaker", "media_player.office"]}}
  ]
 }

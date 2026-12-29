@@ -5,7 +5,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { GEAR_ENTITIES, GEAR_ROWS } from "../dev/live-home-gear.js";
 import { LIVE_HOME, LIVE_STATES } from "../dev/live-home.js";
-import { type LiveEntity, LIVE_FACES, liveFace } from "../src/watch-pages/live-tiles.js";
+import { type LiveEntity, LIVE_FACES, liveFace, liveRoleFound } from "../src/watch-pages/live-tiles.js";
 import { adsOf, adsPercent, adsPlain, mothsOf } from "../src/watch-pages/live/looks/gear-ads.js";
 import { inkColor, inkPlain, printerHead, printerLine, printerOf } from "../src/watch-pages/live/looks/gear-ink.js";
 import { litterOf, litterPlain, litterWords } from "../src/watch-pages/live/looks/gear-litter.js";
@@ -122,6 +122,18 @@ describe("a litter robot", () => {
     expect(markup).toContain("ge4rg");
     expect(markup).not.toContain("btn");
     expect(words(markup).match(/Cleaning/g)).toHaveLength(1);
+  });
+
+  it("finds the button that sets the drawer back, and a plain Reset only for a Litter-Robot", () => {
+    const button = (id: string, name: string) => ({ emptied: [one(`button.${id}`, "unknown", { friendly_name: name })] });
+    const reset = button("a_reset", "Litter-Robot 4 Reset"), role = liveFace("litterbox")!.with.find((one) => one.role === "emptied")!;
+    const found = (...names: string[]) => liveRoleFound(role, { device: names.map((name) => one(`button.a_${name.toLowerCase().replace(/ /g, "_")}`, "unknown", { friendly_name: name })) });
+    expect(found("Reset")).toEqual(["button.a_reset"]);
+    expect(found("Reset waste drawer")).toEqual(["button.a_reset_waste_drawer"]);
+    expect(found("Reset filter", "Factory reset", "Reset N50 deodorizer", "Change filter")).toEqual([]);
+    expect(said(...robot("dfs", "97", "docked", reset))).toContain("I emptied it");
+    for (const code of ["drawer_full", "cd", "cst", "ccp", "otf", "unavailable", undefined]) expect(said(...robot(code, "97", "docked", reset)), code).not.toContain("mptied");
+    expect(said(...robot("drawer_full", "97", "docked", button("a_reset_waste_drawer", "Reset waste drawer")))).toContain("I emptied it");
   });
 
   it("tells of low litter", () => {

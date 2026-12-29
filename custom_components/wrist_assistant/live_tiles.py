@@ -54,6 +54,8 @@ _SECRETS: frozenset[str] = frozenset(
 # The options that name somebody of the family book (kind ``book``): a child, a
 # baby, a person with medicines. Another face may have words under such a key.
 _BOOK_KEYS: frozenset[str] = frozenset({"kid", "baby", "who"})
+# What only this home knows: those, and a folder of its pictures (kind ``folder``).
+_HOME_KEYS: frozenset[str] = _BOOK_KEYS | {"folder"}
 PAGES: dict[str, dict[str, Any]] = {page["id"]: page for page in TABLE["pages"]}
 OUTSIDE_WORDS: tuple[str, ...] = tuple(TABLE["outsideWords"])
 # The faces of the second round of looks (boards 41 and on), and the key of a
@@ -242,6 +244,8 @@ def _fit_holds(fit: Mapping[str, Any], row: Mapping[str, Any], found: Collection
     if "modes" in fit and not has_color_mode(row, fit["modes"]):
         return False
     if "has" in fit and _attributes(row).get(fit["has"]) is not True:
+        return False
+    if any(key not in _attributes(row) for key in fit.get("attributes", ())):
         return False
     if any(set(values).isdisjoint(_strings(row, key)) for key, values in fit.get("lists", {}).items()):
         return False
@@ -595,8 +599,8 @@ def strip_secrets(tile: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(options, Mapping):
         return dict(tile)
     face = FACES.get(str(held.get("face")))  # type: ignore[union-attr]
-    words = {option["key"] for option in face["set"] if option["kind"] != "book"} if face else set()
-    private = _SECRETS | (_BOOK_KEYS - words)
+    words = {option["key"] for option in face["set"] if option["kind"] not in ("book", "folder")} if face else set()
+    private = _SECRETS | (_HOME_KEYS - words)
     if private.isdisjoint(options):
         return dict(tile)
     live = {**held, "set": {key: value for key, value in options.items() if key not in private}}  # type: ignore[dict-item]
