@@ -166,7 +166,8 @@ function draw(plain: LivePlain, d: LiveDressDraw): Svg {
   const isWide = w > h * 1.35 && w >= p(200, 110), parts: Shown[] = [], icon = p(17, 12) * Math.min(grow, 1.25);
   const isSong = kind.is === "player", first = isSong ? shownValue(plain) : plain.name;
   // The sign in the corner, where the name has room beside it.
-  const bigSign = isWide && (kind.is === "button" || kind.is === "words" || (kind.is === "player" && plain.isGone));
+  // Its keys stand where the big one would be.
+  const bigSign = isWide && (plain.isGone || plain.buttons.length === 0) && (kind.is === "button" || kind.is === "words" || (kind.is === "player" && plain.isGone));
   const beside = !bigSign && room - icon - 6 >= p(66, 40);
   const name = dots2(d, first, x, top, room - (beside ? icon + p(8, 5) : bigSign ? h * 0.5 : 0), { size: ns, lines: h >= p(84, 60) ? 2 : 1 });
   parts.push(name);
