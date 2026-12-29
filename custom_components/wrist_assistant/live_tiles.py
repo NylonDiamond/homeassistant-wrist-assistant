@@ -50,6 +50,9 @@ FACES: dict[str, dict[str, Any]] = {face["id"]: face for face in TABLE["faces"]}
 _SECRETS: frozenset[str] = frozenset(
     option["key"] for face in TABLE["faces"] for option in face["set"] if option.get("secret")
 )
+# The options that name somebody of the family book (kind ``book``): a child, a
+# baby, a person with medicines. Another face may have words under such a key.
+_BOOK_KEYS: frozenset[str] = frozenset({"kid", "baby", "who"})
 PAGES: dict[str, dict[str, Any]] = {page["id"]: page for page in TABLE["pages"]}
 OUTSIDE_WORDS: tuple[str, ...] = tuple(TABLE["outsideWords"])
 # The faces of the second round of looks (boards 41 and on), and the key of a
@@ -554,15 +557,20 @@ def tile_faces(tile: Mapping[str, Any]) -> list[str]:
 
 
 def strip_secrets(tile: Mapping[str, Any]) -> dict[str, Any]:
-    """A copy of a tile without its passwords (an option with ``secret``),
-    and without a ``set`` or ``live`` that is empty then. An option left over
-    from another face goes too. Copies between the devices of one home keep
+    """A copy of a tile without its passwords (an option with ``secret``) and
+    without who of the family book it is about, and without a ``set`` or
+    ``live`` that is empty then. An option left over from another face goes too. Copies between the devices of one home keep
     them; anything that leaves the home does not."""
     held = tile.get(LIVE_KEY)
     options = held.get("set") if isinstance(held, Mapping) else None
-    if not isinstance(options, Mapping) or _SECRETS.isdisjoint(options):
+    if not isinstance(options, Mapping):
         return dict(tile)
-    live = {**held, "set": {key: value for key, value in options.items() if key not in _SECRETS}}
+    face = FACES.get(str(held.get("face")))  # type: ignore[union-attr]
+    words = {option["key"] for option in face["set"] if option["kind"] != "book"} if face else set()
+    private = _SECRETS | (_BOOK_KEYS - words)
+    if private.isdisjoint(options):
+        return dict(tile)
+    live = {**held, "set": {key: value for key, value in options.items() if key not in private}}  # type: ignore[dict-item]
     if not live["set"]:
         del live["set"]
     out = {**tile, LIVE_KEY: live}
