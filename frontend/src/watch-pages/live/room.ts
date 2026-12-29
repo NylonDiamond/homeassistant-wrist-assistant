@@ -3,7 +3,8 @@
 
 import { type TemplateResult, html, nothing } from "lit";
 import type { LiveEntity } from "../live-tiles.js";
-import { type LiveBox, type LiveFamily, type LiveStill, type Rgb, WARMTH_TRACK, clamp, fillColor, grip, isGone, kelvinRgb, level, numberOf, rail, rgbCss } from "./kit.js";
+import { type LiveBox, type LiveFamily, type LiveStill, type Rgb, WARMTH_TRACK, clamp, fillColor, grip, grown, isGone, kelvinRgb, level, numberOf, rail, rgbCss } from "./kit.js";
+import { TALL_STYLES, isTall, tallRoom } from "./tall.js";
 import { art, hourNow, seedOf } from "./words.js";
 
 /** What a light's drawing reads of it. */
@@ -152,7 +153,7 @@ export function roomOf(role: (name: string) => LiveEntity[], nameOf: (entity: Li
   };
 }
 
-const room: LiveStill = (t) => {
+const roomIn: LiveStill = (t) => {
   const s = t.sample ? SAMPLE_ROOM : roomOf(t.role, t.nameOf);
   const b = t.box;
   const w = b.watch;
@@ -171,6 +172,7 @@ const room: LiveStill = (t) => {
   const icon = (size: number) => html`<span class="ic0 ink">${t.symbol(t.icon, size)}</span>`;
   const vars = `--c:${s.lamps[0]?.tint ?? "#fff"};--mix:${lit > 1 ? `linear-gradient(90deg,${s.lamps.map((lamp, i) => `${lamp.tint} ${Math.round(((i + 0.5) / lit) * 100)}%`).join(",")})` : "linear-gradient(var(--c),var(--c))"}`;
   const cls = lit > 0 ? "on" : s.gone ? "gone" : "";
+  if (isTall(b)) return { cls, vars, body: tallRoom(t, { ...s, mean, tints: s.lamps.map((lamp) => lamp.tint), line }, line2) };
   if (b.low) {
     return { cls, vars, body: html`${level(mean)}<div class="pad r">${icon(w ? 20 : 26)}<div class="col sp"><div class="nm ink">${t.name}</div>${line2 === undefined ? html`<div class="sub ink">${line}</div>` : html`<div class="lrail">${line2}</div>`}</div>${life}${temp}</div>` };
   }
@@ -363,9 +365,12 @@ const fan: LiveStill = (t) => {
   return { cls, vars, body: html`${sideFill(b, V, grips && !(slim && H < (swings ? 42 : 36)), 74)}<div class="pad" style=${swings ? `padding-bottom:${w ? 14 : 22}px` : ""}><div class="row" style="justify-content:space-between;align-items:flex-start">${fanDisc(kind, n, airNow?.[0])}${value("")}</div><div class="end col"><div class="nm ink">${t.name}</div>${w ? nothing : air}</div></div>${line}` };
 };
 
+/** Larger than its tall size it is drawn as there and made larger as a whole. */
+const room = grown(361, 252, roomIn);
+
 export const roomFamily: LiveFamily = {
   stills: { light, room, shade, fan },
-  styles: `
+  styles: `${TALL_STYLES}
 .k-light .fill{background:linear-gradient(var(--f1),var(--f2));box-shadow:inset 0 1.5px 0 var(--c)}.k-light:not(.on) .fill{height:0;box-shadow:none}
 .k-light .ic0{color:#ffffff86;height:27px;display:grid;place-items:center}.wx .k-light .ic0{height:20px}.k-light.on .ic0{color:#fff}.k-light.on .val small{opacity:1}
 .k-light .pad.t{align-items:center;padding:16px 6px 20px}.k-light .pad.t.x{padding-bottom:25px}.wx .k-light .pad.t{padding:11px 4px 10px}.wx .k-light .pad.t.x{padding-bottom:15px}

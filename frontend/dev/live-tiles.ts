@@ -67,7 +67,9 @@ function tileOf(face: LiveFace, index: number, colSpan: number, rowSpan: number)
   const example: Partial<LiveFace["example"]> = face.example ?? { [LIVE_KEY]: { face: face.id, set: { area: "living_room" } } };
   const all = LIVE_ENTITIES[face.id];
   const entityId = all !== undefined ? all[index % all.length]! : String(example.entityId ?? `live.${face.id}`);
-  const own = example[LIVE_KEY] as { set?: object } | undefined;
+  const { with: roles, ...rest } = (example[LIVE_KEY] ?? {}) as { set?: object; with?: object };
+  // The example's own sensors are of its own print, and not of this one.
+  const own: { set?: object } = roles === undefined || (face.board === 60 && entityId !== example.entityId) ? rest : { ...rest, with: roles } as { set?: object };
   const live = { ...own, ...(entityId.startsWith("live.") ? { face: face.id } : {}), ...(params.has("set") ? { face: face.id, set: { ...own?.set, ...chosen } } : {}) };
   const name = LIVE_STATES[entityId]?.attributes.friendly_name;
   return { ...example, id: `T${index}`, entityId, colSpan, rowSpan, gridCol: 0, gridRow: 0, tileControl: "live", live, ...(typeof name === "string" ? { customLabel: name } : {}) } as WatchPageTile;

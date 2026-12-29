@@ -6,7 +6,8 @@ import { humanize } from "../model.js";
 import type { LiveEntity } from "../live-tiles.js";
 import { art, fitting, clockWords, heard, kilowatts, lg, minutesOf, rg, sentence, wordsOf } from "./art.js";
 import { dressFile } from "./dress/load.js";
-import { type LiveDraw, type LiveStill, clamp, isGone, numberOf, valueWords } from "./kit.js";
+import { type LiveDraw, type LiveStill, clamp, grown, isGone, numberOf, valueWords } from "./kit.js";
+import { isTall, tallAppliance } from "./tall.js";
 
 // ── a plug ───────────────────────────────────────────────────────────────
 
@@ -168,7 +169,7 @@ const POURED: typeof FULL = { done: "Ready", all: "Coffee is ready", sub: "Coffe
 
 const SAMPLE_WORK: Work = { mode: "run", phase: "Rinsing", left: 24, part: 0.633 };
 
-export const appliance: LiveStill = (t) => {
+const applianceIn: LiveStill = (t) => {
   const b = t.box;
   const w = b.watch;
   const wide = b.w > (w ? 150 : 250);
@@ -203,6 +204,11 @@ export const appliance: LiveStill = (t) => {
   const bar = whole && run && s.part !== undefined ? html`<div class="far"><i style=${`width:${(s.part * 100).toFixed(1)}%`}></i></div>` : nothing;
   const picture = { vars: `--c:${done ? "#30c55a" : machine.color}`, cls: `${s.mode}${gone ? " gone" : ""}` };
   const button = wide && done ? html`<div class="btn" style=${`padding:0 ${w ? 12 : 16}px`}>${says.button}</div>` : nothing;
+  // A fridge has nothing that comes to an end: it stays as it was.
+  if (isTall(b) && !fridge) {
+    const word = gone ? "Offline" : done ? says.done : rest;
+    return { ...picture, body: tallAppliance(t, { mode: gone ? "off" : s.mode, word, phase: s.phase, minutes, part: s.part, name, color: machine.color, still: says.sub, button: says.button }) };
+  }
   if (b.low) {
     const sub = fridge && !gone ? (run ? (openFor === undefined ? what : wide ? `Door open for ${openFor}` : `Open ${openFor}`) : wide && fridge.cold !== undefined && fridge.open === false ? `${what}, closed` : what)
       : done ? (w ? (wide ? says.line : says.short) : says.all) : wide ? (run && left !== "" ? fitting(b.w - (w ? 57 : 71), w ? 11.5 : 12.5, `${what}, ${left}`, left) : what) : run && left !== "" ? left : what;
@@ -224,6 +230,10 @@ export const appliance: LiveStill = (t) => {
   const second = done ? (w && small ? says.small : says.tap) : fridge && run && !gone && openFor !== undefined ? `Open ${openFor}` : first !== name ? name : run && left !== "" ? left : what;
   return { ...picture, body: html`${!whole && !w && b.h > 170 ? html`<div class="panel"><b></b><i></i></div>` : nothing}<div class="pad" style=${`align-items:center;padding:${w ? "7px 3px 8px" : b.h > 170 ? `${whole ? 10 : 28}px 8px 13px` : "10px 4px 11px"}`}>${door(d)}<div class="end" style="text-align:center;max-width:100%"><div class="nm">${oneLine && (done || fridge) ? second : first}</div>${oneLine ? nothing : html`<div class="sub">${second}</div>`}${bar}</div></div>` };
 };
+
+/** Larger than its tall size it is drawn as there and made larger as a whole. */
+const applianceLarge = grown(361, 252, applianceIn);
+export const appliance: LiveStill = (t) => (machineOf(t) === "fridge" ? applianceIn : applianceLarge)(t);
 
 export const APPLIANCE_STYLES = `
 .k-appliance .door{position:relative;flex:none}.k-appliance .door>svg{display:block}.k-appliance .tr0,.k-appliance .pr0{fill:none;stroke-width:6;stroke:#ffffff1c}.k-appliance .pr0{stroke:var(--c);stroke-linecap:round}.k-appliance.off .door>svg{opacity:.7;filter:saturate(.35)}
