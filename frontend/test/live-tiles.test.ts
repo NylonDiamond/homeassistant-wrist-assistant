@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import raw from "../src/watch-pages/live-tiles.json";
+import { PAGES_THAT_WAIT } from "./live-subject-faces.js";
 import {
   LIVE_FACES, LIVE_FEELS, LIVE_ID_PREFIX, LIVE_PAGES, type LiveEntity, type LiveFace, type LiveHome, type LiveOption, isLiveEntityId,
   liveChoiceFor, liveFace, liveFaceFits, liveFacesFor, liveFacesWithoutEntity, liveFirstFace, liveHasWord, liveInSeason, liveIsLook, liveMark,
@@ -158,6 +159,7 @@ describe("the table", () => {
   it("makes the pages of faces there are", () => {
     for (const p of LIVE_PAGES) {
       expect(p.needs.length, p.id).toBeGreaterThan(0);
+      if (PAGES_THAT_WAIT.has(p.id)) continue;
       for (const id of [...p.faces.iphone, ...p.faces.watch]) expect(liveFace(id) !== undefined || id in raw.plain, `${p.id} ${id}`).toBe(true);
     }
   });

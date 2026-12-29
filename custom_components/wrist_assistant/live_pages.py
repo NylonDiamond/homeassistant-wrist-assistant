@@ -5,8 +5,9 @@ Morning, Kitchen, Outside and Car (app repo ``docs/live_tiles_plan_2026-12.md``
 and its mocks, whose places and sizes are the target), each laid out once for
 an iPhone and once for a watch, and filled from the home (``live_home.py``).
 Ten more, Right Now to Upkeep, are in ``live_pages_more.py``, and nineteen of
-the later looks, Bathroom to One Style, in ``live_pages_looks.py``; the tiles and
-the rows all are made of are in ``live_page_maker.py``.
+the later looks, Bathroom to One Style, in ``live_pages_looks.py``, and six of
+the newest subjects, Game Day to Home Lab, in ``live_pages_subjects.py``; the
+tiles and the rows all are made of are in ``live_page_maker.py``.
 
 A page is a plain page of plain tiles: each is one anybody can put on any
 page. How a page fills:
@@ -36,6 +37,7 @@ from .live_home import GATE_CLASSES, OPENING_CLASSES, ROUTINE_SHADE_CLASSES, SHA
 from .live_page_maker import HIGH, MAX_CAMERAS, Band, Maker, Tile, grow, is_routine_shade, pair, spread, wide
 from .live_pages_looks import LOOK_LAYOUTS, LOOK_WHY, STYLES, look_asks
 from .live_pages_more import MORE_LAYOUTS, MORE_WHY, more_asks
+from .live_pages_subjects import SUBJECT_LAYOUTS, SUBJECT_WHY, in_order, is_filled, subject_asks
 from .live_tiles import DRESS_KEY, PAGES, device_class, domain_of, face_fits, first_face, has_features, has_word
 from .ready_page import _Page, room_icon, room_rows
 
@@ -87,6 +89,7 @@ _WHY = {
     "car": "No car yet",
     **MORE_WHY,
     **LOOK_WHY,
+    **SUBJECT_WHY,
 }
 
 
@@ -514,6 +517,7 @@ _LAYOUTS: dict[str, Callable[[Maker, str | None], list[Band]]] = {
     "car": _car,
     **MORE_LAYOUTS,
     **LOOK_LAYOUTS,
+    **SUBJECT_LAYOUTS,
 }
 
 
@@ -679,6 +683,8 @@ def _need_holds(home: Home, need: Mapping[str, Any]) -> bool:
         return len(home.lit_rooms()) >= need["rooms"]
     if need.get("energy"):
         return home.energy
+    if need.get("book"):
+        return home.book is not None
     if need.get("device") == "car":
         return bool(home.cars)
     if "device" in need:
@@ -696,6 +702,7 @@ def _need_holds(home: Home, need: Mapping[str, Any]) -> bool:
             # A lamp in the office is an office lamp, whatever its name is.
             ("nameWords" not in fit or has_word(home.text(row), fit["nameWords"]))
             and (not fit.get("outside") or home.is_outside(row["area_id"]))
+            and all(name in row["attributes"] for name in fit.get("attributes", ()))
             for row in rows
         )
 
@@ -716,14 +723,15 @@ def page_asks(home: Home, page: str) -> dict[str, Any] | None:
     elif page == "car":
         ask = ("car", "Which car", "entity_ids",
                [{"id": car["level"]["id"], "name": car["name"]} for car in home.cars])
-    elif (ask := more_asks(home, page) or look_asks(home, page)) is None:
+    elif (ask := more_asks(home, page) or look_asks(home, page) or subject_asks(home, page)) is None:
         return None
     what, words, send, options = ask
     return {"what": what, "words": words, "send": send, "options": options} if len(options) > 1 else None
 
 
 def page_choices(home: Home, newer: bool = True, looks: bool = True, subjects: bool = True) -> list[dict[str, Any]]:
-    """Every page in the table's order: ``kind``, ``name``, ``icon``,
+    """Every page in the table's order, but for one of the family book that has
+    something in it, which comes right after Home: ``kind``, ``name``, ``icon``,
     ``line``, ``ready``, and ``why`` for one this home cannot fill, or
     ``ask`` (:func:`page_asks`). Without ``newer`` those of
     :data:`NEWER_PAGE_IDS` are left out, without ``looks`` those of
@@ -748,4 +756,4 @@ def page_choices(home: Home, newer: bool = True, looks: bool = True, subjects: b
         elif (ask := page_asks(home, page)) is not None:
             row["ask"] = ask
         out.append(row)
-    return out
+    return in_order(out, {row["kind"] for row in out if row["ready"] and is_filled(home, row["kind"])})
