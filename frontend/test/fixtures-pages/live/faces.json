@@ -1055,7 +1055,9 @@
     "scenedice",
     "arcadestick",
     "photoframe",
-    "photofull"
+    "photofull",
+    "announce",
+    "intercom"
    ]
   },
   {

@@ -9,6 +9,7 @@ import { loadLooks } from "../src/watch-pages/live/looks/index.js";
 import { bulbColumns, bulbSign } from "../src/watch-pages/live/looks/play-board.js";
 import { NO_COLOR, clockOf, colorsOf, deep, gameOf, paintOf, until, whiteOn } from "../src/watch-pages/live/looks/play-game.js";
 import { playLooks } from "../src/watch-pages/live/looks/play.js";
+import { phraseIcon, phrasesOf } from "../src/watch-pages/live/looks/play-talk.js";
 import { liveDraw, livePicture, liveWants } from "../src/watch-pages/live/still.js";
 import { askLiveAnswers } from "../src/watch-pages/live-answers.js";
 import { liveConnection } from "../dev/live-answers.js";
@@ -227,5 +228,37 @@ describe("the stadium board", () => {
     expect(title("sensor.team_tracker_herons")).toMatch(/^HOMEGUESTTIME/);
     expect(title("sensor.team_tracker_owls")).toMatch(/^GUESTHOMESTARTS/);
     expect(title("sensor.team_tracker_race")).toMatch(/^VERHAR/);
+  });
+});
+
+describe("announce and the intercom", () => {
+  const speaker = (id: string, name: string, state = "idle", more = {}) => entity(`media_player.t_${id}`, state, { friendly_name: name, device_class: "speaker", ...more });
+  const said = (face: string, all: LiveEntity[], size: Size = [12, 8], set = {}, watch = false) => drawn(face, "live.announce", size, { with: { rooms: all.map((one) => one.entity_id) }, set }, all, watch);
+  const kitchen = speaker("kitchen", "Kitchen Speaker"), den = speaker("den", "Den HomePod"), off = speaker("office", "Office", "unavailable");
+
+  it("says where the words go, without a room that does not answer", () => {
+    expect(said("announce", [kitchen, den, off])).toContain("To Kitchen, Den");
+    expect(said("announce", [kitchen, den])).toContain("To every room");
+    expect(said("announce", [kitchen, off])).toContain("To Kitchen");
+    for (const face of ["announce", "intercom"]) for (const watch of [false, true]) expect(said(face, [off], [12, 8], {}, watch), face).toContain("Pick a room");
+    expect(said("intercom", [kitchen, den])).toContain("Hold to talk");
+  });
+
+  it("calls a room by its own name where two of them begin alike", () => {
+    const [left, right] = [speaker("a", "Den Speaker"), speaker("b", "Den HomePod")];
+    expect(said("announce", [left, right, off])).toContain("Den Speaker, Den HomePod");
+  });
+
+  it("has the phrases of the person, also those after the first four", () => {
+    const all = said("announce", [kitchen], [12, 9], { say1: "Shoes on", say2: "" });
+    expect(all).toContain("Shoes on");
+    expect(all).not.toContain("Time to go");
+    const t = liveDraw(given("announce", "live.announce", [12, 8], { set: { more: "Lights out / Come here/ /The dog" } }), liveWants());
+    expect(phrasesOf(t)).toEqual(["Dinner is ready", "Time to go", "Come down", "Bedtime", "Lights out", "Come here", "The dog"]);
+    expect(["Dinner is ready", "Bedtime", "Hello"].map(phraseIcon)).toEqual(["fork.knife", "moon.fill", "text.bubble.fill"]);
+  });
+
+  it("never says that somebody heard it", () => {
+    for (const face of ["announce", "intercom"]) for (const size of [[12, 8], [6, 6], [6, 4]] as const) expect(said(face, [kitchen, den, off], size)).not.toMatch(/heard/i);
   });
 });

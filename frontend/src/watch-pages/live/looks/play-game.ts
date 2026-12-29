@@ -214,7 +214,8 @@ export function gameOf(entity: LiveEntity | undefined, name: string, where: stri
     if (start !== undefined) [line, lineShort] = [`${day}, ${time}`, [dayOf(start, now, true), time.replace(/ [AP]M$/, "")].filter((one) => one !== "").join(" ")];
     [whole, foot] = [left === undefined ? big : `In ${left}`, venue ?? ""];
   } else if (phase === "live") {
-    big = clock?.text ?? "Live";
+    // "Round 4 - In Progress" is the sensor's own.
+    big = clock?.text.replace(" - ", ", ") ?? "Live";
     if (period !== undefined) {
       if (part === undefined) line = lineShort = clock?.period === undefined ? "" : nth(period);
       else [line, lineShort] = overtime ? ["Overtime", "OT"] : [`${nth(period)} ${part.word}`, `${part.word[0]!.toUpperCase()}${period}`];

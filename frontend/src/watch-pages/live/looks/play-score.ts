@@ -133,7 +133,7 @@ export const gamescore: LiveStill = (t: LiveDraw) => {
   const under = w ? g.lineShort : g.line;
   const middle = sizeFor(g.big, W * 0.4, w ? 13 : 25, 9);
   return {
-    cls, vars, body: html`${drawing(b, raw(`${halves(b, g, id, sm ? H - (w ? 34 : 38) : mt - (w ? 21 : 25))}${!sm && foot > 20 ? `<rect y="${f1(ly)}" width="${f1(W)}" height="${f1(H - ly)}" fill="#0b0e13" opacity=".52"/>` : ""}${live ? pieces(g, sm ? P : 0, sm ? ly : ly - 1.5, sm ? W - 2 * P : W, sm ? (w ? 2 : 2.5) : 3) : ""}`))}
+    cls, vars, body: html`${drawing(b, raw(`${halves(b, g, id, sm ? H - (w ? 34 : 38) : mt - (w ? 21 : 25))}${!sm && foot > 20 && g.foot !== "" ? `<rect y="${f1(ly)}" width="${f1(W)}" height="${f1(H - ly)}" fill="#0b0e13" opacity=".52"/>` : ""}${live ? pieces(g, sm ? P : 0, sm ? ly : ly - 1.5, sm ? W - 2 * P : W, sm ? (w ? 2 : 2.5) : 3) : ""}`))}
       ${name(A, false)}${name(B, true)}${score(A, false, `left:${P - (sm ? 1 : 3)}px;top:${f1(sy + (g.long ? z * 0.12 : 0))}px`, z, sm ? 0.62 : 0.76)}${score(B, true, `right:${P}px;top:${f1(sy + (g.long ? z * 0.12 : 0))}px`, z, sm ? 0.62 : 0.76)}
       ${sm ? html`<div class="mid sub ink" style=${`left:0;right:0;bottom:${live ? (w ? 12 : 17) : w ? 8 : 13}px;font-weight:600;color:#fff`}>${g.whole}</div>`
         : html`<div class="mid" style=${`left:${f1(W * 0.3)}px;right:${f1(W * 0.3)}px;top:${f1(mt - (under === "" ? 11 : w ? 17 : 20))}px`}><div class="${w ? "nm" : "val"} ink" style=${`font-size:${middle}px`}>${g.big}</div><div class="sub ink">${under}</div></div>`}

@@ -54,6 +54,8 @@ export const PLAY_ENTITIES: Readonly<Record<string, readonly string[]>> = {
   stadiumboard: ["sensor.team_tracker_herons", "sensor.team_tracker_owls", "sensor.team_tracker_otters", "sensor.team_tracker_free", "sensor.team_tracker_kings", "sensor.team_tracker_race", "sensor.team_tracker_gulls"],
   photoframe: ["live.photos", "image.lake_webcam", "image.old_webcam"],
   photofull: ["live.photos", "image.lake_webcam", "image.old_webcam"],
+  announce: ["live.announce"],
+  intercom: ["live.intercom"],
 };
 
 /** What Home Assistant says of its media: a folder of three pictures, and one

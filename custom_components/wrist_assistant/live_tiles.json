@@ -2319,7 +2319,7 @@
       "board": null,
       "name": "Camera buttons",
       "for": "Talk, unlock, light, sound and a saved picture.",
-      "icon": "mic.fill",
+      "icon": "microphone.fill",
       "color": "#6f8fd0",
       "feel": "clear",
       "partOf": "camera",
@@ -12241,7 +12241,7 @@
           "kind": "number",
           "default": 120,
           "min": 30,
-          "max": 240,
+          "max": 200,
           "step": 15,
           "unit": "min"
         }
@@ -22803,6 +22803,194 @@
         "live": {"face": "photofull", "set": {"folder": "media-source://media_source/local/family"}}
       },
       "note": "The date in full from 150 wide (watch 120), else the month and year; without one there is no dark foot. The pictures follow the finger one to one with a gap of 2, and land in 0.26 s; a tap slides in 0.62 s, and so does one that comes by itself. The folder goes before the images and cameras."
+    },
+    {
+      "id": "announce",
+      "board": 53,
+      "mock": "announce",
+      "code": "53E",
+      "name": "Announce",
+      "for": "Say something in the rooms of the home: a phrase, your own voice, or words you type.",
+      "icon": "megaphone.fill",
+      "color": "#f2674c",
+      "feel": "clear",
+      "fits": [{"none": true}],
+      "with": [
+        {
+          "role": "rooms",
+          "label": "Rooms",
+          "domains": ["media_player", "assist_satellite"],
+          "classes": ["speaker", "receiver"],
+          "many": true,
+          "needed": true,
+          "find": ["home"],
+          "what": "Speakers and voice assistants. The first four are on the tile, all of them in its sheet"
+        },
+        {
+          "role": "voice",
+          "label": "Voice",
+          "domains": ["tts"],
+          "many": false,
+          "needed": false,
+          "find": ["ask"],
+          "what": "None: the voice of the home's own assistant"
+        }
+      ],
+      "set": [
+        {
+          "key": "name",
+          "label": "Name",
+          "kind": "text",
+          "default": "",
+          "max": 30,
+          "why": "Empty: Announce"
+        },
+        {"key": "say1", "label": "First phrase", "kind": "text", "default": "Dinner is ready", "max": 60},
+        {"key": "say2", "label": "Second phrase", "kind": "text", "default": "Time to go", "max": 60},
+        {"key": "say3", "label": "Third phrase", "kind": "text", "default": "Come down", "max": 60},
+        {"key": "say4", "label": "Fourth phrase", "kind": "text", "default": "Bedtime", "max": 60},
+        {
+          "key": "more",
+          "label": "More phrases",
+          "kind": "text",
+          "default": "",
+          "max": 200,
+          "why": "With a / between them, eight at most. They are in the tile's sheet"
+        },
+        {
+          "key": "volume",
+          "label": "How loud",
+          "kind": "choice",
+          "default": "now",
+          "choices": [
+            {"value": "now", "label": "As it is"},
+            {"value": "40", "label": "40%"},
+            {"value": "60", "label": "60%"},
+            {"value": "80", "label": "80%"}
+          ]
+        }
+      ],
+      "size": {
+        "iphone": {
+          "least": [[4, 4], [12, 2]],
+          "first": [12, 8],
+          "drawn": [[12, 8], [12, 6], [12, 2], [6, 4], [4, 4]]
+        },
+        "watch": {"least": [[6, 6], [12, 3]], "first": [12, 9], "drawn": [[12, 9], [12, 3], [6, 6]]}
+      },
+      "y": null,
+      "x": {
+        "label": "Phrase",
+        "words": "The phrase",
+        "sets": "nothing: the phrase a tap says, on this device",
+        "when": "small or low, with more than one phrase"
+      },
+      "tap": "A phrase says it in the picked rooms, a room is picked or left out. The microphone is held to talk. Small or low: the tap says its phrase.",
+      "hold": "Type something, all phrases and all rooms. On the microphone: talk while it is held, and it is sent on the lift.",
+      "gives": [
+        "announce {rooms, text, volume, voice} of this integration: said and failed, a list of rooms each",
+        "The person's own voice: a clip of 20 seconds at most, sent as the Broadcast Voice action sends it. It has one answer for all rooms",
+        "The name of a room from its area, else the speaker's own name"
+      ],
+      "lacks": [
+        {
+          "what": "Whether anybody heard it",
+          "instead": "Said in 3 rooms: the speakers took it. After a voice clip Sent to 3 rooms. It never says heard"
+        },
+        {
+          "what": "A room whose speaker does not answer",
+          "instead": "Office off, it cannot be picked, and nothing is sent to it"
+        },
+        {"what": "Which room failed after a voice clip", "instead": "Sent to 3 rooms, or It was not sent"},
+        {
+          "what": "The microphone, where the person did not allow it",
+          "instead": "The app says where to change it, and records nothing"
+        }
+      ],
+      "example": {
+        "entityId": "live.announce",
+        "colSpan": 12,
+        "rowSpan": 8,
+        "tileControl": "live",
+        "live": {"face": "announce"}
+      },
+      "note": "Green and red come only with the answer, and stay 4.5 s. A failed room is named: Not in Living Room, Not in 2 rooms, Not said. Which rooms are picked is kept on this device; a tile begins with all of them. The microphone runs only while the finger is on it: away from the tile it says Let go to cancel, and leaving the page, a phone call and the wrist going down stop it with nothing sent. Less than half a second is dropped. Three rings go out from what was touched while the words are on their way. With no room for the rooms, under 240 high (watch 195), they are in the sheet."
+    },
+    {
+      "id": "intercom",
+      "board": 53,
+      "mock": "intercom",
+      "code": "53F",
+      "name": "Intercom",
+      "for": "An intercom on the wall: hold its button to talk, and its lamps are the rooms.",
+      "icon": "microphone.fill",
+      "color": "#c79b4b",
+      "feel": "real",
+      "fits": [{"none": true}],
+      "with": [
+        {
+          "role": "rooms",
+          "label": "Rooms",
+          "domains": ["media_player", "assist_satellite"],
+          "classes": ["speaker", "receiver"],
+          "many": true,
+          "needed": true,
+          "find": ["home"],
+          "what": "Speakers and voice assistants. The first four are on the tile, all of them in its sheet"
+        }
+      ],
+      "set": [
+        {
+          "key": "name",
+          "label": "Name",
+          "kind": "text",
+          "default": "",
+          "max": 30,
+          "why": "Empty: Intercom"
+        },
+        {
+          "key": "made",
+          "label": "Made of",
+          "kind": "choice",
+          "default": "brass",
+          "choices": [{"value": "brass", "label": "Brass"}, {"value": "enamel", "label": "White enamel"}]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[6, 6]], "first": [12, 6], "drawn": [[12, 6], [12, 7], [6, 6]]},
+        "watch": {"least": [[6, 6]], "first": [12, 9], "drawn": [[12, 9], [12, 8], [6, 6]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "A lamp: that room is picked or left out. The button says Hold to talk.",
+      "hold": "The button: talk while it is held, and it is sent on the lift. Elsewhere: all rooms.",
+      "gives": [
+        "The person's own voice: a clip of 20 seconds at most, sent as the Broadcast Voice action sends it. It has one answer for all rooms",
+        "The name of a room from its area, else the speaker's own name"
+      ],
+      "lacks": [
+        {
+          "what": "Whether anybody heard it",
+          "instead": "Said in 3 rooms: the speakers took it. After a voice clip Sent to 3 rooms. It never says heard"
+        },
+        {
+          "what": "A room whose speaker does not answer",
+          "instead": "Office off, it cannot be picked, and nothing is sent to it"
+        },
+        {"what": "Which room failed after a voice clip", "instead": "Sent to 3 rooms, or It was not sent"},
+        {
+          "what": "The microphone, where the person did not allow it",
+          "instead": "The app says where to change it, and records nothing"
+        }
+      ],
+      "example": {
+        "entityId": "live.intercom",
+        "colSpan": 12,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "intercom", "set": {"made": "brass"}}
+      },
+      "note": "The button goes down with the finger and lights only once the microphone runs. The lamps: green for a room that is picked, dark green for one that is not, dark red for one that is off. While it is sent the picked ones blink. The label says Hold to talk, To 3 rooms, Pick a room, Talking 0:04, Let go to cancel, Sending, Sent to 3 rooms, Allow the microphone. Leaving the page, a phone call and the wrist going down stop it with nothing sent."
     }
   ],
   "plain": {
