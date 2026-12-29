@@ -9,7 +9,7 @@ import { type TemplateResult, html, nothing } from "lit";
 import { type LiveEntity, liveHasWord } from "../live-tiles.js";
 import { type LiveBox, type LiveDraw, type LiveStill, clamp, isGone, numberOf, rail } from "./kit.js";
 import { svgAddress } from "./pictures.js";
-import { tallOf } from "./tall.js";
+import { tallOf } from "./tall-grounds.js";
 import { art, digits, hourNow, hourWords } from "./words.js";
 
 const lerp = (a: number, b: number, f: number) => a + (b - a) * f;

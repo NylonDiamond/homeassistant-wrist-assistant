@@ -7,7 +7,7 @@ import { liveMark } from "../../live-tiles.js";
 import { minutesOf } from "../art.js";
 import { firstFit, sizeFor } from "../fit.js";
 import type { LivePlain } from "../dress/plain.js";
-import { tallOf } from "../tall.js";
+import { tallOf } from "../tall-grounds.js";
 import { type LiveBox, type LiveDraw, type LiveStill, NO_READING, type TemplateResult, arc, artId, cut, f, given, heatWords, html, isCelsius, isGone, isWide, lg, lh, line, nothing, numberOf, probeHeat, rule, scene, share, timeWords } from "./yard-kit.js";
 
 export interface Probe {

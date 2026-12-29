@@ -4,7 +4,8 @@
 import { type TemplateResult, html, nothing } from "lit";
 import type { LiveEntity } from "../live-tiles.js";
 import { tileKind } from "../model.js";
-import { type LiveBox, type LiveDraw, type LiveFamily, type LivePicture, type LiveStill, clamp, isGone, level, numberOf } from "./kit.js";
+import { type LiveBox, type LiveDraw, type LiveFamily, type LivePicture, type LiveStill, clamp, grown, isGone, level, numberOf } from "./kit.js";
+import { isTall, tallClimate } from "./tall.js";
 import { art, digits, listOf, minutesOf, stepDigits, textOf } from "./words.js";
 
 const F = (n: number) => n.toFixed(1);
@@ -206,7 +207,7 @@ function miniDial(s: Heat, z: number, inside: unknown): TemplateResult {
 
 const heatVars = (s: Heat) => `--c:${s.act < 0 ? COLD : s.act > 0 ? HOT : "#dfe3ea"};--lt:${s.act < 0 ? "#b5dbff" : "#ffc3a3"}`;
 
-const climate: LiveStill = (t): LivePicture => {
+const climateIn: LiveStill = (t): LivePicture => {
   const s = t.sample ? SAMPLE_HEAT : heatOf(t.entity, t.role("temperature")[0], t.role("humidity")[0]);
   const b = t.box;
   const w = b.watch;
@@ -223,6 +224,10 @@ const climate: LiveStill = (t): LivePicture => {
   const vars = heatVars(s);
   const button = (icon: string, size: number) => html`<div class="btn">${t.symbol(icon, size)}</div>`;
   const degree = N === undefined ? nothing : html`${N}°`;
+  if (isTall(b, 270, 186)) {
+    const does = s.gone ? "" : off ? (now === undefined ? "" : s.mode) : s.act > 0 ? "Heating" : s.act < 0 ? "Cooling" : `${s.mode}, resting`;
+    return { cls: `tl${s.gone ? " gone" : ""}`, vars, body: tallClimate(t, { act: s.act, big: s.gone ? "Offline" : now === undefined ? s.mode : `${now}°`, line: does, more: s.eta.charAt(0).toUpperCase() + s.eta.slice(1), target: off ? undefined : target }) };
+  }
   if (b.low) {
     const z = w ? 35 : 43;
     return { cls, vars, body: html`<div class="pad r" style=${`padding-left:${w ? 6 : 8}px`}>${miniDial(s, z, N ?? t.symbol(MODE_ICONS[s.mode], w ? 13 : 16))}<div class="col sp"><div class="nm">${t.name}</div><div class="sub">${heatWords(s, b.w < (w ? 130 : 200))}</div></div>${off || b.w < (w ? 150 : 290) ? nothing : w ? html`<div class="val" style="font-size:17px">${target}</div>` : html`<div class="tg">${button("minus", 15)}<div class="val">${target}</div>${button("plus", 15)}</div>`}</div>` };
@@ -457,6 +462,9 @@ const valve: LiveStill = (t) => {
 const K = ":is(.k-climate,.k-climode,.k-number,.k-select,.k-humid,.k-heater,.k-valve)";
 const W3 = ":is(.k-humid,.k-heater,.k-valve)";
 
+/** Larger than its tall size it is drawn as there and made larger as a whole. */
+const climate = grown(361, 285, climateIn);
+
 export const climateFamily: LiveFamily = {
   stills: { climate, climode, number, select, humid, heater, valve },
   styles: `
@@ -464,7 +472,7 @@ ${K} .segs{position:absolute;left:16px;right:16px;bottom:9px;height:4px;display:
 ${K} .pad.r{flex-direction:row;align-items:center;gap:12px;padding:0 15px}.wx ${K} .pad.r{gap:8px;padding:0 11px}${K} .pad.r.x{padding-bottom:8px}.wx ${K} .pad.r.x{padding-bottom:5px}
 ${K} .lsg{position:relative;height:5px;margin-top:6px;width:96px;max-width:100%}.wx ${K} .lsg{height:4px;margin-top:4px;width:70px}${K} .lsg .segs{left:0!important;right:0!important;bottom:0!important}
 ${K} .top{display:flex;justify-content:space-between;align-items:flex-start}${K} .dimv{opacity:.62}
-.k-climate:before{content:"";position:absolute;inset:0;opacity:0;background:radial-gradient(85% 90% at 50% 106%,color-mix(in srgb,var(--c) 62%,transparent),color-mix(in srgb,var(--c) 20%,transparent) 62%,transparent 100%)}.k-climate.run:before{opacity:1}.k-climate.lo:before{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 40%,transparent),transparent 75%)}
+.k-climate.tl:before{display:none}.k-climate:before{content:"";position:absolute;inset:0;opacity:0;background:radial-gradient(85% 90% at 50% 106%,color-mix(in srgb,var(--c) 62%,transparent),color-mix(in srgb,var(--c) 20%,transparent) 62%,transparent 100%)}.k-climate.run:before{opacity:1}.k-climate.lo:before{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 40%,transparent),transparent 75%)}
 .k-climate .dial{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.k-climate .dial line{stroke:#ffffff45;stroke-linecap:round}.k-climate .dial .mj{stroke:#ffffff85}.k-climate .dial.off line{stroke:#ffffff26}.k-climate .dial .lit{stroke:var(--lt);animation:cl 3.4s calc(var(--i)*.12s) infinite}@keyframes cl{0%,50%,100%{stroke-opacity:.72}20%{stroke-opacity:1}}
 .k-climate .glo{fill:none;stroke:var(--c);filter:blur(9px)}.k-climate .ptr{transform-origin:var(--o)}.k-climate .dial .now{stroke:#fff;stroke-width:3}.k-climate .dial.off .now{stroke:#fffc}.k-climate .kn{fill:#fff;filter:drop-shadow(0 1px 3px #0009)}
 .k-climate .mn{position:relative;flex:none}.k-climate .mn>svg{display:block;fill:none;stroke-linecap:round}.k-climate .mn .kn{stroke:none}.k-climate .mn>span{position:absolute;inset:0;display:grid;place-items:center;font-size:15px;font-weight:600;letter-spacing:-.02em}.wx .k-climate .mn>span{font-size:13px}

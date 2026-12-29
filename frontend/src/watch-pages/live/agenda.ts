@@ -8,7 +8,7 @@
 import { html, nothing } from "lit";
 import type { LiveEntity } from "../live-tiles.js";
 import { type LiveStill, clamp, isGone } from "./kit.js";
-import { tallOf } from "./tall.js";
+import { tallOf } from "./tall-grounds.js";
 import { hourNow, hourWords } from "./words.js";
 
 export const COLORS = ["#ff9d42", "#b98aff", "#38c98b", "#5aa2ff", "#ff6f91", "#4cc9d8"] as const;

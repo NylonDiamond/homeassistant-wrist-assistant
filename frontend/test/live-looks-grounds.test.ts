@@ -13,7 +13,7 @@ import { bedsOf, groundsLooks, placesOf } from "../src/watch-pages/live/looks/gr
 import { loadAllLooks } from "../src/watch-pages/live/looks/index.js";
 import { liveStillFor } from "../src/watch-pages/live/registry.js";
 import { type LiveStillInput, liveDraw, livePicture } from "../src/watch-pages/live/still.js";
-import { isTall } from "../src/watch-pages/live/tall.js";
+import { isTall } from "../src/watch-pages/live/tall-grounds.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
 
 function text(value: unknown): string {
