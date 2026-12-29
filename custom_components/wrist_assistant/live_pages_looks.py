@@ -457,7 +457,7 @@ def _garage(m: Maker, pick: str | None) -> list[Band]:
     levers = [*home.of("fan", area=room), *(row for row in switches if row is not knife)] if room is not None else []
     levers = [row for row in [knife, *levers] if row is not None and face_fits("toggle", row)][:MAX_LEVERS]
     gas = [
-        row["id"]
+        row
         for row in [
             *home.of("binary_sensor", classes={"carbon_monoxide", "gas"}), *home.of("sensor", classes={"carbon_monoxide"}),
         ]
@@ -466,10 +466,10 @@ def _garage(m: Maker, pick: str | None) -> list[Band]:
     out += spread([m.entity("toggle", row, in_room=True) for row in levers], {1: low, 2: 3 if m.phone else 4})
     out += spread(m.lights(lights[: 4 if m.phone else 2]), {1: low, 2: 3 if m.phone else 5})
     out += wide(_dash(m), 6 if m.phone else 7)
-    if gas:
-        # Is the air all right? The same warning lights as on Bad Weather.
-        air = {"gas": gas, **{role: [] for role in ("smoke", "leaks", "cold", "windows", "power", "problems")}}
-        out += _rows(m, _free(m, "cockpit", lambda: m.free("cockpit", "The Air", air, held=tuple(air)), ((12, 3),), ((12, 5),)))
+    # Is the air all right? Said in a word, with nothing to press.
+    # The plain tile's own red triangle would look like a warning at rest.
+    for row in gas[: 2 if m.phone else 1]:
+        out += wide({**m.button(row, in_room=True), "icon": "carbon.monoxide.cloud.fill", "color": "#9AA5B1"}, low)
     if m.phone:
         printer = _printer(m)
         cold = home.freezer()

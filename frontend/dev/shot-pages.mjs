@@ -3,7 +3,7 @@
 //
 //   node dev/shot-pages.mjs                      every page, as an iPhone's
 //   node dev/shot-pages.mjs home,energy          some pages
-//   --device watch   a watch's pages, or both
+//   --device watch   a watch's pages, an iPad's (ipad), or both, an iPhone's and a watch's
 //   --columns 8      so many beside each other on the sheet
 //   --out FOLDER     where they go (`dev/dist/pages` unless told)
 //   --sheet          only the sheet
@@ -21,7 +21,7 @@ const flag = (name) => { const i = args.indexOf(name); if (i >= 0) args.splice(i
 const device = take("--device") ?? "iphone", columns = Number(take("--columns") ?? 8), out = resolve(take("--out") ?? join(dev, "dist", "pages")), sheetOnly = flag("--sheet");
 const pages = args[0] ?? "all";
 
-const wide = { iphone: 424, watch: 250, both: 690 }[device];
+const wide = { iphone: 424, watch: 250, both: 690, ipad: 1230 }[device];
 const width = 48 + columns * (wide + 24);
 const query = new URLSearchParams({ device, columns: String(columns), ...(pages === "all" ? {} : { page: pages }) });
 const fine = await withPage({ page: `live-pages.html?${query}`, width }, async ({ ask, size, picture }) => {

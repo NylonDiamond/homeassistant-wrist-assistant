@@ -28134,8 +28134,8 @@
       "line": "Is the door shut, is the power to the machines off, and is the air all right?",
       "wash": ["#8a6a2f", "#3a4450"],
       "faces": {
-        "iphone": ["garagedoor", "toggle", "light", "car", "cockpit", "printjob"],
-        "watch": ["garagedoor", "toggle", "light", "car", "cockpit"]
+        "iphone": ["garagedoor", "toggle", "light", "car", "printjob"],
+        "watch": ["garagedoor", "toggle", "light", "car"]
       },
       "needs": [
         {
