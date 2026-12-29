@@ -37,9 +37,9 @@ _PKG = "wa_answers_home"
 _package = types.ModuleType(_PKG)
 _package.__path__ = [str(_DIR)]
 sys.modules[_PKG] = _package
-pr, us, pl, pc, un, ta, rp = (
+pr, us, ud, pl, pc, un, ta, rp = (
     importlib.import_module(f"{_PKG}.{name}")
-    for name in ("prices", "usual", "places", "people_call", "unattended", "timed_actions", "reported")
+    for name in ("prices", "usual", "usual_day", "places", "people_call", "unattended", "timed_actions", "reported")
 )
 
 CONFIG = """
@@ -287,6 +287,41 @@ def test_a_meter_with_no_statistics_yet_has_today_from_its_states(home) -> None:
     assert (reply["today"], reply["days"], reply["day"]) == (pytest.approx(2.0), 0, 0)
 
 
+def test_a_usual_day_by_the_half_hour(home, monkeypatch) -> None:
+    from homeassistant.util import dt as dt_util
+
+    hass, sugar, today = home.hass, "sensor.blood_sugar", dt_util.now().date()
+    for back in range(5, 0, -1):
+        start = dt_util.start_of_local_day(today - timedelta(days=back)).timestamp()
+        # From six to noon, a reading every ten minutes.
+        for minute in range(6 * 60, 12 * 60, 10):
+            hass.states.async_set(sugar, str(100 + back + minute % 20 / 10), {"unit_of_measurement": "mg/dL"}, timestamp=start + minute * 60)
+        hass.states.async_set(sugar, "unavailable", {}, timestamp=start + 12 * 3600)
+    hass.states.async_set(sugar, "101", {"unit_of_measurement": "mg/dL"})
+    _written(home)
+    reads, make = [], ud.make
+    monkeypatch.setattr(ud, "make", lambda *args: reads.append(args[1]) or make(*args))
+
+    async def both():
+        return await asyncio.gather(ud.async_usual_day(hass, sugar, None), ud.async_usual_day(hass, sugar, None))
+
+    reply, again = home.run(both())
+    assert reply == again == home.run(ud.async_usual_day(hass, sugar, None)) and reads == [today]
+    assert reply["days"] == 5 and len(reply["slots"]) == 48
+    assert {at for at, slot in enumerate(reply["slots"]) if slot} == set(range(12, 24))
+    low, middle, high = reply["slots"][14]
+    assert 101 <= low < middle < high <= 106 and middle == pytest.approx(103.5, abs=0.6)
+    # The next day it is made again, and what went wrong is not kept.
+    kept = hass.data[ud._KEPT]
+    kept[sugar] = ((today - timedelta(days=1), "x"), kept[sugar][1])
+    monkeypatch.setattr(ud, "make", lambda *args: 1 / 0)
+    assert _refused(home, ud.async_usual_day(hass, sugar, None), us.UsualError) == "failed"
+    monkeypatch.setattr(ud, "make", make)
+    assert home.run(ud.async_usual_day(hass, sugar, None)) == reply
+    assert _refused(home, ud.async_usual_day(hass, sugar, home.guest), us.UsualError) == "not_permitted"
+    assert _refused(home, ud.async_usual_day(hass, "sensor.nothing", None), us.UsualError) == "not_found"
+
+
 # ── prices from the actions ───────────────────────────────────────────
 
 
@@ -518,6 +553,7 @@ def test_each_op_answers_and_refuses_signed(home) -> None:
     assert status == 200 and body["ok"] is True and len(body["places"]) == 61
     assert ask("places_get", entity_id="person.walker", hours=100)[0] == 400
     assert ask("usual_get", entity_id="sensor.power_used")[1]["days"] == 10
+    assert ask("usual_day_get", entity_id="person.walker")[1] == {"ok": True, "entity_id": "person.walker", "days": 0, "slots": [None] * 48}
     assert ask("prices_get", entity_id="sensor.nordpool_nordpool_current")[1]["unit"] == "SEK/kWh"
     assert set(ask("reported_get", entity_ids=["person.kid", "sensor.nothing"])[1]["reported"]) == {"person.kid"}
     assert ask("reported_get", entity_id="person.kid") == (400, {"ok": False, "error": "invalid", "message": "entity_ids is a list of entities"})
@@ -527,6 +563,7 @@ def test_each_op_answers_and_refuses_signed(home) -> None:
     # Refused is never a 404, which would read as an op that is not there.
     for op, payload in (
         ("places_get", {"entity_id": "person.nobody", "hours": 1}), ("usual_get", {"entity_id": "sensor.nothing"}),
+        ("usual_day_get", {"entity_id": "sensor.nothing"}),
         ("prices_get", {"entity_id": "sensor.tariff"}), ("phone_ring", {"entity_id": "person.nobody"}),
         ("people_call", {"entity_ids": ["person.nobody"], "message": "Hi"}),
     ):
