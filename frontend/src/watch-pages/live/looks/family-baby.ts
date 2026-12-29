@@ -107,6 +107,9 @@ const milkBead = (id: string, x: number, y: number, r: number): string => `<circ
 const diaperBead = (x: number, y: number, r: number): string => `<circle cx="${f1(x + r * 0.2)}" cy="${f1(y + r * 0.35)}" r="${f1(r)}" stroke="#000" stroke-width="${f1(r * 0.8)}" opacity=".3"/><circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r * 0.95)}" stroke="#63d3b0" stroke-width="${f1(r * 0.8)}"/><path d="M${f1(x - r * 0.8)} ${f1(y - r * 0.35)}A${f1(r)} ${f1(r)} 0 0 1 ${f1(x + r * 0.1)} ${f1(y - r * 0.95)}" stroke="#e2fff5" stroke-width="${f1(r * 0.32)}"/>`;
 const MILK_LIGHT = (id: string) => `<defs><radialGradient id="${id}" cx=".36" cy=".3" r=".9"><stop stop-color="#ffe6c2"/><stop offset=".45" stop-color="#f5a653"/><stop offset="1" stop-color="#a8591c"/></radialGradient></defs>`;
 
+/** On one line, however wide the letters are: a second one is over the dots. */
+const LAST = "since the last";
+
 /** What the middle says: the big span, and the words under it. */
 export function middleOf(baby: Baby, middle: string): { span: Span; words: readonly string[] } {
   if (baby.missing !== undefined) return { span: [], words: missingWords(baby.missing).filter((one) => one !== "") };
@@ -118,7 +121,7 @@ export function middleOf(baby: Baby, middle: string): { span: Span; words: reado
   }
   const isBottle = middle !== "diaper", last = lastOf(baby, isBottle ? isMilk : isDiaper), word = !isBottle ? "diaper" : last?.kind === "breast" ? "feeding" : "bottle";
   if (last === undefined) return { span: [], words: [`No ${word} yet`] };
-  return { span: spanOf(baby.now - last.at), words: baby.now - last.at < 1 ? [babyLine(last)] : ["since the last", word] };
+  return { span: spanOf(baby.now - last.at), words: baby.now - last.at < 1 ? [babyLine(last)] : [LAST, word] };
 }
 
 const babydayIn: LiveStill = (t) => {
@@ -160,10 +163,10 @@ const babydayIn: LiveStill = (t) => {
   }
   const { span, words } = middleOf(baby, String(t.option("middle") ?? "bottle")), size = big ? (w ? 26 : Math.min(40, Math.round(r2 * 0.45))) : w ? 16 : 21, tight = !big && (w || R < 74);
   // "since the last" takes a line only where there is one.
-  const lines = !big && words.length === 2 && words[0] === "since the last" ? [tight ? words[1]! : `since ${words[1]}`]
+  const lines = !big && words.length === 2 && words[0] === LAST ? [tight ? words[1]! : `since ${words[1]}`]
     // Half a watch has room for one of the two: what to do, or what is wrong.
     : !big && w && words.length === 2 && (baby.missing !== undefined || baby.log.length === 0) ? [words[baby.missing !== undefined ? 0 : 1]!] : words, main = baby.missing !== undefined ? 0 : baby.log.length === 0 ? lines.length - 1 : -1;
-  const px = (big || !w ? r2 : R - rw) * 2 - (big || !w ? 12 : 8), middle = html`<div class="mid" style=${`left:${f1(cx)}px;top:${f1(cy)}px;width:${f1(px)}px`}>${span.length === 0 ? nothing : html`<div class="n" style=${`font-size:${size}px`}>${spanWords(span)}</div>`}<div class="ws" style=${`font-size:${big ? (w ? 13 : f1(clamp(r2 * 0.26, 12, 14))) : w ? 11.5 : 12.5}px`}>${lines.map((line, i) => html`<div class=${i === main ? "m" : ""}>${line}</div>`)}${baby.name !== undefined && big ? html`<div class="m">${baby.name}</div>` : nothing}</div></div>`;
+  const px = (big || !w ? r2 : R - rw) * 2 - (big || !w ? 12 : 8), middle = html`<div class="mid" style=${`left:${f1(cx)}px;top:${f1(cy)}px;width:${f1(px)}px`}>${span.length === 0 ? nothing : html`<div class="n" style=${`font-size:${size}px`}>${spanWords(span)}</div>`}<div class="ws" style=${`font-size:${big ? (w ? 13 : f1(clamp(r2 * 0.26, 12, 14))) : w ? 11.5 : 12.5}px`}>${lines.map((line, i) => html`<div class=${i === main ? "m" : line === LAST ? "l" : ""} style=${line === LAST ? `font-size:min(1em,${f1(px / 6.6)}px)` : ""}>${line}</div>`)}${baby.name !== undefined && big ? html`<div class="m">${baby.name}</div>` : nothing}</div></div>`;
   const drunk = drunkOf(seen), feeds = seen.filter(isMilk).length, bottles = seen.filter((one) => one.kind === "bottle").length, diapers = seen.filter(isDiaper).length;
   const total = (sign: string, value: Span, under: string) => html`<div>${art(sign)}<div class="val">${spanWords(value)}</div><div class="sub">${under}</div></div>`;
   const totals = !(isWide || isUnder) || !isKnown ? nothing : html`<div class=${isUnder ? "tot un" : "tot"} style=${isUnder ? "" : `left:${f1(cx + R + label + 11)}px;${H < 200 ? "gap:7px" : ""}`}>${total('<svg width="18" height="10"><path d="M5 5h8" stroke="#bdb7fb" stroke-width="9" stroke-linecap="round"/></svg>', spanOf(slept), "asleep")}${
@@ -187,6 +190,6 @@ export const BABY_STYLES = `
 .k-babylog .lw .im{left:7px;right:auto;top:0;bottom:0;width:26px}.k-babylog .lw .t{left:38px;right:2px;top:50%;bottom:auto;transform:translateY(-50%);text-align:left}
 .k-babylog .acr{display:flex;align-items:center;justify-content:center;gap:12px}.k-babylog .acr .im,.k-babylog .acr .t{position:static}.k-babylog .acr .t{text-align:left}
 .k-babylog .ft{position:absolute;left:16px;right:16px;bottom:9px;height:40px;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12.5px;font-weight:500;color:#ffffffa8;white-space:nowrap}
-.k-babyday,.wx .k-babyday{background:radial-gradient(90% 90% at 40% 45%,color-mix(in srgb,var(--s) 72%,#8f8cff),var(--s) 76%)}.k-babyday .mid{position:absolute;text-align:center;transform:translate(-50%,-50%)}.k-babyday .n{font-weight:600;letter-spacing:-.035em;line-height:1;white-space:nowrap}.k-babyday small{font-size:.56em;letter-spacing:0;opacity:.8;margin-left:1px}.k-babyday .ws{color:#ffffffc8;margin-top:5px;line-height:1.25;font-weight:500}.k-babyday .ws .m{color:#fff;font-weight:600}
+.k-babyday,.wx .k-babyday{background:radial-gradient(90% 90% at 40% 45%,color-mix(in srgb,var(--s) 72%,#8f8cff),var(--s) 76%)}.k-babyday .mid{position:absolute;text-align:center;transform:translate(-50%,-50%)}.k-babyday .n{font-weight:600;letter-spacing:-.035em;line-height:1;white-space:nowrap}.k-babyday small{font-size:.56em;letter-spacing:0;opacity:.8;margin-left:1px}.k-babyday .ws{color:#ffffffc8;margin-top:5px;line-height:1.25;font-weight:500}.k-babyday .ws .m{color:#fff;font-weight:600}.k-babyday .ws .l{display:grid;justify-content:center;white-space:nowrap}
 .k-babyday .tot{position:absolute;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:19px}.k-babyday .tot.un{left:14px;right:14px;top:auto;bottom:16px;transform:none;flex-direction:row;justify-content:space-evenly;gap:6px}.k-babyday .tot>div{display:grid;grid-template-columns:20px auto;column-gap:7px;align-items:center}.k-babyday .tot .val{font-size:19px}.k-babyday .tot .sub{grid-column:2;color:#ffffffb8}
 `;
