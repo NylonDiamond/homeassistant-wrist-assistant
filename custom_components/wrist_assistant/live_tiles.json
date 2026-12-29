@@ -4254,7 +4254,7 @@
       "gives": ["A soil sensor's %; a plant entity's moisture and problem"],
       "lacks": [
         {"what": "Which plant it is", "instead": "One of three leaves, by its name, else by turns"},
-        {"what": "More than ten plants (six on the watch)", "instead": "The driest first; a number says how many more"}
+        {"what": "More than ten plants (three on the watch)", "instead": "The driest first; a number says how many more"}
       ],
       "example": {
         "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000000112",

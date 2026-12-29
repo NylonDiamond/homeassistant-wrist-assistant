@@ -32,6 +32,9 @@ const TIGHT = 24;
 const narrow = (words: string): number => [...words].reduce((sum, c) => sum + (/\d/.test(c) ? 0.06 : c === "\u00b0" ? 0.2 : 0), 0);
 export const wide = (words: string, size: number): number => (wordsWidth(words, size) / 1.03 - narrow(words) * size) * (size > TIGHT ? 0.95 : 1);
 
+/** The unit behind a number is half as high, but still to be read. */
+export const unitOf = (size: number): number => Math.max(12, size * 0.5);
+
 export interface Line {
   size: number;
   x: number;
@@ -53,12 +56,12 @@ export interface Line {
 export function words(said: string | readonly string[], o: Line): SVGTemplateResult | typeof nothing {
   const list = (typeof said === "string" ? [said] : said).filter((one) => one !== "");
   if (list.length === 0 || o.room <= 0) return nothing;
-  const unit = o.unit ?? "", tail = unit === "" ? 0 : wide(unit, o.size * 0.5) + 2;
+  const unit = o.unit ?? "", tail = unit === "" ? 0 : wide(unit, unitOf(o.size)) + 2;
   const first = list.find((one) => wide(one, o.size) + tail <= o.room) ?? list[list.length - 1]!;
   const small = Math.min(o.size, Math.max(12, o.size * (o.least ?? 0.8)));
   const text = tail > 0 ? first : wholeWords(first, o.room * (o.size > TIGHT ? 1.07 : 1), small);
   const size = clamp((o.size * o.room) / Math.max(1, wide(text, o.size) + tail), small, o.size);
-  return svg`<text x=${f(o.x)} y=${f(o.y)} text-anchor=${o.side ?? "start"} style=${`font-size:${f(size)}px;font-weight:${o.weight ?? 600};letter-spacing:${o.size > TIGHT ? "-.035em" : "-.01em"};fill:${o.color ?? "#fff"}`}>${text}${unit === "" ? nothing : svg`<tspan style=${`font-size:${f(size * 0.5)}px;letter-spacing:0`}>${unit}</tspan>`}</text>`;
+  return svg`<text x=${f(o.x)} y=${f(o.y)} text-anchor=${o.side ?? "start"} style=${`font-size:${f(size)}px;font-weight:${o.weight ?? 600};letter-spacing:${o.size > TIGHT ? "-.035em" : "-.01em"};fill:${o.color ?? "#fff"}`}>${text}${unit === "" ? nothing : svg`<tspan style=${`font-size:${f(unitOf(size))}px;letter-spacing:0`}>${unit}</tspan>`}</text>`;
 }
 
 /** All the words of a tile, over its drawing. */
