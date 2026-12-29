@@ -29,7 +29,7 @@ _NURSERY = [{"id": "nursery", "name": "Nursery"}]
 # the row its second one starts in.
 _MOCKS: dict[str, tuple[list[str], list[str]]] = {
     "gameday": (
-        ["stadiumboard 12x6", "tubetv 6x6, receiptlist 6x10", "shelfstrip 6x4", "soundbar 12x2", "homeline 12x2"],
+        ["stadiumboard 12x6", "homeline 12x2", "soundbar 12x2", "tubetv 6x6, receiptlist 6x10", "shelfstrip 6x4"],
         ["stadiumboard 12x8", "tubetv 6x7, littlehouse 6x7", "soundbar 12x3", "shelfstrip 12x4", "receiptlist 12x11"],
     ),
     "cookout": (
@@ -37,7 +37,7 @@ _MOCKS: dict[str, tuple[list[str], list[str]]] = {
         ["grill 12x7", "eggtimer 6x7, realtank 6x7", "weather 12x3", "lampdots 12x3", "tunerdial 12x5"],
     ),
     "chores": (
-        ["starchart 12x7", "chores 12x7", "familylines 12x6"],
+        ["starchart 12x8", "chores 12x7", "familylines 12x6"],
         ["chores 12x8", "starchart 12x9", "familylines 12x7"],
     ),
     "health": (
@@ -223,7 +223,7 @@ def test_a_child_or_a_baby_is_told_only_by_id(lib) -> None:  # noqa: F811
 
 def test_an_empty_book_asks_for_the_first(lib) -> None:  # noqa: F811
     bare = _of(lib, book=EMPTY_BOOK)
-    assert _layout(lib, bare, "chores") == ["chores 12x7", "starchart 12x7"] and _layout(lib, bare, "chores", "watch") == ["chores 12x8", "starchart 12x9"]
+    assert _layout(lib, bare, "chores") == ["chores 12x7", "starchart 12x8"] and _layout(lib, bare, "chores", "watch") == ["chores 12x8", "starchart 12x9"]
     assert _layout(lib, bare, "health") == ["medicines 12x7", "handtally 12x3"]
     assert _layout(lib, bare, "health", "watch") == ["medicines 12x8"]
     assert _layout(lib, bare, "baby") == ["babyday 12x8", "babylog 12x4"] and _layout(lib, bare, "baby", "watch") == ["babylog 12x10", "babyday 12x12"]
@@ -253,12 +253,12 @@ def test_a_game_without_the_tv_or_the_list(lib) -> None:  # noqa: F811
     assert _layout(lib, _of(lib, team), "gameday") == ["stadiumboard 12x6"]
     tv = thing("media_player.tv", "TV", "a", "off", {"supported_features": 4}, device_class="tv")
     living = [{"id": "a", "name": "Living Room"}]
-    assert _layout(lib, _of(lib, team, tv, areas=living), "gameday") == ["stadiumboard 12x6", "tubetv 12x6", "soundbar 12x2"]
+    assert _layout(lib, _of(lib, team, tv, areas=living), "gameday") == ["stadiumboard 12x6", "soundbar 12x2", "tubetv 12x6"]
     lamps = [thing(f"light.{at}", f"Lamp {at}", "a", attributes=dict(DIM)) for at in range(2)]
     assert _layout(lib, _of(lib, team, *lamps, areas=living), "gameday") == ["stadiumboard 12x6", "lampdots 12x2"]
     # The list is as narrow as a till's slip, so it stands beside the TV.
     shop = thing("todo.shopping", "Shopping List", None, "4")
-    assert _layout(lib, _of(lib, team, tv, shop, areas=living), "gameday") == ["stadiumboard 12x6", "tubetv 6x7, receiptlist 6x7", "soundbar 12x2"]
+    assert _layout(lib, _of(lib, team, tv, shop, areas=living), "gameday") == ["stadiumboard 12x6", "soundbar 12x2", "tubetv 6x7, receiptlist 6x7"]
 
 
 def test_health_without_a_sensor_starts_with_the_medicines(lib) -> None:  # noqa: F811

@@ -52,6 +52,11 @@ _ROBOT = _device("robot2", "Robot")
 _CAR = _device("van", "Family Car", device_model="EV Van", platform="tessie")
 _DRIP = _device("drip", "Garden Watering")
 _TANK = _device("aquarium", "Aquarium")
+_SMOKER = _device("smoker", "Smoker")
+_MEATER = _device("meater", "Meater")
+_RAIN = _device("rain", "Rain Barrel")
+_SAUNA = _device("sauna", "Sauna")
+_BARREL_SAUNA = _device("barrel_sauna", "Barrel Sauna")
 _PURIFIER = _device("fog", "Humidifier")
 
 PERCENT = {"unit_of_measurement": "%"}
@@ -268,6 +273,28 @@ _LOOKS = [
     thing("switch.aquarium_filter", "Aquarium Filter", "living_room", "on", **_TANK),
     _sensor("aquarium_ph", "Aquarium pH", "living_room", "7.1", "ph", **_TANK),
     thing("cover.coop", "Chicken Coop Door", "coop", "closed", {"supported_features": 3}, device_class="door"),
+    # the yard: a smoker with two probes, a probe of its own, tanks and a sauna
+    _sensor("smoker_temperature", "Smoker Temperature", "outside", "250", "temperature", dict(WARM), **_SMOKER),
+    thing("number.smoker_target", "Smoker Grill Target", "outside", "250", device_class="temperature", **_SMOKER),
+    _sensor("smoker_probe_1", "Smoker Probe 1", "outside", "188", "temperature", dict(WARM), **_SMOKER),
+    _sensor("smoker_probe_2", "Smoker Probe 2", "outside", "165", "temperature", dict(WARM), **_SMOKER),
+    thing("number.smoker_probe_1_target", "Smoker Probe 1 Target", "outside", "203", device_class="temperature", **_SMOKER),
+    thing("number.smoker_probe_2_target", "Smoker Probe 2 Target", "outside", "165", device_class="temperature", **_SMOKER),
+    _sensor("smoker_probe_1_left", "Smoker Probe 1 Time Remaining", "outside", "40", "duration", {"unit_of_measurement": "min"}, **_SMOKER),
+    thing("switch.smoker", "Smoker", "outside", "on", **_SMOKER),
+    thing("switch.smoker_light", "Smoker Light", "outside", "off", **_SMOKER),
+    _sensor("meater_internal", "Meater Internal Temperature", "kitchen", "131", "temperature", dict(WARM), **_MEATER),
+    _sensor("meater_ambient", "Meater Ambient Temperature", "kitchen", "400", "temperature", dict(WARM), **_MEATER),
+    _sensor("meater_target", "Meater Target Temperature", "kitchen", "135", "temperature", dict(WARM), **_MEATER),
+    _sensor("meater_peak", "Meater Peak Temperature", "kitchen", "131", "temperature", dict(WARM), **_MEATER),
+    _sensor("meater_left", "Meater Time Remaining", "kitchen", "6", "duration", {"unit_of_measurement": "min"}, **_MEATER),
+    _sensor("meater_elapsed", "Meater Time Elapsed", "kitchen", "30", "duration", {"unit_of_measurement": "min"}, **_MEATER),
+    _sensor("rain_level", "Rain Barrel Level", "outside", "62", attributes=dict(PERCENT), **_RAIN),
+    _sensor("rain_amount", "Rain Barrel Amount", "outside", "310", "volume_storage", {"unit_of_measurement": "gal"}, **_RAIN),
+    _sensor("rain_used", "Rain Barrel Used Today", "outside", "12", "volume", {"unit_of_measurement": "gal"}, **_RAIN),
+    thing("climate.sauna", "Sauna", "outside", "off", {"hvac_modes": ["off", "heat"], "min_temp": 104, "max_temp": 230}, **_SAUNA),
+    thing("switch.barrel_sauna", "Barrel Sauna Heater", "outside", "off", **_BARREL_SAUNA),
+    _sensor("barrel_sauna_heat", "Barrel Sauna Temperature", "outside", "64", "temperature", dict(WARM), **_BARREL_SAUNA),
     # a home whose names say little
     thing("switch.fridge", "Fridge", "kitchen", "on"), thing("switch.server", "Server", "office", "on"),
     _sensor("bathroom_scale", "Bathroom Scale", "hall", "154", "weight", {"unit_of_measurement": "lb"}),
