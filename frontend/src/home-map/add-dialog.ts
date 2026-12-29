@@ -452,7 +452,7 @@ export class HomeMapAddDialog {
     return html`<button type="button" class="hma-row ${choice === undefined && !light && tag !== undefined ? "placed" : ""}" title=${title}
       @click=${() => this.addDevice(ctx, d, close)}>
       <span class="hme-dv-ic"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">${homeMapPinGlyph(icon, "currentColor", 24, 2)}</svg></span>
-      <span class="hma-nm"><span>${d.name}</span><small class="mono">${d.entityId}</small></span>
+      <span class="hma-nm"><span>${d.name}</span>${d.product === undefined ? nothing : html`<small>${d.product}</small>`}<small class="mono">${d.entityId}</small></span>
       <span class="hma-state">${homeMapStateText(d.entityId, states)}</span>
       ${tag === undefined ? nothing : html`<span class="hma-tag">${tag}</span>`}
     </button>`;

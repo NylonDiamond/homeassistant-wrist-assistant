@@ -230,8 +230,8 @@ def test_home_check_names_the_room(home) -> None:
     offline, _waiting, _gone = check._offline(  # noqa: SLF001
         home.hass, regs, lambda _entity: True, check.time.time() + 86400
     )
-    assert {row["name"].removesuffix(" part"): row["area"] for row in offline} == {
-        key: room for key, (_own, _parents, room) in PRODUCTS.items()
+    assert {row["name"]: row["area"] for row in offline} == {
+        "inherits product inherits part": "Garage", "own part": "Porch", "nowhere product nowhere part": None,
     }
 
 
@@ -240,7 +240,9 @@ def test_the_device_tab_names_the_room(home) -> None:
     for key, (_own, _parents, room) in PRODUCTS.items():
         home.add(f"switch.{key}", key)
         found = home.run(parts.async_device(home.hass, f"switch.{key}", None))["device"]
-        assert (found["name"], found.get("area")) == (f"{key} part", room)
+        # As Home Assistant names it: a part in a room of its own goes without its product.
+        name = {"own": "own part"}.get(key, f"{key} product {key} part")
+        assert (found["name"], found.get("area")) == (name, room)
 
 
 def test_a_script_asks_for_the_room_of_a_child(home, caplog) -> None:
@@ -260,3 +262,49 @@ def test_a_script_asks_for_the_room_of_a_child(home, caplog) -> None:
     assert rooms({"device": {"manufacturer": "Shelly"}}) == ["Garage"]
     # None of it uses what Home Assistant is about to take away.
     assert "will stop working" not in caplog.text
+
+
+def test_a_name_is_the_one_home_assistant_makes(home) -> None:
+    """On what an integration made: a main entity, one with a name, and one in
+    a room of its own. The friendly name lacks the product, so it is put in
+    front as Home Assistant's own full name has it."""
+    lookup, registry, devices = _module("device_lookup"), er.async_get(home.hass), dr.async_get(home.hass)
+    asked = {}
+    for key in PRODUCTS:
+        for name in (None, "Power"):
+            entry = registry.async_get_or_create(
+                "sensor", "shelly", f"{key}-{name}", config_entry=home.entry, device_id=home.children[key],
+                has_entity_name=True, original_name=name,
+            )
+            home.hass.states.async_set(entry.entity_id, "1", {"friendly_name": er.async_get_legacy_friendly_name(home.hass, entry)})
+            asked[key, name] = entry
+    for (key, name), entry in asked.items():
+        friendly = home.hass.states.get(entry.entity_id).attributes["friendly_name"]
+        assert friendly == " ".join(filter(None, (f"{key} part", name)))
+        told = lookup.full_entity_name(devices, entry, home.hass.states) or friendly
+        assert told == er.async_get_full_entity_name(home.hass, entry)
+    assert lookup.full_entity_name(devices, asked["inherits", "Power"], home.hass.states) == "inherits product inherits part Power"
+
+
+def test_a_name_a_person_gave_is_left_alone(home) -> None:
+    lookup, registry, devices = _module("device_lookup"), er.async_get(home.hass), dr.async_get(home.hass)
+    home.add("switch.inherits", "inherits")
+    home.hass.states.async_set("switch.inherits", "on", {"friendly_name": "inherits part"})
+    entry = registry.async_get("switch.inherits")
+
+    def told():
+        return lookup.full_entity_name(devices, registry.async_get("switch.inherits"), home.hass.states)
+
+    assert told() == "inherits product inherits part"
+    registry.async_update_entity("switch.inherits", name="Freezer")
+    assert told() is None
+    registry.async_update_entity("switch.inherits", name=None)
+    child = home.children["inherits"]
+    devices.async_update_child_device(child, name_by_user="Freezer")
+    home.hass.states.async_set("switch.inherits", "on", {"friendly_name": "Freezer"})
+    assert told() is None and lookup.full_device_name(devices, devices.async_get(child)) == "Freezer"
+    # The product's own new name is the one in front.
+    devices.async_update_child_device(child, name_by_user=None)
+    devices.async_update_device(devices.async_get(child).parent_device_id, name_by_user="Garage strip")
+    assert lookup.full_device_name(devices, devices.async_get(child)) == "Garage strip inherits part"
+    assert entry.device_id == child

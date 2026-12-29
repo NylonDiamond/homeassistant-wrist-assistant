@@ -191,3 +191,57 @@ def test_every_device_on_both_kinds_of_registry() -> None:
     assert every(old) == [strip]
     new = types.SimpleNamespace(devices=(strip,), child_devices=(outlet,))
     assert every(new) == [strip, outlet]
+
+
+# ── the name of a device ──────────────────────────────────────────────
+
+
+def _part(name, *, by_user=None, area_id=None, parent=None):
+    device = types.SimpleNamespace(name=name, name_by_user=by_user, area_id=area_id)
+    if parent is not None:
+        device.parent_device_id = parent
+    return device
+
+
+def test_a_childs_name_goes_after_its_products() -> None:
+    name = real_module().full_device_name
+    registry = _Devices(
+        box=_part("Garage Controller"), mine=_part("GC-2", by_user="Side garage"), lamp=_part("Lamp"), bare=_part(None),
+    )
+    for child, told in (
+        (_part("Channel 1", parent="box"), "Garage Controller Channel 1"),
+        (_part("Channel 1", parent="mine"), "Side garage Channel 1"),
+        # Never twice, whatever stands between the words, and only whole words.
+        (_part("Garage Controller Channel 1", parent="box"), "Garage Controller Channel 1"),
+        (_part("garage-controller: 1", parent="box"), "garage-controller: 1"),
+        (_part("Lamplight", parent="lamp"), "Lamp Lamplight"),
+        # A person's name, and a child in a room of its own.
+        (_part("Channel 1", by_user="Left door", parent="box"), "Left door"),
+        (_part("Channel 1", area_id="porch", parent="box"), "Channel 1"),
+        # Nothing to put in front, and no name.
+        (_part("Channel 1", parent="bare"), "Channel 1"),
+        (_part("Channel 1", parent="gone"), "Channel 1"),
+        (_part(" ", parent="box"), None),
+        # Not a child, as every device before 2026.9.
+        (_part("Garage Controller"), "Garage Controller"),
+        (None, None),
+    ):
+        assert name(registry, child) == told
+
+
+def test_an_entitys_name_goes_after_the_product() -> None:
+    lookup = real_module()
+    registry = _Devices(box=_part("Garage Controller"), part=_part("Channel 1", parent="box"), other=_part("Hub"))
+
+    def told(friendly, *, device="part", name=None, area_id=None):
+        entry = types.SimpleNamespace(entity_id="cover.one", device_id=device, area_id=area_id, name=name)
+        state = None if friendly is None else types.SimpleNamespace(attributes={"friendly_name": friendly})
+        return lookup.full_entity_name(registry, entry, {"cover.one": state})
+
+    assert told("Channel 1") == "Garage Controller Channel 1"
+    assert told("Channel 1 Power") == "Garage Controller Channel 1 Power"
+    for unchanged in (
+        told("Garage Controller Channel 1"), told("Left door"), told("Channel 1 Door", name="Door"), told("Channel 1", area_id="porch"),
+        told("Hub Power", device="other"), told("Hub", device=None), told("Hub", device="gone"), told(None),
+    ):
+        assert unchanged is None

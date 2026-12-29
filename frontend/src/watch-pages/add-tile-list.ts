@@ -14,7 +14,7 @@
 // Contract: app repo docs/page_editor_plan_2026-12.md ("Add tile").
 
 import { type EntityChoice, areaLookup, entityChoices, searchEntities } from "../editors.js";
-import type { HassEntityState, HassLike } from "../ha-api.js";
+import { productName, type HassEntityState, type HassLike } from "../ha-api.js";
 import { type SettingDevice, deviceNoun } from "../watch-settings.js";
 import {
   type WatchAddRefusal,
@@ -102,7 +102,7 @@ export function watchAddPool(input: WatchAddPoolInput): WatchAddPool {
   // The lookup reads only the three registries.
   const areaOf = areaLookup(hass as HassLike);
   const withKind = (c: EntityChoice): WatchAddCandidate => ({ ...c, kind: kindOf.get(c.entityId) ?? "" });
-  const candidates = entityChoices(listed, undefined, areaOf).map(withKind);
+  const candidates = entityChoices(listed, undefined, areaOf, (id, name) => productName(hass, id, name)).map(withKind);
   const counts = new Map<string, number>();
   for (const c of candidates) counts.set(c.kind, (counts.get(c.kind) ?? 0) + 1);
   const kinds = [...counts].map(([name, count]) => ({ name, count })).sort(byName);

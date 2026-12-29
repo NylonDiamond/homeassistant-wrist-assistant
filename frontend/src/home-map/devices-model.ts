@@ -13,7 +13,7 @@
 // box searches every entity. Which devices wait in a room for a pin is the
 // waiting rule of `waiting.ts`, which reads these rows.
 
-import { deviceAreaId, type HassLike } from "../ha-api.js";
+import { deviceAreaId, productName, type HassLike } from "../ha-api.js";
 import type { HomeMapSelection } from "./editor-mode.js";
 import { type HomeMapDocument, type HomeMapFloor, type HomeMapPin, type HomeMapPinTap, type HomeMapStates, sameHomeMapId } from "./model.js";
 
@@ -31,6 +31,8 @@ export interface HomeMapDeviceEntry {
   /** Its friendly name, else its id. */
   name: string;
   domain: string;
+  /** The product it is a part of (`productName`). */
+  product?: string | undefined;
   areaId?: string | undefined;
   areaName?: string | undefined;
   deviceClass?: string | undefined;
@@ -63,9 +65,12 @@ export function homeMapDevices(hass: Pick<HassLike, "states" | "entities" | "dev
     const areaId = homeMapEntityAreaId(hass, entityId);
     const areaName = areaId === undefined ? undefined : hass?.areas?.[areaId]?.name?.trim() || areaId;
     const deviceClass = entity?.attributes?.device_class;
+    const name = typeof friendly === "string" && friendly.trim() !== "" ? friendly.trim() : entityId;
+    const product = productName(hass, entityId, name);
     out.push({
       entityId,
-      name: typeof friendly === "string" && friendly.trim() !== "" ? friendly.trim() : entityId,
+      name,
+      ...(product === undefined ? {} : { product }),
       domain: entityId.slice(0, entityId.indexOf(".")),
       areaId,
       areaName,
@@ -76,12 +81,12 @@ export function homeMapDevices(hass: Pick<HassLike, "states" | "entities" | "dev
   return out.sort((a, b) => a.name.localeCompare(b.name) || a.entityId.localeCompare(b.entityId));
 }
 
-/** The devices whose name, id or area holds every word typed, the best
+/** The devices whose name, id, product or area holds every word typed, the best
  * first: a name starting with the words, then any. */
 export function homeMapFindDevices(devices: readonly HomeMapDeviceEntry[], query: string, limit = 40): HomeMapDeviceEntry[] {
   const words = query.toLowerCase().split(/\s+/).filter((w) => w !== "");
   if (words.length === 0) return [];
-  const text = (d: HomeMapDeviceEntry) => `${d.name} ${d.entityId} ${d.areaName ?? ""}`.toLowerCase();
+  const text = (d: HomeMapDeviceEntry) => `${d.name} ${d.entityId} ${d.product ?? ""} ${d.areaName ?? ""}`.toLowerCase();
   const found = devices.filter((d) => words.every((w) => text(d).includes(w)));
   const lead = query.trim().toLowerCase();
   return found.sort((a, b) => Number(!a.name.toLowerCase().startsWith(lead)) - Number(!b.name.toLowerCase().startsWith(lead))).slice(0, limit);

@@ -3,7 +3,9 @@
 
 import { describe, expect, it } from "vitest";
 import { areaLookup, commitTypedEntity, entityChoices, looksLikeEntityId, looksNumeric, searchEntities } from "../src/editors.js";
-import type { HassEntityState, HassLike } from "../src/ha-api.js";
+import { productName, type HassEntityState, type HassLike } from "../src/ha-api.js";
+import { homeMapDevices, homeMapFindDevices } from "../src/home-map/devices-model.js";
+import { watchAddPool } from "../src/watch-pages/add-tile-list.js";
 import type { EntityRef } from "../src/model.js";
 
 function states(rows: [id: string, friendly: string | undefined, state: string][]): Record<string, HassEntityState> {
@@ -205,5 +207,52 @@ describe("searching by room", () => {
 
   it("leaves the choice without an area key when no room is known", () => {
     expect(entityChoices(STATES)[0]).not.toHaveProperty("area");
+  });
+});
+
+// Two controllers with a "Channel 1" each: child devices since Home Assistant
+// 2026.9, whose friendly name lacks the product's.
+describe("a part of a product in the lists", () => {
+  const hass = {
+    states: states([
+      ["cover.a1", "Channel 1", "open"], ["cover.b1", "Channel 1", "open"], ["cover.own", "Channel 2", "open"], ["cover.mine", "Left door", "open"],
+      ["cover.full", "Garage Controller 3", "open"], ["cover.placed", "Channel 1", "open"], ["light.a", "Garage Controller", "on"],
+    ]),
+    entities: {
+      "cover.a1": { device_id: "a1" }, "cover.b1": { device_id: "b1" }, "cover.own": { device_id: "a2" }, "cover.mine": { device_id: "a3" },
+      "cover.full": { device_id: "a1" }, "cover.placed": { device_id: "a1", area_id: "porch" }, "light.a": { device_id: "a" },
+    },
+    devices: {
+      a: { name: "Garage Controller", area_id: "garage", parent_device_id: null },
+      a1: { name: "Channel 1", area_id: null, parent_device_id: "a" },
+      a2: { name: "Channel 2", area_id: "porch", parent_device_id: "a" },
+      a3: { name: "Channel 3", name_by_user: "Left door", area_id: null, parent_device_id: "a" },
+      b: { name: "SHSW-25", name_by_user: "Side garage", area_id: null, parent_device_id: null },
+      b1: { name: "Channel 1", area_id: null, parent_device_id: "b" },
+    },
+    areas: { garage: { name: "Garage" }, porch: { name: "Porch" } },
+  } as unknown as HassLike;
+  const wanted = { "cover.a1": "Garage Controller", "cover.b1": "Side garage" };
+  const told = (rows: readonly { entityId: string; product?: string | undefined }[]) =>
+    Object.fromEntries(rows.filter((r) => r.product !== undefined).map((r) => [r.entityId, r.product]));
+
+  it("says the product beside the name, and leaves the name alone", () => {
+    const choices = entityChoices(hass.states, undefined, areaLookup(hass), (id, name) => productName(hass, id, name));
+    expect(told(choices)).toEqual(wanted);
+    expect(choices.find((c) => c.entityId === "cover.a1")?.name).toBe("Channel 1");
+    expect(told(watchAddPool({ hass, onPage: new Set() }).candidates)).toEqual(wanted);
+    expect(told(homeMapDevices(hass))).toEqual(wanted);
+  });
+
+  it("is found by the product's name", () => {
+    const choices = entityChoices(hass.states, undefined, areaLookup(hass), (id, name) => productName(hass, id, name));
+    expect(searchEntities(choices, "side garage").map((c) => c.entityId)).toEqual(["cover.b1"]);
+    expect(searchEntities(choices, "controller channel").map((c) => c.entityId)).toEqual(["cover.a1"]);
+    expect(homeMapFindDevices(homeMapDevices(hass), "side garage").map((d) => d.entityId)).toEqual(["cover.b1"]);
+  });
+
+  it("says nothing on a Home Assistant without child devices", () => {
+    expect(productName({ entities: { "light.x": { device_id: "x" } }, devices: { x: { name: "X" } } }, "light.x", "Y")).toBeUndefined();
+    expect(productName(undefined, "light.x", "Y")).toBeUndefined();
   });
 });

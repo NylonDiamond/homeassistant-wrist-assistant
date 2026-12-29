@@ -396,7 +396,7 @@ import {
   turnOffRichText,
   turnOnRichText,
 } from "./rich-text.js";
-import { deviceAreaId, type HassEntityState, type HassLike } from "./ha-api.js";
+import { deviceAreaId, productName, type HassEntityState, type HassLike } from "./ha-api.js";
 import { MIN_ZOOM, familyTitle, type IconProvider } from "./renderer.js";
 import { IMAGE_UPLOAD_ACCEPT, encodeInlinePicture, formatKiB } from "./inline-image.js";
 import { CURATED_SYMBOLS, MDI_PREFIX, SYMBOL_CATEGORIES, SymbolBrowser, searchSymbols, type SymbolPack } from "./symbols.js";
@@ -1408,6 +1408,9 @@ export interface EntityChoice {
   /** The room, when the frontend told us one. Shown beside the id and matched
    * by the search, because "kitchen" is how a room is usually looked for. */
   area?: string;
+  /** The product it is a part of (`productName`), shown and matched as the
+   * room is: two "Channel 1" of two controllers look the same without it. */
+  product?: string;
 }
 
 /** Everything the search can offer, name first. `domain` restricts the pool to
@@ -1418,6 +1421,7 @@ export function entityChoices(
   states: Record<string, HassEntityState>,
   domain?: string | readonly string[],
   areaOf?: (entityId: string) => string | undefined,
+  productOf?: (entityId: string, name: string) => string | undefined,
 ): EntityChoice[] {
   const allowed = domain === undefined ? undefined : typeof domain === "string" ? [domain] : domain;
   const out: EntityChoice[] = [];
@@ -1426,7 +1430,8 @@ export function entityChoices(
     if (allowed !== undefined && !allowed.includes(dom)) continue;
     const friendly = typeof s?.attributes?.friendly_name === "string" ? s.attributes.friendly_name.trim() : "";
     const area = areaOf?.(entityId);
-    out.push({ entityId, name: friendly || entityId, state: s?.state ?? "", domain: dom, ...(area ? { area } : {}) });
+    const product = productOf?.(entityId, friendly || entityId);
+    out.push({ entityId, name: friendly || entityId, state: s?.state ?? "", domain: dom, ...(area ? { area } : {}), ...(product ? { product } : {}) });
   }
   out.sort((a, b) => a.name.localeCompare(b.name) || a.entityId.localeCompare(b.entityId));
   return out;
@@ -1474,7 +1479,7 @@ function entityResults(hass: HassLike, domain: string | readonly string[] | unde
     sameEntries(last.ids, ids) &&
     sameEntries(last.names, names) &&
     sameEntries(last.values, values);
-  const choices = same ? last.choices : entityChoices(states, domain, areaLookup(hass));
+  const choices = same ? last.choices : entityChoices(states, domain, areaLookup(hass), (id, name) => productName(hass, id, name));
   if (!same) lastEntityPool = { domainKey, registries, ids, names, values, choices };
   // A field with a rule of its own: from the same pool, and not held on to.
   if (accept !== undefined) return searchEntities(choices.filter((choice) => accept(choice.entityId)), query, ENTITY_RESULT_LIMIT, numeric ? looksNumeric : undefined);
@@ -1553,7 +1558,7 @@ export function searchEntities(
   for (const c of choices) {
     const id = c.entityId.toLowerCase();
     const name = c.name.toLowerCase();
-    const area = (c.area ?? "").toLowerCase();
+    const area = [c.area, c.product].filter(Boolean).join(" ").toLowerCase();
     let rank = -1;
     if (id === q) rank = 0;
     else if (id.startsWith(q)) rank = 1;
@@ -1813,7 +1818,7 @@ export function entityField(host: Pick<EditorHost, "hass"> & Partial<Pick<Editor
                 <span class="ent-main">
                   <span class="ent-name">${c.name}</span>
                   <span class="ent-sub">
-                    ${c.area ? html`<span class="ent-area">${c.area}</span>` : nothing}
+                    ${c.area || c.product ? html`<span class="ent-area">${[c.area, c.product].filter(Boolean).join(" · ")}</span>` : nothing}
                     <span class="ent-id mono">${c.entityId}</span>
                   </span>
                 </span>

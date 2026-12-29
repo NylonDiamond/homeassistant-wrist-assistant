@@ -8,7 +8,8 @@ model and firmware, and the automations that use it:
 ``{"entity_id", "device": {...} | null, "parts": [...], "more": n,
 "automations": [...]}``
 
-- ``device``: ``name``, and when Home Assistant knows them ``manufacturer``,
+- ``device``: ``name`` (a child device's after its product's, "Garage
+  Controller Channel 1"), and when Home Assistant knows them ``manufacturer``,
   ``model``, ``model_id``, ``sw_version``, ``hw_version`` and ``area``.
   ``null`` when the entity belongs to no device (a helper, a template).
 - ``parts``: one per other entity of the device that the user may read and
@@ -198,7 +199,7 @@ async def async_device(hass: Any, entity_id: Any, user_id: str | None) -> dict[s
     from homeassistant.helpers import device_registry as dr
     from homeassistant.helpers import entity_registry as er
 
-    from .device_lookup import effective_area_id
+    from .device_lookup import effective_area_id, full_device_name
 
     if not isinstance(entity_id, str) or "." not in entity_id:
         raise DeviceError("invalid", "entity_id is required")
@@ -221,7 +222,8 @@ async def async_device(hass: Any, entity_id: Any, user_id: str | None) -> dict[s
         return {"entity_id": entity_id, "device": None, "parts": [], "automations": []}
 
     device_name = _text(device.name_by_user) or _text(device.name)
-    info: dict[str, Any] = {"name": device_name or entity_id}
+    # The parts' names have only the device's own in front, which is cut below.
+    info: dict[str, Any] = {"name": full_device_name(devices, device) or entity_id}
     for key in ("manufacturer", "model", "model_id", "sw_version", "hw_version"):
         if value := _text(getattr(device, key, None)):
             info[key] = value

@@ -1,5 +1,5 @@
 """Read Home Assistant's device registry: the integration's own devices, and
-the area any device is in.
+the area and the full name of any device.
 
 Home Assistant 2026.8 added ``async_get_device_by_identifier`` and
 ``async_get_devices`` and deprecated ``async_get_device`` and a DeviceInfo's
@@ -10,7 +10,9 @@ the new call when the registry has it and the old one before that.
 Home Assistant 2026.9 added child devices (an outlet of a power strip, a cover
 of a dual module). One with no area of its own is in its parent's area, and
 its ``area_id`` stays None, so nothing reads a device's ``area_id`` itself:
-:func:`effective_area_id` does.
+:func:`effective_area_id` does. Its name is often short too ("Channel 1"), and
+an entity's friendly name has only that: :func:`full_device_name` and
+:func:`full_entity_name` put the product's name in front.
 
 Takes the registry object rather than ``hass`` and imports nothing from Home
 Assistant, so the stubbed test packages can load it as is.
@@ -18,6 +20,7 @@ Assistant, so the stubbed test packages can load it as is.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from .const import DOMAIN
@@ -43,6 +46,61 @@ def effective_area_id(dev_reg: Any, device: Any | None) -> str | None:
     parent_id = getattr(device, "parent_device_id", None)
     parent = dev_reg.async_get(parent_id) if parent_id is not None else None
     return parent.area_id if parent is not None else None
+
+
+def _own_name(device: Any) -> str | None:
+    """The person's name for a device, else the one it came with."""
+    for key in ("name_by_user", "name"):
+        name = getattr(device, key, None)
+        if isinstance(name, str) and name.strip():
+            return name.strip()
+    return None
+
+
+def _product_name(dev_reg: Any, device: Any | None) -> str | None:
+    """The name that goes in front of a child device's: its parent's, as Home
+    Assistant's ``async_get_full_entity_name`` has it. None for any other
+    device, and for a child in an area of its own, which Home Assistant names
+    without its parent. None too when a person named the child."""
+    parent_id = getattr(device, "parent_device_id", None)
+    if parent_id is None or device.area_id is not None or getattr(device, "name_by_user", None):
+        return None
+    parent = dev_reg.async_get(parent_id)
+    return _own_name(parent) if parent is not None else None
+
+
+def _with_product(name: str, product: str | None) -> str:
+    """``name`` after its product's, unless the product is in it already."""
+
+    def words(text: str) -> str:
+        return " ".join(re.split(r"[\W_]+", f" {text.casefold()} "))
+
+    return name if product is None or words(product) in words(name) else f"{product} {name}"
+
+
+def full_device_name(dev_reg: Any, device: Any | None) -> str | None:
+    """What a person can tell a device by on its own: "Garage Controller
+    Channel 1" for the child device "Channel 1". None for one with no name."""
+    name = _own_name(device)
+    return _with_product(name, _product_name(dev_reg, device)) if name is not None else None
+
+
+def full_entity_name(dev_reg: Any, entry: Any, states: Any) -> str | None:
+    """The friendly name of an entity of a child device with its product's
+    name in front. None when the friendly name is right as it is: any other
+    entity, one a person named or put in an area of its own, and one whose
+    friendly name does not begin with its device's."""
+    if not entry.device_id or entry.area_id is not None or getattr(entry, "name", None):
+        return None
+    device = dev_reg.async_get(entry.device_id)
+    product = _product_name(dev_reg, device)
+    state = states.get(entry.entity_id) if product is not None else None
+    friendly = state.attributes.get("friendly_name") if state is not None else None
+    own = _own_name(device)
+    if not isinstance(friendly, str) or own is None or not friendly.casefold().startswith(own.casefold()):
+        return None
+    full = _with_product(friendly, product)
+    return full if full != friendly else None
 
 
 def every_device(dev_reg: Any) -> list[Any]:

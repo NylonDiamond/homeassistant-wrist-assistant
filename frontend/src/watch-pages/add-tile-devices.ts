@@ -279,7 +279,7 @@ export function addDevices(host: AddTileViewHost, view: AddTileView, hint: (sear
     const gone = watchAddUnavailable(states[c.entityId]);
     const open = view.open === c.entityId;
     const picks = host.liveOff === undefined && watchTileControlOffers({ entityId: c.entityId } as WatchPageTile, states).length > 1;
-    const label = [name, tileKindLabel(tileKind(c.entityId)), searching ? c.area : undefined, gone, there ? WATCH_ADD_ADDED_TEXT : before, open ? WATCH_ADD_VIEW_WORDS.looksOpen : picks ? WATCH_ADD_VIEW_WORDS.pickLook : undefined].filter(Boolean).join(", ");
+    const label = [name, c.product, tileKindLabel(tileKind(c.entityId)), searching ? c.area : undefined, gone, there ? WATCH_ADD_ADDED_TEXT : before, open ? WATCH_ADD_VIEW_WORDS.looksOpen : picks ? WATCH_ADD_VIEW_WORDS.pickLook : undefined].filter(Boolean).join(", ");
     const on = offerEvents(host, view, () => deviceOffer(host, c), () => addedTileId(host, view, c.entityId) !== undefined, () => pressDevice(host, view, c));
     // The plus adds the first look at once, the rest of the row shows them all.
     // A press that may become a drag holds the pointer on the row, so its click
@@ -405,7 +405,7 @@ export function addDevices(host: AddTileViewHost, view: AddTileView, hint: (sear
     };
     const top = found.length === 0 ? nothing : wholeList(found);
     for (const c of shown) pushDevice(c);
-    list = html`${top}<div class="at-rows wide">${guard([...drawnFrom(shown), found, count], () => shown.map((c) => row(c, c.area ? `${c.area} · ${c.entityId}` : c.entityId)))}</div>${left > 0 ? more("at-m-search", left, WATCH_ADD_ROWS, "", showMore) : nothing}`;
+    list = html`${top}<div class="at-rows wide">${guard([...drawnFrom(shown), found, count], () => shown.map((c) => row(c, [c.area, c.product, c.entityId].filter(Boolean).join(" · "))))}</div>${left > 0 ? more("at-m-search", left, WATCH_ADD_ROWS, "", showMore) : nothing}`;
   } else {
     const { rooms, under } = roomsOf(pool, host, view.kind, roomId);
     // A home with no rooms has one list, of all its devices.
@@ -425,7 +425,7 @@ export function addDevices(host: AddTileViewHost, view: AddTileView, hint: (sear
       const left = room.rows.length - count;
       return html`<div class="at-room ${suggested ? "first" : ""}" role="group" aria-label=${[name, floor, suggested ? WATCH_ADD_VIEW_WORDS.suggested : undefined].filter(Boolean).join(", ")}>
         <div class="at-room-top"><div class="at-room-h" aria-hidden="true"><b>${name}</b>${suggested ? html`<span>${WATCH_ADD_VIEW_WORDS.suggested}</span>` : nothing}</div>${all}</div>
-        <div class="at-rows">${guard([...drawnFrom(shown), room, count], () => shown.map((c) => row(c, under.get(c.entityId))))}</div>
+        <div class="at-rows">${guard([...drawnFrom(shown), room, count], () => shown.map((c) => row(c, [c.product, under.get(c.entityId)].filter(Boolean).join(" · "))))}</div>
         ${left > 0 ? more(`at-m-${room.id}`, left, WATCH_ADD_ROOM_MORE, name, showMore) : nothing}
       </div>`;
     };

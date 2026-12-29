@@ -425,8 +425,8 @@ def stubbed():
     devices = {
         "device.porch": types.SimpleNamespace(area_id="porch"),
         # A garage controller and its two doors, and one that is in no room.
-        "device.controller": types.SimpleNamespace(area_id="garage"),
-        "device.left": types.SimpleNamespace(area_id=None, parent_device_id="device.controller"),
+        "device.controller": types.SimpleNamespace(area_id="garage", name="Freezer room"),
+        "device.left": types.SimpleNamespace(area_id=None, parent_device_id="device.controller", name="left"),
         "device.right": types.SimpleNamespace(area_id="shed", parent_device_id="device.controller"),
         "device.loose": types.SimpleNamespace(area_id=None),
         "device.loose_part": types.SimpleNamespace(area_id=None, parent_device_id="device.loose"),
@@ -522,6 +522,9 @@ def test_a_part_of_a_product_is_in_its_room(house, stubbed) -> None:
     assert reply["changed"] == 4
     assert set(ids(reply["lockup"]["things"])) == set(hass.services.lands)
     assert hass.states.get("cover.loose_part").state == "open"
+    # Its name is its product's and its own; one in another room goes without.
+    # And "Freezer" in the product's name does not make its door a freezer's.
+    assert {row["name"] for row in reply["lockup"]["things"]} == {"Freezer room left", "right"}
     every = {row["entity_id"]: row["rule"] for row in asyncio.run(house.async_house(hass, True, None))["lockup"]["all"]}
     assert every["binary_sensor.left"] == every["binary_sensor.right"] == "in"
     assert {entity_id for entity_id, rule in every.items() if rule == "out"} == {

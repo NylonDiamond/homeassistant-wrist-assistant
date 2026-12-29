@@ -25,7 +25,7 @@ export interface HassLike {
       optional so the panel still runs against a Home Assistant that
       does not put them on `hass`, and against the tests, which do not. */
   entities?: Record<string, { area_id?: string | null; device_id?: string | null; entity_category?: string | null; hidden?: boolean; platform?: string }>;
-  devices?: Record<string, { area_id?: string | null; name?: string | null; parent_device_id?: string | null }>;
+  devices?: Record<string, { area_id?: string | null; name?: string | null; name_by_user?: string | null; parent_device_id?: string | null }>;
   areas?: Record<string, { name?: string | null; floor_id?: string | null }>;
   /** The floor registry, on a Home Assistant new enough to put it on `hass`. */
   floors?: Record<string, { floor_id?: string; name?: string | null; level?: number | null }>;
@@ -51,6 +51,22 @@ export function deviceAreaId(devices: HassLike["devices"], deviceId: string | nu
   const device = deviceId ? devices?.[deviceId] : undefined;
   if (device?.area_id) return device.area_id;
   return (device?.parent_device_id ? devices?.[device.parent_device_id]?.area_id : undefined) || undefined;
+}
+
+/** The product an entity's device is a part of, by name: "Garage Controller"
+ * for "Channel 1". Shown beside the entity's name in a list to pick from, as
+ * Home Assistant's own picker does, so no name changes. Undefined for a device
+ * that is no part, for a part or an entity in an area of its own (Home
+ * Assistant leaves the product out there), for a part a person named, and when
+ * `name` has the product in it already. */
+export function productName(hass: Pick<HassLike, "entities" | "devices"> | undefined, entityId: string, name: string): string | undefined {
+  const reg = hass?.entities?.[entityId];
+  const device = reg?.device_id && !reg.area_id ? hass?.devices?.[reg.device_id] : undefined;
+  if (!device?.parent_device_id || device.area_id || device.name_by_user) return undefined;
+  const parent = hass?.devices?.[device.parent_device_id];
+  const product = (parent?.name_by_user || parent?.name || "").trim();
+  const words = (text: string) => ` ${text.toLowerCase()} `.split(/[^\p{L}\p{N}]+/u).join(" ");
+  return product === "" || words(name).includes(words(product)) ? undefined : product;
 }
 
 import { type CustomComplicationConfig, type ListRequestSpec, type OccupiedSlot, chartHistoryRequests, chartStatisticsRequests } from "./model.js";

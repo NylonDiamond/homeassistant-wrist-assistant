@@ -110,8 +110,9 @@ def build_things(
     """The room's rows and how many more there were past ``MAX_THINGS``.
 
     ``entries`` are the area's registry entries as ``{"entity_id",
-    "disabled", "hidden", "category"}``, ``hidden`` true only for a thing the
-    user hid. A thing is listed when its domain is a room domain, it is not
+    "disabled", "hidden", "category", "full_name"}``, ``hidden`` true only for
+    a thing the user hid and ``full_name`` what to call it when its friendly
+    name is not enough ("Channel 1"). A thing is listed when its domain is a room domain, it is not
     disabled or hidden, it has no category, the user may read it and it has
     a state. ``keep`` (the asked entity) skips the hidden and category test.
     """
@@ -133,7 +134,9 @@ def build_things(
         if found is None:
             continue
         seen.add(entity_id)
-        rows.append(thing_dict(entity_id, found[0], found[1]))
+        row = thing_dict(entity_id, found[0], found[1])
+        row["name"] = entry.get("full_name") or row["name"]
+        rows.append(row)
     rows.sort(
         key=lambda row: (
             row["state"] == "unavailable",
@@ -214,7 +217,7 @@ def _room(hass: Any, entity_id: str, user: Any) -> tuple[dict[str, Any] | None, 
     from homeassistant.helpers import device_registry as dr
     from homeassistant.helpers import entity_registry as er
 
-    from .device_lookup import effective_area_id
+    from .device_lookup import effective_area_id, full_entity_name
 
     entities = er.async_get(hass)
     devices = dr.async_get(hass)
@@ -237,6 +240,7 @@ def _room(hass: Any, entity_id: str, user: Any) -> tuple[dict[str, Any] | None, 
             # A group hides its members (hidden_by integration): those stay.
             "hidden": getattr(getattr(item, "hidden_by", None), "value", None) == "user",
             "category": getattr(item.entity_category, "value", item.entity_category),
+            "full_name": full_entity_name(devices, item, hass.states),
         }
         for item in entities.entities.values()
         if domain_of(item.entity_id) in ROOM_DOMAINS and area_of(item) == area.id

@@ -615,9 +615,10 @@ class _Registries:
             return self.area_name(entry.area_id)
         return self.area_name(effective_area_id(self.devices, device))
 
+    def device_name(self, device: Any) -> str | None:
+        from .device_lookup import full_device_name
 
-def _device_name(device: Any) -> str | None:
-    return _text(getattr(device, "name_by_user", None)) or _text(getattr(device, "name", None))
+        return full_device_name(self.devices, device)
 
 
 def _battery_rows(hass: Any, regs: _Registries, may_read: Callable[[str], bool]) -> list[dict[str, Any]]:
@@ -637,7 +638,7 @@ def _battery_rows(hass: Any, regs: _Registries, may_read: Callable[[str], bool])
             if is_portable(getattr(entry, "platform", None), names):
                 continue
             friendly = _text(state.attributes.get("friendly_name")) or state.entity_id
-            name = _device_name(device) or _BATTERY_WORD.sub("", friendly) or friendly
+            name = regs.device_name(device) or _BATTERY_WORD.sub("", friendly) or friendly
             level = reading["level"]
             rows.append(
                 {
@@ -754,7 +755,7 @@ def _offline(
                 tv = tv or (state.attributes.get("device_class") or entry.device_class or entry.original_device_class) == "tv"
         if not readable:
             continue
-        name = _device_name(device) or device_id
+        name = regs.device_name(device) or device_id
         slow = is_slow_device([name, getattr(device, "name", None), getattr(device, "model", None)], tv)
         status, since = device_offline(seen, now, slow)
         if status == "ok":

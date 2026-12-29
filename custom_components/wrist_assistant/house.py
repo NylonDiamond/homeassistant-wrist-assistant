@@ -344,9 +344,10 @@ def plan_lockup(
     """The house as Lock Up sees it.
 
     ``entries`` are registry entries as ``{"entity_id", "disabled", "hidden",
-    "category", "area", "device_class"}``, ``area`` true when the entity or
-    its device has one and ``device_class`` the registry's, read when the
-    state has none. ``state_of`` answers ``(state, attributes, since)``.
+    "category", "area", "device_class", "full_name"}``, ``area`` true when the
+    entity or its device has one, ``device_class`` the registry's, read when
+    the state has none, and ``full_name`` what to call it when its friendly
+    name is not enough ("Channel 1"). ``state_of`` answers ``(state, attributes, since)``.
     Answers ``things``, ``open``, ``alarm``, ``secure`` and ``all``.
     """
     skip_set, add_set = set(skip), set(add)
@@ -400,6 +401,8 @@ def plan_lockup(
             rule = "out"
         else:
             rule = "in"
+        # Only what is told: the rule above reads the friendly name.
+        name = entry.get("full_name") or name
         every.append({"entity_id": entity_id, "name": name, "kind": row_kind, "rule": rule})
         if rule not in ("in", "added"):
             continue
@@ -587,7 +590,7 @@ def _lockup(hass: Any, user: Any, house: _House) -> dict[str, Any]:
     from homeassistant.helpers import device_registry as dr
     from homeassistant.helpers import entity_registry as er
 
-    from .device_lookup import effective_area_id
+    from .device_lookup import effective_area_id, full_entity_name
 
     devices = dr.async_get(hass)
 
@@ -604,6 +607,7 @@ def _lockup(hass: Any, user: Any, house: _House) -> dict[str, Any]:
             "category": getattr(item.entity_category, "value", item.entity_category),
             "area": has_area(item),
             "device_class": item.device_class or item.original_device_class,
+            "full_name": full_entity_name(devices, item, hass.states),
         }
         for item in er.async_get(hass).entities.values()
         if domain_of(item.entity_id) in LOCKUP_DOMAINS
