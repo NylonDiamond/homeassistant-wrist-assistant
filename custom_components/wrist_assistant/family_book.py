@@ -557,6 +557,11 @@ class FamilyBook:
             count += whole is True
         return count + int(self._kids[kid]["run"])
 
+    def ids(self) -> dict[str, list[str]]:
+        """Who and what is in the book, by id alone: what a ready-made page asks
+        to know whether it has something to show."""
+        return {"kids": list(self._kids), "babies": list(self._babies), "medicines": list(self._medicines)}
+
     # ── chores ────────────────────────────────────────────────────────
 
     def chores_get(self, who: Who) -> dict[str, Any]:
