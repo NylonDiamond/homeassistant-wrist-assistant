@@ -7,6 +7,7 @@ WebSocket it already holds and as the signed-in user:
     wrist_assistant/script_fields_get  {entity_id}
     wrist_assistant/prices_get         {entity_id}
     wrist_assistant/usual_get          {entity_id}
+    wrist_assistant/usual_day_get      {entity_id}
     wrist_assistant/tile_marks_get     {entity_ids}
     wrist_assistant/reported_get       {entity_ids}
 
@@ -32,6 +33,7 @@ from .reported import ReportedError, async_reported
 from .script_fields import ScriptFieldsError, async_script_fields
 from .tile_marks import TileMarkError
 from .usual import UsualError, async_usual
+from .usual_day import async_usual_day
 
 
 @callback
@@ -40,6 +42,7 @@ def async_register_media_picks_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_script_fields_get)
     websocket_api.async_register_command(hass, ws_prices_get)
     websocket_api.async_register_command(hass, ws_usual_get)
+    websocket_api.async_register_command(hass, ws_usual_day_get)
     websocket_api.async_register_command(hass, ws_tile_marks_get)
     websocket_api.async_register_command(hass, ws_reported_get)
 
@@ -88,6 +91,18 @@ async def ws_usual_get(hass: HomeAssistant, connection: ActiveConnection, msg: d
     """Today beside a usual day, as the signed ``usual_get`` answers it."""
     try:
         reply = await async_usual(hass, msg["entity_id"], connection.user.id)
+    except UsualError as err:
+        connection.send_error(msg["id"], err.code, err.message)
+        return
+    connection.send_result(msg["id"], reply)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "wrist_assistant/usual_day_get", vol.Required("entity_id"): str})
+@websocket_api.async_response
+async def ws_usual_day_get(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """How a sensor goes on a usual day, as the signed ``usual_day_get`` answers it."""
+    try:
+        reply = await async_usual_day(hass, msg["entity_id"], connection.user.id)
     except UsualError as err:
         connection.send_error(msg["id"], err.code, err.message)
         return

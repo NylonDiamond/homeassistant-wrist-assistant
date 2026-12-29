@@ -105,7 +105,7 @@ export function deviceOffer(host: AddTileHost, c: WatchAddCandidate, look?: Tile
         kind: "entity", ...add, ...(own === name ? {} : { friendlyName: own }),
         // Its live tile, when its kind has one, at the size that has here. The
         // plain one where a device of the page does not draw live tiles.
-        ...(plain ? {} : { live: { device: hostDevice(host), found: liveFoundRoles(host.hass, c.entityId), ...(look?.face === undefined ? {} : { face: look.face.id }) } }),
+        ...(plain ? {} : { live: { device: hostDevice(host), found: liveFoundRoles(host.hass, c.entityId), off: { looksOff: host.looksOff, subjectsOff: host.subjectsOff }, ...(look?.face === undefined ? {} : { face: look.face.id }) } }),
         ...(look === undefined || look.face !== undefined || look.control === WATCH_TILE_CONTROL_ABSENT ? {} : { control: look.control }),
       };
     },

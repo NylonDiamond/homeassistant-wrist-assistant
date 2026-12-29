@@ -11,7 +11,7 @@ import { type TemplateResult, css, html, nothing } from "lit";
 import { uiIcon } from "../ui-icons.js";
 import { watchAddStyleSample } from "./add-tile-samples.js";
 import { type TileSettingsHost, hostDevice } from "./editor-host.js";
-import { DRESS_KEY, DRESS_NONE, LIVE_DRESS_LIST, liveDressEntry } from "./live/dress/list.js";
+import { DRESS_KEY, DRESS_NONE, liveDressEntry, offeredDresses } from "./live/dress/list.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, WATCH_SCREENS_KEY } from "./model.js";
 import { pickedMixed } from "./multi-pick.js";
 import { setWatchPageDress } from "./page-settings-model.js";
@@ -52,7 +52,8 @@ interface StyleCard {
   ground: string | undefined;
 }
 
-const styles = (): StyleCard[] => LIVE_DRESS_LIST.map((one) => ({ value: one.id, name: one.name, ground: one.colors.page }));
+/** Those offered, and the one in use. */
+const styles = (now: unknown): StyleCard[] => offeredDresses(now).map((one) => ({ value: one.id, name: one.name, ground: one.colors.page }));
 
 /** The room of a sample. */
 const ROOM = { width: 104, height: 66 } as const;
@@ -105,7 +106,7 @@ function note(text: string | undefined): TemplateResult | typeof nothing {
   return text === undefined ? nothing : html`<div class="hint warn keep ts-under" role="status">${text}</div>`;
 }
 
-/** The page's Style: the app's own, then the 14. `page` is what is stored. */
+/** The page's Style: the app's own, then those offered. `page` is what is stored. */
 export function renderPageStyle(sh: TileSettingsHost, plain: boolean): TemplateResult {
   const dress = sh.page[DRESS_KEY];
   const known = liveDressEntry(dress);
@@ -114,7 +115,7 @@ export function renderPageStyle(sh: TileSettingsHost, plain: boolean): TemplateR
   const set = (card: StyleCard) => (d: WatchPagesDocument) => setWatchPageDress(d, sh.pageId, card.value);
   return html`${renderStyles({
     host: sh, label: "Page style",
-    cards: [{ value: undefined, name: STYLE_WORDS.own, ground: undefined }, ...styles()],
+    cards: [{ value: undefined, name: STYLE_WORDS.own, ground: undefined }, ...styles(dress)],
     now: dress === undefined || known !== undefined ? { value: known?.id } : undefined,
     sample: (card) => watchAddStyleSample(page, card.value, device),
     deps: [pageKey(page), device, sh.icons, sh.pictureKey],
@@ -139,7 +140,7 @@ export function tileStyleOffered(host: Pick<TileSettingsHost, "domainStyle" | "s
   return host.domainStyle !== true && level !== "kind" && level !== "page";
 }
 
-/** A tile's own Style: the page's, the app's own, then the 14, each drawn with
+/** A tile's own Style: the page's, the app's own, then those offered, each drawn with
  * the tile itself. */
 export function renderTileStyle(host: TileSettingsHost): TemplateResult {
   const { tile } = host;
@@ -154,7 +155,7 @@ export function renderTileStyle(host: TileSettingsHost): TemplateResult {
     host, label: "Tile style",
     cards: [
       { value: undefined, name: `${STYLE_WORDS.page} (${ofPage?.name ?? "the app's own"})`, ground: ofPage?.colors.page },
-      { value: DRESS_NONE, name: STYLE_WORDS.own, ground: undefined }, ...styles(),
+      { value: DRESS_NONE, name: STYLE_WORDS.own, ground: undefined }, ...styles(dress),
     ],
     now: mixed || !known ? undefined : { value: dress as string | undefined },
     sample: (card) => {

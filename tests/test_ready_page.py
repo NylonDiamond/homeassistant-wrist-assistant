@@ -399,7 +399,7 @@ def test_an_iphones_live_tiles_are_told_by_the_app_or_by_its_stored_version(ops)
     for version, build, said, live, newer, looks, subjects in (
         ("3.2.4", "9", None, False, False, False, False), ("3.3.0", "5", None, False, False, False, False),
         ("3.3.0", "6", None, True, True, False, False), ("3.3.0", "6", False, False, True, False, False),
-        ("3.3.0", "8", None, True, True, True, False), ("3.3.0", "9", None, True, True, True, True),
+        ("3.3.0", "9", None, True, True, True, False), ("3.3.0", "10", None, True, True, True, True),
         ("3.3.1", "1", None, True, True, True, True),
         # One that says so may be from before the newer pages.
         ("3.3.0", "5", True, True, False, False, False), (None, None, True, True, False, False, False),

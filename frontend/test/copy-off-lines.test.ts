@@ -33,7 +33,7 @@ describe("a page on its way to another device", () => {
   });
 
   it("says it of the tiles for new subjects, to apps that draw the later looks", () => {
-    const newest = device("Newest iPhone", "3.3.0", "9");
+    const newest = device("Newest iPhone", "3.3.0", "10");
     const candle = liveFace("waxcandle")!, board = candle.board;
     candle.board = 53;
     try {

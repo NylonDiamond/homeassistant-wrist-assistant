@@ -59,7 +59,7 @@ def test_the_table_is_the_panels_byte_for_byte() -> None:
 
 
 def test_the_table_has_every_look_and_page() -> None:
-    assert (len(lt.FACES), len(lt.PAGES)) == (317, 48)
+    assert (len(lt.FACES), len(lt.PAGES)) == (332, 48)
     # What a rule may say. A new word here needs a line in _fit_holds, in _score
     # and _shows, and in the panel and the apps.
     fits = {key for face in lt.FACES.values() for fit in face["fits"] for key in fit}
@@ -121,6 +121,15 @@ def test_a_new_live_tile_is_the_panels(case: dict) -> None:
     assert {key: tile[key] for key in case["tile"]} == case["tile"]
     assert ("tileControl" in tile) == ("tileControl" in case["tile"])
     assert ("live" in tile) == ("live" in case["tile"])
+
+
+def test_a_new_tile_starts_as_the_older_look_on_an_older_app() -> None:
+    scale = {"entity_id": "sensor.scale", "state": "72", "attributes": {"device_class": "weight"}}
+    plain = nt.new_entity_tile("sensor.scale", "t", {"themeOverride": nt.DEFAULT_THEME})
+    assert nt.as_live_tile(plain, scale, "iphone")["live"] == {"face": "weight"}
+    old = nt.as_live_tile(plain, scale, "iphone", subjects=False)
+    assert "live" not in old
+    assert [old["colSpan"], old["rowSpan"]] == lt.FACES["stepscale"]["size"]["iphone"]["first"]
 
 
 def test_a_stored_face_goes_by_the_kind_alone() -> None:

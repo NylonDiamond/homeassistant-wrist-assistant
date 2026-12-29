@@ -611,12 +611,14 @@ def tile_faces(tile: Mapping[str, Any]) -> list[str]:
     return list(dict.fromkeys(face for face, named in found if named or not older or face not in LOOK_FACES))
 
 
-def modern_face(face: str, row: Mapping[str, Any] | None = None, subjects: bool = True) -> str:
+def modern_face(
+    face: str, row: Mapping[str, Any] | None = None, subjects: bool = True, looks: bool = True
+) -> str:
     """The look a ready-made page and a new tile take in place of this one: the
     table's ``modern`` when it fits the thing (``row``, none for a tile with no
-    single entity) and the app draws it (``subjects``), else the same."""
+    single entity) and the app draws it (``subjects``, ``looks``), else the same."""
     new = MODERN.get(face)
-    if new is None or (not subjects and new in SUBJECT_FACES):
+    if new is None or (not subjects and new in SUBJECT_FACES) or (not looks and new in LOOK_FACES):
         return face
     if row is None:
         return new if any(fit.get("none") for fit in FACES[new]["fits"]) else face

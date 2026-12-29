@@ -85,10 +85,10 @@ def usual(rows: Iterable[tuple[float, float]], now: datetime) -> tuple[float, fl
 # ── on a real Home Assistant ──────────────────────────────────────────
 
 
-async def async_usual(hass: Any, entity_id: Any, user_id: str | None) -> dict[str, Any]:
-    """The ``usual_get`` reply's fields beside ``ok``."""
+async def async_readable(hass: Any, entity_id: Any, user_id: str | None) -> Any:
+    """The state of an entity this user may read, in a home that keeps history;
+    :class:`UsualError` for any other."""
     from homeassistant.auth.permissions.const import POLICY_READ
-    from homeassistant.util import dt as dt_util
 
     if not isinstance(entity_id, str) or "." not in entity_id:
         raise UsualError("invalid", "entity_id is required")
@@ -101,7 +101,14 @@ async def async_usual(hass: Any, entity_id: Any, user_id: str | None) -> dict[st
         raise UsualError("not_found", "no such entity")
     if "recorder" not in hass.config.components:
         raise UsualError("no_history", "Home Assistant keeps no history")
+    return state
 
+
+async def async_usual(hass: Any, entity_id: Any, user_id: str | None) -> dict[str, Any]:
+    """The ``usual_get`` reply's fields beside ``ok``."""
+    from homeassistant.util import dt as dt_util
+
+    state = await async_readable(hass, entity_id, user_id)
     now = dt_util.now()
     midnight = dt_util.start_of_local_day()
     by_now, day, days = usual(await _hours(hass, entity_id, midnight), now)

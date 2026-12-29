@@ -33,11 +33,40 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from typing import Any
 
-from .live_home import GATE_CLASSES, OPENING_CLASSES, ROUTINE_SHADE_CLASSES, SHADE_CLASSES, Home, Row
-from .live_page_maker import HIGH, MAX_CAMERAS, Band, Maker, Tile, grow, is_routine_shade, pair, spread, wide
+from .live_home import (
+    GATE_CLASSES,
+    OPENING_CLASSES,
+    ROUTINE_SHADE_CLASSES,
+    SHADE_CLASSES,
+    Home,
+    Row,
+)
+from .live_page_maker import (
+    HIGH,
+    MAX_CAMERAS,
+    Band,
+    Maker,
+    Tile,
+    grow,
+    is_routine_shade,
+    pair,
+    spread,
+    wide,
+)
 from .live_pages_looks import LOOK_LAYOUTS, LOOK_WHY, STYLES, look_asks
+from .live_pages_looks import _carried as carried
 from .live_pages_more import MORE_LAYOUTS, MORE_WHY, more_asks
-from .live_pages_subjects import SUBJECT_LAYOUTS, SUBJECT_WHY, in_order, is_filled, subject_asks
+from .live_pages_more import _low as low_of
+from .live_pages_more import _packages as packages
+from .live_pages_more import _trash_days as trash_days
+from .live_pages_subjects import (
+    SUBJECT_LAYOUTS,
+    SUBJECT_WHY,
+    in_order,
+    is_filled,
+    subject_asks,
+)
+from .live_rows import Thing, big_room, free, rows_of, settle, thing, whole
 from .live_tiles import (
     DRESS_KEY,
     FACES,
@@ -77,8 +106,8 @@ MAX_TIMERS = 2
 MAX_ROOM_THINGS = 48
 
 # How long the mocks' own pages are, in rows. Extras stop there.
-_CLIMATE_ROWS = {"iphone": 26, "watch": 21}
-_TV_ROWS = 21
+_CLIMATE_ROWS = {"iphone": 27, "watch": 22}
+_TV_ROWS = 24
 
 # The volumes people use, in percent.
 _VOLUME_MARKS = ["Quiet=18", "Normal=34", "Movie=55"]
@@ -108,17 +137,25 @@ _WHY = {
 
 
 def _home(m: Maker, _pick: Any) -> list[Band]:
-    home = m.home
+    """The sky over the house, the rooms people are in, the front door and who
+    is on the way, then what comes and goes."""
+    home, low = m.home, low_of(m)
     rooms = home.lit_rooms()
-    out: list[Band] = []
+    door = home.locks()[:1]
+    several = len(home.people()) >= 2
+    if several and m.looks:
+        who = wide(m.free("homeline", "Who Is Here"), low)
+    else:
+        # An app from before that line shows where they are.
+        who = wide(m.people_map(), 4) if m.phone and not m.looks else []
+    out = rows_of(m, whole(m, m.weather(), *(((12, 9), (12, 8)) if m.phone else ((12, 6),))))
     if m.phone:
-        out += pair(m.weather(), m.people_map(), 4, 3, 5)
         tiles = [m.room(area_id) for area_id in rooms[: MAX_ROOMS["iphone"]]]
-        out += wide(tiles[0], 5) if tiles else []
-        if len(tiles) == 2:
-            out += wide(tiles[1], 5)
-        else:
-            out += spread(tiles[1:3], {2: 4}) + spread(tiles[3:], m.high["room"])
+        out += spread(tiles[:2], {1: 5, 2: 4})
+        out += m.spread("lock", m.locks(door))
+        out += who
+        out += rows_of(m, *_comes_and_goes(m))
+        out += spread(tiles[2:], m.high["room"])
         out += wide(m.player(home.speaker()), 2)
         return out + pair(m.house("leaving"), m.house("lockup"), 2, 2, 2)
     most = MAX_ROOMS["watch"]
@@ -129,7 +166,18 @@ def _home(m: Maker, _pick: Any) -> list[Band]:
     if len(tiles) % 2:
         out += wide(tiles.pop(0), 5)
     out += spread(tiles, m.high["room"])
-    return out + wide(m.house("leaving"), 3) + wide(m.house("lockup"), 3)
+    out += m.spread("lock", m.locks(door)) + who
+    return out + wide(m.house("leaving"), low) + wide(m.house("lockup"), low)
+
+
+def _comes_and_goes(m: Maker) -> list[Thing | None]:
+    """The trash and the packages, side by side."""
+    days = trash_days(m.home)
+    box = packages(m)[0]
+    return [
+        free(m, "trashday", lambda: m.free("trashday", "Trash Day"), ((6, 4),), ((6, 5),)) if days else None,
+        free(m, "packages", lambda: box, ((6, 4),), ((6, 5),)) if box is not None else None,
+    ]
 
 
 def _security(m: Maker, _pick: Any) -> list[Band]:
@@ -173,6 +221,8 @@ def _night(m: Maker, pick: str | None) -> list[Band]:
 
 
 def _climate(m: Maker, _pick: Any) -> list[Band]:
+    """The house's own thermostat, large, how warm each room is, then the air,
+    the shades and the hot water."""
     home = m.home
     climates = home.climates()
     rooms = home.temperatures()
@@ -180,31 +230,35 @@ def _climate(m: Maker, _pick: Any) -> list[Band]:
     # The first of each side by side, then the rest.
     air_rows = [*air[:1], *damp[:1], *air[1:], *damp[1:]]
     others, fans, shades = climates[1:], home.of("fan"), home.shades()
+    heaters = home.of("water_heater")[:1] if m.phone else []
+    # What the large tile says is not said again.
+    first = climates[0]["area_id"] if climates else None
+    apart = [row for row in rooms if domain_of(row["id"]) == "sensor" and (first is None or row["area_id"] != first)]
 
     def build(count: Mapping[str, int]) -> list[Band]:
         out: list[Band] = []
         if climates:
-            out += wide(m.entity("climate", climates[0]), 8 if m.phone else 11)
-        if len(rooms) >= 2:
+            out += rows_of(m, thing(m, climates[0], "climate", phone=((12, 9), (12, 8)), watch=((12, 12), (12, 11)), in_room=False))
+        if climates and m.phone and len(apart) in (3, 6):
+            out += spread([m.entity("sensor", row, home.area_names.get(row["area_id"] or "")) for row in apart], {3: 4})
+        elif len(rooms) >= 2:
             tile = m.free("temps", "Rooms", {"rooms": [row["id"] for row in rooms]}, held=("rooms",))
             out += wide(tile, 4 if m.phone else 7)
         out += m.spread("climate", [m.entity("climate", row) for row in others[: count["others"]]])
-        tiles = [
-            m.entity("humid" if domain_of(row["id"]) == "humidifier" else "sensor", row)
+        here = [
+            thing(m, row, "humid" if domain_of(row["id"]) == "humidifier" else "sensor", phone=((6, 4),), watch=((12, 3),), in_room=False)
             for row in air_rows[: count["air"]]
         ]
-        if m.phone:
-            damp_last = bool(tiles) and domain_of(air_rows[len(tiles) - 1]["id"]) == "humidifier"
-            out += spread(tiles, {1: 4 if damp_last else 2, 2: 4})
-        else:
-            out += spread(tiles, {1: 3}, 1)
-        out += m.spread("fan", [m.entity("fan", row) for row in fans[: count["fans"]]])
-        return out + m.spread("shade", m.shades(shades[: count["shades"]]))
+        here += [thing(m, row, "fan", phone=((6, 4),), watch=((12, 4),), in_room=False) for row in fans[: count["fans"]]]
+        out += _in_twos(m, here)
+        below = [thing(m, row, _cover_look(row), phone=((6, 5),), watch=((6, 6),), in_room=False) for row in shades[: count["shades"]]]
+        below += [thing(m, row, "heater", phone=((6, 5),), in_room=False) for row in heaters]
+        return out + _in_twos(m, below)
 
     # One more thermostat is shown when there is room for it; a home with a
     # thermostat in every room has them all.
     several = len(others) if len(others) >= 2 else 0
-    start = {"others": several, "air": 2, "fans": 2, "shades": 2}
+    start = {"others": several, "air": 1, "fans": 1, "shades": 1 if heaters else 2}
     if not m.phone:
         start = {"others": several, "air": 1, "fans": 0, "shades": 0}
     most = {
@@ -217,6 +271,17 @@ def _climate(m: Maker, _pick: Any) -> list[Band]:
     # No room to compare with another: the numbers there are.
     sensors = [m.entity("sensor", row) for row in home.of("sensor", classes={"temperature"})[:6]]
     return m.spread("sensor", sensors, 2) + out
+
+
+def _in_twos(m: Maker, things: Sequence[Thing | None]) -> list[Band]:
+    here = [one for one in things if one is not None]
+    return [band for at in range(0, len(here), 2) for band in rows_of(m, *here[at : at + 2])]
+
+
+def _cover_look(row: Row) -> str:
+    """What a cover is; one that never said so may be a gate, and opens with
+    a slide."""
+    return first_face(row, looks=False) or "lock"
 
 
 def tv_parts(m: Maker, tv: Row) -> tuple[Tile, Tile | None, Tile | None, Tile | None, Tile | None]:
@@ -256,7 +321,7 @@ def _tv(m: Maker, pick: str | None) -> list[Band]:
     shades = home.shades(room) if room else []
     screen, keys, sound, apps, movie = tv_parts(m, tv)
     if not m.phone:
-        out = wide(screen, 3)
+        out = rows_of(m, whole(m, screen, (12, 9), (12, 6)))
         if keys is not None and sound is not None:
             out.append([(8, [(keys, 9)]), (4, [(sound, 9)])])
         else:
@@ -265,7 +330,7 @@ def _tv(m: Maker, pick: str | None) -> list[Band]:
         return out + spread(m.lights(lamps[: 1 if keys is not None else 3]), {1: 3}, 1)
 
     def build(count: Mapping[str, int]) -> list[Band]:
-        out = wide(screen, 5) + wide(sound, 2)
+        out = rows_of(m, whole(m, screen, (12, 8), (12, 5))) + wide(sound, 2)
         near = sorted(lamps[: min(2, count["lights"])], key=lambda row: row["name"].casefold())
         more = lamps[2 : count["lights"]]
         if keys is None:
@@ -335,22 +400,29 @@ def _cleaning(m: Maker, _pick: Any) -> list[Band]:
 
 
 def _energy(m: Maker, _pick: Any) -> list[Band]:
+    """What the house uses now, large; then the sun and the battery, the day,
+    the car and what can be turned off."""
     home = m.home
     if not home.energy:
         return []
-    out = wide(m.free("energy", "Home"), 6)
+    now = m.free("energy", "Home")
+    out = rows_of(m, whole(m, now, *(((12, 8),) if m.phone else ((12, 9), (12, 7)))))
     metered = home.meters or home.of("sensor", classes={"power"})
     top = m.free("usebar", "Using the most") if metered else None
     today = m.free("daychart", "Used today")
+    solar = "solar" in home.sources
+    sun = free(m, "suntree", lambda: m.free("suntree", "Sun Today"), ((6, 5),), ((6, 6),)) if solar and m.subjects else None
     if not m.phone:
         return out + wide(top, 7) + wide(today, 5)
-    out += pair(top, today, 5, 5, 5)
     heaters = home.of("water_heater")
-    out += pair(
-        m.car(home.cars[0]) if home.cars else None,
-        m.entity("heater", heaters[0]) if heaters else None,
-        4, 6, 4,
-    )
+    heater = thing(m, heaters[0] if heaters else None, "heater", phone=((6, 5), (6, 4)), in_room=False)
+    car = whole(m, m.car(home.cars[0]), *(((6, 4),) if heater is not None and sun is None else ()), (12, 6)) if home.cars else None
+    # The mock's order: the sun and the day, what draws the most, the car.
+    if sun is not None:
+        out += rows_of(m, sun, whole(m, today, (6, 5)))
+        out += rows_of(m, whole(m, top, (6, 5)), heater) + rows_of(m, car)
+    else:
+        out += pair(top, today, 5, 5, 5) + rows_of(m, car, heater)
     plugs = home.plugs()[:MAX_PLUGS]
     if plugs:
         tiles = [m.plug(row, meter) for row, meter in plugs]
@@ -379,6 +451,8 @@ def _family(m: Maker, _pick: Any) -> list[Band]:
 
 
 def _morning(m: Maker, _pick: Any) -> list[Band]:
+    """What is next today, large; then the button that starts the day, the
+    coffee, the weather and the car."""
     home = m.home
     kitchen = next(iter(home.rooms_of("kitchen")), None)
     living = home.rooms_of("living")[:1]
@@ -404,16 +478,28 @@ def _morning(m: Maker, _pick: Any) -> list[Band]:
     calendar = m.entity("calendar", calendars[0]) if calendars else None
     weather = m.weather()
     if not m.phone:
-        return wide(weather, 6) + wide(calendar, 3) + wide(routine, 3)
+        return rows_of(m, whole(m, calendar, (12, 8), (12, 6))) + wide(weather, 6) + wide(routine, 3)
     # One shade of each room before a second of any.
     first = [next((row for row in shades if row["area_id"] == area_id), None) for area_id in wakes]
     shown = [row for row in first if row is not None]
     shown = [*shown, *(row for row in shades if row not in shown)][:2]
-    out = wide(routine, 5) + wide(calendar, 4)
-    out += pair(weather, m.plug(coffee, home.meter(coffee)) if coffee is not None else None, 4, 3, 2)
-    out += m.spread("shade", m.shades(shown))
-    out += wide(m.entity("light", light) if light is not None else None, 2)
-    return out + wide(m.cabin(home.cars[0], "Car") if home.cars else None, 2)
+    sky = whole(m, weather, (6, 4), (12, 3))
+    out = rows_of(m, whole(m, calendar, (12, 8), (12, 5))) if calendar is not None else rows_of(m, whole(m, weather, (12, 9), (12, 8)))
+    out += rows_of(
+        m,
+        whole(m, routine, (6, 4), (12, 5)),
+        whole(m, m.plug(coffee, home.meter(coffee)), (6, 4), (12, 2)) if coffee is not None else None,
+    )
+    cabin = m.cabin(home.cars[0], "Car") if home.cars else None
+    out += rows_of(
+        m, sky if calendar is not None else None, whole(m, cabin, (6, 4), (12, 2))
+    )
+    things, rings = carried(home, 3)
+    if things and m.looks:
+        roles = {"things": things, **({"ring": rings} if rings else {})}
+        out += rows_of(m, free(m, "doorhooks", lambda: m.free("doorhooks", "By the Door", roles, held=tuple(roles)), ((12, 4),)))
+    out += _in_twos(m, [thing(m, row, _cover_look(row), phone=((6, 4),), in_room=False) for row in shown])
+    return out + wide(m.entity("light", light) if light is not None else None, 2)
 
 
 def _kitchen(m: Maker, pick: str | None) -> list[Band]:
@@ -471,7 +557,7 @@ def _outside(m: Maker, _pick: Any) -> list[Band]:
         lights = m.lights(rows[:4], in_room=False)
         few = not (lights or doors or camera)
         return [
-            *wide(m.weather(), 6),
+            *rows_of(m, whole(m, m.weather(), (12, 8), (12, 6))),
             *m.spread("light", lights),
             *([] if lights else m.spread("valve", valves[:2])),
             *spread(doors[:3], {1: 3}, 1),
@@ -482,7 +568,7 @@ def _outside(m: Maker, _pick: Any) -> list[Band]:
     lights = m.lights(rows[:6], in_room=False)
     growing = [*lights, *valves[:3]]
     return [
-        *wide(m.weather(), 8),
+        *rows_of(m, whole(m, m.weather(), (12, 9), (12, 8))),
         *camera,
         *spread(growing, {1: 2 if lights else 4, 2: 4, 3: 5}),
         *spread(doors[:6], {1: 2, 2: 2}),
@@ -548,8 +634,8 @@ def live_room_rows(home: Home, area_id: str) -> list[Row]:
     return [row for row in home.rows if row["area_id"] == area_id and row["id"] in kept]
 
 
-def _room_bands(m: Maker, rows: Sequence[Row]) -> list[Band]:
-    """A room from the top: its camera, its lights, shades and windows, how
+def _room_bands(m: Maker, area_id: str, rows: Sequence[Row]) -> list[Band]:
+    """A room from the top: the whole room, where it has lights to speak of, its camera, its lights, shades and windows, how
     warm it is, what plays, its machines and doors, then the rest as small
     buttons."""
     home = m.home
@@ -590,7 +676,7 @@ def _room_bands(m: Maker, rows: Sequence[Row]) -> list[Band]:
         for row in take(lambda row: row["id"] in meters or first_face(row, looks=False) == "plug", 8)
     ]
     numbers = tiles("number", of("number", "input_number", most=4))
-    out: list[Band] = []
+    out = rows_of(m, big_room(m, area_id)) if len(lights) >= 2 else []
 
     if m.phone:
         out += camera
@@ -664,7 +750,9 @@ def live_page(
     for has no tiles."""
     asked = page_asks(home, page)
     pick = pick if asked and any(option["id"] == pick for option in asked["options"]) else None
-    bands = _LAYOUTS[page](Maker(home, device_kind, new_id, subjects), pick)
+    # The children's page keeps its fun looks.
+    maker = Maker(home, device_kind, new_id, subjects, older=page == "kids", looks=page in LOOKS_PAGE_IDS)
+    bands = settle(maker, _LAYOUTS[page](maker, pick))
     if page != "style":
         return _lay(bands, page_id, name or PAGES[page]["name"], PAGES[page]["icon"], new_id)
     # The one page in a whole style, which is its name too.
@@ -684,7 +772,8 @@ def live_room_page(
 ) -> dict[str, Any]:
     """A room's page of live tiles. ``rows`` are of ``home`` (``home.by_id``)."""
     room = home.area_names[area_id]
-    bands = _room_bands(Maker(home, device_kind, new_id, subjects), rows)
+    maker = Maker(home, device_kind, new_id, subjects)
+    bands = settle(maker, _room_bands(maker, area_id, rows))
     return _lay(bands, page_id, name or room, room_icon(room), new_id)
 
 

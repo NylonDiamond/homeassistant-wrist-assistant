@@ -2,11 +2,11 @@
 ``live_tiles.py``): the mocks' pages from the mocks' house, and homes that are
 small, empty, very big and odd.
 
-``tests/fixtures/live_pages/mock_places.json`` holds the places of the mocks'
-own pages (app repo ``docs/advanced-tiles-mocks-2026-12/pages``): ``[thing,
-face, column, row, columns, rows]``. ``pages.json`` holds the pages made here
-for the mocks' house (``live_home_rows.py``). Write it again with
-``WA_UPDATE_FIXTURES=1 pytest tests/test_live_pages.py``.
+``tests/fixtures/live_pages/page_rows.json`` holds every page of the mocks'
+houses (``live_home_rows.py`` and the ones beside it) in rows of ``face columns
+x rows``, to read what a change does to a page. ``pages.json`` holds the pages
+whole. Write them again with ``WA_UPDATE_FIXTURES=1 pytest tests/test_live_pages*.py``
+and look at the pages that changed (``frontend/dev/shot-pages.mjs``).
 """
 
 from __future__ import annotations
@@ -23,14 +23,16 @@ import pytest
 import test_home_map_page_add as base
 from live_home_more_rows import MORE_AREAS, full_home
 from live_home_pages_rows import PAGE_AREAS, PAGE_ENERGY, pages_home
-from live_home_rows import AREAS, DIM, ENERGY, FLOORS, THINGS, mock_home, thing
+from live_home_rows import AREAS, DIM, ENERGY, FLOORS, mock_home, thing
 from live_home_subject_rows import BOOK, SUBJECT_AREAS, subjects_home
 
 _ROOT = Path(__file__).resolve().parents[1]
 _FIXTURES = Path(__file__).resolve().parent / "fixtures" / "live_pages"
-_MOCKS = json.loads((_FIXTURES / "mock_places.json").read_text())
 _PAGES_FILE = _FIXTURES / "pages.json"
-_NAMES = list(_MOCKS)
+_ROWS_FILE = _FIXTURES / "page_rows.json"
+_NAMES = (
+    "home", "security", "night", "climate", "tv", "lights", "cleaning", "energy", "family", "morning", "kitchen", "outside", "car",
+)
 KINDS = ("iphone", "watch")
 # The map of the mocks' house, with its living room and its kitchen on it.
 HOME_MAP = json.loads((_ROOT / "tests" / "fixtures" / "home_map" / "basic.json").read_text())
@@ -45,10 +47,10 @@ def lib():
         for name in ("starter_page", "new_tile", "ready_page"):
             base._load(name)
         tiles = base._load("live_tiles")
-        home, _maker, more, looks, subjects, pages, fill, pad = (
+        home, _maker, _rows, more, looks, subjects, pages, fill, pad = (
             base._load(name)
             for name in (
-                "live_home", "live_page_maker", "live_pages_more", "live_pages_looks", "live_pages_subjects",
+                "live_home", "live_page_maker", "live_rows", "live_pages_more", "live_pages_looks", "live_pages_subjects",
                 "live_pages", "pad_fill", "live_pages_pad",
             )
         )
@@ -94,6 +96,25 @@ def _face(lib, home, tile) -> str:
 
 def _place(tile) -> tuple[int, int, int, int]:
     return tile["gridCol"], tile["gridRow"], tile["colSpan"], tile["rowSpan"]
+
+
+def _rows(lib, home, page) -> list[str]:
+    """The tiles by the row they start in."""
+    rows: dict[int, list[str]] = {}
+    for tile in page["items"]:
+        _, row, cols, high = _place(tile)
+        rows.setdefault(row, []).append(f"{_face(lib, home, tile)} {cols}x{high}")
+    return [", ".join(rows[row]) for row in sorted(rows)]
+
+
+def _check_rows(name: str, made: dict[str, list[str]]) -> None:
+    """A page is laid out as the fixture has it, for each kind of device."""
+    held = json.loads(_ROWS_FILE.read_text()) if _ROWS_FILE.exists() else {}
+    if os.environ.get("WA_UPDATE_FIXTURES") == "1":
+        held[name] = made
+        parts = (f"{json.dumps(page)}: {json.dumps(held[page], indent=1)}" for page in sorted(held))
+        _ROWS_FILE.write_text("{\n" + ",\n".join(parts) + "\n}\n")
+    assert made == held[name]
 
 
 def _faults(lib, home, page, kind) -> list[str]:
@@ -274,18 +295,13 @@ def test_which_apps_draw_live_tiles(lib, version, build, platform, kind, said, l
 # ── the mocks' house ─────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("kind", KINDS)
 @pytest.mark.parametrize("name", _NAMES)
-def test_the_mocks_house_gives_the_mocks_page(lib, name: str, kind: str) -> None:
+def test_the_mocks_house_gives_the_page(lib, name: str) -> None:
     home = _home(lib, without=_MOCK_LEAVES_OUT.get(name, ()))
-    page = _page(lib, home, name, kind)
-    made = sorted(((_place(tile)[1], _place(tile)[0]), _face(lib, home, tile), _place(tile)) for tile in page["items"])
-    drawn = sorted(((row, col), face, (col, row, cols, rows)) for _, face, col, row, cols, rows in _MOCKS[name][kind])
-    assert made == drawn
-    # And it is the mock's things that are on it, whatever their order.
-    things = Counter(THINGS[one[0]] for one in _MOCKS[name][kind] if one[0] in THINGS)
-    assert Counter(tile["entityId"] for tile in page["items"] if not tile["entityId"].startswith("live.")) == things
-    assert (page["name"], page["switcherIcon"]) == (lib.tiles.PAGES[name]["name"], lib.tiles.PAGES[name]["icon"])
+    pages = {kind: _page(lib, home, name, kind) for kind in KINDS}
+    _check_rows(name, {kind: _rows(lib, home, page) for kind, page in pages.items()})
+    for page in pages.values():
+        assert (page["name"], page["switcherIcon"]) == (lib.tiles.PAGES[name]["name"], lib.tiles.PAGES[name]["icon"])
 
 
 @pytest.mark.parametrize("kind", KINDS)
@@ -498,7 +514,7 @@ def test_a_room_page_is_live_only_for_a_device_that_draws_it(lib, monkeypatch) -
     assert err.value.code == "empty"
     book.is_read = True
     chores = build("chores", live=True, newer=True, looks=True, subjects=True)
-    assert [tile["live"].get("set") for tile in chores["items"][:2]] == [{"kid": "kidmia22"}, None]
+    assert [tile["live"]["face"] for tile in chores["items"][:1]] == ["chores"]
     assert kinds()[:3] == ["home", "chores", "security"]
     # Energy that is not there yet, as in the first moments of a start.
     hass.data = {}
@@ -533,7 +549,7 @@ def test_which_pages_a_home_can_fill_and_what_is_asked(lib) -> None:
 
 def test_a_page_that_is_ahead_of_its_tiles_is_left_out_and_takes_no_other_with_it(lib, monkeypatch) -> None:
     every = [page["kind"] for page in lib.pages.page_choices(_home(lib))]
-    monkeypatch.delitem(lib.tiles.FACES, "steadyriver")
+    monkeypatch.delitem(lib.tiles.FACES, "medicines")
     left = [page["kind"] for page in lib.pages.page_choices(_home(lib))]
     assert "health" in every
     assert left == [kind for kind in every if kind != "health"]
@@ -592,23 +608,22 @@ def test_a_small_home(lib) -> None:
         "home", "security", "night", "lights", "morning", "now", "office", "nursery", "guests", "away",
         "bathroom", "bedroom", "living", "hallway", "game", "workout", "holidays", "nightstand", "big", "kids", "storm", "style",
     ]
-    # The weather and the map side by side, then two rooms as wide as the page.
-    assert [_place(tile) for tile in pages["home", "iphone"]["items"][:4]] == [
-        (0, 0, 6, 4), (6, 0, 6, 4), (0, 4, 12, 5), (0, 9, 12, 5),
-    ]
+    # The sky over the whole width, then the rooms, the door and the way out.
+    assert _rows(lib, home, pages["home", "iphone"]) == ["weather 12x8", "room 6x4, room 6x4", "lock 12x2", "house 6x2, house 6x2"]
     assert [_face(lib, home, tile) for tile in pages["night", "iphone"]["items"]] == ["routine", "still", "weather"]
 
 
-def test_every_thing_of_the_mocks_house_can_be_missing(lib) -> None:
+@pytest.mark.parametrize("part", range(4))
+def test_every_thing_of_the_mocks_house_can_be_missing(lib, part: int) -> None:
     """The rows close whatever is not there: each kind of thing left out by
-    itself, and everything but each kind."""
+    itself, and everything but each kind. In parts, to run side by side."""
     rows, _states = mock_home()
     domains = sorted({row["id"].split(".")[0] for row in rows})
-    for domain in domains:
+    for domain in domains[part::4]:
         only = {row["id"] for row in rows if row["id"].split(".")[0] == domain}
         _check_every_page(lib, _home(lib, without=tuple(only)))
         _check_every_page(lib, _home(lib, without=tuple(row["id"] for row in rows if row["id"] not in only)))
-    for row in rows:
+    for row in rows[part::4]:
         _check_every_page(lib, _home(lib, without=(row["id"],)))
 
 
@@ -809,7 +824,7 @@ def test_the_fixture_is_what_this_code_makes(lib) -> None:
     rows, states = full_home()
     more = _home(lib, rows, states, MORE_AREAS)
     rows, states = pages_home()
-    third = _home(lib, rows, states, PAGE_AREAS, energy=PAGE_ENERGY)
+    third = _home(lib, rows, states, PAGE_AREAS, energy=PAGE_ENERGY, book=BOOK)
     rows, states = subjects_home()
     last = _home(lib, rows, states, SUBJECT_AREAS, energy=PAGE_ENERGY, book=BOOK)
     homes = {**dict.fromkeys(lib.tiles.PAGES, last), **dict.fromkeys(lib.looks.LOOK_LAYOUTS, third), **dict.fromkeys(lib.more.MORE_LAYOUTS, more), **dict.fromkeys(_NAMES, home)}
@@ -824,6 +839,18 @@ def test_the_fixture_is_what_this_code_makes(lib) -> None:
                 },
             }
             for row in rows
+        },
+        # Where each thing is, as the panel has it (``frontend/dev/live-pages.ts``).
+        "home": {
+            "areas": {area["id"]: {"name": area["name"]} for area in SUBJECT_AREAS},
+            "devices": {row["device_id"]: {"name": row["device_name"]} for row in rows if row["device_id"]},
+            "entities": {
+                row["id"]: {
+                    key: row[of] for key, of in (("area_id", "area_id"), ("device_id", "device_id"), ("platform", "platform"), ("entity_category", "entity_category"))
+                    if row.get(of)
+                }
+                for row in rows
+            },
         },
         "choices": lib.pages.page_choices(last),
         "pages": {

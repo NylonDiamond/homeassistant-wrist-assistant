@@ -2132,7 +2132,7 @@ async def _op_energy_get(ctx: _OpContext) -> Response:
     return ctx.signed_json({"ok": True, **await async_energy_settings(ctx.hass, ctx.user_id)})
 
 
-# Prices (prices.py), what is usual (usual.py), where somebody was (places.py)
+# Prices (prices.py), what is usual (usual.py, usual_day.py), where somebody was (places.py)
 # and calling people (people_call.py). Each refusal is signed {"ok": false,
 # "error", "message"}, never a 404.
 _ANSWER_STATUS = {
@@ -2174,6 +2174,16 @@ async def _op_usual_get(ctx: _OpContext) -> Response:
     from .usual import UsualError, async_usual
 
     return await _answer(ctx, async_usual(ctx.hass, ctx.payload.get("entity_id"), ctx.user_id), UsualError)
+
+
+async def _op_usual_day_get(ctx: _OpContext) -> Response:
+    """How a sensor goes on a usual day: ``{entity_id}``. Reply ``{"ok": true,
+    "days", "slots"}``, 48 half hours from midnight by the home's clock, each
+    ``[low, middle, high]`` of the last 7 days or null."""
+    from .usual import UsualError
+    from .usual_day import async_usual_day
+
+    return await _answer(ctx, async_usual_day(ctx.hass, ctx.payload.get("entity_id"), ctx.user_id), UsualError)
 
 
 async def _op_reported_get(ctx: _OpContext) -> Response:
@@ -9092,10 +9102,11 @@ _OP_HANDLERS: dict[str, Any] = {
     "frame_picture": _op_frame_picture,
     "announce": _op_announce,
     # Prices, what is usual, where somebody was and calling people
-    # (prices.py, usual.py, places.py, people_call.py), and when a sensor last
+    # (prices.py, usual.py, usual_day.py, places.py, people_call.py), and when a sensor last
     # said the same again (reported.py).
     "prices_get": _op_prices_get,
     "usual_get": _op_usual_get,
+    "usual_day_get": _op_usual_day_get,
     "reported_get": _op_reported_get,
     "places_get": _op_places_get,
     "people_call": _op_people_call,

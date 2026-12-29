@@ -91,6 +91,8 @@ export function dressReadyPage(page: WatchPage, view: WatchHassView): WatchPage 
     const entityId = tileEntityId(tile);
     if (!Object.hasOwn(view.states, entityId) || watchAddableDomain(entityId) === undefined) return tile;
     const made = { ...newWatchEntityTile(watchEntityAddFromHass(view, entityId), page) } as Record<string, unknown>;
+    // A plain tile the layout gave another icon keeps the color that came with it.
+    if (!isLiveTile(tile) && tile.icon !== undefined && tile.icon !== made.icon && tile.color !== undefined) made.color = tile.color;
     for (const key of LAYOUT_KEYS) {
       if (Object.hasOwn(tile, key)) made[key] = (tile as Record<string, unknown>)[key];
     }

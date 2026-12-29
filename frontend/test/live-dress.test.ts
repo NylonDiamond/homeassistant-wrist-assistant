@@ -107,7 +107,7 @@ describe("the styles", () => {
       const entry = LIVE_DRESS_LIST.find((one) => one.id === look.id)!;
       const colors = look.colors as unknown as Record<string, string | readonly string[] | undefined>;
       expect({ ...entry, colors: undefined }, look.id).toEqual({
-        id: look.id, name: look.name, isLight: look.isLight, pageIsLight: (look as { pageIsLight?: boolean }).pageIsLight ?? look.isLight, radius: [look.radius, look.radiusWatch], colors: undefined,
+        id: look.id, name: look.name, offered: (look as { offered?: boolean }).offered === true, isLight: look.isLight, pageIsLight: (look as { pageIsLight?: boolean }).pageIsLight ?? look.isLight, radius: [look.radius, look.radiusWatch], colors: undefined,
       });
       for (const [part, color] of Object.entries(entry.colors)) if (colors[part] !== undefined) expect(color.toLowerCase(), `${look.id} ${part}`).toBe([colors[part]!].flat()[0]!.toLowerCase());
     }

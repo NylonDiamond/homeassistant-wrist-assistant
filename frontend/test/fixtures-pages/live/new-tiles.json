@@ -996,6 +996,240 @@
     "rowSpan": 6,
     "tileControl": "live"
    }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "sensor.scale",
+    "state": "72.4",
+    "attributes": {
+     "device_class": "weight",
+     "unit_of_measurement": "kg"
+    }
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Scale",
+    "entityId": "sensor.scale",
+    "live": {
+     "face": "weight"
+    },
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "fan.bedroom",
+    "state": "on",
+    "attributes": {
+     "percentage": 40,
+     "supported_features": 1
+    }
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Bedroom",
+    "entityId": "fan.bedroom",
+    "live": {
+     "face": "fanspeeds"
+    },
+    "rowSpan": 5,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "fan.attic",
+    "state": "on",
+    "attributes": {
+     "supported_features": 0
+    }
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Attic",
+    "entityId": "fan.attic",
+    "rowSpan": 7,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "water_heater.boiler",
+    "state": "eco",
+    "attributes": {
+     "current_temperature": 52
+    }
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Boiler",
+    "entityId": "water_heater.boiler",
+    "live": {
+     "face": "heatlevel"
+    },
+    "rowSpan": 8,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "binary_sensor.co",
+    "state": "off",
+    "attributes": {
+     "device_class": "carbon_monoxide"
+    }
+   },
+   "tile": {
+    "colSpan": 4,
+    "customLabel": "Co",
+    "entityId": "binary_sensor.co",
+    "rowSpan": 7,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "watch",
+   "entity": {
+    "entity_id": "sensor.co",
+    "state": "3",
+    "attributes": {
+     "device_class": "carbon_monoxide",
+     "unit_of_measurement": "ppm"
+    }
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Co",
+    "entityId": "sensor.co",
+    "live": {
+     "face": "sensor"
+    },
+    "rowSpan": 5,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "sensor.scale",
+    "state": "72.4",
+    "attributes": {
+     "device_class": "weight",
+     "unit_of_measurement": "kg"
+    }
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Scale",
+    "entityId": "sensor.scale",
+    "live": {
+     "face": "weight"
+    },
+    "rowSpan": 4,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "fan.bedroom",
+    "state": "on",
+    "attributes": {
+     "percentage": 40,
+     "supported_features": 1
+    }
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Bedroom",
+    "entityId": "fan.bedroom",
+    "live": {
+     "face": "fanspeeds"
+    },
+    "rowSpan": 4,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "fan.attic",
+    "state": "on",
+    "attributes": {
+     "supported_features": 0
+    }
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Attic",
+    "entityId": "fan.attic",
+    "rowSpan": 5,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "water_heater.boiler",
+    "state": "eco",
+    "attributes": {
+     "current_temperature": 52
+    }
+   },
+   "tile": {
+    "colSpan": 12,
+    "customLabel": "Boiler",
+    "entityId": "water_heater.boiler",
+    "live": {
+     "face": "heatlevel"
+    },
+    "rowSpan": 8,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "binary_sensor.co",
+    "state": "off",
+    "attributes": {
+     "device_class": "carbon_monoxide"
+    }
+   },
+   "tile": {
+    "colSpan": 4,
+    "customLabel": "Co",
+    "entityId": "binary_sensor.co",
+    "rowSpan": 6,
+    "tileControl": "live"
+   }
+  },
+  {
+   "device": "iphone",
+   "entity": {
+    "entity_id": "sensor.co",
+    "state": "3",
+    "attributes": {
+     "device_class": "carbon_monoxide",
+     "unit_of_measurement": "ppm"
+    }
+   },
+   "tile": {
+    "colSpan": 6,
+    "customLabel": "Co",
+    "entityId": "sensor.co",
+    "live": {
+     "face": "sensor"
+    },
+    "rowSpan": 4,
+    "tileControl": "live"
+   }
   }
  ]
 }

@@ -32,6 +32,7 @@ from .live_tiles import (
     faces_without_entity,
     first_face,
     found_roles,
+    modern_face,
     size_kind,
 )
 from .page_keys import TILE_KEYS
@@ -211,7 +212,8 @@ def as_live_tile(
 ) -> dict[str, Any]:
     """A new tile of an entity as its live tile, at the first size of its face
     on ``watch`` or ``iphone``; the tile as it is when its kind has no face to
-    start as. ``beside`` are the entities of its device: a switch with a power
+    start as. An older look with a newer one that is read at once starts as that
+    one, written (``modern_face``). ``beside`` are the entities of its device: a switch with a power
     meter among them is a plug, and then the face is written, since the
     entity alone does not say it (``newWatchEntityTile`` with ``live``).
     ``looks`` False is for an app that does not draw the later looks
@@ -221,6 +223,7 @@ def as_live_tile(
     face = first_face(entity, found, looks, subjects)
     if face is None:
         return dict(tile)
+    face = modern_face(face, entity, subjects, looks)
     out = _live_sized(dict(tile), face, device)
     if first_face(entity, (), looks, subjects) != face:
         out[LIVE_KEY] = {"face": face}
