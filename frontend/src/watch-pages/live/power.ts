@@ -7,6 +7,7 @@ import type { LiveEntity } from "../live-tiles.js";
 import { art, fitting, clockWords, heard, kilowatts, lg, minutesOf, rg, sentence, wordsOf } from "./art.js";
 import { dressFile } from "./dress/load.js";
 import { type LiveDraw, type LiveStill, clamp, isGone, numberOf, valueWords } from "./kit.js";
+import { isTall, tallAppliance } from "./tall.js";
 
 // ── a plug ───────────────────────────────────────────────────────────────
 
@@ -203,6 +204,11 @@ export const appliance: LiveStill = (t) => {
   const bar = whole && run && s.part !== undefined ? html`<div class="far"><i style=${`width:${(s.part * 100).toFixed(1)}%`}></i></div>` : nothing;
   const picture = { vars: `--c:${done ? "#30c55a" : machine.color}`, cls: `${s.mode}${gone ? " gone" : ""}` };
   const button = wide && done ? html`<div class="btn" style=${`padding:0 ${w ? 12 : 16}px`}>${says.button}</div>` : nothing;
+  // A fridge has nothing that comes to an end: it stays as it was.
+  if (isTall(b) && !fridge) {
+    const word = gone ? "Offline" : done ? says.done : rest;
+    return { ...picture, body: tallAppliance(t, { mode: gone ? "off" : s.mode, word, phase: s.phase, minutes, part: s.part, name, color: machine.color, still: says.sub, button: says.button }) };
+  }
   if (b.low) {
     const sub = fridge && !gone ? (run ? (openFor === undefined ? what : wide ? `Door open for ${openFor}` : `Open ${openFor}`) : wide && fridge.cold !== undefined && fridge.open === false ? `${what}, closed` : what)
       : done ? (w ? (wide ? says.line : says.short) : says.all) : wide ? (run && left !== "" ? fitting(b.w - (w ? 57 : 71), w ? 11.5 : 12.5, `${what}, ${left}`, left) : what) : run && left !== "" ? left : what;

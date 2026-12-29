@@ -6,6 +6,7 @@ import type { LiveEntity } from "../live-tiles.js";
 import { art, listOf, minuteWords, textOf } from "./art.js";
 import { type LiveStill, clamp, isGone, numberOf, rail } from "./kit.js";
 import { APPS, scene } from "./media-art.js";
+import { isTall, tallTV } from "./tall.js";
 
 const RESTS: ReadonlySet<string> = new Set(["off", "standby"]);
 
@@ -66,6 +67,7 @@ export const tv: LiveStill = (t) => {
   const resting = gone ? "Offline" : "Off";
   const power = html`<div class="btn" style=${b.low ? "" : "margin-left:auto"}>${t.symbol("power", w ? 16 : 19)}</div>`;
   const play = s.plays ? html`<div class="btn">${t.symbol(s.playing ? "pause.fill" : "play.fill", w ? 15 : 18)}</div>` : nothing;
+  if (isTall(b)) return { ...picture, body: tallTV(t, { ...s, gone, title }, html`<div class="scn">${shown(s)}</div>`) };
   if (b.low) {
     const narrow = b.w < (w ? 150 : 250);
     if (narrow && w && s.on) return { ...picture, body: html`<div class="scn">${shown(s)}</div><div class="shd2"></div><div class="pad" style="justify-content:center;padding:0 10px"><div class="nm ink">${s.app || title}</div>${left === "" ? nothing : html`<div class="sub ink" style="color:#ffffffd9">${left}</div>`}</div>` };

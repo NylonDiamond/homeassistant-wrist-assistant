@@ -7,6 +7,7 @@ import { type LiveEnergySettings, type LiveSpan, liveSpanStart } from "../live-e
 import type { LiveEntity, LiveFace } from "../live-tiles.js";
 import { art, hourWords, kilowatts, wordsOf } from "./art.js";
 import { type LiveBox, type LiveDraw, type LiveFamily, type LivePicture, type LiveStill, clamp, isGone, numberOf, rail } from "./kit.js";
+import { type TallEnergy, isTall, tallEnergy } from "./tall.js";
 import { APPLIANCE_STYLES, PLUG_STYLES, appliance, plug } from "./power.js";
 
 const SUN = "#ffc53d";
@@ -198,6 +199,21 @@ function sunTrack(t: LiveDraw): string | undefined {
     : `linear-gradient(90deg,${hours.map((v) => `color-mix(in srgb,${SUN} ${Math.round((v / most) * 100)}%,#ffffff30)`).join(",")})`;
 }
 
+/** Today up to now, for the curve of the tall one, and when the sun is up. */
+function dayOf(t: LiveDraw, now: Flow | undefined): Pick<TallEnergy, "hours" | "rise" | "set"> {
+  const of = (at: number, f: Flow) => ({ at, sun: madeOf(f), home: f.home });
+  if (t.sample) return { hours: Array.from({ length: 45 }, (_, i) => of((NOW * i) / 44, sampleFlow((NOW * i) / 44))), rise: 7, set: 17.5 };
+  const clock = (key: string) => { const at = new Date(String(t.state("sun.sun")?.attributes?.[key] ?? "")); return at.getHours() + at.getMinutes() / 60; };
+  const [rise, set] = [clock("next_rising"), clock("next_setting")];
+  const hours = (isPicked(t) ? undefined : flowsOf(t)) ?? [];
+  const date = t.energy?.now ?? new Date();
+  const until = date.getHours() + date.getMinutes() / 60;
+  // The hour that runs has only a part of its sum: now stands in its place.
+  const past = hours.flatMap((one, i) => (one !== undefined && i + 0.5 < until && i < hours.length - 1 ? [of(i + 0.5, one)] : []));
+  const last = now === undefined ? past.at(-1) : of(until, now);
+  return { hours: past.length === 0 || last === undefined ? [] : [{ ...past[0]!, at: 0 }, ...past, { ...last, at: until }], ...(set > rise + 1 ? { rise, set } : { rise: 6.5, set: 19 }) };
+}
+
 const NO_FLOW: Flow = { sh: 0, sb: 0, sg: 0, bh: 0, bg: 0, gh: 0, gb: 0, home: 0 };
 
 const energy: LiveStill = (t) => {
@@ -217,6 +233,12 @@ const energy: LiveStill = (t) => {
   const unit = shown?.hour === true ? "kWh" : "kW";
   const value = gone ? html`Offline` : shown === undefined ? html`?` : html`${kw(f.home)}<small> ${unit}</small>`;
   const name = shown?.hour === true ? "Last hour" : called;
+  if (isTall(b)) {
+    const spare = f.sb + f.sg,
+      isSpare = has("solar") && spare > 0.1,
+      known = !gone && shown !== undefined;
+    return { vars, cls, body: tallEnergy(t, { value: gone ? "Offline" : known ? kw(f.home) : "?", unit: known ? unit : "", name: called, line: !known ? "" : shown.hour ? "Last hour" : isSpare ? `${kw(spare)} kW to spare` : mostly(f), spare: isSpare && shown?.hour !== true, hasSun: has("solar"), now: known ? { sun: madeOf(f), home: f.home } : undefined, ...dayOf(t, known && !shown.hour ? f : undefined) }) };
+  }
   if (b.low) {
     const tight = b.w < (w ? 130 : 240);
     return { vars, cls, body: html`<div class="pad r">${tight ? nothing : html`<div class="well" style="--c:#fff">${t.symbol("house.fill", w ? 14 : 18)}</div>`}<div class="col sp" style=${`gap:${w ? 4 : 6}px`}><div class="nm">${tight || w || name !== "Home" ? name : "Home uses now"}</div>${mix(f)}</div><div class="val" style=${w ? "font-size:17px" : tight ? "font-size:19px" : ""}>${value}</div></div>` };

@@ -4,6 +4,7 @@
 import { type TemplateResult, html, nothing } from "lit";
 import { firstFit, sizeFor } from "../fit.js";
 import { type LiveBox, type LiveDraw, type LiveStill, artId, asStrip, clamp, grown } from "../kit.js";
+import { isTall, tallGame } from "../tall.js";
 import { type Game, type Team, gameIn, mix } from "./play-game.js";
 import { type Stop, drawing, f1, lg, lh, raw } from "./play-kit.js";
 
@@ -66,6 +67,11 @@ const gamescoreIn: LiveStill = (t: LiveDraw) => {
       cls, vars, body: html`${one ? drawing(b, raw(ground + edges(b, { ...g, match: false }))) : nothing}<div class="pad" style=${b.low ? "justify-content:center" : ""}><div class="end" style=${b.low ? "margin:0" : ""}>
         <div class="${H > 260 && !w ? "val" : "nm"} ink">${firstFit(W - 2 * P, H > 260 && !w ? 26 : nm, A.name, A.short)}</div><div class="sub ink">${firstFit(W - 2 * P, sub, g.big, g.whole)}</div></div></div>${b.low ? nothing : dots(w ? 9 : 15)}`,
     };
+  }
+
+  if (g.match && isTall(b)) {
+    const of = (one: Team) => ({ name: one.name, short: one.short, score: one.score, note: [one.home === undefined ? "" : one.home ? "Home" : "Away", one.record ?? ""].filter((said) => said !== "").join(", "), ground: one.ground, lost: one.lost, ball: one.ball });
+    return { cls, vars, body: tallGame(t, { before: pre, long: g.long, big: g.big, line: g.line, teams: [of(A), of(B)] }, ball(w ? 0.95 : 1.25), count) };
   }
 
   const strip = b.low && W >= (w ? 120 : 200);
