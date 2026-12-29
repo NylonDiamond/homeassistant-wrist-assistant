@@ -9969,7 +9969,7 @@
       "id": "airnow",
       "board": 58,
       "name": "Air now",
-      "for": "How clean the air is, and the last hours.",
+      "for": "How clean the air is, in one word, and its number.",
       "icon": "aqi.medium",
       "color": "#6fd3a6",
       "feel": "clear",
@@ -10010,16 +10010,16 @@
       "lacks": [
         {
           "what": "An air sensor on the purifier or in its room",
-          "instead": "The view is half hazy and gray blue with no word and no number on the air; only the name and on at 40%"
+          "instead": "No word and no number on the air: the speed is the large word, on a blue ground, dark while it is off"
         },
         {
           "what": "A purifier, on an air sensor",
-          "instead": "A picture only: the word on the air, the number and the name; no slide"
+          "instead": "The word on the air, the number and the name; no fan sign and no slide"
         },
-        {"what": "A percentage while it runs, as in a preset", "instead": "On, or the preset's name, in place of on at 40%"},
+        {"what": "A percentage while it runs, as in a preset", "instead": "On, where the speed would be"},
         {
           "what": "An answer (unavailable or unknown)",
-          "instead": "The view is gray and still, it says No answer (Offline where that does not fit), there is no number, no slide, and a tap only shakes"
+          "instead": "The tile is dark and still and says No answer; no number, no slide, and a tap only shakes"
         }
       ],
       "example": {
@@ -10028,8 +10028,7 @@
         "rowSpan": 5,
         "tileControl": "live",
         "live": {"face": "airnow", "with": {"air": "sensor.purifier_pm25"}}
-      },
-      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+      }
     },
     {
       "id": "hazeview",
@@ -11422,8 +11421,8 @@
         "when": "the player has supported_features 4, or a sound machine has its volume"
       },
       "x": null,
-      "tap": "A window: plays it, a second tap stops it. The name at the top: stops, or plays the last one.",
-      "hold": "Which sound each window plays, stop after, and softer at the end.",
+      "tap": "A sound: plays it, a second tap stops it. Anywhere else: stops, or plays the last one.",
+      "hold": "Which sounds it has, stop after, and softer at the end.",
       "gives": [
         "What it can start, by name: source_list with media_player.select_source {source}, without Line-in, TV and the like (on Sonos the list holds its favorites); on Music Assistant music_assistant.get_library {config_entry_id, media_type, favorite: true} for radio, playlist and album, then music_assistant.play_media {media_id, media_type}; else media_player.browse_media (its answer has title, thumbnail, can_play) and media_player.play_media {media_content_id, media_content_type}",
         "Sound files in the media folder of Home Assistant: media_player.browse_media, media_player.play_media {media_content_id, media_content_type}, media_player.repeat_set (supported_features 262144) so a short file goes on",
@@ -11433,15 +11432,15 @@
       "lacks": [
         {
           "what": "The sounds: Home Assistant brings none",
-          "instead": "Each window finds one by its name; a window with none is dim, and a tap on it opens the hold at that window"
+          "instead": "It finds rain, waves, forest and fire by their names. With none it says No sounds, and a tap opens the hold"
         },
         {
           "what": "A sound that is none of the four pictures (white noise)",
-          "instead": "It takes the first free picture, and the window has the sound's own name"
+          "instead": "Its own name, on a ground with no picture"
         },
         {
           "what": "Which sound plays, when the player only says a file name",
-          "instead": "The one last started from HouseLit, as the home remembers it"
+          "instead": "The one last started from HouseLit, as the home remembers it; else Playing"
         },
         {
           "what": "Going on forever, for a short file on a player that cannot repeat",
@@ -11453,10 +11452,7 @@
         },
         {"what": "A sound machine with no volume", "instead": "No slide up and down"},
         {"what": "Home Assistant did not take the end", "instead": "The sound does not start, and the tile says so"},
-        {
-          "what": "A player that does not answer",
-          "instead": "The drawing fades, the word is Offline, and a tap says that it does not answer"
-        }
+        {"what": "A player that does not answer", "instead": "The tile is dark and says No answer"}
       ],
       "example": {
         "entityId": "media_player.bedroom",
@@ -11464,8 +11460,7 @@
         "rowSpan": 5,
         "tileControl": "live",
         "live": {"face": "whitenoise", "set": {"sounds": ["Rain on the roof", "Ocean waves", "Forest at night", "Fireplace"]}}
-      },
-      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+      }
     },
     {
       "id": "sleepsounds",
@@ -19401,7 +19396,7 @@
           "words": ["alarm", "wake"],
           "named": true,
           "not": ["panel", "siren", "smoke"],
-          "what": "Shown when you hold the tile"
+          "what": "On the wide tile when it rings within a day, and when you hold it"
         }
       ],
       "set": [],
@@ -19416,18 +19411,18 @@
       "gives": [
         "No thing of the home: the device's own clock and calendar, 12 or 24 hours as the device is set",
         "A thing of its own: the state, 06:45:00 or a date and time; input_datetime has_date",
-        "The next alarm, only on the hold: input_datetime or time state 06:45:00, or a sensor of class timestamp (the phone app's next alarm)"
+        "The next alarm, on the wide tile within a day, and on the hold: input_datetime or time state 06:45:00, or a sensor of class timestamp (the phone app's next alarm)"
       ],
       "lacks": [
         {
           "what": "No alarm in the home: Home Assistant cannot read the phone's own alarms on an iPhone",
-          "instead": "The hold shows only the date"
+          "instead": "Only the day over the time; the hold shows only the date"
         },
         {
           "what": "A time with no date (a wake up time)",
-          "instead": "The date side shows the day it comes next: today, or tomorrow once it is past"
+          "instead": "The day it comes next: today, or tomorrow once it is past"
         },
-        {"what": "A thing that is not known yet", "instead": "Two empty cards and its name, never a made up time"}
+        {"what": "A thing that is not known yet", "instead": "Its name and No time set, never a made up time"}
       ],
       "example": {
         "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000001801",
@@ -19435,8 +19430,7 @@
         "rowSpan": 7,
         "tileControl": "live",
         "live": {"face": "bigclock"}
-      },
-      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+      }
     },
     {
       "id": "flipclock",
@@ -20384,7 +20378,7 @@
       "name": "Fill up",
       "for": "A count that fills the tile up to its goal: glasses of water, points, chores.",
       "icon": "drop.fill",
-      "color": "#4fb4f2",
+      "color": "#2f8cf0",
       "feel": "clear",
       "fits": [{"domains": ["counter", "input_number"]}, {"none": true}],
       "with": [],
@@ -20408,8 +20402,8 @@
         "watch": {"least": [[6, 5], [12, 3]], "first": [12, 7], "drawn": [[12, 7], [6, 6], [12, 3]]}
       },
       "y": {
-        "label": "In the jar",
-        "words": "0 to the goal: 14 of 20",
+        "label": "Count",
+        "words": "0 to the goal: 5 of 8; none without a goal",
         "sets": "counter.set_value {value}, input_number.set_value {value}, or tile_mark_set {n}"
       },
       "x": null,
@@ -20423,20 +20417,16 @@
       "lacks": [
         {
           "what": "The goal, when none is set",
-          "instead": "The counter's maximum, or the number helper's max when it is 200 or less; else 20"
+          "instead": "The counter's maximum, or the number helper's max when it is 200 or less; else the plain count, no level and no slide"
         },
-        {
-          "what": "A goal over 30",
-          "instead": "One marble for several: the goal divided by 30, rounded up. The number is always the true one"
-        },
+        {"what": "More than the goal", "instead": "The tile is full and goes on counting: 9 of 8"},
         {
           "what": "A counter or a number that starts again each day",
           "instead": "That is an automation; only the tile's own count does it by itself"
         },
-        {"what": "A home that did not say the number yet", "instead": "The empty jar and Not loaded, or Unknown"}
+        {"what": "A home that did not say the number yet", "instead": "No level, and Not loaded, No answer or Unknown"}
       ],
-      "example": {"entityId": "counter.coffee", "colSpan": 12, "rowSpan": 6, "tileControl": "live", "live": {"face": "fill"}},
-      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+      "example": {"entityId": "counter.coffee", "colSpan": 12, "rowSpan": 6, "tileControl": "live", "live": {"face": "fill"}}
     },
     {
       "id": "handtally",
@@ -21121,7 +21111,7 @@
       "name": "Weight now",
       "for": "Your weight, and where it has been going.",
       "icon": "scalemass.fill",
-      "color": "#69c9b0",
+      "color": "#ff9d8a",
       "feel": "clear",
       "fits": [
         {"domains": ["sensor"], "classes": ["weight"]},
@@ -21142,8 +21132,11 @@
         "The days before: this integration's statistics series, one mean a day, with gaps; it needs state_class. Without it the 7 days the history gives"
       ],
       "lacks": [
-        {"what": "No weight yet", "instead": "The dial stands at 0 and the tile says No weight yet; no slide"},
-        {"what": "Days with no weight", "instead": "They are passed over: the words say how many days ago it was"},
+        {"what": "No weight yet", "instead": "No line; the tile says No weight yet and does not slide"},
+        {
+          "what": "Days with no weight",
+          "instead": "The line goes on over them, and the words say how many days ago the last one was"
+        },
         {
           "what": "Something to compare with",
           "instead": "Up and Down stay away until there is a weight that is 7 days old or older"
@@ -21157,8 +21150,7 @@
           "instead": "The one weight Home Assistant holds; the time of the last one is on the sheet"
         }
       ],
-      "example": {"entityId": "sensor.weight", "colSpan": 12, "rowSpan": 4, "tileControl": "live", "live": {"face": "weight"}},
-      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+      "example": {"entityId": "sensor.weight", "colSpan": 12, "rowSpan": 4, "tileControl": "live", "live": {"face": "weight"}}
     },
     {
       "id": "stepscale",
@@ -22470,7 +22462,7 @@
       "id": "sleepnight",
       "board": 58,
       "name": "Last night",
-      "for": "How long you slept, and how deep, hour by hour.",
+      "for": "How long you slept, and the way through the night.",
       "icon": "bed.double.fill",
       "color": "#7f8cff",
       "feel": "clear",
@@ -22543,6 +22535,14 @@
           "what": "Times of stages that came all at once in the morning",
           "instead": "One bar of deep, dreaming, light and awake, with no times"
         },
+        {
+          "what": "Stages, when the tracker only says the hours",
+          "instead": "The number, and a bar for each of the last seven nights"
+        },
+        {
+          "what": "Five nights before this one",
+          "instead": "No more or less than usual; how long the deep sleep was, where that is known"
+        },
         {"what": "No night yet", "instead": "No sleep yet, and nothing drawn that looks like a night"}
       ],
       "example": {
@@ -22551,8 +22551,7 @@
         "rowSpan": 7,
         "tileControl": "live",
         "live": {"face": "sleepnight"}
-      },
-      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+      }
     },
     {
       "id": "nightdive",
@@ -24429,8 +24428,8 @@
         }
       ],
       "size": {
-        "iphone": {"least": [[12, 2], [6, 5]], "first": [12, 6], "drawn": [[12, 6], [6, 6], [12, 2]]},
-        "watch": {"least": [[6, 8]], "first": [12, 10], "drawn": [[12, 10]]}
+        "iphone": {"least": [[12, 2], [6, 5]], "first": [12, 6], "drawn": [[12, 6], [6, 6], [12, 2], [12, 8]]},
+        "watch": {"least": [[6, 8]], "first": [12, 10], "drawn": [[12, 10], [12, 12]]}
       },
       "y": {
         "label": "Bottle",
@@ -24610,8 +24609,8 @@
         }
       ],
       "size": {
-        "iphone": {"least": [[5, 5], [12, 2]], "first": [12, 6], "drawn": [[12, 6], [6, 5], [12, 2]]},
-        "watch": {"least": [[6, 6], [12, 3]], "first": [12, 7], "drawn": [[12, 7], [6, 6]]}
+        "iphone": {"least": [[5, 5], [12, 2]], "first": [12, 6], "drawn": [[12, 6], [6, 5], [12, 2], [12, 8]]},
+        "watch": {"least": [[6, 6], [12, 3]], "first": [12, 7], "drawn": [[12, 7], [6, 6], [12, 10]]}
       },
       "y": null,
       "x": {
