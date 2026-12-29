@@ -256,6 +256,136 @@ def test_turn_on_on_a_thing_that_is_on_turns_it_off_now(env):
     assert env.hooks.calls[-1] == ("switch.heater", "turn_on", "u1")
 
 
+# ── a pause of a switch (an ad blocker) ──────────────────────────────
+
+ADS = "switch.pi_hole"
+
+
+def _pause(env, minutes: int = 5) -> float:
+    env.hooks.states[ADS] = "on"
+    env.start(ADS, minutes, "on")
+    assert env.hooks.calls == [(ADS, "turn_off", "u1")]
+    return NOW + minutes * 60
+
+
+def test_a_pause_is_off_now_and_on_again_after(env):
+    end = _pause(env)
+    asyncio.run(env.timers.async_note_state(ADS, "off", "on"))
+    # Once more while it is paused: longer, and still a pause.
+    env.start(ADS, 10, "on")
+    env.hooks.run_due(end)
+    assert len(env.hooks.calls) == 1
+    env.hooks.run_due(NOW + 600)
+    assert env.hooks.calls[1:] == [(ADS, "turn_on", "u1")]
+    assert env.hooks.events == [{"entity_id": ADS, "end": "on", "reason": "time_up"}]
+    assert env.timers.snapshot() == {} == env.hooks.scheduled and FakeStore.files[KEY]["timers"] == {}
+
+
+def test_a_pause_survives_a_restart(env):
+    end = _pause(env)
+    env.timers.async_shutdown()
+    env.hooks.scheduled.clear()
+    env.timers = env.new_timers()
+    env.hooks.run_due(end)
+    assert env.hooks.calls[-1] == (ADS, "turn_on", "u1")
+
+
+def test_a_pause_that_was_over_during_a_restart_waits_for_its_switch(env):
+    end = _pause(env)
+    env.timers.async_shutdown()
+    env.hooks.scheduled.clear()
+    env.hooks.t = end + 3000
+    env.hooks.states[ADS] = "unavailable"
+    env.timers = env.new_timers()
+    # No ring that stands at nothing.
+    assert env.timers.snapshot() == {} and env.timers.follows(ADS)
+    env.hooks.run_due(end + 3001)
+    assert len(env.hooks.calls) == 1 and ADS in FakeStore.files[KEY]["timers"]
+    # Another restart loses nothing either.
+    env.timers.async_shutdown()
+    env.hooks.scheduled.clear()
+    env.timers = env.new_timers()
+    env.hooks.states[ADS] = "off"
+    asyncio.run(env.timers.async_note_state(ADS, "off", "unavailable"))
+    assert env.hooks.calls[-1] == (ADS, "turn_on", "u1") and env.hooks.scheduled == {}
+    assert [event["reason"] for event in env.hooks.events] == ["time_up"]
+
+
+def test_a_switch_that_is_away_or_fails_at_the_end_is_tried_until_it_is_on(env):
+    end = _pause(env)
+    env.hooks.fail_calls = True
+    for wait in (0, 10, 60, 300, 300, 300):
+        end += wait
+        env.hooks.run_due(end)
+    assert len(env.hooks.calls) == 1 and env.hooks.events == [] and env.timers.snapshot() == {}
+    env.hooks.states[ADS] = "unavailable"
+    env.hooks.fail_calls = False
+    env.hooks.run_due(end + 300)
+    assert len(env.hooks.calls) == 1
+    env.hooks.states[ADS] = "off"
+    env.hooks.run_due(end + 600)
+    assert env.hooks.calls[-1] == (ADS, "turn_on", "u1") and env.hooks.scheduled == {}
+
+
+def test_a_switch_that_never_comes_back_fails_after_a_day(env):
+    end = _pause(env)
+    env.hooks.states[ADS] = "unavailable"
+    env.hooks.run_due(end)
+    env.hooks.run_due(end + env.mod.LATE_S)
+    assert [event["reason"] for event in env.hooks.events] == ["failed"]
+    assert env.hooks.scheduled == {} and not env.timers.follows(ADS)
+
+
+def test_a_switch_that_still_says_on_is_turned_on_all_the_same(env):
+    end = _pause(env)
+    # Its integration asks only every few minutes, so this is from before.
+    env.hooks.states[ADS] = "on"
+    env.hooks.run_due(end)
+    assert env.hooks.calls[-1] == (ADS, "turn_on", "u1")
+
+
+def test_a_pause_somebody_ended_stays_ended(env):
+    end = _pause(env)
+    asyncio.run(env.timers.async_note_state(ADS, "off", "on"))
+    asyncio.run(env.timers.async_note_state(ADS, "on", "off"))
+    assert env.timers.snapshot() == {} and env.hooks.events[-1]["reason"] == "already_there"
+    env.hooks.states[ADS] = "off"
+    env.hooks.run_due(end)
+    assert len(env.hooks.calls) == 1
+
+
+def test_a_late_switch_that_somebody_turned_on_or_gave_up(env):
+    end = _pause(env)
+    env.hooks.states[ADS] = "unavailable"
+    env.hooks.run_due(end)
+    asyncio.run(env.timers.async_note_state(ADS, "on", "unavailable"))
+    assert [event["reason"] for event in env.hooks.events] == ["time_up"] and len(env.hooks.calls) == 1
+    env.hooks.calls.clear()
+    end = env.hooks.t + 300
+    env.hooks.states[ADS] = "on"
+    env.start(ADS, 5, "on")
+    env.hooks.states[ADS] = "unavailable"
+    env.hooks.run_due(end)
+    env.change(ADS, end="cancel")
+    assert env.hooks.scheduled == {} and not env.timers.follows(ADS)
+
+
+def test_resume_now(env):
+    _pause(env)
+    env.hooks.states[ADS] = "unavailable"
+    env.refused(lambda: env.change(ADS, end="now"), "failed")
+    env.hooks.states[ADS] = "off"
+    assert env.change(ADS, end="now") is None
+    assert env.hooks.calls[-1] == (ADS, "turn_on", "u1") and env.hooks.scheduled == {}
+    assert env.hooks.events == [{"entity_id": ADS, "end": "on", "reason": "ended_now"}]
+
+
+def test_a_switch_that_does_not_answer_cannot_be_paused(env):
+    env.hooks.states[ADS] = "unavailable"
+    env.refused(lambda: env.start(ADS, 5, "on"), "unavailable")
+    assert env.hooks.calls == [] and env.timers.snapshot() == {}
+
+
 # ── replacing, ending, dropping ──────────────────────────────────────
 
 
