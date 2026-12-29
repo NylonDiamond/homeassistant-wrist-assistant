@@ -253,7 +253,7 @@ def test_the_sun_needs_panels_and_the_price_a_price(lib) -> None:  # noqa: F811
     assert _rows(lib, home, _page(lib, home, "sunpower", "iphone")) == ["solarday 12x8", "daychart 12x5"]
     # The picture of the day has the battery in it: it is not told a second time.
     page = _page(lib, _full(lib), "sunpower", "iphone")
-    assert page["items"][0]["roles"]["battery"] == "sensor.powerwall"
+    assert page["items"][0]["live"]["with"]["battery"] == "sensor.powerwall"
     assert "sensor.powerwall" not in [tile.get("entityId") for tile in page["items"]]
     # The battery of a phone or a car is not the house's.
     phone = thing("sensor.phone", "Phone Battery", None, "50", {"unit_of_measurement": "%"}, device_class="battery")
