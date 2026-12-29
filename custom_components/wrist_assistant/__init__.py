@@ -60,6 +60,9 @@ from .const import (
     ROOM_TAB_CAPABILITY,
     HOUSE_SWEEP_CAPABILITY,
     ENERGY_SETTINGS_CAPABILITY,
+    FAMILY_BOOK_CAPABILITY,
+    FRAME_PICTURES_CAPABILITY,
+    ANNOUNCE_CAPABILITY,
     HOUSE_LOCKUP_CAPABILITY,
     HOME_CHECK_CAPABILITY,
     LIVE_PAGES_CAPABILITY,
@@ -183,6 +186,9 @@ from .live_activities import HassHooks as LiveActivitiesHooks
 from .live_activities import LiveActivities
 from .live_watts import LiveWatts
 from .looks_store import LooksStore
+from .announce import announcer
+from .family_book import FamilyBook
+from .subjects_ws import async_register_subjects_commands
 from .media_picks_ws import async_register_media_picks_commands
 from .tile_marks import TileMarks
 from .comfort import Comfort
@@ -1520,6 +1526,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     tile_marks = TileMarks(hass)
     await tile_marks.async_load()
     coordinator.register_capability(TILE_MARKS_CAPABILITY)
+    # The family book (family_book.py): chores, dinners, the baby and
+    # medicines. Its number rides every delta reply with a body as
+    # `family_book`, and a change wakes every parked poll.
+    family_book = FamilyBook(hass)
+    await family_book.async_load()
+    coordinator.attach_family_book(family_book)
+    entry.async_on_unload(family_book.async_add_listener(coordinator.family_book_changed))
+    coordinator.register_capability(FAMILY_BOOK_CAPABILITY)
+    # The photo frame (frame_pictures.py) and saying words in rooms
+    # (announce.py): both work when a device asks. A speaker that is louder for
+    # its words gets its volume back at the latest now.
+    coordinator.register_capability(FRAME_PICTURES_CAPABILITY)
+    coordinator.register_capability(ANNOUNCE_CAPABILITY)
+
+    async def _announce_over() -> None:
+        await announcer(hass).async_shutdown()
+
+    entry.async_on_unload(_announce_over)
     # Comfort (comfort.py): a thermostat's chart and its open door warning.
     # A paused thermostat goes back on when its door closes, so the pauses
     # are loaded and watched from setup on.
@@ -1664,6 +1688,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     runtime_data.timed_actions = timed_actions
     runtime_data.light_favorites = light_favorites
     runtime_data.tile_marks = tile_marks
+    runtime_data.family_book = family_book
     runtime_data.tell_me_when = tell_me_when
     runtime_data.activity_contexts = activity_contexts
     runtime_data.doorbells = doorbells
@@ -1722,6 +1747,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         # script asks for, prices, a usual day and marks (any signed-in user,
         # each for what that user may control or read).
         async_register_media_picks_commands(hass)
+        # The family book and the photo frame, as the devices ask them (any
+        # signed-in user; what only a parent changes is checked inside).
+        async_register_subjects_commands(hass)
         # A check of a camera's recordings, step by step (admin only).
         async_register_clip_check(hass)
         # The panel's client certificate import: status, put, delete, each
@@ -2035,6 +2063,7 @@ _DEBOUNCED_STORES = (
     "parts_store",
     "looks_store",
     "tile_marks",
+    "family_book",
     "card_preview_store",
     "snapshot_crop_store",
     "snapshot_stream_store",

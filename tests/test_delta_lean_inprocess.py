@@ -1877,3 +1877,36 @@ def test_a_delivered_collect_still_moves_the_baselines(coordinator) -> None:
         assert session.last_sent_attrs[ent]["brightness"] == 200
 
     asyncio.run(run())
+
+
+def test_the_family_books_number_rides_every_reply_and_a_change_wakes_a_poll(coordinator) -> None:
+    _module, hass, coord = coordinator
+    ent = "light.lean"
+    hass.states.set(ent, "off")
+    book = types.SimpleNamespace(rev=7, kids="Emma")
+
+    async def run() -> None:
+        _status, body = await _poll(coord, entities=[ent], lean=True)
+        assert "family_book" not in body
+        coord.attach_family_book(book)
+        _status, body = await _poll(coord, entities=[ent], lean=True)
+        assert body["family_book"] == 7
+        cursor = body["next_cursor"]
+        parked = asyncio.create_task(_poll(coord, since=cursor, entities=[ent], timeout=5, lean=True, epoch=coord.epoch))
+        await asyncio.sleep(0.05)
+        assert not parked.done()
+        book.rev = 9
+        coord.family_book_changed()
+        status, body = await asyncio.wait_for(parked, 2)
+        assert status == 200 and body["family_book"] == 9 and "Emma" not in str(body)
+        # Told once: the next one waits again.
+        parked = asyncio.create_task(_poll(coord, since=body["next_cursor"], entities=[ent], timeout=5, lean=True, epoch=coord.epoch))
+        await asyncio.sleep(0.05)
+        assert not parked.done()
+        parked.cancel()
+        # A change between two polls is answered at once.
+        book.rev = 10
+        status, body = await asyncio.wait_for(_poll(coord, since=body["next_cursor"], entities=[ent], timeout=5, lean=True, epoch=coord.epoch), 2)
+        assert status == 200 and body["family_book"] == 10
+
+    asyncio.run(run())
