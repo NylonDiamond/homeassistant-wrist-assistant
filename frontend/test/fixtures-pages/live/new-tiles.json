@@ -1086,10 +1086,13 @@
     }
    },
    "tile": {
-    "colSpan": 4,
+    "colSpan": 12,
     "customLabel": "Co",
     "entityId": "binary_sensor.co",
-    "rowSpan": 7,
+    "live": {
+     "face": "airnow"
+    },
+    "rowSpan": 6,
     "tileControl": "live"
    }
   },
@@ -1104,10 +1107,13 @@
     }
    },
    "tile": {
-    "colSpan": 4,
+    "colSpan": 12,
     "customLabel": "Co",
     "entityId": "sensor.co",
-    "rowSpan": 7,
+    "live": {
+     "face": "airnow"
+    },
+    "rowSpan": 6,
     "tileControl": "live"
    }
   },
@@ -1200,10 +1206,13 @@
     }
    },
    "tile": {
-    "colSpan": 4,
+    "colSpan": 12,
     "customLabel": "Co",
     "entityId": "binary_sensor.co",
-    "rowSpan": 6,
+    "live": {
+     "face": "airnow"
+    },
+    "rowSpan": 5,
     "tileControl": "live"
    }
   },
@@ -1218,10 +1227,13 @@
     }
    },
    "tile": {
-    "colSpan": 4,
+    "colSpan": 12,
     "customLabel": "Co",
     "entityId": "sensor.co",
-    "rowSpan": 6,
+    "live": {
+     "face": "airnow"
+    },
+    "rowSpan": 5,
     "tileControl": "live"
    }
   }

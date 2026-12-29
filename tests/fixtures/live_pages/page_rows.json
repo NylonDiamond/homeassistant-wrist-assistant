@@ -275,7 +275,7 @@
   "toggle 12x2",
   "light 12x2",
   "car 12x6",
-  "canary 12x5",
+  "airnow 12x2",
   "printjob 12x5"
  ],
  "watch": [
@@ -284,7 +284,7 @@
   "toggle 12x3",
   "light 12x3",
   "car 12x7",
-  "canary 12x6"
+  "airnow 12x3"
  ]
 },
 "guests": {

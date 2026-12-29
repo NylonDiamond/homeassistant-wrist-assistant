@@ -160,6 +160,18 @@ describe("the day's numbers", () => {
     for (const [value, word] of [["5", "Clean"], ["22", "Fair"], ["46", "Hazy"], ["168", "Bad"]] as const) expect(airNow(draw("airnow", fan, { with: { air: [dust(value)] } })).word).toBe(word);
     expect(airNow(draw("airnow", fan, { with: { air: [] } }))).toMatchObject({ word: "40%", level: undefined, number: "" });
   });
+
+  it("says of a gas alarm that the air is safe or to go outside, and never that it is safe when nobody knows", () => {
+    const co = (state: string, unit = "ppm") => airNow(draw("airnow", one("sensor.co", state, { device_class: "carbon_monoxide", unit_of_measurement: unit })));
+    for (const [value, word, level] of [["0", "Safe", 0], ["9", "Safe", 0], ["14", "Careful", 2], ["30", "Go outside", 3], ["85", "Go outside", 3]] as const) expect(co(value)).toMatchObject({ word, level, number: value });
+    expect(co("500", "\u00b5g/m\u00b3")).toMatchObject({ word: "Safe", number: "0" });
+    expect(co("unavailable")).toMatchObject({ word: "No answer", level: undefined, gone: true });
+    expect(co("unknown")).toMatchObject({ word: "Not sure", level: undefined, gone: true });
+    const alarm = (state: string, kind = "gas") => airNow(draw("airnow", one("binary_sensor.g", state, { device_class: kind })));
+    expect(alarm("off")).toMatchObject({ word: "Safe", note: "No gas found", number: "" });
+    expect(alarm("on")).toMatchObject({ word: "Go outside", note: "Gas", level: 3 });
+    expect(alarm("on", "carbon_monoxide").note).toBe("Carbon monoxide");
+  });
 });
 
 describe("the night table", () => {

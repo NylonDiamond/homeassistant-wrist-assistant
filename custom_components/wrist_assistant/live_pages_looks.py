@@ -40,7 +40,6 @@ from .live_rows import rows_of as _rows
 from .live_rows import thing as _of
 from .live_rows import whole as _whole
 from .live_tiles import (
-    auto_choice,
     domain_of,
     face_fits,
     first_face,
@@ -513,14 +512,10 @@ def _garage(m: Maker, pick: str | None) -> list[Band]:
     )
     out += spread(m.lights(lights[: 4 if m.phone else 2]), {1: low, 2: 3 if m.phone else 5})
     out += wide(_dash(m), 6 if m.phone else 7)
-    # Is the air all right? A number has its levels, and one that is not in
-    # them, or an alarm that only says yes or no, the look made for it: each
-    # turns red and says to go outside.
+    # Is the air all right? In a word on green, and red when it is time to go
+    # outside. The older look needs more room.
     for row in gas[: 2 if m.phone else 1]:
-        if m.subjects and domain_of(row["id"]) == "sensor" and auto_choice("sensor", "type", row) == "co":
-            out += _rows(m, _of(m, row, "sensor", phone=((12, 2),), watch=((12, 3),)))
-        else:
-            out += _rows(m, _of(m, row, "canary", phone=((12, 5),), watch=((12, 6),)))
+        out += _rows(m, _of(m, row, "canary", phone=((12, 2), (12, 5)), watch=((12, 3), (12, 6))))
     if m.phone:
         printer = _printer(m)
         cold = home.freezer()

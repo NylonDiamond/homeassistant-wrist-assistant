@@ -2,6 +2,7 @@
 // are `LiveWeightNow.swift`, `LiveFillUp.swift` and `LiveAirNow.swift`.
 
 import { art, textOf } from "../art.js";
+import type { LiveEntity } from "../../live-tiles.js";
 import type { LivePlain } from "../dress/plain.js";
 import { type LiveStill, fillColor, numberOf } from "../kit.js";
 import { tileKind } from "../../model.js";
@@ -10,6 +11,7 @@ import { jarOf } from "./any-numbers.js";
 import { type LiveBox, type LiveDraw, REST, type TemplateResult, artId, big, clamp, dot, edgeOf, f, firstFit, given, ground, html, isGone, isStrip, isWide, liquid, mix, nameLine, nameSize, nothing, rnd, round, scene, smooth, subSize, times, underLine, word, wordsWidth } from "./calm-kit.js";
 import { airOf, fanOf } from "./climate-air.js";
 import { cut } from "./machines-kit.js";
+import { ppmOf } from "./safety-air.js";
 
 // ── weight ───────────────────────────────────────────────────────────────
 
@@ -97,13 +99,26 @@ const AIRS = [["#14695a", "#0d3436", "#5cebb9"], ["#5b6130", "#2b2f1b", "#e3e58a
 const PLAIN_AIR = ["#2a5568", "#16303d", "#9ed8ee"] as const;
 const AIR_WORDS = ["Clean", "Fair", "Hazy", "Bad"] as const;
 
-export interface AirNow { name: string; level: number | undefined; haze: number; number: string; kind: string; word: string; fan: boolean; on: boolean; gone: boolean }
+export interface AirNow { name: string; level: number | undefined; haze: number; number: string; kind: string; word: string; fan: boolean; on: boolean; gone: boolean; note: string }
+/** A carbon monoxide or gas alarm: whether the air is safe, by the canary's
+ * rules. */
+function alarmNow(t: LiveDraw, own: LiveEntity): AirNow {
+  const isNumber = tileKind(own.entity_id) === "sensor", gas = textOf(own, "device_class") === "gas", gone = isGone(own), on = !isNumber && own.state === "on", ppm = gone ? undefined : ppmOf(isNumber ? own : t.role("level")[0]), w = t.box.watch;
+  const all = { name: given(t) || t.name, haze: 0, number: ppm === undefined || (gas && on) ? "" : digits(ppm, 0), kind: "ppm", fan: false, on: false, gone };
+  if (gone || (isNumber && ppm === undefined)) return { ...all, level: undefined, word: own.state === "unavailable" ? "No answer" : "Not sure", note: "", gone: true };
+  if (on || (ppm !== undefined && ppm >= (Number(t.option("high")) || 30))) return { ...all, level: 3, word: w ? "Go out" : "Go outside", note: gas ? "Gas" : "Carbon monoxide" };
+  if (ppm !== undefined && ppm > 9) return { ...all, level: 2, word: "Careful", note: "Air the room" };
+  return { ...all, level: 0, word: "Safe", note: gas ? "No gas found" : "No CO found" };
+}
+const airLine = (s: AirNow): string => [s.number === "" ? "" : `${s.number} ${s.kind}`, s.note].filter((one) => one !== "").join(", ");
+
 export function airNow(t: LiveDraw): AirNow {
+  if (!t.sample && t.entity !== undefined && (tileKind(t.entity.entity_id) === "binary_sensor" || textOf(t.entity, "device_class") === "carbon_monoxide")) return alarmNow(t, t.entity);
   const isFan = t.sample || tileKind(t.entity?.entity_id ?? "") === "fan", gone = !t.sample && isGone(t.entity), air = t.sample ? { kind: "PM2.5" as const, value: 7, dust: 7 } : airOf(isFan ? t.role("air")[0] : t.entity), fan = t.sample ? { on: true, v: 40 } : fanOf(t.entity);
   const level = air === undefined ? undefined : air.dust < 12 ? 0 : air.dust < 35 ? 1 : air.dust < 55 ? 2 : 3, on = isFan && !gone && fan.on;
   return {
     name: given(t) || (t.sample ? "Bedroom air" : air === undefined ? t.name : cut(t.name, [air.kind.toLowerCase()])), level: gone ? undefined : level, haze: air === undefined ? 0 : clamp((air.dust - 4) / 62, 0, 1), number: gone || air === undefined ? "" : digits(air.value, air.value < 10 ? 1 : 0), kind: air?.kind ?? "",
-    word: gone ? "No answer" : level !== undefined ? AIR_WORDS[level]! : !on ? "Off" : fan.v !== undefined ? `${fan.v}%` : "On", fan: isFan, on, gone,
+    word: gone ? "No answer" : level !== undefined ? AIR_WORDS[level]! : !on ? "Off" : fan.v !== undefined ? `${fan.v}%` : "On", fan: isFan, on, gone, note: "",
   };
 }
 
@@ -114,20 +129,20 @@ export const airnow: LiveStill = (t) => {
   const b = t.box, w = b.watch, s = airNow(t), wide = isWide(b), strip = isStrip(b), edge = edgeOf(b), look = s.gone ? undefined : s.level !== undefined ? AIRS[s.level] : s.on ? PLAIN_AIR : undefined;
   const vars = `--c:${look?.[2] ?? "#8a8d96"};${look === undefined ? ground(REST, 150) : ground([[0, look[0]], [1, look[1]]], 150, { color: look[2], strength: 0.24, x: 0.72, y: 0.4, wide: 0.6, high: 0.95 })}`;
   // Beside the words, never on them.
-  const large = strip ? (w ? 23 : 30) : wide ? Math.min(w ? 46 : 80, b.h * 0.4) : w ? 28 : 40, reach = wordsWidth(s.word, large) + 8, beside = strip ? Math.max(wordsWidth(s.name, w ? 13 : 15), wordsWidth(`${s.number} ${s.kind}`, 12.5)) + 10 : reach;
+  const large = strip ? (w ? 23 : 30) : wide ? Math.min(w ? 46 : 80, b.h * 0.4) : w ? 28 : 40, reach = wordsWidth(s.word, large) + 8, beside = strip ? Math.max(wordsWidth(s.name, w ? 13 : 15), wordsWidth(airLine(s), 12.5)) + 10 : reach;
   const clear = Math.max(strip ? (wide ? 0.36 : 0.3) : wide ? (w ? 0.5 : 0.46) : w ? 0.76 : 0.62, (edge + beside) / b.w), until = strip ? 1 - (reach + (s.fan ? (w ? 49 : 58) : edge)) / b.w : 1, high = wide || strip ? 0.04 : (w ? 25 : 34) / b.h;
   const dust = look === undefined || s.level === undefined || until - clear <= 0.1 ? nothing : scene(b, times(Math.round(s.haze * (wide ? 110 : 60)), (i) => { const way = rnd(i + 1); return `<circle cx="${f(b.w * (clear + way * (until - clear)))}" cy="${f(b.h * (high + (0.96 - high) * rnd(i + 202)))}" r="${f([0.8, 1.1, 1.5, 2.1][i % 4]! * (w ? 0.8 : 1))}" fill="${look[2]}" opacity="${f((0.3 + 0.6 * rnd(i + 60)) * Math.min(1, way * 4, (1 - way) * 6))}"/>`; }).join(""));
   const fan = (size: number, style = "") => html`<div class="cmr" style=${`width:${size}px;height:${size}px;${s.on ? `background:#fff;color:${look?.[0] ?? "#2a5568"}` : "background:#ffffff24"};${s.gone ? "opacity:.5;" : ""}${style}`}>${blades(size * 0.56)}</div>`, dim = s.gone ? "opacity:.75;" : "";
   if (strip) {
     const size = s.gone ? (w ? 15 : 20) : w ? 23 : 30, taken = wordsWidth(s.word, size) + (s.fan ? (w ? 42 : 54) : 6);
-    return { vars, body: html`${dust}<div class="pad r row" style=${`flex-direction:row;gap:8px;padding:0 ${s.fan ? (w ? 7 : 10) : edge}px 0 ${edge}px`}><div class="col sp">${nameLine(b, s.name, b.w - 2 * edge - taken - 8)}${s.number === "" || !wide ? nothing : underLine(b, `${s.number} ${s.kind}`, b.w - 2 * edge - taken - 8)}</div><div class="cmw" style=${`font-size:${size}px;letter-spacing:-.03em;${dim}`}>${s.word}</div>${s.fan ? fan(w ? 30 : 36, "margin-left:4px") : nothing}</div>` };
+    return { vars, body: html`${dust}<div class="pad r row" style=${`flex-direction:row;gap:8px;padding:0 ${s.fan ? (w ? 7 : 10) : edge}px 0 ${edge}px`}><div class="col sp">${nameLine(b, s.name, b.w - 2 * edge - taken - 8)}${airLine(s) === "" || !wide ? nothing : underLine(b, airLine(s), b.w - 2 * edge - taken - 8)}</div><div class="cmw" style=${`font-size:${size}px;letter-spacing:-.03em;${dim}`}>${s.word}</div>${s.fan ? fan(w ? 30 : 36, "margin-left:4px") : nothing}</div>` };
   }
   const size = wide ? Math.min(w ? 46 : 80, b.h * 0.4) : w ? 28 : 40, px = b.w - 2 * edge, small = w ? (wide ? 15 : 13) : wide ? 20 : 17;
-  return { vars, body: html`${dust}<div class="pad" style=${`padding:${w ? (wide ? 9 : 7) : 13}px ${edge}px`}>${nameLine(b, s.name, px - (s.fan && wide ? (w ? 36 : 48) : 0))}<div class="end">${word(s.word, px, s.gone ? Math.min(size * 0.62, w ? 20 : 30) : size, `line-height:.94;letter-spacing:-.035em;${dim}`)}${s.number === "" ? nothing : html`<div class="row" style=${`gap:10px;margin-top:${w ? 1 : 3}px;align-items:baseline`}>${big([[s.number, s.kind]], small, "height:auto;line-height:1.2", Math.max(0.5, 12 / small))}${wide && !w && s.fan ? underLine(b, s.on ? "Fan on" : "Fan off", 90) : nothing}</div>`}</div></div>${s.fan && (wide || (!w && !s.gone)) ? fan(w ? 32 : wide ? 46 : 38, `position:absolute;right:${w ? 8 : 12}px;${wide ? "top" : "bottom"}:${w ? 8 : 12}px`) : nothing}` };
+  return { vars, body: html`${dust}<div class="pad" style=${`padding:${w ? (wide ? 9 : 7) : 13}px ${edge}px`}>${nameLine(b, s.name, px - (s.fan && wide ? (w ? 36 : 48) : 0))}<div class="end">${word(s.word, px, s.gone ? Math.min(size * 0.62, w ? 20 : 30) : size, `line-height:.94;letter-spacing:-.035em;${dim}`)}${s.number === "" ? (s.note === "" ? nothing : underLine(b, s.note, px)) : html`<div class="row" style=${`gap:10px;margin-top:${w ? 1 : 3}px;align-items:baseline`}>${big([[s.number, s.kind]], small, "height:auto;line-height:1.2", Math.max(0.5, 12 / small))}${wide && !w && s.fan ? underLine(b, s.on ? "Fan on" : "Fan off", 90) : wide && !w && s.note !== "" ? underLine(b, s.note, 200) : nothing}</div>`}</div></div>${s.fan && (wide || (!w && !s.gone)) ? fan(w ? 32 : wide ? 46 : 38, `position:absolute;right:${w ? 8 : 12}px;${wide ? "top" : "bottom"}:${w ? 8 : 12}px`) : nothing}` };
 };
 
 export function airPlain(t: LiveDraw): LivePlain {
   const s = airNow(t), v = t.sample ? 40 : fanOf(t.entity).v, tones = ["good", "warm", "warm", "bad"] as const;
-  const line = [s.number === "" ? "" : `${s.number} ${s.kind}`, s.fan && s.level !== undefined ? (s.on ? (v === undefined ? "Fan on" : `Fan at ${v}%`) : "Fan off") : ""].filter((one) => one !== "").join(", ");
+  const line = [airLine(s), s.fan && s.level !== undefined ? (s.on ? (v === undefined ? "Fan on" : `Fan at ${v}%`) : "Fan off") : ""].filter((one) => one !== "").join(", ");
   return { kind: s.fan ? { is: "level", share: s.gone ? undefined : s.on ? (v === undefined ? undefined : v / 100) : 0 } : { is: "words" }, icon: t.icon, name: s.name, value: s.gone ? "?" : s.word, unit: "", line: s.gone ? s.word : line, tone: s.level !== undefined ? tones[s.level]! : s.on ? "cool" : "rest", buttons: [], isGone: s.gone };
 }

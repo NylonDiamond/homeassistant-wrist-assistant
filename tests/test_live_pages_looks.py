@@ -331,24 +331,24 @@ def test_a_machine_asks_before_it_starts(lib, name: str, asks: bool) -> None:  #
 
 
 def test_the_garage_warns_of_carbon_monoxide(lib) -> None:  # noqa: F811
-    """A number in ppm has the levels of the Sensor look; one in another unit and
-    an alarm that says yes or no have the look that knows them."""
+    """In whatever unit it counts, and also when it only says yes or no."""
     areas = [{"id": "garage", "name": "Garage"}]
 
     def looks(row) -> list[str]:
         home = _of(lib, row, thing("light.a", "Lamp", "garage", attributes=dict(DIM)), areas=areas)
         pages = [_page(lib, home, "garage", kind) for kind in ("iphone", "watch")]
-        return [face for face in ("sensor", "canary") for page in pages for _ in _tiles(lib, home, page, face)]
+        return [face for face in ("airnow", "canary", "sensor") for page in pages for _ in _tiles(lib, home, page, face)]
 
     def level(unit: str):
         return thing("sensor.co", "CO", "garage", "85", {"unit_of_measurement": unit}, device_class="carbon_monoxide")
 
-    assert looks(level("ppm")) == ["sensor"] * 2
-    assert looks(level("µg/m³")) == ["canary"] * 2
-    assert looks(thing("binary_sensor.co", "CO", "garage", "on", device_class="carbon_monoxide")) == ["canary"] * 2
+    assert looks(level("ppm")) == ["airnow"] * 2
+    assert looks(level("µg/m³")) == ["airnow"] * 2
+    assert looks(thing("binary_sensor.co", "CO", "garage", "on", device_class="carbon_monoxide")) == ["airnow"] * 2
     ppm, ppb = (_of(lib, level(unit), areas=areas).by_id["sensor.co"] for unit in ("ppm", "ppb"))
     assert [lib.tiles.auto_choice("sensor", "type", row) for row in (ppm, ppb)] == ["co", "other"]
-    assert lib.tiles.first_face(ppm) == "canary" == lib.tiles.modern_face("canary", ppm)
+    assert lib.tiles.first_face(ppm) == "canary" and lib.tiles.modern_face("canary", ppm) == "airnow"
+    assert lib.tiles.modern_face("canary", ppm, subjects=False) == "canary"
 
 
 def test_each_child_has_a_jar_and_each_player_a_count(lib) -> None:  # noqa: F811

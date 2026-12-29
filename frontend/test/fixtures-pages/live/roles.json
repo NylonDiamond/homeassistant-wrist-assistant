@@ -510,6 +510,7 @@
   {"face": "guarddog", "entity": "alarm_control_panel.home", "found": {"sensors": ["binary_sensor.bedroom_window", "binary_sensor.bell_person", "binary_sensor.front_door", "binary_sensor.front_door_contact", "binary_sensor.front_door_moves", "binary_sensor.garden_motion", "binary_sensor.hall_motion", "binary_sensor.kitchen_motion", "binary_sensor.kitchen_window", "binary_sensor.patio_door"]}},
   {"face": "laserbeams", "entity": "alarm_control_panel.home", "found": {"sensors": ["binary_sensor.bedroom_window", "binary_sensor.front_door", "binary_sensor.front_door_contact", "binary_sensor.kitchen_window", "binary_sensor.patio_door"]}},
   {"face": "canary", "entity": "binary_sensor.co", "found": {"level": ["sensor.co_level"]}},
+  {"face": "airnow", "entity": "binary_sensor.co", "found": {"level": ["sensor.co_level"]}},
   {"face": "smokelamp", "entity": "binary_sensor.smoke", "found": {"battery": ["sensor.smoke_battery"], "test": ["button.smoke_test"], "hush": ["button.smoke_hush"]}},
   {"face": "peephole", "entity": "camera.bell", "found": {"ring": ["event.bell"], "motion": ["binary_sensor.bell_person"], "light": ["light.bell"]}},
   {"face": "peephole", "entity": "camera.front_door", "found": {"ring": ["binary_sensor.front_door_visitor"], "motion": ["binary_sensor.front_door_moves"], "lock": ["lock.front_door"], "light": ["light.hall"]}},

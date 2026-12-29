@@ -9998,14 +9998,16 @@
       "id": "airnow",
       "board": 58,
       "name": "Air now",
-      "for": "How clean the air is, in one word, and its number.",
+      "for": "How clean the air is, or that it is safe, in one word, and its number.",
       "icon": "aqi.medium",
       "color": "#6fd3a6",
       "feel": "clear",
       "fits": [
         {"domains": ["fan"], "roles": ["air"]},
         {"domains": ["fan"], "words": ["purifier", "air cleaner"]},
-        {"domains": ["sensor"], "classes": ["pm25", "pm10", "aqi"]}
+        {"domains": ["sensor"], "classes": ["pm25", "pm10", "aqi"]},
+        {"domains": ["binary_sensor"], "classes": ["carbon_monoxide", "gas"]},
+        {"domains": ["sensor"], "classes": ["carbon_monoxide"]}
       ],
       "with": [
         {
@@ -10016,6 +10018,16 @@
           "many": false,
           "needed": false,
           "find": ["device", "area"]
+        },
+        {
+          "role": "level",
+          "label": "Carbon monoxide",
+          "domains": ["sensor"],
+          "classes": ["carbon_monoxide"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "The number, where a gas alarm has one"
         }
       ],
       "set": [],
@@ -27369,6 +27381,7 @@
     "babyday": "babylog",
     "stepscale": "weight",
     "brassplate": "toggle",
+    "canary": "airnow",
     "waxcandle": "light",
     "nightcandle": "sensor",
     "cozycat": "sensor",
@@ -28182,8 +28195,8 @@
       "line": "Is the door shut, is the power to the machines off, and is the air all right?",
       "wash": ["#8a6a2f", "#3a4450"],
       "faces": {
-        "iphone": ["garagedoor", "toggle", "light", "car", "canary", "sensor", "printjob"],
-        "watch": ["garagedoor", "toggle", "light", "car", "canary", "sensor"]
+        "iphone": ["garagedoor", "toggle", "light", "car", "airnow", "printjob"],
+        "watch": ["garagedoor", "toggle", "light", "car", "airnow"]
       },
       "needs": [
         {
