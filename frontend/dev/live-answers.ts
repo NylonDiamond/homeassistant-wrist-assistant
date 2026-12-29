@@ -3,6 +3,7 @@
 // for tests. Nothing is kept: the same question has the same answer.
 
 import type { HassLike } from "../src/ha-api.js";
+import { familyAnswer } from "./live-home-family.js";
 import { LIVE_STATES } from "./live-home.js";
 
 type Row = Record<string, unknown>;
@@ -94,7 +95,7 @@ export function answerLive(message: Row): unknown {
       device_consumption: [{ stat_consumption: "sensor.car_charger_session", name: "Car" }],
     };
     case "recorder/statistics_during_period": return statistics(message);
-    default: return undefined;
+    default: return familyAnswer(message);
   }
 }
 

@@ -72,7 +72,7 @@ function words(): [string, string][] {
 
 describe("the table", () => {
   it("has every face and page once", () => {
-    expect(LIVE_FACES).toHaveLength(287);
+    expect(LIVE_FACES).toHaveLength(293);
     expect(LIVE_FACES.filter((f) => !liveIsLook(f)).map((f) => f.id).sort()).toEqual([...FACES].sort());
     for (const [board, ids] of Object.entries(LOOKS)) expect(LIVE_FACES.filter((f) => f.board === Number(board)).map((f) => f.id), board).toEqual(ids.split(" "));
     // The later pages stand after the first ones, on boards of their own.
@@ -82,8 +82,8 @@ describe("the table", () => {
     expect(new Set(LIVE_PAGES.map((p) => p.id)).size).toBe(LIVE_PAGES.length);
   });
 
-  it("covers boards 1 to 23, 31 to 38 and 41 to 52", () => {
-    expect([...new Set(LIVE_FACES.flatMap((f) => (f.board === null ? [] : [f.board])))].sort((a, b) => a - b)).toEqual([...upTo(1, 23), ...upTo(31, 38), ...upTo(41, 52)]);
+  it("covers boards 1 to 23, 31 to 38, 41 to 52 and 54", () => {
+    expect([...new Set(LIVE_FACES.flatMap((f) => (f.board === null ? [] : [f.board])))].sort((a, b) => a - b)).toEqual([...upTo(1, 23), ...upTo(31, 38), ...upTo(41, 52), 54]);
   });
 
   it("says of every face what kind of look it is", () => {

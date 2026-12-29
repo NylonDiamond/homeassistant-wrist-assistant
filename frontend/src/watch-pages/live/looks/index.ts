@@ -1,5 +1,5 @@
 // The newer looks' stills, a file for each board of the mocks (the table's
-// `board` 41 to 52). None of them is in the first load: the first tile that
+// `board` 41 to 54). None of them is in the first load: the first tile that
 // wants a look of a board fetches that board, and every still that waited for
 // it is drawn again.
 //
@@ -22,6 +22,7 @@ export const LOOKS_BOARDS: Readonly<Record<number, () => Promise<LiveFamily>>> =
   50: () => import("./time.js").then((m) => m.timeLooks),
   51: () => import("./machines.js").then((m) => m.machinesLooks),
   52: () => import("./any.js").then((m) => m.anyLooks),
+  54: () => import("./family.js").then((m) => m.familyLooks),
 };
 
 const loaded = new Map<number, LiveFamily>();
