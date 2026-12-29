@@ -30,7 +30,7 @@ import re
 from collections.abc import Callable, Collection, Iterable, Sequence
 from typing import Any
 
-from .live_home import Home, Row, opens
+from .live_home import COOKS, Home, Row, opens
 from .live_page_maker import Band, Maker, Tile, is_routine_shade, spread, wide
 from .live_pages_more import _low, _packages, _printer, _shade_look
 from .live_rows import Thing as _Thing
@@ -105,7 +105,6 @@ _QUIET = ("focus", "do not disturb", "dnd", "in a call", "meeting", "quiet", "on
 # One that keeps something quiet is on when nothing disturbs.
 _HUSHES = ("quiet", "mute", "muted", "silent", "silence")
 _WORKS = ("focus", "pomodoro", "study", "deep work", "work")
-_COOKS = ("dinner", "kitchen", "cooking", "cook", "oven", "pasta", "rice", "egg", "eggs", "pizza", "food", "stove", "tea")
 _FESTIVE = (
     "christmas", "xmas", "christmas tree", "tree", "fairy lights", "string lights", "garland", "garlands", "holiday", "advent",
     "wreath", "candles", "star", "menorah",
@@ -672,7 +671,7 @@ def _dinner(m: Maker, _pick: Any) -> list[Band]:
     oven = _first(home.appliances("oven"))
     dish = _first(home.appliances("dish"))
     # Not the timer for the teeth or for the homework.
-    cooks = [*_by_name(home.timers(), _COOKS), *(row for row in home.timers() if row["area_id"] in rooms)]
+    cooks = [*_by_name(home.timers(), COOKS), *(row for row in home.timers() if row["area_id"] in rooms)]
     out += _rows(m, _of(m, _first(cooks), "timer", phone=((12, 4),), watch=((12, 6),), in_room=False))
     out += _rows(m, *(_whole(m, m.appliance(one), *(((6, 5), (12, 4)) if m.phone else ((6, 5), (12, 3)))) for one in (oven, dish) if one))
     if room is not None:

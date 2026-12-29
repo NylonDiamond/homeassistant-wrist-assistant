@@ -394,7 +394,7 @@ def _kitchen(m: Maker, pick: str | None, _map: Any) -> Pad | None:
     """The timer to read across the room, the list, and the stove's light."""
     home = m.home
     room = pick or next(iter(home.rooms_of("kitchen")), None)
-    timers = [m.entity("timer", row) for row in home.timers()[:3]]
+    timers = [m.entity("timer", row) for row in home.cook_timers()[:3]]
     todo = _of(m, "todo", home.shopping())
     machines = [
         m.appliance(machine)

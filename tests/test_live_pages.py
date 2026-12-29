@@ -364,6 +364,13 @@ def test_the_kitchen_shows_the_timer_that_runs(lib) -> None:
     assert shown == ["timer.c", "timer.a"]
 
 
+def test_the_kitchen_starts_with_the_timer_for_the_food(lib) -> None:
+    home = _of(lib, thing("timer.bed", "Bedtime", None, "active"), thing("timer.pasta", "Pasta", None, "active"))
+    for device in ("iphone", "watch"):
+        shown = [tile["entityId"] for tile in _page(lib, home, "kitchen", device)["items"] if tile["entityId"].startswith("timer.")]
+        assert shown[0] == "timer.pasta"
+
+
 def test_a_cars_place_is_found_among_the_diagnostic_ones(lib) -> None:
     """Home Assistant calls every tracker diagnostic by itself."""
     rows, states = mock_home()

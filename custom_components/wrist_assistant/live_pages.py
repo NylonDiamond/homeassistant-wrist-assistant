@@ -505,7 +505,7 @@ def _morning(m: Maker, _pick: Any) -> list[Band]:
 def _kitchen(m: Maker, pick: str | None) -> list[Band]:
     home = m.home
     room = pick or next(iter(home.rooms_of("kitchen")), None)
-    timers = [m.entity("timer", row) for row in home.timers()[:MAX_TIMERS]]
+    timers = [m.entity("timer", row) for row in home.cook_timers()[:MAX_TIMERS]]
     shopping = home.shopping()
     todo = m.entity("todo", shopping) if shopping is not None else None
     machines = [

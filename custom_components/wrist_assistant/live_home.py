@@ -145,6 +145,8 @@ _OPENS_AT_THE_END = re.compile(
 )
 
 _STATE_WORDS = ("state", "status", "job", "operation")
+# What a timer for food is called.
+COOKS = ("dinner", "kitchen", "cooking", "cook", "oven", "pasta", "rice", "egg", "eggs", "pizza", "food", "stove", "tea")
 _NOT_A_TIMER = ("motion", "light", "lights", "delay", "irrigation", "sprinkler", "automation", "occupancy", "presence")
 # The keys of the Energy settings' battery that name a sensor of it: in total, or
 # per direction (Home Assistant 2026.12).
@@ -762,6 +764,12 @@ class Home:
         there are no others. One that runs comes first, then a paused one."""
         rows = sorted(self.of("timer"), key=lambda row: {"active": 0, "paused": 1}.get(row["state"], 2))
         return [row for row in rows if not has_word(name_text(row), _NOT_A_TIMER)] or rows
+
+    def cook_timers(self) -> list[Row]:
+        """The timers for a kitchen: the one for the pasta before the one that
+        says when the children go to bed."""
+        rooms = self.rooms_of("kitchen")
+        return sorted(self.timers(), key=lambda row: not (row["area_id"] in rooms or has_word(name_text(row), COOKS)))
 
     def people(self) -> list[Row]:
         return self.of("person")
