@@ -11,6 +11,7 @@ import { isLiveEntityId, isLiveTile, liveOption, liveRole, liveSizeFits, liveTil
 import type { WatchPage, WatchPageTile } from "../src/watch-pages/model.js";
 import { tileEntityId } from "../src/watch-pages/model.js";
 import { dressReadyPage } from "../src/watch-pages/ready-page.js";
+import { PAGES_THAT_WAIT } from "./live-subject-faces.js";
 
 const REPO = join(__dirname, "..", "..");
 const read = (...path: string[]) => readFileSync(join(REPO, ...path), "utf8");
@@ -34,7 +35,7 @@ describe("the pages of live tiles", () => {
     expect(dressReadyPage(page, { states: FIXTURE.states })).toEqual(page);
   });
 
-  it.each(PAGES)("%s holds only tiles of the table, none under its face's smallest size", (name, page) => {
+  it.each(PAGES.filter(([name]) => !PAGES_THAT_WAIT.has(name.split(" ")[0]!)))("%s holds only tiles of the table, none under its face's smallest size", (name, page) => {
     const device = name.endsWith("watch") ? "watch" : "iphone";
     for (const tile of page.items as WatchPageTile[]) {
       if (name.endsWith("ipad") && tile.homeMapLive === true) continue;

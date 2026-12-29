@@ -34,6 +34,8 @@ export interface LiveFit {
   modes?: string[];
   /** An attribute that is true (`has_date`). */
   has?: string;
+  /** Attributes it must have, whatever they say (`team_abbr`). */
+  attributes?: string[];
   /** An attribute that lists one of these (`hvac_modes`). */
   lists?: Record<string, string[]>;
   /** Its number is in one of these units. */
@@ -85,7 +87,7 @@ export interface LiveChoice {
   heat?: number;
 }
 
-export type LiveOptionKind = "choice" | "several" | "switch" | "number" | "marks" | "area" | "page" | "entities" | "sources" | "steps" | "text" | "date" | "book";
+export type LiveOptionKind = "choice" | "several" | "switch" | "number" | "marks" | "area" | "page" | "entities" | "sources" | "steps" | "text" | "date" | "book" | "folder";
 export type LiveValue = string | number | boolean | string[];
 
 /** The lists of the family book an option of kind `book` picks from. */
@@ -156,6 +158,8 @@ export interface LivePageFit {
   domains: string[];
   classes?: string[];
   nameWords?: string[];
+  /** Only a thing that has every one of these attributes. */
+  attributes?: string[];
   outside?: true;
   least?: number;
 }
@@ -166,6 +170,8 @@ export interface LivePageNeed {
   any?: LivePageFit[];
   rooms?: number;
   energy?: true;
+  /** The family book, which HouseLit keeps in Home Assistant. */
+  book?: true;
   device?: string;
 }
 
@@ -277,6 +283,7 @@ function fitHolds(fit: LiveFit, entity: LiveEntity, roles: ReadonlySet<string>):
   if (fit.words && !liveHasWord(nameText(entity), fit.words)) return false;
   if (fit.modes && !hasColorMode(entity, fit.modes)) return false;
   if (fit.has !== undefined && entity.attributes?.[fit.has] !== true) return false;
+  if (fit.attributes && !fit.attributes.every((key) => entity.attributes !== undefined && key in entity.attributes)) return false;
   if (fit.lists && !Object.entries(fit.lists).every(([key, values]) => attributeList(entity, key).some((one) => values.includes(one)))) return false;
   if (fit.units && !fit.units.includes(entity.attributes?.unit_of_measurement as string)) return false;
   if (fit.group && attributeList(entity, "entity_id").length === 0) return false;
@@ -545,6 +552,7 @@ export function liveOptionAccepts(option: LiveOption, value: unknown): LiveValue
     // An id the book has no more stays: the tile then shows nobody. Read as
     // none it would show everybody.
     case "book":
+    case "folder":
       return typeof value === "string" && value !== "" ? value : undefined;
     case "text":
       return typeof value === "string" ? value.trim().slice(0, option.max) : undefined;
@@ -694,16 +702,20 @@ export function liveWithoutPages(tile: WatchPageTile, gone: (pageId: string) => 
  * the look it had before. */
 const SECRET_KEYS: ReadonlySet<string> = new Set(LIVE_FACES.flatMap((face) => face.set.filter((option) => option.secret).map((option) => option.key)));
 
-/** The tile without a password typed on it, and without who of the family book
- * it is about, for a page that leaves the home: shared, exported or sent to the
+/** What only this home knows: who of the family book, and a folder of its
+ * pictures. */
+const HOME_KEYS: readonly string[] = [...LIVE_BOOK_KEYS, "folder"];
+
+/** The tile without a password typed on it, without who of the family book it
+ * is about and without its folder of pictures, for a page that leaves the home: shared, exported or sent to the
  * gallery. The very tile when it has none. The
  * integration does the same (`live_tiles.strip_secrets`). */
 export function liveWithoutSecrets(tile: WatchPageTile): WatchPageTile {
   let out = tile;
   const live = readLive(tile);
   // Another face may have words under such a key ("Who it calls").
-  const words = new Set((live.face === undefined ? undefined : liveFace(live.face))?.set.filter((option) => option.kind !== "book").map((option) => option.key));
-  const isPrivate = (key: string) => SECRET_KEYS.has(key) || ((LIVE_BOOK_KEYS as readonly string[]).includes(key) && !words.has(key));
+  const words = new Set((live.face === undefined ? undefined : liveFace(live.face))?.set.filter((option) => option.kind !== "book" && option.kind !== "folder").map((option) => option.key));
+  const isPrivate = (key: string) => SECRET_KEYS.has(key) || (HOME_KEYS.includes(key) && !words.has(key));
   for (const key of Object.keys(live.set)) if (isPrivate(key)) out = changePart(out, "set", key, undefined);
   return out;
 }
@@ -753,6 +765,8 @@ export interface LiveHome {
   rooms: number;
   /** Whether Home Assistant's Energy settings have a source. */
   energy: boolean;
+  /** Whether Home Assistant keeps the family book. */
+  book?: boolean;
   /** The kinds of device found: `car`, `appliance`. */
   devices: readonly string[];
 }
@@ -762,6 +776,7 @@ function pageFitHolds(fit: LivePageFit, home: LiveHome): boolean {
     fit.domains.includes(tileKind(entity.entity_id)) &&
     (!fit.classes || fit.classes.includes(deviceClass(entity))) &&
     (!fit.nameWords || liveHasWord(nameText(entity), fit.nameWords)) &&
+    (fit.attributes ?? []).every((name) => entity.attributes?.[name] !== undefined) &&
     (!fit.outside || (entity.area_name !== undefined && liveHasWord(entity.area_name, LIVE_OUTSIDE_WORDS)))).length;
   return count >= (fit.least ?? 1);
 }
@@ -770,6 +785,7 @@ function pageFitHolds(fit: LivePageFit, home: LiveHome): boolean {
 export function liveNeedHolds(need: LivePageNeed, home: LiveHome): boolean {
   if (need.rooms !== undefined) return home.rooms >= need.rooms;
   if (need.energy) return home.energy;
+  if (need.book) return home.book === true;
   if (need.device !== undefined) return home.devices.includes(need.device);
   return (need.any ?? []).some((fit) => pageFitHolds(fit, home));
 }

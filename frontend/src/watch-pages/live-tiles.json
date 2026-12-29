@@ -7,16 +7,17 @@
   "columns": 12,
   "write": "tileControl live, and beside it live {face, with, set}. face is left out for the entity's own first face, and written when it is first only by a role that was found (a switch with a meter). A face that is written is drawn for any entity of its domains, so a class that is gone for a moment changes nothing. with holds only the roles the person changed, a string or a list; set only the options that differ from the default. An empty with, set or live is removed; an empty list for a role of many means none. Unknown roles, options and values are kept and passed over: an unknown value reads as the default. A tile with a live. id must have a face; a copy takes a new id.",
   "reads": {
-    "fits": "The entities a face is for: domains, and with classes only those device classes, with noClass only those without one, with features only when every bit is in supported_features, with numeric only when the state is a number, with words only when the name or id has one, with roles only when that role was found by itself. none is a tile with a live. id. first: a new tile of such an entity starts as this face. modes: only a light with one of these in supported_color_modes. has: only when that attribute is true. lists: only when that attribute lists one of these (a thermostat that can cool). units: only with its number in one of these units. group: only a group that says what is in it (entity_id).",
+    "fits": "The entities a face is for: domains, and with classes only those device classes, with noClass only those without one, with features only when every bit is in supported_features, with numeric only when the state is a number, with words only when the name or id has one, with roles only when that role was found by itself. none is a tile with a live. id. first: a new tile of such an entity starts as this face. modes: only a light with one of these in supported_color_modes. has: only when that attribute is true. attributes: only when it has every one of these attributes, whatever they say. lists: only when that attribute lists one of these (a thermostat that can cool). units: only with its number in one of these units. group: only a group that says what is in it (entity_id).",
     "find": "How a role is filled when with has none: members, what the tile's own group holds; device, an entity of the tile's own device; area, of its area (set.area on a live. tile); home, of the whole home; energy, the person's Energy settings (roles: solar, battery, grid, devices the live power; meter, water, gas their meters; cost what they cost; lines the meters of single devices that are in no other; price what the grid's power costs now); ask, never by itself. In that order. An entity fits by domain and by class, or by one of the words in its name or id; with neither classes nor words the domain is enough. named: it must have one of the words. Of those that fit, one with a word goes first, then, in a role of one, the earlier of its domains, then by name. One with a word of not is never found by itself; a person can still pick it. all: also those marked as settings or diagnostics (a battery, an update). own: of its domains only these are found by itself; a person can pick the others. apart: groups of words for things that are easily taken for each other (a pool, a hot tub). When the tile's own entity has a word of one group, an entity with words of another group only is never found by itself, and one that has such a word beside its own comes last.",
     "auto": "An option with auto has no default to write: absent, it is read from the entity. A choice fits when everything it names fits (classes, domains, features, and one of its words in the name or id). Of those that fit, one with words wins over one with classes, domains or features, and that over one that names nothing; then the first. None fits: the first choice. Low, high, heat and leave: the note and lacks of the face say from what.",
     "size": "Columns by rows of the 12 column grid. least: the tile must be at least one of these, else a button is drawn. first: how a new tile starts. drawn: the sizes the mocks show.",
     "axes": "y is up and down, x is sideways, after a hold of 0.17 s. looks: it only shows and goes back on the lift. when: only then the slide is there. sets: what is called on the lift.",
-    "board": "The number on the mocks' boards; null has none of its own. 1 to 23: docs/advanced-tiles-mocks-2026-12. 31 to 38: boards 1 to 8 of docs/more-tiles-and-pages-mocks-2026-12, where mock is the name of the drawing and code its number there. 41 to 52: boards 9 to 20 of docs/more-looks-mocks-2026-12.",
+    "board": "The number on the mocks' boards; null has none of its own. 1 to 23: docs/advanced-tiles-mocks-2026-12. 31 to 38: boards 1 to 8 of docs/more-tiles-and-pages-mocks-2026-12, where mock is the name of the drawing and code its number there. 41 to 52: boards 9 to 20 of docs/more-looks-mocks-2026-12. 53: board play4 of docs/new-subjects-mocks-2026-12.",
     "partOf": "Drawn on that face's sheet, and a tile of its own.",
     "text": "An option of kind text is words the person types, at most max long, spaces at the ends taken off. With secret it is a password: never in a page that is shared, exported, copied to a library or logged (live_tiles.strip_secrets).",
     "date": "An option of kind date is YYYY-MM-DD.",
     "book": "An option of kind book is somebody of the family book: its key says of which list (kid, a child; baby; who, a person with medicines), its value is the id there as text, and null is everybody. An id the book has no more is nobody: the tile shows its empty state, never everybody. It never leaves the home (live_tiles.strip_secrets).",
+    "folder": "An option of kind folder is a folder of pictures of Home Assistant's media: the id frame_folders gave (media-source://...), under the key folder. null is none, never another folder. It never leaves the home (live_tiles.strip_secrets).",
     "looks": "A device has several faces: the person picks one by its look. In the table they stand after the face they are another look of.",
     "mark": "A count or a done mark no entity holds: the ops tile_mark_get and tile_mark_set (tile_marks.py), by the tile's name, so every device in the home sees the same.",
     "feel": "The kind of look, for the picker's filter: clear (calm and plain), real (looks like the real object), fun (makes you smile, for children too), scenic (a picture of a place, a sky, a story), numbers (the figures first).",
@@ -2318,7 +2319,7 @@
       "board": null,
       "name": "Camera buttons",
       "for": "Talk, unlock, light, sound and a saved picture.",
-      "icon": "mic.fill",
+      "icon": "microphone.fill",
       "color": "#6f8fd0",
       "feel": "clear",
       "partOf": "camera",
@@ -12240,7 +12241,7 @@
           "kind": "number",
           "default": 120,
           "min": 30,
-          "max": 240,
+          "max": 200,
           "step": 15,
           "unit": "min"
         }
@@ -22442,6 +22443,556 @@
       "note": "The stick leans the way of the tap for 0.26 s and comes back; it is not dragged. The touch areas are the whole upper, lower, left and right parts, at least 40 high (watch 35). A button that is on glows in its thing's own color with a white icon, one that is off is a dark cap with a hint of that color. Without round buttons the stick stands in the middle. Names are cut by the room's name. A scene, script or button whose name says it opens the house (LiveDoorWords, _OPENS in live_pages_more.py) is never found by itself, and one a person picked asks first."
     },
     {
+      "id": "gamescore",
+      "board": 53,
+      "mock": "gamescore",
+      "code": "53A",
+      "name": "Game score",
+      "for": "Your team's game in the colors of both sides: the score and the clock, and before it the time that is left.",
+      "icon": "sportscourt.fill",
+      "color": "#0c7f8f",
+      "feel": "numbers",
+      "fits": [
+        {"domains": ["sensor"], "attributes": ["team_abbr", "opponent_abbr", "date"]},
+        {"domains": ["sensor"], "words": ["team tracker"]}
+      ],
+      "with": [
+        {
+          "role": "teams",
+          "label": "More teams",
+          "domains": ["sensor"],
+          "many": true,
+          "needed": false,
+          "find": ["ask"],
+          "what": "Up to three more. Slide from game to game"
+        }
+      ],
+      "set": [
+        {
+          "key": "mine",
+          "label": "My team",
+          "kind": "choice",
+          "default": "left",
+          "choices": [
+            {"value": "left", "label": "On the left"},
+            {"value": "right", "label": "On the right"},
+            {"value": "home", "label": "Home on the right"}
+          ]
+        },
+        {
+          "key": "play",
+          "label": "Last play",
+          "kind": "choice",
+          "default": "show",
+          "choices": [{"value": "show", "label": "Show"}, {"value": "hide", "label": "Hide"}]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[4, 2]], "first": [12, 5], "drawn": [[12, 5], [8, 4], [4, 4], [8, 2], [4, 2]]},
+        "watch": {"least": [[6, 5], [12, 3]], "first": [12, 7], "drawn": [[12, 7], [6, 5], [12, 3]]}
+      },
+      "y": null,
+      "x": {
+        "label": "Game",
+        "words": "The team and where its game is: Owls, next",
+        "sets": "nothing: it stays on that game, on this device",
+        "when": "teams has at least one"
+      },
+      "tap": "Both teams with their place, record and score, the last play, where it is and the channel.",
+      "hold": "The same, and tell me when.",
+      "gives": [
+        "Team Tracker, a sensor: PRE, IN, POST, BYE, NOT_FOUND",
+        "team_name, team_abbr, team_id, team_score, team_colors, team_record, team_homeaway, team_winner, and each with opponent_ for the other side",
+        "date, clock, quarter, sport, league, possession, last_play, venue, tv_network, event_name"
+      ],
+      "lacks": [
+        {
+          "what": "A clock that runs by itself: the sensor is read every few seconds or minutes",
+          "instead": "The clock steps when Home Assistant says so, and never runs ahead"
+        },
+        {
+          "what": "Whether a new figure is a goal",
+          "instead": "Any score that changes lights up its half once; the first one, and another game, do not"
+        },
+        {
+          "what": "Two real colors: none, # alone, or two teams with the same one",
+          "instead": "Graphite; the other side takes its second color, else a lighter or darker one; words keep 4.5 to 1"
+        },
+        {
+          "what": "How long a period is, in most sports",
+          "instead": "Pieces only for football, basketball, hockey and soccer; the one that runs fills by the clock where its length is known, else it is full"
+        },
+        {
+          "what": "Teams, in racing, golf, tennis and martial arts",
+          "instead": "One ground with the people's names and what the sensor says; nobody is at home"
+        },
+        {
+          "what": "An answer from the sensor",
+          "instead": "The quiet tile. With more teams the others stay, and this one says No answer"
+        }
+      ],
+      "example": {
+        "entityId": "sensor.team_tracker_herons",
+        "colSpan": 12,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "gamescore", "with": {"teams": ["sensor.team_tracker_owls"]}}
+      },
+      "note": "Scores are text: they are shown, never added up. Before: the time left (49 min, 21 h 49 min, from 48 hours 3 days) and the day, both made from date. Live: only a clock with a dash and a period after it (8:42 and 3rd, 4:10 and OT) is split into the time and the period; Halftime, 69', Top 6th, 2nd Set stand as they are. After: Final and the day; the side that lost is dim, a draw dims nobody. The two halves lean by a fifth of the height, the second colors are the seam. A football after the name only in football, where possession is the id of one of the two; who bats is said in the sheet. Overtime adds a piece to the line. Three figures make both scores smaller. At 4 by 2 a game is two rows with no foot."
+    },
+    {
+      "id": "stadiumboard",
+      "board": 53,
+      "mock": "stadiumboard",
+      "code": "53B",
+      "name": "Stadium board",
+      "for": "An old scoreboard of painted steel and light bulbs. Tap it and the last play runs through the bulbs.",
+      "icon": "sportscourt.fill",
+      "color": "#2b6a4b",
+      "feel": "real",
+      "fits": [
+        {"domains": ["sensor"], "attributes": ["team_abbr", "opponent_abbr", "date"]},
+        {"domains": ["sensor"], "words": ["team tracker"]}
+      ],
+      "with": [],
+      "set": [
+        {
+          "key": "mine",
+          "label": "My team",
+          "kind": "choice",
+          "default": "left",
+          "choices": [
+            {"value": "left", "label": "On the left"},
+            {"value": "right", "label": "On the right"},
+            {"value": "home", "label": "Home on the right"}
+          ]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[6, 4]], "first": [12, 5], "drawn": [[12, 5], [6, 4]]},
+        "watch": {"least": [[6, 6]], "first": [12, 8], "drawn": [[12, 8]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "The last play runs through the bulbs of the clock, once. A second tap stops it.",
+      "hold": "Both teams, the last play, where it is and the channel, and tell me when.",
+      "gives": [
+        "Team Tracker, a sensor: PRE, IN, POST, BYE, NOT_FOUND",
+        "team_name, team_abbr, team_id, team_score, team_colors, team_record, team_homeaway, team_winner, and each with opponent_ for the other side",
+        "date, clock, quarter, sport, league, possession, last_play, venue, tv_network, event_name"
+      ],
+      "lacks": [
+        {
+          "what": "A clock that runs by itself: the sensor is read every few seconds or minutes",
+          "instead": "The clock steps when Home Assistant says so, and never runs ahead"
+        },
+        {
+          "what": "Two real colors: none, # alone, or two teams with the same one",
+          "instead": "Graphite; the other side takes its second color, else a lighter or darker one; words keep 4.5 to 1"
+        },
+        {
+          "what": "How long a period is, in most sports",
+          "instead": "Pieces only for football, basketball, hockey and soccer; the one that runs fills by the clock where its length is known, else it is full"
+        },
+        {
+          "what": "Teams, in racing, golf, tennis and martial arts",
+          "instead": "One ground with the people's names and what the sensor says; nobody is at home"
+        },
+        {
+          "what": "An answer from the sensor",
+          "instead": "The quiet tile. With more teams the others stay, and this one says No answer"
+        },
+        {
+          "what": "Room for a long text in the bulbs: Top 6th, 2nd Set, Halftime",
+          "instead": "TOP 6, SET 2, HALF, else LIVE; the large board has the whole text on a plate"
+        },
+        {"what": "A last play", "instead": "A tap says the clock, or how long until it starts"}
+      ],
+      "example": {
+        "entityId": "sensor.team_tracker_herons",
+        "colSpan": 12,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "stadiumboard"}
+      },
+      "note": "Letters of 5 by 7 bulbs, and on the watch of 3 or 4 by 5, so that a bulb is large enough to be one. A single figure stands in the middle of its field. From 300 wide and 140 high on the iPhone: HOME, TIME, GUEST, a lamp for each part of the game, the teams' plates, and a lamp beside the one that has the ball; else the short names, two fields and the clock. HOME stands over the team that plays at home, whichever side it is on. Letters the bulbs do not have are plain ones or a space. A bulb is bright in 0.09 s and dark in 0.22 s; a new score blinks three times, 0.18 s each. With Reduce Motion a tap says the last play in words. No game: all dark, and a plate."
+    },
+    {
+      "id": "photoframe",
+      "board": 53,
+      "mock": "photoframe",
+      "code": "53C",
+      "name": "Photo frame",
+      "for": "Your pictures in a frame on the wall, with a mat, a shadow and the light on the glass. A wide tile has three.",
+      "icon": "photo.artframe",
+      "color": "#c79a63",
+      "feel": "real",
+      "fits": [{"none": true}, {"domains": ["image"]}, {"domains": ["camera"]}],
+      "with": [
+        {
+          "role": "pictures",
+          "label": "Images and cameras",
+          "domains": ["image", "camera"],
+          "many": true,
+          "needed": false,
+          "find": ["ask"],
+          "what": "In place of a folder: they come one after another"
+        }
+      ],
+      "set": [
+        {"key": "folder", "label": "Pictures from", "kind": "folder", "default": null},
+        {
+          "key": "every",
+          "label": "Next one after",
+          "kind": "choice",
+          "default": "5",
+          "choices": [
+            {"value": "1", "label": "1 minute"},
+            {"value": "5", "label": "5 minutes"},
+            {"value": "30", "label": "30 minutes"},
+            {"value": "60", "label": "1 hour"},
+            {"value": "day", "label": "Each day"}
+          ]
+        },
+        {"key": "mixed", "label": "Mixed up", "kind": "switch", "default": false},
+        {
+          "key": "frame",
+          "label": "Frame",
+          "kind": "choice",
+          "default": "oak",
+          "choices": [{"value": "oak", "label": "Oak"}, {"value": "black", "label": "Black"}]
+        },
+        {"key": "mat", "label": "Mat", "kind": "switch", "default": true},
+        {
+          "key": "wall",
+          "label": "Wall",
+          "kind": "choice",
+          "default": "sage",
+          "choices": [
+            {"value": "sage", "label": "Sage"},
+            {"value": "clay", "label": "Clay"},
+            {"value": "blue", "label": "Blue"},
+            {"value": "stone", "label": "Stone"}
+          ]
+        },
+        {"key": "date", "label": "Date", "kind": "switch", "default": true}
+      ],
+      "size": {
+        "iphone": {"least": [[4, 3]], "first": [7, 6], "drawn": [[7, 6], [5, 6], [8, 4], [4, 4], [4, 3], [12, 6]]},
+        "watch": {"least": [[6, 6]], "first": [12, 10], "drawn": [[12, 10], [12, 8], [6, 6]]}
+      },
+      "y": null,
+      "x": {
+        "label": "Picture",
+        "words": "When it was taken, or its name",
+        "sets": "nothing: the picture it is at, on this device",
+        "when": "there is more than one picture"
+      },
+      "tap": "The next picture. With none: where to pick them.",
+      "hold": "Its name and date, how many there are, and the picture before and after.",
+      "gives": [
+        "frame_folders, frame_list and frame_picture: a folder of Home Assistant's media, 500 pictures at most, the newest first, JPG, PNG, WebP and GIF",
+        "at of a picture: when it was taken, only where the picture says so",
+        "entity_picture of an image, and a camera's still once a minute"
+      ],
+      "lacks": [
+        {
+          "what": "When a picture was taken: many do not say",
+          "instead": "No date at all. The date of its file is never shown as one"
+        },
+        {
+          "what": "HEIC photos",
+          "instead": "They are passed over. A folder with nothing else says so in words"
+        },
+        {"what": "What is in a picture", "instead": "It fills its opening and is cut evenly at two sides"},
+        {
+          "what": "Home Assistant's answer, or an integration that has the pictures",
+          "instead": "The picture that is there stays; without one the tile says No answer, or that an update is needed"
+        }
+      ],
+      "example": {
+        "entityId": "live.photos",
+        "colSpan": 7,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {
+          "face": "photoframe",
+          "set": {"folder": "media-source://media_source/local/family", "frame": "oak", "wall": "sage"}
+        }
+      },
+      "note": "Wider than 1.8 times its height: three frames, this picture and the next two, with no date. The wood is cut at 45 degrees and lit from the top left; oak has grain, black has none. The mat has a cut edge of 2.4 (watch 1.6). The date stands on the mat from 120 wide (84). The next one fades in over 0.9 s; under the finger it fades with it, one picture for 80% of the width. Nothing changes off screen or with the wrist down. The folder goes before the images and cameras."
+    },
+    {
+      "id": "photofull",
+      "board": 53,
+      "mock": "photofull",
+      "code": "53D",
+      "name": "Whole picture",
+      "for": "Your pictures over the whole tile, one after another, with the date small in a corner.",
+      "icon": "photo.fill",
+      "color": "#8fb4c4",
+      "feel": "clear",
+      "fits": [{"none": true}, {"domains": ["image"]}, {"domains": ["camera"]}],
+      "with": [
+        {
+          "role": "pictures",
+          "label": "Images and cameras",
+          "domains": ["image", "camera"],
+          "many": true,
+          "needed": false,
+          "find": ["ask"],
+          "what": "In place of a folder: they come one after another"
+        }
+      ],
+      "set": [
+        {"key": "folder", "label": "Pictures from", "kind": "folder", "default": null},
+        {
+          "key": "every",
+          "label": "Next one after",
+          "kind": "choice",
+          "default": "5",
+          "choices": [
+            {"value": "1", "label": "1 minute"},
+            {"value": "5", "label": "5 minutes"},
+            {"value": "30", "label": "30 minutes"},
+            {"value": "60", "label": "1 hour"},
+            {"value": "day", "label": "Each day"}
+          ]
+        },
+        {"key": "mixed", "label": "Mixed up", "kind": "switch", "default": false},
+        {"key": "date", "label": "Date", "kind": "switch", "default": true}
+      ],
+      "size": {
+        "iphone": {"least": [[4, 3]], "first": [8, 5], "drawn": [[8, 5], [4, 5], [4, 3], [12, 12]]},
+        "watch": {"least": [[6, 5]], "first": [12, 8], "drawn": [[12, 8], [6, 5], [12, 11]]}
+      },
+      "y": null,
+      "x": {
+        "label": "Picture",
+        "words": "When it was taken, or its name",
+        "sets": "nothing: the picture it is at, on this device",
+        "when": "there is more than one picture"
+      },
+      "tap": "The next picture slides in. With none: where to pick them.",
+      "hold": "Its name and date, how many there are, and the picture before and after.",
+      "gives": [
+        "frame_folders, frame_list and frame_picture: a folder of Home Assistant's media, 500 pictures at most, the newest first, JPG, PNG, WebP and GIF",
+        "at of a picture: when it was taken, only where the picture says so",
+        "entity_picture of an image, and a camera's still once a minute"
+      ],
+      "lacks": [
+        {
+          "what": "When a picture was taken: many do not say",
+          "instead": "No date at all. The date of its file is never shown as one"
+        },
+        {
+          "what": "HEIC photos",
+          "instead": "They are passed over. A folder with nothing else says so in words"
+        },
+        {"what": "What is in a picture", "instead": "It fills its opening and is cut evenly at two sides"},
+        {
+          "what": "Home Assistant's answer, or an integration that has the pictures",
+          "instead": "The picture that is there stays; without one the tile says No answer, or that an update is needed"
+        }
+      ],
+      "example": {
+        "entityId": "live.photos",
+        "colSpan": 8,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "photofull", "set": {"folder": "media-source://media_source/local/family"}}
+      },
+      "note": "The date in full from 150 wide (watch 120), else the month and year; without one there is no dark foot. The pictures follow the finger one to one with a gap of 2, and land in 0.26 s; a tap slides in 0.62 s, and so does one that comes by itself. The folder goes before the images and cameras."
+    },
+    {
+      "id": "announce",
+      "board": 53,
+      "mock": "announce",
+      "code": "53E",
+      "name": "Announce",
+      "for": "Say something in the rooms of the home: a phrase, your own voice, or words you type.",
+      "icon": "megaphone.fill",
+      "color": "#f2674c",
+      "feel": "clear",
+      "fits": [{"none": true}],
+      "with": [
+        {
+          "role": "rooms",
+          "label": "Rooms",
+          "domains": ["media_player", "assist_satellite"],
+          "classes": ["speaker", "receiver"],
+          "many": true,
+          "needed": true,
+          "find": ["home"],
+          "what": "Speakers and voice assistants. The first four are on the tile, all of them in its sheet"
+        },
+        {
+          "role": "voice",
+          "label": "Voice",
+          "domains": ["tts"],
+          "many": false,
+          "needed": false,
+          "find": ["ask"],
+          "what": "None: the voice of the home's own assistant"
+        }
+      ],
+      "set": [
+        {
+          "key": "name",
+          "label": "Name",
+          "kind": "text",
+          "default": "",
+          "max": 30,
+          "why": "Empty: Announce"
+        },
+        {"key": "say1", "label": "First phrase", "kind": "text", "default": "Dinner is ready", "max": 60},
+        {"key": "say2", "label": "Second phrase", "kind": "text", "default": "Time to go", "max": 60},
+        {"key": "say3", "label": "Third phrase", "kind": "text", "default": "Come down", "max": 60},
+        {"key": "say4", "label": "Fourth phrase", "kind": "text", "default": "Bedtime", "max": 60},
+        {
+          "key": "more",
+          "label": "More phrases",
+          "kind": "text",
+          "default": "",
+          "max": 200,
+          "why": "With a / between them, eight at most. They are in the tile's sheet"
+        },
+        {
+          "key": "volume",
+          "label": "How loud",
+          "kind": "choice",
+          "default": "now",
+          "choices": [
+            {"value": "now", "label": "As it is"},
+            {"value": "40", "label": "40%"},
+            {"value": "60", "label": "60%"},
+            {"value": "80", "label": "80%"}
+          ]
+        }
+      ],
+      "size": {
+        "iphone": {
+          "least": [[4, 4], [12, 2]],
+          "first": [12, 8],
+          "drawn": [[12, 8], [12, 6], [12, 2], [6, 4], [4, 4]]
+        },
+        "watch": {"least": [[6, 6], [12, 3]], "first": [12, 9], "drawn": [[12, 9], [12, 3], [6, 6]]}
+      },
+      "y": null,
+      "x": {
+        "label": "Phrase",
+        "words": "The phrase",
+        "sets": "nothing: the phrase a tap says, on this device",
+        "when": "small or low, with more than one phrase"
+      },
+      "tap": "A phrase says it in the picked rooms, a room is picked or left out. The microphone is held to talk. Small or low: the tap says its phrase.",
+      "hold": "Type something, all phrases and all rooms. On the microphone: talk while it is held, and it is sent on the lift.",
+      "gives": [
+        "announce {rooms, text, volume, voice} of this integration: said and failed, a list of rooms each",
+        "The person's own voice: a clip of 20 seconds at most, sent as the Broadcast Voice action sends it. It has one answer for all rooms",
+        "The name of a room from its area, else the speaker's own name"
+      ],
+      "lacks": [
+        {
+          "what": "Whether anybody heard it",
+          "instead": "Said in 3 rooms: the speakers took it. After a voice clip Sent to 3 rooms. It never says heard"
+        },
+        {
+          "what": "A room whose speaker does not answer",
+          "instead": "Office off, it cannot be picked, and nothing is sent to it"
+        },
+        {"what": "Which room failed after a voice clip", "instead": "Sent to 3 rooms, or It was not sent"},
+        {
+          "what": "The microphone, where the person did not allow it",
+          "instead": "The app says where to change it, and records nothing"
+        }
+      ],
+      "example": {
+        "entityId": "live.announce",
+        "colSpan": 12,
+        "rowSpan": 8,
+        "tileControl": "live",
+        "live": {"face": "announce"}
+      },
+      "note": "Green and red come only with the answer, and stay 4.5 s. A failed room is named: Not in Living Room, Not in 2 rooms, Not said. Which rooms are picked is kept on this device; a tile begins with all of them. The microphone runs only while the finger is on it: away from the tile it says Let go to cancel, and leaving the page, a phone call and the wrist going down stop it with nothing sent. Less than half a second is dropped. Three rings go out from what was touched while the words are on their way. With no room for the rooms, under 240 high (watch 185), they are in the sheet."
+    },
+    {
+      "id": "intercom",
+      "board": 53,
+      "mock": "intercom",
+      "code": "53F",
+      "name": "Intercom",
+      "for": "An intercom on the wall: hold its button to talk, and its lamps are the rooms.",
+      "icon": "microphone.fill",
+      "color": "#c79b4b",
+      "feel": "real",
+      "fits": [{"none": true}],
+      "with": [
+        {
+          "role": "rooms",
+          "label": "Rooms",
+          "domains": ["media_player", "assist_satellite"],
+          "classes": ["speaker", "receiver"],
+          "many": true,
+          "needed": true,
+          "find": ["home"],
+          "what": "Speakers and voice assistants. The first four are on the tile, all of them in its sheet"
+        }
+      ],
+      "set": [
+        {
+          "key": "name",
+          "label": "Name",
+          "kind": "text",
+          "default": "",
+          "max": 30,
+          "why": "Empty: Intercom"
+        },
+        {
+          "key": "made",
+          "label": "Made of",
+          "kind": "choice",
+          "default": "brass",
+          "choices": [{"value": "brass", "label": "Brass"}, {"value": "enamel", "label": "White enamel"}]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[6, 6]], "first": [12, 6], "drawn": [[12, 6], [12, 7], [6, 6]]},
+        "watch": {"least": [[6, 6]], "first": [12, 9], "drawn": [[12, 9], [12, 8], [6, 6]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "A lamp: that room is picked or left out. The button says Hold to talk.",
+      "hold": "The button: talk while it is held, and it is sent on the lift. Elsewhere: all rooms.",
+      "gives": [
+        "The person's own voice: a clip of 20 seconds at most, sent as the Broadcast Voice action sends it. It has one answer for all rooms",
+        "The name of a room from its area, else the speaker's own name"
+      ],
+      "lacks": [
+        {
+          "what": "Whether anybody heard it",
+          "instead": "Said in 3 rooms: the speakers took it. After a voice clip Sent to 3 rooms. It never says heard"
+        },
+        {
+          "what": "A room whose speaker does not answer",
+          "instead": "Office off, it cannot be picked, and nothing is sent to it"
+        },
+        {"what": "Which room failed after a voice clip", "instead": "Sent to 3 rooms, or It was not sent"},
+        {
+          "what": "The microphone, where the person did not allow it",
+          "instead": "The app says where to change it, and records nothing"
+        }
+      ],
+      "example": {
+        "entityId": "live.intercom",
+        "colSpan": 12,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "intercom", "set": {"made": "brass"}}
+      },
+      "note": "The button goes down with the finger and lights only once the microphone runs. The lamps: green for a room that is picked, dark green for one that is not, dark red for one that is off. While it is sent the picked ones blink. The label says Hold to talk, To 3 rooms, Pick a room, Talking 0:04, Let go to cancel, Sending, Sent to 3 rooms, Allow the microphone. Leaving the page, a phone call and the wrist going down stop it with nothing sent."
+    },
+    {
       "id": "glucose",
       "board": 55,
       "mock": "glucose",
@@ -24920,6 +25471,142 @@
       ],
       "fills": "The weather, scenes, three lights, the front door, people, a speaker and the heating.",
       "note": "It asks which style. The page has the style's name, and the style is set on the page, so a tile put on it later is drawn in it too."
+    },
+    {
+      "id": "gameday",
+      "board": 80,
+      "name": "Game Day",
+      "icon": "trophy.fill",
+      "line": "What is the score, what do we still need, and who is here?",
+      "wash": ["#0c7f8f", "#7a3b2c"],
+      "faces": {
+        "iphone": ["stadiumboard", "tubetv", "tv", "shelfstrip", "lampdots", "light", "receiptlist", "todo", "soundbar", "homeline"],
+        "watch": ["stadiumboard", "tubetv", "tv", "littlehouse", "homeline", "soundbar", "shelfstrip", "lampdots", "light", "receiptlist", "todo"]
+      },
+      "needs": [
+        {"words": "A team that Home Assistant follows, as Team Tracker does", "any": [{"domains": ["sensor"], "attributes": ["team_abbr", "opponent_abbr", "date"]}]}
+      ],
+      "better": [
+        {"words": "A TV", "any": [{"domains": ["media_player"], "classes": ["tv"]}]},
+        {"words": "Lamps with colors", "any": [{"domains": ["light"]}]},
+        {"words": "A list named Snacks, or a shopping list", "any": [{"domains": ["todo"]}]},
+        {"words": "Two people", "any": [{"domains": ["person"], "least": 2}]}
+      ],
+      "fills": "Your team's game, the TV, the lamps and the sound of its room, a list named for snacks or shopping, and who is home.",
+      "note": "It asks which team, with more than one. Between games the board says when the next one starts. The lamps are together in one strip: the team's colors are picked on it by hand."
+    },
+    {
+      "id": "cookout",
+      "board": 81,
+      "name": "Cookout",
+      "icon": "flame.fill",
+      "line": "How far is the meat, is there enough gas, and will it stay dry?",
+      "wash": ["#c2571d", "#2b6a86"],
+      "faces": {
+        "iphone": ["grill", "eggtimer", "realtank", "weather", "lampdots", "light", "tunerdial", "player"],
+        "watch": ["grill", "eggtimer", "realtank", "weather", "lampdots", "light", "tunerdial", "player"]
+      },
+      "needs": [
+        {"words": "A thermometer in the grill or the meat", "any": [{"domains": ["sensor"], "classes": ["temperature"], "nameWords": ["grill", "smoker", "bbq", "barbecue", "probe", "meat", "meater", "traeger", "weber"]}]}
+      ],
+      "better": [
+        {"words": "A tank or bottle of gas that says how full it is", "any": [{"domains": ["sensor"], "nameWords": ["propane", "lpg", "gas bottle", "gas cylinder", "gas tank", "grill tank"]}]},
+        {"words": "A timer", "any": [{"domains": ["timer"]}]},
+        {"words": "Weather", "any": [{"domains": ["weather"]}]},
+        {"words": "A light outside", "any": [{"domains": ["light"], "outside": true}]},
+        {"words": "A speaker outside", "any": [{"domains": ["media_player"], "outside": true}]}
+      ],
+      "fills": "The probes of the grill, its gas, a kitchen timer, the weather, and the lamps and the speaker of the patio.",
+      "note": "Nothing on it starts a grill. A gate or a shed in the same garden is never on it."
+    },
+    {
+      "id": "chores",
+      "board": 82,
+      "name": "Chores",
+      "icon": "checklist",
+      "line": "Who still has something to do, and what waits for a look?",
+      "wash": ["#2f7478", "#6b58b8"],
+      "faces": {
+        "iphone": ["starchart", "chores", "familylines", "calendar"],
+        "watch": ["chores", "starchart", "familylines", "calendar"]
+      },
+      "needs": [
+        {"words": "The family book of HouseLit, which every home has", "book": true}
+      ],
+      "better": [
+        {"words": "Two calendars, one for each person", "any": [{"domains": ["calendar"], "least": 2}]}
+      ],
+      "fills": "The children, their chores and stars, and the calendars of the family.",
+      "note": "Ready also with nobody in it: the tiles then ask to add the first child. It is only suggested early once there is one. With one child the chart is that child's own. They are kept by HouseLit in Home Assistant, not by a device."
+    },
+    {
+      "id": "health",
+      "board": 83,
+      "name": "Health",
+      "icon": "heart.text.clipboard.fill",
+      "line": "How am I, what do I take next, and how did I sleep?",
+      "wash": ["#3d7f8f", "#6a4a78"],
+      "faces": {
+        "iphone": ["steadyriver", "medicines", "nightdive", "stepscale", "handtally", "hazeview", "sensor"],
+        "watch": ["steadyriver", "medicines", "nightdive", "stepscale", "hazeview", "sensor"]
+      },
+      "needs": [
+        {"words": "The family book of HouseLit, which every home has", "book": true}
+      ],
+      "better": [
+        {"words": "A blood sugar sensor", "any": [{"domains": ["sensor"], "nameWords": ["glucose", "blood sugar", "dexcom", "nightscout", "libre", "sgv"]}, {"domains": ["sensor"], "classes": ["blood_glucose_concentration"]}]},
+        {"words": "Sleep stages of a watch or a ring", "any": [{"domains": ["sensor"], "nameWords": ["sleep stage", "sleep stages", "sleep phase"]}]},
+        {"words": "A scale", "any": [{"domains": ["sensor"], "classes": ["weight"]}]},
+        {"words": "An air purifier or an air sensor", "any": [{"domains": ["fan"], "nameWords": ["purifier", "air cleaner"]}, {"domains": ["sensor"], "classes": ["pm25", "pm10", "aqi", "carbon_dioxide"]}]}
+      ],
+      "fills": "The medicines you put in, a blood sugar sensor, last night, the scale, and the air. The glasses of water are counted by the tile.",
+      "note": "Ready also with no medicine in it. Nothing on it is an alarm. A scale for a pet or a gas bottle is left out. They are kept by HouseLit in Home Assistant, not by a device."
+    },
+    {
+      "id": "baby",
+      "board": 84,
+      "name": "New Baby",
+      "icon": "stroller.fill",
+      "line": "How long since the last bottle, and is the baby asleep?",
+      "wash": ["#5a55b0", "#a8643c"],
+      "faces": {
+        "iphone": ["babyday", "babylog", "camera", "moonlamp", "light", "cozycat", "sleepsounds"],
+        "watch": ["babylog", "camera", "moonlamp", "light", "cozycat", "sleepsounds", "babyday"]
+      },
+      "needs": [
+        {"words": "The family book of HouseLit, which every home has", "book": true}
+      ],
+      "better": [
+        {"words": "A camera in the baby's room", "any": [{"domains": ["camera"]}]},
+        {"words": "A lamp that dims", "any": [{"domains": ["light"]}]},
+        {"words": "A thermostat or a thermometer", "any": [{"domains": ["climate"]}, {"domains": ["sensor"], "classes": ["temperature"]}]},
+        {"words": "A speaker", "any": [{"domains": ["media_player"]}]}
+      ],
+      "fills": "The baby's log, and the camera, a lamp, the heat and the speaker of the baby's room.",
+      "note": "It asks which room, the one named for it first. Ready also with no baby in it: the tiles then ask to add the baby. It is only suggested early once there is one. They are kept by HouseLit in Home Assistant, not by a device."
+    },
+    {
+      "id": "lab",
+      "board": 85,
+      "name": "Home Lab",
+      "icon": "server.rack",
+      "line": "Is everything up, how hard does it work, and what does it draw?",
+      "wash": ["#2f6f63", "#8a4a1f"],
+      "faces": {
+        "iphone": ["serverrack", "glowtubes", "internet", "mothlamp", "updates", "inkbottles"],
+        "watch": ["serverrack", "glowtubes", "internet", "mothlamp", "updates", "inkbottles"]
+      },
+      "needs": [
+        {"words": "A server that says how hard it works, or an ad blocker", "any": [{"domains": ["sensor"], "nameWords": ["cpu", "processor", "cpu usage", "cpu load", "processor use", "cpu utilization", "cpu percent"]}, {"domains": ["switch"], "nameWords": ["pi hole", "pihole", "adguard home protection", "adguard protection", "ad blocker", "adblocker", "ad blocking", "adblock"]}]}
+      ],
+      "better": [
+        {"words": "A meter on the rack's plug", "any": [{"domains": ["sensor"], "classes": ["power"], "nameWords": ["rack", "server", "nas", "ups", "homelab"]}]},
+        {"words": "An internet speed", "any": [{"domains": ["sensor"], "classes": ["data_rate"]}]},
+        {"words": "Updates", "any": [{"domains": ["update"]}]},
+        {"words": "A printer that says how much ink it has", "any": [{"domains": ["sensor"], "nameWords": ["ink", "toner", "cartridge"]}]}
+      ],
+      "fills": "The servers, the power of their plug, the internet, the ad blocker, updates, and the ink of the printer.",
+      "note": "Nothing on it stops a server. The ad blocker is only paused, and comes back on by itself. The power is there only with a meter named for the rack or a server."
     }
   ],
   "outsideWords": [
@@ -24938,5 +25625,5 @@
     "terrace",
     "garage"
   ],
-  "pageNeeds": "A page is offered when the home has every line of needs. A line holds when one of any holds: least (1 when absent) entities of its domains, and with classes only those device classes, with nameWords only those with such a word, with outside only those in an outside area. rooms: that many areas with a light. energy: Energy is set up. device: one device that looks like it (car: a battery or fuel sensor with a range, odometer, lock or place on the same device; appliance: the words of the appliance face). An outside area has one of outsideWords in its name. better only fills more tiles. faces are in the order of the mock; what the home lacks is left out and the rows close. A page of docs/more-tiles-and-pages-mocks-2026-12 has board 31 to 40."
+  "pageNeeds": "A page is offered when the home has every line of needs. A line holds when one of any holds: least (1 when absent) entities of its domains, and with classes only those device classes, with nameWords only those with such a word, with outside only those in an outside area. attributes: only those that have every one of them. rooms: that many areas with a light. energy: Energy is set up. book: HouseLit keeps the family book, as every home with it does, also an empty one. device: one device that looks like it (car: a battery or fuel sensor with a range, odometer, lock or place on the same device; appliance: the words of the appliance face). An outside area has one of outsideWords in its name. better only fills more tiles. faces are in the order of the mock; what the home lacks is left out and the rows close. A page of docs/more-tiles-and-pages-mocks-2026-12 has board 31 to 40."
 }
