@@ -59,7 +59,7 @@ def test_the_table_is_the_panels_byte_for_byte() -> None:
 
 
 def test_the_table_has_every_look_and_page() -> None:
-    assert (len(lt.FACES), len(lt.PAGES)) == (293, 48)
+    assert (len(lt.FACES), len(lt.PAGES)) == (299, 48)
     # What a rule may say. A new word here needs a line in _fit_holds, in _score
     # and _shows, and in the panel and the apps.
     fits = {key for face in lt.FACES.values() for fit in face["fits"] for key in fit}

@@ -4,6 +4,7 @@
 
 import { playAnswer } from "./live-home-play.js";
 import type { HassLike } from "../src/ha-api.js";
+import { familyAnswer } from "./live-home-family.js";
 import { LIVE_STATES } from "./live-home.js";
 
 type Row = Record<string, unknown>;
@@ -95,7 +96,7 @@ export function answerLive(message: Row): unknown {
       device_consumption: [{ stat_consumption: "sensor.car_charger_session", name: "Car" }],
     };
     case "recorder/statistics_during_period": return statistics(message);
-    default: return playAnswer(message);
+    default: return familyAnswer(message) ?? playAnswer(message);
   }
 }
 
