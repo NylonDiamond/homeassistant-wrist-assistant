@@ -60,9 +60,9 @@ export const babylog: LiveStill = (t) => {
   ];
   const hasArt = !isRows || wide >= 110;
   return { cls: baby.missing === undefined ? "" : "dim", body: html`${parts.map(([key, color, span, line, picture], i) => {
-    const text = span.map((one) => one.join("")).join(""), size = isRows ? (w ? 21 : 20) : low ? 17 : /^\d+:/.test(text) ? 24 : span.some((one) => one[1] !== "") ? 26 : 19;
+    const text = span.map((one) => one.join("")).join(""), tight = isRows && high < 44, size = tight ? 17 : isRows ? (w ? 21 : 20) : low ? 17 : /^\d+:/.test(text) ? 24 : span.some((one) => one[1] !== "") ? 26 : 19;
     const x = isRows ? pad : pad + i * (wide + gap), y = isRows ? pad + i * (high + gap) : pad, room = isRows ? wide - (hasArt ? (w ? 52 : 49) : 11) - 6 : wide - 8;
-    return html`<div class=${`bb ${key}${isRows ? " rw" : low ? " lw" : ""}`} style=${`--q:${color};left:${f1(x)}px;top:${f1(y)}px;width:${f1(wide)}px;height:${f1(high)}px`}>${hasArt ? html`<div class="im" style=${isRows || low ? "" : `top:${f1(high * 0.1)}px;height:${f1(side * 1.12)}px`}>${picture}</div>` : nothing}<div class="t" style=${hasArt ? "" : "left:11px"}><div class="n" style=${`font-size:${size}px`}>${spanWords(span)}</div>${low ? nothing : subIn(b, line, room)}</div></div>`;
+    return html`<div class=${`bb ${key}${isRows ? " rw" : low ? " lw" : ""}${tight ? " ti" : ""}`} style=${`--q:${color};left:${f1(x)}px;top:${f1(y)}px;width:${f1(wide)}px;height:${f1(high)}px`}>${hasArt ? html`<div class="im" style=${isRows || low ? "" : `top:${f1(high * 0.1)}px;height:${f1(side * 1.12)}px`}>${picture}</div>` : nothing}<div class="t" style=${hasArt ? "" : "left:11px"}><div class="n" style=${`font-size:${size}px`}>${spanWords(span)}</div>${low ? nothing : subIn(b, line, room)}</div></div>`;
   })}${foot > 0 ? html`<div class="ft">${(baby.missing === undefined ? babyToday(baby) : [more === "" ? why : more]).map((words) => html`<span>${words}</span>`)}</div>` : nothing}` };
 };
 
@@ -152,12 +152,14 @@ export const babyday: LiveStill = (t) => {
   }
   const { span, words } = middleOf(baby, String(t.option("middle") ?? "bottle")), size = big ? (w ? 26 : Math.min(40, Math.round(r2 * 0.5))) : w ? 16 : 21, tight = !big && (w || R < 74);
   // "since the last" takes a line only where there is one.
-  const lines = !big && words.length === 2 && words[0] === "since the last" ? [tight ? words[1]! : `since ${words[1]}`] : words, main = baby.missing !== undefined ? 0 : baby.log.length === 0 ? 1 : -1;
+  const lines = !big && words.length === 2 && words[0] === "since the last" ? [tight ? words[1]! : `since ${words[1]}`]
+    // Half a watch has room for one of the two: what to do, or what is wrong.
+    : !big && w && words.length === 2 && (baby.missing !== undefined || baby.log.length === 0) ? [words[baby.missing !== undefined ? 0 : 1]!] : words, main = baby.missing !== undefined ? 0 : baby.log.length === 0 ? lines.length - 1 : -1;
   const px = (big || !w ? r2 : R - rw) * 2 - (big || !w ? 12 : 8), middle = html`<div class="mid" style=${`left:${f1(cx)}px;top:${f1(cy)}px;width:${f1(px)}px`}>${span.length === 0 ? nothing : html`<div class="n" style=${`font-size:${size}px`}>${spanWords(span)}</div>`}<div class="ws" style=${`font-size:${big ? (w ? 13 : 14) : w ? 11.5 : 12.5}px`}>${lines.map((line, i) => html`<div class=${i === main ? "m" : ""}>${line}</div>`)}${baby.name !== undefined && big ? html`<div class="m">${baby.name}</div>` : nothing}</div></div>`;
-  const drunk = drunkOf(seen), feeds = seen.filter(isMilk).length, diapers = seen.filter(isDiaper).length;
+  const drunk = drunkOf(seen), feeds = seen.filter(isMilk).length, bottles = seen.filter((one) => one.kind === "bottle").length, diapers = seen.filter(isDiaper).length;
   const total = (sign: string, value: Span, under: string) => html`<div>${art(sign)}<div class="val">${spanWords(value)}</div><div class="sub">${under}</div></div>`;
   const totals = !isWide || !isKnown ? nothing : html`<div class="tot" style=${`left:${f1(cx + R + label + 11)}px;${H < 200 ? "gap:7px" : ""}`}>${total('<svg width="18" height="10"><path d="M5 5h8" stroke="#bdb7fb" stroke-width="9" stroke-linecap="round"/></svg>', spanOf(slept), "asleep")}${
-    total(`<svg width="18" height="16">${MILK_LIGHT(`${id}n`)}${milkBead(`${id}n`, 9, 8, 5.5)}</svg>`, drunk === undefined ? [[String(feeds), ""]] : [[amountText(drunk.amount), ` ${drunk.unit}`]], drunk === undefined ? (feeds === 1 ? "feeding" : "feedings") : feeds === 1 ? "1 bottle" : `${feeds} bottles`)}${
+    total(`<svg width="18" height="16">${MILK_LIGHT(`${id}n`)}${milkBead(`${id}n`, 9, 8, 5.5)}</svg>`, drunk === undefined ? [[String(feeds), ""]] : [[amountText(drunk.amount), ` ${drunk.unit}`]], drunk === undefined ? (feeds === 1 ? "feeding" : "feedings") : bottles === 1 ? "1 bottle" : `${bottles} bottles`)}${
     total(`<svg width="18" height="16" fill="none" stroke-linecap="round">${diaperBead(9, 8, 4.4)}</svg>`, [[String(diapers), ""]], diapers === 1 ? "diaper" : "diapers")}</div>`;
   const sky = Array.from({ length: 25 }, (_, i) => `${skyAt(12 + i, 1)} ${f1((i / 24) * 100)}%`).join(",");
   // The ring of sky is a gradient round its middle, which only CSS has.
@@ -170,6 +172,7 @@ export const BABY_STYLES = `
 .k-babylog .bb{position:absolute;border-radius:17px;overflow:hidden;background:radial-gradient(120% 90% at 50% 0,color-mix(in srgb,var(--q) 40%,transparent),transparent 78%),color-mix(in srgb,var(--q) 15%,#24252b);box-shadow:inset 0 1px 0 #ffffff2e,inset 0 0 0 1px #ffffff12,0 3px 8px #0004}.k-babylog .bb.sl{background:radial-gradient(90% 80% at 50% 0,#6a62d8,transparent 80%),linear-gradient(#3b378c,#201f4e)}
 .k-babylog .im{position:absolute;left:0;right:0;display:grid;place-items:center}.k-babylog .t{position:absolute;left:4px;right:4px;bottom:13px;text-align:center;white-space:nowrap}.k-babylog .n{font-weight:600;letter-spacing:-.03em;line-height:1.02}.k-babylog .n small{font-size:.6em;letter-spacing:0;font-weight:600;opacity:.8;margin-left:1px}.k-babylog .t .sub{margin-top:4px;color:#ffffffb8}.k-babylog.dim .im{opacity:.45}
 .k-babylog .rw .im{left:5px;right:auto;top:0;bottom:0;width:38px}.wx .k-babylog .rw .im{left:6px}.k-babylog .rw .t{left:49px;right:4px;top:50%;bottom:auto;transform:translateY(-50%);text-align:left}.wx .k-babylog .rw .t{left:52px}
+.k-babylog .ti .im svg{transform:scale(.88)}.k-babylog .ti .sub{font-size:11.5px;margin-top:0}
 .k-babylog .lw .im{left:7px;right:auto;top:0;bottom:0;width:26px}.k-babylog .lw .t{left:38px;right:2px;top:50%;bottom:auto;transform:translateY(-50%);text-align:left}
 .k-babylog .ft{position:absolute;left:16px;right:16px;bottom:9px;height:40px;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12.5px;font-weight:500;color:#ffffffa8;white-space:nowrap}
 .k-babyday,.wx .k-babyday{background:radial-gradient(90% 90% at 40% 45%,color-mix(in srgb,var(--s) 72%,#8f8cff),var(--s) 76%)}.k-babyday .mid{position:absolute;text-align:center;transform:translate(-50%,-50%)}.k-babyday .n{font-weight:600;letter-spacing:-.035em;line-height:1;white-space:nowrap}.k-babyday small{font-size:.56em;letter-spacing:0;opacity:.8;margin-left:1px}.k-babyday .ws{color:#ffffffc8;margin-top:5px;line-height:1.25;font-weight:500}.k-babyday .ws .m{color:#fff;font-weight:600}

@@ -295,6 +295,31 @@ export function askHand(): void {
 /** How wide the hand sets some words, about, at the mock's size. */
 export const handWidth = (words: string, size: number): number => [...words].reduce((sum, c) => sum + (/[ijlI.,:;'!|]/.test(c) ? 0.3 : c === " " ? 0.3 : /[mwMW]/.test(c) ? 0.86 : /[A-Z]/.test(c) ? 0.68 : /[\u3000-\u9fff\uac00-\ud7af]/.test(c) ? 1 : 0.57), 0) * size * HAND_SHARE;
 
+/**
+ * Words in the hand in a room: smaller down to a size that can still be read,
+ * on two lines where they are given, and then cut with dots.
+ */
+export function handFit(words: string, size: number, room: number, most = 1, least = 0.74): { lines: string[]; size: number } {
+  const wide = handWidth(words, size), small = size * least;
+  if (wide * least <= room || room < 10) return { lines: [words], size: Math.min(size, (size * room) / Math.max(wide, 1)) };
+  const lines = [""], rest = words.split(" ").filter((word) => word !== "");
+  while (rest.length > 0) {
+    const last = lines[lines.length - 1]!, longer = last === "" ? rest[0]! : `${last} ${rest[0]!}`;
+    if (handWidth(longer, small) > room && last !== "") {
+      if (lines.length >= most) break;
+      lines.push("");
+      continue;
+    }
+    lines[lines.length - 1] = longer;
+    rest.shift();
+  }
+  return { size: small, lines: lines.map((whole, at) => {
+    let line = whole, isCut = at === lines.length - 1 && rest.length > 0;
+    while (line !== "" && handWidth(line + (isCut ? "…" : ""), small) > room) { line = [...line].slice(0, -1).join(""); isCut = true; }
+    return isCut ? `${line.trim()}…` : line;
+  }) };
+}
+
 /** A child's color dark enough for paper: three to one at least. */
 export function onPaper(color: string): string {
   let rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));

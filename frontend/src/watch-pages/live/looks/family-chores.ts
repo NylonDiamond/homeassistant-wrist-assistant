@@ -6,7 +6,7 @@ import { type TemplateResult, html, nothing } from "lit";
 import type { LivePlain } from "../dress/plain.js";
 import { type LiveBox, type LiveDraw, type LiveStill, artId, clamp } from "../kit.js";
 import { art } from "../words.js";
-import { HAND, HAND_SHARE, type Child, type Chores, type JobRow, type Mark, type Missing, askHand, childLine, choresOf, dayAfter, dayName, esc, f1, f2, handLine, handWidth, isNarrow, isOn, leftOf, missingWords, noise, onPaper, shownChildren, sortedRows, waitsOf } from "./family-book.js";
+import { HAND, HAND_SHARE, type Child, type Chores, type JobRow, type Mark, type Missing, askHand, childLine, choresOf, dayAfter, dayName, esc, f1, f2, handFit, handLine, handWidth, isNarrow, isOn, leftOf, missingWords, noise, onPaper, shownChildren, sortedRows, waitsOf } from "./family-book.js";
 import { givenName, nameIn, subIn } from "./time-kit.js";
 
 // ── small drawn things ───────────────────────────────────────────────────
@@ -46,19 +46,20 @@ export const chores: LiveStill = (t) => {
   const hasPoints = t.option("points") !== false;
   const vars = `--k:${now.isPicked && child !== undefined ? child.color : "#8fa3c8"};--c:var(--k)`;
   const px = b.w - (w ? 20 : 28);
-  const add = html`<div class="add" style=${`height:${w ? 34 : 42}px;font-size:${w ? 12.5 : 14}px`}>${t.symbol("plus", w ? 12 : 14)}Add the first</div>`;
+  const add = html`<div class="add" style=${`height:${w ? 34 : 42}px;font-size:${w ? 12.5 : 14}px`}>${t.symbol("plus", w ? 12 : 14)}${w && b.w < 150 ? "Add" : "Add the first"}</div>`;
   if (now.missing !== undefined || child === undefined) {
     const why = now.missing ?? "waiting", [words, more] = missingOf(why);
     if (b.low) return { vars, body: html`<div class="lo">${face(t, undefined, w ? 30 : 36)}<div class="col sp">${nameIn(b, why === "waiting" ? name : words, px - 50)}${more === "" ? nothing : subIn(b, more, px - 50)}</div></div>` };
     return { vars, body: html`<div class="pad"><div class="row">${face(t, undefined, w ? 30 : 40)}${nameIn(b, name, px - 52)}</div><div class="end">${why === "nobody" ? add : why === "waiting" ? nothing : html`${nameIn(b, words, px)}${more === "" ? nothing : html`<div class="sub two">${more}</div>`}`}</div></div>` };
   }
-  if (now.isAll && !b.low) {
-    const shown = shownChildren(now.children, w ? (b.w < 150 ? 1 : 3) : b.w < 250 ? 2 : b.w < 340 ? 4 : 5), isTall = b.h > 170 && !w && hasPoints, cell = b.w / shown.length - 10, tight = b.h < (w ? 118 : 165);
+  // Half a watch has no room for columns: the first who has something to do.
+  if (now.isAll && !b.low && !(w && b.w < 150)) {
+    const shown = shownChildren(now.children, w ? 3 : b.w < 250 ? 2 : b.w < 340 ? 4 : 5), isTall = b.h > 170 && !w && hasPoints, cell = b.w / shown.length - 10, tight = b.h < (w ? 118 : 165);
     return { vars, body: html`<div class=${`co${tight ? " ti" : ""}`}>${shown.map((one) => {
       const left = leftOf(one), waits = waitsOf(one), n = one.rows.length, looks = left === 0 && waits > 0;
       return html`<div style=${`--c:${one.color}`}>${face(t, one, w ? (tight ? 36 : 40) : tight ? 44 : 52, true)}${nameIn(b, one.name, cell)}${
         left > 0 ? html`<div class="big">${left}</div>` : html`<div class="dn">${n > 0 ? art(`<svg width="${w ? 28 : 36}" height="${w ? 28 : 36}" viewBox="0 0 30 30"><path d="M6 15.5l6 6.2 12-13.4" fill="none" stroke="${looks ? "#ffbf55" : one.color}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`) : t.symbol("minus", w ? 18 : 24)}</div>`}${
-        subIn(b, left > 0 ? "left" : looks ? "To look at" : n > 0 ? "All done" : "No jobs", cell, "", looks ? "sub am" : "sub")}${isTall ? html`<div style="margin-top:11px">${stats(one, true)}</div>` : nothing}</div>`;
+        subIn(b, left > 0 ? "left" : looks ? "To look at" : n > 0 ? "All done" : "No jobs", cell, "", looks ? "sub am" : "sub")}${isTall ? html`<div style="margin-top:11px">${stats(shown.length * (68 + 7 * `${one.streak}${one.points}`.length) <= b.w ? one : { ...one, streak: 0 }, true)}</div>` : nothing}</div>`;
     })}</div>` };
   }
   const left = leftOf(child), next = child.rows.find((row) => row.mark === "open"), has = hasPoints && child.rows.length > 0;
@@ -66,12 +67,14 @@ export const chores: LiveStill = (t) => {
     const room = b.w - (w ? 18 : 26) - (w ? 38 : 48) - (next === undefined ? (has ? statsWide(child, w) : 0) : w ? 36 : 44);
     return { vars, body: html`<div class="lo">${face(t, child, w ? 30 : 36)}<div class="col sp">${nameIn(b, next?.name ?? childLine(child), room)}${subIn(b, next === undefined ? child.name : `${child.name}, ${left} left`, room)}</div>${next !== undefined ? tick(t, "open", w ? 28 : 32) : has ? stats(child, w) : nothing}</div>` };
   }
-  const hasStats = has && !narrow, line = childLine(child), room = px - (w ? 37 : 50) - (hasStats ? statsWide(child, w) + 8 : 0);
-  const head = html`<div class="row">${face(t, child, w ? 30 : 40)}<div class="col sp">${nameIn(b, child.name, room)}${subIn(b, w && narrow && line === "All done" ? "Done" : line, room, "", left === 0 && waitsOf(child) > 0 ? "sub am" : "sub")}</div>${hasStats ? stats(child, w) : nothing}</div>`;
-  if (child.rows.length === 0) return { vars, body: html`<div class="pad">${head}<div class="end">${now.isParent ? add : subIn(b, "A parent adds the jobs", px)}</div></div>` };
+  // On the watch the name goes before the days in a row.
+  const told = w && `${child.streak}${child.points}`.length > 4 ? { ...child, streak: 0 } : child;
+  const hasStats = has && !narrow, line = childLine(child), room = px - (w ? 37 : 50) - (hasStats ? statsWide(told, w) + 8 : 0);
+  const head = html`<div class="row">${face(t, child, w ? 30 : 40)}<div class="col sp">${nameIn(b, child.name, room)}${subIn(b, w && narrow ? line.replace("All done", "Done").replace("No jobs yet", "No jobs") : line, room, "", left === 0 && waitsOf(child) > 0 ? "sub am" : "sub")}</div>${hasStats ? stats(told, w) : nothing}</div>`;
+  if (child.rows.length === 0) return { vars, body: html`<div class="pad">${head}<div class="end">${now.isParent ? add : html`<div class="sub two">A parent adds the jobs</div>`}</div></div>` };
   const high = w ? 36 : 42, fits = Math.max(0, Math.floor((b.h - (w ? 51 : 68)) / high));
   if (fits < (narrow ? 3 : 2)) {
-    return { vars, body: html`<div class="pad">${head}${next !== undefined ? html`<div class="end row" style=${`gap:${w ? 5 : 10}px`}><div class="col sp">${w ? nothing : html`<div class="sub">Next</div>`}<div class="nm two" style=${`font-size:${w ? 13 : 16}px`}>${next.name}</div></div>${tick(t, "open", w ? 30 : 44)}</div>`
+    return { vars, body: html`<div class="pad">${head}${next !== undefined ? html`<div class="end row" style=${`gap:${w ? (narrow ? 4 : 5) : 10}px`}><div class="col sp">${w ? nothing : html`<div class="sub">Next</div>`}<div class="nm two" style=${`font-size:${w ? (narrow ? 12.5 : 13) : 16}px`}>${next.name}</div></div>${tick(t, "open", w ? (narrow ? 26 : 30) : 44)}</div>`
       : waitsOf(child) > 0 ? html`<div class="end row">${tick(t, "waiting", w ? 26 : 32)}</div>`
       : html`<div class="end row" style=${`gap:${w ? 6 : 9}px`}>${flame(w ? 26 : 32, child.streak > 0)}<div class="val">${child.streak}</div>${w ? nothing : html`<div class="sub" style="align-self:flex-end;padding-bottom:3px">${child.streak === 1 ? "day" : "days"}</div>`}</div>`}</div>` };
   }
@@ -169,10 +172,11 @@ export const starchart: LiveStill = (t) => {
   const rows = now.missing === undefined ? starRows(now, columns, most) : [], n = rows.length > 0 ? rows.length : small ? (w ? 3 : 4) : 5, right = q.x + q.w, low = q.y + q.h;
   const left = q.x + edge + names, wide = q.w - edge - names - (w ? 6 : 10), col = wide / columns, top = q.y + head + dayHigh, high = (low - (w ? 6 : 10) - top) / n, R = Math.min(col * 0.4, high * 0.36, w ? 11 : 15);
   const color = all || now.child === undefined ? "#e5493a" : now.child.color, dark = onPaper(color), magnetAt = { x: q.x + q.w * (small ? 0.8 : 0.5), y: q.y + (w ? 4 : 7), r: w ? (small ? 6 : 7.5) : small ? 10 : 12 };
-  /** Words in the hand, smaller where they are longer than `room`. */
-  const write = (words: string, x: number, y: number, size: number, room: number, fill = INK, anchor = "start", opacity = 1) => {
-    const fits = Math.min(size, (size * room) / Math.max(1, handWidth(words, size)));
-    return `<text x="${f1(x)}" y="${f1(y)}" font-size="${f1(Math.max(size * 0.62, fits) * HAND_SHARE)}" fill="${fill}" text-anchor="${anchor}" opacity="${opacity}">${esc(words)}</text>`;
+  const put = (words: string, x: number, y: number, size: number, fill = INK, anchor = "start", opacity = 1) => `<text x="${f1(x)}" y="${f1(y)}" font-size="${f1(size * HAND_SHARE)}" fill="${fill}" text-anchor="${anchor}" opacity="${opacity}">${esc(words)}</text>`;
+  /** Words in the hand, smaller where they are longer than `room`, and cut before they are too small to read. */
+  const write = (words: string, x: number, y: number, size: number, room: number, fill = INK, anchor = "start", opacity = 1, least = 0.74) => {
+    const own = handFit(words, size, room, 1, least);
+    return put(own.lines[0]!, x, y, own.size, fill, anchor, opacity);
   };
   const line = (d: string, more: string) => `<path d="${d}" fill="none" stroke-linecap="round" ${more}/>`;
   let g = "";
@@ -191,28 +195,33 @@ export const starchart: LiveStill = (t) => {
   const child = now.child, title = now.missing !== undefined || child === undefined ? "" : all ? "Our stars" : small ? child.name : `${child.name}'s stars`, size = w ? (small ? 15 : 18) : small ? 23 : 29;
   if (title !== "") {
     const room = magnetAt.x - magnetAt.r - (w ? 2 : 4) - q.x - edge;
-    g += write(title, q.x + edge, q.y + head - (w ? (small ? 6 : 9) : small ? 10 : 14), size, room, dark) + line(handLine(q.x + edge, q.y + head - (w ? 4 : small ? 4 : 7), q.x + edge + Math.min(room, handWidth(title, size)), q.y + head - (w ? 5 : small ? 6 : 9), 77, 1), `stroke="${dark}" stroke-width="${w ? 1.5 : 2.2}" opacity=".7"`);
+    g += write(title, q.x + edge, q.y + head - (w ? (small ? 6 : 9) : small ? 10 : 14), size, room, dark, "start", 1, 0.66) + line(handLine(q.x + edge, q.y + head - (w ? 4 : small ? 4 : 7), q.x + edge + Math.min(room, handWidth(title, size)), q.y + head - (w ? 5 : small ? 6 : 9), 77, 1), `stroke="${dark}" stroke-width="${w ? 1.5 : 2.2}" opacity=".7"`);
     if (!all && !small && child!.streak > 0) g += write(`${child!.streak} ${child!.streak === 1 ? "day" : "days"}${w ? "" : " in a row"}`, right - edge, q.y + head - (w ? 9 : 15), w ? 12 : 15, right - edge - magnetAt.x - magnetAt.r - 4, INK, "end", 0.8);
   }
   const seed = [...(child?.name ?? "")].length * 3, signs: TemplateResult[] = [];
   rows.forEach((row, i) => {
     const y = top + high * (i + 0.5), x = q.x + edge;
-    if (all) g += write(row.name, x, y + (w ? 4 : 6), small ? (w ? 11 : 15) : w ? 14 : 19, names - 5, onPaper(row.color ?? INK));
+    if (all) g += write(row.name, x, y + (w ? 4 : 6), small ? (w ? 11 : 15) : w ? 14 : 19, names - 5, onPaper(row.color ?? INK), "start", 1, small ? 0.85 : 0.72);
     else if (small) { const z = w ? 12 : 17; signs.push(html`<div class="sg" style=${`left:${f1(x + (names - z) / 2 - 2)}px;top:${f1(y - z / 2)}px`}>${t.symbol(row.icon, z)}</div>`); }
-    else g += write(row.name, x, y + (w ? 4 : 5) - (row.waits ? (w ? 6 : 8) : 0), w ? 12.5 : 16, names - 5) + (row.waits ? write(w ? "A parent looks" : "Waiting for a look", x, y + (w ? 9 : 12), w ? 11 : 13, names - 5, "#96690f") : "");
+    else {
+      const own = handFit(row.name, w ? 12.5 : 16, names - 5, row.waits ? 1 : 2, w ? 0.86 : 0.8);
+      g += own.lines.map((words, at) => put(words, x, y + (own.lines.length > 1 ? own.size * (at * 1.02 - 0.2) : (w ? 4 : 5) - (row.waits ? (w ? 6 : 8) : 0)), own.size)).join("") + (row.waits ? write(w ? "A parent looks" : "Waiting for a look", x, y + (w ? 9 : 12), w ? 11 : 13, names - 5, "#96690f") : "");
+    }
     row.cells.forEach((cell, d) => {
       const own = i * 17 + d * 5 + (all ? [...row.name].length * 3 : seed), c = left + col * (d + 0.5), turn = (noise(own) - 0.5) * 46, isToday = d === columns - 1;
       if (cell === "star") g += star(c + (noise(own + 2) - 0.5) * col * 0.1, y + (noise(own + 3) - 0.5) * high * 0.1, isToday ? R * 1.06 : R, isToday ? turn * 0.5 : turn);
       else if (cell === "open") g += penStar(c, y, R * 0.92, own, PEN, 'fill="none" opacity=".42"');
       else if (cell === "waits") g += penStar(c, y, R * 0.98, own, "#c98a14", 'fill="#ffd97a" fill-opacity=".45" stroke-dasharray="3.2 2.6"');
       else if (cell === "none") g += line(handLine(c - col * 0.13, y, c + col * 0.13, y - 1, own, 0.6), `stroke="${PEN}" stroke-width="${w ? 1 : 1.5}" opacity=".45"`);
-      else if (cell !== "empty") g += write(`${cell[0]}/${cell[1]}`, c, y + (w ? 4 : 5), w ? 11.5 : 14, col - 3, INK, "middle", 0.75);
+      else if (cell !== "empty") g += write(`${cell[0]}/${cell[1]}`, c, y + (w ? 4 : 5), w ? 11.5 : 14, col - 3, INK, "middle", 0.75, 0.5);
     });
   });
   // What stands on a paper with no rows.
   if (rows.length === 0 && now.missing !== "waiting") {
-    const [first, more] = now.missing === undefined ? ["No jobs yet", now.isParent ? "Add the first" : "A parent adds them"] : missingOf(now.missing), second = now.missing === "nobody" ? "Add the first" : more, y = top + (high * n) / 2, isAdd = second === "Add the first";
-    g += write(first, q.x + q.w / 2, y - (w ? 4 : 8), w ? 12 : 15, q.w - 12, GRAY, "middle") + (second === "" ? "" : write(second, q.x + q.w / 2, y + (w ? 11 : 15), w ? 13 : 20, q.w - 12, isAdd ? dark : GRAY, "middle"));
+    const [first, more] = now.missing === undefined ? ["No jobs yet", now.isParent ? "Add the first" : "A parent adds them"] : missingOf(now.missing), second = now.missing === "nobody" ? "Add the first" : more, y = top + (high * n) / 2, isAdd = second === "Add the first", room = q.w - edge * 2 - (w ? 4 : 12);
+    // How to mend it only where it can be read.
+    const tail = handFit(second, w ? 13 : 20, room, 2, w ? 0.85 : 0.75);
+    g += write(first, q.x + q.w / 2, y - (w ? 4 : 8), w ? 12 : 15, room, GRAY, "middle") + (second === "" || tail.lines.at(-1)!.endsWith("…") ? "" : tail.lines.map((words, at) => put(words, q.x + q.w / 2, y + (w ? 11 : 15) + at * tail.size * 1.15, tail.size, isAdd ? dark : GRAY, "middle")).join(""));
   }
   const [light, door, mirror] = DOORS[String(t.option("fridge") ?? "green")] ?? DOORS.green!;
   const white = (share: number) => `rgba(255,255,255,${f2(mirror * share)})`;

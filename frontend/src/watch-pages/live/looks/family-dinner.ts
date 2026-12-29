@@ -170,9 +170,10 @@ export const chalkmenu: LiveStill = (t) => {
   const top = rim + (w ? 9 : small ? 10 : 14), size = w ? 0.88 : small ? 0.95 : 1.15;
   if (now.week.some((one) => chalkLetters(one.text) === undefined || chalkLetters(one.note) === undefined || chalkLetters(dinnerDay(one, true)) === undefined)) askHand();
   // Tonight, between two strokes.
-  const half = (chalkWidth("Tonight") * size) / 2 + (w ? 8 : 12), flick = w ? 14 : small ? 16 : 46, y = top + size * 5;
-  let g = chalk("Tonight", middle, top, size, { isMiddle: true, color: YELLOW, room: inside - 60 })
-    + drawnLine(`M${f1(middle - half - flick)} ${f1(y)}Q${f1(middle - half - flick / 2)} ${f1(y - 3)} ${f1(middle - half)} ${f1(y)}M${f1(middle + half)} ${f1(y)}Q${f1(middle + half + flick / 2)} ${f1(y + 3)} ${f1(middle + half + flick)} ${f1(y)}`, YELLOW, w ? 1.2 : 1.6);
+  const half = (chalkWidth("Tonight") * size) / 2 + (w ? (small ? 6 : 8) : 12), flick = Math.min(w ? 14 : small ? 16 : 46, inside / 2 - half - 5), y = top + size * 5;
+  let g = chalk("Tonight", middle, top, size, { isMiddle: true, color: YELLOW, room: inside - 12 })
+    // Beside a long day the strokes are short, or not there.
+    + (flick < 5 ? "" : drawnLine(`M${f1(middle - half - flick)} ${f1(y)}Q${f1(middle - half - flick / 2)} ${f1(y - 3)} ${f1(middle - half)} ${f1(y)}M${f1(middle + half)} ${f1(y)}Q${f1(middle + half + flick / 2)} ${f1(y + 3)} ${f1(middle + half + flick)} ${f1(y)}`, YELLOW, w ? 1.2 : 1.6));
   // The dinner and its picture.
   const [why, more] = now.missing === undefined ? ["", ""] : missingWords(now.missing), words = isKnown ? (day.text === "" ? "Nothing yet" : day.text) : why, note = isKnown ? day.note : more, isFaint = !isKnown || day.text === "";
   const first = top + size * 10 + (w ? 9 : small ? 11 : 15), room = foot - first - (w ? 6 : 10), beside = !small && !w, hasNote = beside && note !== "";
