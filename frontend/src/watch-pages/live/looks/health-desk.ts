@@ -104,7 +104,7 @@ const standdesk: LiveStill = (t) => {
   const most = Math.max((s.aim ?? 0) * 1.16, s.stood ?? 0, 1), bar = s.stood === undefined ? nothing : html`<div class="tb"><i style=${`width:${f((s.stood / most) * 100)}%`}></i><b style=${`left:calc(${f(((s.aim ?? 0) / most) * 100)}% - 1px)`}></b></div>`;
   const edge = `right:${right - (w ? 10 : 14)}px;`, day = s.stood !== undefined && s.aim !== undefined;
   if (wide) return { cls, vars, body: html`${well}<div class="pad" style=${`${edge}${w ? "padding:8px 10px" : ""}`}>${big(name, room, w)}${small(deskWords(s, "full"), room, w)}${number(s, w ? 35 : H < 170 ? 36 : 52, `margin-top:${w || H < 170 ? 5 : 9}px`)}<div class="end">${w || !day || H < 170 ? nothing : html`<div class="row" style="justify-content:space-between;margin-bottom:8px;gap:4px"><div class="nm" style="font-size:13px">Stood ${minutes(s.stood!)}</div><div class="sub">${s.stood! >= s.aim! ? "Aim met" : `Aim ${minutes(s.aim!)}`}</div></div>${bar}`}${keys(w ? 34 : 42, `margin-top:${w ? 0 : H < 170 ? 6 : 12}px;`)}</div></div>` };
-  return { cls, vars, body: html`${well}${ww === 0 && !no ? html`<i class="grip"></i>` : nothing}<div class="pad" style=${edge}>${big(name, room, w)}${H > (w ? 84 : 160) ? small(w ? deskWords(s, "word") : firstFit(room, 12.5, deskWords(s, "short"), deskWords(s, "word")), room, w) : nothing}${number(s, w ? 26 : 36, `margin-top:${w ? 4 : 9}px`)}<div class="end">${!w && day && H > 200 ? html`${small(`Stood ${minutes(s.stood!)}`, room, w, "margin-bottom:7px;color:#ffffffd0")}${bar}` : nothing}${keys(w ? 34 : 42, `margin-top:${w ? 0 : 13}px;gap:5px;`)}</div></div>` };
+  return { cls, vars, body: html`${well}${ww === 0 && !no ? html`<i class="grip"></i>` : nothing}<div class="pad" style=${edge}>${big(name, room, w)}${no || H > (w ? 84 : 160) ? small(w ? deskWords(s, "word") : firstFit(room, 12.5, deskWords(s, "short"), deskWords(s, "word")), room, w) : nothing}${number(s, w ? 26 : 36, `margin-top:${w ? 4 : 9}px`)}<div class="end">${!w && day && H > 200 ? html`${small(`Stood ${minutes(s.stood!)}`, room, w, "margin-bottom:7px;color:#ffffffd0")}${bar}` : nothing}${keys(w ? 34 : 42, `margin-top:${w ? 0 : 13}px;gap:5px;`)}</div></div>` };
 };
 
 // ── from the side: one inch is k px everywhere, so the picture is the height ──
@@ -144,8 +144,9 @@ const deskside: LiveStill = (t) => {
   const k = !wide && W + 2 - 47.5 * k0 < (w ? 10 : 14) + px * 2.55 ? (fy - px - (w ? 11 : 18)) / 71 : k0, X0 = wide ? (w ? W * 0.44 : W * 0.415) : W - (DL + 9) * k + 2;
   // The number ends before whoever stands there, and before whoever sits where
   // their head comes as high as the number.
-  const sits = fy - 52 * k < (w ? 7 : 14) + px * 0.85, ems = no ? 1 : [...deskFigure(s.height!)].reduce((sum, c) => sum + (/\d/.test(c) ? 0.6 : 0.24), 0.09 + 0.3 * s.unit.length);
-  const figure = wide ? Math.min(px, (X0 - (sits ? 12 : 5) * k - (w ? 15 : 22)) / ems) : px;
+  const sits = fy - 52 * k < (w ? 7 : 14) + px * 0.85, ems = no ? 1 : [...deskFigure(s.height!)].reduce((sum, c) => sum + (/\d/.test(c) ? 0.6 : 0.24), 0.09 + (s.unit === "in" ? 0.42 : 0.66));
+  const beside = fy - 70 * k < (w ? 7 : 14) + px * 0.85;
+  const figure = Math.min(px, (wide ? X0 - (sits ? 12 : 5) * k - (w ? 15 : 22) : Math.min(W * 0.58, beside ? X0 - 5 * k - (w ? 13 : 18) : Infinity)) / ems);
   const lamp = t.role("lamp")[0], glow = !no && (t.sample || lamp === undefined || lamp.state === "on");
   const lx = x0 + DL - (wide ? 9 : 4), hd: Spot = [lx - 9.5, h + 16.4], sx = x0 + DL * (wide ? 0.44 : 0.4), who = person(id, h, turn);
   const leg = (x: number) => `<rect x="${x - 3.6}" y="-1.7" width="7.2" height="1.7" rx=".8" fill="#5a6274"/><rect x="${x - 1.25}" y="${f2(-h + 1.4)}" width="2.5" height="${f2(Math.max(1, h - 22))}" fill="url(#${id}c2)"/><rect x="${x - 1.9}" y="-24.5" width="3.8" height="23.2" rx=".5" fill="url(#${id}c1)"/><rect x="${x - 2.1}" y="-25" width="4.2" height="1.2" rx=".5" fill="#aab2c4"/><rect x="${x - 4}" y="${f2(-h + 1.4)}" width="8" height="1.2" rx=".4" fill="#5a6274"/>`;
@@ -162,7 +163,7 @@ const deskside: LiveStill = (t) => {
   const words = s.way !== 0 ? html`<div class="sp2" style=${`height:${Math.max(foot, w ? 30 : 40)}px`}>${t.symbol(s.canStop ? "stop.fill" : s.way > 0 ? "arrow.up" : "arrow.down", w ? 13 : 17)}${stops}</div>`
     : wide && !w ? html`<div class="pad" style=${`top:auto;height:${foot}px;padding:0 15px;flex-direction:row;align-items:center;justify-content:space-between;gap:10px`}>${big(name, W - (no ? 30 : 170), w)}${no ? nothing : html`<div class="sub ink" style=${soft}>${deskWords(s, "full")}</div>`}</div>`
       : html`<div class="pad" style=${`top:auto;height:${foot}px;padding:0 ${pad}px;justify-content:center`}>${big(name, W - 2 * pad, w)}${foot < 30 || (no && wide) ? nothing : small(deskWords(s, W < (w ? 110 : 180) ? (w ? "word" : "short") : "full"), W - 2 * pad, w, soft)}</div>`;
-  return { cls, vars, body: html`${scene(b, drawn)}${words}<div class="pad" style=${`pointer-events:none;${w ? "padding:7px 10px" : ""}`}>${no && wide ? html`<div class="nm ink">Not answering</div>` : number(s, Math.round(figure * 10) / 10)}</div>` };
+  return { cls, vars, body: html`${scene(b, drawn)}${words}<div class="pad" style=${`pointer-events:none;${w ? "padding:7px 10px" : ""}`}>${no && (wide || foot < 30) ? big(firstFit(W - 2 * pad, w ? 13 : 14.5, "Not answering", "No answer"), W - 2 * pad, w) : number(s, Math.round(figure * 10) / 10)}</div>` };
 };
 
 /** The same in plain facts, for a whole style. */

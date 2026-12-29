@@ -67,6 +67,27 @@ describe("the family", () => {
   });
 });
 
+/** Every size a face can have, on both devices. */
+function everySize(id: string): (Setup & { where: string })[] {
+  const face = liveFace(id)!;
+  return (["iphone", "watch"] as const).flatMap((device) => [...face.size[device].drawn, ...face.size[device].least].map(([cols, rows]) => ({
+    device, where: `${id} ${device} ${cols} x ${rows}`,
+    size: (device === "watch" ? [cols, rows, cols * 16.833 - 4, rows * 16.3 - 4] : [cols, rows, cols * 30.917 - 10, rows * 32.6 - 10]) as Size,
+  })));
+}
+
+describe("what must always be said", () => {
+  it("is on a tile of every size: Low and High, no reading, and no answer", () => {
+    const mg = { unit_of_measurement: "mg/dL", friendly_name: "Konstantin-Maximilian" };
+    for (const face of ["glucose", "steadyriver"]) for (const { where, ...how } of everySize(face)) {
+      expect(said(face, one("sensor.s", "52", mg), how), where).toContain("Low");
+      expect(said(face, one("sensor.s", "251", mg), how), where).toContain("High");
+      expect(said(face, one("sensor.s", "unavailable", mg), how), where).toContain("No reading");
+    }
+    for (const face of ["standdesk", "deskside"]) for (const { where, ...how } of everySize(face)) expect(said(face, one("number.d", "unavailable", { unit_of_measurement: "in", min: 25, max: 51, friendly_name: "Desk" }), how), where).toMatch(/Not answering|No answer/);
+  });
+});
+
 // ── blood sugar ──────────────────────────────────────────────────────────
 
 const sugar = (state: string, attributes: Record<string, unknown> = {}, minutes = 2) => one("sensor.sugar", state, { unit_of_measurement: "mg/dL", friendly_name: "Mia", ...attributes }, minutes);
