@@ -28,11 +28,13 @@ export const mealweek: LiveStill = (t) => {
     return { body: html`<div class="lo">${html`<div class="lb">Tonight</div>`}${said(`nm${faint}`, headline, px, w ? 15 : 18)}</div>${plate(w ? 50 : 76, tonight.food, `right:${w ? -4 : 0}px;top:50%;margin-top:${w ? -25 : -37}px`)}` };
   }
   const high = two ? 46 : w ? 34 : 27, rows = !isKnown ? 0 : two ? clamp(Math.floor((b.h - 100) / 46), 0, 3) : clamp(Math.floor((b.h - (w ? 94 : 86)) / high), 0, 6), below = rows * high, H = b.h - below - (w ? 8 : 12);
-  const side = narrow ? (w ? 0 : 84) : w ? 78 : Math.min(H * 1.26, 150), size = narrow ? (w ? 17 : 20) : w ? 20 : headline.length > 17 ? 25 : 30, edge = side * (narrow ? 0.62 : 0.86);
-  const px = b.w - (w ? 11 : 16) - Math.max(edge, w ? 9 : 14), lines = two || !narrow ? 2 : 3;
+  // Too low for a big name with a line under it.
+  const flat = !w && b.h < 100;
+  const side = narrow ? (w ? 0 : 84) : w ? 78 : Math.min(H * 1.26, 150), size = narrow ? (w ? 17 : 20) : w ? 20 : flat ? 22 : headline.length > 28 ? 20 : headline.length > 17 ? 25 : 30, edge = side * (narrow ? 0.62 : 0.86);
+  const px = b.w - (w ? 11 : 16) - Math.max(edge, w ? 9 : 14), lines = !narrow || flat ? 2 : 3;
   // A word that is longer than the line makes them all smaller.
   const longest = Math.max(1, ...headline.split(/\s+/).map((word) => word.length)), fit = Math.min(size, px / (longest * 0.6));
-  const hasLine = line !== "" && ((!narrow && !(w && tonight.text.length > 11)) || !isKnown);
+  const hasLine = line !== "" && ((!narrow && !(w && tonight.text.length > 11) && !(flat && headline.length > 22)) || !isKnown);
   const head = html`<div class="tn" style=${`height:${f1(H)}px;padding-right:${f1(edge)}px`}><div class="lb">Tonight</div><div class=${`ml${faint}`} style=${`font-size:${f1(Math.max(size * 0.62, fit))}px;-webkit-line-clamp:${lines}`}>${headline}</div>${hasLine ? html`<div class="sub">${line}</div>` : nothing}</div>`;
   const top = side > 0 ? plate(side, tonight.food, `right:${narrow ? -20 : w ? -14 : -12}px;top:${narrow ? -16 : w ? -6 : -10}px`) : nothing;
   if (picks) {

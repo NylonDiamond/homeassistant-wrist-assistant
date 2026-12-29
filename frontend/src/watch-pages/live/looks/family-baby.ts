@@ -46,7 +46,7 @@ export function babyToday(baby: Baby): string[] {
 }
 
 export const babylog: LiveStill = (t) => {
-  const b = t.box, w = b.watch, baby = babyOf(t), now = threeOf(t, baby), narrow = isNarrow(b, 250), isRows = narrow || (w && b.h > 100), low = !isRows && b.h < 84;
+  const b = t.box, w = b.watch, baby = babyOf(t), now = threeOf(t, baby), narrow = isNarrow(b, 250), isRows = narrow || (w && b.h > 100), low = !isRows && b.h < 100;
   const gap = w ? 5 : narrow ? 7 : 8, pad = w ? 0 : narrow ? 8 : 10, foot = !isRows && b.h > 165 ? 48 : 0, W = b.w - 2 * pad, H = b.h - 2 * pad - foot;
   const wide = isRows ? W : (W - 2 * gap) / 3, high = isRows ? (H - 2 * gap) / 3 : H, side = isRows ? (w ? 31 : 33) : low ? 27 : clamp(Math.min(high * 0.335, (high - 68) * 0.86), 18, 44);
   const [why, more] = baby.missing === undefined ? ["", ""] : missingWords(baby.missing), since = (at: number | undefined): Span => (at === undefined ? NONE : spanOf(baby.now - at));
