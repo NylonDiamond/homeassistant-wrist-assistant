@@ -24,6 +24,7 @@ export const LOOKS_BOARDS: Readonly<Record<number, () => Promise<LiveFamily>>> =
   52: () => import("./any.js").then((m) => m.anyLooks),
   53: () => import("./play.js").then((m) => m.playLooks),
   54: () => import("./family.js").then((m) => m.familyLooks),
+  56: () => import("./yard.js").then((m) => m.yardLooks),
   57: () => import("./gear.js").then((m) => m.gearLooks),
 };
 
