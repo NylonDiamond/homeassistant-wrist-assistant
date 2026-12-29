@@ -33,11 +33,13 @@ import {
   type LiveDevice,
   type LiveEntity,
   type LiveFace,
+  type LiveOff,
   LIVE_CONTROL,
   LIVE_ID_PREFIX,
   LIVE_KEY,
   liveFace,
   liveFirstFace,
+  liveModernFace,
 } from "./live-tiles.js";
 import {
   type JsonObject,
@@ -497,8 +499,9 @@ export interface WatchEntityAdd {
   deviceEntityIds?: readonly string[];
   /** Start as its live tile, when its kind has one, at the size that has on
    * this device. `found`: the roles its own device fills (`liveFoundRoles`).
-   * `face`: the one a person picked by its look, not the first. */
-  live?: { device: LiveDevice; found?: readonly string[]; face?: string };
+   * `face`: the one a person picked by its look, not the first. `off`: what a
+   * device of the page does not draw. */
+  live?: { device: LiveDevice; found?: readonly string[]; face?: string; off?: LiveOff };
   /** What a plain tile is under the finger (`tileControl`), when not a button. */
   control?: string;
 }
@@ -752,13 +755,15 @@ export function newWatchEntityTile(
 }
 
 /** What makes a new tile of an entity its live tile: nothing when its kind has
- * none to start as. The face is written when only a found role makes it the
- * first (a switch with a meter is a plug), since the entity alone does not say
- * it. `as_live_tile` in new_tile.py does the same. */
+ * none to start as. An older look with a newer one that is read at once starts as
+ * that one (`liveModernFace`). The face is written when the entity alone does not
+ * say it: then, and when only a found role makes it the first (a switch with a
+ * meter is a plug). `as_live_tile` in new_tile.py does the same. */
 function liveStart(add: WatchEntityAdd): JsonObject {
   if (add.live === undefined) return {};
   const entity: LiveEntity = { entity_id: add.entityId, ...(add.state === undefined ? {} : { state: add.state }), attributes: { ...add.attributes } };
-  const face = add.live.face === undefined ? liveFirstFace(entity, add.live.found) : liveFace(add.live.face);
+  const first = add.live.face === undefined ? liveFirstFace(entity, add.live.found) : undefined;
+  const face = add.live.face === undefined ? first && liveModernFace(first, entity, add.live.off) : liveFace(add.live.face);
   if (face === undefined) return {};
   return { ...liveSized(face, add.live.device), ...(liveFirstFace(entity) === face ? {} : { [LIVE_KEY]: { face: face.id } }) };
 }

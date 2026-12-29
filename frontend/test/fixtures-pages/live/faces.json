@@ -185,6 +185,7 @@
     "heatsteps",
     "heatpresets",
     "heatday",
+    "poolnow",
     "pool",
     "cabin",
     "galileo",
@@ -244,6 +245,7 @@
    "faces": [
     "number",
     "sensor",
+    "fill",
     "glowtubes",
     "spiritlevel",
     "marblejar",
@@ -392,6 +394,8 @@
    "first": "heater",
    "faces": [
     "heater",
+    "heatlevel",
+    "poolnow",
     "pool",
     "glasskettle"
    ]
@@ -590,6 +594,7 @@
     "dressedbear",
     "snowglobe",
     "pixelsky",
+    "windnow",
     "windsock"
    ]
   },
@@ -725,6 +730,7 @@
    "faces": [
     "sensor",
     "car",
+    "solarday",
     "glowjar",
     "nightcandle",
     "walnutdash",
@@ -953,10 +959,13 @@
     "usebar",
     "daychart",
     "fourkeys",
+    "printjob",
     "printer",
     "packages",
     "petfeeder",
+    "poolnow",
     "pool",
+    "plantbeds",
     "plants",
     "guestwifi",
     "internet",
@@ -969,6 +978,7 @@
     "routine",
     "count",
     "daysuntil",
+    "trashnext",
     "trashday",
     "sunpath",
     "car",
@@ -999,6 +1009,7 @@
     "initials",
     "inorout",
     "postcard",
+    "finditem",
     "doorhooks",
     "dinnertable",
     "dayribbons",
@@ -1010,6 +1021,7 @@
     "cockpit",
     "bellboard",
     "allquiet",
+    "solarday",
     "suntree",
     "spinningmeter",
     "cheaphills",
@@ -1022,6 +1034,7 @@
     "monthquilt",
     "tapelimit",
     "oddoneout",
+    "serverload",
     "serverrack",
     "dandelion",
     "tideboat",
@@ -1029,6 +1042,7 @@
     "frontpage",
     "sunclock",
     "yeartree",
+    "bigclock",
     "flipclock",
     "wordclock",
     "roundclock",
@@ -1039,6 +1053,7 @@
     "stationboard",
     "fridgedoor",
     "birthdaycake",
+    "fill",
     "handtally",
     "adventstreet",
     "cutglass",
@@ -1505,6 +1520,7 @@
    "faces": [
     "count",
     "sensor",
+    "fill",
     "handtally",
     "glowtubes",
     "spiritlevel",
@@ -1524,6 +1540,7 @@
    "first": "wakeup",
    "faces": [
     "wakeup",
+    "bigclock",
     "flipclock"
    ]
   },
@@ -1555,6 +1572,7 @@
    "faces": [
     "wakeup",
     "daysuntil",
+    "bigclock",
     "flipclock",
     "horizondays"
    ]
@@ -1577,6 +1595,7 @@
    "first": "wakeup",
    "faces": [
     "wakeup",
+    "bigclock",
     "flipclock"
    ]
   },
@@ -1625,6 +1644,7 @@
    "faces": [
     "calendar",
     "daysuntil",
+    "trashnext",
     "trashday",
     "familylines",
     "horizondays",
@@ -1640,6 +1660,7 @@
    },
    "first": "",
    "faces": [
+    "trashnext",
     "trashday"
    ]
   },
@@ -1679,6 +1700,7 @@
    },
    "first": "",
    "faces": [
+    "printjob",
     "printer"
    ]
   },
@@ -1693,6 +1715,7 @@
     "camera",
     "camact",
     "camlog",
+    "printjob",
     "printer",
     "nursery",
     "peephole",
@@ -1716,6 +1739,7 @@
     "heatsteps",
     "heatpresets",
     "heatday",
+    "poolnow",
     "pool",
     "cabin",
     "galileo",
@@ -1743,6 +1767,7 @@
    "first": "sensor",
    "faces": [
     "sensor",
+    "poolnow",
     "pool",
     "cozycat",
     "colorchip",
@@ -1765,6 +1790,7 @@
    "first": "sensor",
    "faces": [
     "sensor",
+    "plantbeds",
     "plants",
     "glowtubes",
     "spiritlevel",

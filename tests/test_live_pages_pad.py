@@ -24,7 +24,18 @@ import pytest
 import test_home_map_page_add as base
 from live_home_more_rows import MORE_AREAS, full_home
 from live_home_rows import AREAS, DIM, ENERGY, FLOORS, THINGS, mock_home, thing
-from test_live_pages import _FIXTURES, HOME_MAP, _face, _faults, _home, _ids, _of, _page, _place, lib  # noqa: F401
+from test_live_pages import (  # noqa: F401
+    _FIXTURES,
+    HOME_MAP,
+    _face,
+    _faults,
+    _home,
+    _ids,
+    _of,
+    _page,
+    _place,
+    lib,
+)
 
 _MOCKS = json.loads((_FIXTURES / "mock_places_ipad.json").read_text())
 

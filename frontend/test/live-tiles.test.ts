@@ -1,6 +1,7 @@
 // The live tiles' table of record (`live-tiles.json`) and its rules
 // (`live-tiles.ts`). App repo docs/live_tiles_plan_2026-12.md.
 
+import { headNote } from "../src/watch-pages/live/time.js";
 import { describe, expect, it } from "vitest";
 import raw from "../src/watch-pages/live-tiles.json";
 import {
@@ -49,6 +50,9 @@ const LOOKS: Readonly<Record<number, string>> = {
   55: "glucose steadyriver standdesk deskside medicines pillbottles",
   56: "grill steakcut tank realtank sauna saunaglass",
   57: "litterbox litterglobe adblock mothlamp inklevels inkbottles",
+  60: "heatlevel printjob solarday serverload",
+  59: "poolnow plantbeds trashnext finditem windnow",
+  58: "airnow whitenoise bigclock fill weight sleepnight",
 };
 const PAGES = ["home", "security", "night", "climate", "tv", "lights", "cleaning", "energy", "family", "morning", "kitchen", "outside", "car",
   "now", "shades", "office", "nursery", "guests", "away", "party", "pets", "pool", "upkeep"];
@@ -77,7 +81,7 @@ function words(): [string, string][] {
 
 describe("the table", () => {
   it("has every face and page once", () => {
-    expect(LIVE_FACES).toHaveLength(317);
+    expect(LIVE_FACES).toHaveLength(332);
     expect(LIVE_FACES.filter((f) => !liveIsLook(f)).map((f) => f.id).sort()).toEqual([...FACES].sort());
     for (const [board, ids] of Object.entries(LOOKS)) expect(LIVE_FACES.filter((f) => f.board === Number(board)).map((f) => f.id), board).toEqual(ids.split(" "));
     // The later pages stand after the first ones, on boards of their own.
@@ -87,8 +91,8 @@ describe("the table", () => {
     expect(new Set(LIVE_PAGES.map((p) => p.id)).size).toBe(LIVE_PAGES.length);
   });
 
-  it("covers boards 1 to 23, 31 to 38 and 41 to 57", () => {
-    expect([...new Set(LIVE_FACES.flatMap((f) => (f.board === null ? [] : [f.board])))].sort((a, b) => a - b)).toEqual([...upTo(1, 23), ...upTo(31, 38), ...upTo(41, 57)]);
+  it("covers boards 1 to 23, 31 to 38 and 41 to 60", () => {
+    expect([...new Set(LIVE_FACES.flatMap((f) => (f.board === null ? [] : [f.board])))].sort((a, b) => a - b)).toEqual([...upTo(1, 23), ...upTo(31, 38), ...upTo(41, 60)]);
   });
 
   it("says of every face what kind of look it is", () => {
@@ -443,5 +447,20 @@ describe("the pages a home can fill", () => {
     expect(missing("energy", home([], { energy: true }))).toEqual([]);
     expect(missing("car", home([], { devices: ["car"] }))).toEqual([]);
     expect(missing("home", home([], { rooms: 2 }))).toEqual([]);
+  });
+});
+
+describe("a heading", () => {
+  const all = (...pairs: [string, string, Record<string, unknown>?][]) => pairs.map(([entity_id, state, attributes]) => ({ entity_id, state, attributes: attributes ?? {} }));
+  it("counts in the word of its things", () => {
+    expect(headNote(all(["light.a", "on"], ["light.b", "off"]))).toBe("1 on");
+    expect(headNote(all(["cover.a", "open"], ["cover.b", "opening"], ["cover.c", "closed"]))).toBe("2 open");
+    expect(headNote(all(["lock.a", "unlocked"], ["lock.b", "locked"]))).toBe("1 unlocked");
+    expect(headNote(all(["lock.a", "locked"]))).toBe("All locked");
+    expect(headNote(all(["cover.a", "closed"], ["lock.b", "locked"]))).toBe("All closed");
+    expect(headNote(all(["media_player.a", "playing"]))).toBe("1 playing");
+    expect(headNote(all(["binary_sensor.a", "on", { device_class: "window" }]))).toBe("1 open");
+    expect(headNote(all(["light.a", "off"], ["cover.b", "closed"]))).toBe("All off");
+    expect(headNote(all(["cover.a", "unavailable"]))).toBe("");
   });
 });

@@ -37,7 +37,16 @@ from typing import Any, NamedTuple
 from .library import PAD_LOOK
 from .live_home import Home, Row
 from .live_page_maker import Band, Maker, Tile, height, pair, spread, wide
-from .live_pages import live_page, live_room_page, live_room_rows, page_asks, page_choices, tv_parts
+from .live_pages import (
+    LOOKS_PAGE_IDS,
+    live_page,
+    live_room_page,
+    live_room_rows,
+    page_asks,
+    page_choices,
+    tv_parts,
+)
+from .live_rows import free, rows_of, settle
 from .live_tiles import ID_PREFIX, LIVE_CONTROL, LIVE_KEY, PAGES, face_fits, role_found
 from .map_page import _TILE_KEYS as _MAP_TILE_KEYS
 from .map_page import home_map_entity_id, map_floor_name
@@ -175,11 +184,12 @@ def _home(m: Maker, _pick: str | None, _map: Any) -> Pad | None:
         wide=[],
         narrow=[],
         left=[
-            part(1, wide(m.weather(), 7)),
+            part(1, wide(m.weather(), 8)),
             part(3, calendar),
-            part(2, wide(m.people_map(), 7)),
+            # What is left of the column is the map's, so the way out stays.
+            part(4, *(wide(m.people_map(), rows) for rows in (7, 6, 5))),
             part(5, people),
-            part(4, houses),
+            part(2, houses),
         ],
         mid=[
             part(1, every),
@@ -436,10 +446,12 @@ def _energy(m: Maker, _pick: str | None, _map: Any) -> Pad | None:
         for count in (4, 2)
     ]
     now = m.free("energy", "Home")
+    solar = "solar" in home.sources and m.subjects
+    sun = rows_of(m, free(m, "suntree", lambda: m.free("suntree", "Sun Today"), ((12, 5),))) if solar else []
     return Pad(
         wide=[[(_WIDE, [(now, 11)])]],
         narrow=wide(now, 6),
-        left=[part(1, wide(m.free("daychart", "Used today"), 10))],
+        left=[part(1, wide(m.free("daychart", "Used today"), 5 if sun else 10)), part(2, sun)],
         mid=[part(1, wide(m.free("usebar", "Using the most") if metered else None, 10))],
         right=[
             part(1, wide(m.car(home.cars[0]) if home.cars else None, 5)),
@@ -462,6 +474,15 @@ PAD_LAYOUTS: dict[str, Callable[[Maker, str | None, Any], Pad | None]] = {
 
 
 # ── the page itself ──────────────────────────────────────────────────────
+
+
+def _settled(m: Maker, pad: Pad) -> Pad:
+    """The page with every Modern look at a size it was drawn for."""
+
+    def parts(column: Sequence[Part]) -> list[Part]:
+        return [Part(one.rank, [settle(m, way) for way in one.ways]) for one in column]
+
+    return pad._replace(left=parts(pad.left), mid=parts(pad.mid), right=parts(pad.right))
 
 
 def _tiles_of(bands: Iterable[Band]) -> tuple[list[Tile], list[dict[str, Any]]]:
@@ -539,7 +560,9 @@ def pad_page(
     room = _living_room(home, chosen) if page == "living" else None
     # That page is of one room, so it has the room's own name: Family Room.
     title = name or (home.area_names[room] if room is not None else spec["name"])
-    pad = PAD_LAYOUTS[page](Maker(home, "iphone", new_id, subjects), chosen, home_map) if page in PAD_LAYOUTS else None
+    maker = Maker(home, "iphone", new_id, subjects, looks=page in LOOKS_PAGE_IDS)
+    pad = PAD_LAYOUTS[page](maker, chosen, home_map) if page in PAD_LAYOUTS else None
+    pad = _settled(maker, pad) if pad is not None else None
     placed = _lay(pad) if pad is not None else None
     if placed is not None:
         return _whole(_page(placed, page_id, title, spec["icon"], new_id))

@@ -254,5 +254,5 @@ def test_a_phone_rings_also_when_it_is_silent(calls) -> None:
 
 def test_the_ops_are_there() -> None:
     views = (_DIR / "wa_v2_views.py").read_text()
-    for op in ("prices_get", "usual_get", "places_get", "people_call", "people_call_get", "phone_ring", "tile_marks_get"):
+    for op in ("prices_get", "usual_get", "usual_day_get", "places_get", "people_call", "people_call_get", "phone_ring", "tile_marks_get"):
         assert f'"{op}": _op_{op},' in views

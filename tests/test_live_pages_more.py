@@ -1,11 +1,6 @@
-"""The ten pages of ``live_pages_more.py``: laid out as the mocks show them,
-in the rules of Right Now, in what a page of one room never holds, and in
-homes that are small, empty, in °C or have only covers without a position.
-
-``_MOCKS`` is ``tiles/9-pages.js`` of the app repo's
-``docs/more-tiles-and-pages-mocks-2026-12`` in rows of ``face columns x
-rows``. Where a tile of the mock is under the least size of its face in the
-table, the row is as high as the table asks (marked ``taller``)."""
+"""The ten pages of ``live_pages_more.py``: laid out as ``page_rows.json`` has
+them, in the rules of Right Now, in what a page of one room never holds, and in
+homes that are small, empty, in °C or have only covers without a position."""
 
 from __future__ import annotations
 
@@ -16,7 +11,18 @@ from typing import Any
 import pytest
 from live_home_more_rows import COLOR, MORE_AREAS, ONLY_ENDS, SHADE, full_home
 from live_home_rows import DIM, ENERGY, FLOORS, thing
-from test_live_pages import KINDS, _check_every_page, _face, _faults, _home, _of, _page, _place, lib  # noqa: F401
+from test_live_pages import (  # noqa: F401
+    KINDS,
+    _check_every_page,
+    _check_rows,
+    _face,
+    _faults,
+    _home,
+    _of,
+    _page,
+    _rows,
+    lib,
+)
 
 _NAMES = ("now", "shades", "office", "nursery", "guests", "away", "party", "pets", "pool", "upkeep")
 _ROOM_PAGES = ("office", "nursery", "guests")
@@ -27,76 +33,23 @@ def _full(lib, without: tuple[str, ...] = ()):  # noqa: F811
     return _home(lib, rows, states, MORE_AREAS, FLOORS, ENERGY)
 
 
-# What the mock of a page leaves out of its own house, and its rows.
-_MOCKS: dict[str, tuple[tuple[str, ...], list[str], list[str]]] = {
+# What a page is shown without, so that its rows can be read.
+_WITHOUT: dict[str, tuple[str, ...]] = {
     "now": (
-        ("cover.gate", "lock.front_door", "lock.back_door", "lock.shed", "lock.cat_flap", "lock.guest_room",
-         "binary_sensor.kitchen_leak", "binary_sensor.laundry_leak", "binary_sensor.bedroom_window",
-         "binary_sensor.kitchen_window", "binary_sensor.patio_door", "binary_sensor.front_door", "timer.tea", "sensor.dryer_status",
-         "sensor.dryer_time_remaining", "binary_sensor.dryer_door", "sensor.dishwasher_status", "sensor.dishwasher_time_remaining",
-         "sensor.oven_status", "sensor.oven_time_remaining", "media_player.kitchen", "media_player.office"),
-        # taller: a timer beside a washer. And the quiet tile that is always there.
-        ["garagedoor 12x2", "camera 12x6", "timer 6x6, appliance 6x6", "player 12x2", "packages 6x5, trashday 6x5", "house 12x2"],
-        ["garagedoor 12x3", "timer 6x5, appliance 6x5", "player 12x3", "packages 6x6, trashday 6x6", "house 12x3"],
+        "cover.gate", "lock.front_door", "lock.back_door", "lock.shed", "lock.cat_flap", "lock.guest_room",
+        "binary_sensor.kitchen_leak", "binary_sensor.laundry_leak", "binary_sensor.bedroom_window",
+        "binary_sensor.kitchen_window", "binary_sensor.patio_door", "binary_sensor.front_door", "timer.tea",
+        "sensor.dryer_status", "sensor.dryer_time_remaining", "binary_sensor.dryer_door", "sensor.dishwasher_status",
+        "sensor.dishwasher_time_remaining", "sensor.oven_status", "sensor.oven_time_remaining",
+        "media_player.kitchen", "media_player.office",
     ),
-    "shades": (
-        # One shade more than the mock's kitchen has looks for: it is the row on top.
-        ("cover.office", "cover.nursery", "cover.guest_room"),
-        ["shaderow 12x5", "head 12x1", "shade 6x5, shade 6x5", "head 12x1", "shade 6x5, curtain 6x5", "awning 6x4, sunpath 6x4"],
-        ["shaderow 12x6", "shadebuttons 12x5", "shadeslider 6x6, shadeslider 6x6", "curtain 6x6, awning 6x6"],
-    ),
-    "office": (
-        ("switch.desk_plug", "sensor.desk_plug_power"),
-        ["calendar 12x4", "dimmer 4x6, heatsteps 4x6, shadeslider 4x6", "number 12x2", "toggle 6x3, toggle 6x3", "sensor 12x4",
-         "player 12x2"],
-        ["toggle 12x3", "dimmer 6x7, heatsteps 6x7", "number 12x3", "calendar 12x5"],
-    ),
-    "nursery": (
-        ("light.nursery_ceiling",),
-        ["nursery 12x6", "lightcolors 12x4", "fourkeys 6x5, count 6x5", "shadebuttons 6x4, sensor 6x4"],
-        ["nursery 12x6", "lightcolors 12x5", "fourkeys 6x6, count 6x6", "shadebuttons 12x3"],
-    ),
-    "guests": (
-        (),
-        ["guestwifi 12x7", "lightlevels 12x3", "heatpresets 12x3", "shadebuttons 12x2", "onfor 12x3", "apps 12x2"],
-        ["guestwifi 12x9", "lightlevels 12x5", "heatpresets 12x5", "shadebuttons 12x3"],
-    ),
-    "away": (
-        ("binary_sensor.kitchen_leak",),
-        ["alldoors 12x4", "camera 12x6", "automation 12x2", "daysuntil 6x4, opening 6x4", "plants 12x5"],
-        # taller: a leak on a watch.
-        ["alldoors 12x5", "camera 12x6", "daysuntil 6x6, opening 6x6", "plants 12x6"],
-    ),
-    "party": (
-        ("light.pool",),
-        ["scenes 12x2", "record 6x6, knob 6x6", "speakers 12x6", "lightcolors 12x4", "lock 12x2"],
-        ["record 6x7, knob 6x7", "speakers 12x7", "lightcolors 12x5", "lock 12x3"],
-    ),
-    "pets": (
-        (),
-        ["petfeeder 6x5, count 6x5", "camera 12x6", "lock 12x2", "onfor 12x3", "sensor 6x4, daysuntil 6x4"],
-        ["petfeeder 6x6, count 6x6", "lock 12x3", "camera 12x6", "sensor 6x5, daysuntil 6x5"],
-    ),
-    "pool": (
-        (),
-        # The mower of the page's own line, which the mock has no tile of.
-        ["pool 12x5", "toggle 6x3, toggle 6x3", "lightcolors 12x4", "plants 12x5", "valve 6x4, awning 6x4", "vacuum 12x2"],
-        ["pool 12x6", "toggle 12x3", "lightcolors 12x5", "plants 12x6", "valve 12x3"],
-    ),
-    "upkeep": (
-        ("binary_sensor.kitchen_leak",),
-        ["updates 12x2", "batteries 12x4", "trashday 6x4, daysuntil 6x4", "internet 6x5, printer 6x5", "opening 12x2", "sliderun 12x2"],
-        ["batteries 12x6", "updates 12x3", "trashday 6x5, daysuntil 6x5", "sliderun 12x3"],
-    ),
+    "shades": ("cover.office", "cover.nursery", "cover.guest_room"),
+    "office": ("switch.desk_plug", "sensor.desk_plug_power"),
+    "nursery": ("light.nursery_ceiling",),
+    "away": ("binary_sensor.kitchen_leak",),
+    "party": ("light.pool",),
+    "upkeep": ("binary_sensor.kitchen_leak",),
 }
-
-
-def _rows(lib, home, page) -> list[str]:  # noqa: F811
-    rows: dict[int, list[str]] = {}
-    for tile in page["items"]:
-        _, row, cols, high = _place(tile)
-        rows.setdefault(row, []).append(f"{_face(lib, home, tile)} {cols}x{high}")
-    return [", ".join(rows[row]) for row in sorted(rows)]
 
 
 def _tiles(lib, home, page, face: str) -> list[dict[str, Any]]:  # noqa: F811
@@ -104,12 +57,11 @@ def _tiles(lib, home, page, face: str) -> list[dict[str, Any]]:  # noqa: F811
 
 
 @pytest.mark.parametrize("name", _NAMES)
-def test_the_mocks_house_gives_the_mocks_page(lib, name: str) -> None:  # noqa: F811
-    without, phone, watch = _MOCKS[name]
-    home = _full(lib, without)
-    for kind, drawn in (("iphone", phone), ("watch", watch)):
-        page = _page(lib, home, name, kind)
-        assert _rows(lib, home, page) == drawn, kind
+def test_the_mocks_house_gives_the_page(lib, name: str) -> None:  # noqa: F811
+    home = _full(lib, _WITHOUT.get(name, ()))
+    pages = {kind: _page(lib, home, name, kind) for kind in KINDS}
+    _check_rows(name, {kind: _rows(lib, home, page) for kind, page in pages.items()})
+    for kind, page in pages.items():
         assert _faults(lib, home, page, kind) == []
         assert (page["name"], page["switcherIcon"]) == (lib.tiles.PAGES[name]["name"], lib.tiles.PAGES[name]["icon"])
 
@@ -363,10 +315,10 @@ def test_what_a_tile_finds_by_itself_is_not_written(lib) -> None:  # noqa: F811
     """So the battery of a new sensor shows without anybody changing the page."""
     home = _full(lib)
     page = _page(lib, home, "upkeep", "iphone")
-    assert [_tiles(lib, home, page, face)[0]["live"] for face in ("batteries", "updates", "trashday", "internet")] == [
-        {"face": "batteries"}, {"face": "updates"}, {"face": "trashday"}, {"face": "internet"},
+    assert [_tiles(lib, home, page, face)[0]["live"] for face in ("batteries", "updates", "trashnext", "internet")] == [
+        {"face": "batteries"}, {"face": "updates"}, {"face": "trashnext"}, {"face": "internet"},
     ]
-    assert _tiles(lib, home, _page(lib, home, "pool", "watch"), "plants")[0]["live"] == {"face": "plants"}
+    assert _tiles(lib, home, _page(lib, home, "pool", "watch"), "plantbeds")[0]["live"] == {"face": "plantbeds"}
     assert _tiles(lib, home, page, "sliderun")[0]["entityId"] == "button.router_restart"
     feeder = _tiles(lib, home, _page(lib, home, "pets", "watch"), "petfeeder")[0]
     assert (feeder["entityId"], feeder["customLabel"]) == ("button.feeder_feed", "Cat Feeder")
@@ -387,17 +339,17 @@ def test_only_the_pools_pump_is_on_the_pool_page(lib, kind: str) -> None:  # noq
     def shown(*things) -> tuple[Any, list[str]]:
         home = _of(lib, *things, areas=areas)
         page = _page(lib, home, "pool", kind)
-        tile = _tiles(lib, home, page, "pool")[0]
-        found = lib.tiles.role_found("pool", "pump", home.places(home.by_id[tile["entityId"]]))
+        tile = _tiles(lib, home, page, "poolnow")[0]
+        found = lib.tiles.role_found("poolnow", "pump", home.places(home.by_id[tile["entityId"]]))
         return tile.get("live", {}).get("with", {}).get("pump") or next(iter(found), None), [
             one["entityId"] for one in page["items"] if one["entityId"].startswith("switch.")
         ]
 
-    # The one that waters is there once, as a valve.
+    # The one that waters is there once, as a valve; the pool's own is on the tile of the pool.
     assert shown(pool, *others) == (None, ["switch.irrigation_pump"])
-    assert shown(pool, *others, thing("switch.f", "Filter Pump")) == ("switch.f", ["switch.f", "switch.irrigation_pump"])
-    assert shown(pool, *others, thing("switch.g", "Pool Pump", "g")) == ("switch.g", ["switch.g", "switch.irrigation_pump"])
-    assert shown(pool, *others, thing("switch.p", "Pump", "p")) == ("switch.p", ["switch.p", "switch.irrigation_pump"])
+    assert shown(pool, *others, thing("switch.f", "Filter Pump")) == ("switch.f", ["switch.irrigation_pump"])
+    assert shown(pool, *others, thing("switch.g", "Pool Pump", "g")) == ("switch.g", ["switch.irrigation_pump"])
+    assert shown(pool, *others, thing("switch.p", "Pump", "p")) == ("switch.p", ["switch.irrigation_pump"])
 
 
 @pytest.mark.parametrize("kind", KINDS)
@@ -441,7 +393,7 @@ def test_how_full_a_bin_is_is_no_trash_day(lib, kind: str) -> None:  # noqa: F81
         home = _of(lib, thing("timer.a", "Eggs", None, "idle"), thing("binary_sensor.l", "Leak", None, "off", device_class="moisture"), *things)
         return [
             tile.get("showWhenTemplate", "") for name in ("now", "upkeep")
-            for tile in _tiles(lib, home, _page(lib, home, name, kind), "trashday")
+            for tile in _tiles(lib, home, _page(lib, home, name, kind), "trashnext")
         ]
 
     percent = {"unit_of_measurement": "%"}
@@ -487,7 +439,7 @@ def test_a_small_home(lib) -> None:  # noqa: F811
     assert rows("office") == ["light 12x2", "light 12x2", "player 12x2"]
     assert rows("guests") == ["guestwifi 12x7", "lightlevels 12x3", "light 12x2"]
     # A speaker that takes no volume has no knob.
-    assert rows("party") == ["record 12x6", "lock 12x2"]
+    assert rows("party") == ["bigtitle 12x4", "lock 12x2"]
     assert rows("away", "watch") == ["alldoors 12x5", "daysuntil 12x5"]
 
 
@@ -514,15 +466,13 @@ def test_shades_that_only_open_and_close(lib) -> None:  # noqa: F811
         for tile in page["items"]:
             face = _face(lib, home, tile)
             assert face not in ("shadeslider", "shadestops"), (name, kind)
-            if name in _NAMES and face == "shade":
-                raise AssertionError(f"{tile['entityId']} has no place between open and closed")
             if tile["entityId"] == "cover.g":
                 assert face == "lock", "it never said what it is: it may be a gate"
     assert _rows(lib, home, pages["shades", "iphone"]) == [
-        "shaderow 12x5", "head 12x1", "lock 4x6, shadebuttons 4x6, shadebuttons 4x6", "awning 12x4",
+        "shaderow 12x5", "head 12x1", "lock 6x5, shade 6x5", "curtain 12x2", "awning 12x4",
     ]
     assert _rows(lib, home, pages["shades", "watch"]) == [
-        "shaderow 12x6", "shadebuttons 12x5", "curtain 6x6, lock 6x6", "awning 12x3",
+        "shaderow 12x6", "shade 12x6", "curtain 6x6, lock 6x6", "awning 12x3",
     ]
 
 
@@ -542,7 +492,7 @@ def test_a_home_in_celsius(lib) -> None:  # noqa: F811
         for kind in KINDS:
             for tile in pages[name, kind]["items"]:
                 assert not {"temps", "low", "high"} & tile.get("live", {}).get("set", {}).keys()
-    assert _rows(lib, home, pages["pool", "watch"]) == ["pool 12x6"], "a thermometer is enough"
+    assert _rows(lib, home, pages["pool", "watch"]) == ["poolnow 12x8"], "a thermometer is enough"
     assert "heatpresets 12x3" in _rows(lib, home, pages["guests", "iphone"])
 
 

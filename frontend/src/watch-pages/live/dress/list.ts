@@ -14,6 +14,8 @@ export interface LiveDressEntry {
   id: string;
   /** People read it. */
   name: string;
+  /** A page or a tile can take it. The others stay for those that have one. */
+  offered: boolean;
   /** Dark words on a tile, and on the page. */
   isLight: boolean;
   pageIsLight: boolean;
@@ -23,9 +25,11 @@ export interface LiveDressEntry {
   colors: Readonly<Record<"ground" | "page" | "ink" | "soft" | "plate" | "fill" | "knob" | "onKnob", string>>;
 }
 
+const OFFERED: ReadonlySet<string> = new Set(["paper", "ink", "neon", "lcd"]);
+
 const entry = (id: string, name: string, isLight: boolean, pageIsLight: boolean, phone: number, watch: number, colors: string): LiveDressEntry => {
   const [ground, page, ink, soft, plate, fill, knob, onKnob] = colors.split(" ").map((c) => `#${c}`) as [string, string, string, string, string, string, string, string];
-  return { id, name, isLight, pageIsLight, radius: [phone, watch], colors: { ground, page, ink, soft, plate, fill, knob, onKnob } };
+  return { id, name, offered: OFFERED.has(id), isLight, pageIsLight, radius: [phone, watch], colors: { ground, page, ink, soft, plate, fill, knob, onKnob } };
 };
 
 /** In the table's order. */
@@ -51,6 +55,10 @@ const BY_ID = new Map(LIVE_DRESS_LIST.map((one) => [one.id, one]));
 /** The style of an id; undefined for none, and for one this build does not
  * know, which then draws the app's own and is kept. */
 export const liveDressEntry = (id: unknown): LiveDressEntry | undefined => (typeof id === "string" ? BY_ID.get(id) : undefined);
+
+/** The styles to pick from. The one that is worn already (`now`) is in the list
+ * too, whichever it is. */
+export const offeredDresses = (now?: unknown): readonly LiveDressEntry[] => LIVE_DRESS_LIST.filter((one) => one.offered || one.id === now);
 
 /** What a page wears. */
 export const pageDress = (page: WatchPage | undefined): LiveDressEntry | undefined => liveDressEntry(page?.[DRESS_KEY]);

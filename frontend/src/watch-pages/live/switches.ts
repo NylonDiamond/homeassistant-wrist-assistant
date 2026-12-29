@@ -108,7 +108,7 @@ const onfor: LiveStill = (t) => {
     return { ...drawn, body: html`<div class="pad" style=${`padding:${pad}`}><div class="row"><div style=${`color:${on ? "var(--c)" : "#ffffff90"}`}>${t.symbol(tileSymbol(t, "heater.vertical.fill"), w ? 15 : 18)}</div>${line(t.name, room, { size, cls: "nm sp" })}<div class="sub" style="flex:none">${state}</div></div>${keyRow(keys, px, { gap: w ? 5 : 7, size: w ? 12 : 13, high: w ? (small ? 30 : 34) : 40 })}</div>` };
   }
   const p = w ? 8 : 13;
-  const d = b.h - (w ? 36 : 52);
+  const d = Math.min(b.w - p * 2, b.h - (w ? 36 : 52));
   const inside = d - (w ? 9 : 13);
   const said = left === undefined ? (lost ? "Offline" : on ? "On" : "Off") : String(left.min);
   const big = Math.min(w ? 18 : 25, (inside - 6) / (widthOf(said, 1) || 1));

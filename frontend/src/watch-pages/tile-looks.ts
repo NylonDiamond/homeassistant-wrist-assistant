@@ -5,7 +5,7 @@
 
 import type { HassLike } from "../ha-api.js";
 import { liveEntityOf, liveFoundRoles, liveInSeasonOf } from "./live-home.js";
-import { LIVE_CONTROL, LIVE_FEELS, type LiveFeel, type LiveDevice, type LiveEntity, type LiveFace, type LiveOff, isLiveEntityId, liveFacesFor, liveIsLook, liveIsSubject, liveRole, liveSizeFits, liveTileFace, readLive, setLiveFace, setLiveRole } from "./live-tiles.js";
+import { LIVE_CONTROL, LIVE_FEELS, type LiveFeel, type LiveDevice, type LiveEntity, type LiveFace, type LiveOff, isLiveEntityId, liveFacesFor, liveIsLook, liveIsSubject, liveModernFace, liveRole, liveSizeFits, liveTileFace, readLive, setLiveFace, setLiveRole } from "./live-tiles.js";
 import { type WatchPageTile, type WatchPagesDocument, tileEntityId, tileKind, watchPageTiles, watchPagesOf } from "./model.js";
 import { sameWatchId } from "./edit.js";
 import { moveNewSize } from "./page-moves.js";
@@ -47,8 +47,12 @@ export function liveLook(face: LiveFace): TileLook {
  * tiles for new subjects does. */
 export function tileLooksFor(hass: HassLike, entityId: string, later = true, subjects = true): TileLooks {
   if (isLiveEntityId(entityId)) return { live: [], plain: [] };
-  const live = byFeel(liveFacesFor(liveEntityOf(hass, entityId), liveFoundRoles(hass, entityId))
-    .filter((face) => (later || !liveIsLook(face)) && (subjects || !liveIsSubject(face)) && liveInSeasonOf(hass, face)).map(liveLook));
+  const entity = liveEntityOf(hass, entityId);
+  const faces = liveFacesFor(entity, liveFoundRoles(hass, entityId))
+    .filter((face) => (later || !liveIsLook(face)) && (subjects || !liveIsSubject(face)) && liveInSeasonOf(hass, face));
+  // The one a new tile starts as is in front.
+  const start = faces[0] && liveModernFace(faces[0], entity);
+  const live = byFeel((start !== undefined && faces.includes(start) ? [start, ...faces.filter((face) => face !== start)] : faces).map(liveLook));
   const offers = watchTileControlOffers({ entityId } as WatchPageTile, hass.states).filter((one) => one.value !== LIVE_CONTROL);
   const own = offers.length > 0 ? offers : live.length > 0 ? [{ value: WATCH_TILE_CONTROL_ABSENT, label: "Button" }] : [];
   const plain = own.map((one): TileLook => ({ key: plainKey(one.value), name: one.label, hint: watchTileControlHelp(tileKind(entityId), one.value), control: one.value }));
