@@ -22,6 +22,7 @@ Pure, so it is tested without Home Assistant.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Collection, Sequence
 from typing import Any
 
@@ -80,12 +81,20 @@ def games(home: Home) -> list[Row]:
 
 
 def _probes(home: Home) -> list[Row]:
-    """The probes of one grill: those of the first one's device."""
+    """The probes of one grill: the one with the most that have a reading,
+    else the first. A smoker at work goes before a probe in its drawer."""
     rows = [row for row in home.found("grill", "probes") if row["attributes"].get("restored") is not True]
-    if not rows:
-        return []
-    device = rows[0].get("device_id")
-    return [row for row in rows if row.get("device_id") == device][:MAX_PROBES]
+    grills: dict[Any, list[Row]] = {}
+    for row in rows:
+        grills.setdefault(row.get("device_id"), []).append(row)
+    return max(grills.values(), key=lambda probes: sum(_reads(row) for row in probes), default=[])[:MAX_PROBES]
+
+
+def _reads(row: Row) -> bool:
+    try:
+        return math.isfinite(float(row["state"]))
+    except (TypeError, ValueError):
+        return False
 
 
 def _glucose(home: Home) -> Row | None:

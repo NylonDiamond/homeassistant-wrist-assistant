@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import re
+from typing import Any
 
 import pytest
 from live_home_pages_rows import PAGE_ENERGY, PERCENT, PLAYS
@@ -232,6 +233,31 @@ def test_an_empty_book_asks_for_the_first(lib) -> None:  # noqa: F811
 def test_one_calendar_is_the_familys_day(lib) -> None:  # noqa: F811
     home = _of(lib, thing("calendar.family", "Family", None, "off"), thing("calendar.bins", "Garbage", None, "off"), book=BOOK)
     assert _layout(lib, home, "chores")[-1] == "calendar 12x4" and _layout(lib, home, "chores", "watch")[-1] == "calendar 12x6"
+
+
+def test_a_cookout_takes_the_grill_at_work_and_only_its_probes(lib) -> None:  # noqa: F811
+    heat = {"unit_of_measurement": "°F"}
+    meater = [
+        thing("sensor.meater_internal", "Meat Probe Internal", None, "137", heat, device_class="temperature", device_id="meater"),
+        # What is cooking, in words: no heat of any food.
+        thing("sensor.meater_cooking", "Meat Probe Cooking", None, "Ribeye steak", device_id="meater"),
+        thing("sensor.meater_state", "Meat Probe Cook state", None, "started", device_id="meater"),
+    ]
+
+    def probes(*rows: Any) -> list[str]:
+        home = _of(lib, *rows)
+        [grill] = _tiles(lib, home, _page(lib, home, "cookout", "iphone"), "grill")
+        return grill["live"]["with"]["probes"]
+
+    assert probes(*meater) == ["sensor.meater_internal"]
+    smoker = [
+        thing(f"sensor.smoker_{at}", f"Smoker Probe {at}", None, state, heat, device_class="temperature", device_id="smoker")
+        for at, state in enumerate(("169", "155", "unavailable"), start=1)
+    ]
+    assert probes(*meater, *smoker) == [f"sensor.smoker_{at}" for at in (1, 2, 3)]
+    # One that is off has no reading at all.
+    off = [(row, {**state, "state": "unavailable"}) for row, state in smoker]
+    assert probes(*meater, *off) == ["sensor.meater_internal"]
 
 
 def test_a_cookout_without_the_gas_the_lamps_or_the_music(lib) -> None:  # noqa: F811
