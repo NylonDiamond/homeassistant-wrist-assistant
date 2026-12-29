@@ -16,6 +16,7 @@ import { LOOKS_3_AREAS, LOOKS_3_DEVICES, LOOKS_3_ENTITIES, LOOKS_3_HIDDEN, LOOKS
 import { GEAR_DEVICES, GEAR_ENTITIES, GEAR_HIDDEN, GEAR_ROWS } from "./live-home-gear.js";
 import { LOOKS_4_AREAS, LOOKS_4_DEVICES, LOOKS_4_ENTITIES, LOOKS_4_HIDDEN, LOOKS_4_ROWS } from "./live-home-looks-4.js";
 import { PLAY_AREAS, PLAY_DEVICES, PLAY_ENTITIES, PLAY_HIDDEN, PLAY_ROWS } from "./live-home-play.js";
+import { HEALTH_ENTITIES, HEALTH_ROWS } from "./live-home-health.js";
 import { YARD_AREAS, YARD_DEVICES, YARD_ENTITIES, YARD_HIDDEN, YARD_ROWS } from "./live-home-yard.js";
 import type { HassEntityState } from "../src/ha-api.js";
 import type { LiveHomeView } from "../src/watch-pages/live/still.js";
@@ -93,6 +94,7 @@ const ROWS: readonly Row[] = [
   ...LOOKS_3_ROWS,
   ...LOOKS_4_ROWS,
   ...PLAY_ROWS,
+  ...HEALTH_ROWS,
   ...YARD_ROWS,
   ...GEAR_ROWS,
 ];
@@ -124,6 +126,7 @@ export const LIVE_ENTITIES: Readonly<Record<string, readonly string[]>> = {
   ...LOOKS_3_ENTITIES,
   ...LOOKS_4_ENTITIES,
   ...PLAY_ENTITIES,
+  ...HEALTH_ENTITIES,
   ...YARD_ENTITIES,
   ...GEAR_ENTITIES,
 };

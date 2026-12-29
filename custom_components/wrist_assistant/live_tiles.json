@@ -23347,6 +23347,1153 @@
       "note": "Noon is on top and midnight below, by the home's own clock; the ring opens for 18 minutes ahead of now, where the last day begins. Bottles are full beads and diapers rings, so they differ by shape too. Nursing is a bottle's bead; bath, pump and medicine are only in the sheet. What the middle says is kept for the tile."
     },
     {
+      "id": "glucose",
+      "board": 55,
+      "mock": "glucose",
+      "code": "55A",
+      "name": "Blood Sugar",
+      "for": "See blood sugar now, where it goes and the hours before.",
+      "icon": "drop.fill",
+      "color": "#4fd8a8",
+      "feel": "numbers",
+      "fits": [
+        {"domains": ["sensor"], "classes": ["blood_glucose_concentration"], "units": ["mg/dL", "mmol/L"], "first": true},
+        {
+          "domains": ["sensor"],
+          "units": ["mg/dL", "mmol/L"],
+          "words": ["glucose", "blood sugar", "dexcom", "nightscout", "libre", "sgv"],
+          "first": true
+        }
+      ],
+      "with": [
+        {
+          "role": "trend",
+          "label": "Arrow",
+          "domains": ["sensor"],
+          "words": ["trend", "arrow", "direction"],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "The sensor that says rising or falling, when the reading does not say it itself",
+          "not": ["battery", "signal"]
+        }
+      ],
+      "set": [
+        {
+          "key": "low",
+          "label": "In range from",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Empty: 70 mg/dL, or 3.9 mmol/L"
+        },
+        {
+          "key": "high",
+          "label": "In range to",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Empty: 180 mg/dL, or 10.0 mmol/L"
+        },
+        {
+          "key": "unit",
+          "label": "Unit",
+          "kind": "choice",
+          "default": "sensor",
+          "choices": [
+            {"value": "sensor", "label": "As the sensor has it"},
+            {"value": "mgdl", "label": "mg/dL"},
+            {"value": "mmol", "label": "mmol/L"}
+          ]
+        },
+        {
+          "key": "hours",
+          "label": "Time on the tile",
+          "kind": "choice",
+          "default": "3",
+          "choices": [{"value": "3", "label": "3 hours"}, {"value": "6", "label": "6 hours"}, {"value": "12", "label": "12 hours"}]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[5, 5], [12, 2]], "first": [12, 6], "drawn": [[12, 6], [6, 5], [12, 2]]},
+        "watch": {"least": [[6, 6], [12, 3]], "first": [12, 7], "drawn": [[12, 7], [6, 6]]}
+      },
+      "y": null,
+      "x": {
+        "label": "Earlier",
+        "words": "Back through the last 3 hours, from reading to reading, then back to now",
+        "looks": true
+      },
+      "tap": "The last 24 hours: the line, the highest, the lowest and how much was in range.",
+      "hold": "What the tile goes by: the range, the unit and the hours. One row opens the sensor.",
+      "gives": [
+        "State and unit of the sensor; its trend or direction as a word, or the Arrow sensor's word",
+        "When the reading was taken: the sensor's own time (date, timestamp, last_reading), else when it last changed or was reported",
+        "History of the last hours, and of 24 hours for the sheet"
+      ],
+      "lacks": [
+        {
+          "what": "A reading older than 15 minutes",
+          "instead": "The number is gray, how old it is stands biggest beside it, and there is no arrow"
+        },
+        {"what": "No reading: unknown, unavailable or no number", "instead": "No reading, with no number and no arrow"},
+        {
+          "what": "A trend as a bare number",
+          "instead": "No arrow: 1 is up for one maker and down for another. trend_description is read beside it"
+        },
+        {"what": "The sensor says Low or High and no number", "instead": "That word in place of the number"}
+      ],
+      "example": {
+        "entityId": "sensor.blood_sugar",
+        "colSpan": 12,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "glucose"}
+      },
+      "note": "A quick look, never an alarm and never advice: the sheet always says to trust the meter and your own alarms. Low and High are always words too, never only a color. The line breaks where readings are more than 15 minutes apart. The slide stops at real readings only. A limit over 35 is read as mg/dL and one up to 35 as mmol/L, whatever the tile's unit. Names and readings are private with the wrist down and never go in a log, a shared page or a count of use. The scale is logarithmic from 52 to 235 mg/dL and grows for a higher reading. The arrow stands on the number's line in the color of its zone."
+    },
+    {
+      "id": "steadyriver",
+      "board": 55,
+      "mock": "steadyriver",
+      "code": "55B",
+      "name": "Steady River",
+      "for": "See blood sugar as a boat between two banks, your limits.",
+      "icon": "water.waves",
+      "color": "#f2a37c",
+      "feel": "scenic",
+      "fits": [
+        {"domains": ["sensor"], "classes": ["blood_glucose_concentration"], "units": ["mg/dL", "mmol/L"]},
+        {
+          "domains": ["sensor"],
+          "units": ["mg/dL", "mmol/L"],
+          "words": ["glucose", "blood sugar", "dexcom", "nightscout", "libre", "sgv"]
+        }
+      ],
+      "with": [
+        {
+          "role": "trend",
+          "label": "Arrow",
+          "domains": ["sensor"],
+          "words": ["trend", "arrow", "direction"],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "The sensor that says rising or falling, when the reading does not say it itself",
+          "not": ["battery", "signal"]
+        }
+      ],
+      "set": [
+        {
+          "key": "low",
+          "label": "In range from",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Empty: 70 mg/dL, or 3.9 mmol/L"
+        },
+        {
+          "key": "high",
+          "label": "In range to",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Empty: 180 mg/dL, or 10.0 mmol/L"
+        },
+        {
+          "key": "unit",
+          "label": "Unit",
+          "kind": "choice",
+          "default": "sensor",
+          "choices": [
+            {"value": "sensor", "label": "As the sensor has it"},
+            {"value": "mgdl", "label": "mg/dL"},
+            {"value": "mmol", "label": "mmol/L"}
+          ]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[5, 5], [12, 2]], "first": [12, 7], "drawn": [[12, 7], [6, 6], [5, 5], [7, 5]]},
+        "watch": {"least": [[6, 7], [12, 3]], "first": [12, 8], "drawn": [[12, 8], [6, 7]]}
+      },
+      "y": null,
+      "x": {
+        "label": "Earlier",
+        "words": "Back through the last 3 hours, from reading to reading, then back to now",
+        "looks": true
+      },
+      "tap": "The last 24 hours: the line, the highest, the lowest and how much was in range.",
+      "hold": "What the tile goes by: the range, the unit and the hours. One row opens the sensor.",
+      "gives": [
+        "State and unit of the sensor; its trend or direction as a word, or the Arrow sensor's word",
+        "When the reading was taken: the sensor's own time (date, timestamp, last_reading), else when it last changed or was reported",
+        "History of the last hours, and of 24 hours for the sheet"
+      ],
+      "lacks": [
+        {
+          "what": "A reading older than 15 minutes",
+          "instead": "The number is gray, how old it is stands biggest beside it, and there is no arrow"
+        },
+        {"what": "No reading: unknown, unavailable or no number", "instead": "No reading, with no number and no arrow"},
+        {
+          "what": "A trend as a bare number",
+          "instead": "No arrow: 1 is up for one maker and down for another. trend_description is read beside it"
+        },
+        {"what": "The sensor says Low or High and no number", "instead": "That word in place of the number"}
+      ],
+      "example": {
+        "entityId": "sensor.blood_sugar",
+        "colSpan": 12,
+        "rowSpan": 7,
+        "tileControl": "live",
+        "live": {"face": "steadyriver"}
+      },
+      "note": "A quick look, never an alarm and never advice: the sheet always says to trust the meter and your own alarms. Low and High are always words too, never only a color. The line breaks where readings are more than 15 minutes apart. The slide stops at real readings only. A limit over 35 is read as mg/dL and one up to 35 as mmol/L, whatever the tile's unit. Names and readings are private with the wrist down and never go in a log, a shared page or a count of use. The upper bank is the high limit, the lower one the low limit. The river bends slowly with the last hours and the boat's way is drawn on it. Past a limit the boat is pulled up on that bank and stands still. An old or a missing reading makes the whole picture gray and still; with none there is no boat. By itself only the light on the water drifts, the wake fades in and out and the boat rocks."
+    },
+    {
+      "id": "standdesk",
+      "board": 55,
+      "mock": "standdesk",
+      "code": "55E",
+      "name": "Standing Desk",
+      "for": "Sit, stand, the height, and how long you stood today.",
+      "icon": "arrow.up.and.down",
+      "color": "#4a9bff",
+      "feel": "clear",
+      "fits": [
+        {
+          "domains": [
+            "number",
+            "input_number"
+          ],
+          "words": [
+            "desk",
+            "table",
+            "standing"
+          ],
+          "units": [
+            "in",
+            "\"",
+            "ft",
+            "cm",
+            "mm",
+            "m"
+          ]
+        },
+        {
+          "domains": [
+            "cover"
+          ],
+          "classes": [
+            "damper"
+          ],
+          "words": [
+            "desk",
+            "table",
+            "standing"
+          ]
+        },
+        {
+          "domains": [
+            "cover"
+          ],
+          "noClass": true,
+          "words": [
+            "desk",
+            "table",
+            "standing"
+          ]
+        }
+      ],
+      "with": [
+        {
+          "role": "height",
+          "label": "Height",
+          "domains": [
+            "sensor"
+          ],
+          "words": [
+            "height",
+            "position"
+          ],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": [
+            "device"
+          ],
+          "what": "The sensor that says how high it is, when the desk does not say it itself",
+          "not": [
+            "battery",
+            "signal",
+            "min",
+            "max"
+          ]
+        },
+        {
+          "role": "sitkey",
+          "label": "Sit button",
+          "domains": [
+            "button",
+            "input_button",
+            "script",
+            "scene"
+          ],
+          "words": [
+            "sit",
+            "preset 1",
+            "memory 1"
+          ],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": [
+            "device"
+          ],
+          "what": "The desk's own button that brings it down to sit",
+          "not": [
+            "stop"
+          ]
+        },
+        {
+          "role": "standkey",
+          "label": "Stand button",
+          "domains": [
+            "button",
+            "input_button",
+            "script",
+            "scene"
+          ],
+          "words": [
+            "stand",
+            "preset 2",
+            "memory 2"
+          ],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": [
+            "device"
+          ],
+          "what": "The desk's own button that brings it up to stand",
+          "not": [
+            "stop"
+          ]
+        },
+        {
+          "role": "stopkey",
+          "label": "Stop button",
+          "domains": [
+            "button",
+            "input_button",
+            "script",
+            "scene"
+          ],
+          "words": [
+            "stop"
+          ],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": [
+            "device"
+          ],
+          "what": "The desk's own button that stops it"
+        }
+      ],
+      "set": [
+        {
+          "key": "sit",
+          "label": "Sit at",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Empty: 29 in, or 74 cm. In inches or centimeters"
+        },
+        {
+          "key": "stand",
+          "label": "Stand at",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Empty: 42.5 in, or 108 cm. In inches or centimeters"
+        },
+        {
+          "key": "low",
+          "label": "Lowest height",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Only for a desk that says its place in percent"
+        },
+        {
+          "key": "high",
+          "label": "Highest height",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Only for a desk that says its place in percent"
+        },
+        {
+          "key": "aim",
+          "label": "Stand each day",
+          "kind": "choice",
+          "default": "180",
+          "choices": [
+            {
+              "value": "0",
+              "label": "No aim"
+            },
+            {
+              "value": "60",
+              "label": "1 hour"
+            },
+            {
+              "value": "90",
+              "label": "1.5 hours"
+            },
+            {
+              "value": "120",
+              "label": "2 hours"
+            },
+            {
+              "value": "180",
+              "label": "3 hours"
+            },
+            {
+              "value": "240",
+              "label": "4 hours"
+            },
+            {
+              "value": "300",
+              "label": "5 hours"
+            },
+            {
+              "value": "360",
+              "label": "6 hours"
+            }
+          ]
+        },
+        {
+          "key": "holds",
+          "label": "Stops when sent its height",
+          "kind": "switch",
+          "default": false,
+          "why": "Only for a desk with no stop button: turn it on when sending the height it is at makes it stand still"
+        }
+      ],
+      "size": {
+        "iphone": {
+          "least": [
+            [
+              5,
+              5
+            ],
+            [
+              12,
+              2
+            ]
+          ],
+          "first": [
+            12,
+            7
+          ],
+          "drawn": [
+            [
+              12,
+              7
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              12,
+              2
+            ],
+            [
+              5,
+              5
+            ]
+          ]
+        },
+        "watch": {
+          "least": [
+            [
+              6,
+              7
+            ],
+            [
+              12,
+              3
+            ]
+          ],
+          "first": [
+            12,
+            8
+          ],
+          "drawn": [
+            [
+              12,
+              8
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              12,
+              3
+            ]
+          ]
+        }
+      },
+      "y": {
+        "label": "Height",
+        "words": "Between its lowest and its highest, in steps of 0.5 in or 1 cm. It goes when the finger lifts",
+        "sets": "One order when the finger lifts: number.set_value, or cover.set_cover_position"
+      },
+      "x": null,
+      "tap": "Sit and Stand go there. Elsewhere: the places as a sheet. While it moves: Stop.",
+      "hold": "Sit and Stand with their heights, how long you stood today, and one row that opens the desk.",
+      "gives": [
+        "Height: the Height sensor, the number itself, or a cover's place between the lowest and the highest height",
+        "Order to a height: number.set_value or cover.set_cover_position; Sit and Stand press the desk's own buttons where it has them",
+        "Stop: the stop button, cover.stop_cover, or the present height where the person says that stops it",
+        "Moving: the height changed in the last 2 seconds, the cover says so, or it was asked less than 6 seconds ago",
+        "History of 24 hours: how long it was over half way since midnight, and since when it is where it is"
+      ],
+      "lacks": [
+        {
+          "what": "No height: unknown, unavailable or out of reach",
+          "instead": "Not answering, no number, and nobody at the desk"
+        },
+        {
+          "what": "A desk with no stop",
+          "instead": "Moving in place of Stop, and it asks before every move"
+        },
+        {
+          "what": "A cover or a number in percent without its lowest and highest height",
+          "instead": "Sit and Stand say that these two are missing in the settings, unless the desk has buttons for them"
+        },
+        {
+          "what": "No history",
+          "instead": "No bar and no time beside Standing or Sitting"
+        }
+      ],
+      "example": {
+        "entityId": "number.desk",
+        "colSpan": 12,
+        "rowSpan": 7,
+        "tileControl": "live",
+        "live": {
+          "face": "standdesk"
+        }
+      },
+      "note": "Nothing moves until the finger lets go, and then one order goes. The first move from a device asks once; a desk that cannot stop asks each time. While it moves the whole tile is Stop, with no slide and no hold. It is never said to be there before the desk says so. A height a person writes is centimeters from 58 up, else inches. The bar ends at 1.16 times the aim. Heights always have one decimal."
+    },
+    {
+      "id": "deskside",
+      "board": 55,
+      "mock": "deskside",
+      "code": "55F",
+      "name": "Desk from the Side",
+      "for": "The desk itself, that rises under your finger with somebody at it.",
+      "icon": "figure.stand",
+      "color": "#f0b46a",
+      "feel": "real",
+      "fits": [
+        {
+          "domains": [
+            "number",
+            "input_number"
+          ],
+          "words": [
+            "desk",
+            "table",
+            "standing"
+          ],
+          "units": [
+            "in",
+            "\"",
+            "ft",
+            "cm",
+            "mm",
+            "m"
+          ]
+        },
+        {
+          "domains": [
+            "cover"
+          ],
+          "classes": [
+            "damper"
+          ],
+          "words": [
+            "desk",
+            "table",
+            "standing"
+          ]
+        },
+        {
+          "domains": [
+            "cover"
+          ],
+          "noClass": true,
+          "words": [
+            "desk",
+            "table",
+            "standing"
+          ]
+        }
+      ],
+      "with": [
+        {
+          "role": "height",
+          "label": "Height",
+          "domains": [
+            "sensor"
+          ],
+          "words": [
+            "height",
+            "position"
+          ],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": [
+            "device"
+          ],
+          "what": "The sensor that says how high it is, when the desk does not say it itself",
+          "not": [
+            "battery",
+            "signal",
+            "min",
+            "max"
+          ]
+        },
+        {
+          "role": "sitkey",
+          "label": "Sit button",
+          "domains": [
+            "button",
+            "input_button",
+            "script",
+            "scene"
+          ],
+          "words": [
+            "sit",
+            "preset 1",
+            "memory 1"
+          ],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": [
+            "device"
+          ],
+          "what": "The desk's own button that brings it down to sit",
+          "not": [
+            "stop"
+          ]
+        },
+        {
+          "role": "standkey",
+          "label": "Stand button",
+          "domains": [
+            "button",
+            "input_button",
+            "script",
+            "scene"
+          ],
+          "words": [
+            "stand",
+            "preset 2",
+            "memory 2"
+          ],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": [
+            "device"
+          ],
+          "what": "The desk's own button that brings it up to stand",
+          "not": [
+            "stop"
+          ]
+        },
+        {
+          "role": "stopkey",
+          "label": "Stop button",
+          "domains": [
+            "button",
+            "input_button",
+            "script",
+            "scene"
+          ],
+          "words": [
+            "stop"
+          ],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": [
+            "device"
+          ],
+          "what": "The desk's own button that stops it"
+        },
+        {
+          "role": "lamp",
+          "label": "Desk lamp",
+          "domains": [
+            "light"
+          ],
+          "words": [
+            "desk",
+            "lamp"
+          ],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": [
+            "device"
+          ],
+          "what": "A light of yours: the lamp in the picture is lit when it is on"
+        }
+      ],
+      "set": [
+        {
+          "key": "sit",
+          "label": "Sit at",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Empty: 29 in, or 74 cm. In inches or centimeters"
+        },
+        {
+          "key": "stand",
+          "label": "Stand at",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Empty: 42.5 in, or 108 cm. In inches or centimeters"
+        },
+        {
+          "key": "low",
+          "label": "Lowest height",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Only for a desk that says its place in percent"
+        },
+        {
+          "key": "high",
+          "label": "Highest height",
+          "kind": "number",
+          "default": null,
+          "auto": true,
+          "why": "Only for a desk that says its place in percent"
+        },
+        {
+          "key": "aim",
+          "label": "Stand each day",
+          "kind": "choice",
+          "default": "180",
+          "choices": [
+            {
+              "value": "0",
+              "label": "No aim"
+            },
+            {
+              "value": "60",
+              "label": "1 hour"
+            },
+            {
+              "value": "90",
+              "label": "1.5 hours"
+            },
+            {
+              "value": "120",
+              "label": "2 hours"
+            },
+            {
+              "value": "180",
+              "label": "3 hours"
+            },
+            {
+              "value": "240",
+              "label": "4 hours"
+            },
+            {
+              "value": "300",
+              "label": "5 hours"
+            },
+            {
+              "value": "360",
+              "label": "6 hours"
+            }
+          ]
+        },
+        {
+          "key": "holds",
+          "label": "Stops when sent its height",
+          "kind": "switch",
+          "default": false,
+          "why": "Only for a desk with no stop button: turn it on when sending the height it is at makes it stand still"
+        }
+      ],
+      "size": {
+        "iphone": {
+          "least": [
+            [
+              5,
+              5
+            ]
+          ],
+          "first": [
+            12,
+            7
+          ],
+          "drawn": [
+            [
+              12,
+              7
+            ],
+            [
+              6,
+              6
+            ]
+          ]
+        },
+        "watch": {
+          "least": [
+            [
+              6,
+              7
+            ]
+          ],
+          "first": [
+            12,
+            8
+          ],
+          "drawn": [
+            [
+              12,
+              8
+            ],
+            [
+              6,
+              7
+            ]
+          ]
+        }
+      },
+      "y": {
+        "label": "Height",
+        "words": "Between its lowest and its highest, in steps of 0.5 in or 1 cm. It goes when the finger lifts",
+        "sets": "One order when the finger lifts: number.set_value, or cover.set_cover_position"
+      },
+      "x": null,
+      "tap": "Goes to the other one of Sit and Stand. While it moves: Stop.",
+      "hold": "Sit and Stand with their heights, how long you stood today, and one row that opens the desk.",
+      "gives": [
+        "Height: the Height sensor, the number itself, or a cover's place between the lowest and the highest height",
+        "Order to a height: number.set_value or cover.set_cover_position; Sit and Stand press the desk's own buttons where it has them",
+        "Stop: the stop button, cover.stop_cover, or the present height where the person says that stops it",
+        "Moving: the height changed in the last 2 seconds, the cover says so, or it was asked less than 6 seconds ago",
+        "History of 24 hours: how long it was over half way since midnight, and since when it is where it is",
+        "Desk lamp: on or off"
+      ],
+      "lacks": [
+        {
+          "what": "No height: unknown, unavailable or out of reach",
+          "instead": "Not answering, no number, and nobody at the desk"
+        },
+        {
+          "what": "A desk with no stop",
+          "instead": "Moving in place of Stop, and it asks before every move"
+        },
+        {
+          "what": "A cover or a number in percent without its lowest and highest height",
+          "instead": "Sit and Stand say that these two are missing in the settings, unless the desk has buttons for them"
+        },
+        {
+          "what": "No history",
+          "instead": "No bar and no time beside Standing or Sitting"
+        },
+        {
+          "what": "No lamp chosen",
+          "instead": "The lamp is lit while the desk answers"
+        }
+      ],
+      "example": {
+        "entityId": "number.desk",
+        "colSpan": 12,
+        "rowSpan": 7,
+        "tileControl": "live",
+        "live": {
+          "face": "deskside"
+        }
+      },
+      "note": "Nothing moves until the finger lets go, and then one order goes. The first move from a device asks once; a desk that cannot stop asks each time. While it moves the whole tile is Stop, with no slide and no hold. It is never said to be there before the desk says so. A height a person writes is centimeters from 58 up, else inches. The bar ends at 1.16 times the aim. Heights always have one decimal. One inch is as long everywhere in the picture: the person is 67 inches, and the board is really as high as the desk says."
+    },
+    {
+      "id": "medicines",
+      "board": 55,
+      "mock": "medicines",
+      "code": "55C",
+      "name": "Medicines",
+      "for": "Who takes what next, for several people.",
+      "icon": "pills.fill",
+      "color": "#5aa2ff",
+      "feel": "clear",
+      "fits": [
+        {
+          "none": true
+        }
+      ],
+      "with": [],
+      "set": [
+        {
+          "key": "who",
+          "label": "Who",
+          "kind": "book",
+          "default": null,
+          "why": "Empty is everybody. People and their medicines are written down in the iPhone app: hold the tile there"
+        }
+      ],
+      "size": {
+        "iphone": {
+          "least": [
+            [
+              6,
+              5
+            ],
+            [
+              12,
+              2
+            ]
+          ],
+          "first": [
+            12,
+            7
+          ],
+          "drawn": [
+            [
+              12,
+              7
+            ],
+            [
+              6,
+              6
+            ],
+            [
+              12,
+              2
+            ],
+            [
+              6,
+              5
+            ]
+          ]
+        },
+        "watch": {
+          "least": [
+            [
+              6,
+              7
+            ],
+            [
+              12,
+              4
+            ]
+          ],
+          "first": [
+            12,
+            8
+          ],
+          "drawn": [
+            [
+              12,
+              8
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              12,
+              4
+            ]
+          ]
+        }
+      },
+      "y": null,
+      "x": {
+        "label": "Day",
+        "words": "A day back at a time, up to seven, then back to today",
+        "looks": true
+      },
+      "tap": "Take: that dose, and one more tap takes it back. Elsewhere: the list of today, each dose with its check, and what is taken when needed.",
+      "hold": "Who is on the tile and today's count. On the iPhone: Change the medicines.",
+      "gives": [
+        "The family book: medicines_get (people, medicines, what was taken in the last 7 days)",
+        "medicine_take {medicine, time, day, on}: a dose taken, and taken back",
+        "medicines_edit, from the iPhone only"
+      ],
+      "lacks": [
+        {
+          "what": "The integration has no family book yet",
+          "instead": "Needs a newer integration"
+        },
+        {
+          "what": "Nobody or nothing is written down, or the picked person left the book",
+          "instead": "No medicines yet, and Add the first on the iPhone. The watch says where to add them"
+        },
+        {
+          "what": "A dose whose time is past",
+          "instead": "not taken yet, in the same gray. No red and no word about what to do"
+        }
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000005503",
+        "colSpan": 12,
+        "rowSpan": 7,
+        "tileControl": "live",
+        "live": {
+          "face": "medicines"
+        }
+      },
+      "note": "It reminds and does not advise: a dose shows what was typed and nothing is worked out from it. Taken twice is taken once: the second tap takes it back, and shows right away. A day is the home's day, by the book's time zone. What is taken only when needed is never next. Names are private with the wrist down, and nothing of it goes in a log, a shared page or a count of use. The next dose is the earliest of today that is not taken, also when its time is past."
+    },
+    {
+      "id": "pillbottles",
+      "board": 55,
+      "mock": "pillbottles",
+      "code": "55D",
+      "name": "Bottles",
+      "for": "Amber bottles with labels, as full as they are.",
+      "icon": "pills.fill",
+      "color": "#f0a03c",
+      "feel": "real",
+      "fits": [
+        {
+          "none": true
+        }
+      ],
+      "with": [],
+      "set": [
+        {
+          "key": "who",
+          "label": "Who",
+          "kind": "book",
+          "default": null,
+          "why": "Empty is everybody. People and their medicines are written down in the iPhone app: hold the tile there"
+        }
+      ],
+      "size": {
+        "iphone": {
+          "least": [
+            [
+              5,
+              6
+            ]
+          ],
+          "first": [
+            12,
+            7
+          ],
+          "drawn": [
+            [
+              12,
+              7
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              5,
+              6
+            ]
+          ]
+        },
+        "watch": {
+          "least": [
+            [
+              6,
+              7
+            ]
+          ],
+          "first": [
+            12,
+            8
+          ],
+          "drawn": [
+            [
+              12,
+              8
+            ],
+            [
+              6,
+              7
+            ]
+          ]
+        }
+      },
+      "y": null,
+      "x": null,
+      "tap": "A bottle: its next dose, or puts the last one back. Beside them: the next one.",
+      "hold": "Who is on the tile and today's count. On the iPhone: Change the medicines.",
+      "gives": [
+        "The family book: medicines_get (people, medicines, what was taken in the last 7 days)",
+        "medicine_take {medicine, time, day, on}: a dose taken, and taken back",
+        "medicines_edit, from the iPhone only"
+      ],
+      "lacks": [
+        {
+          "what": "The integration has no family book yet",
+          "instead": "Needs a newer integration"
+        },
+        {
+          "what": "Nobody or nothing is written down, or the picked person left the book",
+          "instead": "No medicines yet, and Add the first on the iPhone. The watch says where to add them"
+        },
+        {
+          "what": "A dose whose time is past",
+          "instead": "not taken yet, in the same gray. No red and no word about what to do"
+        },
+        {
+          "what": "Nobody counts how many are left",
+          "instead": "The label is so long that it hides the inside, and there is no number"
+        },
+        {
+          "what": "left without full",
+          "instead": "The most it ever held is full, else 30"
+        }
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000005504",
+        "colSpan": 12,
+        "rowSpan": 7,
+        "tileControl": "live",
+        "live": {
+          "face": "pillbottles"
+        }
+      },
+      "note": "It reminds and does not advise: a dose shows what was typed and nothing is worked out from it. Taken twice is taken once: the second tap takes it back, and shows right away. A day is the home's day, by the book's time zone. What is taken only when needed is never next. Names are private with the wrist down, and nothing of it goes in a log, a shared page or a count of use. One drawn pill stands for more where there are over 46 (26 on the watch); with one left there is always one."
+    },
+    {
       "id": "grill",
       "board": 56,
       "mock": "grill",
