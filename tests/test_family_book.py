@@ -664,10 +664,19 @@ def test_the_rest_of_the_integration_only_knows_its_number() -> None:
     assert "register_capability(FAMILY_BOOK_CAPABILITY)" in setup and "runtime_data.family_book = family_book" in setup
     # Nobody else reads it.
     for file in _DIR.glob("*.py"):
-        if file.name not in ("__init__.py", "api.py", "const.py", "family_book.py", "subjects_ws.py", "wa_v2_views.py"):
+        if file.name not in ("__init__.py", "api.py", "const.py", "family_book.py", "subjects_ws.py", "wa_v2_views.py", "ready_page.py"):
             assert "family_book" not in file.read_text(), file.name
+    # But a ready-made page, which asks whether there is a child in it and gets ids.
+    lines = [line.strip() for line in (_DIR / "ready_page.py").read_text().splitlines() if "book." in line and "``" not in line]
+    assert lines == ["return book.ids() if book is not None else None"]
     lines = [line.strip() for line in (_DIR / "api.py").read_text().splitlines() if 'body["family_book"]' in line]
     assert lines == ['body["family_book"] = int(book.rev)']
+
+
+def test_a_ready_made_page_is_told_ids_and_no_name(home) -> None:
+    assert home.book.ids() == {"kids": [], "babies": [], "medicines": []}
+    kid = _kid(home, "Mia")
+    assert home.book.ids()["kids"] == [kid] and "Mia" not in str(home.book.ids())
 
 
 def test_a_home_without_the_book_says_so(fb, home) -> None:

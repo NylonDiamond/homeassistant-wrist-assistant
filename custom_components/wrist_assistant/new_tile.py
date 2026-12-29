@@ -28,6 +28,7 @@ from .live_tiles import (
     LIVE_KEY,
     LIVE_KIND,
     LOOK_FACES,
+    SUBJECT_FACES,
     faces_without_entity,
     first_face,
     found_roles,
@@ -206,6 +207,7 @@ def as_live_tile(
     device: str,
     beside: Iterable[Mapping[str, Any]] = (),
     looks: bool = True,
+    subjects: bool = True,
 ) -> dict[str, Any]:
     """A new tile of an entity as its live tile, at the first size of its face
     on ``watch`` or ``iphone``; the tile as it is when its kind has no face to
@@ -213,13 +215,14 @@ def as_live_tile(
     meter among them is a plug, and then the face is written, since the
     entity alone does not say it (``newWatchEntityTile`` with ``live``).
     ``looks`` False is for an app that does not draw the later looks
-    (``live_tiles.draws_looks``)."""
+    (``live_tiles.draws_looks``), and ``subjects`` False for one without the
+    tiles for new subjects (``live_tiles.draws_subjects``)."""
     found = found_roles(entity, beside)
-    face = first_face(entity, found, looks)
+    face = first_face(entity, found, looks, subjects)
     if face is None:
         return dict(tile)
     out = _live_sized(dict(tile), face, device)
-    if first_face(entity, (), looks) != face:
+    if first_face(entity, (), looks, subjects) != face:
         out[LIVE_KEY] = {"face": face}
     return dict(sorted(out.items()))
 
@@ -278,6 +281,7 @@ def make_tiles(
     live: Any = None,
     faces: Any = None,
     looks: bool = True,
+    subjects: bool = True,
 ) -> list[dict[str, Any]]:
     """A new tile for each of ``entity_ids``, in their order, with no place:
     the editor finds one for its size (``colSpan``, ``rowSpan``). ``page`` is
@@ -289,7 +293,8 @@ def make_tiles(
     entities, for live tiles that have none: ``{"face", "area_id"?,
     "with"?, "name"?}`` each, and ``entity_ids`` may then be absent.
     ``looks`` False is for a device whose app does not draw the later looks: a
-    siren stays a button there, and a later look is refused.
+    siren stays a button there, and a later look is refused. ``subjects`` False
+    says the same of the tiles for new subjects.
 
     :class:`NewTileError` for a list of another shape, too many, and an
     entity, a face or a room there is no tile for."""
@@ -351,10 +356,11 @@ def make_tiles(
                     if other != entity_id
                 ],
                 looks,
+                subjects,
             )
         tiles.append(tile)
     for one in faces or []:
-        if not looks and one.get("face") in LOOK_FACES:
+        if (not looks and one.get("face") in LOOK_FACES) or (not subjects and one.get("face") in SUBJECT_FACES):
             raise NewTileError("this live tile needs a newer app")
         tiles.append(
             new_face_tile(

@@ -51,13 +51,13 @@ import { watchCameraRows, watchHiddenCameraIds } from "./camera-live.js";
 import { type AddTileHost, type TileSettingsHost, extendHost, hostDevice } from "./editor-host.js";
 import { type WatchPageTile, tileEntityId, tileKind, tileKindLabel, watchPageTiles } from "./model.js";
 import { liveEntityOf, liveFoundRoles } from "./live-home.js";
-import { isLiveTile, liveFirstFace, liveIsLook } from "./live-tiles.js";
+import { isLiveTile, liveFaceOff, liveFirstFace } from "./live-tiles.js";
 import { detectCameraRatio } from "./special-settings.js";
 import { watchAddDeviceSample } from "./add-tile-samples.js";
 import { entityChip } from "./tile-chip.js";
 import { WATCH_TILE_CONTROL_ABSENT, watchTileControlOffers } from "./tile-control-model.js";
 import { type LooksButton, lookStepTo, looksButtons, renderLookCards } from "./tile-look-cards.js";
-import { TILE_LOOKS_CLOSED, type TileLook, type TileLooks, tileLookFirst, tileLookKey, tileLooksFor, tileLooksShown } from "./tile-looks.js";
+import { TILE_LOOKS_CLOSED, type TileLook, type TileLooks, tileLookFirst, tileLookKey, tileLooksFor, tileLooksNote, tileLooksShown } from "./tile-looks.js";
 import { watchEntityAddFromHass, watchEntityLabel } from "./tile-new.js";
 
 // ── a device ─────────────────────────────────────────────────────────────
@@ -116,8 +116,9 @@ export function deviceOffer(host: AddTileHost, c: WatchAddCandidate, look?: Tile
 /** Whether the device's first live tile is one that a device of the page does
  * not draw yet (a siren's): it starts as a button there. */
 function startsTooNew(host: AddTileHost, entityId: string): boolean {
-  const first = host.looksOff === undefined ? undefined : liveFirstFace(liveEntityOf(host.hass, entityId), liveFoundRoles(host.hass, entityId));
-  return first !== undefined && liveIsLook(first);
+  if (host.looksOff === undefined && host.subjectsOff === undefined) return false;
+  const first = liveFirstFace(liveEntityOf(host.hass, entityId), liveFoundRoles(host.hass, entityId));
+  return first !== undefined && liveFaceOff({ looksOff: host.looksOff, subjectsOff: host.subjectsOff }, first) !== undefined;
 }
 
 /** A camera just added gets its ratio and size from its snapshot, as
@@ -150,7 +151,7 @@ const lookId = (entityId: string, look: TileLook): string => `at-l-${entityId}-$
 /** The looks a device's row opens. None where a click adds at once: a device
  * with one look, and one whose page is on a device that draws no live tiles. */
 function looksOf(host: AddTileHost, entityId: string): TileLooks {
-  const looks = host.liveOff === undefined ? tileLooksFor(host.hass, entityId, host.looksOff === undefined) : { live: [], plain: [] };
+  const looks = host.liveOff === undefined ? tileLooksFor(host.hass, entityId, host.looksOff === undefined, host.subjectsOff === undefined) : { live: [], plain: [] };
   return looks.live.length + looks.plain.length < 2 ? { live: [], plain: [] } : looks;
 }
 
@@ -314,7 +315,7 @@ export function addDevices(host: AddTileViewHost, view: AddTileView, hint: (sear
     return html`<div class="at-looks" id="at-looks">${renderLookCards({
       looks, device, kind, frame: host.pictureFrame, role: "option", label: `Looks for ${name}`,
       open: { now: view.looks, to: (next) => { const one = looksButtonTo(looks, view, c.entityId, next); if (one !== undefined) openLooks(host, view, one); } },
-      idStart: buttonIds(c.entityId), litId: view.highlighted, note: host.looksOff,
+      idStart: buttonIds(c.entityId), litId: view.highlighted, note: tileLooksNote(host, c.entityId),
       deps: [host.page, states[c.entityId], host.icons, host.pictureKey],
       sample: (look) => watchAddDeviceSample(host.page, deviceOffer(host, c, look).add(), tileLookFirst(look, device, kind)),
       on: (look) => addedLookId(host, view, c.entityId, look) !== undefined,
@@ -385,7 +386,7 @@ export function addDevices(host: AddTileViewHost, view: AddTileView, hint: (sear
   // The rows are drawn again only when what they show changed: a new `hass`
   // several times a second draws none of them, unless one lost its device.
   const drawnFrom = (rows: readonly WatchAddCandidate[]): unknown[] => [
-    host.document, host.icons, view.highlighted, host.sheet, host.pictureKey, host.liveOff, host.looksOff,
+    host.document, host.icons, view.highlighted, host.sheet, host.pictureKey, host.liveOff, host.looksOff, host.subjectsOff,
     ...(rows.some((c) => c.entityId === view.open) ? [view.open, states[view.open!], view.looks] : [undefined, undefined, undefined]), rows.map((c) => (watchAddUnavailable(states[c.entityId]) === undefined ? "" : c.entityId)).join(),
   ];
 

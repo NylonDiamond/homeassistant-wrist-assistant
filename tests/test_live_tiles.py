@@ -59,7 +59,7 @@ def test_the_table_is_the_panels_byte_for_byte() -> None:
 
 
 def test_the_table_has_every_look_and_page() -> None:
-    assert (len(lt.FACES), len(lt.PAGES)) == (293, 42)
+    assert (len(lt.FACES), len(lt.PAGES)) == (293, 48)
     # What a rule may say. A new word here needs a line in _fit_holds, in _score
     # and _shows, and in the panel and the apps.
     fits = {key for face in lt.FACES.values() for fit in face["fits"] for key in fit}
@@ -522,7 +522,7 @@ def test_new_tiles_start_as_their_live_tile_when_asked(hass) -> None:
     assert list(light) == sorted(light)
 
 
-def test_an_app_without_the_later_looks_is_never_given_one(hass) -> None:
+def test_an_app_without_the_later_looks_is_never_given_one(hass, monkeypatch) -> None:
     [now] = nt.make_tiles(hass, ["siren.hall"], _ids(), live="watch")
     [before] = nt.make_tiles(hass, ["siren.hall"], _ids(), live="watch", looks=False)
     assert now["tileControl"] == "live" and "tileControl" not in before
@@ -532,6 +532,14 @@ def test_an_app_without_the_later_looks_is_never_given_one(hass) -> None:
     assert nt.make_tiles(hass, None, _ids(), live="watch", faces=asked)
     with pytest.raises(nt.NewTileError, match="needs a newer app"):
         nt.make_tiles(hass, None, _ids(), live="watch", faces=asked, looks=False)
+    # The same of the tiles for new subjects.
+    monkeypatch.setattr(nt, "SUBJECT_FACES", frozenset({asked[0]["face"]}))
+    monkeypatch.setattr(lt, "SUBJECT_FACES", frozenset({"beacon"}))
+    assert nt.make_tiles(hass, None, _ids(), live="watch", faces=asked)
+    with pytest.raises(nt.NewTileError, match="newer app"):
+        nt.make_tiles(hass, None, _ids(), live="watch", faces=asked, subjects=False)
+    [before] = nt.make_tiles(hass, ["siren.hall"], _ids(), live="watch", subjects=False)
+    assert before.get("tileControl") != "live"
 
 
 def test_a_switch_with_a_hidden_meter_is_no_plug(hass) -> None:

@@ -24,6 +24,8 @@ import test_home_map_page_add as base
 from live_home_more_rows import MORE_AREAS, full_home
 from live_home_pages_rows import PAGE_AREAS, PAGE_ENERGY, pages_home
 from live_home_rows import AREAS, DIM, ENERGY, FLOORS, THINGS, mock_home, thing
+from live_home_subject_rows import BOOK, SUBJECT_AREAS, subjects_home
+from live_subject_faces import fill_in
 
 _ROOT = Path(__file__).resolve().parents[1]
 _FIXTURES = Path(__file__).resolve().parent / "fixtures" / "live_pages"
@@ -43,14 +45,17 @@ def lib():
     with base._loaded():
         for name in ("starter_page", "new_tile", "ready_page"):
             base._load(name)
-        tiles, home, _maker, more, looks, pages, fill, pad = (
+        # The faces of the newest subjects that are still on their way.
+        tiles = base._load("live_tiles")
+        fill_in(tiles.FACES)
+        home, _maker, more, looks, subjects, pages, fill, pad = (
             base._load(name)
             for name in (
-                "live_tiles", "live_home", "live_page_maker", "live_pages_more", "live_pages_looks",
+                "live_home", "live_page_maker", "live_pages_more", "live_pages_looks", "live_pages_subjects",
                 "live_pages", "pad_fill", "live_pages_pad",
             )
         )
-        yield types.SimpleNamespace(tiles=tiles, home=home, pages=pages, more=more, looks=looks, fill=fill, pad=pad, ready=__import__("sys").modules[f"{base._PKG}.ready_page"])
+        yield types.SimpleNamespace(tiles=tiles, home=home, pages=pages, more=more, looks=looks, subjects=subjects, fill=fill, pad=pad, ready=__import__("sys").modules[f"{base._PKG}.ready_page"])
 
 
 def _ids():
@@ -64,14 +69,15 @@ def _ids():
     return make
 
 
-def _home(lib, rows=None, states=None, areas=AREAS, floors=FLOORS, energy=ENERGY, without=()):
+def _home(lib, rows=None, states=None, areas=AREAS, floors=FLOORS, energy=ENERGY, without=(), book=None):
     if rows is None:
         rows, states = mock_home(without)
-    return lib.home.Home(rows, states, areas, floors, energy)
+    return lib.home.Home(rows, states, areas, floors, energy, book)
 
 
-def _of(lib, *things, areas=(), energy=None):
-    return _home(lib, [row for row, _ in things], {row["id"]: state for row, state in things}, list(areas), [], energy)
+def _of(lib, *things, areas=(), energy=None, book=None):
+    rows, states = [row for row, _ in things], {row["id"]: state for row, state in things}
+    return _home(lib, rows, states, list(areas), [], energy, book=book)
 
 
 def _page(lib, home, name, kind, **more):
@@ -451,6 +457,9 @@ def test_a_room_page_is_live_only_for_a_device_that_draws_it(lib, monkeypatch) -
         ("storm", {"live": True, "newer": True}, "app_too_old"), ("style", {"live": True, "newer": True}, "app_too_old"),
         ("storm", {"looks": True}, "app_too_old"), ("attic", {"live": True}, "invalid"), (["home"], {"live": True}, "invalid"),
         ("room", {"live": True, "area_id": "attic"}, "unknown_room"),
+        ("chores", {"live": True, "newer": True, "looks": True}, "app_too_old"),
+        # Before the integration has its family book there is nothing to put on it.
+        ("chores", {"live": True, "newer": True, "looks": True, "subjects": True}, "empty"),
     ):
         with pytest.raises(lib.ready.ReadyPageError) as err:
             build(kind, **more)
@@ -465,12 +474,30 @@ def test_a_room_page_is_live_only_for_a_device_that_draws_it(lib, monkeypatch) -
     choices = asyncio.run(lib.ready.async_ready_choices(hass))
     assert len(loop) == 1, "laid out beside the event loop"
     older = asyncio.run(lib.ready.async_ready_choices(hass, False))["pages"]
-    assert older == [page for page in choices["pages"] if page["kind"] in _NAMES], "the ten and the nineteen newer ones are left out"
+    assert older == [page for page in choices["pages"] if page["kind"] in _NAMES], "the ten, the nineteen and the six newer ones are left out"
     assert [page["kind"] for page in choices["pages"]] == list(lib.tiles.PAGES), "the panel gets all"
     kinds = lambda *said: [page["kind"] for page in asyncio.run(lib.ready.async_ready_choices(hass, *said))["pages"]]
-    # Who asks for a device and does not say that it draws the later looks.
-    assert kinds(True) == kinds(True, False) == list(lib.tiles.PAGES)[:23] and kinds(True, True) == list(lib.tiles.PAGES)
+    # Who asks for a device and does not say that it draws the later looks, or
+    # the tiles for new subjects.
+    looks = [page for page in lib.tiles.PAGES if page not in lib.pages.SUBJECTS_PAGE_IDS]
+    assert kinds(True) == kinds(True, False) == looks[:23] and kinds(True, True) == kinds(True, True, "iphone", False) == looks
+    assert kinds(True, True, "iphone", True) == list(lib.tiles.PAGES)
+    # A page with those is for an app that draws them alone, on an iPad too.
+    monkeypatch.setattr(lib.pages, "SUBJECTS_PAGE_IDS", frozenset({"storm"}))
+    assert "storm" not in kinds(True, True) and "storm" in kinds(True, True, "iphone", True)
+    assert "storm" not in kinds(True, True, "ipad") and "storm" in kinds(True, True, "ipad", True) and "storm" in kinds(None, None, "ipad")
+    for device in ("iphone", "ipad"):
+        with pytest.raises(lib.ready.ReadyPageError) as err:
+            build("storm", live=True, newer=True, looks=True, device_kind=device)
+        assert err.value.code == "app_too_old"
+        assert build("storm", live=True, newer=True, looks=True, subjects=True, device_kind=device)["items"]
     assert all(page["ready"] for page in choices["pages"] if page["kind"] in _NAMES) and choices["rooms"]
+    # The family book is asked who is in it, and the page is made for them.
+    book = types.SimpleNamespace(ids=lambda: {"kids": ["kidmia22"], "babies": [], "medicines": []})
+    hass.data["wrist_assistant"] = types.SimpleNamespace(family_book=book)
+    chores = build("chores", live=True, newer=True, looks=True, subjects=True)
+    assert [tile["live"].get("set") for tile in chores["items"][:2]] == [{"kid": "kidmia22"}, None]
+    assert kinds()[:3] == ["home", "chores", "security"]
     # Energy that is not there yet, as in the first moments of a start.
     hass.data = {}
     with pytest.raises(lib.ready.ReadyPageError) as err:
@@ -765,14 +792,17 @@ def test_a_home_with_odd_data(lib) -> None:
 
 def test_the_fixture_is_what_this_code_makes(lib) -> None:
     """The thirteen from the first mocks' house, the ten after them from the
-    second's and the nineteen after those from the third's, each of which is
-    the one before with more in it. The states and the choices are the last's."""
+    second's, the nineteen after those from the third's and the six of the newest
+    subjects from the fourth's, each of which is the one before with more in it.
+    The states and the choices are the last's."""
     home = _home(lib)
     rows, states = full_home()
     more = _home(lib, rows, states, MORE_AREAS)
     rows, states = pages_home()
-    last = _home(lib, rows, states, PAGE_AREAS, energy=PAGE_ENERGY)
-    homes = {**dict.fromkeys(lib.tiles.PAGES, last), **dict.fromkeys(lib.more.MORE_LAYOUTS, more), **dict.fromkeys(_NAMES, home)}
+    third = _home(lib, rows, states, PAGE_AREAS, energy=PAGE_ENERGY)
+    rows, states = subjects_home()
+    last = _home(lib, rows, states, SUBJECT_AREAS, energy=PAGE_ENERGY, book=BOOK)
+    homes = {**dict.fromkeys(lib.tiles.PAGES, last), **dict.fromkeys(lib.looks.LOOK_LAYOUTS, third), **dict.fromkeys(lib.more.MORE_LAYOUTS, more), **dict.fromkeys(_NAMES, home)}
     make = _ids()
     given: dict[str, Any] = {
         "states": {
@@ -803,7 +833,7 @@ def test_the_fixture_is_what_this_code_makes(lib) -> None:
         page["ipad"] = lib.pad.pad_page(homes[name], name, make(), make)
     for page in given["rooms"].values():
         page["ipad"] = lib.pad.filled(page["iphone"])
-    given["pad_pages"] = {name: {"ipad": lib.pad.pad_page(last, name, make(), make, home_map=HOME_MAP)} for name in lib.pad.PAD_PAGES}
+    given["pad_pages"] = {name: {"ipad": lib.pad.pad_page(third, name, make(), make, home_map=HOME_MAP)} for name in lib.pad.PAD_PAGES}
     given["pad_choices"] = lib.pad.pad_choices(last, home_map=HOME_MAP)
     # A line for each page and each thing, so a change shows where it is.
     line = lambda value: json.dumps(value, sort_keys=True, ensure_ascii=False)

@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import type { HassLike } from "../src/ha-api.js";
 import { SymbolBrowser } from "../src/symbols.js";
-import { looksFor } from "../src/version.js";
+import { looksFor, subjectsFor } from "../src/version.js";
 import { WATCH_LIVE_GROUP_KEYS, watchAddLooks, watchLiveGroupOf } from "../src/watch-pages/add-tile-list.js";
 import type { LinkDevice } from "../src/watch-pages/devices.js";
 import { WatchPagesDraft } from "../src/watch-pages/draft.js";
@@ -16,7 +16,7 @@ import { LIVE_FACES, LIVE_PAGES, type LiveEntity, type LiveOption, liveFace, liv
 import { LIVE_DRESS_LIST } from "../src/watch-pages/live/dress/list.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
 import type { ReadyLivePage } from "../src/watch-pages/ready-page.js";
-import { READY_GROUPS, deviceDrawsLooks, liveRefusal, looksOffText, readyAsk, readyGroupOf, readyNeedsLooks, readyOrder } from "../src/watch-pages/ready-pages.js";
+import { READY_GROUPS, deviceDrawsLooks, deviceDrawsSubjects, liveRefusal, looksOffText, readyAsk, readyGroupOf, readyNeedsLooks, readyNeedsSubjects, readyOrder, subjectsOffText } from "../src/watch-pages/ready-pages.js";
 import { STYLE_WORDS, renderPageStyle, renderTileStyle, setWatchTileDress, styleName } from "../src/watch-pages/style-cards.js";
 import { setWatchPageDress } from "../src/watch-pages/page-settings-model.js";
 
@@ -133,16 +133,50 @@ describe("the apps that draw them", () => {
   });
 });
 
+describe("the apps that draw the tiles for new subjects", () => {
+  it("are of another build on Android, and of any later version", () => {
+    expect([["3.3.0", "8"], ["3.3.0", "9"], ["3.3.0", null], ["3.3.1", "1"], ["3.2.9", "40"], [null, null]].map(([v, b]) => subjectsFor(v, b))).toEqual([false, true, false, true, false, true]);
+    expect(["6", "7", "100000006", "100000007"].map((build) => subjectsFor("3.3.0", build, true))).toEqual([false, true, false, true]);
+  });
+
+  it("are asked for by name, and only where a page needs them", () => {
+    const now: LinkDevice = { ownerId: "A", name: "Alex's iPhone", kind: "iphone", appVersion: "3.3.0", appBuild: "9" };
+    const before: LinkDevice = { ...now, name: "Old iPhone", appBuild: "8" };
+    const pixel: LinkDevice = { ...now, name: "Pixel", platform: "android", appBuild: "7" };
+    expect([now, before, pixel].map(deviceDrawsSubjects)).toEqual([true, false, true]);
+    expect(subjectsOffText([now, pixel])).toBeUndefined();
+    expect(subjectsOffText([now, before])).toBe("Old iPhone needs a newer HouseLit for the newest tiles.");
+    expect(LIVE_PAGES.map((page) => page.id).filter(readyNeedsSubjects)).toEqual(["gameday", "cookout", "chores", "health", "baby", "lab"]);
+    expect(liveRefusal([before, pixel], "chores")).toBe("Old iPhone needs a newer HouseLit. Update it, or untick it.");
+    const storm = LIVE_PAGES.find((page) => page.id === "storm")!, board = storm.board;
+    expect(readyNeedsSubjects("storm")).toBe(false);
+    expect(liveRefusal([before], "storm")).toBeUndefined();
+    storm.board = 80;
+    try {
+      expect(readyNeedsSubjects("storm")).toBe(true);
+      expect(liveRefusal([before, pixel], "storm")).toBe("Old iPhone needs a newer HouseLit. Update it, or untick it.");
+    } finally {
+      storm.board = board;
+    }
+  });
+});
+
 describe("the ready-made pages", () => {
   const all = LIVE_PAGES.map((page): ReadyLivePage => ({ kind: page.id, name: page.name, icon: page.icon, line: page.line, ready: true }));
 
   it("stand in four groups, each in Home Assistant's order", () => {
     const by = (key: string) => all.filter((page) => readyGroupOf(page) === key).map((page) => page.kind);
-    expect(all).toHaveLength(42);
-    expect(READY_GROUPS.map(({ key }) => by(key).length)).toEqual([23, 6, 6, 7]);
+    expect(all).toHaveLength(48);
+    expect(READY_GROUPS.map(({ key }) => by(key).length)).toEqual([27, 6, 8, 7]);
     expect(by("rooms")).toEqual(["bathroom", "bedroom", "living", "laundry", "garage", "hallway"]);
     expect(by("glance")).toEqual(["nightstand", "big", "kids", "trip", "storm", "sunpower", "style"]);
-    expect(readyOrder([...all].reverse()).slice(0, 23).every((page) => !readyNeedsLooks(page.kind))).toBe(true);
+    expect(by("home").slice(-4)).toEqual(["chores", "health", "baby", "lab"]);
+    expect(by("moments").slice(-2)).toEqual(["gameday", "cookout"]);
+    // In a group they stay as Home Assistant sorts them: a filled family book
+    // puts its page right after Home.
+    const chores = all.find((page) => page.kind === "chores")!;
+    expect(readyOrder([all[0]!, chores, ...all.slice(1).filter((page) => page !== chores)]).slice(0, 3).map((page) => page.kind)).toEqual(["home", "chores", "security"]);
+    expect(readyOrder([...all].reverse()).slice(0, 27).every((page) => !readyNeedsLooks(page.kind) || readyNeedsSubjects(page.kind))).toBe(true);
   });
 
   it("send the style that was picked where a TV would go", () => {

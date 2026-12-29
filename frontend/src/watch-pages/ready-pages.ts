@@ -5,13 +5,14 @@
 // asked on its card.
 
 import { type TemplateResult, css, html, nothing } from "lit";
+import { isAndroidPlatform } from "../device-platform.js";
 import type { DeviceKind } from "../library/client.js";
 import { drawnAs } from "../page-kind.js";
 import type { IconProvider } from "../renderer.js";
-import { MIN_VERSION_FOR_LIVE_TILES, liveTilesFor, looksFor, oneLookAtVersion, versionForCopy } from "../version.js";
+import { MIN_VERSION_FOR_LIVE_TILES, liveTilesFor, looksFor, oneLookAtVersion, subjectsFor, versionForCopy } from "../version.js";
 import { type LinkDevice, joinWords } from "./devices.js";
 import { DRESS_KEY, DRESS_NONE } from "./live/dress/list.js";
-import { liveIsLook, livePage, liveTileFaces } from "./live-tiles.js";
+import { liveIsLook, liveIsSubject, livePage, liveTileFaces } from "./live-tiles.js";
 import { type WatchPage, watchPageTiles } from "./model.js";
 import type { ReadyLivePage, ReadyPageAsk } from "./ready-page.js";
 import { symbolChip } from "./tile-chip.js";
@@ -54,6 +55,20 @@ export function looksOffText(devices: readonly LinkDevice[], what = "the newer l
   return `${joinWords(old.map((device) => device.name))} ${old.length === 1 ? "needs" : "need"} ${neededApp(old)} for ${what}.`;
 }
 
+/** Whether the device's app draws the tiles for new subjects, as the
+ * integration reads it (`live_tiles.draws_subjects`). */
+export function deviceDrawsSubjects(device: Pick<LinkDevice, "appVersion" | "appBuild" | "platform">): boolean {
+  return subjectsFor(device.appVersion, device.appBuild, isAndroidPlatform(device.platform));
+}
+
+/** Why the devices of a page do not show the tiles for new subjects on it;
+ * undefined when all of them do. */
+export function subjectsOffText(devices: readonly LinkDevice[]): string | undefined {
+  const old = devices.filter((device) => !deviceDrawsSubjects(device));
+  if (old.length === 0) return undefined;
+  return `${joinWords(old.map((device) => device.name))} ${old.length === 1 ? "needs" : "need"} ${neededApp(old)} for the newest tiles.`;
+}
+
 /** What devices with an older app do not draw of a page, or of tiles on their
  * way to one, a line for each reason. What needs an app with the later looks is
  * what `needs_looks` in live_tiles.py says. */
@@ -62,11 +77,13 @@ export function copyOffLines(page: WatchPage, devices: readonly LinkDevice[]): s
   const faces = tiles.map(liveTileFaces).filter((of) => of.length > 0);
   const live = faces.length === 0 ? undefined : liveOffText(devices);
   const looks = faces.some((of) => of.every(liveIsLook)) ? looksOffText(devices.filter(deviceDrawsLive)) : undefined;
+  const subjects = faces.some((of) => of.every(liveIsSubject)) ? subjectsOffText(devices.filter(deviceDrawsLooks)) : undefined;
   const styled = [page, ...tiles].some((held) => typeof held[DRESS_KEY] === "string" && held[DRESS_KEY] !== "" && held[DRESS_KEY] !== DRESS_NONE);
   const style = styled ? looksOffText(devices, "the style") : undefined;
   return [
     ...(live === undefined ? [] : [`${live} Live tiles are buttons there.`]),
     ...(looks === undefined ? [] : [`${looks} Those tiles are buttons there.`]),
+    ...(subjects === undefined ? [] : [`${subjects} Those tiles are buttons there.`]),
     ...(style === undefined ? [] : [`${style} The app's own look is drawn there.`]),
   ];
 }
@@ -80,10 +97,18 @@ export function readyNeedsLooks(kind: string | undefined): boolean {
   return kind !== undefined && (livePage(kind)?.board ?? 0) >= LOOKS_PAGES_FROM;
 }
 
+/** The first board of the pages with tiles for new subjects. */
+const SUBJECTS_PAGES_FROM = 80;
+
+/** Whether a page is one of those. */
+export function readyNeedsSubjects(kind: string | undefined): boolean {
+  return kind !== undefined && (livePage(kind)?.board ?? 0) >= SUBJECTS_PAGES_FROM;
+}
+
 /** Why the devices ticked cannot have a page of live tiles, or undefined.
  * `kind` is which page it is. */
 export function liveRefusal(ticked: readonly LinkDevice[], kind?: string): string | undefined {
-  const draws = readyNeedsLooks(kind) ? deviceDrawsLooks : deviceDrawsLive;
+  const draws = readyNeedsSubjects(kind) ? deviceDrawsSubjects : readyNeedsLooks(kind) ? deviceDrawsLooks : deviceDrawsLive;
   const old = ticked.filter((device) => !draws(device));
   if (old.length === 0) return undefined;
   const names = joinWords(old.map((device) => device.name));
@@ -133,6 +158,7 @@ export const READY_GROUPS: readonly { key: ReadyGroupKey; title: string; line: s
 const READY_GROUPED: Readonly<Record<string, ReadyGroupKey>> = {
   bathroom: "rooms", bedroom: "rooms", living: "rooms", laundry: "rooms", garage: "rooms", hallway: "rooms",
   movie: "moments", dinner: "moments", game: "moments", focus: "moments", workout: "moments", holidays: "moments",
+  gameday: "moments", cookout: "moments", chores: "home", health: "home", baby: "home", lab: "home",
 };
 
 /** The group of a page. A later one of no other group is read at a glance. */

@@ -14,7 +14,8 @@ fills a role (:func:`role_found`, :func:`found_roles`), what a new tile stores
 :func:`tile_faces`), whether
 a size holds it (:func:`size_fits`), which apps draw them (:func:`draws_live`)
 and which the later looks and the styles too (:func:`draws_looks`,
-:func:`needs_looks`), the pages a tile opens (:func:`opens_pages`, :func:`rename_pages`,
+:func:`needs_looks`) and the tiles for new subjects (:func:`draws_subjects`,
+:func:`needs_subjects`), the pages a tile opens (:func:`opens_pages`, :func:`rename_pages`,
 :func:`drop_page`), and a tile or a page without its passwords, for whatever
 leaves the home (:func:`strip_secrets`, :func:`without_secrets`). The cases of
 ``frontend/test/fixtures-pages/live`` hold the two together.
@@ -63,6 +64,11 @@ OUTSIDE_WORDS: tuple[str, ...] = tuple(TABLE["outsideWords"])
 LOOK_FACES: frozenset[str] = frozenset(
     face["id"] for face in TABLE["faces"] if (face["board"] or 0) >= 41
 )
+# Those for new subjects (boards 53 and on: a game, the family book, a grill),
+# which are later looks too: an app that draws these draws all of them.
+SUBJECT_FACES: frozenset[str] = frozenset(
+    face["id"] for face in TABLE["faces"] if (face["board"] or 0) >= 53
+)
 DRESS_KEY = "dress"
 
 # The first app that draws live tiles, by platform (device_platform.py). A
@@ -81,6 +87,9 @@ MIN_APP_BUILD: dict[str, int] = {"ios": 6, "watchos": 6, "android": 6, "wearos":
 # The same for what :func:`needs_looks` names.
 MIN_LOOKS_VERSION: dict[str, tuple[int, int, int]] = dict.fromkeys(MIN_APP_VERSION, (3, 3, 0))
 MIN_LOOKS_BUILD: dict[str, int] = {"ios": 7, "watchos": 7, "android": 7, "wearos": 100000007}
+# And for what :func:`needs_subjects` names.
+MIN_SUBJECTS_VERSION: dict[str, tuple[int, int, int]] = dict.fromkeys(MIN_APP_VERSION, (3, 3, 0))
+MIN_SUBJECTS_BUILD: dict[str, int] = {"ios": 9, "watchos": 9, "android": 7, "wearos": 100000007}
 
 # The domains whose entities are told apart by their device class.
 _CLASSED = frozenset({"sensor", "binary_sensor", "cover", "media_player", "event"})
@@ -102,6 +111,12 @@ def draws_looks(app_version: Any, app_build: Any, platform: Any, kind: str | Non
     :func:`draws_live` reads its stored version. What an app says of itself is
     no answer here: one from before them says that it draws live tiles."""
     return _is_from(app_version, app_build, platform, kind, MIN_LOOKS_VERSION, MIN_LOOKS_BUILD)
+
+
+def draws_subjects(app_version: Any, app_build: Any, platform: Any, kind: str | None) -> bool:
+    """Whether a device draws the tiles for new subjects too, as
+    :func:`draws_looks` reads its stored version."""
+    return _is_from(app_version, app_build, platform, kind, MIN_SUBJECTS_VERSION, MIN_SUBJECTS_BUILD)
 
 
 def _is_from(
@@ -137,6 +152,16 @@ def needs_looks(held: Mapping[str, Any]) -> bool:
         return any(needs_looks(tile) for tile in items if isinstance(tile, Mapping))
     faces = tile_faces(held)
     return bool(faces) and LOOK_FACES.issuperset(faces)
+
+
+def needs_subjects(held: Mapping[str, Any]) -> bool:
+    """Whether a page or a tile has something only :func:`draws_subjects` apps
+    draw, as :func:`needs_looks` says it of the later looks."""
+    items = held.get("items")
+    if isinstance(items, list):
+        return any(needs_subjects(tile) for tile in items if isinstance(tile, Mapping))
+    faces = tile_faces(held)
+    return bool(faces) and SUBJECT_FACES.issuperset(faces)
 
 
 # ── an entity ────────────────────────────────────────────────────────────
@@ -237,17 +262,21 @@ def face_fits(face: str, row: Mapping[str, Any], found: Collection[str] = ()) ->
     return any(_fit_holds(fit, row, found) for fit in FACES[face]["fits"])
 
 
-def first_face(row: Mapping[str, Any], found: Collection[str] = (), looks: bool = True) -> str | None:
+def first_face(
+    row: Mapping[str, Any], found: Collection[str] = (), looks: bool = True, subjects: bool = True
+) -> str | None:
     """The face a tile of the entity shows with none written, and with
     ``found`` the one a new tile of it starts as (a switch with a meter is a
     plug). None for one that has only faces to pick. ``looks`` False is for an
     app that does not draw the later looks (:func:`draws_looks`): a smoke
-    detector has no first face there."""
+    detector has no first face there. ``subjects`` False is for one that draws
+    those and not the tiles for new subjects (:func:`draws_subjects`)."""
     return next(
         (
             face
             for face, spec in FACES.items()
             if (looks or face not in LOOK_FACES)
+            and (subjects or face not in SUBJECT_FACES)
             and any(fit.get("first") and _fit_holds(fit, row, found) for fit in spec["fits"])
         ),
         None,

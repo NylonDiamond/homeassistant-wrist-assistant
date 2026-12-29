@@ -158,6 +158,8 @@ export interface LivePageFit {
   domains: string[];
   classes?: string[];
   nameWords?: string[];
+  /** Only a thing that has every one of these attributes. */
+  attributes?: string[];
   outside?: true;
   least?: number;
 }
@@ -168,6 +170,8 @@ export interface LivePageNeed {
   any?: LivePageFit[];
   rooms?: number;
   energy?: true;
+  /** The family book, which HouseLit keeps in Home Assistant. */
+  book?: true;
   device?: string;
 }
 
@@ -392,6 +396,28 @@ const LOOKS_FROM = 41;
 /** Whether the face is one of the later looks (`looksFor`, version.ts). */
 export function liveIsLook(face: LiveFace): boolean {
   return (face.board ?? 0) >= LOOKS_FROM;
+}
+
+/** The first board of the tiles for new subjects. */
+const SUBJECTS_FROM = 53;
+
+/** Whether the face is one of those (`subjectsFor`, version.ts). They are later
+ * looks too: an app that draws them draws all of them. */
+export function liveIsSubject(face: LiveFace): boolean {
+  return (face.board ?? 0) >= SUBJECTS_FROM;
+}
+
+/** What of the live tiles a device of the page does not draw, each with why. */
+export interface LiveOff {
+  readonly liveOff?: string | undefined;
+  readonly looksOff?: string | undefined;
+  readonly subjectsOff?: string | undefined;
+}
+
+/** Why this face is a plain button on a device of the page; undefined where all
+ * of them draw it. */
+export function liveFaceOff(off: LiveOff, face: LiveFace): string | undefined {
+  return off.liveOff ?? (liveIsLook(face) ? off.looksOff : undefined) ?? (liveIsSubject(face) ? off.subjectsOff : undefined);
 }
 
 /** The faces the tile may be drawn as, by its entity id alone: the one it
@@ -739,6 +765,8 @@ export interface LiveHome {
   rooms: number;
   /** Whether Home Assistant's Energy settings have a source. */
   energy: boolean;
+  /** Whether Home Assistant keeps the family book. */
+  book?: boolean;
   /** The kinds of device found: `car`, `appliance`. */
   devices: readonly string[];
 }
@@ -748,6 +776,7 @@ function pageFitHolds(fit: LivePageFit, home: LiveHome): boolean {
     fit.domains.includes(tileKind(entity.entity_id)) &&
     (!fit.classes || fit.classes.includes(deviceClass(entity))) &&
     (!fit.nameWords || liveHasWord(nameText(entity), fit.nameWords)) &&
+    (fit.attributes ?? []).every((name) => entity.attributes?.[name] !== undefined) &&
     (!fit.outside || (entity.area_name !== undefined && liveHasWord(entity.area_name, LIVE_OUTSIDE_WORDS)))).length;
   return count >= (fit.least ?? 1);
 }
@@ -756,6 +785,7 @@ function pageFitHolds(fit: LivePageFit, home: LiveHome): boolean {
 export function liveNeedHolds(need: LivePageNeed, home: LiveHome): boolean {
   if (need.rooms !== undefined) return home.rooms >= need.rooms;
   if (need.energy) return home.energy;
+  if (need.book) return home.book === true;
   if (need.device !== undefined) return home.devices.includes(need.device);
   return (need.any ?? []).some((fit) => pageFitHolds(fit, home));
 }

@@ -207,6 +207,7 @@ def test_the_pages_of_a_watch(env) -> None:
         "app_version": "3.3",
         "draws_live": True,
         "draws_looks": False,
+        "draws_subjects": False,
     }
 
 

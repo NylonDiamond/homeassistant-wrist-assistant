@@ -24352,6 +24352,142 @@
       ],
       "fills": "The weather, scenes, three lights, the front door, people, a speaker and the heating.",
       "note": "It asks which style. The page has the style's name, and the style is set on the page, so a tile put on it later is drawn in it too."
+    },
+    {
+      "id": "gameday",
+      "board": 80,
+      "name": "Game Day",
+      "icon": "trophy.fill",
+      "line": "What is the score, what do we still need, and who is here?",
+      "wash": ["#0c7f8f", "#7a3b2c"],
+      "faces": {
+        "iphone": ["stadiumboard", "tubetv", "tv", "shelfstrip", "lampdots", "light", "receiptlist", "todo", "soundbar", "homeline"],
+        "watch": ["stadiumboard", "tubetv", "tv", "littlehouse", "homeline", "soundbar", "shelfstrip", "lampdots", "light", "receiptlist", "todo"]
+      },
+      "needs": [
+        {"words": "A team that Home Assistant follows, as Team Tracker does", "any": [{"domains": ["sensor"], "attributes": ["team_abbr", "opponent_abbr", "date"]}]}
+      ],
+      "better": [
+        {"words": "A TV", "any": [{"domains": ["media_player"], "classes": ["tv"]}]},
+        {"words": "Lamps with colors", "any": [{"domains": ["light"]}]},
+        {"words": "A list named Snacks, or a shopping list", "any": [{"domains": ["todo"]}]},
+        {"words": "Two people", "any": [{"domains": ["person"], "least": 2}]}
+      ],
+      "fills": "Your team's game, the TV, the lamps and the sound of its room, a list named for snacks or shopping, and who is home.",
+      "note": "It asks which team, with more than one. Between games the board says when the next one starts. The lamps are together in one strip: the team's colors are picked on it by hand."
+    },
+    {
+      "id": "cookout",
+      "board": 81,
+      "name": "Cookout",
+      "icon": "flame.fill",
+      "line": "How far is the meat, is there enough gas, and will it stay dry?",
+      "wash": ["#c2571d", "#2b6a86"],
+      "faces": {
+        "iphone": ["grill", "eggtimer", "realtank", "weather", "lampdots", "light", "tunerdial", "player"],
+        "watch": ["grill", "eggtimer", "realtank", "weather", "lampdots", "light", "tunerdial", "player"]
+      },
+      "needs": [
+        {"words": "A thermometer in the grill or the meat", "any": [{"domains": ["sensor"], "classes": ["temperature"], "nameWords": ["grill", "smoker", "bbq", "barbecue", "probe", "meat", "meater", "traeger", "weber"]}]}
+      ],
+      "better": [
+        {"words": "A tank or bottle of gas that says how full it is", "any": [{"domains": ["sensor"], "nameWords": ["propane", "lpg", "gas bottle", "gas cylinder", "gas tank", "grill tank"]}]},
+        {"words": "A timer", "any": [{"domains": ["timer"]}]},
+        {"words": "Weather", "any": [{"domains": ["weather"]}]},
+        {"words": "A light outside", "any": [{"domains": ["light"], "outside": true}]},
+        {"words": "A speaker outside", "any": [{"domains": ["media_player"], "outside": true}]}
+      ],
+      "fills": "The probes of the grill, its gas, a kitchen timer, the weather, and the lamps and the speaker of the patio.",
+      "note": "Nothing on it starts a grill. A gate or a shed in the same garden is never on it."
+    },
+    {
+      "id": "chores",
+      "board": 82,
+      "name": "Chores",
+      "icon": "checklist",
+      "line": "Who still has something to do, and what waits for a look?",
+      "wash": ["#2f7478", "#6b58b8"],
+      "faces": {
+        "iphone": ["starchart", "chores", "familylines", "calendar"],
+        "watch": ["chores", "starchart", "familylines", "calendar"]
+      },
+      "needs": [
+        {"words": "The family book of HouseLit, which every home has", "book": true}
+      ],
+      "better": [
+        {"words": "Two calendars, one for each person", "any": [{"domains": ["calendar"], "least": 2}]}
+      ],
+      "fills": "The children, their chores and stars, and the calendars of the family.",
+      "note": "Ready also with nobody in it: the tiles then ask to add the first child. It is only suggested early once there is one. With one child the chart is that child's own. They are kept by HouseLit in Home Assistant, not by a device."
+    },
+    {
+      "id": "health",
+      "board": 83,
+      "name": "Health",
+      "icon": "heart.text.clipboard.fill",
+      "line": "How am I, what do I take next, and how did I sleep?",
+      "wash": ["#3d7f8f", "#6a4a78"],
+      "faces": {
+        "iphone": ["steadyriver", "medicines", "nightdive", "stepscale", "handtally", "hazeview", "sensor"],
+        "watch": ["steadyriver", "medicines", "nightdive", "stepscale", "hazeview", "sensor"]
+      },
+      "needs": [
+        {"words": "The family book of HouseLit, which every home has", "book": true}
+      ],
+      "better": [
+        {"words": "A blood sugar sensor", "any": [{"domains": ["sensor"], "nameWords": ["glucose", "blood sugar", "dexcom", "nightscout", "libre", "sgv"]}, {"domains": ["sensor"], "classes": ["blood_glucose_concentration"]}]},
+        {"words": "Sleep stages of a watch or a ring", "any": [{"domains": ["sensor"], "nameWords": ["sleep stage", "sleep stages", "sleep phase"]}]},
+        {"words": "A scale", "any": [{"domains": ["sensor"], "classes": ["weight"]}]},
+        {"words": "An air purifier or an air sensor", "any": [{"domains": ["fan"], "nameWords": ["purifier", "air cleaner"]}, {"domains": ["sensor"], "classes": ["pm25", "pm10", "aqi", "carbon_dioxide"]}]}
+      ],
+      "fills": "The medicines you put in, a blood sugar sensor, last night, the scale, and the air. The glasses of water are counted by the tile.",
+      "note": "Ready also with no medicine in it. Nothing on it is an alarm. A scale for a pet or a gas bottle is left out. They are kept by HouseLit in Home Assistant, not by a device."
+    },
+    {
+      "id": "baby",
+      "board": 84,
+      "name": "New Baby",
+      "icon": "stroller.fill",
+      "line": "How long since the last bottle, and is the baby asleep?",
+      "wash": ["#5a55b0", "#a8643c"],
+      "faces": {
+        "iphone": ["babyday", "babylog", "camera", "moonlamp", "light", "cozycat", "sleepsounds"],
+        "watch": ["babylog", "camera", "moonlamp", "light", "cozycat", "sleepsounds", "babyday"]
+      },
+      "needs": [
+        {"words": "The family book of HouseLit, which every home has", "book": true}
+      ],
+      "better": [
+        {"words": "A camera in the baby's room", "any": [{"domains": ["camera"]}]},
+        {"words": "A lamp that dims", "any": [{"domains": ["light"]}]},
+        {"words": "A thermostat or a thermometer", "any": [{"domains": ["climate"]}, {"domains": ["sensor"], "classes": ["temperature"]}]},
+        {"words": "A speaker", "any": [{"domains": ["media_player"]}]}
+      ],
+      "fills": "The baby's log, and the camera, a lamp, the heat and the speaker of the baby's room.",
+      "note": "It asks which room, the one named for it first. Ready also with no baby in it: the tiles then ask to add the baby. It is only suggested early once there is one. They are kept by HouseLit in Home Assistant, not by a device."
+    },
+    {
+      "id": "lab",
+      "board": 85,
+      "name": "Home Lab",
+      "icon": "server.rack",
+      "line": "Is everything up, how hard does it work, and what does it draw?",
+      "wash": ["#2f6f63", "#8a4a1f"],
+      "faces": {
+        "iphone": ["serverrack", "glowtubes", "internet", "mothlamp", "updates", "inkbottles"],
+        "watch": ["serverrack", "glowtubes", "internet", "mothlamp", "updates", "inkbottles"]
+      },
+      "needs": [
+        {"words": "A server that says how hard it works, or an ad blocker", "any": [{"domains": ["sensor"], "nameWords": ["cpu", "processor", "cpu usage", "cpu load", "processor use", "cpu utilization", "cpu percent"]}, {"domains": ["switch"], "nameWords": ["pi hole", "pihole", "adguard home protection", "adguard protection", "ad blocker", "adblocker", "ad blocking", "adblock"]}]}
+      ],
+      "better": [
+        {"words": "A meter on the rack's plug", "any": [{"domains": ["sensor"], "classes": ["power"], "nameWords": ["rack", "server", "nas", "ups", "homelab"]}]},
+        {"words": "An internet speed", "any": [{"domains": ["sensor"], "classes": ["data_rate"]}]},
+        {"words": "Updates", "any": [{"domains": ["update"]}]},
+        {"words": "A printer that says how much ink it has", "any": [{"domains": ["sensor"], "nameWords": ["ink", "toner", "cartridge"]}]}
+      ],
+      "fills": "The servers, the power of their plug, the internet, the ad blocker, updates, and the ink of the printer.",
+      "note": "Nothing on it stops a server. The ad blocker is only paused, and comes back on by itself. The power is there only with a meter named for the rack or a server."
     }
   ],
   "outsideWords": [
@@ -24370,5 +24506,5 @@
     "terrace",
     "garage"
   ],
-  "pageNeeds": "A page is offered when the home has every line of needs. A line holds when one of any holds: least (1 when absent) entities of its domains, and with classes only those device classes, with nameWords only those with such a word, with outside only those in an outside area. rooms: that many areas with a light. energy: Energy is set up. device: one device that looks like it (car: a battery or fuel sensor with a range, odometer, lock or place on the same device; appliance: the words of the appliance face). An outside area has one of outsideWords in its name. better only fills more tiles. faces are in the order of the mock; what the home lacks is left out and the rows close. A page of docs/more-tiles-and-pages-mocks-2026-12 has board 31 to 40."
+  "pageNeeds": "A page is offered when the home has every line of needs. A line holds when one of any holds: least (1 when absent) entities of its domains, and with classes only those device classes, with nameWords only those with such a word, with outside only those in an outside area. attributes: only those that have every one of them. rooms: that many areas with a light. energy: Energy is set up. book: HouseLit keeps the family book, as every home with it does, also an empty one. device: one device that looks like it (car: a battery or fuel sensor with a range, odometer, lock or place on the same device; appliance: the words of the appliance face). An outside area has one of outsideWords in its name. better only fills more tiles. faces are in the order of the mock; what the home lacks is left out and the rows close. A page of docs/more-tiles-and-pages-mocks-2026-12 has board 31 to 40."
 }

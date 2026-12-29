@@ -350,6 +350,36 @@ def test_the_later_looks_need_a_newer_build(version, build, platform, kind, live
     assert lt.draws_looks(version, build, platform, kind) is looks
 
 
+@pytest.mark.parametrize(
+    ("version", "build", "platform", "kind", "subjects"),
+    [
+        ("3.3.0", "8", "ios", "iphone", False), ("3.3.0", "9", "ios", "iphone", True), ("3.3.0", "8", None, "watch", False),
+        ("3.3.0", "9", None, "watch", True), ("3.3.1", "1", None, "watch", True), ("3.2.9", "90", "ios", "iphone", False),
+        ("3.3.0", None, "ios", "iphone", False), (None, None, None, "watch", False), ("3.3.0", "6", "android", "iphone", False),
+        ("3.3.0", "7", "android", "iphone", True), ("3.3.0", "100000006", "wearos", "watch", False),
+        ("3.3.0", "100000007", "wearos", "watch", True),
+    ],
+)
+def test_the_new_subjects_need_a_newer_build_still(version, build, platform, kind, subjects) -> None:
+    assert lt.draws_subjects(version, build, platform, kind) is subjects
+    # An app that draws them draws the later looks too.
+    assert lt.draws_looks(version, build, platform, kind) or not subjects
+
+
+def test_an_app_without_the_new_subjects_gets_none(monkeypatch) -> None:
+    assert lt.SUBJECT_FACES <= lt.LOOK_FACES
+    monkeypatch.setattr(lt, "SUBJECT_FACES", frozenset({"smokelamp", "brickfire"}))
+    smoke = {"entity_id": "binary_sensor.a", "attributes": {"device_class": "smoke"}}
+    assert (lt.first_face(smoke), lt.first_face(smoke, subjects=False)) == ("smokelamp", None)
+
+    def tile(entity_id: str, face: str | None = None) -> dict[str, Any]:
+        return {"entityId": entity_id, "tileControl": "live", **({"live": {"face": face}} if face else {})}
+
+    assert lt.needs_subjects(tile("light.a", "brickfire")) and lt.needs_subjects({"items": [tile("light.a"), tile("light.b", "brickfire")]})
+    for other in (tile("light.a"), tile("siren.a"), tile("light.a", "waxcandle"), {**tile("light.a"), "dress": "ink"}, {"items": None}, {}):
+        assert not lt.needs_subjects(other), other
+
+
 def test_what_only_a_newer_app_draws() -> None:
     def tile(entity_id: str, face: str | None = None, **more: Any) -> dict[str, Any]:
         return {"entityId": entity_id, "tileControl": "live", **({"live": {"face": face}} if face else {}), **more}
