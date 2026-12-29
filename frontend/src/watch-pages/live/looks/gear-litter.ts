@@ -94,7 +94,7 @@ const slot = (v: number | undefined, c: string, h: number): TemplateResult => ht
 
 const litterbox: LiveStill = (t) => {
   const b = t.box, w = b.watch, s = litterOf(t), c = colorOf(s), n = numberText(s), name = nameOf(t, "Litter box");
-  const small = b.w < (w ? 150 : 200), side = w ? 10 : 14;
+  const flatW = w && b.h < 90, long = w && b.w >= 150, small = b.w < (w ? 150 : 200) || flatW, side = w ? 10 : 14;
   /** What can be done, or what goes on in its place: a cat, a ring that turns. */
   const action = (word: string, round: boolean, says = true): TemplateResult | typeof nothing => {
     if (s.st === "cat") return html`<div class="ge4cat" style=${`--s:${round ? (w ? 34 : 40) : w ? 30 : 34}px`}>${t.symbol("cat.fill", round ? (w ? 18 : 22) : w ? 16 : 18)}</div>`;
@@ -112,12 +112,12 @@ const litterbox: LiveStill = (t) => {
     const acts = action("Clean", narrow || w, false);
     return { cls, vars, body: html`<div class="pad r" style=${acts === nothing ? `padding-right:${w ? 11 : 15}px` : ""}><div class="col sp">${two(b, narrow && s.v !== undefined ? `${n} full` : name || n, litterWords(t, s, narrow || w), room)}</div>${narrow ? nothing : html`<div class="col" style=${`width:${w ? 44 : 64}px;gap:${w ? 4 : 5}px;align-items:flex-end`}><div class=${w ? "nm" : "val"} style=${w ? "" : "font-size:20px"}>${n}</div><div style="width:100%">${slot(s.v, c, w ? 5 : 6)}</div></div>`}${acts}</div>` };
   }
+  const said = s.st === "clean" ? (t.sample || t.card === true ? "Luna, 12 min ago" : "") : litterWords(t, s);
   if (small) {
     const tight = b.w < (w ? 90 : 140), plain = tight || w;
-    return { cls, vars, body: html`<div class="pad" style=${w ? "padding:8px 10px" : "padding:13px 14px 12px"}><div class="row" style=${`align-items:flex-start${plain ? "" : ";min-height:44px"}`}><div class=${`${plain ? "val" : "big"} sp`}>${n}</div>${plain ? nothing : action("Clean", true)}</div><div style=${`margin:${w ? 5 : 4}px 0 0`}>${slot(s.v, c, w ? 6 : 8)}</div><div class="end">${two(b, name, litterWords(t, s, plain), b.w - side * 2)}</div></div>` };
+    return { cls, vars, body: html`<div class="pad" style=${w ? b.h < 90 ? "padding:6px 10px 7px" : "padding:8px 10px" : "padding:13px 14px 12px"}><div class="row" style=${`align-items:flex-start${plain ? "" : ";min-height:44px"}`}><div class=${`${plain ? "val" : "big"} sp`}>${n}</div>${plain ? nothing : action("Clean", true)}</div><div style=${`margin:${w ? (b.h < 90 ? 3 : 5) : 4}px 0 0`}>${slot(s.v, c, w ? (b.h < 90 ? 5 : 6) : 8)}</div>${long ? html`<div class="end row"><div class="col sp">${two(b, name, said, b.w - side * 2 - 74)}</div>${action("Clean", false)}</div>` : html`<div class="end">${two(b, name, litterWords(t, s, plain), b.w - side * 2)}</div>`}</div>` };
   }
   const tx = w ? 96 : 150, tw = b.w - tx - (w ? 16 : 22), th = w ? Math.min(b.h - 64, 60) : Math.min(b.h - 86, 96), id = artId("lb");
-  const said = s.st === "clean" ? (t.sample || t.card === true ? "Luna, 12 min ago" : "") : litterWords(t, s);
   return {
     cls, vars,
     body: html`${scene(b, tray(id, tx, w ? 12 : 18, tw, th, s.v ?? 0, sandOf(s), s.v === undefined))}<div class="pad"><div class="big">${n}</div>${isFlat(b) ? nothing : html`<div class="sub" style=${`margin-top:${w ? 1 : 3}px`}>${s.v === undefined ? "No reading" : w ? "full" : "of the drawer is full"}</div>`}<div class="end row"><div class="col sp">${two(b, name, said, b.w - side * 2 - (w ? 74 : 122))}</div>${action(w ? "Clean" : "Clean now", false)}</div></div>`,

@@ -181,6 +181,16 @@ describe("a printer", () => {
     expect(of({ Black: "73", Yellow: "8", Cyan: "62", Magenta: "41", "Black drum": "90" }).inks.map((ink) => ink.name)).toEqual(["Cyan", "Magenta", "Yellow", "Black"]);
   });
 
+  it("takes no color from the printer's own name", () => {
+    const named = (name: string, levels: Record<string, string>) => {
+      const [own, ...rest] = Object.entries(levels).map(([color, level]) => one(`sensor.${name}_${color}`.toLowerCase().replace(/\W/g, "_").replace("sensor_", "sensor."), level, { friendly_name: `${name} ${color}`, unit_of_measurement: "%" }));
+      return printerOf(draw("inklevels", own!, { with: { inks: rest } })).inks.map((ink) => ink.name);
+    };
+    expect(named("Photo Printer", { "Black Ink": "73", "Cyan Ink": "62", "Light Cyan Ink": "50" })).toEqual(["Cyan", "Black", "Light cyan"]);
+    expect(named("Laser Printer", { "Black Toner": "60", "Laser Unit": "90" })).toEqual(["Black"]);
+    expect(named("Laser Printer", { "Black Toner": "60" })).toEqual(["Black"]);
+  });
+
   it("names the one that runs out", () => {
     const low = of({ Cyan: "62", Yellow: "8" }), fine = of({ Cyan: "62", Yellow: "51" });
     expect([printerHead(low), printerLine(low)]).toEqual(["Yellow is almost empty", "8% left"]);

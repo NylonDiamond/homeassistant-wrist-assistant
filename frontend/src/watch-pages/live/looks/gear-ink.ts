@@ -27,8 +27,19 @@ export function inkColor(name: string): Color | undefined {
   const there = new Set(wordsOf(name));
   return COLORS.find(([words]) => words.every((one) => there.has(one)))?.[1];
 }
-const NO_INK = /^(drum|waste|maintenance|fuser|belt|laser|kit|capture|pages|developer|filament|printhead)$/;
+const NO_INK = /^(drum|waste|maintenance|fuser|belt|kit|capture|pages|developer|filament|printhead)$/;
 const friendly = (one: LiveEntity): string => String(one.attributes?.friendly_name ?? one.entity_id.split(".")[1]);
+/** The printer's own name stands in front of each of its sensors, and "Photo" of
+ * a "Photo Printer" is no color: only what comes after it counts. */
+function ownWords(all: readonly string[][], device: readonly string[]): string[][] {
+  const first = all[0] ?? [];
+  let same = 0;
+  if (all.length > 1) while (same < first.length && all.every((one) => one.length > same && one[same] === first[same])) same++;
+  else if (device.length > 0 && device.every((word, i) => first[i] === word)) same = device.length;
+  return all.map((one) => (one.length > same ? one.slice(same) : one));
+}
+/** "Laser unit" is no ink, and a "Laser printer Black toner" is. */
+const isInk = (words: readonly string[]): boolean => !words.some((word) => NO_INK.test(word)) && (!words.includes("laser") || words.some((word) => /^(ink|toner|cartridge)$/.test(word)) || inkColor(words.join(" ")) !== undefined);
 const SAMPLE = (levels: Record<string, number>): Ink[] => Object.entries(levels).map(([name, level]) => ({ ...inkColor(name)!, key: name, level }));
 
 /** A printer that sleeps does not answer, and its last levels are in the history,
@@ -36,12 +47,14 @@ const SAMPLE = (levels: Record<string, number>): Ink[] => Object.entries(levels)
 export function printerOf(t: LiveDraw): Printer {
   const warn = Number(t.option("warn") ?? 25);
   if (t.sample) return { name: given(t) || "Printer", inks: SAMPLE({ cyan: 62, magenta: 41, yellow: 8, black: 73 }), toner: false, warn, gone: false };
-  const own = t.entity, all = [...(own === undefined ? [] : [own]), ...t.role("inks").filter((one) => one.entity_id !== own?.entity_id)].filter((one) => !wordsOf(`${one.entity_id.split(".")[1]} ${friendly(one)}`).some((word) => NO_INK.test(word)));
-  const device = own === undefined ? undefined : t.deviceOf(own);
+  const own = t.entity, every = [...(own === undefined ? [] : [own]), ...t.role("inks").filter((one) => one.entity_id !== own?.entity_id)];
+  const device = own === undefined ? undefined : t.deviceOf(own), plain = wordsOf(device ?? "");
+  const ids = ownWords(every.map((one) => wordsOf(one.entity_id.split(".")[1]!)), plain), names = ownWords(every.map((one) => wordsOf(friendly(one))), plain);
+  const known = new Map(every.map((one, i) => [one, [...ids[i]!, ...names[i]!]])), all = every.filter((one) => isInk(known.get(one)!));
   const inks = all.flatMap((one, i): Ink[] => {
     const level = isGone(one) ? undefined : numberOf(one);
     if (level === undefined || level < 0) return [];
-    const found = inkColor(`${one.entity_id.split(".")[1]} ${friendly(one)}`) ?? { name: friendly(one), main: "#82889a", light: "#c6cbd8", dark: "#474b58", place: 20 };
+    const found = inkColor(known.get(one)!.join(" ")) ?? { name: friendly(one), main: "#82889a", light: "#c6cbd8", dark: "#474b58", place: 20 };
     return [{ ...found, key: `i${i}`, level: Math.round(Math.min(100, level)) }];
   }).sort((a, b) => a.place - b.place).slice(0, 6);
   const before: string[] = [];

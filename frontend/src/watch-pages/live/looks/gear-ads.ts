@@ -66,7 +66,7 @@ const adblock: LiveStill = (t) => {
   const b = t.box, w = b.watch, s = adsOf(t), on = s.st === "on", known = t.sample || t.card === true, id = artId("ad"), name = nameOf(t, "Ad blocker"), small = b.w < (w ? 150 : 230), side = w ? 10 : 14;
   const big = on ? (s.share === undefined ? "On" : adsPercent(s.share)) : s.st === "off" ? "Off" : "?";
   const blocked = s.blocked === undefined ? undefined : count(s.blocked), of = blocked === undefined || s.asked === undefined ? undefined : `${blocked} of ${count(s.asked)}`, today = s.today ? " today" : "";
-  const calm = s.st === "off" ? "Ads get in" : on ? "Stopping ads" : "Not answering";
+  const calm = s.st === "off" ? "Ads get in" : on ? "Stopping ads" : small && (w || b.w < 140) ? "No answer" : "Not answering";
   const cls = goneCls(s.st === "none", `s-${s.st}`), vars = `--c:${on ? "#3ecf94" : "#8b9099"}`;
   if (isTiny(b)) return { cls, vars, body: html`<div class="pad r"><div class="col sp"><div class="nm">${big}</div><div class="sub">${on ? (blocked === undefined ? "Stops ads" : "stopped") : s.st === "off" ? "Ads get in" : "No answer"}</div></div></div>` };
   if (isLow(b)) {
@@ -78,9 +78,9 @@ const adblock: LiveStill = (t) => {
     const tight = b.w < (w ? 90 : 140), plain = tight || w, high = w ? (b.h > 90 ? 26 : 0) : b.h - 100, room = b.w - side * 2;
     const first = on && blocked !== undefined ? (plain ? "Stopped" : firstFit(room, 14.5, `Ads stopped${today}`, "Ads stopped")) : name;
     const second = !on || blocked === undefined ? calm : firstFit(room, w ? 11.5 : 12.5, ...(of !== undefined && !plain ? [of] : []), `${blocked}${today}`, blocked);
-    return { cls, vars, body: html`${high > 12 ? scene(b, day(id, w ? 34 : 50, b.w, high, s, known)) : nothing}<div class="pad" style=${w ? "padding:8px 10px" : "padding:13px 14px 12px"}><div class="row" style="align-items:flex-start"><div class=${`${plain ? "val" : "big"} sp`}>${big}</div>${tight || (w && b.h < 90) ? nothing : pill(s, b, "")}</div><div class="end">${two(b, first, second, room)}</div></div>` };
+    return { cls, vars, body: html`${high > 12 ? scene(b, day(id, w ? 34 : 50, b.w, high, s, known)) : nothing}<div class="pad" style=${w ? "padding:8px 10px" : "padding:13px 14px 12px"}><div class="row" style="align-items:flex-start"><div class=${`${plain ? "val" : "big"} sp`}>${big}</div>${plain ? nothing : pill(s, b, "")}</div><div class="end">${two(b, first, second, room)}</div></div>` };
   }
-  const y = w ? 46 : 62, right = on && blocked !== undefined ? (w ? blocked : of ?? `${blocked}${today}`) : calm;
+  const y = w ? 42 : 62, right = on && blocked !== undefined ? (w ? blocked : of ?? `${blocked}${today}`) : calm;
   return {
     cls, vars,
     body: html`${scene(b, day(id, y, b.w, b.h - y - (w ? 30 : 38), s, known))}<div class="pad"><div class="row" style="align-items:flex-start"><div class="big sp">${big}</div>${pill(s, b, w ? (on ? `${minutesOf(t)} min` : "Turn on") : on ? `Pause ${minutesOf(t)} min` : "Turn on")}</div><div class="end row"><div class="nm sp ink">${on && blocked !== undefined ? (w ? "Ads stopped" : `Ads stopped${today}`) : name}</div><div class="sub ink" style="color:#ffffffc4">${right}</div></div></div>`,
@@ -135,7 +135,7 @@ const mothlamp: LiveStill = (t) => {
     return { cls, vars, body: html`${picture}<div class="pad r" style=${`padding-left:${isTiny(b) ? (w ? 56 : 70) : w ? 56 : 78}px${isTiny(b) ? ";padding-right:4px" : ""}`}><div class="col sp">${isTiny(b) ? html`<div class="nm ink">${big}</div>` : two(b, on && s.share !== undefined ? `${big}${long ? " kept out" : ""}` : name || "Ad blocker", said, room)}</div>${long ? pill(s, b, "") : nothing}</div>` };
   }
   const first = on && s.share === undefined ? "The net is shut" : on ? (tight || !wide ? "kept out" : "of ads kept out") : s.st === "none" ? name : tight || (w && !wide) ? "Net is open" : "The net is open";
-  const second = on ? (blocked === undefined ? name : tight || w ? `${blocked}${s.today ? " today" : " ads"}` : `${blocked} ads${s.today ? " today" : ""}`) : s.st === "off" ? "Ads get in" : "Not answering";
+  const second = on ? (blocked === undefined ? name : tight || w ? `${blocked}${s.today ? " today" : " ads"}` : `${blocked} ads${s.today ? " today" : ""}`) : s.st === "off" ? "Ads get in" : b.w < (w ? 110 : 150) ? "No answer" : "Not answering";
   if (wide) return { cls, vars, body: html`${picture}<div class="foot"></div><div class="pad"><div class="big ink">${big}</div><div class="end row" style="align-items:flex-end"><div class="col sp">${two(b, first, second, b.w - side * 2 - (w ? 44 : 140))}</div>${pill(s, b, w ? "" : on ? `Pause ${minutesOf(t)} min` : "Turn on")}</div></div>` };
   return { cls, vars, body: html`${picture}<div class="foot up"></div><div class="pad"><div class="end row" style="align-items:flex-end;gap:6px"><div class="col sp"><div class="val ink" style="margin-bottom:2px">${big}</div>${two(b, first, second, b.w - side * 2 - (tight || w ? 0 : 46))}</div>${tight || w ? nothing : pill(s, b, "")}</div></div>` };
 };
