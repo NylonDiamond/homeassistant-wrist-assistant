@@ -250,6 +250,8 @@ def _home(hass: HomeAssistant, may_read: Callable[[str], bool]) -> Home:
     from homeassistant.helpers import device_registry as dr
     from homeassistant.helpers import entity_registry as er
 
+    from .device_lookup import effective_area_id, every_device
+
     entities, home = er.async_get(hass), Home()
     home.areas = {area.id: area.name for area in ar.async_get(hass).async_list_areas()}
     for state in hass.states.async_all():
@@ -261,14 +263,19 @@ def _home(hass: HomeAssistant, may_read: Callable[[str], bool]) -> Home:
             entry.area_id if entry is not None else None, entry.device_id if entry is not None else None,
             entry.platform if entry is not None else None, state.attributes,
         ))
-    for device in dr.async_get(hass).devices.values():
+    devices = dr.async_get(hass)
+    for device in every_device(devices):
+        # One entry since Home Assistant 2026.8, a set of them before.
+        owner = getattr(device, "config_entry_id", None)
         integrations = {
-            entry.domain for entry_id in device.config_entries
+            entry.domain for entry_id in (device.config_entries if owner is None else (owner,))
             if (entry := hass.config_entries.async_get_entry(entry_id)) is not None
         }
-        home.devices[device.id] = DeviceRow(
-            device.area_id, frozenset(integrations), device.manufacturer, device.model, getattr(device, "model_id", None)
-        )
+        # A child device has no maker and no model, and Home Assistant's own
+        # filters do not give it its parent's.
+        child = getattr(device, "parent_device_id", None) is not None
+        made = (None, None, None) if child else (device.manufacturer, device.model, getattr(device, "model_id", None))
+        home.devices[device.id] = DeviceRow(effective_area_id(devices, device), frozenset(integrations), *made)
     return home
 
 

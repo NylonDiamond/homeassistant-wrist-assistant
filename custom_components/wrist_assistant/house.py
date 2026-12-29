@@ -587,13 +587,14 @@ def _lockup(hass: Any, user: Any, house: _House) -> dict[str, Any]:
     from homeassistant.helpers import device_registry as dr
     from homeassistant.helpers import entity_registry as er
 
+    from .device_lookup import effective_area_id
+
     devices = dr.async_get(hass)
 
     def has_area(item: Any) -> bool:
         if item.area_id:
             return True
-        device = devices.async_get(item.device_id) if item.device_id else None
-        return device is not None and bool(device.area_id)
+        return bool(item.device_id and effective_area_id(devices, devices.async_get(item.device_id)))
 
     entries = [
         {

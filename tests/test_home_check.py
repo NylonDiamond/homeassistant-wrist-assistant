@@ -12,17 +12,14 @@ the count, the job steps and the admin only restart.
 from __future__ import annotations
 
 import asyncio
-import importlib.util
 import sys
 import time
 import types
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 import pytest
-
-_PATH = Path(__file__).resolve().parents[1] / "custom_components" / "wrist_assistant" / "home_check.py"
+from device_lookup_loader import load_beside
 
 NOW = 1_765_650_000.0
 HOUR = 3600.0
@@ -31,12 +28,7 @@ DAY = 86400.0
 
 @pytest.fixture(scope="module")
 def hc():
-    spec = importlib.util.spec_from_file_location("wa_home_check_test", _PATH)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["wa_home_check_test"] = module
-    spec.loader.exec_module(module)
-    yield module
-    sys.modules.pop("wa_home_check_test", None)
+    return load_beside("home_check")
 
 
 # ── batteries ─────────────────────────────────────────────────────────

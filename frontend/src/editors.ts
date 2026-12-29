@@ -396,7 +396,7 @@ import {
   turnOffRichText,
   turnOnRichText,
 } from "./rich-text.js";
-import type { HassEntityState, HassLike } from "./ha-api.js";
+import { deviceAreaId, type HassEntityState, type HassLike } from "./ha-api.js";
 import { MIN_ZOOM, familyTitle, type IconProvider } from "./renderer.js";
 import { IMAGE_UPLOAD_ACCEPT, encodeInlinePicture, formatKiB } from "./inline-image.js";
 import { CURATED_SYMBOLS, MDI_PREFIX, SYMBOL_CATEGORIES, SymbolBrowser, searchSymbols, type SymbolPack } from "./symbols.js";
@@ -1511,7 +1511,7 @@ export function areaLookup(hass: HassLike): ((entityId: string) => string | unde
   return (entityId) => {
     const reg = entities[entityId];
     if (!reg) return undefined;
-    return nameOf(reg.area_id) ?? nameOf(reg.device_id ? devices?.[reg.device_id]?.area_id : undefined);
+    return nameOf(reg.area_id) ?? nameOf(deviceAreaId(devices, reg.device_id));
   };
 }
 

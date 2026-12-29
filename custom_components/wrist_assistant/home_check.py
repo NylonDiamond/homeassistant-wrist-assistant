@@ -609,9 +609,11 @@ class _Registries:
         return _text(getattr(area, "name", None)) if area is not None else None
 
     def area_of(self, entry: Any, device: Any) -> str | None:
+        from .device_lookup import effective_area_id
+
         if entry is not None and entry.area_id:
             return self.area_name(entry.area_id)
-        return self.area_name(getattr(device, "area_id", None)) if device is not None else None
+        return self.area_name(effective_area_id(self.devices, device))
 
 
 def _device_name(device: Any) -> str | None:
@@ -765,7 +767,7 @@ def _offline(
             "key": key,
             "device_id": device_id,
             "name": name,
-            "area": regs.area_name(getattr(device, "area_id", None)),
+            "area": regs.area_of(None, device),
             "since": int(since) if since is not None else None,
         }
         (gone if status == "gone" else offline).append(row)

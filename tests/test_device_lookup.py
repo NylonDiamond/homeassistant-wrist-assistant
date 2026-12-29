@@ -7,6 +7,10 @@ From 2026.8 the registry has ``async_get_device_by_identifier`` and
 only the old forms exist. Pinned: each helper takes the new path when the
 registry has it and never touches the old call there, and keeps the old
 call on an older registry.
+
+The area of a device too: a child device (from 2026.9) with no area of its own
+is in its parent's. ``test_child_devices_home.py`` asks the same of Home
+Assistant's own registries.
 """
 
 from __future__ import annotations
@@ -143,3 +147,47 @@ def test_who_changed_a_page() -> None:
     assert lookup.page_changed_by(None, None, "1a2b3c4d5e") == "a device that was removed"
     entry = _entry("iphone", device_name="Alex's iPhone")
     assert lookup.page_changed_by(None, entry, "1a2b3c4d5e") == "Alex's iPhone"
+
+
+# ── the area of a device ──────────────────────────────────────────────
+
+
+class _Devices:
+    def __init__(self, **devices: object) -> None:
+        self.held = devices
+
+    def async_get(self, device_id):
+        return self.held.get(device_id)
+
+
+def test_a_child_with_no_area_is_in_its_parents() -> None:
+    area = real_module().effective_area_id
+    registry = _Devices(
+        strip=types.SimpleNamespace(area_id="garage"), loose=types.SimpleNamespace(area_id=None),
+    )
+
+    def child(area_id, parent):
+        return types.SimpleNamespace(area_id=area_id, parent_device_id=parent)
+
+    assert area(registry, child(None, "strip")) == "garage"
+    assert area(registry, child("porch", "strip")) == "porch"
+    assert area(registry, child(None, "loose")) is None
+    assert area(registry, child(None, "gone")) is None
+    assert area(registry, None) is None
+
+
+def test_the_area_on_a_registry_without_child_devices() -> None:
+    """Before 2026.9 a device has no ``parent_device_id`` at all, and no
+    second lookup is made."""
+    area = real_module().effective_area_id
+    assert area(object(), types.SimpleNamespace(area_id="garage")) == "garage"
+    assert area(object(), types.SimpleNamespace(area_id=None)) is None
+
+
+def test_every_device_on_both_kinds_of_registry() -> None:
+    every = real_module().every_device
+    strip, outlet = _device("strip"), _device("outlet")
+    old = types.SimpleNamespace(devices={"strip": strip})
+    assert every(old) == [strip]
+    new = types.SimpleNamespace(devices=(strip,), child_devices=(outlet,))
+    assert every(new) == [strip, outlet]

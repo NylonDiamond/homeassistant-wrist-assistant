@@ -1643,6 +1643,8 @@ class HassHooks:
         from homeassistant.helpers import device_registry as dr
         from homeassistant.helpers import entity_registry as er
 
+        from .device_lookup import effective_area_id
+
         entities = er.async_get(self._hass)
         entry = entities.async_get(entity_id)
         if entry is None:
@@ -1670,13 +1672,12 @@ class HassHooks:
             return found[0] if found else None
 
         def only_in_area(domain_name: str, classes: tuple[str, ...]) -> str | None:
+            devices = dr.async_get(self._hass)
             area_id = entry.area_id
             if area_id is None and entry.device_id:
-                device = dr.async_get(self._hass).async_get(entry.device_id)
-                area_id = device.area_id if device is not None else None
+                area_id = effective_area_id(devices, devices.async_get(entry.device_id))
             if area_id is None:
                 return None
-            devices = dr.async_get(self._hass)
             in_area: dict[str, Any] = {other.entity_id: other for other in er.async_entries_for_area(entities, area_id)}
             for device in dr.async_entries_for_area(devices, area_id):
                 for other in er.async_entries_for_device(entities, device.id):

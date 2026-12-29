@@ -10,24 +10,16 @@ what the players say after it, also when they are slow to say it.
 from __future__ import annotations
 
 import asyncio
-import importlib.util
 import sys
 import types
-from pathlib import Path
 
 import pytest
-
-_PATH = Path(__file__).resolve().parents[1] / "custom_components" / "wrist_assistant" / "house.py"
+from device_lookup_loader import load_beside
 
 
 @pytest.fixture(scope="module")
 def house():
-    spec = importlib.util.spec_from_file_location("wa_house_test", _PATH)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["wa_house_test"] = module
-    spec.loader.exec_module(module)
-    yield module
-    sys.modules.pop("wa_house_test", None)
+    return load_beside("house")
 
 
 STATES = {

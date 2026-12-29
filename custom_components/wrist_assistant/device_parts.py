@@ -198,6 +198,8 @@ async def async_device(hass: Any, entity_id: Any, user_id: str | None) -> dict[s
     from homeassistant.helpers import device_registry as dr
     from homeassistant.helpers import entity_registry as er
 
+    from .device_lookup import effective_area_id
+
     if not isinstance(entity_id, str) or "." not in entity_id:
         raise DeviceError("invalid", "entity_id is required")
     if hass.states.get(entity_id) is None:
@@ -213,7 +215,8 @@ async def async_device(hass: Any, entity_id: Any, user_id: str | None) -> dict[s
 
     entities = er.async_get(hass)
     entry = entities.async_get(entity_id)
-    device = dr.async_get(hass).async_get(entry.device_id) if entry is not None and entry.device_id else None
+    devices = dr.async_get(hass)
+    device = devices.async_get(entry.device_id) if entry is not None and entry.device_id else None
     if device is None:
         return {"entity_id": entity_id, "device": None, "parts": [], "automations": []}
 
@@ -222,7 +225,8 @@ async def async_device(hass: Any, entity_id: Any, user_id: str | None) -> dict[s
     for key in ("manufacturer", "model", "model_id", "sw_version", "hw_version"):
         if value := _text(getattr(device, key, None)):
             info[key] = value
-    if device.area_id and (area := ar.async_get(hass).async_get_area(device.area_id)) is not None:
+    area_id = effective_area_id(devices, device)
+    if area_id and (area := ar.async_get(hass).async_get_area(area_id)) is not None:
         info["area"] = area.name
 
     registry_entries = er.async_entries_for_device(entities, device.id)

@@ -10,26 +10,18 @@ held for an open door, bypass, anyway, a refused code) and the check lists.
 from __future__ import annotations
 
 import asyncio
-import importlib.util
 import sys
 import types
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 import pytest
-
-_PATH = Path(__file__).resolve().parents[1] / "custom_components" / "wrist_assistant" / "house.py"
+from device_lookup_loader import load_beside
 
 
 @pytest.fixture(scope="module")
 def house():
-    spec = importlib.util.spec_from_file_location("wa_house_lockup_test", _PATH)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["wa_house_lockup_test"] = module
-    spec.loader.exec_module(module)
-    yield module
-    sys.modules.pop("wa_house_lockup_test", None)
+    return load_beside("house")
 
 
 # ── what counts ───────────────────────────────────────────────────────
@@ -430,7 +422,15 @@ def stubbed():
         sys.modules[name] = module
 
     registry: dict[str, list[_Entry]] = {"entries": []}
-    devices = {"device.porch": types.SimpleNamespace(area_id="porch")}
+    devices = {
+        "device.porch": types.SimpleNamespace(area_id="porch"),
+        # A garage controller and its two doors, and one that is in no room.
+        "device.controller": types.SimpleNamespace(area_id="garage"),
+        "device.left": types.SimpleNamespace(area_id=None, parent_device_id="device.controller"),
+        "device.right": types.SimpleNamespace(area_id="shed", parent_device_id="device.controller"),
+        "device.loose": types.SimpleNamespace(area_id=None),
+        "device.loose_part": types.SimpleNamespace(area_id=None, parent_device_id="device.loose"),
+    }
 
     def track(hass: _Hass, entity_ids: list[str], callback: Any) -> Any:
         item = (set(entity_ids), callback)
@@ -506,6 +506,27 @@ def test_locks_closes_then_arms(house, stubbed) -> None:
     assert reply["lockup"]["secure"] is False
     assert all(row["secure"] for row in reply["lockup"]["things"])
     assert "leave" in reply and "all" not in reply["lockup"]
+
+
+def test_a_part_of_a_product_is_in_its_room(house, stubbed) -> None:
+    """A child device (Home Assistant 2026.9) with no area of its own is in
+    its parent's, so its door is locked up with the rest."""
+    hass = _Hass()
+    for part in ("left", "right", "loose_part"):
+        for entity_id, state in ((f"cover.{part}", "open"), (f"lock.{part}", "unlocked"), (f"binary_sensor.{part}", "off")):
+            attributes = {"friendly_name": part, "device_class": "garage" if entity_id.startswith("cover") else "door"}
+            hass.states.table[entity_id] = _State(entity_id, state, attributes)
+            stubbed["entries"].append(_Entry(entity_id, device_id=f"device.{part}"))
+    hass.services.lands = {"cover.left": "closed", "cover.right": "closed", "lock.left": "locked", "lock.right": "locked"}
+    reply = lock_up(house, hass, arm=False)
+    assert reply["changed"] == 4
+    assert set(ids(reply["lockup"]["things"])) == set(hass.services.lands)
+    assert hass.states.get("cover.loose_part").state == "open"
+    every = {row["entity_id"]: row["rule"] for row in asyncio.run(house.async_house(hass, True, None))["lockup"]["all"]}
+    assert every["binary_sensor.left"] == every["binary_sensor.right"] == "in"
+    assert {entity_id for entity_id, rule in every.items() if rule == "out"} == {
+        "cover.loose_part", "lock.loose_part", "binary_sensor.loose_part",
+    }
 
 
 def test_a_wrong_code_is_a_failed_entry(house, stubbed) -> None:

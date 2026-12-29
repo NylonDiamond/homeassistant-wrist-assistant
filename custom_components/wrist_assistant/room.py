@@ -214,15 +214,15 @@ def _room(hass: Any, entity_id: str, user: Any) -> tuple[dict[str, Any] | None, 
     from homeassistant.helpers import device_registry as dr
     from homeassistant.helpers import entity_registry as er
 
+    from .device_lookup import effective_area_id
+
     entities = er.async_get(hass)
     devices = dr.async_get(hass)
 
     def area_of(entry: Any) -> str | None:
         if entry.area_id:
             return entry.area_id
-        if entry.device_id and (device := devices.async_get(entry.device_id)) is not None:
-            return device.area_id
-        return None
+        return effective_area_id(devices, devices.async_get(entry.device_id)) if entry.device_id else None
 
     own = entities.async_get(entity_id)
     area_id = area_of(own) if own is not None else None

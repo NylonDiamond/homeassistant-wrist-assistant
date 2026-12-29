@@ -1,7 +1,8 @@
 """The real ``device_lookup.py``, loaded into a stub package.
 
-Three kinds of in-process tests need it: those that build their own stub
-package and load integration files into it (``load_into``), those that
+Four kinds of in-process tests need it: those that build their own stub
+package and load integration files into it (``load_into``), those that load
+one file that reads the device registry (``load_beside``), those that
 exec code pulled out of a module, whose namespace needs the helper itself
 (``find_paired_device``, ``show_reported_device``), and the module's own tests (``real_module``).
 """
@@ -39,6 +40,17 @@ def real_module() -> types.ModuleType:
         sys.modules[f"{_OWN_PKG}.const"] = const
         load_into(_OWN_PKG)
     return sys.modules[f"{_OWN_PKG}.device_lookup"]
+
+
+def load_beside(name: str) -> types.ModuleType:
+    """A fresh ``<name>.py`` in the package of :func:`real_module`, for a file
+    that needs nothing else of the integration."""
+    real_module()
+    spec = importlib.util.spec_from_file_location(f"{_OWN_PKG}.{name}", _SRC / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
 
 
 def find_paired_device(dev_reg: Any, device_id: str, config_entry_id: str | None = None) -> Any:

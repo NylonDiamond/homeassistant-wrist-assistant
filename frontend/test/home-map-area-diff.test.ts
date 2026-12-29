@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { homeMapAreaDiff } from "../src/home-map/devices-model.js";
+import { areaLookup } from "../src/editors.js";
+import { homeMapAreaDiff, homeMapEntityAreaId } from "../src/home-map/devices-model.js";
 
 // A pin's room and its device in Home Assistant can name different areas,
 // as on the real Upstairs: "All bedroom lights" stands in the Bedroom but is
@@ -32,5 +33,40 @@ describe("a pin's area against its device's", () => {
 
   it("says nothing for a room with no area", () => {
     expect(homeMapAreaDiff(hass, "light.all_bedroom_lights", undefined)).toBeUndefined();
+  });
+});
+
+// The parts of one product are child devices since Home Assistant 2026.9. One
+// with no area of its own is in its parent's.
+describe("the area of a child device", () => {
+  const strip = {
+    entities: {
+      "switch.inherits": { device_id: "outlet1" },
+      "switch.own": { device_id: "outlet2" },
+      "switch.nowhere": { device_id: "loose1" },
+      "switch.lost": { device_id: "orphan" },
+      "switch.entity_own": { device_id: "outlet1", area_id: "porch" },
+    },
+    devices: {
+      strip: { area_id: "garage", parent_device_id: null },
+      outlet1: { area_id: null, parent_device_id: "strip" },
+      outlet2: { area_id: "porch", parent_device_id: "strip" },
+      loose: { area_id: null, parent_device_id: null },
+      loose1: { area_id: null, parent_device_id: "loose" },
+      orphan: { area_id: null, parent_device_id: "gone" },
+    },
+    areas: { garage: { name: "Garage" }, porch: { name: "Porch" } },
+  } as never;
+  const wanted: [string, string | undefined, string | undefined][] = [
+    ["switch.inherits", "garage", "Garage"],
+    ["switch.own", "porch", "Porch"],
+    ["switch.nowhere", undefined, undefined],
+    ["switch.lost", undefined, undefined],
+    ["switch.entity_own", "porch", "Porch"],
+  ];
+
+  it.each(wanted)("%s is in %s, on the map and in the searches", (entityId, id, name) => {
+    expect(homeMapEntityAreaId(strip, entityId)).toBe(id);
+    expect(areaLookup(strip)?.(entityId)).toBe(name);
   });
 });

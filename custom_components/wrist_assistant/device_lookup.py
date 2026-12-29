@@ -1,10 +1,16 @@
-"""Find the integration's own devices in Home Assistant's device registry.
+"""Read Home Assistant's device registry: the integration's own devices, and
+the area any device is in.
 
 Home Assistant 2026.8 added ``async_get_device_by_identifier`` and
 ``async_get_devices`` and deprecated ``async_get_device`` and a DeviceInfo's
 ``via_device``; both old forms stop working in 2027.8. ``hacs.json`` still
 allows older releases, which have only the old forms, so each helper uses
 the new call when the registry has it and the old one before that.
+
+Home Assistant 2026.9 added child devices (an outlet of a power strip, a cover
+of a dual module). One with no area of its own is in its parent's area, and
+its ``area_id`` stays None, so nothing reads a device's ``area_id`` itself:
+:func:`effective_area_id` does.
 
 Takes the registry object rather than ``hass`` and imports nothing from Home
 Assistant, so the stubbed test packages can load it as is.
@@ -20,6 +26,35 @@ from .device_platform import default_device_name, device_model, entry_form
 
 def _has_new_lookups(dev_reg: Any) -> bool:
     return hasattr(dev_reg, "async_get_device_by_identifier")
+
+
+def effective_area_id(dev_reg: Any, device: Any | None) -> str | None:
+    """The area ``device`` is in: its own, else its parent's when it is a
+    child device. None for no area or no device.
+
+    The rule of Home Assistant's ``async_get_effective_area_id``, which only
+    2026.9 and later have. Before that no device names a parent, so this is
+    the device's own area there.
+    """
+    if device is None:
+        return None
+    if device.area_id is not None:
+        return device.area_id
+    parent_id = getattr(device, "parent_device_id", None)
+    parent = dev_reg.async_get(parent_id) if parent_id is not None else None
+    return parent.area_id if parent is not None else None
+
+
+def every_device(dev_reg: Any) -> list[Any]:
+    """Every device of the registry, child devices too.
+
+    From 2026.9 ``devices`` holds the main devices only and is read by going
+    over it; before that it is a mapping, and there are no child devices.
+    """
+    children = getattr(dev_reg, "child_devices", None)
+    if children is None:
+        return list(dev_reg.devices.values())
+    return [*dev_reg.devices, *children]
 
 
 def paired_identifier(device_id: str) -> tuple[str, str]:

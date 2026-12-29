@@ -679,6 +679,24 @@ def test_an_entitys_own_area_wins_over_its_devices(env) -> None:
     assert "light.pendants" in by_id["living_room"]
 
 
+def test_a_part_of_a_product_is_in_its_products_area(env) -> None:
+    """A child device (Home Assistant 2026.9) with no area of its own: the
+    registry leaves it None and names the parent."""
+    for name, area_id, parent in (
+        ("strip", "attic", None), ("outlet-1", None, "strip"), ("outlet-2", "bedroom", "strip"), ("outlet-3", None, "dev-none"),
+    ):
+        env.registries.devices[name] = _device(area_id, name)
+        env.registries.devices[name].parent_device_id = parent
+    for number in (1, 2, 3):
+        entry = _entity(f"switch.outlet_{number}", device_id=f"outlet-{number}")
+        env.registries.entities[entry.entity_id] = entry
+        env.registries.states.append(_state(entry.entity_id, f"Outlet {number}"))
+    by_id = {a["id"]: a["entity_ids"] for a in env.areas.home_areas(env.hass)}
+    assert (by_id["attic"], by_id["bedroom"]) == (["switch.outlet_1"], ["switch.outlet_2"])
+    rows = {row["id"]: row["area_id"] for row in env.areas.home_entities(env.hass)}
+    assert [rows[f"switch.outlet_{number}"] for number in (1, 2, 3)] == ["attic", "bedroom", None]
+
+
 def test_disabled_and_unplaced_entities_are_left_out(env) -> None:
     listed = {e for a in env.areas.home_areas(env.hass) for e in a["entity_ids"]}
     # Hidden is kept: Home Assistant hides a light group's lamps.

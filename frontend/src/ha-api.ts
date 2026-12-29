@@ -20,11 +20,12 @@ export interface HassLike {
   };
   states: Record<string, HassEntityState>;
   /** The frontend's registry snapshots, which is where an entity's area comes
-      from: the entity carries an area itself, or inherits its device's. All
-      three are optional so the panel still runs against a Home Assistant that
+      from: the entity carries an area itself, or inherits its device's
+      (`deviceAreaId`, never the device's own `area_id`). All three are
+      optional so the panel still runs against a Home Assistant that
       does not put them on `hass`, and against the tests, which do not. */
   entities?: Record<string, { area_id?: string | null; device_id?: string | null; entity_category?: string | null; hidden?: boolean; platform?: string }>;
-  devices?: Record<string, { area_id?: string | null; name?: string | null }>;
+  devices?: Record<string, { area_id?: string | null; name?: string | null; parent_device_id?: string | null }>;
   areas?: Record<string, { name?: string | null; floor_id?: string | null }>;
   /** The floor registry, on a Home Assistant new enough to put it on `hass`. */
   floors?: Record<string, { floor_id?: string; name?: string | null; level?: number | null }>;
@@ -41,6 +42,15 @@ export interface HassLike {
   /** "always_hidden" when the user has hidden Home Assistant's sidebar for
       good, which leaves a panel to offer the menu button, as on a phone. */
   dockedSidebar?: string;
+}
+
+/** The area a device is in: its own, else its parent's when it is a child
+ * device (an outlet of a power strip, Home Assistant 2026.9), whose own
+ * `area_id` is then empty. As Home Assistant's `getDeviceAreaId`. */
+export function deviceAreaId(devices: HassLike["devices"], deviceId: string | null | undefined): string | undefined {
+  const device = deviceId ? devices?.[deviceId] : undefined;
+  if (device?.area_id) return device.area_id;
+  return (device?.parent_device_id ? devices?.[device.parent_device_id]?.area_id : undefined) || undefined;
 }
 
 import { type CustomComplicationConfig, type ListRequestSpec, type OccupiedSlot, chartHistoryRequests, chartStatisticsRequests } from "./model.js";

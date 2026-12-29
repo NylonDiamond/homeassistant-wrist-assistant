@@ -13,7 +13,7 @@
 // box searches every entity. Which devices wait in a room for a pin is the
 // waiting rule of `waiting.ts`, which reads these rows.
 
-import type { HassLike } from "../ha-api.js";
+import { deviceAreaId, type HassLike } from "../ha-api.js";
 import type { HomeMapSelection } from "./editor-mode.js";
 import { type HomeMapDocument, type HomeMapFloor, type HomeMapPin, type HomeMapPinTap, type HomeMapStates, sameHomeMapId } from "./model.js";
 
@@ -50,8 +50,7 @@ export function homeMapEntityAreaId(hass: Pick<HassLike, "entities" | "devices">
   const reg = hass?.entities?.[entityId];
   if (reg === undefined) return undefined;
   if (typeof reg.area_id === "string" && reg.area_id !== "") return reg.area_id;
-  const device = reg.device_id ? hass?.devices?.[reg.device_id] : undefined;
-  return typeof device?.area_id === "string" && device.area_id !== "" ? device.area_id : undefined;
+  return deviceAreaId(hass?.devices, reg.device_id);
 }
 
 /** Every device Home Assistant shows, by name: hidden ones left out. */

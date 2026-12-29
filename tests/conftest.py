@@ -37,32 +37,30 @@ import requests
 WA_PROTOCOL_VERSION = 2
 
 
-class _DevicePlatformFinder(importlib.abc.MetaPathFinder):
-    """Loads the real ``device_platform.py`` for any stub package.
+class _PureModuleFinder(importlib.abc.MetaPathFinder):
+    """Loads the real ``device_platform.py`` and ``device_lookup.py`` for any
+    stub package.
 
     Many in-process tests build a package of their own (``__path__ = []``) and
-    load the integration files they need into it one by one. ``device_platform``
-    is pure and imported by most of those files, so rather than every loader
-    naming it, an import of ``<any package>.device_platform`` that nothing else
-    can find loads the real file here. It sits last on ``sys.meta_path``, so a
+    load the integration files they need into it one by one. These two are pure
+    and imported by most of those files, so rather than every loader naming
+    them, an import of ``<any package>.device_platform`` that nothing else can
+    find loads the real file here. It sits last on ``sys.meta_path``, so a
     package with a real path still finds the file the usual way.
     """
 
-    _FILE = (
-        Path(__file__).resolve().parents[1]
-        / "custom_components"
-        / "wrist_assistant"
-        / "device_platform.py"
-    )
+    _DIR = Path(__file__).resolve().parents[1] / "custom_components" / "wrist_assistant"
+    _NAMES = ("device_platform", "device_lookup")
 
     def find_spec(self, fullname, path=None, target=None):  # noqa: ANN001, ANN201
-        if fullname.rpartition(".")[2] != "device_platform" or "." not in fullname:
+        package, _, name = fullname.rpartition(".")
+        if not package or name not in self._NAMES:
             return None
-        return importlib.util.spec_from_file_location(fullname, self._FILE)
+        return importlib.util.spec_from_file_location(fullname, self._DIR / f"{name}.py")
 
 
-if not any(isinstance(f, _DevicePlatformFinder) for f in sys.meta_path):
-    sys.meta_path.append(_DevicePlatformFinder())
+if not any(isinstance(f, _PureModuleFinder) for f in sys.meta_path):
+    sys.meta_path.append(_PureModuleFinder())
 
 
 @pytest.fixture(scope="session")

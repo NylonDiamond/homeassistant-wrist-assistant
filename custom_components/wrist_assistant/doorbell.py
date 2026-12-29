@@ -594,11 +594,18 @@ class Doorbells:
             return state.attributes.get("device_class")
         return item.device_class or item.original_device_class
 
+    def _area_id(self, entry: Any, device: Any) -> str | None:
+        from homeassistant.helpers import device_registry as dr
+
+        from .device_lookup import effective_area_id
+
+        return entry.area_id or effective_area_id(dr.async_get(self._hass), device)
+
     def _area_entities(self, entry: Any, device: Any, domain_name: str) -> list[tuple[str, str]]:
         from homeassistant.helpers import device_registry as dr
         from homeassistant.helpers import entity_registry as er
 
-        area_id = entry.area_id or device.area_id
+        area_id = self._area_id(entry, device)
         if not area_id:
             return []
         entities = er.async_get(self._hass)
@@ -624,7 +631,7 @@ class Doorbells:
     def _area_name(self, entry: Any, device: Any) -> str:
         from homeassistant.helpers import area_registry as ar
 
-        area_id = entry.area_id or device.area_id
+        area_id = self._area_id(entry, device)
         area = ar.async_get(self._hass).async_get_area(area_id) if area_id else None
         return str(area.name) if area is not None else ""
 

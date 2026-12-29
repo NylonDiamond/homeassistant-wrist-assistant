@@ -10,9 +10,10 @@ reading each entity's device class, device and device model. The signed
 :func:`home_floors`.
 
 An entity's own area wins over its device's area, as Home Assistant itself
-reads it. Disabled entities are left out (an entity of a disabled device is
-disabled with it). Hidden ones are kept: Home Assistant hides the lights of a
-light group, and each lamp of the group is still a thing in a room to pin.
+reads it, and a child device with no area is in its parent's. Disabled
+entities are left out (an entity of a disabled device is disabled with it).
+Hidden ones are kept: Home Assistant hides the lights of a light group, and
+each lamp of the group is still a thing in a room to pin.
 Only entities in the entity registry have an area at all.
 """
 
@@ -26,6 +27,8 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import floor_registry as fr
+
+from .device_lookup import effective_area_id
 
 
 def areas_from_registries(
@@ -204,8 +207,7 @@ def home_entities(hass: HomeAssistant) -> list[dict[str, Any]]:
     devices = dr.async_get(hass)
 
     def device_area(device_id: str) -> str | None:
-        device = devices.async_get(device_id)
-        return device.area_id if device is not None else None
+        return effective_area_id(devices, devices.async_get(device_id))
 
     return entities_from_states(
         hass.states.async_all(),
@@ -220,8 +222,7 @@ def home_areas(hass: HomeAssistant) -> list[dict[str, Any]]:
     devices = dr.async_get(hass)
 
     def device_area(device_id: str) -> str | None:
-        device = devices.async_get(device_id)
-        return device.area_id if device is not None else None
+        return effective_area_id(devices, devices.async_get(device_id))
 
     return areas_from_registries(
         ar.async_get(hass).async_list_areas(),
