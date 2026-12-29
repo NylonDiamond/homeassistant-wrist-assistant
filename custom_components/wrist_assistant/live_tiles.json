@@ -774,8 +774,8 @@
         {"key": "page", "label": "Page", "kind": "page", "default": null, "when": {"opens": "page"}}
       ],
       "size": {
-        "iphone": {"least": [[4, 4], [12, 2]], "first": [12, 5], "drawn": [[12, 5], [6, 4], [4, 4], [12, 2]]},
-        "watch": {"least": [[6, 5], [12, 3]], "first": [12, 5], "drawn": [[12, 5], [6, 5], [12, 3]]}
+        "iphone": {"least": [[4, 4], [12, 2]], "first": [12, 5], "drawn": [[12, 8], [12, 5], [6, 4], [4, 4], [12, 2]]},
+        "watch": {"least": [[6, 5], [12, 3]], "first": [12, 5], "drawn": [[12, 9], [12, 5], [6, 5], [12, 3]]}
       },
       "y": {
         "label": "All lights",
@@ -939,11 +939,11 @@
         }
       ],
       "size": {
-        "iphone": {"least": [[6, 5], [12, 2]], "first": [6, 6], "drawn": [[12, 8], [6, 5], [6, 6], [12, 2]]},
+        "iphone": {"least": [[6, 5], [12, 2]], "first": [6, 6], "drawn": [[12, 9], [12, 8], [6, 5], [6, 6], [12, 2]]},
         "watch": {
           "least": [[6, 5], [12, 3]],
           "first": [6, 7],
-          "drawn": [[12, 11], [6, 5], [6, 6], [6, 7], [12, 3]]
+          "drawn": [[12, 12], [12, 11], [6, 5], [6, 6], [6, 7], [12, 3]]
         }
       },
       "y": {
@@ -2046,28 +2046,34 @@
       "lacks": [
         {
           "what": "The water's temperature now (many heaters do not tell)",
-          "instead": "The water has one calm color for the target, no number on the glass, no steam, and it says Set to 125°"
+          "instead": "A calm dark tile with no level: the target is the number, a mark stands at it, and it says Set to this"
         },
         {
           "what": "How full it is",
-          "instead": "The water always stands at the same height; only the color in it climbs, and nothing says a level"
+          "instead": "The level is how warm the water is, from cold to the top of its range, never how much is in it"
+        },
+        {
+          "what": "How long it takes",
+          "instead": "It says Heating to 125° in place of the minutes"
         },
         {
           "what": "Whether it heats now",
-          "instead": "The power sensor of the same device; without one it heats while it is well under the target, as on Water heater"
+          "instead": "The power sensor of the same device; without one it heats while it is well under the target, as on Water heater. The level moves only while it heats"
         },
         {
           "what": "A target on a temperature sensor",
-          "instead": "A picture only: the color climbs from 60 to 212 °F for a kettle, to 140 °F for the others (15 to 100, 60 °C); no bubbles, no word on heating, no slide"
+          "instead": "A picture only: the level rises from 60 to 212 °F for a kettle, to 140 °F for the others (15 to 100, 60 °C); no mark and no slide, and it says that it heats only when its power says so"
         },
-        {"what": "A heater that is off", "instead": "The number stays, no bubbles and no glow, and it says Off"},
+        {
+          "what": "A heater that is off",
+          "instead": "The level is gray, the number stays, and it says Off"
+        },
         {
           "what": "An answer (unavailable or unknown)",
-          "instead": "Cold gray water, no number, it says No answer (Offline where that does not fit), there is no number, no slide, and a tap only shakes"
+          "instead": "A calm dark tile that says No answer (Offline where that does not fit): no level, no number, no slide, and a tap only shakes"
         }
       ],
-      "example": {"entityId": "water_heater.garage", "colSpan": 12, "rowSpan": 8, "tileControl": "live", "live": {"face": "heatlevel"}},
-      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+      "example": {"entityId": "water_heater.garage", "colSpan": 12, "rowSpan": 8, "tileControl": "live", "live": {"face": "heatlevel"}}
     },
     {
       "id": "heater",
@@ -2915,8 +2921,8 @@
       ],
       "set": [],
       "size": {
-        "iphone": {"least": [[12, 2]], "first": [12, 6], "drawn": [[12, 6], [12, 2]]},
-        "watch": {"least": [[12, 3]], "first": [12, 6], "drawn": [[12, 6], [12, 7], [12, 3]]}
+        "iphone": {"least": [[12, 2]], "first": [12, 6], "drawn": [[12, 8], [12, 6], [12, 2]]},
+        "watch": {"least": [[12, 3]], "first": [12, 6], "drawn": [[12, 9], [12, 6], [12, 7], [12, 3]]}
       },
       "y": null,
       "x": {"label": "Earlier today", "words": "Back through today, then back to now", "looks": true},
@@ -3556,8 +3562,8 @@
         }
       ],
       "size": {
-        "iphone": {"least": [[4, 5], [12, 2]], "first": [12, 4], "drawn": [[12, 4], [4, 5], [12, 2]]},
-        "watch": {"least": [[6, 5], [12, 3]], "first": [12, 6], "drawn": [[12, 6], [6, 5], [12, 3]]}
+        "iphone": {"least": [[4, 5], [12, 2]], "first": [12, 4], "drawn": [[12, 8], [12, 4], [4, 5], [12, 2]]},
+        "watch": {"least": [[6, 5], [12, 3]], "first": [12, 6], "drawn": [[12, 9], [12, 6], [6, 5], [12, 3]]}
       },
       "y": null,
       "x": null,
@@ -3688,8 +3694,22 @@
       "hold": "Pause, stop, tell me when it is done.",
       "gives": ["Bambu, OctoPrint, Moonraker and PrusaLink all have a progress in % and a status"],
       "lacks": [
-        {"what": "What it prints", "instead": "The shape on the tile is always the same; it only grows"},
-        {"what": "No time left", "instead": "Only the %"}
+        {
+          "what": "What it prints",
+          "instead": "The shape on the tile is always the same: what is printed is solid, the rest is pale"
+        },
+        {
+          "what": "The time left",
+          "instead": "The part done is the number, and it says what the printer does"
+        },
+        {
+          "what": "The part done, on a sensor that only has a status",
+          "instead": "The status is the word, and the shape stays pale"
+        },
+        {
+          "what": "A printer that does nothing",
+          "instead": "A calm dark tile with the last word it said"
+        }
       ],
       "example": {
         "entityId": "sensor.printer_print_progress",
@@ -3697,8 +3717,7 @@
         "rowSpan": 8,
         "tileControl": "live",
         "live": {"face": "printjob", "with": {"progress": "sensor.printer_print_progress"}}
-      },
-      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+      }
     },
     {
       "id": "printer",
@@ -4721,8 +4740,8 @@
       ],
       "set": [],
       "size": {
-        "iphone": {"least": [[6, 4], [12, 2]], "first": [12, 5], "drawn": [[12, 5], [6, 4], [12, 2]]},
-        "watch": {"least": [[12, 3]], "first": [12, 6], "drawn": [[12, 6], [12, 3]]}
+        "iphone": {"least": [[6, 4], [12, 2]], "first": [12, 5], "drawn": [[12, 8], [12, 5], [6, 4], [12, 2]]},
+        "watch": {"least": [[12, 3]], "first": [12, 6], "drawn": [[12, 9], [12, 6], [12, 3]]}
       },
       "y": {
         "label": "Volume",
@@ -16380,19 +16399,32 @@
           "instead": "The roles by hand; with none it says No reading and the tap opens what is missing"
         },
         {
-          "what": "The best day of a year: the statistics series answers at most 120 rows",
-          "instead": "The best of the last 120 days, and the sheet says of how many days"
+          "what": "A home battery",
+          "instead": "The sun has the whole tile"
         },
         {
-          "what": "A meter newer than 7 days",
-          "instead": "A full tree is the best day so far, and at least 5 kWh; the sheet says so"
+          "what": "The sun, on a tile of a battery alone or in a home with no solar",
+          "instead": "The battery has the whole tile, as one level"
         },
-        {"what": "A solar sensor picked by hand that gives power and not energy", "instead": "The mean of each hour, added up"},
-        {"what": "Hours before now, on a sensor with no statistics", "instead": "No slide; the total of now only"},
-        {"what": "Used at home and sold, with no grid meter", "instead": "Those rows are left out"},
+        {
+          "what": "When the battery is full or empty, for one picked by hand",
+          "instead": "Its percent alone"
+        },
+        {
+          "what": "A solar sensor picked by hand that gives power and not energy",
+          "instead": "The mean of each hour, added up"
+        },
+        {
+          "what": "Hours before now, on a sensor with no statistics",
+          "instead": "No hill and no slide; the total of now only"
+        },
+        {
+          "what": "Used at home and sold, with no grid meter",
+          "instead": "Those rows are left out"
+        },
         {
           "what": "No reading, or a home with no sun.sun",
-          "instead": "The bare tree and No reading; with no sun.sun the sky goes by the clock, 6 AM to 8 PM is day"
+          "instead": "No reading in place of the number; with no sun.sun the sky goes by the clock, 6 AM to 8 PM is day"
         }
       ],
       "example": {
@@ -16401,8 +16433,7 @@
         "rowSpan": 8,
         "tileControl": "live",
         "live": {"face": "solarday"}
-      },
-      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+      }
     },
     {
       "id": "suntree",
@@ -18215,22 +18246,34 @@
         "button.press for a restart, after a slide on the sheet"
       ],
       "lacks": [
-        {"what": "A temperature (most virtual machines and many boxes)", "instead": "The load alone; its place stays empty"},
+        {
+          "what": "A temperature (most virtual machines and many boxes)",
+          "instead": "The load alone; its place stays empty"
+        },
         {
           "what": "A sensor that says whether it runs",
-          "instead": "It runs while its load answers; with no answer it is Off, dark lamp, name at 0.55"
+          "instead": "It runs while its load answers; with no answer it says Off, in gray, with no level"
         },
         {
           "what": "Whether Off is off or only not reached: Home Assistant does not know",
           "instead": "The sheet says Does not answer, with since when"
         },
-        {"what": "A restart button", "instead": "No row for it; never on the tile itself"},
-        {"what": "The load in percent on the watch: no room at 11 px", "instead": "The bar shows it; the number is in the list"},
+        {
+          "what": "A restart button",
+          "instead": "No row for it; never on the tile itself"
+        },
         {
           "what": "More servers than the tile has room for",
           "instead": "The warm and the off ones first, then the others by name; the sheet has all"
         },
-        {"what": "One sensor for each core", "instead": "Only the one for the whole; the person can pick another"}
+        {
+          "what": "One sensor for each core",
+          "instead": "Only the one for the whole; the person can pick another"
+        },
+        {
+          "what": "The last hours of the load",
+          "instead": "Only what it is now: a level is read faster than a curve"
+        }
       ],
       "example": {
         "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000001616",
@@ -18248,8 +18291,7 @@
             ]
           }
         }
-      },
-      "note": "Built from the look before it was: the same things, the same data, drawn so that it is read at once (docs/modern_pages_plan_2026-12.md)."
+      }
     },
     {
       "id": "serverrack",
@@ -23668,8 +23710,8 @@
         }
       ],
       "size": {
-        "iphone": {"least": [[4, 2]], "first": [12, 5], "drawn": [[12, 5], [8, 4], [4, 4], [8, 2], [4, 2]]},
-        "watch": {"least": [[6, 5], [12, 3]], "first": [12, 7], "drawn": [[12, 7], [6, 5], [12, 3]]}
+        "iphone": {"least": [[4, 2]], "first": [12, 5], "drawn": [[12, 8], [12, 5], [8, 4], [4, 4], [8, 2], [4, 2]]},
+        "watch": {"least": [[6, 5], [12, 3]], "first": [12, 7], "drawn": [[12, 9], [12, 7], [6, 5], [12, 3]]}
       },
       "y": null,
       "x": {

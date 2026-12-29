@@ -4,8 +4,9 @@
 import { type TemplateResult, html, nothing } from "lit";
 import type { LiveEntity } from "../live-tiles.js";
 import { art, listOf, minuteWords, textOf } from "./art.js";
-import { type LiveStill, clamp, isGone, numberOf, rail } from "./kit.js";
+import { type LiveStill, clamp, grown, isGone, numberOf, rail } from "./kit.js";
 import { APPS, scene } from "./media-art.js";
+import { isTall, tallTV } from "./tall.js";
 
 const RESTS: ReadonlySet<string> = new Set(["off", "standby"]);
 
@@ -53,7 +54,7 @@ export function screenOf(entity: LiveEntity | undefined, now = Date.now()): Scre
  * where there is none. */
 const shown = (s: Screen): TemplateResult => html`${art(scene(0))}${s.picture === undefined ? nothing : html`<img class="im" src=${s.picture} alt="">`}`;
 
-export const tv: LiveStill = (t) => {
+const tvIn: LiveStill = (t) => {
   const b = t.box;
   const w = b.watch;
   const s = t.sample ? SAMPLE : screenOf(t.entity);
@@ -66,6 +67,7 @@ export const tv: LiveStill = (t) => {
   const resting = gone ? "Offline" : "Off";
   const power = html`<div class="btn" style=${b.low ? "" : "margin-left:auto"}>${t.symbol("power", w ? 16 : 19)}</div>`;
   const play = s.plays ? html`<div class="btn">${t.symbol(s.playing ? "pause.fill" : "play.fill", w ? 15 : 18)}</div>` : nothing;
+  if (isTall(b)) return { ...picture, body: tallTV(t, { ...s, gone, title }, html`<div class="scn">${shown(s)}</div>`) };
   if (b.low) {
     const narrow = b.w < (w ? 150 : 250);
     if (narrow && w && s.on) return { ...picture, body: html`<div class="scn">${shown(s)}</div><div class="shd2"></div><div class="pad" style="justify-content:center;padding:0 10px"><div class="nm ink">${s.app || title}</div>${left === "" ? nothing : html`<div class="sub ink" style="color:#ffffffd9">${left}</div>`}</div>` };
@@ -96,6 +98,9 @@ function quarter(a: number, R: number, r: number): string {
   const [A2, B2] = [a - Math.PI / 4 + (g * R) / r, a + Math.PI / 4 - (g * R) / r];
   return `M${p(A, R)}A${R} ${R} 0 0 1 ${p(B, R)}L${p(B2, r)}A${r} ${r} 0 0 0 ${p(A2, r)}z`;
 }
+
+/** Larger than its tall size it is drawn as there and made larger as a whole. */
+export const tv = grown(361, 252, tvIn);
 
 export const keys: LiveStill = (t) => {
   const b = t.box;

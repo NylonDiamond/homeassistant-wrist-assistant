@@ -175,7 +175,7 @@ export const oddoneout: LiveStill = (t) => {
 
 // ── the rack ─────────────────────────────────────────────────────────────
 
-interface Server { name: string; brief: string; load: number; heat: number | undefined; on: boolean; hot: boolean }
+export interface Server { name: string; brief: string; load: number; heat: number | undefined; on: boolean; hot: boolean }
 /** A server goes by its device: "Storage", not "Storage CPU Usage". */
 const LOAD_WORDS = /\s*\b(cpu|processor|system|load|usage|use|utili[sz]ation|percent(age)?|total)\b/gi;
 /** The heat of the same machine, by the start of its id. */
@@ -186,7 +186,7 @@ function heatOf(t: LiveDraw, load: LiveEntity): LiveEntity | undefined {
   const all = t.every("sensor").filter((one) => one.entity_id.startsWith(start) && one.attributes?.device_class === "temperature" && !isGone(one));
   return all.find((one) => /cpu|processor/.test(wordsOf(one))) ?? all[0];
 }
-function serversOf(t: LiveDraw, fits: number): Server[] {
+export function serversOf(t: LiveDraw, fits: number): Server[] {
   if (t.sample) return ([["Home", 18, 115], ["Storage", 42, 124], ["Cameras", 71, 154], ["Media", 6, 102]] as const).map(([name, load, heat]) => ({ name, brief: name, load, heat, on: true, hot: heat >= 149 }));
   const all = t.role("servers").map((one) => {
     const meter = heatOf(t, one);
