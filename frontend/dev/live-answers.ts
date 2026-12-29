@@ -4,6 +4,7 @@
 
 import type { HassLike } from "../src/ha-api.js";
 import { LIVE_STATES } from "./live-home.js";
+import { healthBook } from "./live-home-health.js";
 
 type Row = Record<string, unknown>;
 
@@ -89,6 +90,7 @@ export function answerLive(message: Row): unknown {
       const now = Number(LIVE_STATES[id]?.state) || 0;
       return { today: now, by_now: now / 1.3, day: (now / 1.3) * 1.6, days: 28 };
     }
+    case "wrist_assistant/medicines_get": return healthBook();
     case "energy/get_prefs": return {
       energy_sources: [{ type: "solar", stat_energy_from: "sensor.solar_energy", stat_rate: "sensor.solar_power" }, { type: "grid", stat_energy_from: "sensor.house_energy", stat_rate: "sensor.grid_power", entity_energy_price: "sensor.electricity_price" }],
       device_consumption: [{ stat_consumption: "sensor.car_charger_session", name: "Car" }],

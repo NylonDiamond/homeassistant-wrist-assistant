@@ -44,7 +44,7 @@ const LOOKS: Readonly<Record<number, string>> = {
     "thirstbeds aquaglass hencoop weeklids nightdive",
   52: "brassplate wordrings eclipse knifeswitch cardhand glowtubes spiritlevel marblejar litsign litwords hundreddots telegraph " +
     "datestamp scenedice woodruler arcadestick",
-  55: "glucose steadyriver standdesk deskside",
+  55: "glucose steadyriver standdesk deskside medicines pillbottles",
 };
 const PAGES = ["home", "security", "night", "climate", "tv", "lights", "cleaning", "energy", "family", "morning", "kitchen", "outside", "car",
   "now", "shades", "office", "nursery", "guests", "away", "party", "pets", "pool", "upkeep"];
@@ -73,7 +73,7 @@ function words(): [string, string][] {
 
 describe("the table", () => {
   it("has every face and page once", () => {
-    expect(LIVE_FACES).toHaveLength(291);
+    expect(LIVE_FACES).toHaveLength(293);
     expect(LIVE_FACES.filter((f) => !liveIsLook(f)).map((f) => f.id).sort()).toEqual([...FACES].sort());
     for (const [board, ids] of Object.entries(LOOKS)) expect(LIVE_FACES.filter((f) => f.board === Number(board)).map((f) => f.id), board).toEqual(ids.split(" "));
     // The later pages stand after the first ones, on boards of their own.

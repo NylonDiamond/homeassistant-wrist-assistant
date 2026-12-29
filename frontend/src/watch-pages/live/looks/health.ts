@@ -3,11 +3,12 @@
 
 import type { LiveFamily } from "../kit.js";
 import { DESK_STYLES, deskPlain, deskStills } from "./health-desk.js";
+import { PILL_STYLES, pillStills, pillsPlain } from "./health-pills.js";
 import { SUGAR_STYLES, sugarPlain, sugarStills } from "./health-sugar.js";
 
 export const healthLooks: LiveFamily = {
-  stills: { ...sugarStills, ...deskStills },
-  pictures: ["steadyriver", "deskside"],
-  plain: { glucose: sugarPlain, steadyriver: sugarPlain, standdesk: deskPlain, deskside: deskPlain },
-  styles: SUGAR_STYLES + DESK_STYLES,
+  stills: { ...sugarStills, ...pillStills, ...deskStills },
+  pictures: ["steadyriver", "pillbottles", "deskside"],
+  plain: { glucose: sugarPlain, steadyriver: sugarPlain, medicines: pillsPlain, pillbottles: pillsPlain, standdesk: deskPlain, deskside: deskPlain },
+  styles: SUGAR_STYLES + PILL_STYLES + DESK_STYLES,
 };

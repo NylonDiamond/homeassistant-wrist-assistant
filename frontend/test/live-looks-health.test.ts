@@ -3,11 +3,13 @@
 // number stands where there is none, and nothing is advice.
 
 import { beforeAll, describe, expect, it } from "vitest";
-import { HEALTH_ENTITIES } from "../dev/live-home-health.js";
+import { HEALTH_ENTITIES, healthBook } from "../dev/live-home-health.js";
 import { LIVE_HOME, LIVE_STATES } from "../dev/live-home.js";
+import { NO_ANSWERS } from "../src/watch-pages/live-answers.js";
 import { type LiveEntity, LIVE_FACES, liveFace, liveFacesFor, liveFirstFace } from "../src/watch-pages/live-tiles.js";
 import { agoOf, bandOf, sugarOf, sugarPlain, trendOf } from "../src/watch-pages/live/looks/health-sugar.js";
 import { deskOf, deskWords } from "../src/watch-pages/live/looks/health-desk.js";
+import { drawnPills, pillsOf, soon } from "../src/watch-pages/live/looks/health-pills.js";
 import { healthLooks } from "../src/watch-pages/live/looks/health.js";
 import { loadLooks } from "../src/watch-pages/live/looks/index.js";
 import { type LiveStillInput, liveDraw, livePicture } from "../src/watch-pages/live/still.js";
@@ -220,5 +222,56 @@ describe("the desk", () => {
     expect(ids(one("number.desk", "42", { ...inch, friendly_name: "Desk" }))).toEqual(expect.arrayContaining(["standdesk", "deskside"]));
     expect(ids(one("number.desk_lamp", "42", { min: 0, max: 100, unit_of_measurement: "%", friendly_name: "Desk lamp brightness" }))).not.toContain("standdesk");
     expect(liveFirstFace(one("number.desk", "42", { ...inch, friendly_name: "Desk" }))?.id).not.toBe("standdesk");
+  });
+});
+
+describe("medicines", () => {
+  const at = new Date(2026, 11, 16, 21, 41), zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const pills = (who = "", now = at, more: Record<string, unknown> = {}) => pillsOf({ ...healthBook(now), ...more }, who, now);
+  const withBook = (face: string, book: unknown, set?: Record<string, unknown>, size: Size = [12, 7, 361, 218]): string => {
+    const told = { ...draw(face, undefined, { set, size }), sample: false, answers: { ...NO_ANSWERS, book: () => book } } as unknown as Parameters<(typeof healthLooks.stills)[string]>[0];
+    return words(text(healthLooks.stills[face]!(told).body));
+  };
+
+  it("are next by their time, and what is taken only when needed is never next", () => {
+    const all = pills();
+    expect(all.doses.map((d) => d.medicine.id)).toEqual(["d", "heart", "iron", "evening", "heart", "magnesium", "blood"]);
+    expect(all.doses.find((d) => d.taken === undefined)?.medicine.id).toBe("evening");
+    expect(all.doses.some((d) => d.medicine.id === "pain")).toBe(false);
+  });
+
+  it("are not taken yet once their time is past, with no advice", () => {
+    const late = pills("", new Date(2026, 11, 16, 23, 10)), dose = late.doses.find((d) => d.taken === undefined)!;
+    expect(soon(late, dose)).toBe("not taken yet");
+    for (const face of ["medicines", "pillbottles"]) expect(withBook(face, healthBook(at))).not.toMatch(/missed|overdue|late\b|skip|should|refill/i);
+  });
+
+  it("are of one person where one is picked, and of nobody once they left the book", () => {
+    expect(pills("rose").medicines.map((one) => one.id)).toEqual(["heart"]);
+    expect(pills("kim").medicines).toEqual([]);
+    expect(withBook("medicines", healthBook(at), { who: "kim" })).toContain("No medicines yet");
+    expect(withBook("pillbottles", { ...healthBook(at), people: [], medicines: [] })).toContain("No medicines yet");
+  });
+
+  it("have the day of the home, not of the browser", () => {
+    const book = { ...healthBook(at), time_zone: "Pacific/Kiritimati" };
+    expect(pillsOf(book, "", new Date(Date.UTC(2026, 11, 16, 12, 0))).minute).toBe(120);
+    expect(pillsOf(book, "", new Date(Date.UTC(2026, 11, 16, 12, 0))).weekday).toBe(3);
+    expect(zone).not.toBe("");
+  });
+
+  it("say when the integration has no book, and show nobody's until it came", () => {
+    for (const face of ["medicines", "pillbottles"]) {
+      expect(withBook(face, null)).toContain("Needs a newer integration");
+      expect(withBook(face, undefined)).toContain("Loading");
+    }
+  });
+
+  it("are as many in a bottle as are left, and one that is left is always seen", () => {
+    expect(drawnPills(0, 30, false)[0]).toBe(0);
+    expect(drawnPills(1, 90, false)[0]).toBe(1);
+    expect(drawnPills(30, 30, false)).toEqual([30, 30]);
+    expect(drawnPills(112, 120, true)[0]).toBeLessThanOrEqual(26);
+    expect(withBook("pillbottles", healthBook(at))).toContain("38 left");
   });
 });

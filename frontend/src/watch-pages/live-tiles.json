@@ -23309,6 +23309,256 @@
         }
       },
       "note": "Nothing moves until the finger lets go, and then one order goes. The first move from a device asks once; a desk that cannot stop asks each time. While it moves the whole tile is Stop, with no slide and no hold. It is never said to be there before the desk says so. A height a person writes is centimeters from 58 up, else inches. The bar ends at 1.16 times the aim. Heights always have one decimal. One inch is as long everywhere in the picture: the person is 67 inches, and the board is really as high as the desk says."
+    },
+    {
+      "id": "medicines",
+      "board": 55,
+      "mock": "medicines",
+      "code": "55C",
+      "name": "Medicines",
+      "for": "Who takes what next, for several people.",
+      "icon": "pills.fill",
+      "color": "#5aa2ff",
+      "feel": "clear",
+      "fits": [
+        {
+          "none": true
+        }
+      ],
+      "with": [],
+      "set": [
+        {
+          "key": "who",
+          "label": "Who",
+          "kind": "book",
+          "default": null,
+          "why": "Empty is everybody. People and their medicines are written down in the iPhone app: hold the tile there"
+        }
+      ],
+      "size": {
+        "iphone": {
+          "least": [
+            [
+              6,
+              5
+            ],
+            [
+              12,
+              2
+            ]
+          ],
+          "first": [
+            12,
+            7
+          ],
+          "drawn": [
+            [
+              12,
+              7
+            ],
+            [
+              6,
+              6
+            ],
+            [
+              12,
+              2
+            ],
+            [
+              6,
+              5
+            ]
+          ]
+        },
+        "watch": {
+          "least": [
+            [
+              6,
+              7
+            ],
+            [
+              12,
+              4
+            ]
+          ],
+          "first": [
+            12,
+            8
+          ],
+          "drawn": [
+            [
+              12,
+              8
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              12,
+              4
+            ]
+          ]
+        }
+      },
+      "y": null,
+      "x": {
+        "label": "Day",
+        "words": "A day back at a time, up to seven, then back to today",
+        "looks": true
+      },
+      "tap": "Take: that dose, and one more tap takes it back. Elsewhere: the list of today, each dose with its check, and what is taken when needed.",
+      "hold": "Who is on the tile and today's count. On the iPhone: Change the medicines.",
+      "gives": [
+        "The family book: medicines_get (people, medicines, what was taken in the last 7 days)",
+        "medicine_take {medicine, time, day, on}: a dose taken, and taken back",
+        "medicines_edit, from the iPhone only"
+      ],
+      "lacks": [
+        {
+          "what": "The integration has no family book yet",
+          "instead": "Needs a newer integration"
+        },
+        {
+          "what": "Nobody or nothing is written down, or the picked person left the book",
+          "instead": "No medicines yet, and Add the first on the iPhone. The watch says where to add them"
+        },
+        {
+          "what": "A dose whose time is past",
+          "instead": "not taken yet, in the same gray. No red and no word about what to do"
+        }
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000005503",
+        "colSpan": 12,
+        "rowSpan": 7,
+        "tileControl": "live",
+        "live": {
+          "face": "medicines"
+        }
+      },
+      "note": "It reminds and does not advise: a dose shows what was typed and nothing is worked out from it. Taken twice is taken once: the second tap takes it back, and shows right away. A day is the home's day, by the book's time zone. What is taken only when needed is never next. Names are private with the wrist down, and nothing of it goes in a log, a shared page or a count of use. The next dose is the earliest of today that is not taken, also when its time is past."
+    },
+    {
+      "id": "pillbottles",
+      "board": 55,
+      "mock": "pillbottles",
+      "code": "55D",
+      "name": "Bottles",
+      "for": "Amber bottles with labels, as full as they are.",
+      "icon": "pills.fill",
+      "color": "#f0a03c",
+      "feel": "real",
+      "fits": [
+        {
+          "none": true
+        }
+      ],
+      "with": [],
+      "set": [
+        {
+          "key": "who",
+          "label": "Who",
+          "kind": "book",
+          "default": null,
+          "why": "Empty is everybody. People and their medicines are written down in the iPhone app: hold the tile there"
+        }
+      ],
+      "size": {
+        "iphone": {
+          "least": [
+            [
+              5,
+              6
+            ]
+          ],
+          "first": [
+            12,
+            7
+          ],
+          "drawn": [
+            [
+              12,
+              7
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              5,
+              6
+            ]
+          ]
+        },
+        "watch": {
+          "least": [
+            [
+              6,
+              7
+            ]
+          ],
+          "first": [
+            12,
+            8
+          ],
+          "drawn": [
+            [
+              12,
+              8
+            ],
+            [
+              6,
+              7
+            ]
+          ]
+        }
+      },
+      "y": null,
+      "x": null,
+      "tap": "A bottle: its next dose, or puts the last one back. Beside them: the next one.",
+      "hold": "Who is on the tile and today's count. On the iPhone: Change the medicines.",
+      "gives": [
+        "The family book: medicines_get (people, medicines, what was taken in the last 7 days)",
+        "medicine_take {medicine, time, day, on}: a dose taken, and taken back",
+        "medicines_edit, from the iPhone only"
+      ],
+      "lacks": [
+        {
+          "what": "The integration has no family book yet",
+          "instead": "Needs a newer integration"
+        },
+        {
+          "what": "Nobody or nothing is written down, or the picked person left the book",
+          "instead": "No medicines yet, and Add the first on the iPhone. The watch says where to add them"
+        },
+        {
+          "what": "A dose whose time is past",
+          "instead": "not taken yet, in the same gray. No red and no word about what to do"
+        },
+        {
+          "what": "Nobody counts how many are left",
+          "instead": "The label is so long that it hides the inside, and there is no number"
+        },
+        {
+          "what": "left without full",
+          "instead": "The most it ever held is full, else 30"
+        }
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000005504",
+        "colSpan": 12,
+        "rowSpan": 7,
+        "tileControl": "live",
+        "live": {
+          "face": "pillbottles"
+        }
+      },
+      "note": "It reminds and does not advise: a dose shows what was typed and nothing is worked out from it. Taken twice is taken once: the second tap takes it back, and shows right away. A day is the home's day, by the book's time zone. What is taken only when needed is never next. Names are private with the wrist down, and nothing of it goes in a log, a shared page or a count of use. One drawn pill stands for more where there are over 46 (26 on the watch); with one left there is always one."
     }
   ],
   "plain": {

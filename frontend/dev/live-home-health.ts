@@ -25,3 +25,20 @@ export const HEALTH_ENTITIES: Readonly<Record<string, readonly string[]>> = {
   standdesk: ["number.up_desk", "number.low_desk", "cover.lift_desk", "number.old_desk"],
   deskside: ["number.up_desk", "number.low_desk", "cover.lift_desk", "number.old_desk"],
 };
+
+/** The medicines of the demo home's family book, with today's taken ones. */
+export function healthBook(now = new Date()): Record<string, unknown> {
+  const two = (n: number) => String(n).padStart(2, "0"), today = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  const at = (h: number, m: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m).getTime() / 1000;
+  const one = (id: string, who: string, name: string, dose: string | null, times: string[], more: Record<string, unknown> = {}) => ({ id, who, name, dose, times, days: null, as_needed: false, left: null, full: null, per: 1, form: null, since: "2026-01-01", ...more });
+  return {
+    ok: true, rev: 4, today, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    people: [{ id: "alex", name: "Alex", color: "#5aa2ff" }, { id: "sam", name: "Sam", color: "#ff9d4d" }, { id: "mia", name: "Mia", color: "#41d48b" }, { id: "rose", name: "Rose", color: "#d68bff" }, { id: "max", name: "Konstantin-Maximilian", color: null }],
+    medicines: [
+      one("evening", "alex", "Evening pill", "1 pill", ["23:00"], { left: 23, full: 30, form: "capsule" }), one("iron", "sam", "Iron", "1 pill", ["00:20"], { left: 6, full: 30, form: "tablet" }), one("magnesium", "sam", "Magnesium", "2 pills", ["23:30"], { left: 34, full: 60 }),
+      one("d", "mia", "Vitamin D", "1 pill", ["00:05"], { left: 38, full: 40, form: "softgel" }), one("heart", "rose", "Heart pill", "1 pill", ["00:10", "23:15"], { left: 4, full: 30 }),
+      one("blood", "max", "Blutdrucktabletten am Abend", "eine halbe Tablette nach dem Essen", ["23:58"]), one("pain", "max", "Kopfschmerztablette", null, [], { as_needed: true, left: 0, full: 20 }),
+    ],
+    taken: { [today]: { iron: { "00:20": at(0, 21) }, d: { "00:05": at(0, 6) }, heart: { "00:10": at(0, 12) } } }, extra: [],
+  };
+}
