@@ -120,7 +120,7 @@ export function tallTV(t: LiveDraw, s: TallScreen, picture: TemplateResult): Tem
   const long = W - pad * 2,
     thick = w ? 3.5 : 5,
     share = left === undefined ? 0 : 1 - left / s.length!;
-  return html`<div class="wkg">${picture}</div><div class="wkg" style="background:linear-gradient(#0000009e,#00000080 22%,#0000001f 52%,#000000b3)"></div>
+  return html`<div class="wkg">${picture}</div><div class="wkg" style="background:linear-gradient(90deg,#0000006b,#0000004d 35%,#0000 70%),linear-gradient(#0000009e,#00000080 22%,#0000001f 52%,#000000b3)"></div>
     ${left === undefined
       ? html`${words(s.title, w ? 20 : 26, pad, pad - 2, long, "font-weight:700")}${titled ? words(t.name, w ? 12.5 : 14.5, pad, pad + (w ? 22 : 30), long) : nothing}`
       : html`<div class="wkn" style=${`left:${f(pad - size * 0.05)}px;top:${f(pad + 2 - size * 0.262)}px;font-size:${size}px`}>${filmTime(left).map(([n, unit], i) => html`${i > 0 ? " " : ""}${n}<small style="font-size:.42em;opacity:.9">${unit}</small>`)}</div>${words(s.playing || !s.plays ? "left to watch" : "left, paused", w ? 12.5 : 15.5, pad, pad + 2 + digitsHigh(size) + (w ? 4 : 8), long)}`}
