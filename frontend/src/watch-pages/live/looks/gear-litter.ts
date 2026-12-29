@@ -77,7 +77,7 @@ export const litterPlain = (t: LiveDraw): LivePlain => {
   const s = litterOf(t);
   return {
     kind: { is: "level", share: s.v === undefined ? undefined : s.v / 100 }, icon: t.icon, name: nameOf(t, "Litter box"), value: s.v === undefined ? numberText(s) : String(s.v), unit: s.v === undefined ? "" : "%", line: litterWords(t, s),
-    tone: s.st === "full" || s.st === "fault" ? "bad" : s.st === "cat" || s.st === "clean" ? "on" : (s.v ?? 0) >= 80 ? "warm" : "rest",
+    tone: s.st === "full" || s.st === "fault" ? "bad" : s.st === "none" || s.v === undefined ? "rest" : s.v >= 80 && s.st !== "cat" && s.st !== "clean" ? "warm" : "on",
     buttons: s.st === "ready" ? [{ id: "clean", icon: "sparkles", word: "Clean now", isMain: true }] : [], isGone: s.st === "none",
   };
 };

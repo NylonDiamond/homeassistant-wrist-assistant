@@ -69,7 +69,7 @@ export const inkPlain = (t: LiveDraw): LivePlain => {
   const s = printerOf(t), low = lowest(s);
   return {
     kind: s.inks.length > 1 ? { is: "list", rows: s.inks.map((one) => ({ id: one.key, icon: "drop.fill", name: one.name, value: `${one.level}%`, tone: one.level <= s.warn ? ("bad" as const) : ("rest" as const) })) } : { is: "level", share: low === undefined ? undefined : low.level / 100 },
-    icon: t.icon, name: s.name, value: low === undefined ? "?" : String(low.level), unit: low === undefined ? "" : "%", line: isAlert(s) ? printerHead(s) : printerLine(s), tone: isAlert(s) ? "bad" : "rest", buttons: [], isGone: low === undefined,
+    icon: t.icon, name: s.name, value: low === undefined ? "?" : String(low.level), unit: low === undefined ? "" : "%", line: isAlert(s) ? printerHead(s) : printerLine(s), tone: isAlert(s) ? "bad" : low === undefined ? "rest" : "on", buttons: [], isGone: low === undefined,
   };
 };
 
