@@ -154,9 +154,9 @@ def test_the_mocks_house_gives_the_mocks_page(lib, name: str) -> None:  # noqa: 
 
 
 def test_they_come_last_and_the_home_is_ready_for_all(lib) -> None:  # noqa: F811
-    assert tuple(lib.tiles.PAGES)[23:] == _NAMES == tuple(lib.looks.LOOK_LAYOUTS) == tuple(lib.looks.LOOK_WHY)
+    assert tuple(lib.tiles.PAGES)[23:42] == _NAMES == tuple(lib.looks.LOOK_LAYOUTS) == tuple(lib.looks.LOOK_WHY)
     assert [lib.tiles.PAGES[name]["board"] for name in _NAMES] == list(range(61, 80))
-    pages = {page["kind"]: page for page in lib.pages.page_choices(_full(lib))}
+    pages = {page["kind"]: page for page in lib.pages.page_choices(_full(lib), subjects=False)}
     assert len(pages) == 42 and all(page["ready"] for page in pages.values())
     asked = {name: pages[name]["ask"] for name in _NAMES if "ask" in pages[name]}
     assert {name: (ask["what"], ask["options"][0]["id"]) for name, ask in asked.items()} == _ASKS
@@ -541,7 +541,7 @@ def test_an_older_page_has_none_of_the_later_looks(lib) -> None:  # noqa: F811
         "small": _of(lib, *small, areas=[{"id": "a", "name": "Living Room"}]),
         "empty": _of(lib),
     }
-    older = [name for name in lib.tiles.PAGES if name not in lib.pages.LOOKS_PAGE_IDS]
+    older = [name for name in lib.tiles.PAGES if name not in lib.pages.LOOKS_PAGE_IDS | lib.pages.SUBJECTS_PAGE_IDS]
     assert len(older) == 23
     for house, home in homes.items():
         for name in older:
