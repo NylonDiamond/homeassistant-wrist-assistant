@@ -110,7 +110,7 @@ export const mothsOf = (share: number, most: number): number => clamp(Math.round
 
 const mothlamp: LiveStill = (t) => {
   const b = t.box, w = b.watch, s = adsOf(t), id = artId("mo"), name = nameOf(t, "Moth lamp"), low = isLow(b), wide = b.w > (w ? 150 : 240), lit = s.st !== "none", on = s.st === "on", o = on ? 0 : 1, tight = b.w < (w ? 90 : 150);
-  const k = low ? (w ? 0.42 : 0.52) : Math.min(w ? 0.88 : Math.max(1.45, Math.min(3.6, b.w / 170)), (b.h - (w ? 0 : 20)) / 128, b.w / (w ? 146 : 150)) * (wide ? 1 : w ? 0.86 : 0.92);
+  const k = low ? (w ? 0.42 : 0.52) : Math.min(w ? 0.88 : Math.max(1.45, Math.min(3.6, b.w / 170, b.w > 370 ? 3.6 : 1.45 + (b.h - 250) / 60)), (b.h - (w ? 0 : 20)) / 128, b.w / (w ? 146 : 150)) * (wide ? 1 : w ? 0.86 : 0.92);
   const cx = low ? (w ? 26 : 36) : wide ? b.w * (w ? 0.6 : 0.5) : b.w / 2, cy = low ? b.h / 2 + 2 : wide ? b.h * 0.47 : (b.h - (w ? 22 : 34)) * (w ? 0.43 : 0.48);
   // The number and the moths grow with the lamp.
   const g = low ? 1 : growth(b, 361, 185), wings = low || w ? 1 : clamp(Math.sqrt(k / 1.45), 1, 1.6);

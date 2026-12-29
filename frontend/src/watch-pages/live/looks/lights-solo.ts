@@ -156,10 +156,10 @@ export const moonlamp: LiveStill = (t) => {
   const s = lampIn(t, sample("Bedside", 34, 2800));
   const { watch: w, w: W, h: H } = t.box;
   // Over its words the moon of a low tile would be a dot.
-  const low = inOneLine(t.box) || (!w && W > H * 2 && H < 172);
+  const low = t.box.low || (!w && W > H * 2 && H < 130);
   const id = artId("moon");
   const f = amt(s);
-  const r = low ? H * 0.34 : Math.min(W * 0.39, (H - (w ? 58 : 82 + clamp((H - 220) * 0.15, 0, 14))) / 2);
+  const r = low ? H * 0.34 : Math.min(W * 0.39, (H - (w ? 58 : W > 370 ? 92 + clamp((H - 220) * 0.2, 0, 14) : 82 + clamp((H - 250) * 0.2, 0, 14))) / 2);
   const cx = R(low ? r + (w ? 12 : 16) : W / 2);
   const cy = R(low ? H / 2 : w ? 7 + r : Math.max(16 + r, W < 220 ? 0 : (H - 66) / 2));
   const c = mix(colorOf(s), "#ffffff", 0.5);

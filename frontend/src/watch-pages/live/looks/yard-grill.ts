@@ -180,24 +180,25 @@ function columns(b: LiveBox, s: Grill, id: string, defs: string): TemplateResult
     head = w ? 24 : 36,
     words = tight ? 15 : w ? 29 : 35,
     under = w ? 8 : 13;
+  const tall = !w && (b.h > 255 || b.w > 370);
   const radius = (rows: number) => {
     const wide = (b.w - 2 * side) / Math.ceil(N / rows),
       high = (b.h - head - under + (w ? 0 : 6)) / rows - (w ? 0 : 6) - words - (w ? (tight ? 6 : 8) : 10);
     // A full disc is whole, a ring is open at its foot.
-    return Math.max(6, Math.min(wide / 2 - (tight ? 2 : w ? 3 : 2) - (wide > 180 ? 12 : 0), high / 1.86, w ? Infinity : (high + 8 - Math.max(0, Math.min(14, (high - 92) * 0.4) + Math.max(0, high - 300) * 0.05)) / 2));
+    return Math.max(6, Math.min(wide / 2 - (tight ? 2 : w ? 3 : 2) - (tall && wide > 180 ? 12 : 0), high / 1.86, !tall ? Infinity : (high + 8 - Math.max(0, Math.min(14, (high - 92) * 0.4) + Math.max(0, high - 300) * 0.05)) / 2));
   };
   let rows = 1;
-  for (let more = 2; !w && more <= N; more++) if (radius(more) > radius(rows) * 1.2) rows = more;
+  for (let more = 2; tall && more <= N; more++) if (radius(more) > radius(rows) * 1.2) rows = more;
   const per = Math.ceil(N / rows),
     cw = (b.w - 2 * side) / per,
     R = radius(rows),
-    far = w ? 1 : Math.max(1, R / 52),
+    far = !tall ? 1 : Math.max(1, R / 52),
     sw = tight ? 4.5 : w ? 5 : 6.5 * Math.min(2.2, far),
     small = w || R < 37;
   // The names stand under their rings, and what is left is round them all.
   const cell = (b.h - head - under) / rows,
     block = Math.min(cell, 1.93 * R + words + (w ? 0 : 18 + sw * 0.4)),
-    slack = w || cell - block < 24 ? 0 : cell - block;
+    slack = !tall || cell - block < 24 ? 0 : cell - block;
   const place = (i: number) => {
     const line = Math.floor(i / per),
       last = line === rows - 1 ? N - per * (rows - 1) : per,

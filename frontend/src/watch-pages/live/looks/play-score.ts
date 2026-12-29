@@ -119,7 +119,7 @@ const gamescoreIn: LiveStill = (t: LiveDraw) => {
 
   const sm = H < (w ? 88 : 140) || W < (w ? 150 : 280);
   // On a high tile the score is larger, and stands in the middle of it.
-  const z = w ? (sm ? 38 : 50) : sm ? 54 : clamp(72 + (H - 220) * 0.3, 72, 112);
+  const z = w ? (sm ? 38 : 50) : sm ? 54 : clamp(72 + (H - 250) * 0.3, 72, 112);
   const top = w ? 8 : sm ? 11 : 13;
   const foot = w ? (H > 100 ? 30 : 12) : sm ? 0 : 36;
   const note = (team: Team): string => [team.home === undefined ? "" : team.home ? "Home" : "Away", team.record ?? ""].filter((one) => one !== "").join(", ");
@@ -130,7 +130,7 @@ const gamescoreIn: LiveStill = (t: LiveDraw) => {
         <div class="mid" style=${`left:0;right:0;${sm ? `bottom:${w ? 9 : 14}px` : `top:${f1(H * (w ? 0.31 : 0.42))}px`}`}><div class="${sm || !/^\d/.test(g.big) ? "val" : "big"} ink">${untilWords(g.big)}</div><div class="sub ink" style=${`margin-top:${w ? 2 : 4}px`}>${firstFit(W - 2 * P, sub, g.line, g.lineShort)}</div></div>${sm ? nothing : dots(w ? 9 : 15)}`,
     };
   }
-  const sy = sm ? top + (w ? 17 : 24) : top + (w ? 18 : 33) + (w ? 0 : Math.max(0, (H - 33 - top - foot - z) / 2 - 16));
+  const sy = sm ? top + (w ? 17 : 24) : top + (w ? 18 : 33) + (w ? 0 : Math.max(0, Math.min((H - 250) * 0.7, (H - 33 - top - foot - z) / 2 - 16)));
   const mt = sy + z * 0.5;
   const ly = H - (sm ? (w ? 8 : 10) : foot);
   const under = w ? g.lineShort : g.line;

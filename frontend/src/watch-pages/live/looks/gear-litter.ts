@@ -127,7 +127,7 @@ const litterboxIn: LiveStill = (t) => {
   }
   const tx = w ? 96 : 150, tw = b.w - tx - (w ? 16 : 22), th = w ? Math.min(b.h - 64, 60) : Math.min(b.h - 86, 96), id = artId("lb");
   // A high tile has the whole drawer under the number.
-  const under = !w && b.h > 240, deep = Math.min(b.h - 152, b.w * 0.5);
+  const under = !w && b.h > 260, deep = Math.min(b.h - 152, b.w * 0.5);
   const box: readonly [number, number, number, number] = under ? [14, 84 + (b.h - 152 - deep) * 0.4, b.w - 28, deep] : [tx, w ? 12 : 18, tw, th];
   return {
     cls, vars,
@@ -160,7 +160,7 @@ const paw = (x: number, y: number, k: number, r: number, o: number): string => `
 const litterglobe: LiveStill = (t) => {
   const b = t.box, w = b.watch, s: Litter = t.sample ? { st: "cat", v: 38, lit: 72 } : litterOf(t), id = artId("gl"), name = nameOf(t, "Cat robot");
   const low = isLow(b), /* As high as it is wide it has no room beside the robot: the words are under it. */
-    wide = b.w > (w ? 150 : 240) && (w || b.h < b.w * 0.75), tight = b.w < (w ? 90 : 150), g = wide ? growth(b, 361, 185) : Math.min(1.6, growth(b, 177, 185)), side = !low && !wide && !w && b.h < 130 && !tight;
+    wide = b.w > (w ? 150 : 240) && (w || b.h < b.w * 0.75), tight = b.w < (w ? 90 : 150), g = wide ? growth(b, 361, 185) : b.w > 240 ? Math.min(1.6, growth(b, 177, 185)) : 1, side = !low && !wide && !w && b.h < 130 && !tight;
   const under = low ? 0 : side ? 5 : wide ? (w ? 5 : 12) : w ? 37 : 59;
   const k = low ? (b.h - 8) / 150 : Math.min((b.h - under - (w ? 7 : 12)) / 145, (b.w - (w ? 10 : 20)) / 118);
   const cx = low ? (w ? 26 : 34) : side ? b.w - 66 * k : wide ? b.w - (w ? 48 : 66) * Math.max(1, k * (w ? 1.55 : 1.02)) : b.w / 2;

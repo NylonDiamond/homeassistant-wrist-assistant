@@ -167,7 +167,7 @@ export const intercom: LiveStill = grown(361, 218, (t) => {
   let row = (_: number): number => 0;
   if (full) {
     // Higher than the mock's: a higher grille, a larger button and more rooms.
-    const more = w ? 0 : Math.max(0, H - 218);
+    const more = w ? 0 : Math.max(0, H - 250);
     const block = (w ? 62 : 94) + Math.min(more * 0.4, 90);
     R = w ? 31 : 47 + Math.min(more * 0.12, 20);
     [bx, by] = [W - m - R - (w ? 2 : 6), m + block / 2 - (w ? 1 : 0)];

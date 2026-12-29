@@ -325,7 +325,7 @@ const realtank: LiveStill = (t) => {
     q = ROOMS[s.kind],
     // On a tile that is no wider than high the tank stands in the middle.
     wide = isWide(b) && (w || W > H * 1.3),
-    g = growth(b, 320, 170),
+    g = growth(b, 361, 186),
     small = !wide && W < (w ? 90 : 130);
   const broad = s.kind === "oil" ? 142 : s.kind === "salt" || s.kind === "pellets" ? 102 : 98,
     foot = wide ? (w ? 12 : 16) : w ? 33 : small ? 38 : W > 240 ? 52 : 46;

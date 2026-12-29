@@ -46,9 +46,9 @@ export function babyToday(baby: Baby): string[] {
 }
 
 const babylogIn: LiveStill = (t) => {
-  const b = t.box, w = b.watch, baby = babyOf(t), now = threeOf(t, baby), narrow = isNarrow(b, 250), isRows = narrow || (w && b.h > 100), low = !isRows && b.h < 100;
+  const b = t.box, w = b.watch, baby = babyOf(t), now = threeOf(t, baby), /* Three columns have no room for their numbers there, where rows have. */ narrow = isNarrow(b, b.h > 170 ? 280 : 250), isRows = narrow || (w && b.h > 100), low = !isRows && b.h < 100;
   const gap = w ? 5 : narrow ? 7 : 8, pad = w ? 0 : narrow ? 8 : 10, foot = !isRows && b.h > 165 ? 48 : 0, W = b.w - 2 * pad, H = b.h - 2 * pad - foot;
-  const wide = isRows ? W : (W - 2 * gap) / 3, high = isRows ? (H - 2 * gap) / 3 : H, side = isRows ? (w ? 31 : 33) : low ? 27 : !w && wide > 160 && wide > high * 1.35 ? clamp(high * 0.36, 24, 84) : clamp(Math.min(high * 0.335, (high - (b.w > 370 ? 76 : 68)) * 0.86), 18, clamp(Math.min(wide * 0.6, high * 0.3), 44, 84));
+  const wide = isRows ? W : (W - 2 * gap) / 3, high = isRows ? (H - 2 * gap) / 3 : H, bigRow = isRows && !w && high > 70 && wide > 230, side = isRows ? (w ? 31 : bigRow ? 46 : 33) : low ? 27 : !w && wide > 160 && wide > high * 1.35 ? clamp(high * 0.36, 24, 84) : clamp(Math.min(high * 0.335, (high - (b.w > 370 ? 76 : 68)) * 0.86), 18, high > 190 ? clamp(Math.min(wide * 0.6, high * 0.3), 44, 84) : 44);
   // A wide and low button has its picture beside the words, a high one both in its middle.
   const across = !isRows && !low && !w && wide > 160 && wide > high * 1.35, whole = side * 1.12 + 16 + 46, mid = !isRows && !low && !w && !across && high > 190;
   const [why, more] = baby.missing === undefined ? ["", ""] : missingWords(baby.missing), since = (at: number | undefined): Span => (at === undefined ? NONE : spanOf(baby.now - at));
@@ -60,11 +60,11 @@ const babylogIn: LiveStill = (t) => {
     ["diaper", DIAPER, says(since(now.diaper?.at)), under(now.diaper === undefined ? "Diaper" : babyLine(now.diaper)), diaper(side * 0.86)],
     [`sleep${night ? " sl" : ""}`, SLEEP, says(now.asleep !== undefined ? [[runningOf(baby.now - now.asleep.at), ""]] : since(now.sleep?.end)), under(night ? "Asleep" : now.sleep !== undefined ? "Awake" : "Sleep"), moon(side * 0.94, night)],
   ];
-  const hasArt = !isRows || wide >= 110;
+  const hasArt = !isRows || wide >= 110, slim = !w && b.w < 280 ? 0.82 : 1;
   return { cls: baby.missing === undefined ? "" : "dim", body: html`${parts.map(([key, color, span, line, picture], i) => {
-    const text = span.map((one) => one.join("")).join(""), tight = isRows && high < 44, size = tight ? 17 : isRows ? (w ? 21 : 20) : low ? 17 : /^\d+:/.test(text) ? 24 : span.some((one) => one[1] !== "") ? 26 : 19;
-    const x = isRows ? pad : pad + i * (wide + gap), y = isRows ? pad + i * (high + gap) : pad, room = isRows ? wide - (hasArt ? (w ? 52 : 49) : 11) - 6 : wide - 8;
-    return html`<div class=${`bb ${key}${isRows ? " rw" : low ? " lw" : across ? " acr" : ""}${tight ? " ti" : ""}`} style=${`--q:${color};left:${f1(x)}px;top:${f1(y)}px;width:${f1(wide)}px;height:${f1(high)}px`}>${hasArt ? html`<div class="im" style=${across ? `flex:none;width:${f1(side * 1.1)}px` : isRows || low ? "" : `top:${f1(mid ? (high - whole) / 2 : high * 0.1)}px;height:${f1(side * 1.12)}px`}>${picture}</div>` : nothing}<div class="t" style=${across ? "flex:none" : !hasArt ? "left:11px" : mid ? `bottom:auto;top:${f1((high + whole) / 2 - 46)}px` : ""}><div class="n" style=${`font-size:${size}px`}>${spanWords(span)}</div>${low ? nothing : subIn(b, line, room)}</div></div>`;
+    const text = span.map((one) => one.join("")).join(""), tight = isRows && high < 44, size = tight ? 17 : isRows ? (w ? 21 : bigRow ? 26 : 20) : low ? 17 : /^\d+:/.test(text) ? 24 * slim : span.some((one) => one[1] !== "") ? 26 * slim : 19;
+    const x = isRows ? pad : pad + i * (wide + gap), y = isRows ? pad + i * (high + gap) : pad, room = isRows ? wide - (hasArt ? (w ? 52 : bigRow ? 78 : 49) : 11) - 6 : wide - 8;
+    return html`<div class=${`bb ${key}${isRows ? " rw" : low ? " lw" : across ? " acr" : ""}${tight ? " ti" : ""}`} style=${`--q:${color};left:${f1(x)}px;top:${f1(y)}px;width:${f1(wide)}px;height:${f1(high)}px`}>${hasArt ? html`<div class="im" style=${across ? `flex:none;width:${f1(side * 1.1)}px` : bigRow ? "left:12px;width:54px" : isRows || low ? "" : `top:${f1(mid ? (high - whole) / 2 : high * 0.1)}px;height:${f1(side * 1.12)}px`}>${picture}</div>` : nothing}<div class="t" style=${across ? "flex:none" : !hasArt ? "left:11px" : bigRow ? "left:78px" : mid ? `bottom:auto;top:${f1((high + whole) / 2 - 46)}px` : ""}><div class="n" style=${`font-size:${f1(size)}px`}>${spanWords(span)}</div>${low ? nothing : subIn(b, line, room)}</div></div>`;
   })}${foot > 0 ? html`<div class="ft">${(baby.missing === undefined ? babyToday(baby) : [more === "" ? why : more]).map((words) => html`<span>${words}</span>`)}</div>` : nothing}` };
 };
 

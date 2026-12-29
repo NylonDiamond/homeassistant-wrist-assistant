@@ -63,9 +63,9 @@ export const eggtimer: LiveStill = (t) => {
   }
   const shade = (n: string, light: string, mid: string, dark: string) => `<linearGradient id="${id}${n}"><stop stop-color="${dark}"/><stop offset=".3" stop-color="${mid}"/><stop offset=".55" stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></linearGradient>`;
   // A lower tile has the whole timer a little smaller, over its words.
-  const room = Math.min((b.h - (w ? 26 : 54)) / (w ? 80 : 125), w ? 1 : Math.max(1, (b.w - 24) / 150)), fit = room > 1.12 ? Math.min(room, 4) : clamp(room, 0.5, 1);
+  const room = Math.min((b.h - (w ? 26 : 54)) / (w ? 80 : 125), w ? 1 : Math.max(1, b.w / 174.6), w ? 1 : Math.max(1, b.h / 185.4)), fit = room > 1.12 ? room : clamp(room, 0.5, 1);
   // A higher one has it larger, in the middle of what is over the words.
-  const drop = fit < 1 ? 3 : fit === 1 ? 0 : Math.max(0, (b.h - 54 - 125 * fit) / 2);
+  const drop = fit < 1 ? 3 : fit === 1 ? 0 : Math.max(0, (b.h - 54) / 2 - 76.5 * fit);
   const art = `<defs>${shade("s", "#fffaf0", "#f4ecdd", "#a89d8a")}${shade("k", "#f3694a", "#e04e30", "#8f2614")}${shade("b", "#5a5d66", "#3f4249", "#1b1c20")}<radialGradient id="${id}t" cx=".4" cy=".3"><stop stop-color="#ff8f6c"/><stop offset="1" stop-color="#d24528"/></radialGradient></defs>
   <g transform="translate(${F(cx * (1 - fit))} ${F(drop)}) scale(${fit.toFixed(3)})"><ellipse cx="${F(cx)}" cy="${F(yb + 24 * u)}" rx="${F(74 * u)}" ry="${F(15 * u)}" fill="#0007"/>${band(R + 2 * u, yb + 1, ry, R - 2 * u, yb + 17 * u, ry, `url(#${id}b)`)}${band(r1, ya, 11 * u, R, yb, ry, `url(#${id}s)`)}<ellipse cx="${F(cx)}" cy="${ya}" rx="${F(r1)}" ry="${F(11 * u)}" fill="#e9dfcc"/><ellipse cx="${F(cx)}" cy="${ya + 1}" rx="${F(rk + 3 * u)}" ry="${F(9 * u)}" fill="#00000030"/>${marks}
   ${band(rk0, yk, 8 * u, rk, ya - 3 * u, 9 * u, `url(#${id}k)`)}${ridges}<ellipse cx="${F(cx)}" cy="${yk}" rx="${F(rk0)}" ry="${F(8 * u)}" fill="url(#${id}t)"/>

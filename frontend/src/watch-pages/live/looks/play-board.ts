@@ -159,7 +159,7 @@ function tallParts(W: number, n: number, kind: "row" | "stack"): { p: number; mp
   return { p, mp, all: 10.6 + 7 + 7 * mp + 6 + 20 + (kind === "stack" ? 52 : 0) + scores };
 }
 const tallOf = (w: boolean, W: number, H: number, n: number): Tall =>
-  w || W < 240 ? undefined : H >= tallParts(W, n, "stack").all + 18 ? "stack" : W >= 300 && H >= tallParts(W, n, "row").all + 14 ? "row" : undefined;
+  w || W < 240 || H <= 255 ? undefined : H >= tallParts(W, n, "stack").all + 18 ? "stack" : W >= 300 && H >= tallParts(W, n, "row").all + 14 ? "row" : undefined;
 
 export const stadiumboard: LiveStill = grown(361, 153, (t) => {
   const { watch: w, w: W, h: H } = t.box;
