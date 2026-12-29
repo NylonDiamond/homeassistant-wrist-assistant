@@ -211,7 +211,7 @@ def test_the_page_in_a_style(lib) -> None:  # noqa: F811
     styles = json.loads((_ROOT / "frontend" / "src" / "watch-pages" / "dresses.json").read_text())["dresses"]
     # Four of the fourteen are offered; the others stay for who has one already.
     assert len(styles) == 14 and [name for name, _ in lib.looks.STYLES] == ["paper", "ink", "neon", "lcd"]
-    assert set(lib.looks.STYLES) < {(one["id"], one["name"]) for one in styles}
+    assert list(lib.looks.STYLES) == [(one["id"], one["name"]) for one in styles if one.get("offered")]
     home = _full(lib)
     ask = lib.pages.page_asks(home, "style")
     assert [(one["id"], one["name"]) for one in ask["options"]] == list(lib.looks.STYLES)

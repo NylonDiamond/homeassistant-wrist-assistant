@@ -76,16 +76,24 @@ describe("a style", () => {
     expect([undefined, "none"].map((one) => styleName(one, true))).toEqual([STYLE_WORDS.page, STYLE_WORDS.own]);
   });
 
-  it("of a page is picked from the app's own and the 14, in one step to undo", () => {
+  it("of a page is picked from the app's own and four, in one step to undo", () => {
     const { host, draft, page } = hostOf();
     expect(LIVE_DRESS_LIST).toHaveLength(14);
-    expect(cardsOf(renderPageStyle(host, false))).toEqual(["page", ...LIVE_DRESS_LIST.map((one) => one.id)]);
+    expect(cardsOf(renderPageStyle(host, false))).toEqual(["page", "paper", "ink", "neon", "lcd"]);
     expect(onOf(renderPageStyle(host, false))).toEqual(["page"]);
-    press(renderPageStyle(host, false), "brass");
-    expect(page()).toMatchObject({ dress: "brass" });
-    expect(onOf(renderPageStyle(host, false))).toEqual(["brass"]);
+    press(renderPageStyle(host, false), "neon");
+    expect(page()).toMatchObject({ dress: "neon" });
+    expect(onOf(renderPageStyle(host, false))).toEqual(["neon"]);
     draft.undo();
     expect("dress" in page()).toBe(false);
+  });
+
+  it("that is no longer offered stays where it is, and in the list there", () => {
+    const own = hostOf({ dress: "brass" }, { dress: "toy" });
+    expect(cardsOf(renderPageStyle(own.host, false))).toEqual(["page", "paper", "ink", "brass", "neon", "lcd"]);
+    expect(onOf(renderPageStyle(own.host, false))).toEqual(["brass"]);
+    expect(cardsOf(renderTileStyle(own.host))).toEqual(["page", "none", "paper", "ink", "neon", "toy", "lcd"]);
+    expect(onOf(renderTileStyle(own.host))).toEqual(["toy"]);
   });
 
   it("of a tile is the page's until it has its own", () => {

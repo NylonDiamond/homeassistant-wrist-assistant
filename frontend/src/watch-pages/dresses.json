@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "The list of whole styles and the table of record for them, beside live-tiles.json: edit it here, the apps copy it (scripts/sync-live-tiles.sh). dress on a page or a tile names one by its id; none is the app's own glass; an unknown id draws the app's own and is kept.",
+  "note": "The list of whole styles and the table of record for them, beside live-tiles.json: edit it here, the apps copy it (scripts/sync-live-tiles.sh). dress on a page or a tile names one by its id; none is the app's own glass; an unknown id draws the app's own and is kept. offered: one a new page or tile can pick; the others stay for the pages and tiles that have one, which see theirs in the list too.",
   "reads": {
     "colors": "A list of colors for each part, top to foot, all solid; the first one stands for the part. ink, soft and faint are words on the ground; warm, cool, good, bad and open are words too, at least 4.5 to 1 on the worst place of it, and mark.warm and so on is the stronger color of a drawing. plate lies under words in the ink; button is a filled button with onButton as its sign. card is a lighter piece with inks of its own. A name after a dot is a tone (ground.warm): rest, on, warm, cool, good, bad, open, and where a style has them time, music, number and off.",
     "type": "Font files without .ttf or .woff2. Inter-Regular is the font the app has. size: how many times larger than Inter for the same look; a line is then as high as one of Inter. small and figures are cuts for small words and for figures; a letter that figures lacks comes from regular. weightFor names the cut of a part, points are the sizes of the mock [iPhone, watch], tight is the tracking of a value and of a big one. digit is the width of the widest figure in ems: where tabular is false, give each figure of a running clock that much room.",
@@ -11,6 +11,7 @@
     {
       "id": "paper",
       "name": "Paper",
+      "offered": true,
       "line": "Cotton paper, dark ink and a red wax seal.",
       "isLight": true,
       "radius": 7,
@@ -68,6 +69,7 @@
     {
       "id": "ink",
       "name": "Ink",
+      "offered": true,
       "line": "White hairlines on pure black.",
       "isLight": false,
       "radius": 22,
@@ -515,6 +517,7 @@
     {
       "id": "neon",
       "name": "Neon",
+      "offered": true,
       "line": "Glass tubes on a dark brick wall.",
       "isLight": false,
       "radius": 22,
@@ -880,6 +883,7 @@
     {
       "id": "lcd",
       "name": "Pocket LCD",
+      "offered": true,
       "line": "The gray green window of a pocket calculator.",
       "isLight": true,
       "pageIsLight": false,
