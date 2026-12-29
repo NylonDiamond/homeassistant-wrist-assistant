@@ -60,6 +60,11 @@ _BARREL_SAUNA = _device("barrel_sauna", "Barrel Sauna")
 _DEXCOM = _device("dexcom", "Dexcom")
 _LIFT = _device("lift", "Lift Desk")
 _PURIFIER = _device("fog", "Humidifier")
+_LITTER = _device("litter_robot", "Litter-Robot 4", device_model="Litter-Robot 4", platform="litterrobot")
+_SCOOPER = _device("scooper", "Litter Box")
+_LUNA = _device("luna", "Luna")
+_PIHOLE = _device("pihole", "Pi-hole")
+_PRINTER = _device("printer", "Photo Printer")
 
 PERCENT = {"unit_of_measurement": "%"}
 WATT = {"unit_of_measurement": "W"}
@@ -307,6 +312,32 @@ _LOOKS = [
     thing("button.lift_desk_stand", "Lift Desk Stand", "office", "unknown", **_LIFT),
     thing("button.lift_desk_stop", "Lift Desk Stop", "office", "unknown", **_LIFT),
     thing("light.lift_desk", "Lift Desk Lamp", "office", "off", **_LIFT),
+    # a litter robot whose one button is a Reset, one with keys for each thing, and the cat that goes there
+    thing("vacuum.litter_robot", "Litter-Robot 4 Litter Box", "laundry", "docked", {"supported_features": 12309}, **_LITTER),
+    _sensor("litter_robot_status_code", "Litter-Robot 4 Status Code", "laundry", "rdy", "enum", entity_category="diagnostic", **_LITTER),
+    _sensor("litter_robot_hopper_status", "Litter-Robot 4 Hopper Status", "laundry", "enabled", "enum", **_LITTER),
+    _sensor("litter_robot_waste_drawer", "Litter-Robot 4 Waste Drawer", "laundry", "64", attributes=dict(PERCENT), **_LITTER),
+    _sensor("litter_robot_litter_level", "Litter-Robot 4 Litter Level", "laundry", "72", attributes=dict(PERCENT), **_LITTER),
+    _sensor("litter_robot_pet_weight", "Litter-Robot 4 Pet Weight", "laundry", "9.4", "weight", {"unit_of_measurement": "lb"}, **_LITTER),
+    _sensor("litter_robot_last_seen", "Litter-Robot 4 Last Seen", "laundry", "2026-12-28T20:00:00+00:00", "timestamp", **_LITTER),
+    thing("button.litter_robot_reset", "Litter-Robot 4 Reset", "laundry", "unknown", entity_category="config", **_LITTER),
+    _sensor("scooper_waste_bin", "Litter Box Waste Bin", "hall", "30", attributes=dict(PERCENT), **_SCOOPER),
+    _sensor("scooper_work_state", "Litter Box Work State", "hall", "ready", **_SCOOPER),
+    thing("binary_sensor.scooper_pet", "Litter Box Pet Detected", "hall", "off", device_class="occupancy", **_SCOOPER),
+    thing("button.scooper_scoop", "Litter Box Scoop", "hall", "unknown", **_SCOOPER),
+    thing("button.scooper_filter", "Litter Box Reset Filter", "hall", "unknown", entity_category="config", **_SCOOPER),
+    thing("button.scooper_drawer", "Litter Box Reset Waste Drawer", "hall", "unknown", entity_category="config", **_SCOOPER),
+    _sensor("luna_visits", "Luna Visits Today", None, "4", attributes={"state_class": "total_increasing"}, **_LUNA),
+    # an ad blocker with its counts, and a printer that is called Photo
+    thing("switch.pihole", "Pi-hole", "office", "on", **_PIHOLE),
+    _sensor("pihole_share", "Pi-hole Ads Percentage Blocked Today", "office", "18.4", attributes=dict(PERCENT), **_PIHOLE),
+    _sensor("pihole_blocked", "Pi-hole Ads Blocked Today", "office", "4212", attributes={"unit_of_measurement": "ads"}, **_PIHOLE),
+    _sensor("pihole_asked", "Pi-hole DNS Queries Today", "office", "22914", attributes={"unit_of_measurement": "queries"}, **_PIHOLE),
+    _sensor("pihole_domains", "Pi-hole Domains Blocked", "office", "164000", attributes={"unit_of_measurement": "domains"}, **_PIHOLE),
+    *(_sensor(f"photo_printer_{ink.lower()}", f"Photo Printer {ink} Ink", "office", level, attributes=dict(PERCENT), **_PRINTER)
+      for ink, level in (("Black", "73"), ("Cyan", "62"), ("Magenta", "41"), ("Yellow", "8"))),
+    _sensor("photo_printer_waste", "Photo Printer Waste Ink Box", "office", "22", attributes=dict(PERCENT), entity_category="diagnostic", **_PRINTER),
+    _sensor("photo_printer_status", "Photo Printer Status", "office", "idle", "enum", **_PRINTER),
     # a home whose names say little
     thing("switch.fridge", "Fridge", "kitchen", "on"), thing("switch.server", "Server", "office", "on"),
     _sensor("bathroom_scale", "Bathroom Scale", "hall", "154", "weight", {"unit_of_measurement": "lb"}),
