@@ -22993,6 +22993,360 @@
       "note": "The button goes down with the finger and lights only once the microphone runs. The lamps: green for a room that is picked, dark green for one that is not, dark red for one that is off. While it is sent the picked ones blink. The label says Hold to talk, To 3 rooms, Pick a room, Talking 0:04, Let go to cancel, Sending, Sent to 3 rooms, Allow the microphone. Leaving the page, a phone call and the wrist going down stop it with nothing sent."
     },
     {
+      "id": "chores",
+      "board": 54,
+      "mock": "fa4.c1",
+      "code": "54A",
+      "name": "Chores",
+      "for": "The children's jobs of today, ticked with a tap, with points and days in a row.",
+      "icon": "checklist",
+      "color": "#9a7bff",
+      "feel": "clear",
+      "fits": [{"none": true}],
+      "with": [],
+      "set": [
+        {"key": "kid", "label": "Who", "kind": "book", "default": null, "why": "Empty is everybody"},
+        {"key": "points", "label": "Points and streak", "kind": "switch", "default": true}
+      ],
+      "size": {
+        "iphone": {"least": [[6, 4], [12, 2]], "first": [12, 9], "drawn": [[12, 9], [12, 7], [6, 5], [12, 2]]},
+        "watch": {"least": [[12, 3], [6, 6]], "first": [12, 13], "drawn": [[12, 13], [12, 8]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "A job: done, or taken back. The head or a child: that child's day. The low and the small tile tick the job they name.",
+      "hold": "The child's day: points, days in a row, the jobs, a parent's yes, the rewards.",
+      "gives": [
+        "chores_get of the family book: kids {id, name, color, points, streak}, jobs {id, kid, name, icon, points, days or once, when, check, since}, done by day and job, rewards, is_parent, today and time_zone",
+        "chore_done {job, on, day}, chore_check {job, day, ok}, reward_take {kid, reward}, reward_undo {kid}, chores_edit {kid | job | reward}"
+      ],
+      "lacks": [
+        {
+          "what": "No child in the book",
+          "instead": "No jobs yet, and Add the first for a parent; for anybody else A parent adds the jobs"
+        },
+        {"what": "The child was taken out of the book", "instead": "Nobody picked; never everybody"},
+        {"what": "Points and jobs before they came", "instead": "The empty head; never a zero and never All done"},
+        {"what": "The integration has no family book", "instead": "Needs an update, Update HouseLit in Home Assistant"},
+        {
+          "what": "The home cannot be reached",
+          "instead": "Not connected. What was known stays, and a tap that is not taken goes back and says why"
+        }
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000005401",
+        "colSpan": 12,
+        "rowSpan": 9,
+        "tileControl": "live",
+        "live": {"face": "chores"}
+      },
+      "note": "Of the family book, so it has no entity. kid is an id of the book, empty is everybody. A day is the home's own (time_zone), so a phone elsewhere ticks the right one. A job with check that a child ticks waits, and gives its points when a parent says yes; a parent's tap on it opens the sheet and never says yes by itself. A tick is one a day and carries its points, so two people at once count it once and taking it back takes exactly that. Rows stay in the book's order while they all fit; with more, to do first, then waiting, then done, and a row ticked here moves after 2.2 s. The lists are changed in the iPhone app."
+    },
+    {
+      "id": "starchart",
+      "board": 54,
+      "mock": "fa4.s1",
+      "code": "54B",
+      "name": "Star chart",
+      "for": "A star chart on the fridge: a gold star for every job that was done.",
+      "icon": "star.fill",
+      "color": "#3d7c80",
+      "feel": "real",
+      "fits": [{"none": true}],
+      "with": [],
+      "set": [
+        {"key": "kid", "label": "Who", "kind": "book", "default": null, "why": "Empty is everybody"},
+        {
+          "key": "fridge",
+          "label": "Fridge",
+          "kind": "choice",
+          "default": "green",
+          "choices": [
+            {"value": "green", "label": "Green"},
+            {"value": "white", "label": "White"},
+            {"value": "red", "label": "Red"},
+            {"value": "black", "label": "Black"}
+          ]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[6, 6]], "first": [12, 10], "drawn": [[12, 10], [12, 7], [6, 7]]},
+        "watch": {"least": [[6, 7]], "first": [12, 12], "drawn": [[12, 12], [6, 7]]}
+      },
+      "y": null,
+      "x": null,
+      "tap": "A job: its star of today, or back again. Its name on top or a child: that child's day. A small one: the next job to do.",
+      "hold": "The child's day: points, days in a row, the jobs, a parent's yes, the rewards.",
+      "gives": [
+        "chores_get of the family book, as Chores: done has this week and the seven days before; jobs[].since is the first day of a job",
+        "chore_done {job, on, day}"
+      ],
+      "lacks": [
+        {
+          "what": "No child in the book, or a child with no jobs",
+          "instead": "The paper with faint lines, No jobs yet, and Add the first for a parent"
+        },
+        {"what": "A day before a job was made", "instead": "An empty square, which says nothing"},
+        {"what": "A past day that was missed", "instead": "An empty square. Never a cross and never red"},
+        {"what": "The child was taken out of the book", "instead": "Nobody picked on the paper; never everybody"},
+        {"what": "The integration has no family book", "instead": "Needs an update, Update HouseLit in Home Assistant"},
+        {
+          "what": "The home cannot be reached",
+          "instead": "Not connected. What was known stays, and a tap that is not taken goes back and says why"
+        }
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000005402",
+        "colSpan": 12,
+        "rowSpan": 10,
+        "tileControl": "live",
+        "live": {"face": "starchart"}
+      },
+      "note": "The last seven days with today at the right (four on a small one, five on the watch, three on a small watch one). With everybody a row a child: a star for a day with every job done, today 2/5 until it is one. A day a job is not of has a short pencil dash. A job that waits for a parent has a dashed star. The star comes down in 0.62 s and catches the light once. The handwriting is Playpen Sans, an open font that comes with the app."
+    },
+    {
+      "id": "mealweek",
+      "board": 54,
+      "mock": "fa4.e1",
+      "code": "54C",
+      "name": "Dinner this week",
+      "for": "What is for dinner tonight, on its plate, and the days after it.",
+      "icon": "fork.knife",
+      "color": "#d97b34",
+      "feel": "clear",
+      "fits": [{"none": true}],
+      "with": [
+        {
+          "role": "calendar",
+          "label": "Calendar",
+          "domains": ["calendar"],
+          "many": false,
+          "needed": false,
+          "find": ["ask"],
+          "what": "Its dinners show where the book has none"
+        }
+      ],
+      "set": [],
+      "size": {
+        "iphone": {"least": [[6, 2], [6, 5]], "first": [12, 8], "drawn": [[12, 8], [6, 9], [12, 2]]},
+        "watch": {"least": [[12, 3], [6, 8]], "first": [12, 15], "drawn": [[12, 15]]}
+      },
+      "y": null,
+      "x": {
+        "label": "Day",
+        "words": "Tonight, Tomorrow, the days after; five seconds after the lift it is tonight again",
+        "looks": true
+      },
+      "tap": "Tonight or a day: writes that day's dinner down. A small one with nothing tonight has three that are written often: one tap and it is down, with Undo.",
+      "hold": "The dinner sheet: seven days, the words, a note, and those written often.",
+      "gives": [
+        "meals_get {days: 7, calendar} of the family book: meals by day {text, note, icon, from}, often, today and time_zone",
+        "meal_set {day, text, note}: empty words take it away"
+      ],
+      "lacks": [
+        {"what": "Nothing for tonight", "instead": "An empty plate, Nothing yet, and Tap to write it down"},
+        {"what": "A day with nothing", "instead": "Nothing yet, faint"},
+        {"what": "A dinner of no known food", "instead": "The silver cover, never a food nobody wrote"},
+        {"what": "Before the week came", "instead": "An empty plate with no words"},
+        {"what": "The integration has no family book", "instead": "Needs an update, Update HouseLit in Home Assistant"},
+        {
+          "what": "The home cannot be reached",
+          "instead": "Not connected. What was known stays, and a tap that is not taken goes back and says why"
+        }
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000005403",
+        "colSpan": 12,
+        "rowSpan": 8,
+        "tileControl": "live",
+        "live": {"face": "mealweek"}
+      },
+      "note": "Of the family book, so it has no entity. The plate has the meal's icon (fish, taco, pizza, bowl, pasta, burger, cloche) or what its words say, in several languages, with whole words only: in doubt the silver cover. A dinner of the calendar has a small calendar behind it and is written over by hand. A day is the home's own. Anybody may write a dinner."
+    },
+    {
+      "id": "chalkmenu",
+      "board": 54,
+      "mock": "fa4.k1",
+      "code": "54D",
+      "name": "Chalkboard",
+      "for": "The dinners of the week on a slate in a wooden frame, written in chalk.",
+      "icon": "fork.knife",
+      "color": "#46524d",
+      "feel": "real",
+      "fits": [{"none": true}],
+      "with": [
+        {
+          "role": "calendar",
+          "label": "Calendar",
+          "domains": ["calendar"],
+          "many": false,
+          "needed": false,
+          "find": ["ask"],
+          "what": "Its dinners show where the book has none"
+        }
+      ],
+      "set": [
+        {
+          "key": "days",
+          "label": "Days below",
+          "kind": "choice",
+          "default": "show",
+          "choices": [{"value": "show", "label": "Show"}, {"value": "hide", "label": "Hide"}]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[6, 5]], "first": [12, 10], "drawn": [[12, 10], [6, 6]]},
+        "watch": {"least": [[6, 6]], "first": [12, 11], "drawn": [[12, 11], [12, 8]]}
+      },
+      "y": null,
+      "x": {
+        "label": "Day",
+        "words": "Tonight, Tomorrow, the days after; five seconds after the lift it is tonight again",
+        "looks": true
+      },
+      "tap": "The board or a day: writes that day's dinner down.",
+      "hold": "The dinner sheet: seven days, the words, a note, and those written often.",
+      "gives": ["meals_get of the family book, as Dinner this week", "meal_set {day, text, note}"],
+      "lacks": [
+        {"what": "Nothing for tonight", "instead": "Nothing yet, faint, and an empty plate with its fork and knife"},
+        {"what": "Before the week came", "instead": "The slate with Tonight on it and no words"},
+        {"what": "The integration has no family book", "instead": "Needs an update, Update HouseLit in Home Assistant"},
+        {
+          "what": "The home cannot be reached",
+          "instead": "Not connected. What was known stays, and a tap that is not taken goes back and says why"
+        }
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000005404",
+        "colSpan": 12,
+        "rowSpan": 10,
+        "tileControl": "live",
+        "live": {"face": "chalkmenu"}
+      },
+      "note": "The letters are strokes, so they are written: 340 ms each, 38 ms apart, after an eraser's smear of 500 ms. The first time the words are simply there. A text with a letter the strokes do not have (Greek, Cyrillic) is set whole in Playpen Sans with the same grain and wiped in from the left. With Reduce Motion the new words fade in."
+    },
+    {
+      "id": "babylog",
+      "board": 54,
+      "mock": "fa4.b1",
+      "code": "54E",
+      "name": "Baby log",
+      "for": "A bottle, a diaper or sleep, written down with one tap, and how long ago the last one was.",
+      "icon": "waterbottle.fill",
+      "color": "#8d86f5",
+      "feel": "clear",
+      "fits": [{"none": true}],
+      "with": [],
+      "set": [
+        {"key": "baby", "label": "Baby", "kind": "book", "default": null, "why": "Empty is the first"},
+        {
+          "key": "first",
+          "label": "First button",
+          "kind": "choice",
+          "default": "bottle",
+          "choices": [{"value": "bottle", "label": "Bottle"}, {"value": "breast", "label": "Breast"}]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[12, 2], [6, 5]], "first": [12, 6], "drawn": [[12, 6], [6, 6], [12, 2]]},
+        "watch": {"least": [[6, 8]], "first": [12, 10], "drawn": [[12, 10]]}
+      },
+      "y": {
+        "label": "Bottle",
+        "words": "1 to 9 oz by a half, or 30 to 270 ml by ten",
+        "sets": "baby_add {kind: bottle, amount, unit}",
+        "when": "the first button is Bottle"
+      },
+      "x": null,
+      "tap": "A button: writes it down now. A bottle has the last amount, a diaper is wet, sleep starts or ends. For nine seconds the last line changes the amount, wet or dirty, the side, or takes it back.",
+      "hold": "The baby's sheet: write anything down, put a line right or remove it, and on the iPhone the babies.",
+      "gives": [
+        "baby_get {hours: 48} of the family book: babies {id, name}, log {id, baby, kind, at, end, amount, unit, side}, newest first",
+        "baby_add {kind, baby, amount, unit, side}, baby_change {id, ...}, baby_remove {id}, baby_edit {baby: {name}}"
+      ],
+      "lacks": [
+        {
+          "what": "No baby in the book",
+          "instead": "Not yet on each button; the first tap makes one called Baby and writes its first line"
+        },
+        {"what": "None of a kind yet", "instead": "Not yet"},
+        {"what": "The baby was taken out of the book", "instead": "Nobody picked; never another baby"},
+        {"what": "Before the log came", "instead": "The buttons with no words"},
+        {"what": "The integration has no family book", "instead": "Needs an update, Update HouseLit in Home Assistant"},
+        {
+          "what": "The home cannot be reached",
+          "instead": "Not connected. What was known stays, and a tap that is not taken goes back and says why"
+        }
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000005405",
+        "colSpan": 12,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "babylog"}
+      },
+      "note": "Of the family book, so it has no entity. baby is an id of the book, empty is the first; with more than one its name shows. The seconds of a sleep run only while the tile is seen. Two units on one day are not summed. The same button again within two seconds does nothing. Medicine is only that it was given and when. Names and the log are private."
+    },
+    {
+      "id": "babyday",
+      "board": 54,
+      "mock": "fa4.d1",
+      "code": "54F",
+      "name": "Baby's day",
+      "for": "The baby's last 24 hours round a ring of sky: sleep, bottles and diapers.",
+      "icon": "moon.stars.fill",
+      "color": "#3b378c",
+      "feel": "real",
+      "fits": [{"none": true}],
+      "with": [],
+      "set": [
+        {"key": "baby", "label": "Baby", "kind": "book", "default": null, "why": "Empty is the first"},
+        {
+          "key": "middle",
+          "label": "In the middle",
+          "kind": "choice",
+          "default": "bottle",
+          "choices": [
+            {"value": "bottle", "label": "Last bottle"},
+            {"value": "diaper", "label": "Last diaper"},
+            {"value": "sleep", "label": "Asleep or awake"}
+          ]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[5, 5]], "first": [12, 8], "drawn": [[12, 8], [6, 6]]},
+        "watch": {"least": [[6, 6]], "first": [12, 12], "drawn": [[12, 12], [6, 6]]}
+      },
+      "y": null,
+      "x": {
+        "label": "Time",
+        "words": "The time of day, back to 23 and a half hours ago; four seconds after the lift it is now again",
+        "looks": true
+      },
+      "tap": "The middle goes on: the last bottle, the last diaper, asleep or awake. A new one opens the baby's sheet.",
+      "hold": "The baby's sheet.",
+      "gives": ["baby_get of the family book, as Baby log"],
+      "lacks": [
+        {"what": "Nothing logged yet", "instead": "The ring of sky, Nothing yet and Log the first"},
+        {"what": "A time before the first line", "instead": "Nothing logged, never Awake"},
+        {"what": "The baby was taken out of the book", "instead": "Nobody picked; never another baby"},
+        {"what": "Before the log came", "instead": "The ring of sky with no words"},
+        {"what": "The integration has no family book", "instead": "Needs an update, Update HouseLit in Home Assistant"},
+        {
+          "what": "The home cannot be reached",
+          "instead": "Not connected. What was known stays, and a tap that is not taken goes back and says why"
+        }
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000005406",
+        "colSpan": 12,
+        "rowSpan": 8,
+        "tileControl": "live",
+        "live": {"face": "babyday"}
+      },
+      "note": "Noon is on top and midnight below, by the home's own clock; the ring opens for 18 minutes ahead of now, where the last day begins. Bottles are full beads and diapers rings, so they differ by shape too. Nursing is a bottle's bead; bath, pump and medicine are only in the sheet. What the middle says is kept for the tile."
+    },
+    {
       "id": "litterbox",
       "board": 57,
       "mock": "ge4.lb",

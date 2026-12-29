@@ -1057,7 +1057,13 @@
     "photoframe",
     "photofull",
     "announce",
-    "intercom"
+    "intercom",
+    "chores",
+    "starchart",
+    "mealweek",
+    "chalkmenu",
+    "babylog",
+    "babyday"
    ]
   },
   {
