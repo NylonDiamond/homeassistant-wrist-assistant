@@ -26,6 +26,7 @@ export const LOOKS_BOARDS: Readonly<Record<number, () => Promise<LiveFamily>>> =
   54: () => import("./family.js").then((m) => m.familyLooks),
   55: () => import("./health.js").then((m) => m.healthLooks),
   56: () => import("./yard.js").then((m) => m.yardLooks),
+  57: () => import("./gear.js").then((m) => m.gearLooks),
 };
 
 const loaded = new Map<number, LiveFamily>();

@@ -60,6 +60,9 @@
   {"id": "switch.desk_plug", "name": "Desk", "area_id": "office", "device_id": "d_desk_plug", "device_class": "outlet", "state": "on", "attributes": {}},
   {"id": "sensor.desk_plug_energy", "name": "Desk Energy", "area_id": "office", "device_id": "d_desk_plug", "device_class": "energy", "state": "1.2", "attributes": {"unit_of_measurement": "kWh"}},
   {"id": "sensor.desk_plug_power", "name": "Desk Power", "area_id": "office", "device_id": "d_desk_plug", "device_class": "power", "state": "74", "attributes": {"unit_of_measurement": "W"}},
+  {"id": "sensor.dexcom_trend", "name": "Dexcom Glucose Trend", "device_id": "d_dexcom", "device_class": "enum", "state": "rising_slightly", "attributes": {}},
+  {"id": "sensor.dexcom_glucose", "name": "Dexcom Glucose Value", "device_id": "d_dexcom", "device_class": "blood_glucose_concentration", "state": "112", "attributes": {"unit_of_measurement": "mg/dL"}},
+  {"id": "sensor.dexcom_battery", "name": "Dexcom Trend Battery", "device_id": "d_dexcom", "device_class": "battery", "state": "80", "attributes": {"unit_of_measurement": "%"}},
   {"id": "light.bulb_1", "name": "Dining Bulb 1", "area_id": "kitchen", "device_id": "d_chandelier", "state": "on", "attributes": {"supported_color_modes": ["brightness"]}},
   {"id": "light.bulb_2", "name": "Dining Bulb 2", "area_id": "kitchen", "device_id": "d_chandelier", "state": "on", "attributes": {"supported_color_modes": ["brightness"]}},
   {"id": "light.bulb_3", "name": "Dining Bulb 3", "area_id": "kitchen", "device_id": "d_chandelier", "state": "on", "attributes": {"supported_color_modes": ["brightness"]}},
@@ -210,6 +213,12 @@
   {"id": "sensor.leak_battery", "name": "Laundry Leak Battery", "area_id": "laundry", "device_id": "d_leak", "device_class": "battery", "entity_category": "diagnostic", "state": "80", "attributes": {"unit_of_measurement": "%"}},
   {"id": "sensor.tide_box", "name": "Laundry Tide Box Battery", "device_class": "battery", "state": "80", "attributes": {"unit_of_measurement": "%"}},
   {"id": "valve.lawn", "name": "Lawn", "area_id": "outside", "device_class": "water", "state": "closed", "attributes": {}},
+  {"id": "cover.lift_desk", "name": "Lift Desk", "area_id": "office", "device_id": "d_lift", "device_class": "damper", "state": "open", "attributes": {"current_position": 40, "supported_features": 15}},
+  {"id": "sensor.lift_desk_height", "name": "Lift Desk Height", "area_id": "office", "device_id": "d_lift", "device_class": "distance", "state": "29", "attributes": {"unit_of_measurement": "in"}},
+  {"id": "light.lift_desk", "name": "Lift Desk Lamp", "area_id": "office", "device_id": "d_lift", "state": "off", "attributes": {}},
+  {"id": "button.lift_desk_sit", "name": "Lift Desk Sit", "area_id": "office", "device_id": "d_lift", "state": "unknown", "attributes": {}},
+  {"id": "button.lift_desk_stand", "name": "Lift Desk Stand", "area_id": "office", "device_id": "d_lift", "state": "unknown", "attributes": {}},
+  {"id": "button.lift_desk_stop", "name": "Lift Desk Stop", "area_id": "office", "device_id": "d_lift", "state": "unknown", "attributes": {}},
   {"id": "automation.lived_in", "name": "Lights Look Lived In", "state": "on", "attributes": {}},
   {"id": "camera.living_room", "name": "Living Room", "area_id": "living_room", "device_id": "d_cam4", "state": "idle", "attributes": {}},
   {"id": "media_player.living_room", "name": "Living Room", "area_id": "living_room", "state": "playing", "attributes": {"supported_features": 4}},
@@ -389,7 +398,7 @@
   {"id": "zone.work", "name": "Work", "state": "0", "attributes": {}}
  ],
  "cases": [
-  {"face": "townhouses", "found": {"lights": ["light.aquarium", "light.bedroom_lamp", "light.bedroom_ceiling", "light.bulb_1", "light.bulb_2", "light.bulb_3", "light.dining_lamp", "light.bell", "light.garden", "light.guest_room", "light.hall", "light.kitchen_ceiling", "light.kitchen_island", "light.living_room_ceiling", "light.living_room", "light.living_room_shelf", "light.living_room_sofa", "light.nursery_ceiling", "light.nursery_night", "light.office_desk", "light.party", "light.pool", "light.porch", "light.shelf_main", "light.shelf_1", "light.shelf_2", "light.oven"]}},
+  {"face": "townhouses", "found": {"lights": ["light.aquarium", "light.bedroom_lamp", "light.bedroom_ceiling", "light.bulb_1", "light.bulb_2", "light.bulb_3", "light.dining_lamp", "light.bell", "light.garden", "light.guest_room", "light.hall", "light.kitchen_ceiling", "light.kitchen_island", "light.lift_desk", "light.living_room_ceiling", "light.living_room", "light.living_room_shelf", "light.living_room_sofa", "light.nursery_ceiling", "light.nursery_night", "light.office_desk", "light.party", "light.pool", "light.porch", "light.shelf_main", "light.shelf_1", "light.shelf_2", "light.oven"]}},
   {"face": "lampdots", "area": "living_room", "found": {"lights": ["light.aquarium", "light.living_room_ceiling", "light.living_room", "light.living_room_shelf", "light.living_room_sofa", "light.party"]}},
   {"face": "chandelier", "entity": "light.dining_lamp", "found": {"lights": ["light.bulb_1", "light.bulb_2", "light.bulb_3"]}},
   {"face": "stainedglass", "area": "living_room", "found": {"lights": ["light.aquarium", "light.living_room_ceiling", "light.living_room", "light.living_room_shelf", "light.living_room_sofa", "light.party"]}},
@@ -444,7 +453,7 @@
   {"face": "dogwalk", "entity": "person.alex", "found": {"walk": ["input_boolean.dog_walk"]}},
   {"face": "dayribbons", "found": {"who": ["person.alex", "person.mia", "person.sam"]}},
   {"face": "phoneshelf", "found": {"batteries": ["sensor.phone_battery", "sensor.sam_phone_battery"]}},
-  {"face": "footsteps", "found": {"motion": ["binary_sensor.front_door_moves", "binary_sensor.hall_motion", "binary_sensor.kitchen_motion"], "lights": ["light.aquarium", "light.bedroom_lamp", "light.bedroom_ceiling", "light.bulb_1", "light.bulb_2", "light.bulb_3", "light.dining_lamp", "light.bell", "light.garden", "light.guest_room", "light.hall", "light.kitchen_ceiling", "light.kitchen_island", "light.living_room_ceiling", "light.living_room", "light.living_room_shelf", "light.living_room_sofa", "light.nursery_ceiling", "light.nursery_night", "light.office_desk", "light.party", "light.pool", "light.porch", "light.shelf_main", "light.shelf_1", "light.shelf_2", "light.oven"]}},
+  {"face": "footsteps", "found": {"motion": ["binary_sensor.front_door_moves", "binary_sensor.hall_motion", "binary_sensor.kitchen_motion"], "lights": ["light.aquarium", "light.bedroom_lamp", "light.bedroom_ceiling", "light.bulb_1", "light.bulb_2", "light.bulb_3", "light.dining_lamp", "light.bell", "light.garden", "light.guest_room", "light.hall", "light.kitchen_ceiling", "light.kitchen_island", "light.lift_desk", "light.living_room_ceiling", "light.living_room", "light.living_room_shelf", "light.living_room_sofa", "light.nursery_ceiling", "light.nursery_night", "light.office_desk", "light.party", "light.pool", "light.porch", "light.shelf_main", "light.shelf_1", "light.shelf_2", "light.oven"]}},
   {"face": "steelsafe", "entity": "alarm_control_panel.home", "found": {"sensors": ["binary_sensor.bedroom_window", "binary_sensor.bell_person", "binary_sensor.front_door", "binary_sensor.front_door_contact", "binary_sensor.front_door_moves", "binary_sensor.garden_motion", "binary_sensor.hall_motion", "binary_sensor.kitchen_motion", "binary_sensor.kitchen_window", "binary_sensor.patio_door"]}},
   {"face": "keyswitch", "entity": "alarm_control_panel.home", "found": {"sensors": ["binary_sensor.bedroom_window", "binary_sensor.bell_person", "binary_sensor.front_door", "binary_sensor.front_door_contact", "binary_sensor.front_door_moves", "binary_sensor.garden_motion", "binary_sensor.hall_motion", "binary_sensor.kitchen_motion", "binary_sensor.kitchen_window", "binary_sensor.patio_door"]}},
   {"face": "guarddog", "entity": "alarm_control_panel.home", "found": {"sensors": ["binary_sensor.bedroom_window", "binary_sensor.bell_person", "binary_sensor.front_door", "binary_sensor.front_door_contact", "binary_sensor.front_door_moves", "binary_sensor.garden_motion", "binary_sensor.hall_motion", "binary_sensor.kitchen_motion", "binary_sensor.kitchen_window", "binary_sensor.patio_door"]}},
@@ -484,7 +493,7 @@
   {"face": "flipclock", "found": {"alarm": ["input_datetime.wake"]}},
   {"face": "wordclock", "found": {"alarm": ["input_datetime.wake"]}},
   {"face": "roundclock", "found": {"alarm": ["input_datetime.wake"]}},
-  {"face": "greeting", "found": {"who": ["person.alex", "person.mia", "person.sam"], "weather": ["weather.home"], "lights": ["light.aquarium", "light.bedroom_lamp", "light.bedroom_ceiling", "light.bulb_1", "light.bulb_2", "light.bulb_3", "light.dining_lamp", "light.bell", "light.garden", "light.guest_room", "light.hall", "light.kitchen_ceiling", "light.kitchen_island", "light.living_room_ceiling", "light.living_room", "light.living_room_shelf", "light.living_room_sofa", "light.nursery_ceiling", "light.nursery_night", "light.office_desk", "light.party", "light.pool", "light.porch", "light.shelf_main", "light.shelf_1", "light.shelf_2", "light.oven"], "garages": ["cover.garage", "cover.gate"], "locks": ["lock.back_door", "lock.front_door", "lock.guest_room", "lock.shed"]}},
+  {"face": "greeting", "found": {"who": ["person.alex", "person.mia", "person.sam"], "weather": ["weather.home"], "lights": ["light.aquarium", "light.bedroom_lamp", "light.bedroom_ceiling", "light.bulb_1", "light.bulb_2", "light.bulb_3", "light.dining_lamp", "light.bell", "light.garden", "light.guest_room", "light.hall", "light.kitchen_ceiling", "light.kitchen_island", "light.lift_desk", "light.living_room_ceiling", "light.living_room", "light.living_room_shelf", "light.living_room_sofa", "light.nursery_ceiling", "light.nursery_night", "light.office_desk", "light.party", "light.pool", "light.porch", "light.shelf_main", "light.shelf_1", "light.shelf_2", "light.oven"], "garages": ["cover.garage", "cover.gate"], "locks": ["lock.back_door", "lock.front_door", "lock.guest_room", "lock.shed"]}},
   {"face": "stationboard", "found": {"calendars": ["calendar.birthdays", "calendar.family", "calendar.holidays", "calendar.trash"], "departures": ["sensor.bus"]}},
   {"face": "fridgedoor", "found": {"dinner": ["input_select.dinner"], "note": ["input_text.note"]}},
   {"face": "birthdaycake", "found": {"birthdays": ["calendar.birthdays"]}},
@@ -524,6 +533,11 @@
   {"face": "realtank", "entity": "sensor.rain_level", "found": {"amount": ["sensor.rain_amount"]}},
   {"face": "sauna", "entity": "climate.sauna", "found": {"temperature": ["sensor.barrel_sauna_heat"]}},
   {"face": "sauna", "entity": "switch.barrel_sauna", "found": {"temperature": ["sensor.barrel_sauna_heat"]}},
-  {"face": "saunaglass", "entity": "switch.barrel_sauna", "found": {"temperature": ["sensor.barrel_sauna_heat"]}}
+  {"face": "saunaglass", "entity": "switch.barrel_sauna", "found": {"temperature": ["sensor.barrel_sauna_heat"]}},
+  {"face": "glucose", "entity": "sensor.dexcom_glucose", "found": {"trend": ["sensor.dexcom_trend"]}},
+  {"face": "steadyriver", "entity": "sensor.dexcom_glucose", "found": {"trend": ["sensor.dexcom_trend"]}},
+  {"face": "standdesk", "entity": "cover.lift_desk", "found": {"height": ["sensor.lift_desk_height"], "sitkey": ["button.lift_desk_sit"], "standkey": ["button.lift_desk_stand"], "stopkey": ["button.lift_desk_stop"]}},
+  {"face": "deskside", "entity": "cover.lift_desk", "found": {"height": ["sensor.lift_desk_height"], "sitkey": ["button.lift_desk_sit"], "standkey": ["button.lift_desk_stand"], "stopkey": ["button.lift_desk_stop"], "lamp": ["light.lift_desk"]}},
+  {"face": "standdesk", "entity": "number.standing_desk", "found": {}}
  ]
 }
