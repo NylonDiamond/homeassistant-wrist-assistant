@@ -162,6 +162,9 @@ def _gameday(m: Maker, pick: str | None) -> list[Band]:
     if not m.phone:
         house = _Thing(("littlehouse", "homeline"), lambda face: m.free(face, "Who Is Here"), ((6, 7),)) if several else None
         return out + _rows(m, screen, house) + sound + _rows(m, strip) + dots + _rows(m, shopping)
+    # The low tiles are under the board: so an iPad has them in its first column,
+    # and the TV, the lamps and the list fill the other.
+    out += wide(m.free("homeline", "Who Is Here") if several else None, 2) + sound
     side = [one for one in (screen, strip) if one is not None]
     # The list is a narrow slip of paper, beside the TV with the lamps under it.
     high = 10 if len(side) == 2 else 7
@@ -170,7 +173,7 @@ def _gameday(m: Maker, pick: str | None) -> list[Band]:
         out.append([(6, stack), (6, [(shopping.make(shopping.faces[0]), high)])])
     else:
         out += _rows(m, *side) + _rows(m, shopping)
-    return out + sound + dots + wide(m.free("homeline", "Who Is Here") if several else None, 2)
+    return out + dots
 
 
 def _cookout(m: Maker, _pick: Any) -> list[Band]:
@@ -214,7 +217,7 @@ def _chores(m: Maker, _pick: Any) -> list[Band]:
     chart = m.free("starchart", "Star Chart", options=one)
     jobs = m.free("chores", "Chores")
     if m.phone:
-        stars, todo = wide(chart, 10 if one else 7), wide(jobs, 9 if one else 7)
+        stars, todo = wide(chart, 10 if one else 8), wide(jobs, 9 if one else 7)
     else:
         stars, todo = wide(chart, 12 if one else 9), wide(jobs, 13 if one else 8)
     # With nobody in it yet the list is first: it is where the first is added.
@@ -298,7 +301,7 @@ def _lab(m: Maker, _pick: Any) -> list[Band]:
     # The rack's plug before that of one server in it.
     meters.sort(key=lambda row: not has_word(home.text(row), ("rack",)))
     rack = _rows(
-        m, _of(m, _first(meters), "glowtubes", phone=((12, 4),), watch=((12, 5),), label="Rack Power", options={"line": "Watts now"})
+        m, _of(m, _first(meters), "glowtubes", phone=((12, 4),), watch=((12, 5),), label="Rack Power", options={"line": "now"})
     )
     internet = _finds(m, "internet", "Internet", "down", "up", "online")
     net = _free(m, "internet", lambda: internet, ((6, 6),), ((6, 7),)) if internet is not None else None
