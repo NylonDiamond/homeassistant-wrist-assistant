@@ -34,6 +34,8 @@ export interface LiveFit {
   modes?: string[];
   /** An attribute that is true (`has_date`). */
   has?: string;
+  /** Attributes it must have, whatever they say (`team_abbr`). */
+  attributes?: string[];
   /** An attribute that lists one of these (`hvac_modes`). */
   lists?: Record<string, string[]>;
   /** Its number is in one of these units. */
@@ -85,7 +87,7 @@ export interface LiveChoice {
   heat?: number;
 }
 
-export type LiveOptionKind = "choice" | "several" | "switch" | "number" | "marks" | "area" | "page" | "entities" | "sources" | "steps" | "text" | "date" | "book";
+export type LiveOptionKind = "choice" | "several" | "switch" | "number" | "marks" | "area" | "page" | "entities" | "sources" | "steps" | "text" | "date" | "book" | "folder";
 export type LiveValue = string | number | boolean | string[];
 
 /** The lists of the family book an option of kind `book` picks from. */
@@ -277,6 +279,7 @@ function fitHolds(fit: LiveFit, entity: LiveEntity, roles: ReadonlySet<string>):
   if (fit.words && !liveHasWord(nameText(entity), fit.words)) return false;
   if (fit.modes && !hasColorMode(entity, fit.modes)) return false;
   if (fit.has !== undefined && entity.attributes?.[fit.has] !== true) return false;
+  if (fit.attributes && !fit.attributes.every((key) => entity.attributes !== undefined && key in entity.attributes)) return false;
   if (fit.lists && !Object.entries(fit.lists).every(([key, values]) => attributeList(entity, key).some((one) => values.includes(one)))) return false;
   if (fit.units && !fit.units.includes(entity.attributes?.unit_of_measurement as string)) return false;
   if (fit.group && attributeList(entity, "entity_id").length === 0) return false;
@@ -523,6 +526,7 @@ export function liveOptionAccepts(option: LiveOption, value: unknown): LiveValue
     // An id the book has no more stays: the tile then shows nobody. Read as
     // none it would show everybody.
     case "book":
+    case "folder":
       return typeof value === "string" && value !== "" ? value : undefined;
     case "text":
       return typeof value === "string" ? value.trim().slice(0, option.max) : undefined;
@@ -672,16 +676,20 @@ export function liveWithoutPages(tile: WatchPageTile, gone: (pageId: string) => 
  * the look it had before. */
 const SECRET_KEYS: ReadonlySet<string> = new Set(LIVE_FACES.flatMap((face) => face.set.filter((option) => option.secret).map((option) => option.key)));
 
-/** The tile without a password typed on it, and without who of the family book
- * it is about, for a page that leaves the home: shared, exported or sent to the
+/** What only this home knows: who of the family book, and a folder of its
+ * pictures. */
+const HOME_KEYS: readonly string[] = [...LIVE_BOOK_KEYS, "folder"];
+
+/** The tile without a password typed on it, without who of the family book it
+ * is about and without its folder of pictures, for a page that leaves the home: shared, exported or sent to the
  * gallery. The very tile when it has none. The
  * integration does the same (`live_tiles.strip_secrets`). */
 export function liveWithoutSecrets(tile: WatchPageTile): WatchPageTile {
   let out = tile;
   const live = readLive(tile);
   // Another face may have words under such a key ("Who it calls").
-  const words = new Set((live.face === undefined ? undefined : liveFace(live.face))?.set.filter((option) => option.kind !== "book").map((option) => option.key));
-  const isPrivate = (key: string) => SECRET_KEYS.has(key) || ((LIVE_BOOK_KEYS as readonly string[]).includes(key) && !words.has(key));
+  const words = new Set((live.face === undefined ? undefined : liveFace(live.face))?.set.filter((option) => option.kind !== "book" && option.kind !== "folder").map((option) => option.key));
+  const isPrivate = (key: string) => SECRET_KEYS.has(key) || (HOME_KEYS.includes(key) && !words.has(key));
   for (const key of Object.keys(live.set)) if (isPrivate(key)) out = changePart(out, "set", key, undefined);
   return out;
 }

@@ -7,7 +7,7 @@ import { type TemplateResult, css, html, nothing } from "lit";
 import type { EntityRef } from "../model.js";
 import { checkField, entityField, numberField, segField, textField } from "../editors.js";
 import { uiIcon } from "../ui-icons.js";
-import { liveBookPicks, livePicksFor } from "./live-asks.js";
+import { liveBookPicks, liveFolderPicks, livePicksFor } from "./live-asks.js";
 import { liveEnergyPrefs } from "./live-energy.js";
 import { liveEnergyEntities, liveEntityOf, liveFoundRoles, liveRoleEntities } from "./live-home.js";
 import {
@@ -61,6 +61,9 @@ export const LIVE_WORDS = {
   noPicks: "Nothing to pick from here.",
   everybody: "Everybody",
   noBook: "The family book cannot be read just now.",
+  noFolder: "No folder",
+  noFolders: "The folders cannot be read just now.",
+  emptyFolders: "No folder of Home Assistant's media has pictures yet. JPG, PNG, WebP and GIF can be shown.",
 } as const;
 
 /** Why there is nothing to tick, by the kind of thing. */
@@ -248,6 +251,17 @@ function renderOption(host: TileSettingsHost, face: LiveFace, option: LiveOption
       const says = asking ? undefined : picks === undefined ? LIVE_WORDS.noBook : picks.length === 0 ? LIVE_BOOK_WORDS[key].none : undefined;
       return html`${menuField(option.label, {
         options: [{ value: "", label: LIVE_WORDS.everybody }, ...(known ? [] : [{ value: held, label: now, disabled: true }]), ...(picks ?? []).map((one) => ({ value: one.value, label: one.name }))],
+        selected: held,
+      }, (v) => set(v === "" ? null : v))}${says === undefined ? why : html`<div class="hint ts-under" role="status">${says}</div>`}`;
+    }
+    case "folder": {
+      const { picks, asking } = liveFolderPicks(host);
+      const held = typeof value === "string" ? value : "";
+      const known = held === "" || picks?.some((one) => one.value === held) === true;
+      const says = asking ? undefined : picks === undefined ? LIVE_WORDS.noFolders : picks.length === 0 ? LIVE_WORDS.emptyFolders : undefined;
+      return html`${menuField(option.label, {
+        options: [{ value: "", label: LIVE_WORDS.noFolder }, ...(known ? [] : [{ value: held, label: picks === undefined ? (asking ? LIVE_WORDS.asking : "The one picked before") : "A folder that is gone", disabled: true }]),
+          ...(picks ?? []).map((one) => ({ value: one.value, label: one.count === undefined ? one.name : `${one.name} (${one.count})` }))],
         selected: held,
       }, (v) => set(v === "" ? null : v))}${says === undefined ? why : html`<div class="hint ts-under" role="status">${says}</div>`}`;
     }

@@ -138,7 +138,7 @@ describe("a still that asks", () => {
 });
 
 describe("the table", () => {
-  it("has 287 faces and 42 pages", () => {
-    expect([LIVE_FACES.length, LIVE_PAGES.length]).toEqual([287, 42]);
+  it("has 291 faces and 42 pages", () => {
+    expect([LIVE_FACES.length, LIVE_PAGES.length]).toEqual([291, 42]);
   });
 });
