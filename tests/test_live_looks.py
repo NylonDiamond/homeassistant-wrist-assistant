@@ -404,9 +404,8 @@ def test_an_older_app_gets_no_first_face_it_cannot_draw() -> None:
 
 
 def test_the_looks_are_the_boards_of_the_round() -> None:
-    looks = lt.LOOK_FACES - lt.SUBJECT_FACES
-    boards = {lt.FACES[face]["board"] for face in looks}
-    assert boards == set(range(41, 53)) and len(looks) == 196
+    boards = {lt.FACES[face]["board"] for face in lt.LOOK_FACES}
+    assert boards == set(range(41, 55)) and len(lt.LOOK_FACES) == 208
 
 
 def test_every_feel_and_season_reads() -> None:

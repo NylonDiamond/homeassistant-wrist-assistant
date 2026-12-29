@@ -59,13 +59,13 @@ def test_the_table_is_the_panels_byte_for_byte() -> None:
 
 
 def test_the_table_has_every_look_and_page() -> None:
-    assert (len(lt.FACES), len(lt.PAGES)) == (293, 48)
+    assert (len(lt.FACES), len(lt.PAGES)) == (299, 48)
     # What a rule may say. A new word here needs a line in _fit_holds, in _score
     # and _shows, and in the panel and the apps.
     fits = {key for face in lt.FACES.values() for fit in face["fits"] for key in fit}
     assert fits == {
         "none", "domains", "classes", "noClass", "features", "numeric", "words", "roles", "modes", "has", "first",
-        "lists", "units", "group",
+        "lists", "units", "group", "attributes",
     }
     roles = {key for face in lt.FACES.values() for role in face["with"] for key in role}
     assert roles - {"role", "label", "what", "many", "needed", "find"} == {"domains", "classes", "words", "named", "not", "own", "all", "apart"}
@@ -348,6 +348,21 @@ def test_who_of_the_family_book_it_is_stays_in_the_home(monkeypatch) -> None:
     # A new tile leaves everybody out, and keeps an id as it is.
     made = [lt.live_fields("count", {"id": OWN}, options={"kid": one})["live"].get("set") for one in (None, "emma2345")]
     assert made == [None, {"kid": "emma2345"}]
+
+
+def test_the_folder_of_its_pictures_stays_in_the_home() -> None:
+    folder = "media-source://media_source/local/family"
+
+    def left(live):
+        return lt.strip_secrets(_live("1", OWN, live)).get("live")
+
+    assert left({"face": "photoframe", "set": {"folder": folder, "frame": "black"}}) == {"face": "photoframe", "set": {"frame": "black"}}
+    # Also after another look was picked, and of a face this version does not know.
+    assert left({"face": "lamp", "set": {"folder": folder}}) == {"face": "lamp"} == left({"face": "lamp"})
+    assert left({"face": "later", "set": {"folder": folder}}) == {"face": "later"}
+    for face in lt.TABLE["faces"]:
+        for option in face["set"]:
+            assert (option["kind"] == "folder") == (option["key"] == "folder")
 
 
 def test_every_book_option_names_a_list_of_the_book() -> None:

@@ -54,7 +54,12 @@ export interface LiveAnswers {
    * integration has no book. A page is read again when the book changes, and
    * the old one stays until the new one is here. */
   book: (page: LiveBookPage, more?: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>> | null | undefined;
+  /** The pictures of a folder of Home Assistant's media, the newest first. */
+  frames: (folder: string) => readonly LiveFrameRow[] | undefined;
+  /** One of them as an address, and when it was taken where it says so. */
+  framePicture: (id: string) => { url: string; taken: Date | undefined } | undefined;
 }
+export interface LiveFrameRow { id: string; name: string }
 export type LiveBookPage = "chores" | "meals" | "baby" | "medicines";
 
 // ── the keys of the integration's counts ─────────────────────────────────
@@ -93,6 +98,10 @@ export const askForecast = (weather: string, kind: "daily" | "hourly"): LiveAsk 
 
 export const askBook = (page: LiveBookPage, more: Readonly<Record<string, unknown>> = {}): LiveAsk =>
   ({ key: `book ${page} ${JSON.stringify(more)}`, message: { ...more, type: `${WA}/${page}_get` }, good: MINUTE, isBook: true });
+export const askFrames = (folder: string): LiveAsk => ({ key: `${WA}/frame_list ${folder}`, message: { type: `${WA}/frame_list`, source: folder }, good: 10 * MINUTE });
+/** Its id on the socket is `entry`: `id` is the message's own. */
+export const askFramePicture = (id: string): LiveAsk => ({ key: `${WA}/frame_picture ${id}`, message: { type: `${WA}/frame_picture`, entry: id, width: FRAME_WIDTH }, good: 24 * 60 * MINUTE });
+const FRAME_WIDTH = 600;
 
 // ── what was asked ───────────────────────────────────────────────────────
 
@@ -249,6 +258,11 @@ export function liveAnswersOf(connection: Connection | undefined, asked: (ask: L
       if (answer === undefined) return isMissing(connection, ask) ? null : undefined;
       return typeof answer === "object" && answer !== null ? (answer as Row) : undefined;
     },
+    frames: (folder) => when(read(askFrames(folder)), (answer) => rowsOf(of(answer, "pictures")).flatMap((row) => (text(row.id) === "" ? [] : [{ id: text(row.id), name: text(row.name) }]))),
+    framePicture: (id) => when<{ url: string; taken: Date | undefined } | undefined>(read(askFramePicture(id)), (answer) => {
+      const [jpeg, at] = [text(of(answer, "jpeg")), number(of(answer, "at"))];
+      return jpeg === "" ? undefined : { url: `data:image/jpeg;base64,${jpeg}`, taken: at === undefined ? undefined : new Date(at * 1000) };
+    }),
   };
 }
 

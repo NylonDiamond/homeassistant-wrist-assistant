@@ -45,6 +45,7 @@ const LOOKS: Readonly<Record<number, string>> = {
     "thirstbeds aquaglass hencoop weeklids nightdive",
   52: "brassplate wordrings eclipse knifeswitch cardhand glowtubes spiritlevel marblejar litsign litwords hundreddots telegraph " +
     "datestamp scenedice woodruler arcadestick",
+  53: "gamescore stadiumboard photoframe photofull announce intercom",
 };
 const PAGES = ["home", "security", "night", "climate", "tv", "lights", "cleaning", "energy", "family", "morning", "kitchen", "outside", "car",
   "now", "shades", "office", "nursery", "guests", "away", "party", "pets", "pool", "upkeep"];
@@ -73,7 +74,7 @@ function words(): [string, string][] {
 
 describe("the table", () => {
   it("has every face and page once", () => {
-    expect(LIVE_FACES).toHaveLength(293);
+    expect(LIVE_FACES).toHaveLength(299);
     expect(LIVE_FACES.filter((f) => !liveIsLook(f)).map((f) => f.id).sort()).toEqual([...FACES].sort());
     for (const [board, ids] of Object.entries(LOOKS)) expect(LIVE_FACES.filter((f) => f.board === Number(board)).map((f) => f.id), board).toEqual(ids.split(" "));
     // The later pages stand after the first ones, on boards of their own.
@@ -83,8 +84,8 @@ describe("the table", () => {
     expect(new Set(LIVE_PAGES.map((p) => p.id)).size).toBe(LIVE_PAGES.length);
   });
 
-  it("covers boards 1 to 23, 31 to 38, 41 to 52 and 54", () => {
-    expect([...new Set(LIVE_FACES.flatMap((f) => (f.board === null ? [] : [f.board])))].sort((a, b) => a - b)).toEqual([...upTo(1, 23), ...upTo(31, 38), ...upTo(41, 52), 54]);
+  it("covers boards 1 to 23, 31 to 38 and 41 to 54", () => {
+    expect([...new Set(LIVE_FACES.flatMap((f) => (f.board === null ? [] : [f.board])))].sort((a, b) => a - b)).toEqual([...upTo(1, 23), ...upTo(31, 38), ...upTo(41, 54)]);
   });
 
   it("says of every face what kind of look it is", () => {
@@ -119,9 +120,10 @@ describe("the table", () => {
       }
       for (const o of f.set) {
         if (o.kind === "book") expect(["kid", "baby", "who"], `${f.id} ${o.key}`).toContain(o.key);
+        if (o.kind === "folder") expect([o.key, o.default], f.id).toEqual(["folder", null]);
         if (o.kind === "choice" || o.kind === "several") expect(new Set(o.choices?.map((c) => c.value)).size, `${f.id} ${o.key}`).toBe(o.choices!.length);
         // Without one, what it does by itself is said beside it.
-        if (o.default === null) expect(o.auto === true || o.kind === "area" || o.kind === "page" || o.kind === "book" || o.kind === "date" || o.why?.startsWith("Empty: ") === true, `${f.id} ${o.key}`).toBe(true);
+        if (o.default === null) expect(o.auto === true || o.kind === "area" || o.kind === "page" || o.kind === "book" || o.kind === "folder" || o.kind === "date" || o.why?.startsWith("Empty: ") === true, `${f.id} ${o.key}`).toBe(true);
         else expect(liveOptionAccepts(o, o.default), `${f.id} ${o.key}`).toEqual(o.default);
         for (const [key, value] of Object.entries(o.when ?? {})) expect(liveOptionAccepts(option(f.id, key), value)).toBe(value);
         for (const step of o.choices?.flatMap((c) => c.steps ?? []) ?? []) expect(liveRole(f, step.role), `${f.id} ${step.key}`).toBeDefined();
@@ -206,6 +208,9 @@ describe("which face an entity has", () => {
     expect(fits({ units: ["kWh"] }, entity("sensor.a", undefined, { unit_of_measurement: "W" }))).toBe(false);
     expect(fits({ group: true }, entity("light.a", undefined, { entity_id: ["light.b"] }))).toBe(true);
     expect(fits({ group: true }, entity("light.a"))).toBe(false);
+    // An attribute counts when it is there, also with nothing in it.
+    expect(fits({ attributes: ["team_abbr", "date"] }, entity("sensor.a", undefined, { team_abbr: "HAR", date: null }))).toBe(true);
+    expect(fits({ attributes: ["team_abbr", "date"] }, entity("sensor.a", undefined, { date: "2026-12-16" }))).toBe(false);
   });
 
   it("offers one of a season only in it, by the home's own day", () => {
