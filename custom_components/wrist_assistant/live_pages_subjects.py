@@ -14,6 +14,8 @@ of their own:
   a gate or a shed may stand in the same garden;
 - the number of a **tank** is only on Cookout when it is gas, and a **scale** only
   on Health when it is one for people;
+- where a page names an older look, the tile has the Modern one in its place on
+  every device that draws that (``Maker.modern``);
 - no name of a child, a baby or a person is written on a tile: what is kept is
   the id the book gave them.
 
@@ -28,9 +30,13 @@ from typing import Any
 
 from .live_home import Home, Row
 from .live_page_maker import Band, Maker, wide
-from .live_pages_looks import _by_name, _can, _first, _free, _lamps_dots, _of, _rows, _speaks, _stack, _Thing, _timer
-from .live_pages_more import _finds, _low, _opens
-from .live_tiles import face_fits, has_word, is_numeric, name_text
+from .live_pages_looks import _by_name, _can, _first, _lamps_dots, _speaks, _timer
+from .live_pages_more import _finds, _low, _opens, _printer
+from .live_rows import free as _free
+from .live_rows import rows_of as _rows
+from .live_rows import thing as _of
+from .live_rows import whole as _whole
+from .live_tiles import domain_of, face_fits, has_word, is_numeric, name_text
 
 # At most this many of each on one page.
 MAX_STRIP = 6
@@ -150,68 +156,49 @@ def _gameday(m: Maker, pick: str | None) -> list[Band]:
     team = next((row for row in teams if row["id"] == pick), _first(teams))
     if team is None:
         return []
-    out = _rows(m, _of(m, team, "stadiumboard", phone=((12, 6),), watch=((12, 8),), in_room=False))
+    out = _rows(m, _of(m, team, "stadiumboard", phone=((12, 9), (12, 8), (12, 5)), watch=((12, 7),), in_room=False))
     tv = _first(home.tvs())
     room = (tv["area_id"] if tv is not None else None) or next(iter(home.rooms_of("living")), None)
-    screen = _of(m, tv, "tubetv", "tv", phone=((6, 6), (12, 6)), watch=((6, 7), (12, 7)), label="TV")
+    screen = _of(m, tv, "tubetv", "tv", phone=((12, 5),), watch=((12, 6),), label="TV")
     colors = [row for row in home.lights(room) if face_fits("shelfstrip", row)][:MAX_STRIP] if room is not None else []
-    strip = _of(
-        m, _first(colors), "shelfstrip", phone=((6, 4), (12, 4)), watch=((12, 4),), label="Team Lights",
-        roles={"lights": [row["id"] for row in colors]} if len(colors) > 1 else None,
-    )
-    # A home whose lamps have no colors has them as dots.
-    dots = [] if colors else _lamps_dots(m, room)
+    # One strip in the team's color; more lamps than one are dots.
+    strip = _of(m, colors[0], "shelfstrip", phone=((12, 4),), watch=((12, 5),), label="Team Lights") if len(colors) == 1 else None
+    dots = [] if strip is not None else _lamps_dots(m, room)
     speaker = (_speaks(home, room) if room is not None else None) or (tv if tv is not None and _can(tv, 4) else None)
     sound = _rows(m, _of(m, speaker, "soundbar", phone=((12, 2),), watch=((12, 3),), label="Sound"))
     lists = _by_name(home.of("todo"), _PARTY)
-    shopping = _of(
-        m, _first(lists) or home.shopping(), "receiptlist", "todo", phone=((6, 10), (6, 7), (12, 10)), watch=((12, 11),), in_room=False,
-    )
-    several = len(home.people()) >= 2
-    if not m.phone:
-        house = _Thing(("littlehouse", "homeline"), lambda face: m.free(face, "Who Is Here"), ((6, 7),)) if several else None
-        return out + _rows(m, screen, house) + sound + _rows(m, strip) + dots + _rows(m, shopping)
-    # The low tiles are under the board: so an iPad has them in its first column,
-    # and the TV, the lamps and the list fill the other.
-    out += wide(m.free("homeline", "Who Is Here") if several else None, 2) + sound
-    side = [one for one in (screen, strip) if one is not None]
-    # The list is a narrow slip of paper, beside the TV with the lamps under it.
-    high = 10 if len(side) == 2 else 7
-    stack = _stack(m, side, 6, high) if shopping is not None and screen is not None else None
-    if stack is not None and shopping is not None:
-        out.append([(6, stack), (6, [(shopping.make(shopping.faces[0]), high)])])
-    else:
-        out += _rows(m, *side) + _rows(m, shopping)
-    return out + dots
+    shopping = _of(m, _first(lists) or home.shopping(), "todo", phone=((12, 8),), watch=((12, 6),), in_room=False)
+    house = m.free("homeline", "Who Is Here") if len(home.people()) >= 2 else None
+    return [
+        *out, *_rows(m, screen), *sound, *wide(house, _low(m)), *_rows(m, strip), *dots, *_rows(m, shopping),
+    ]
 
 
 def _cookout(m: Maker, _pick: Any) -> list[Band]:
     """The grill, and what is around it. Nothing starts the grill, and no gate
     or shed is here, though they stand in the same garden."""
-    home, low = m.home, _low(m)
+    home = m.home
     probes = _probes(home)
     if not probes:
         return []
     name = str(probes[0].get("device_name") or "")
     grill = m.free("grill", name if 0 < len(name) <= 20 else "Grill", {"probes": [row["id"] for row in probes]}, held=("probes",))
-    out = wide(grill, 6 if m.phone else 7)
+    out = _rows(m, _whole(m, grill, *(((12, 9), (12, 8), (12, 6)) if m.phone else ((12, 7),))))
     timer = _timer(home, *_GRILLS) or _timer(home, "food", "cooking", "cook", "kitchen", "oven", "egg") or _first(home.timers())
     tanks = [row for row in home.of("sensor") if face_fits("realtank", row) and has_word(home.text(row), _GAS) and is_numeric(row)]
     # The percent before the pounds of the same bottle.
     tanks.sort(key=lambda row: row["attributes"].get("unit_of_measurement") != "%")
     out += _rows(
         m,
-        _of(m, timer, "eggtimer", phone=((6, 6), (12, 6)), watch=((6, 7),), in_room=False),
-        _of(m, _first(tanks), "realtank", phone=((6, 6), (12, 5)), watch=((6, 7),), label="Grill Gas"),
+        _of(m, timer, "eggtimer", phone=((6, 6), (12, 4)), watch=((6, 5),), in_room=False),
+        _of(m, _first(tanks), "realtank", phone=((6, 5), (12, 4)), watch=((6, 6),), label="Grill Gas"),
     )
     out += wide(m.weather(), 3)
     lit = _seat(home, home.lights)
     if lit is not None:
         out += _lamps_dots(m, lit, f"{home.area_names[lit]} Lights")
     loud = _seat(home, home.speaker)
-    radio = _of(m, home.speaker(loud) if loud is not None else None, "tunerdial", "player", phone=((12, 4),), watch=((12, 5),))
-    if radio is not None and radio.faces[0] == "player":
-        return out + wide(radio.make("player"), low)
+    radio = _of(m, home.speaker(loud) if loud is not None else None, "tunerdial", "player", phone=((12, 3),), watch=((12, 4),))
     return out + _rows(m, radio)
 
 
@@ -220,22 +207,15 @@ def _chores(m: Maker, _pick: Any) -> list[Band]:
     home = m.home
     if home.book is None:
         return []
-    kids = _held(home, "kids")
-    # The list knows by itself what one child is; the chart is told.
-    one = {"kid": kids[0]} if len(kids) == 1 else None
-    chart = m.free("starchart", "Star Chart", options=one)
-    jobs = m.free("chores", "Chores")
-    if m.phone:
-        stars, todo = wide(chart, 10 if one else 8), wide(jobs, 9 if one else 7)
-    else:
-        stars, todo = wide(chart, 12 if one else 9), wide(jobs, 13 if one else 8)
-    # With nobody in it yet the list is first: it is where the first is added.
-    out = stars + todo if m.phone and kids else todo + stars
+    # The list shows an only child large by itself, and a second one later.
+    one = len(_held(home, "kids")) == 1
+    high = (9 if one else 7) if m.phone else (13 if one else 8)
+    out = wide(m.free("chores", "Chores"), high)
     calendars = [row for row in home.calendars() if not has_word(name_text(row), _FEAST)]
-    if len(calendars) >= 2:
-        lines = {"calendars": [row["id"] for row in calendars[:MAX_LINES]]}
-        return out + wide(m.free("familylines", "The Family's Day", lines, held=("calendars",)), 6 if m.phone else 7)
-    return out + wide(m.entity("calendar", calendars[0]) if calendars else None, 4 if m.phone else 6)
+    if not calendars:
+        return out
+    lines = {"calendars": [row["id"] for row in calendars[1:MAX_LINES]]}
+    return out + wide(m.entity("calendar", calendars[0], "The Family's Day" if len(calendars) > 1 else None, lines), 5 if m.phone else 6)
 
 
 def _health(m: Maker, _pick: Any) -> list[Band]:
@@ -243,22 +223,21 @@ def _health(m: Maker, _pick: Any) -> list[Band]:
     home = m.home
     if home.book is None:
         return []
-    river = _of(m, _glucose(home), "steadyriver", phone=((12, 6),), watch=((12, 8),), label="Blood Sugar", in_room=False)
-    out = _rows(m, river)
-    out += wide(m.free("medicines", "Medicines"), (6 if out else 7) if m.phone else 8)
-    night = _first(row for row in home.of("sensor") if face_fits("nightdive", row))
-    out += _rows(m, _of(m, night, "nightdive", phone=((12, 4),), watch=((12, 6),), label="Last Night", in_room=False))
-    scale = _of(m, _scale(home), "stepscale", phone=((6, 3),), watch=((12, 4),), label="Weight", in_room=False)
+    out = _rows(m, _of(m, _glucose(home), "steadyriver", phone=((12, 8), (12, 6)), watch=((12, 7),), label="Blood Sugar", in_room=False))
+    medicines = _rows(m, _whole(m, m.free("medicines", "Medicines"), (12, 7) if m.phone else (12, 8)))
+    if not out and _held(home, "medicines"):
+        # What to take next is what the page is about then.
+        out, medicines = medicines, []
+    night = _of(m, _first(row for row in home.of("sensor") if face_fits("nightdive", row)), "nightdive",
+                phone=((12, 4),) if out else ((12, 7),), watch=((12, 5),) if out else ((12, 8),), label="Last Night", in_room=False)
+    out += _rows(m, night) + medicines
+    scale = _of(m, _scale(home), "stepscale", phone=((6, 4),), watch=((6, 5), (12, 3)), label="Weight", in_room=False)
+    water = _free(m, "handtally", lambda: m.free("handtally", "Water", options={"name": "Glasses of water", "of": 8}),
+                  ((6, 4), (6, 5), (12, 2)), ((6, 6), (12, 3)))
     # A fan that cleans the air knows how clean it is.
     fans = [row for row in home.of("fan") if face_fits("hazeview", row)]
-    air = _of(m, _first([*fans, *home.air()]), "hazeview", "sensor", phone=((6, 6), (12, 5)), watch=((12, 5),), in_room=False)
-    if not m.phone:
-        return out + _rows(m, scale) + _rows(m, air)
-    water = _free(m, "handtally", lambda: m.free("handtally", "Glasses of Water", options={"name": "Glasses of water"}), ((6, 3),))
-    stack = _stack(m, [scale, water], 6, 6) if scale is not None and air is not None else None
-    if stack is not None and air is not None:
-        return [*out, [(6, stack), (6, [(air.make(air.faces[0]), 6)])]]
-    return out + _rows(m, water, scale or air)
+    air = _of(m, _first([*fans, *home.air()]), "hazeview", "sensor", phone=((12, 2),), watch=((12, 3),), in_room=False)
+    return out + _rows(m, scale, water) + _rows(m, air)
 
 
 def _baby(m: Maker, pick: str | None) -> list[Band]:
@@ -269,33 +248,23 @@ def _baby(m: Maker, pick: str | None) -> list[Band]:
     babies = _held(home, "babies")
     # Of twins the first one's page; each tile can be set to the other.
     whose = {"baby": babies[0]} if len(babies) > 1 else None
-    day, log = m.free("babyday", "The Day", options=whose), m.free("babylog", "Baby's Log", options=whose)
+    log = m.free("babylog", "Baby's Log", options=whose)
+    out = _rows(m, _whole(m, log, *(((12, 9), (12, 8), (12, 6)) if m.phone else ((12, 10),))))
     room = pick or next(iter(home.rooms_for(*_CRIB)), None)
-    camera = lamp = warm = None
-    sounds: list[Band] = []
-    if room is not None:
-        cameras = [row for row in home.cameras() if row["area_id"] == room]
-        if cameras:
-            camera = _Thing(("camera",), lambda _face: m.camera(cameras) or {}, ((6, 4), (12, 5)) if m.phone else ((12, 6),))
-        lights = sorted(home.lights(room), key=lambda row: (not has_word(name_text(row), _NIGHT), not face_fits("moonlamp", row)))
-        # A short name: beside the camera there is room for one word.
-        lamp = _of(m, _first(lights), "moonlamp", "light", phone=((6, 2), (6, 5), (12, 2)), watch=((6, 7), (12, 3)), label="Lamp")
-        cat = _first([*home.of("climate", area=room), *home.of("sensor", classes={"temperature"}, area=room)])
-        warm = _of(m, cat, "cozycat", phone=((6, 6), (6, 5)), watch=((6, 7),), label=home.area_names[room][:20])
-        speaker = _speaks(home, room, 512)
-        sounds = _rows(m, _of(m, speaker, "sleepsounds", phone=((12, 4),), watch=((12, 5),), label="Sleep Sounds"))
+    if room is None:
+        return out
+    out += wide(m.camera([row for row in home.cameras() if row["area_id"] == room]), 5 if m.phone else 6)
+    lights = sorted(home.lights(room), key=lambda row: (not has_word(name_text(row), _NIGHT), not face_fits("moonlamp", row)))
+    lamp = _of(m, _first(lights), "moonlamp", phone=((6, 4), (12, 2)), watch=((6, 5), (12, 3)), label="Night Light")
+    speaker = _speaks(home, room, 512)
+    sounds = _of(m, speaker, "sleepsounds", phone=((6, 4), (12, 5)), watch=((12, 4),), label="Sleep Sounds")
+    warm = _first([*home.of("climate", area=room), *home.of("sensor", classes={"temperature"}, area=room)])
+    look = "climate" if warm is not None and domain_of(warm["id"]) == "climate" else "sensor"
+    heat = _of(m, warm, look, phone=((6, 4), (6, 5), (12, 2)), watch=((6, 5), (12, 3)), label=home.area_names[room][:20])
     if not m.phone:
-        return [*wide(log, 10), *_rows(m, camera), *_rows(m, lamp, warm), *sounds, *wide(day, 12)]
-    out = wide(day, 8) + wide(log, 4)
-    side = [one for one in (camera, lamp) if one is not None]
-    stack = _stack(m, side, 6, 6) if warm is not None and len(side) == 2 else None
-    if stack is not None and warm is not None:
-        out.append([(6, stack), (6, [(warm.make("cozycat"), 6)])])
-    elif camera is not None and warm is None:
-        out += _rows(m, camera) + _rows(m, lamp)
-    else:
-        out += _rows(m, *side, warm)
-    return out + sounds
+        return out + _rows(m, lamp, heat) + _rows(m, sounds)
+    door = _of(m, _first(home.of("binary_sensor", classes={"door", "opening"}, area=room)), "opening", phone=((6, 4),), label="Door")
+    return out + _rows(m, lamp, sounds) + _rows(m, heat, door)
 
 
 def _lab(m: Maker, _pick: Any) -> list[Band]:
@@ -305,26 +274,32 @@ def _lab(m: Maker, _pick: Any) -> list[Band]:
     blocker = _blocker(home)
     if servers is None and blocker is None:
         return []
-    out = wide(servers, 5 if m.phone else 6)
+    tall = ((12, 8), (12, 5)) if m.phone else ((12, 7),)
+    out = _rows(m, _whole(m, servers, *tall)) if servers is not None else []
     meters = [row for row in home.of("sensor", classes={"power"}) if has_word(home.text(row), _RACK) and is_numeric(row)]
     # The rack's plug before that of one server in it.
     meters.sort(key=lambda row: not has_word(home.text(row), ("rack",)))
-    rack = _rows(
-        m, _of(m, _first(meters), "glowtubes", phone=((12, 4),), watch=((12, 5),), label="Rack Power", options={"line": "now"})
-    )
+    rack = _of(m, _first(meters), "glowtubes", phone=((6, 4), (12, 2)), watch=((12, 3),), label="Rack Power", in_room=False)
     internet = _finds(m, "internet", "Internet", "down", "up", "online")
-    net = _free(m, "internet", lambda: internet, ((6, 6),), ((6, 7),)) if internet is not None else None
-    moth = _of(m, blocker, "mothlamp", phone=((6, 6), (12, 6)), watch=((6, 7), (12, 7)), in_room=False)
+    printer = _printer(m) if m.phone else None
+    moth = _of(m, blocker, "mothlamp", phone=((6, 4), (12, 5)), watch=((6, 5), (12, 6)), in_room=False)
     if servers is None:
-        # The lamp is the first thing then.
-        out += _rows(m, moth) + rack + _rows(m, net)
+        # The ad blocker is the first thing then.
+        moth = _of(m, blocker, "mothlamp", phone=((12, 5),), watch=((12, 6),), in_room=False)
+        out += _rows(m, moth)
+        moth = None
+    net = _whole(m, internet, (6, 5) if m.phone else (6, 6))
+    if m.phone:
+        out += _rows(m, net, _whole(m, printer, (6, 5))) + _rows(m, moth, rack)
     else:
-        out += rack + _rows(m, net, moth)
+        out += _rows(m, net, moth) + _rows(m, rack)
     out += wide(_finds(m, "updates", "Updates", "updates"), _low(m))
+    if m.phone:
+        out += wide(_finds(m, "batteries", "Batteries", "batteries"), 4)
     ink = _first(row for row in home.of("sensor") if face_fits("inkbottles", row))
     name = str(ink.get("device_name") or "") if ink is not None else ""
     return out + _rows(
-        m, _of(m, ink, "inkbottles", phone=((12, 5),), watch=((12, 7),), label=name if 0 < len(name) <= 24 else "Printer Ink"),
+        m, _of(m, ink, "inkbottles", phone=((12, 5),), watch=((12, 6),), label=name if 0 < len(name) <= 24 else "Printer Ink"),
     )
 
 

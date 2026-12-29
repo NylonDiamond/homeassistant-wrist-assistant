@@ -1,11 +1,7 @@
-"""The six pages of ``live_pages_subjects.py``: laid out as the mocks show them,
-offered to a home that has the thing or keeps the family book, suggested early
+"""The six pages of ``live_pages_subjects.py``: laid out as
+``page_rows.json`` has them, offered to a home that has the thing or keeps the family book, suggested early
 only when there is something in it, and never with a tile that starts a grill,
-stops a server or opens the gate in the garden.
-
-``_MOCKS`` is ``pages/subjects.js`` of the app repo's
-``docs/new-subjects-mocks-2026-12`` in rows of ``face columns x rows``, from the
-house of ``live_home_subject_rows.py``."""
+stops a server or opens the gate in the garden."""
 
 from __future__ import annotations
 
@@ -17,43 +13,24 @@ import pytest
 from live_home_pages_rows import PAGE_ENERGY, PERCENT, PLAYS
 from live_home_rows import DIM, FLOORS, thing
 from live_home_subject_rows import BOOK, EMPTY_BOOK, SUBJECT_AREAS, game, subjects_home
-from test_live_pages import _check_every_page, _face, _faults, _home, _of, _page, lib  # noqa: F401
 from test_live_pages import KINDS as _KINDS
-from test_live_pages_more import _rows, _tiles
+from test_live_pages import (  # noqa: F401
+    _check_every_page,
+    _check_rows,
+    _face,
+    _faults,
+    _home,
+    _of,
+    _page,
+    _rows,
+    lib,
+)
+from test_live_pages_more import _tiles
 
 _NAMES = ("gameday", "cookout", "chores", "health", "baby", "lab")
 _OF_THE_BOOK = ("chores", "health", "baby")
 _PATIO = [{"id": "patio", "name": "Patio"}]
 _NURSERY = [{"id": "nursery", "name": "Nursery"}]
-
-# A column of two tiles beside a high one is told as the row it starts in and
-# the row its second one starts in.
-_MOCKS: dict[str, tuple[list[str], list[str]]] = {
-    "gameday": (
-        ["stadiumboard 12x6", "homeline 12x2", "soundbar 12x2", "tubetv 6x6, receiptlist 6x10", "shelfstrip 6x4"],
-        ["stadiumboard 12x8", "tubetv 6x7, littlehouse 6x7", "soundbar 12x3", "shelfstrip 12x4", "receiptlist 12x11"],
-    ),
-    "cookout": (
-        ["grill 12x6", "eggtimer 6x6, realtank 6x6", "weather 12x3", "lampdots 12x2", "tunerdial 12x4"],
-        ["grill 12x7", "eggtimer 6x7, realtank 6x7", "weather 12x3", "lampdots 12x3", "tunerdial 12x5"],
-    ),
-    "chores": (
-        ["starchart 12x8", "chores 12x7", "familylines 12x6"],
-        ["chores 12x8", "starchart 12x9", "familylines 12x7"],
-    ),
-    "health": (
-        ["steadyriver 12x6", "medicines 12x6", "nightdive 12x4", "stepscale 6x3, hazeview 6x6", "handtally 6x3"],
-        ["steadyriver 12x8", "medicines 12x8", "nightdive 12x6", "stepscale 12x4", "hazeview 12x5"],
-    ),
-    "baby": (
-        ["babyday 12x8", "babylog 12x4", "camera 6x4, cozycat 6x6", "moonlamp 6x2", "sleepsounds 12x4"],
-        ["babylog 12x10", "camera 12x6", "moonlamp 6x7, cozycat 6x7", "sleepsounds 12x5", "babyday 12x12"],
-    ),
-    "lab": (
-        ["serverrack 12x5", "glowtubes 12x4", "internet 6x6, mothlamp 6x6", "updates 12x2", "inkbottles 12x5"],
-        ["serverrack 12x6", "glowtubes 12x5", "internet 6x7, mothlamp 6x7", "updates 12x3", "inkbottles 12x7"],
-    ),
-}
 
 
 def _full(lib, without: tuple[str, ...] = (), book=BOOK):  # noqa: F811
@@ -72,11 +49,11 @@ def _choices(lib, home, **more):  # noqa: F811
 
 
 @pytest.mark.parametrize("name", _NAMES)
-def test_the_mocks_house_gives_the_mocks_page(lib, name: str) -> None:  # noqa: F811
+def test_the_mocks_house_gives_the_page(lib, name: str) -> None:  # noqa: F811
     home = _full(lib)
-    for kind, drawn in zip(_KINDS, _MOCKS[name], strict=True):
-        page = _page(lib, home, name, kind)
-        assert _rows(lib, home, page) == drawn, kind
+    pages = {kind: _page(lib, home, name, kind) for kind in _KINDS}
+    _check_rows(name, {kind: _rows(lib, home, page) for kind, page in pages.items()})
+    for kind, page in pages.items():
         assert _faults(lib, home, page, kind) == []
         assert (page["name"], page["switcherIcon"]) == (lib.tiles.PAGES[name]["name"], lib.tiles.PAGES[name]["icon"])
 
@@ -150,9 +127,9 @@ def test_an_app_from_before_them_is_not_offered_them(lib) -> None:  # noqa: F811
     assert len(_choices(lib, home, subjects=False)) == 42
     assert not {*_NAMES} & {page["kind"] for page in lib.pad.pad_choices(home, subjects=False)}
     for version, build, platform, kind, draws in (
-        ("3.3.0", "8", "ios", "iphone", False), ("3.3.0", "9", "ios", "iphone", True), ("3.3.0", "9", None, "watch", True),
+        ("3.3.0", "9", "ios", "iphone", False), ("3.3.0", "10", "ios", "iphone", True), ("3.3.0", "10", None, "watch", True),
         ("3.3.1", "1", None, "watch", True), ("3.2.9", "99", None, "iphone", False), (None, None, None, "iphone", False),
-        ("0.2.0", "9", "android", "iphone", False), ("3.3.0", "100000007", "wearos", "watch", True), ("3.3.0", "100000006", "wearos", "watch", False),
+        ("0.2.0", "9", "android", "iphone", False), ("3.3.0", "100000008", "wearos", "watch", True), ("3.3.0", "100000007", "wearos", "watch", False),
     ):
         assert lib.tiles.draws_subjects(version, build, platform, kind) is draws, (version, build, platform)
 
@@ -190,7 +167,7 @@ def test_nothing_starts_a_grill_stops_a_server_or_opens_a_gate(lib) -> None:  # 
             for tile in page["items"]:
                 domain = tile["entityId"].split(".")[0]
                 assert domain not in ("cover", "lock", "alarm_control_panel", "script", "scene", "button", "automation", "vacuum"), (name, tile["entityId"])
-                assert domain != "switch" or _face(lib, home, tile) == "mothlamp", (name, tile["entityId"])
+                assert domain != "switch" or _face(lib, home, tile) == "adblock", (name, tile["entityId"])
             assert "switch.smoker" not in json.dumps(page) and "patio_gate" not in json.dumps(page)
 
 
@@ -207,16 +184,16 @@ def test_what_looks_alike_is_left_out(lib) -> None:  # noqa: F811
 
 def test_a_child_or_a_baby_is_told_only_by_id(lib) -> None:  # noqa: F811
     one = _full(lib, book={**EMPTY_BOOK, "kids": ["kidmia22"]})
-    assert _layout(lib, one, "chores") == ["starchart 12x10", "chores 12x9", "familylines 12x6"]
-    assert _layout(lib, one, "chores", "watch") == ["chores 12x13", "starchart 12x12", "familylines 12x7"]
+    assert _layout(lib, one, "chores") == ["chores 12x9", "calendar 12x5"]
+    assert _layout(lib, one, "chores", "watch") == ["chores 12x13", "calendar 12x6"]
     page = _page(lib, one, "chores", "iphone")
-    # The chart is told whose it is; the list shows an only child by itself, and a second one later.
-    assert [tile.get("live", {}).get("set") for tile in page["items"]] == [{"kid": "kidmia22"}, None, None]
+    # The list shows an only child by itself, and a second one later.
+    assert [tile.get("live", {}).get("set") for tile in page["items"]] == [None, None]
     twins = _full(lib, book={**EMPTY_BOOK, "babies": ["babynoa2", "babyeli2"]})
-    log = [tile["live"].get("set") for face in ("babylog", "babyday") for tile in _tiles(lib, twins, _page(lib, twins, "baby", "watch"), face)]
-    assert log == [{"baby": "babynoa2"}] * 2
+    [log] = _tiles(lib, twins, _page(lib, twins, "baby", "watch"), "babylog")
+    assert log["live"]["set"] == {"baby": "babynoa2"}
     # A tile that is about one of them says so to nobody outside the home.
-    assert "set" not in lib.tiles.strip_secrets(page["items"][0])["live"]
+    assert "set" not in lib.tiles.strip_secrets(log)["live"]
 
 
 # ── what steps in ────────────────────────────────────────────────────────
@@ -224,15 +201,15 @@ def test_a_child_or_a_baby_is_told_only_by_id(lib) -> None:  # noqa: F811
 
 def test_an_empty_book_asks_for_the_first(lib) -> None:  # noqa: F811
     bare = _of(lib, book=EMPTY_BOOK)
-    assert _layout(lib, bare, "chores") == ["chores 12x7", "starchart 12x8"] and _layout(lib, bare, "chores", "watch") == ["chores 12x8", "starchart 12x9"]
-    assert _layout(lib, bare, "health") == ["medicines 12x7", "handtally 12x3"]
-    assert _layout(lib, bare, "health", "watch") == ["medicines 12x8"]
-    assert _layout(lib, bare, "baby") == ["babyday 12x8", "babylog 12x4"] and _layout(lib, bare, "baby", "watch") == ["babylog 12x10", "babyday 12x12"]
+    assert _layout(lib, bare, "chores") == ["chores 12x7"] and _layout(lib, bare, "chores", "watch") == ["chores 12x8"]
+    assert _layout(lib, bare, "health") == ["medicines 12x7", "fill 12x2"]
+    assert _layout(lib, bare, "health", "watch") == ["medicines 12x8", "fill 12x3"]
+    assert _layout(lib, bare, "baby") == ["babylog 12x6"] and _layout(lib, bare, "baby", "watch") == ["babylog 12x10"]
 
 
 def test_one_calendar_is_the_familys_day(lib) -> None:  # noqa: F811
     home = _of(lib, thing("calendar.family", "Family", None, "off"), thing("calendar.bins", "Garbage", None, "off"), book=BOOK)
-    assert _layout(lib, home, "chores")[-1] == "calendar 12x4" and _layout(lib, home, "chores", "watch")[-1] == "calendar 12x6"
+    assert _layout(lib, home, "chores")[-1] == "calendar 12x5" and _layout(lib, home, "chores", "watch")[-1] == "calendar 12x6"
 
 
 def test_a_cookout_takes_the_grill_at_work_and_only_its_probes(lib) -> None:  # noqa: F811
@@ -270,7 +247,7 @@ def test_a_cookout_without_the_gas_the_lamps_or_the_music(lib) -> None:  # noqa:
     probe = thing("sensor.meat", "Meat Probe", None, "48", {"unit_of_measurement": "°C"}, device_class="temperature")
     assert _layout(lib, _of(lib, probe), "cookout") == ["grill 12x6"]
     timer = thing("timer.kitchen", "Kitchen", None, "idle")
-    assert _layout(lib, _of(lib, probe, timer), "cookout") == ["grill 12x6", "eggtimer 12x6"]
+    assert _layout(lib, _of(lib, probe, timer), "cookout") == ["grill 12x6", "timer 12x4"]
     lamp = thing("light.patio", "Patio Lamp", "patio", attributes=dict(DIM))
     # A speaker whose sound level nothing can set is the plain player.
     radio = thing("media_player.patio", "Patio", "patio", "idle", {"supported_features": 1})
@@ -282,15 +259,14 @@ def test_a_cookout_without_the_gas_the_lamps_or_the_music(lib) -> None:  # noqa:
 
 def test_a_game_without_the_tv_or_the_list(lib) -> None:  # noqa: F811
     team = game("comets", "Comets", "PRE", "2027-01-03T18:00Z")
-    assert _layout(lib, _of(lib, team), "gameday") == ["stadiumboard 12x6"]
+    assert _layout(lib, _of(lib, team), "gameday") == ["gamescore 12x5"]
     tv = thing("media_player.tv", "TV", "a", "off", {"supported_features": 4}, device_class="tv")
     living = [{"id": "a", "name": "Living Room"}]
-    assert _layout(lib, _of(lib, team, tv, areas=living), "gameday") == ["stadiumboard 12x6", "soundbar 12x2", "tubetv 12x6"]
+    assert _layout(lib, _of(lib, team, tv, areas=living), "gameday") == ["gamescore 12x5", "tv 12x5", "soundbar 12x2"]
     lamps = [thing(f"light.{at}", f"Lamp {at}", "a", attributes=dict(DIM)) for at in range(2)]
-    assert _layout(lib, _of(lib, team, *lamps, areas=living), "gameday") == ["stadiumboard 12x6", "lampdots 12x2"]
-    # The list is as narrow as a till's slip, so it stands beside the TV.
+    assert _layout(lib, _of(lib, team, *lamps, areas=living), "gameday") == ["gamescore 12x5", "lampdots 12x2"]
     shop = thing("todo.shopping", "Shopping List", None, "4")
-    assert _layout(lib, _of(lib, team, tv, shop, areas=living), "gameday") == ["stadiumboard 12x6", "soundbar 12x2", "tubetv 6x7, receiptlist 6x7"]
+    assert _layout(lib, _of(lib, team, tv, shop, areas=living), "gameday") == ["gamescore 12x5", "tv 12x5", "soundbar 12x2", "todo 12x8"]
 
 
 def test_health_without_a_sensor_starts_with_the_medicines(lib) -> None:  # noqa: F811
@@ -302,10 +278,10 @@ def test_a_nursery_with_only_some_of_it(lib) -> None:  # noqa: F811
     lamp = thing("light.night", "Nursery Night Light", "nursery", attributes=dict(DIM))
     camera = thing("camera.crib", "Crib", "nursery", "idle")
     warm = thing("climate.nursery", "Nursery", "nursery", "heat", {"supported_features": 1})
-    top = ["babyday 12x8", "babylog 12x4"]
+    top = ["babylog 12x6"]
     for things, rows in (
-        ((lamp, warm), ["moonlamp 6x5, cozycat 6x5"]), ((camera, lamp), ["camera 12x5", "moonlamp 12x2"]),
-        ((lamp,), ["moonlamp 12x2"]), ((camera, warm), ["camera 6x5, cozycat 6x5"]), ((), []),
+        ((lamp, warm), ["light 12x2", "climate 12x2"]), ((camera, lamp), ["camera 12x5", "light 12x2"]),
+        ((lamp,), ["light 12x2"]), ((camera, warm), ["camera 12x5", "climate 12x2"]), ((), []),
     ):
         assert _layout(lib, _of(lib, *things, areas=_NURSERY, book=BOOK), "baby") == top + rows
 
@@ -314,8 +290,8 @@ def test_a_lab_with_only_an_ad_blocker(lib) -> None:  # noqa: F811
     hole = thing("switch.pi_hole", "Pi-hole", None, "on")
     house = thing("sensor.house_power", "House Power", None, "900", {"unit_of_measurement": "W"}, device_class="power")
     # The power of the whole house says nothing of a rack.
-    assert _layout(lib, _of(lib, hole, house), "lab") == ["mothlamp 12x6"]
-    assert _layout(lib, _of(lib, hole, house), "lab", "watch") == ["mothlamp 12x7"]
+    assert _layout(lib, _of(lib, hole, house), "lab") == ["adblock 12x5"]
+    assert _layout(lib, _of(lib, hole, house), "lab", "watch") == ["adblock 12x6"]
 
 
 def test_every_thing_of_the_house_can_be_missing(lib) -> None:  # noqa: F811

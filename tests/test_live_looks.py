@@ -365,11 +365,11 @@ def test_the_later_looks_need_a_newer_build(version, build, platform, kind, live
 @pytest.mark.parametrize(
     ("version", "build", "platform", "kind", "subjects"),
     [
-        ("3.3.0", "8", "ios", "iphone", False), ("3.3.0", "9", "ios", "iphone", True), ("3.3.0", "8", None, "watch", False),
-        ("3.3.0", "9", None, "watch", True), ("3.3.1", "1", None, "watch", True), ("3.2.9", "90", "ios", "iphone", False),
-        ("3.3.0", None, "ios", "iphone", False), (None, None, None, "watch", False), ("3.3.0", "6", "android", "iphone", False),
-        ("3.3.0", "7", "android", "iphone", True), ("3.3.0", "100000006", "wearos", "watch", False),
-        ("3.3.0", "100000007", "wearos", "watch", True),
+        ("3.3.0", "9", "ios", "iphone", False), ("3.3.0", "10", "ios", "iphone", True), ("3.3.0", "9", None, "watch", False),
+        ("3.3.0", "10", None, "watch", True), ("3.3.1", "1", None, "watch", True), ("3.2.9", "90", "ios", "iphone", False),
+        ("3.3.0", None, "ios", "iphone", False), (None, None, None, "watch", False), ("3.3.0", "7", "android", "iphone", False),
+        ("3.3.0", "8", "android", "iphone", True), ("3.3.0", "100000007", "wearos", "watch", False),
+        ("3.3.0", "100000008", "wearos", "watch", True),
     ],
 )
 def test_the_new_subjects_need_a_newer_build_still(version, build, platform, kind, subjects) -> None:
@@ -417,7 +417,7 @@ def test_an_older_app_gets_no_first_face_it_cannot_draw() -> None:
 
 def test_the_looks_are_the_boards_of_the_round() -> None:
     boards = {lt.FACES[face]["board"] for face in lt.LOOK_FACES}
-    assert boards == {*range(41, 58)} and len(lt.LOOK_FACES) == 226
+    assert boards == {*range(41, 61)} and len(lt.LOOK_FACES) == 241
 
 
 def test_every_feel_and_season_reads() -> None:

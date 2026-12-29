@@ -26,6 +26,7 @@ from typing import Any
 
 from .live_home import Home, Row
 from .live_page_maker import Band, Maker, Tile, pair, spread, wide
+from .live_rows import rows_of, thing, whole
 from .live_tiles import (
     device_class,
     domain_of,
@@ -206,22 +207,15 @@ def _trash_days(home: Home) -> list[Row]:
 # ── tiles ────────────────────────────────────────────────────────────────
 
 
-def _can_stop_half_way(row: Row) -> bool:
-    return has_features(row, 4)
-
-
 def _shade_look(row: Row, look: str | None = None) -> str:
-    """The face of a cover: ``look`` where it fits, else its own; the buttons
-    for a shade that has no place between open and closed; and the tile that
-    opens with a slide for one that never said what it is, which may be a
-    gate."""
+    """The face of a cover: ``look`` where it fits a shade, else what the
+    cover is, a shade, a curtain or an awning; and the tile that opens with a
+    slide for one that never said what it is, which may be a gate."""
     if not row["device_class"]:
         return "lock"
-    if look is not None and face_fits(look, row):
-        return look
-    if row["device_class"] in ("curtain", "awning") and look is None:
+    if row["device_class"] in ("curtain", "awning"):
         return row["device_class"]
-    return "shade" if look is None and _can_stop_half_way(row) else "shadebuttons"
+    return look if look is not None and face_fits(look, row) else "shade"
 
 
 def _light_look(row: Row) -> str:
@@ -396,8 +390,9 @@ def _shades(m: Maker, _pick: Any) -> list[Band]:
         if out or len(groups) > 1:
             out += wide(m.head(name, here), 1)
         in_room = here is not single
-        # Two across as in the mock's bedroom, three as in its kitchen.
-        for count, some in _in_rows(shown, 2 if len(shown) in (2, 4) else 3):
+        # Three across are all sliders; a curtain needs half the width.
+        plain = all(_shade_look(row, "shadeslider") == "shadeslider" for row in shown)
+        for count, some in _in_rows(shown, 3 if plain and len(shown) not in (2, 4) else 2):
             look = "shadeslider" if count == 3 else None
             tiles = [m.entity(_shade_look(row, look), row, in_room=in_room) for row in some]
             out += spread(tiles, {1: 2, 2: 5, 3: 6})
@@ -418,7 +413,7 @@ def _in_rows(rows: Sequence[Row], most: int) -> list[tuple[int, list[Row]]]:
 
 
 def _office(m: Maker, pick: str | None) -> list[Band]:
-    home, low = m.home, _low(m)
+    home = m.home
     room = pick or next((one for one in home.rooms_for(*_OFFICE) if home.lights(one)), None)
     if room is None:
         return []
@@ -429,22 +424,14 @@ def _office(m: Maker, pick: str | None) -> list[Band]:
     warm = next(iter(home.of("climate", area=room)), None)
     shade = next((row for row in home.shades(room) if not _is_desk(row)), None)
     # The light, the heat and the window side by side.
-    three: list[tuple[str, str, Row]] = []
-    if lights:
-        three.append(("dimmer" if face_fits("dimmer", lights[0]) else "light", "light", lights[0]))
-    if warm is not None:
-        three.append(("heatsteps" if _takes_a_temperature(warm) else "climate", "climate", warm))
-    if shade is not None:
-        three.append((_shade_look(shade, "shadeslider"), _shade_look(shade, "shadebuttons"), shade))
-    alone = []
-    if len(three) == 3 and three[1][0] == "climate":
-        # The dial is too wide to be one of three.
-        alone.append(three.pop(1))
-    three, alone = ([], [*three, *alone]) if len(three) == 1 else (three, alone)
-    if not m.phone:
-        three = three[:2]
-    beside = spread([m.entity(face, row, in_room=True) for face, _, row in three], {2: 6, 3: 6} if m.phone else {2: 7})
-    beside += spread([m.entity(face, row, in_room=True) for _, face, row in alone], {1: low})
+    several = sum(one is not None for one in (*lights[:1], warm, shade)) > 1
+    phone, watch = (((4, 6), (6, 4), (6, 5)), ((6, 7), (6, 6))) if several else (((12, 2),), ((12, 3),))
+    three = [
+        thing(m, lights[0] if lights else None, "light", phone=phone, watch=watch),
+        thing(m, warm, *(("heatsteps",) if warm is not None and _takes_a_temperature(warm) else ()), "climate", phone=phone, watch=watch),
+        thing(m, shade, _shade_look(shade, "shadeslider"), _shade_look(shade), phone=phone, watch=watch) if shade is not None else None,
+    ]
+    beside = rows_of(m, *(three if m.phone else [one for one in three if one is not None][:2]))
     desk = next(iter(home.of("number", "input_number", area=room)), None)
     named = [row for row in home.of("number", "input_number") if has_word(name_text(row), ("desk", "standing desk"))]
     desk = next((row for row in named if row["area_id"] in (room, None)), None)
@@ -569,7 +556,7 @@ def _away(m: Maker, _pick: Any) -> list[Band]:
     camera = m.camera(home.cameras(), "Cameras")
     leaks = [m.entity("opening", row) for row in home.leaks()[: 5 if m.phone else 3]]
     plants = _finds(m, "plants", "Plants", "plants")
-    out = wide(every, 4 if m.phone else 5) + wide(camera, 6)
+    out = wide(camera, 6) + wide(every, 4 if m.phone else 5)
     lived = _lived_in(home) if m.phone else None
     if lived is not None:
         out += wide(m.entity("automation" if domain_of(lived["id"]) == "automation" else "toggle", lived), low)
@@ -598,13 +585,15 @@ def _party(m: Maker, _pick: Any) -> list[Band]:
     player = next(iter([*speakers, *home.tvs()]), None)
     if player is None:
         return []
-    knob = m.entity("knob", player) if face_fits("knob", player) else None
-    out: list[Band] = []
+    # What plays, in large letters, and how loud: with a hand full of glasses.
+    out = rows_of(m, thing(m, player, "record", phone=((12, 4),), watch=((12, 5),), in_room=False))
+    if face_fits("knob", player):
+        loud = thing(m, player, "knob", phone=((12, 2),), watch=((12, 3),), label="Volume")
+        out += rows_of(m, loud)
     if m.phone:
         at = next((area_id for area_id in home.lit_rooms() if home.scenes(area_id)), None)
         out += wide(m.scenes(at, home.area_names.get(at or "", "Scenes")), 2)
     high = 6 if m.phone else 7
-    out += pair(m.entity("record", player), knob, high, high, high)
     if len(speakers) >= 2:
         # By name: many speakers do not tell Home Assistant that they are one.
         out += wide(m.free("speakers", "Speakers", {"speakers": [row["id"] for row in speakers]}, held=("speakers",)), high)
@@ -637,9 +626,10 @@ def _pets(m: Maker, _pick: Any) -> list[Band]:
     if not (feeder or named or flaps or lamps or numbers):
         # Nothing of a pet's: a page of the rooms' cameras is no page of pets.
         return []
-    out = pair(feeder, _count(m, "Walks", "paw", 4), 5 if m.phone else 6, 5, 4 if m.phone else 6)
-    sees = wide(m.entity("camera", camera) if camera is not None else None, 6)
-    out += [*sees, *spread(flaps, {1: low})] if m.phone else [*spread(flaps, {1: low}), *sees]
+    # What they are up to is what one looks for first.
+    out = wide(m.entity("camera", camera) if camera is not None else None, 6)
+    out += pair(feeder, _count(m, "Walks", "paw", 4), 5 if m.phone else 6, 5, 4 if m.phone else 6)
+    out += spread(flaps, {1: low})
     if m.phone:
         out += spread([m.entity("onfor", row) for row in lamps], {1: 3})
     vet = _until(m, "Vet", "vet", "vaccination", "flea")
@@ -684,7 +674,7 @@ def _pool(m: Maker, _pick: Any) -> list[Band]:
         )
     ]
     pumps.sort(key=lambda row: not has_word(name_text(row), ("pump",)))
-    tiles = []
+    tiles, on_a_tile = [], set()
     for row in waters[:2]:
         # A pump of the other one, by its name, is not this one's.
         fits = [one for one in pumps if not is_apart("pool", "pump", row, one)]
@@ -693,21 +683,33 @@ def _pool(m: Maker, _pick: Any) -> list[Band]:
         ]
         own = role_found("pool", "pump", home.places(row), row)
         pump = own[0] if own else next((one["id"] for one in near if has_word(name_text(one), ("pump",))), None)
-        tiles.append(m.entity("pool", row, roles={"pump": pump}))
+        on_a_tile.add(pump)
+        tiles.append(thing(m, row, "pool", roles={"pump": pump}, in_room=False,
+                           phone=((12, 8), (12, 5)) if len(waters) == 1 else ((6, 5),),
+                           watch=((12, 8), (12, 6)) if len(waters) == 1 else ((6, 6),)))
     lights = [row for row in home.lights() if has_word(home.text(row), _POOL)]
     lights.sort(key=lambda row: not face_fits("lightcolors", row))
     plants = _finds(m, "plants", "Plants", "plants")
     valves = [m.entity("valve", row) for row in watering]
-    out = spread(tiles, {1: 5, 2: 5} if m.phone else {1: 6, 2: 6})
-    out += spread([m.entity("toggle", row) for row in pumps[: 4 if m.phone else 1]], {1: 2, 2: 3} if m.phone else {1: 3})
+    out = rows_of(m, *tiles)
+    # With no water of its own the garden is what the page is about.
+    tall = () if out else ((12, 8),)
+    out += rows_of(m, whole(m, plants, *tall, (12, 5)))
+    # The pump of a pool is on its tile, and is no switch beside it too.
+    others = [row for row in pumps if not (m.subjects and row["id"] in on_a_tile)]
+    out += spread([m.entity("toggle", row) for row in others[: 4 if m.phone else 1]], {1: 2, 2: 3} if m.phone else {1: 3})
     for row in lights[: 2 if m.phone else 1]:
         out += _wide_light(m, row)
-    out += wide(plants, 5 if m.phone else 6)
     if not m.phone:
         return out + spread(valves[:2], {1: low})
-    awnings = [m.entity("awning", row) for row in home.of("cover", classes={"awning"})[:2]]
-    out += spread([*valves[:4], *awnings], {1: 4, 2: 4})
-    return out + spread([m.entity("vacuum", row) for row in home.mowers()[:2]], m.high["vacuum"])
+    # Wind says whether to water and to leave the awning out.
+    sky = home.weather() if out and (valves or m.home.of("cover", classes={"awning"})) else None
+    wind = thing(m, sky, "windsock", phone=((6, 4),), label="Wind") if m.subjects else None
+    things = [whole(m, tile, (6, 4)) for tile in valves[:4]]
+    things += [wind] if wind is not None else []
+    things += [thing(m, row, "awning", phone=((6, 4),), in_room=False) for row in home.of("cover", classes={"awning"})[:2]]
+    things += [thing(m, row, "vacuum", phone=((6, 4),), in_room=False) for row in home.mowers()[:2]]
+    return out + [band for at in range(0, len(things), 2) for band in rows_of(m, *things[at : at + 2])]
 
 
 def _upkeep(m: Maker, _pick: Any) -> list[Band]:
@@ -725,10 +727,10 @@ def _upkeep(m: Maker, _pick: Any) -> list[Band]:
     dates = [*([trash] if trash is not None else []), _until(m, "New filter", "filter", "filters")]
     if m.phone:
         return [
-            *wide(updates, 2),
             *wide(batteries, 4),
+            *wide(updates, 2),
             *spread(dates, {1: 4, 2: 4}),
-            *pair(internet, printer, 5, 5, 5),
+            *pair(internet, printer, 5, 6, 5),
             *spread(leaks, {1: 2, 2: 2}),
             *wide(run, 2),
         ]

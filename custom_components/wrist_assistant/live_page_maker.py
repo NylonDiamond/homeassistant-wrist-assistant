@@ -18,7 +18,19 @@ from typing import Any
 
 from .const import LIVE_MAX_BYTES, LIVE_MAX_LIST
 from .live_home import ROUTINE_SHADE_CLASSES, Home, Row
-from .live_tiles import FACES, ID_PREFIX, LIVE_KEY, domain_of, first_face, live_fields, role_found
+from .live_tiles import (
+    FACES,
+    ID_PREFIX,
+    LIVE_KEY,
+    LOOK_FACES,
+    MODERN,
+    SUBJECT_FACES,
+    domain_of,
+    first_face,
+    live_fields,
+    modern_face,
+    role_found,
+)
 from .new_tile import DEFAULT_THEME, new_entity_tile
 from .ready_page import room_icon, split_even
 from .starter_page import _TILE_KEYS, is_tv_remote
@@ -165,6 +177,25 @@ def _within_limits(keys: dict[str, Any]) -> dict[str, Any]:
     return keys
 
 
+def _known(
+    face: str, asked: str, roles: Mapping[str, Any] | None, options: Mapping[str, Any] | None
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The roles and the options a look has, of those a page wrote for the
+    one it ``asked`` for, or for the Modern one of an older look: another look
+    may have fewer."""
+    if face == asked and face not in MODERN:
+        return dict(roles or {}), dict(options or {})
+    held = {one["role"] for one in FACES[face].get("with", ())}
+    choices = {one["key"]: [choice["value"] for choice in one.get("choices") or ()] for one in FACES[face]["set"]}
+    return (
+        {role: value for role, value in (roles or {}).items() if role in held},
+        {
+            key: value for key, value in (options or {}).items()
+            if key in choices and (not choices[key] or isinstance(value, list) or value in choices[key])
+        },
+    )
+
+
 def is_routine_shade(row: Row) -> bool:
     """Whether a routine may move the cover: it says that it is a shade. One
     that says nothing may as well be a garage door."""
@@ -172,14 +203,35 @@ def is_routine_shade(row: Row) -> bool:
 
 
 class Maker:
-    """The tiles of one page of one home, for one kind of device."""
+    """The tiles of one page of one home, for one kind of device. A page may
+    ask for an older look: the tile has the Modern one in its place
+    (:meth:`modern`), and the older one on a device that cannot draw that."""
 
-    def __init__(self, home: Home, kind: str, new_id: Callable[[], str], subjects: bool = True) -> None:
+    def __init__(self, home: Home, kind: str, new_id: Callable[[], str], subjects: bool = True, older: bool = False,
+                 looks: bool | None = None) -> None:
         self.home, self.kind, self.new_id = home, kind, new_id
         # Whether the device draws the tiles of ``live_tiles.SUBJECT_FACES``.
         self.subjects = subjects
+        # And those of ``live_tiles.LOOK_FACES``. An app that does not say so gets none.
+        self.looks = subjects if looks is None else looks or subjects
+        # Whether the page keeps the older looks: only the children's does.
+        self.older = older
+        # The tiles that took a Modern look, for ``live_rows.settle``.
+        self.swapped: set[tuple[str, str]] = set()
         self.phone = kind == "iphone"
         self.high = HIGH[kind]
+
+    def modern(self, face: str, row: Row | None = None) -> str:
+        """The look a page takes when it asks for this one."""
+        return face if self.older else modern_face(face, row, self.subjects, self.looks)
+
+    def is_older(self, face: str) -> bool:
+        """Whether a look is one of those that give way to a Modern one this
+        device draws."""
+        if self.older or face not in MODERN:
+            return False
+        new = MODERN[face]
+        return (self.subjects or new not in SUBJECT_FACES) and (self.looks or new not in LOOK_FACES)
 
     def spread(self, face: str, tiles: Sequence[Tile], most: int | None = None) -> list[Band]:
         return spread(tiles, self.high[face], most)
@@ -216,6 +268,10 @@ class Maker:
         in_room: bool = False,
     ) -> Tile:
         """A live tile of an entity."""
+        asked, face = face, self.modern(face, row)
+        if face != asked:
+            self.swapped.add((row["id"], face))
+        roles, options = _known(face, asked, roles, options)
         if domain_of(row["id"]) == "climate" and label is None:
             # The dial says what it is: "Bedroom Thermostat" is "Bedroom".
             label = _THERMOSTAT.sub("", self.home.label(row, in_room)) if row["name"] != row["id"] else None
@@ -261,6 +317,12 @@ class Maker:
     ) -> Tile:
         """A live tile with no single entity."""
         entity_id = f"{ID_PREFIX}{self.new_id().upper()}"
+        asked, face = face, self.modern(face)
+        if face != asked:
+            # The roles of another look may be looked for elsewhere.
+            self.swapped.add((entity_id, face))
+            icon, color = None, None
+        roles, options = _known(face, asked, roles, options)
         return {
             **copy.deepcopy(_TILE_KEYS),
             "entityId": entity_id,

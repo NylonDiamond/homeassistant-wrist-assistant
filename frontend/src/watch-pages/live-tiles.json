@@ -27317,22 +27317,19 @@
     "printer": "printjob",
     "nightdive": "sleepnight",
     "adventstreet": "daysuntil",
-    "awning": "shadeslider",
     "babyday": "babylog",
     "stepscale": "weight",
     "brassplate": "toggle",
     "canary": "sensor",
     "waxcandle": "light",
-    "nightcandle": "reachring",
+    "nightcandle": "sensor",
     "cozycat": "sensor",
     "chandelier": "light",
-    "cheaphills": "daybill",
-    "dishsign": "yesno",
+    "cheaphills": "yesno",
+    "dishsign": "appliance",
     "washline": "appliance",
-    "curtain": "shadeslider",
-    "datestamp": "count",
     "scenedice": "scenes",
-    "dimmer": "lightlevels",
+    "dimmer": "light",
     "dinnertable": "homeline",
     "dressedbear": "weather",
     "eggtimer": "timer",
@@ -27341,9 +27338,8 @@
     "hazeview": "airnow",
     "brickfire": "light",
     "flipclock": "bigclock",
-    "fogwindow": "humid",
+    "fogwindow": "sensor",
     "fridgedoor": "mealweek",
-    "frontpage": "opening",
     "cinemaseats": "soundbar",
     "gamepad": "keys",
     "handtally": "fill",
@@ -27358,7 +27354,7 @@
     "litsign": "toggle",
     "littlehouse": "homeline",
     "marblejar": "fill",
-    "moonshade": "shadeslider",
+    "moonshade": "shade",
     "moonlamp": "light",
     "mothlamp": "adblock",
     "velvetnight": "routine",
@@ -27366,18 +27362,16 @@
     "nightowl": "light",
     "walnutdash": "car",
     "coverframe": "bigtitle",
-    "sunorange": "usebar",
+    "sunorange": "solarday",
     "latticepie": "timer",
     "plants": "plantbeds",
     "pool": "poolnow",
     "puddle": "opening",
-    "push": "routine",
     "tunerdial": "bigtitle",
     "receiptlist": "todo",
     "record": "bigtitle",
     "rocker": "toggle",
     "heatroller": "climate",
-    "screenhearts": "number",
     "serverrack": "serverload",
     "shelfstrip": "lightcolors",
     "sleepsounds": "whitenoise",
@@ -27385,21 +27379,20 @@
     "starchart": "chores",
     "stationboard": "calendar",
     "steadyriver": "glucose",
-    "sunpatch": "shadeslider",
+    "sunpatch": "shade",
     "suntree": "solarday",
     "realtank": "tank",
-    "filmticket": "routine",
     "trashday": "trashnext",
     "tubetv": "tv",
-    "bedhalves": "heatpresets",
     "umbrella": "weather",
-    "shadebuttons": "shadestops",
+    "shadebuttons": "shade",
     "knob": "number",
     "heater": "heatlevel",
-    "watermain": "valve",
     "windsock": "windnow",
     "frostglass": "cabin",
-    "streetdoor": "lock"
+    "streetdoor": "lock",
+    "fortissimo": "number",
+    "glowtubes": "sensor"
   },
   "pages": [
     {
@@ -27409,7 +27402,10 @@
       "icon": "house.fill",
       "line": "The whole house at a glance: the sky, the family, every room, and one tap to leave.",
       "wash": ["#6f97e6", "#a8763f"],
-      "faces": {"iphone": ["weather", "map", "room", "player", "house"], "watch": ["room", "house"]},
+      "faces": {
+        "iphone": ["weather", "room", "lock", "homeline", "player", "house", "trashnext", "packages"],
+        "watch": ["weather", "room", "lock", "homeline", "house"]
+      },
       "needs": [{"words": "Rooms with a light in them", "rooms": 2}],
       "better": [
         {"words": "Weather", "any": [{"domains": ["weather"]}]},
@@ -27427,7 +27423,7 @@
       "wash": ["#4a6fd6", "#2c7a5c"],
       "faces": {
         "iphone": ["camera", "still", "alarm", "lock", "garagedoor", "opening"],
-        "watch": ["still", "alarm", "lock", "garagedoor", "camera"]
+        "watch": ["still", "alarm", "lock", "camera", "garagedoor"]
       },
       "needs": [
         {
@@ -27453,8 +27449,8 @@
       "line": "One button closes the day. Below it is only what you may want to check from bed.",
       "wash": ["#5a62d8", "#8a5a48"],
       "faces": {
-        "iphone": ["routine", "still", "shade", "climate", "alarm", "weather"],
-        "watch": ["routine", "still", "shade", "climate", "weather"]
+        "iphone": ["routine", "still", "shade", "climate", "alarm", "weather", "curtain"],
+        "watch": ["routine", "still", "shade", "climate", "weather", "curtain"]
       },
       "needs": [{"words": "Lights", "any": [{"domains": ["light"]}]}],
       "better": [
@@ -27482,7 +27478,7 @@
       "line": "Is it warm enough, and which room is not? One dial for the house, every room on one scale, then the air and the shades.",
       "wash": ["#ff7a3d", "#3d5a9e"],
       "faces": {
-        "iphone": ["climate", "temps", "sensor", "humid", "fan", "shade"],
+        "iphone": ["climate", "temps", "sensor", "humid", "fanspeeds", "shade", "heatlevel"],
         "watch": ["climate", "temps", "sensor"]
       },
       "needs": [
@@ -27518,7 +27514,7 @@
       "line": "Everything for the sofa: what is on, the arrows, the sound and the light in the room.",
       "wash": ["#9a6bc8", "#2c4a78"],
       "faces": {
-        "iphone": ["tv", "number", "keys", "light", "apps", "shade", "routine"],
+        "iphone": ["tv", "number", "keys", "light", "apps", "shade", "routine", "curtain"],
         "watch": ["tv", "keys", "number", "apps", "routine", "light"]
       },
       "needs": [{"words": "A TV", "any": [{"domains": ["media_player"], "classes": ["tv"]}]}],
@@ -27569,7 +27565,7 @@
       "line": "What the house uses now, where it comes from, and what to turn off.",
       "wash": ["#c9962c", "#2c5a44"],
       "faces": {
-        "iphone": ["energy", "usebar", "daychart", "car", "heater", "head", "plug"],
+        "iphone": ["energy", "usebar", "daychart", "car", "heatlevel", "head", "plug", "solarday"],
         "watch": ["energy", "usebar", "daychart"]
       },
       "needs": [{"words": "The Energy dashboard set up in Home Assistant", "energy": true}],
@@ -27603,11 +27599,11 @@
       "board": 10,
       "name": "Morning",
       "icon": "sunrise.fill",
-      "line": "One button starts the day, and what you need to know is right under it.",
+      "line": "What the day brings, and one button that starts it.",
       "wash": ["#f0a35e", "#5b83c4"],
       "faces": {
-        "iphone": ["routine", "calendar", "weather", "plug", "shade", "light", "cabin"],
-        "watch": ["weather", "calendar", "routine"]
+        "iphone": ["calendar", "routine", "plug", "weather", "cabin", "shade", "light", "finditem"],
+        "watch": ["calendar", "weather", "routine"]
       },
       "needs": [{"words": "Weather", "any": [{"domains": ["weather"]}]}],
       "better": [
@@ -27659,8 +27655,8 @@
       "line": "How it is out there, and what is on, open or running around the house.",
       "wash": ["#3f6fa8", "#7a5a34"],
       "faces": {
-        "iphone": ["weather", "camera", "light", "valve", "lock", "garagedoor", "vacuum"],
-        "watch": ["weather", "light", "lock", "garagedoor", "camera"]
+        "iphone": ["weather", "camera", "light", "valve", "lock", "garagedoor", "vacuum", "awning"],
+        "watch": ["weather", "light", "lock", "garagedoor", "camera", "awning"]
       },
       "needs": [
         {
@@ -27684,8 +27680,8 @@
       "line": "Before you go out: how far it goes, warm it up, and open the garage.",
       "wash": ["#2f8f5c", "#33507a"],
       "faces": {
-        "iphone": ["car", "lock", "garagedoor", "cabin", "map", "weather"],
-        "watch": ["car", "lock", "garagedoor", "cabin", "weather"]
+        "iphone": ["car", "lock", "cabin", "garagedoor", "map", "weather"],
+        "watch": ["car", "lock", "cabin", "garagedoor", "weather"]
       },
       "needs": [{"words": "A car", "device": "car"}],
       "better": [
@@ -27702,19 +27698,8 @@
       "line": "Only what is going on this minute. A tile comes when something starts, opens or arrives, and goes when it is over.",
       "wash": ["#c96a3a", "#33507a"],
       "faces": {
-        "iphone": [
-          "garagedoor",
-          "lock",
-          "opening",
-          "camera",
-          "timer",
-          "appliance",
-          "player",
-          "packages",
-          "trashday",
-          "house"
-        ],
-        "watch": ["garagedoor", "lock", "opening", "timer", "appliance", "player", "packages", "trashday", "house"]
+        "iphone": ["garagedoor", "lock", "opening", "camera", "timer", "appliance", "player", "packages", "trashnext", "house"],
+        "watch": ["garagedoor", "lock", "opening", "timer", "appliance", "player", "packages", "trashnext", "house"]
       },
       "needs": [
         {
@@ -27743,8 +27728,8 @@
       "line": "Every window in the house, the biggest row on top.",
       "wash": ["#4a5f9c", "#6b5a40"],
       "faces": {
-        "iphone": ["shaderow", "head", "shade", "curtain", "shadebuttons", "shadeslider", "awning", "sunpath"],
-        "watch": ["shaderow", "shadebuttons", "curtain", "shadeslider", "awning"]
+        "iphone": ["shaderow", "head", "shade", "curtain", "awning", "sunpath"],
+        "watch": ["shaderow", "shade", "shadeslider", "curtain", "awning"]
       },
       "needs": [
         {
@@ -27780,8 +27765,8 @@
       "line": "The next meeting, the light, the desk and the air.",
       "wash": ["#5b6f94", "#3f4654"],
       "faces": {
-        "iphone": ["calendar", "dimmer", "heatsteps", "shadeslider", "number", "toggle", "sensor", "player"],
-        "watch": ["toggle", "dimmer", "heatsteps", "number", "calendar"]
+        "iphone": ["calendar", "light", "heatsteps", "shadeslider", "number", "toggle", "sensor", "player", "shade", "curtain"],
+        "watch": ["toggle", "light", "heatsteps", "number", "calendar", "shade", "shadeslider"]
       },
       "needs": [{"words": "A room with a light in it", "rooms": 1}],
       "better": [
@@ -27809,8 +27794,8 @@
       "line": "Is the baby asleep, is it warm enough, and a night light you can turn up without waking anyone.",
       "wash": ["#5a4f9c", "#7a5a3a"],
       "faces": {
-        "iphone": ["nursery", "lightcolors", "fourkeys", "count", "shadebuttons", "sensor"],
-        "watch": ["nursery", "lightcolors", "fourkeys", "count", "shadebuttons"]
+        "iphone": ["nursery", "lightcolors", "fourkeys", "count", "shade", "sensor", "light", "lightlevels", "curtain"],
+        "watch": ["nursery", "lightcolors", "fourkeys", "count", "shade", "lightlevels", "curtain"]
       },
       "needs": [{"words": "A room with a light in it", "rooms": 1}],
       "better": [
@@ -27836,8 +27821,8 @@
       "line": "For the people who stay with you: the Wi-Fi, their room, coffee and the TV.",
       "wash": ["#2f7f8f", "#8a5a3a"],
       "faces": {
-        "iphone": ["guestwifi", "lightlevels", "heatpresets", "shadebuttons", "onfor", "apps"],
-        "watch": ["guestwifi", "lightlevels", "heatpresets", "shadebuttons"]
+        "iphone": ["guestwifi", "lightlevels", "heatpresets", "shade", "onfor", "apps", "light", "curtain", "tv"],
+        "watch": ["guestwifi", "lightlevels", "heatpresets", "shade", "curtain"]
       },
       "needs": [{"words": "A room with a light in it", "rooms": 1}],
       "better": [
@@ -27858,8 +27843,8 @@
       "line": "Is the house all right while you are gone?",
       "wash": ["#3f7fc4", "#7a5a2c"],
       "faces": {
-        "iphone": ["alldoors", "camera", "automation", "daysuntil", "opening", "plants"],
-        "watch": ["alldoors", "camera", "daysuntil", "opening", "plants"]
+        "iphone": ["camera", "alldoors", "automation", "daysuntil", "opening", "plantbeds"],
+        "watch": ["camera", "alldoors", "daysuntil", "opening", "plantbeds"]
       },
       "needs": [
         {
@@ -27890,8 +27875,8 @@
       "line": "Music in every room, lights in color, and the front door.",
       "wash": ["#c0427f", "#5a3fb0"],
       "faces": {
-        "iphone": ["scenes", "record", "knob", "speakers", "lightcolors", "lock"],
-        "watch": ["record", "knob", "speakers", "lightcolors", "lock"]
+        "iphone": ["bigtitle", "number", "scenes", "speakers", "lightcolors", "lock"],
+        "watch": ["bigtitle", "number", "speakers", "lightcolors", "lock"]
       },
       "needs": [{"words": "A speaker", "any": [{"domains": ["media_player"]}]}],
       "better": [
@@ -27912,8 +27897,8 @@
       "line": "Were they fed, have they been out, and what are they up to?",
       "wash": ["#8a7a3a", "#3f7a6a"],
       "faces": {
-        "iphone": ["petfeeder", "count", "camera", "lock", "onfor", "sensor", "daysuntil"],
-        "watch": ["petfeeder", "count", "lock", "camera", "sensor", "daysuntil"]
+        "iphone": ["camera", "petfeeder", "count", "lock", "onfor", "sensor", "daysuntil"],
+        "watch": ["camera", "petfeeder", "count", "lock", "sensor", "daysuntil"]
       },
       "needs": [
         {
@@ -27961,8 +27946,8 @@
       "line": "The water, the lights, what needs a drink, and the mower.",
       "wash": ["#2585ad", "#4a7a3c"],
       "faces": {
-        "iphone": ["pool", "toggle", "lightcolors", "plants", "valve", "awning", "vacuum"],
-        "watch": ["pool", "toggle", "lightcolors", "plants", "valve"]
+        "iphone": ["poolnow", "plantbeds", "toggle", "lightcolors", "valve", "windnow", "awning", "vacuum"],
+        "watch": ["poolnow", "plantbeds", "toggle", "lightcolors", "valve"]
       },
       "needs": [
         {
@@ -27992,8 +27977,8 @@
       "line": "What the house needs from you: batteries, updates, filters, trash and leaks.",
       "wash": ["#4f6f8f", "#6a5a8a"],
       "faces": {
-        "iphone": ["updates", "batteries", "trashday", "daysuntil", "internet", "printer", "opening", "sliderun"],
-        "watch": ["batteries", "updates", "trashday", "daysuntil", "opening", "sliderun"]
+        "iphone": ["batteries", "updates", "trashnext", "daysuntil", "internet", "printjob", "opening", "sliderun"],
+        "watch": ["batteries", "updates", "trashnext", "daysuntil", "sliderun"]
       },
       "needs": [
         {
@@ -28028,19 +28013,8 @@
       "line": "Is the water hot, is the floor warm, and will the mirror clear again?",
       "wash": ["#4d6f9c", "#8a5a3a"],
       "faces": {
-        "iphone": [
-          "fogwindow",
-          "waxcandle",
-          "heatroller",
-          "glasskettle",
-          "onfor",
-          "bigtitle",
-          "player",
-          "stepscale",
-          "puddle",
-          "light"
-        ],
-        "watch": ["fogwindow", "onfor", "heatroller", "waxcandle", "bigtitle", "player", "puddle"]
+        "iphone": ["sensor", "climate", "heatlevel", "light", "onfor", "bigtitle", "weight", "opening", "fogwindow"],
+        "watch": ["sensor", "onfor", "climate", "light", "bigtitle", "opening", "fogwindow"]
       },
       "needs": [
         {"words": "A room with a light", "rooms": 1}
@@ -28059,23 +28033,11 @@
       "board": 62,
       "name": "Bedroom",
       "icon": "bed.double.fill",
-      "line": "The bed as it stands in the room: a warm half and a lamp for each of you.",
+      "line": "The time to wake up, the light on your side, and one tap for good night.",
       "wash": ["#5a4a8c", "#7a4f34"],
       "faces": {
-        "iphone": [
-          "bedhalves",
-          "light",
-          "sleepsounds",
-          "player",
-          "moonshade",
-          "shadebuttons",
-          "wakeup",
-          "cozycat",
-          "climate",
-          "sensor",
-          "nightdive"
-        ],
-        "watch": ["bedhalves", "light", "sleepsounds", "player", "wakeup", "cozycat", "moonshade", "shadebuttons"]
+        "iphone": ["bigclock", "whitenoise", "light", "shade", "curtain", "climate", "number", "sleepnight", "routine", "sensor", "player"],
+        "watch": ["bigclock", "whitenoise", "light", "shade", "curtain", "climate", "number", "sensor", "player"]
       },
       "needs": [
         {"words": "A room with a light", "rooms": 1}
@@ -28103,28 +28065,8 @@
       "line": "What kind of evening is it? Pick a card, and the whole room follows.",
       "wash": ["#9c5a2f", "#2f4f4a"],
       "faces": {
-        "iphone": [
-          "cardhand",
-          "lampdots",
-          "light",
-          "brickfire",
-          "coverframe",
-          "player",
-          "sunpatch",
-          "shadebuttons",
-          "climate"
-        ],
-        "watch": [
-          "cardhand",
-          "lampdots",
-          "light",
-          "brickfire",
-          "coverframe",
-          "player",
-          "sunpatch",
-          "shadebuttons",
-          "climate"
-        ]
+        "iphone": ["scenes", "lampdots", "bigtitle", "toggle", "shade", "climate", "light", "room", "curtain"],
+        "watch": ["scenes", "lampdots", "bigtitle", "toggle", "shade", "climate", "room", "light", "curtain"]
       },
       "needs": [
         {"words": "A room with a light", "rooms": 1}
@@ -28149,18 +28091,8 @@
       "line": "How far is the wash, and is it a good time for the dryer?",
       "wash": ["#3f6aa0", "#7a5a6a"],
       "faces": {
-        "iphone": [
-          "washline",
-          "appliance",
-          "yesno",
-          "watermain",
-          "puddle",
-          "onfor",
-          "datestamp",
-          "irisblades",
-          "light"
-        ],
-        "watch": ["washline", "appliance", "yesno", "watermain", "puddle", "onfor", "datestamp"]
+        "iphone": ["appliance", "yesno", "onfor", "opening", "light"],
+        "watch": ["appliance", "yesno", "onfor", "opening", "light"]
       },
       "needs": [
         {
@@ -28200,18 +28132,8 @@
       "line": "Is the door shut, is the power to the machines off, and is the air all right?",
       "wash": ["#8a6a2f", "#3a4450"],
       "faces": {
-        "iphone": [
-          "garagedoor",
-          "knifeswitch",
-          "toggle",
-          "brassplate",
-          "light",
-          "walnutdash",
-          "canary",
-          "printer",
-          "sensor"
-        ],
-        "watch": ["garagedoor", "knifeswitch", "toggle", "canary", "brassplate", "light", "walnutdash"]
+        "iphone": ["garagedoor", "toggle", "light", "car", "cockpit", "printjob"],
+        "watch": ["garagedoor", "toggle", "light", "car", "cockpit"]
       },
       "needs": [
         {
@@ -28245,8 +28167,8 @@
       "line": "Have I got everything, and what is it like out there?",
       "wash": ["#3f7a6a", "#8a5a3a"],
       "faces": {
-        "iphone": ["doorhooks", "umbrella", "streetdoor", "roadsign", "roundlight", "light", "routine"],
-        "watch": ["doorhooks", "umbrella", "streetdoor", "roadsign", "light", "routine"]
+        "iphone": ["finditem", "weather", "lock", "roadsign", "light", "routine"],
+        "watch": ["finditem", "weather", "lock", "roadsign", "light", "routine"]
       },
       "needs": [
         {"words": "A room with a light", "rooms": 1}
@@ -28273,31 +28195,11 @@
       "board": 67,
       "name": "Movie Night",
       "icon": "popcorn.fill",
-      "line": "Curtain up, lights low, and nobody has to leave the sofa.",
+      "line": "The TV, one tap for the whole room, and nobody has to leave the sofa.",
       "wash": ["#a83a34", "#3a3f7a"],
       "faces": {
-        "iphone": [
-          "velvetnight",
-          "filmleader",
-          "tv",
-          "cinemaseats",
-          "push",
-          "toggle",
-          "lampdots",
-          "light",
-          "filmticket"
-        ],
-        "watch": [
-          "velvetnight",
-          "filmleader",
-          "tv",
-          "push",
-          "cinemaseats",
-          "lampdots",
-          "light",
-          "filmticket",
-          "toggle"
-        ]
+        "iphone": ["tv", "routine", "keys", "light", "soundbar", "shade", "climate", "toggle", "lampdots", "curtain"],
+        "watch": ["tv", "routine", "keys", "soundbar", "lampdots", "toggle", "light"]
       },
       "needs": [
         {"words": "A TV", "any": [{"domains": ["media_player"], "classes": ["tv"]}]}
@@ -28326,21 +28228,11 @@
       "board": 68,
       "name": "Dinner",
       "icon": "fork.knife",
-      "line": "Who will be at the table, and when is it ready? Ring the bell in the middle.",
+      "line": "Who is home, how long until it is ready, and the light for the table.",
       "wash": ["#a8642c", "#4a3a5a"],
       "faces": {
-        "iphone": [
-          "dinnertable",
-          "chandelier",
-          "light",
-          "fortissimo",
-          "scenes",
-          "fridgedoor",
-          "latticepie",
-          "dishsign",
-          "toggle"
-        ],
-        "watch": ["dinnertable", "latticepie", "fortissimo", "chandelier", "light", "scenes", "toggle"]
+        "iphone": ["homeline", "timer", "appliance", "lampdots", "bigtitle", "scenes", "toggle", "light"],
+        "watch": ["homeline", "timer", "appliance", "lampdots", "bigtitle", "scenes", "toggle", "light"]
       },
       "needs": [
         {"words": "Two people", "any": [{"domains": ["person"], "least": 2}]}
@@ -28373,8 +28265,8 @@
       "line": "Whose turn is it, and who is ahead? It works for board games too.",
       "wash": ["#5a4fd0", "#1f7a6a"],
       "faces": {
-        "iphone": ["gamepad", "handtally", "timer", "scenedice", "light", "screenhearts", "lock"],
-        "watch": ["gamepad", "count", "timer", "scenedice", "light", "screenhearts", "lock"]
+        "iphone": ["timer", "fill", "keys", "scenes", "light", "lock"],
+        "watch": ["timer", "fill", "keys", "scenes", "light", "lock"]
       },
       "needs": [
         {
@@ -28408,30 +28300,8 @@
       "line": "How much longer, and what may still disturb me?",
       "wash": ["#4a5870", "#343a46"],
       "faces": {
-        "iphone": [
-          "timer",
-          "head",
-          "litwords",
-          "toggle",
-          "automation",
-          "light",
-          "sleepsounds",
-          "player",
-          "litsign",
-          "scenes"
-        ],
-        "watch": [
-          "timer",
-          "head",
-          "litwords",
-          "toggle",
-          "automation",
-          "light",
-          "sleepsounds",
-          "player",
-          "litsign",
-          "scenes"
-        ]
+        "iphone": ["timer", "toggle", "head", "litwords", "light", "player", "scenes"],
+        "watch": ["timer", "toggle", "head", "litwords", "light", "player", "scenes"]
       },
       "needs": [
         {
@@ -28475,11 +28345,11 @@
       "board": 71,
       "name": "Workout",
       "icon": "dumbbell.fill",
-      "line": "How long, which round, how cool is it? Posters you can read with sweat in your eyes.",
+      "line": "How long, which round, how cool is it? Big enough to read with sweat in your eyes.",
       "wash": ["#c94a2c", "#2a4ac0"],
       "faces": {
-        "iphone": ["timer", "count", "player", "climate", "fanspeeds", "fan", "light"],
-        "watch": ["timer", "count", "player", "climate", "fanspeeds", "fan", "light"]
+        "iphone": ["timer", "fill", "bigtitle", "climate", "fanspeeds", "light"],
+        "watch": ["timer", "fill", "bigtitle", "climate", "fanspeeds", "light"]
       },
       "needs": [
         {"words": "A room with a light", "rooms": 1}
@@ -28500,11 +28370,11 @@
       "board": 72,
       "name": "Holidays",
       "icon": "gift.fill",
-      "line": "What is behind today's window? The tree, the fire and the carols are right under it.",
+      "line": "How many days until Christmas? The tree and the lights are right under it.",
       "wash": ["#a8323a", "#1f6a4a"],
       "faces": {
-        "iphone": ["adventstreet", "brassplate", "brickfire", "hundreddots", "musicbox", "player", "packages"],
-        "watch": ["adventstreet", "brassplate", "brickfire", "hundreddots", "musicbox", "player", "packages"]
+        "iphone": ["horizondays", "toggle", "bigtitle", "hundreddots", "packages", "scenes"],
+        "watch": ["horizondays", "toggle", "bigtitle", "hundreddots", "packages", "scenes"]
       },
       "needs": [
         {
@@ -28537,8 +28407,8 @@
       "line": "For the iPhone that lies beside your bed all night: the time, the alarm, and a light for the way.",
       "wash": ["#d9b79c", "#000000"],
       "faces": {
-        "iphone": ["flipclock", "wakeup", "allquiet", "waxcandle", "climate", "onfor", "player"],
-        "watch": ["flipclock", "wakeup", "waxcandle", "climate", "onfor", "player"]
+        "iphone": ["bigclock", "wakeup", "allquiet", "light", "climate", "onfor", "player"],
+        "watch": ["bigclock", "wakeup", "light", "climate", "onfor", "player"]
       },
       "needs": [
         {"words": "A room with a light", "rooms": 1}
@@ -28562,8 +28432,8 @@
       "line": "For a grandparent, or for anybody without their glasses: one tap for each thing, and nothing small.",
       "wash": ["#5c80e6", "#1d6a48"],
       "faces": {
-        "iphone": ["flipclock", "rocker", "light", "tubetv", "warmwords", "lock", "helpcord"],
-        "watch": ["flipclock", "rocker", "light", "tubetv", "warmwords", "lock", "helpcord"]
+        "iphone": ["bigclock", "light", "tv", "warmwords", "lock", "sliderun"],
+        "watch": ["bigclock", "light", "tv", "warmwords", "lock", "sliderun"]
       },
       "needs": [
         {"words": "A room with a light", "rooms": 1}
@@ -28589,8 +28459,8 @@
       "line": "What to wear, what to do, and how long to brush.",
       "wash": ["#3f6ad0", "#d0803a"],
       "faces": {
-        "iphone": ["dressedbear", "marblejar", "nightowl", "light", "timer", "player"],
-        "watch": ["dressedbear", "marblejar", "nightowl", "light", "timer", "player"]
+        "iphone": ["dressedbear", "marblejar", "nightowl", "timer", "player"],
+        "watch": ["dressedbear", "marblejar", "nightowl", "timer", "player"]
       },
       "needs": [
         {"words": "A room with a light", "rooms": 1}
@@ -28614,8 +28484,8 @@
       "line": "What is next, how are the roads, and is the car warm when you sit down?",
       "wash": ["#d1776a", "#3a4a8c"],
       "faces": {
-        "iphone": ["stationboard", "roadsign", "umbrella", "garagedoor", "lock", "house", "frostglass"],
-        "watch": ["stationboard", "frostglass", "roadsign", "garagedoor", "lock"]
+        "iphone": ["calendar", "roadsign", "weather", "cabin", "garagedoor", "house", "lock"],
+        "watch": ["calendar", "roadsign", "cabin", "weather", "garagedoor", "house", "lock"]
       },
       "needs": [
         {
@@ -28660,8 +28530,8 @@
       "line": "How bad will it get, and is the house ready? Good to have before you need it.",
       "wash": ["#7f9fdc", "#7a4a2a"],
       "faces": {
-        "iphone": ["weather", "frontpage", "nightcandle", "windsock", "cockpit", "lightcrack", "opening"],
-        "watch": ["weather", "frontpage", "nightcandle", "windsock", "cockpit"]
+        "iphone": ["weather", "windnow", "sensor", "cockpit", "lightcrack", "opening"],
+        "watch": ["weather", "windnow", "sensor", "cockpit"]
       },
       "needs": [
         {"words": "Weather", "any": [{"domains": ["weather"]}]}
@@ -28696,8 +28566,8 @@
       "line": "What the roof made today, what is still in the battery, and when to run the washer.",
       "wash": ["#b98a1f", "#2a6a4a"],
       "faces": {
-        "iphone": ["suntree", "glowjar", "sunorange", "cheaphills", "automation"],
-        "watch": ["suntree", "glowjar", "sunorange", "cheaphills"]
+        "iphone": ["solarday", "daychart", "yesno", "sensor", "automation"],
+        "watch": ["solarday", "daychart", "yesno"]
       },
       "needs": [
         {"words": "Solar power in Energy", "energy": true}
@@ -28720,7 +28590,7 @@
       "board": 79,
       "name": "One Style",
       "icon": "paintpalette.fill",
-      "line": "A bit of the whole home in one material: paper, brass, neon and eleven more.",
+      "line": "A bit of the whole home in one style: paper, ink, neon or an old pocket screen.",
       "wash": ["#c2b594", "#5a4a3c"],
       "faces": {
         "iphone": ["weather", "scenes", "light", "lock", "person", "player", "climate", "timer"],
@@ -28749,8 +28619,8 @@
       "line": "What is the score, what do we still need, and who is here?",
       "wash": ["#0c7f8f", "#7a3b2c"],
       "faces": {
-        "iphone": ["stadiumboard", "tubetv", "tv", "shelfstrip", "lampdots", "light", "receiptlist", "todo", "soundbar", "homeline"],
-        "watch": ["stadiumboard", "tubetv", "tv", "littlehouse", "homeline", "soundbar", "shelfstrip", "lampdots", "light", "receiptlist", "todo"]
+        "iphone": ["gamescore", "tv", "soundbar", "homeline", "lampdots", "todo"],
+        "watch": ["gamescore", "tv", "soundbar", "homeline", "lampdots", "todo"]
       },
       "needs": [
         {"words": "A team that Home Assistant follows, as Team Tracker does", "any": [{"domains": ["sensor"], "attributes": ["team_abbr", "opponent_abbr", "date"]}]}
@@ -28772,8 +28642,8 @@
       "line": "How far is the meat, is there enough gas, and will it stay dry?",
       "wash": ["#c2571d", "#2b6a86"],
       "faces": {
-        "iphone": ["grill", "eggtimer", "realtank", "weather", "lampdots", "light", "tunerdial", "player"],
-        "watch": ["grill", "eggtimer", "realtank", "weather", "lampdots", "light", "tunerdial", "player"]
+        "iphone": ["grill", "timer", "tank", "weather", "lampdots", "bigtitle"],
+        "watch": ["grill", "timer", "tank", "weather", "lampdots", "bigtitle"]
       },
       "needs": [
         {"words": "A thermometer in the grill or the meat", "any": [{"domains": ["sensor"], "classes": ["temperature"], "nameWords": ["grill", "smoker", "bbq", "barbecue", "probe", "meat", "meater", "traeger", "weber"]}]}
@@ -28795,10 +28665,7 @@
       "icon": "checklist",
       "line": "Who still has something to do, and what waits for a look?",
       "wash": ["#2f7478", "#6b58b8"],
-      "faces": {
-        "iphone": ["starchart", "chores", "familylines", "calendar"],
-        "watch": ["chores", "starchart", "familylines", "calendar"]
-      },
+      "faces": {"iphone": ["chores", "calendar"], "watch": ["chores", "calendar"]},
       "needs": [
         {"words": "The family book of HouseLit, which every home has", "book": true}
       ],
@@ -28816,8 +28683,8 @@
       "line": "How am I, what do I take next, and how did I sleep?",
       "wash": ["#3d7f8f", "#6a4a78"],
       "faces": {
-        "iphone": ["steadyriver", "medicines", "nightdive", "stepscale", "handtally", "hazeview", "sensor"],
-        "watch": ["steadyriver", "medicines", "nightdive", "stepscale", "hazeview", "sensor"]
+        "iphone": ["glucose", "sleepnight", "medicines", "weight", "fill", "airnow", "sensor"],
+        "watch": ["glucose", "sleepnight", "medicines", "weight", "fill", "airnow", "sensor"]
       },
       "needs": [
         {"words": "The family book of HouseLit, which every home has", "book": true}
@@ -28839,8 +28706,8 @@
       "line": "How long since the last bottle, and is the baby asleep?",
       "wash": ["#5a55b0", "#a8643c"],
       "faces": {
-        "iphone": ["babyday", "babylog", "camera", "moonlamp", "light", "cozycat", "sleepsounds"],
-        "watch": ["babylog", "camera", "moonlamp", "light", "cozycat", "sleepsounds", "babyday"]
+        "iphone": ["babylog", "camera", "light", "whitenoise", "climate", "opening", "sensor"],
+        "watch": ["babylog", "camera", "light", "climate", "whitenoise", "sensor"]
       },
       "needs": [
         {"words": "The family book of HouseLit, which every home has", "book": true}
@@ -28862,8 +28729,8 @@
       "line": "Is everything up, how hard does it work, and what does it draw?",
       "wash": ["#2f6f63", "#8a4a1f"],
       "faces": {
-        "iphone": ["serverrack", "glowtubes", "internet", "mothlamp", "updates", "inkbottles"],
-        "watch": ["serverrack", "glowtubes", "internet", "mothlamp", "updates", "inkbottles"]
+        "iphone": ["serverload", "internet", "printjob", "adblock", "sensor", "updates", "batteries", "inklevels"],
+        "watch": ["serverload", "internet", "adblock", "sensor", "updates", "inklevels"]
       },
       "needs": [
         {"words": "A server that says how hard it works, or an ad blocker", "any": [{"domains": ["sensor"], "nameWords": ["cpu", "processor", "cpu usage", "cpu load", "processor use", "cpu utilization", "cpu percent"]}, {"domains": ["switch"], "nameWords": ["pi hole", "pihole", "adguard home protection", "adguard protection", "ad blocker", "adblocker", "ad blocking", "adblock"]}]}

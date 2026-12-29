@@ -65,6 +65,11 @@ _SCOOPER = _device("scooper", "Litter Box")
 _LUNA = _device("luna", "Luna")
 _PIHOLE = _device("pihole", "Pi-hole")
 _PRINTER = _device("printer", "Photo Printer")
+_BAMBU = _device("bambu", "Bambu")
+_HUSH = _device("hush", "Hush")
+_RING = _device("ring", "Sleep Ring")
+_SPA = _device("spa", "Hot Tub")
+_TANK = _device("tank", "Water Tank")
 
 PERCENT = {"unit_of_measurement": "%"}
 WATT = {"unit_of_measurement": "W"}
@@ -339,6 +344,28 @@ _LOOKS = [
       for ink, level in (("Black", "73"), ("Cyan", "62"), ("Magenta", "41"), ("Yellow", "8"))),
     _sensor("photo_printer_waste", "Photo Printer Waste Ink Box", "office", "22", attributes=dict(PERCENT), entity_category="diagnostic", **_PRINTER),
     _sensor("photo_printer_status", "Photo Printer Status", "office", "idle", "enum", **_PRINTER),
+    # a 3D printer, a sound machine, a ring that knows how the night was, and warm water in two places
+    _sensor("bambu_progress", "Bambu Print Progress", "garage", "43", attributes=dict(PERCENT), **_BAMBU),
+    _sensor("bambu_status", "Bambu Print Status", "garage", "running", "enum", **_BAMBU),
+    _sensor("bambu_left", "Bambu Time Remaining", "garage", "82", "duration", {"unit_of_measurement": "min"}, **_BAMBU),
+    _sensor("bambu_nozzle", "Bambu Nozzle Temperature", "garage", "428", "temperature", dict(WARM), **_BAMBU),
+    _sensor("bambu_bed", "Bambu Bed Temperature", "garage", "140", "temperature", dict(WARM), **_BAMBU),
+    thing("camera.bambu", "Bambu Camera", "garage", "idle", **_BAMBU),
+    *(thing(f"button.bambu_{word.lower()}", f"Bambu {word}", "garage", "unknown", **_BAMBU) for word in ("Pause", "Resume", "Stop")),
+    thing("select.hush_sound", "Hush Sound", "bedroom", "Rain", {"options": ["Rain", "Waves", "Fan"]}, **_HUSH),
+    thing("number.hush_volume", "Hush Volume", "bedroom", "35", {"min": 0, "max": 100}, **_HUSH),
+    thing("switch.hush_power", "Hush Power", "bedroom", "on", **_HUSH),
+    _sensor("ring_sleep", "Sleep Ring Time Asleep", None, "7.4", "duration", {"unit_of_measurement": "h"}, **_RING),
+    *(_sensor(f"ring_{key}", f"Sleep Ring {name}", None, hours, "duration", {"unit_of_measurement": "h"}, **_RING)
+      for key, name, hours in (("deep", "Deep Sleep", "1.2"), ("rem", "REM Sleep", "1.6"), ("light", "Light Sleep", "4.6"), ("awake", "Awake", "0.4"))),
+    thing("climate.hot_tub", "Hot Tub Heater", "outside", "heat", {"hvac_modes": ["off", "heat"], "min_temp": 60, "max_temp": 104}, **_SPA),
+    _sensor("hot_tub_water", "Hot Tub Water", "outside", "99", "temperature", dict(WARM), **_SPA),
+    _sensor("hot_tub_ph", "Hot Tub pH", "outside", "7.4", "ph", **_SPA),
+    thing("switch.hot_tub_pump", "Hot Tub Circulation Pump", "outside", "on", **_SPA),
+    thing("water_heater.tank", "Water Tank", None, "eco", {"current_temperature": 122, "temperature": 130}, **_TANK),
+    _sensor("tank_power", "Water Tank Power", None, "0", "power", {"unit_of_measurement": "W"}, **_TANK),
+    _sensor("tank_left", "Water Tank Time Left", None, "0", "duration", {"unit_of_measurement": "min"}, **_TANK),
+    _sensor("tank_hot", "Water Tank Hot Water Available", None, "68", attributes=dict(PERCENT), **_TANK),
     # a home whose names say little
     thing("switch.fridge", "Fridge", "kitchen", "on"), thing("switch.server", "Server", "office", "on"),
     _sensor("bathroom_scale", "Bathroom Scale", "hall", "154", "weight", {"unit_of_measurement": "lb"}),

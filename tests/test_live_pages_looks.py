@@ -1,16 +1,7 @@
-"""The nineteen pages of ``live_pages_looks.py``: laid out as the mocks show
-them, in what a tap may never run, in what a child's and a simple page never
+"""The nineteen pages of ``live_pages_looks.py``: laid out as
+``page_rows.json`` has them, in what a tap may never run, in what a child's and a simple page never
 hold, in the style a page is made in, and in homes that are small, empty, in °C
-or have a car that burns fuel.
-
-``_MOCKS`` is ``pages`` of the app repo's ``docs/more-looks-mocks-2026-12`` in
-rows of ``face columns x rows``, from the house of ``live_home_pages_rows.py``.
-Where the mock has a tile the table has no face for, or one under its least
-size, the row is what stands in for it (marked ``instead``).
-
-``pages.json`` is written by ``test_live_pages.py``; with
-``WA_UPDATE_FIXTURES=1 scripts/test.sh tests/test_live_pages_looks.py`` it is
-written from here too."""
+or have a car that burns fuel."""
 
 from __future__ import annotations
 
@@ -26,16 +17,18 @@ from test_live_pages import (  # noqa: F401
     _ROOT,
     KINDS,
     _check_every_page,
+    _check_rows,
     _face,
     _faults,
     _home,
     _of,
     _page,
     _place,
+    _rows,
     lib,
 )
 from test_live_pages import test_the_fixture_is_what_this_code_makes as _fixture
-from test_live_pages_more import _rows, _tiles
+from test_live_pages_more import _tiles
 
 _NAMES = (
     "bathroom", "bedroom", "living", "laundry", "garage", "hallway", "movie", "dinner", "game", "focus", "workout", "holidays",
@@ -54,101 +47,15 @@ def _full(lib, without: tuple[str, ...] = ()):  # noqa: F811
     return _home(lib, rows, states, PAGE_AREAS, FLOORS, PAGE_ENERGY)
 
 
-_MOCKS: dict[str, tuple[list[str], list[str]]] = {
-    "bathroom": (
-        ["fogwindow 12x6", "waxcandle 4x6, heatroller 3x6, glasskettle 5x6", "onfor 12x3", "bigtitle 12x3", "stepscale 6x3, puddle 6x3",
-         "light 12x2"],
-        ["fogwindow 12x7", "onfor 12x5", "waxcandle 6x7, heatroller 6x7", "bigtitle 12x4", "puddle 12x3"],
-    ),
-    "bedroom": (
-        # instead: the lamps seen from above, and a shorter picture of the night.
-        ["light 3x6, bedhalves 6x6, light 3x6", "sleepsounds 12x5", "moonshade 4x5, wakeup 8x5", "moonshade 4x5, cozycat 8x5",
-         "nightdive 12x5", "light 12x2"],
-        ["bedhalves 12x7", "light 6x5, light 6x5", "sleepsounds 12x6", "wakeup 6x7, cozycat 6x7", "moonshade 6x6, moonshade 6x6"],
-    ),
-    "living": (
-        ["cardhand 12x7", "lampdots 12x2", "brickfire 7x6, coverframe 5x6", "sunpatch 6x5, climate 6x5"],
-        ["cardhand 12x8", "lampdots 12x3", "brickfire 6x6, coverframe 6x6", "sunpatch 6x6, climate 6x6"],
-    ),
-    "laundry": (
-        ["washline 12x6", "appliance 12x2", "yesno 6x5, watermain 6x5", "puddle 12x2", "onfor 12x3", "datestamp 8x5, irisblades 4x5"],
-        ["washline 12x7", "appliance 12x3", "yesno 6x6, watermain 6x6", "puddle 12x3", "onfor 12x5", "datestamp 12x6"],
-    ),
-    "garage": (
-        ["garagedoor 12x6", "knifeswitch 4x6, brassplate 8x6", "walnutdash 12x5", "canary 6x5, printer 6x5"],
-        ["garagedoor 12x6", "knifeswitch 6x6, canary 6x6", "brassplate 12x6", "walnutdash 12x7"],
-    ),
-    "hallway": (
-        ["doorhooks 12x5", "umbrella 6x7, streetdoor 6x7", "roadsign 8x5, roundlight 4x5", "routine 12x3"],
-        ["doorhooks 12x6", "umbrella 6x7, streetdoor 6x7", "roadsign 12x7", "routine 12x3"],
-    ),
-    "movie": (
-        ["velvetnight 12x6", "filmleader 6x5, cinemaseats 6x5", "push 4x5, toggle 8x3", "toggle 8x2", "lampdots 12x2"],
-        ["velvetnight 12x6", "filmleader 6x6, push 6x6", "lampdots 12x3", "toggle 12x3"],
-    ),
-    "dinner": (
-        ["dinnertable 12x7", "chandelier 8x5, fortissimo 4x5", "scenes 12x2", "fridgedoor 6x10, latticepie 6x5", "dishsign 6x3", "toggle 6x2"],
-        ["dinnertable 12x8", "latticepie 6x6, fortissimo 6x6", "chandelier 12x5", "scenes 12x3", "toggle 12x3"],
-    ),
-    "game": (
-        # instead: a tally for each and the dice of scenes for the board's own.
-        ["gamepad 12x6", "handtally 4x3, handtally 4x3, handtally 4x3", "timer 12x4", "scenedice 6x5, light 6x5", "screenhearts 12x3",
-         "lock 12x2"],
-        ["gamepad 12x7", "count 6x5, count 6x5", "timer 6x7, scenedice 6x7", "screenhearts 12x5", "lock 12x3"],
-    ),
-    "focus": (
-        ["timer 12x8", "head 12x1", "litwords 12x3", "light 12x2", "player 12x2", "litsign 12x3", "scenes 12x2"],
-        ["timer 12x9", "head 12x2", "litwords 12x5", "light 12x3", "player 12x3", "litsign 12x5", "scenes 12x3"],
-    ),
-    "workout": (
-        ["timer 12x7", "count 6x5, player 6x5", "count 6x5, climate 6x5", "fanspeeds 12x3", "light 12x2"],
-        ["timer 12x7", "count 6x6, player 6x6", "count 6x6, climate 6x6", "fanspeeds 12x4", "light 12x3"],
-    ),
-    "holidays": (
-        ["adventstreet 12x9", "brassplate 6x5, brickfire 6x5", "hundreddots 12x3", "musicbox 6x5, packages 6x5"],
-        ["adventstreet 12x10", "brassplate 12x6", "brickfire 6x6, hundreddots 6x6", "musicbox 6x6, packages 6x6"],
-    ),
-    "nightstand": (
-        ["flipclock 12x5", "wakeup 6x4, allquiet 6x4", "waxcandle 6x6, climate 6x6", "onfor 12x3", "player 12x3"],
-        ["flipclock 12x5", "wakeup 6x7, waxcandle 6x7", "climate 12x3", "onfor 12x4", "player 12x3"],
-    ),
-    "big": (
-        ["flipclock 12x5", "rocker 6x5, tubetv 6x5", "rocker 6x5, rocker 6x5", "warmwords 12x5", "lock 6x6, helpcord 6x6"],
-        ["flipclock 12x6", "rocker 6x6, tubetv 6x6", "warmwords 12x7", "lock 6x7, helpcord 6x7"],
-    ),
-    "kids": (
-        ["dressedbear 12x6", "marblejar 6x6, nightowl 6x6", "timer 6x6, player 6x6"],
-        ["dressedbear 12x6", "marblejar 6x6, nightowl 6x6", "timer 6x6, player 6x6"],
-    ),
-    "trip": (
-        # instead: the board of what is next for when to leave.
-        ["stationboard 12x6", "roadsign 12x5", "umbrella 6x5, garagedoor 6x3", "house 6x2", "frostglass 12x5"],
-        ["stationboard 12x7", "frostglass 12x6", "roadsign 12x7", "garagedoor 12x3"],
-    ),
-    "storm": (
-        ["weather 12x8", "frontpage 8x6, nightcandle 4x6", "cockpit 12x3", "lightcrack 3x4, lightcrack 3x4, lightcrack 3x4, lightcrack 3x4"],
-        ["weather 12x6", "frontpage 6x7, nightcandle 6x7", "cockpit 12x6"],
-    ),
-    "sunpower": (
-        ["suntree 12x7", "glowjar 6x6, sunorange 6x6", "cheaphills 12x6", "automation 12x2"],
-        ["suntree 12x6", "glowjar 6x7, sunorange 6x7", "cheaphills 12x7"],
-    ),
-    "style": (
-        ["weather 12x7", "scenes 12x4", "light 4x5, light 4x5, light 4x5", "lock 12x2", "person 4x5, person 4x5, person 4x5", "player 12x3",
-         "climate 6x6, timer 6x6"],
-        ["weather 12x7", "scenes 12x5", "light 6x6, light 6x6", "lock 12x3", "player 12x3", "climate 6x6, timer 6x6"],
-    ),
-}
-
-
 @pytest.mark.parametrize("name", _NAMES)
-def test_the_mocks_house_gives_the_mocks_page(lib, name: str) -> None:  # noqa: F811
+def test_the_mocks_house_gives_the_page(lib, name: str) -> None:  # noqa: F811
     home = _full(lib)
-    for kind, drawn in zip(KINDS, _MOCKS[name], strict=True):
-        page = _page(lib, home, name, kind)
-        assert _rows(lib, home, page) == drawn, kind
+    pages = {kind: _page(lib, home, name, kind) for kind in KINDS}
+    _check_rows(name, {kind: _rows(lib, home, page) for kind, page in pages.items()})
+    for kind, page in pages.items():
         assert _faults(lib, home, page, kind) == []
-        assert {_face(lib, home, tile) for tile in page["items"]} <= {*lib.tiles.PAGES[name]["faces"][kind]}
+        # A helper with words, and a button for the snacks, are plain tiles.
+        assert {_face(lib, home, tile) for tile in page["items"]} <= {*lib.tiles.PAGES[name]["faces"][kind], "button"}
         assert page["switcherIcon"] == lib.tiles.PAGES[name]["icon"]
         assert page["name"] == ("Paper" if name == "style" else lib.tiles.PAGES[name]["name"])
 
@@ -194,7 +101,7 @@ def test_a_page_of_any_room_keeps_to_the_table(lib, name: str) -> None:  # noqa:
 
 # The faces that run what they hold at a touch, and those that open a door only
 # with a slide (their ``how`` says so when it is not).
-_SLIDES = {"lock", "garagedoor", "streetdoor", "velvetnight"}
+_SLIDES = {"lock", "garagedoor"}
 
 
 @pytest.mark.parametrize("house", ["pages", "looks"])
@@ -223,7 +130,7 @@ def test_no_tap_opens_the_house(lib, house: str) -> None:  # noqa: F811
                         row = home.by_id[entity_id]
                         if domain in ("lock", "alarm_control_panel") or (domain == "cover" and row["device_class"] in ("garage", "gate", "door", None)):
                             # Leaving locks and never opens; a dash has its own slide.
-                            assert face in _SLIDES or face in ("routine", "walnutdash"), (name, face, entity_id)
+                            assert face in _SLIDES or face in ("routine", "car"), (name, face, entity_id)
                         elif domain in ("scene", "script", "button", "input_button", "switch", "input_boolean", "automation"):
                             opens = lib.more._opens(row)
                             # A garage's own switch is known by the rest of its name.
@@ -259,19 +166,23 @@ def test_a_car_that_burns_fuel_is_never_warmed_from_the_garage(lib) -> None:  # 
         home = _of(lib, *things, row, areas=areas)
         assert home.cars[0]["fuel"] is not has
         for kind in KINDS:
-            assert bool(_tiles(lib, home, _page(lib, home, "garage", kind), "walnutdash")) is has
-            assert bool(_tiles(lib, home, _page(lib, home, "trip", kind), "frostglass")) is has
+            assert bool(_tiles(lib, home, _page(lib, home, "garage", kind), "car")) is has
+            assert bool(_tiles(lib, home, _page(lib, home, "trip", kind), "cabin")) is has
 
 
-def test_a_movie_scene_that_opens_the_gate_is_not_the_one_it_starts(lib) -> None:  # noqa: F811
+def test_a_movie_starts_nothing_that_opens_the_gate(lib) -> None:  # noqa: F811
+    """What the button does is a list: the TV, and the lamps and shades of
+    its room. No scene somebody made is among them."""
     areas = [{"id": "den", "name": "Den"}]
     tv = thing("media_player.tv", "TV", "den", "off", {"supported_features": 4}, device_class="tv")
-    trap = thing("scene.a", "Cinema and Open Gate", "den")
-    home = _of(lib, tv, trap, areas=areas)
-    assert not _tiles(lib, home, _page(lib, home, "movie", "watch"), "velvetnight")
-    home = _of(lib, tv, trap, thing("scene.z", "Movie", "den"), areas=areas)
-    tile = _tiles(lib, home, _page(lib, home, "movie", "watch"), "velvetnight")[0]
-    assert tile["live"]["with"] == {"start": "scene.z", "tvs": ["media_player.tv"]}
+    shade = thing("cover.shade", "Shade", "den", "open", device_class="shade")
+    traps = [thing("scene.a", "Cinema and Open Gate", "den"), thing("cover.a_plain", "Plain", "den", "closed"), thing("cover.gate", "Gate", "den", "closed", device_class="gate")]
+    home = _of(lib, tv, shade, *traps, areas=areas)
+    for kind in KINDS:
+        page = _page(lib, home, "movie", kind)
+        [tile] = _tiles(lib, home, page, "routine")
+        assert tile["live"]["with"] == {"shades": ["cover.shade"], "tvs": ["media_player.tv"], "lights": []}
+        assert not any(row["id"] in json.dumps(page) for row, _ in traps)
 
 
 # ── the pages with rules of their own ────────────────────────────────────
@@ -298,7 +209,9 @@ def test_big_and_simple_has_no_small_tile(lib, kind: str) -> None:  # noqa: F811
 
 def test_the_page_in_a_style(lib) -> None:  # noqa: F811
     styles = json.loads((_ROOT / "frontend" / "src" / "watch-pages" / "dresses.json").read_text())["dresses"]
-    assert [(one["id"], one["name"]) for one in styles] == list(lib.looks.STYLES)
+    # Four of the fourteen are offered; the others stay for who has one already.
+    assert len(styles) == 14 and [name for name, _ in lib.looks.STYLES] == ["paper", "ink", "neon", "lcd"]
+    assert set(lib.looks.STYLES) < {(one["id"], one["name"]) for one in styles}
     home = _full(lib)
     ask = lib.pages.page_asks(home, "style")
     assert [(one["id"], one["name"]) for one in ask["options"]] == list(lib.looks.STYLES)
@@ -307,15 +220,13 @@ def test_the_page_in_a_style(lib) -> None:  # noqa: F811
         assert (page["dress"], page["name"]) == (style, name)
     own = lib.pages.live_page(home, "style", "p", iter(map(str, range(99))).__next__, "watch", name="Mine", pick="tweed")
     assert (own["dress"], own["name"]) == ("paper", "Mine")
-    # No other page has one; a few single tiles do.
+    # No other page has one, and no single tile but a child's.
     dressed = {}
     for name in lib.tiles.PAGES:
         page = _page(lib, home, name, "iphone")
         assert ("dress" in page) is (name == "style")
         dressed[name] = {tile["dress"] for tile in page["items"] if "dress" in tile}
-    assert {name: held for name, held in dressed.items() if held} == {
-        "game": {"pixel"}, "focus": {"ink"}, "workout": {"bigtype"}, "nightstand": {"ink"}, "kids": {"toy"},
-    }
+    assert {name: held for name, held in dressed.items() if held} == {"kids": {"toy"}}
 
 
 def test_a_bed_needs_two_sides_that_warm(lib) -> None:  # noqa: F811
@@ -324,13 +235,13 @@ def test_a_bed_needs_two_sides_that_warm(lib) -> None:  # noqa: F811
     left, right = thing("number.l", "Bed Left Heat", "bed", "2"), thing("number.r", "Bed Right Heat", "bed", "2")
     firm = thing("number.f", "Bed Right Firmness", "bed", "50")
     home = _of(lib, *lamps, left, right, areas=areas)
-    assert _rows(lib, home, _page(lib, home, "bedroom", "iphone"))[0] == "light 3x6, bedhalves 6x6, light 3x6"
-    first = _page(lib, home, "bedroom", "iphone")["items"][0]
-    assert first["entityId"] == "light.left", "the left lamp is on the left"
+    assert _rows(lib, home, _page(lib, home, "bedroom", "iphone"))[1:] == ["light 6x4, light 6x4", "number 12x2", "number 12x2", "routine 12x2"]
+    order = [tile["entityId"] for tile in _page(lib, home, "bedroom", "iphone")["items"][1:]]
+    assert order == ["light.left", "light.right", "number.l", "number.r", *order[4:]], "the left lamp is on the left"
     home = _of(lib, *lamps, left, firm, areas=areas)
-    assert _rows(lib, home, _page(lib, home, "bedroom", "iphone")) == ["light 6x3, light 6x3"]
+    assert _rows(lib, home, _page(lib, home, "bedroom", "iphone"))[1:] == ["light 6x4, light 6x4", "routine 12x2"]
     home = _of(lib, lamps[0], left, right, areas=areas)
-    assert _rows(lib, home, _page(lib, home, "bedroom", "iphone")) == ["bedhalves 12x6", "light 12x2"]
+    assert _rows(lib, home, _page(lib, home, "bedroom", "iphone"))[1:] == ["light 12x2", "number 12x2", "number 12x2", "routine 12x2"]
 
 
 def test_the_sun_needs_panels_and_the_price_a_price(lib) -> None:  # noqa: F811
@@ -339,7 +250,7 @@ def test_the_sun_needs_panels_and_the_price_a_price(lib) -> None:  # noqa: F811
     page = next(page for page in lib.pages.page_choices(home) if page["kind"] == "sunpower")
     assert not page["ready"] and page["why"] == "No solar power in the Energy dashboard yet"
     home = _of(lib, thing("light.a", "A"), energy={"energy_sources": [grid, {"type": "solar", "stat_energy_from": "sensor.pv"}]})
-    assert _rows(lib, home, _page(lib, home, "sunpower", "iphone")) == ["suntree 12x7", "sunorange 12x2"]
+    assert _rows(lib, home, _page(lib, home, "sunpower", "iphone")) == ["solarday 12x8", "daychart 12x5"]
     # The battery of a phone or a car is not the house's.
     phone = thing("sensor.phone", "Phone Battery", None, "50", {"unit_of_measurement": "%"}, device_class="battery")
     assert _of(lib, phone).home_battery is None
@@ -369,10 +280,10 @@ def test_carols_wake_nobody(lib) -> None:  # noqa: F811
     asleep = thing("media_player.bed", "Bedroom", "bed", "idle", dict(PLAYS), device_class="speaker")
     scene = thing("scene.a", "Cozy")
     home = _of(lib, asleep, scene, areas=areas)
-    assert _rows(lib, home, _page(lib, home, "holidays", "iphone")) == ["adventstreet 12x9"]
+    assert _rows(lib, home, _page(lib, home, "holidays", "iphone")) == ["horizondays 12x6", "scenes 12x2"]
     awake = thing("media_player.hall", "Hall", "hall", "idle", dict(PLAYS), device_class="speaker")
     home = _of(lib, asleep, awake, scene, areas=areas)
-    carols = _page(lib, home, "holidays", "iphone")["items"][-1]
+    [carols] = _tiles(lib, home, _page(lib, home, "holidays", "iphone"), "bigtitle")
     assert (carols["entityId"], carols["customLabel"]) == ("media_player.hall", "Carols")
 
 
@@ -384,7 +295,7 @@ def test_a_tag_is_found_among_the_diagnostic_ones(lib) -> None:  # noqa: F811
     keys = thing("device_tracker.keys", "Keys", None, "home", entity_category="diagnostic")
     phone = thing("device_tracker.phone", "Bag Phone", None, "home", entity_category="diagnostic")
     home = _of(lib, lamp, keys, phone, areas=areas)
-    hooks = _tiles(lib, home, _page(lib, home, "hallway", "iphone"), "doorhooks")[0]
+    hooks = _tiles(lib, home, _page(lib, home, "hallway", "iphone"), "finditem")[0]
     assert hooks["live"]["with"] == {"things": ["device_tracker.keys"]}
 
 
@@ -404,7 +315,7 @@ def test_the_big_switch_is_that_of_the_machines(lib) -> None:  # noqa: F811
     areas = [{"id": "garage", "name": "Garage"}]
     switches = [thing("switch.b", "All Power", "garage"), thing("switch.c", "Machines", "garage")]
     home = _of(lib, *switches, thing("light.a", "Lamp", "garage", attributes=dict(DIM)), areas=areas)
-    assert _tiles(lib, home, _page(lib, home, "garage", "iphone"), "knifeswitch")[0]["entityId"] == "switch.c"
+    assert _tiles(lib, home, _page(lib, home, "garage", "iphone"), "toggle")[0]["entityId"] == "switch.c"
 
 
 def test_each_child_has_a_jar_and_each_player_a_count(lib) -> None:  # noqa: F811
@@ -419,7 +330,7 @@ def test_each_child_has_a_jar_and_each_player_a_count(lib) -> None:  # noqa: F81
     assert jar(_of(lib, lamps[0], areas=areas[:1]), "ann") == "My chores"
     people = [thing(f"person.{n}", name, None, "home") for n, name in enumerate(("Ann A", "Ann B", "Ben C"))]
     home = _of(lib, lamps[0], *people, areas=areas)
-    for kind, face, names in (("iphone", "handtally", ["Ann A", "Ann B", "Ben"]), ("watch", "count", ["Ann A", "Ann B"])):
+    for kind, face, names in (("iphone", "fill", ["Ann A", "Ann B", "Ben"]), ("watch", "fill", ["Ann A", "Ann B"])):
         assert [tile["live"]["set"]["name"] for tile in _tiles(lib, home, _page(lib, home, "game", kind), face)] == names
     assert lib.looks._short_names(["Ann", "Ann", "Ben"]) == ["Ann", "Ann 2", "Ben"]
 
@@ -427,8 +338,8 @@ def test_each_child_has_a_jar_and_each_player_a_count(lib) -> None:  # noqa: F81
 def test_no_vacation_mode_among_the_holiday_lights(lib) -> None:  # noqa: F811
     names = ("Holiday Mode", "Holiday", "Christmas Vacation Mode", "Holiday Lights", "Christmas Tree")
     home = _of(lib, *(thing(f"input_boolean.s{n}", name) for n, name in enumerate(names)), thing("scene.a", "Cozy"))
-    plate = _tiles(lib, home, _page(lib, home, "holidays", "iphone"), "brassplate")[0]
-    assert {plate["entityId"], *plate["live"]["with"]["more"]} == {"input_boolean.s3", "input_boolean.s4"}
+    lights = _tiles(lib, home, _page(lib, home, "holidays", "iphone"), "toggle")
+    assert {tile["entityId"] for tile in lights} == {"input_boolean.s3", "input_boolean.s4"}
 
 
 def test_the_bathrooms_water_is_no_kettles(lib) -> None:  # noqa: F811
@@ -440,7 +351,8 @@ def test_the_bathrooms_water_is_no_kettles(lib) -> None:  # noqa: F811
     tank = thing("sensor.tank", "Hot Water", None, "50", dict(warm), device_class="temperature")
     for more, found in (([], []), ([heater], ["water_heater.boiler"]), ([tank], ["sensor.tank"])):
         home = _of(lib, lamp, kettle, *more, areas=areas)
-        assert [tile["entityId"] for tile in _tiles(lib, home, _page(lib, home, "bathroom", "iphone"), "glasskettle")] == found
+        shown = [tile["entityId"] for tile in _page(lib, home, "bathroom", "iphone")["items"]]
+        assert shown == [*found, "light.a"]
 
 
 # ── other homes ──────────────────────────────────────────────────────────
@@ -468,22 +380,23 @@ def test_a_small_home(lib) -> None:  # noqa: F811
     rows = {name: _rows(lib, home, pages[name, "iphone"]) for name in _NAMES if pages[name, "iphone"]["items"]}
     assert rows == {
         "bathroom": ["light 12x2"],
-        "bedroom": ["light 12x2"],
+        "bedroom": ["bigclock 12x7", "light 12x2", "routine 12x2"],
         "living": ["light 12x2"],
-        "hallway": ["umbrella 6x7, streetdoor 6x7", "light 12x2", "routine 12x3"],
-        "movie": ["velvetnight 12x6", "filmleader 12x5", "light 12x2"],
-        "game": ["handtally 6x3, handtally 6x3", "light 12x2", "screenhearts 12x3", "lock 12x2"],
-        "workout": ["count 6x5, count 6x5", "light 12x2"],
-        "holidays": ["adventstreet 12x9"],
-        "nightstand": ["flipclock 12x5", "light 12x2"],
-        "big": ["flipclock 12x5", "rocker 6x5, tubetv 6x5", "lock 12x3"],
+        "hallway": ["weather 12x8", "lock 12x2", "light 12x2", "routine 12x2"],
+        "movie": ["tv 12x5", "routine 12x2", "light 12x2"],
+        "game": ["fill 6x5, fill 6x5", "light 12x2", "lock 12x2"],
+        "workout": ["fill 6x5, fill 6x5", "light 12x2"],
+        "holidays": ["horizondays 12x6"],
+        "nightstand": ["bigclock 12x7", "light 12x2"],
+        "big": ["bigclock 12x7", "light 12x3", "tv 12x5", "lock 12x3"],
         "kids": ["dressedbear 12x6", "marblejar 6x6, nightowl 6x6"],
-        "storm": ["weather 12x8", "windsock 12x5"],
+        "storm": ["weather 12x8", "windnow 12x2"],
         "style": ["weather 12x7", "light 12x2", "lock 12x2"],
     }
 
 
-def test_every_thing_of_the_house_can_be_missing(lib) -> None:  # noqa: F811
+@pytest.mark.parametrize("part", range(3))
+def test_every_thing_of_the_house_can_be_missing(lib, part: int) -> None:  # noqa: F811
     rows, states = pages_home()
     ids = [row["id"] for row in rows]
 
@@ -495,11 +408,11 @@ def test_every_thing_of_the_house_can_be_missing(lib) -> None:  # noqa: F811
                 page = _page(lib, home, name, kind)
                 assert _faults(lib, home, page, kind) == [], (name, kind, without if len(without) < 9 else len(without))
 
-    for domain in sorted({one.split(".")[0] for one in ids}):
+    for domain in sorted({one.split(".")[0] for one in ids})[part::3]:
         only = {one for one in ids if one.split(".")[0] == domain}
         check(only)
         check(set(ids) - only)
-    for one in ids:
+    for one in ids[part::3]:
         check({one})
 
 
@@ -546,7 +459,7 @@ def test_an_older_page_has_none_of_the_later_looks(lib) -> None:  # noqa: F811
     for house, home in homes.items():
         for name in older:
             for kind in KINDS:
-                page = _page(lib, home, name, kind)
+                page = _page(lib, home, name, kind, subjects=False)
                 later = [_face(lib, home, tile) for tile in page["items"] if lib.tiles.needs_looks(tile)]
                 assert later == [] and not lib.tiles.needs_looks(page), (house, name, kind)
 
@@ -555,4 +468,4 @@ def test_a_look_that_needs_something_waits_for_it(lib) -> None:  # noqa: F811
     lamp = thing("light.a", "Lamp", "a", attributes=dict(DIM))
     for home in (_of(lib), _of(lib, lamp, areas=[{"id": "a", "name": "Hallway"}]), _of(lib, lamp, areas=[{"id": "a", "name": "Bedroom"}])):
         faces = {_face(lib, home, tile) for name in _NAMES for kind in KINDS for tile in _page(lib, home, name, kind)["items"]}
-        assert not faces & {"bedhalves", "doorhooks", "helpcord", "familylines"}
+        assert not faces & {"bedhalves", "doorhooks", "helpcord", "familylines", "finditem", "sliderun"}
