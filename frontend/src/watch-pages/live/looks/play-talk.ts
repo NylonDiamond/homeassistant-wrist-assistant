@@ -102,11 +102,11 @@ const announceIn: LiveStill = (t) => {
         <div class="sub to" style=${`left:${narrow ? x : tail + 14}px;right:${x + 2}px;bottom:${w ? 7 : 13}px`}>${fewWords(rooms, w)}</div>`,
     };
   }
-  const chip = (i: number): TemplateResult | typeof nothing => (phrases[i] === undefined ? nothing : html`<div class="ph4" style=${press}>${w ? nothing : t.symbol(phraseIcon(phrases[i]!), 18)}<span>${phrases[i]}</span></div>`);
+  const chip = (i: number): TemplateResult | typeof nothing => (phrases[i] === undefined ? nothing : html`<div class="ph4" style=${press}>${w || narrow ? nothing : t.symbol(phraseIcon(phrases[i]!), 18)}<span>${phrases[i]}</span></div>`);
   const gap = w ? 5 : 8;
   // What a high tile has left goes to the buttons, and to more rooms.
   const slack = w ? 0 : H < 240 ? (W > 370 ? Math.max(0, H - 182) : 0) : Math.max(0, H - 252), lines = w || H < 240 || rooms.length <= 4 ? 1 : 1 + Math.min(Math.ceil(rooms.length / 4) - 1, Math.floor(slack / 90), 2);
-  const more = Math.max(0, slack - (lines - 1) * 62), press = more > 12 ? `height:${f1(42 + Math.min(34, more / (2 + lines)))}px` : "", stand = more > 12 ? `height:${f1(54 + Math.min(34, more / (2 + lines)))}px` : "";
+  const more = Math.max(0, slack - (lines - 1) * 62), narrow = !w && W < 300, press = `${more > 12 ? `height:${f1(42 + Math.min(34, more / (2 + lines)))}px;` : ""}${narrow ? "padding:0 8px" : ""}`, stand = more > 12 ? `height:${f1(54 + Math.min(34, more / (2 + lines)))}px` : "";
   const heard = firstRooms(rooms, w ? 3 : 4 * lines), each = Math.ceil(heard.length / lines);
   return {
     ...look, body: html`<div class="pad" style=${`padding:${w ? 9 : 14}px ${w ? 10 : 14}px ${w ? 8 : 14}px;gap:${gap}px`}>

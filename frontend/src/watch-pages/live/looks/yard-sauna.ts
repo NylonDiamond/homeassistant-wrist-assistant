@@ -36,6 +36,7 @@ import {
   times,
   bigger,
   growth,
+  asStrip,
 } from "./yard-kit.js";
 
 const C = clamp;
@@ -321,7 +322,8 @@ function low(t: LiveDraw, s: Sauna, said: string): TemplateResult {
 
 const cls = (s: Sauna): string => (s.known ? "" : "off");
 
-const sauna: LiveStill = (t) => {
+const sauna: LiveStill = (own) => {
+  const t = asStrip(own);
   const s = saunaOf(t),
     b = t.box,
     w = b.watch,
@@ -373,7 +375,8 @@ const sauna: LiveStill = (t) => {
 
 // ── the sand glass ───────────────────────────────────────────────────────
 
-const saunaglass: LiveStill = (t) => {
+const saunaglass: LiveStill = (own) => {
+  const t = asStrip(own);
   const s = saunaOf(t),
     b = t.box,
     w = b.watch,
@@ -394,7 +397,7 @@ const saunaglass: LiveStill = (t) => {
   const hint = m === "ready" ? `Tap for ${s.round} min` : m === "over" ? "Tap for one more" : "",
     under = w && start ? 36 : 0;
   const ft = wide ? 0 : start ? (w ? 42 : 58) : w ? 33 : hint === "" ? 48 : 50,
-    k = Math.max(0.1, wide ? Math.min((H - (w ? 12 : 16) - under) / 128, w ? Infinity : (W * 0.41 - 4) / 78) : Math.min((H - ft - (w ? 10 : 14)) / 128, (W - 16) / 84));
+    k = Math.max(0.1, wide ? Math.min((H - (w ? 12 : 16) - under) / 128, w ? Infinity : (W * 0.41 - 4) / (W > 370 ? 88 : 78)) : Math.min((H - ft - (w ? 10 : 14)) / 128, (W - 16) / 84));
   const cx = wide ? W * (w ? 0.24 : 0.21) : start ? W / 2 : W * (w ? 0.35 : 0.42),
     cy = wide ? (H - under) / 2 : (H - ft) / 2 + (w ? 2 : 3),
     G = sandArt(id, flows, sand, l);

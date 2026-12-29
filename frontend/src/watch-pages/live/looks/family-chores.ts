@@ -210,7 +210,7 @@ export const starchart: LiveStill = grown(361, 316, (t) => {
   for (let i = 0; i <= columns; i++) g += line(handLine(left + col * i, top - (dayHigh > 0 ? dayHigh - 4 : 0), left + col * i + (noise(i + 9) - 0.5) * 1.5, top + high * n + 1.5, i * 13 + 50, 0.9), pen);
   if (dayHigh > 0 && now.missing === undefined) for (let i = 0; i < columns; i++) g += write([...dayName(dayAfter(now.today, i - columns + 1), false)][0]!.toUpperCase(), left + col * (i + 0.5), top - (w ? 4 : 6), w ? 12 : 15, col, i === columns - 1 ? dark : GRAY, "middle");
   // The name on top, and how long it goes well.
-  const child = now.child, title = now.missing !== undefined || child === undefined ? "" : all ? "Our stars" : small ? child.name : `${child.name}'s stars`, size = w ? (small ? 15 : 18) : small ? 23 : 29;
+  const child = now.child, title = now.missing !== undefined || child === undefined ? "" : all ? "Our stars" : small || (!w && q.w < 280) ? child.name : `${child.name}'s stars`, size = w ? (small ? 15 : 18) : small ? 23 : 29;
   if (title !== "") {
     const room = magnetAt.x - magnetAt.r - (w ? 2 : 4) - q.x - edge;
     g += write(title, q.x + edge, q.y + head - (w ? (small ? 6 : 9) : small ? 10 : 14), size, room, dark, "start", 1, 0.66) + line(handLine(q.x + edge, q.y + head - (w ? 4 : small ? 4 : 7), q.x + edge + Math.min(room, handWidth(title, size)), q.y + head - (w ? 5 : small ? 6 : 9), 77, 1), `stroke="${dark}" stroke-width="${w ? 1.5 : 2.2}" opacity=".7"`);

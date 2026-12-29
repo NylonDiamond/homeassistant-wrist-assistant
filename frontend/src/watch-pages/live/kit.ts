@@ -40,6 +40,11 @@ export function liveBox(watch: boolean, w: number, h: number, cols: number, rows
  * `LiveBox.growth`; the rule is in its Views/Live/README.md. */
 export const growth = (box: Pick<LiveBox, "watch" | "w" | "h">, w: number, h: number): number => (box.watch ? 1 : clamp(Math.min(box.w / w, box.h / h), 1, 2.2));
 
+/** A strip across an iPad's page is a little higher than a phone's low tile, with
+ * no more room for a second line: it is drawn as one. The app's is
+ * `LiveBox.isStrip`. */
+export const asStrip = (draw: LiveDraw): LiveDraw => (draw.box.low || draw.box.watch || draw.box.w <= 370 || draw.box.h >= 112 ? draw : { ...draw, box: { ...draw.box, low: true } });
+
 /** A face that is the thing itself (a board, a paper, a plate) with all its
  * words on it: larger than the mock drew it, it is drawn as the mock did and
  * made larger as a whole. */

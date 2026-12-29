@@ -127,7 +127,7 @@ const babydayIn: LiveStill = (t) => {
   // A tile longer than the mock keeps the ring and the list together in its
   // middle, and a high one has the list under the ring.
   const isUnder = !w && !isWide && W >= 300 && H - W > 60, aside = isWide && W > 370 ? Math.max(0, (W - 2 * (R + label) - 14 - 11 - 100) / 2) : 0;
-  const cx = isWide ? R + label + 14 + aside : W / 2, cy = (H - (isUnder ? 56 : 0)) / 2, rw = R * (big ? 0.235 : 0.25), rm = R - rw / 2, r1 = R - rw - (big ? (w ? 8 : 11) : w ? 6 : 8), r2 = r1 - (big ? (w ? 9 : 13) : 0), from = n - 1440 + 22;
+  const cx = isWide ? R + label + (big && !w ? 8 : 14) + aside : W / 2, cy = (H - (isUnder ? 56 : 0)) / 2, rw = R * (big ? 0.235 : 0.25), rm = R - rw / 2, r1 = R - rw - (big ? (w ? 8 : 11) : w ? 6 : 8), r2 = r1 - (big ? (w ? 9 : 13) : 0), from = n - 1440 + 22;
   const seen = baby.log.filter((one) => (one.end ?? (isAsleep(one) ? n : one.at)) > from), isKnown = baby.missing === undefined && baby.log.length > 0, minute = baby.minute;
   let g = "", beads = "";
   for (let i = 0; i < (w ? 16 : 44); i++) { const q = onRing(cx, cy, rm + (noise(i + 50) - 0.5) * rw * 0.82, (noise(i + 3) * 13 - 6.5) * 60); g += `<circle cx="${f1(q[0])}" cy="${f1(q[1])}" r="${f1(0.4 + noise(i + 70) * 0.75)}" fill="#fff" opacity="${f2(0.35 + noise(i + 90) * 0.55)}"/>`; }

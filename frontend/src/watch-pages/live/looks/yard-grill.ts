@@ -232,6 +232,8 @@ function columns(b: LiveBox, s: Grill, id: string, defs: string): TemplateResult
     })}`;
 }
 
+const isRow = (b: LiveBox, probes: number): boolean => b.low || (!b.watch && ((b.w > 370 && b.h < 112) || (probes > 1 && b.w >= 300 && b.h < 135)));
+
 const grill: LiveStill = (t) => {
   const b = t.box,
     w = b.watch,
@@ -239,7 +241,8 @@ const grill: LiveStill = (t) => {
     id = artId("gr");
   const defs = `${lh(`${id}a`, [0, "#ffb35a"], [1, "#ff5a1a"])}${lg(`${id}f`, [0, "#ffc36a"], [1, "#ff6f22"])}`;
   const look = (body: TemplateResult) => ({ cls: s.on ? "on" : "", vars: "--c:#ff7a2f", body });
-  if (b.low) return look(low(t, s, id, defs));
+  // One line. Four rows have no room for two rings over their names.
+  if (isRow(b, s.probes.length)) return look(low(t, s, id, defs));
   if (!s.on || s.probes.length === 0) {
     const middle = s.on && s.pit !== undefined ? html`<div class=${w ? "nm" : "val"} style="color:#fff">${heatWords(s.pit)}</div>` : t.symbol("flame.fill", w ? 20 : 26);
     return look(
@@ -267,7 +270,7 @@ export function grillPlain(t: LiveDraw): LivePlain {
     return { ...base, kind: { is: "words" }, value: gone ? "?" : s.on ? (s.pit === undefined ? "On" : heatWords(s.pit)) : "Off", line: gone ? NO_READING : s.on ? "No probes in" : "Off", tone: s.on && !gone ? "warm" : "rest", isGone: gone };
   }
   const first = s.probes[reads[0]!]!;
-  if (s.probes.length > 1 && !t.box.low) {
+  if (s.probes.length > 1 && !isRow(t.box, s.probes.length)) {
     return {
       ...base,
       kind: { is: "list", rows: s.probes.map((p, i) => ({ id: `p${i}`, name: p.name, value: isDone(p) ? "Done" : heatOf(p), tone: isDone(p) ? "good" : p.heat === undefined ? "rest" : "warm" })) },

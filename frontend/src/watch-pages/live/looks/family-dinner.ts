@@ -201,7 +201,7 @@ export const chalkmenu: LiveStill = grown(361, 316, (t) => {
   };
   if (hasNote) { const [text, scale] = short(note, across, 0.88); g += chalk(text, x, at + tall + 13, scale, { isMiddle: true, opacity: 0.78, room: across }); }
   if (hasDays) {
-    const rule = foot + (w ? 1 : 2), inset = w ? 8 : 18, line = w ? (below - 6) / 3 : (below - 17) / 3, cell = w ? inside - 16 : (inside - 36) / 2, big = w ? 0.86 : Math.min(1.15, 0.9 * Math.max(1, line / 29)), start = w ? 34 : (42 * big) / 0.9;
+    const rule = foot + (w ? 1 : 2), inset = w ? 8 : 18, line = w ? (below - 6) / 3 : (below - 17) / 3, cell = w ? inside - 16 : (inside - 36) / 2, big = w ? 0.86 : inside < 300 ? 0.9 : Math.min(1.15, 0.9 * Math.max(1, line / 29)), start = w ? 34 : (42 * big) / 0.9;
     g += drawnLine(handLine(rim + inset, rule, W - rim - inset, rule, 5, 0.9), WHITE, w ? 1 : 1.5, 0.55);
     // Read down, then the second column.
     now.week.slice(1, w ? 4 : 7).forEach((one, i) => {

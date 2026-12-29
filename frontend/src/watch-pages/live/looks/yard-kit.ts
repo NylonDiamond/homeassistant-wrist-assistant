@@ -11,7 +11,7 @@ export { html, nothing } from "lit";
 export type { TemplateResult } from "lit";
 export { lg, rg } from "../art.js";
 export { line } from "../fit.js";
-export { artId, clamp, growth, isGone, numberOf } from "../kit.js";
+export { artId, asStrip, clamp, growth, isGone, numberOf } from "../kit.js";
 export type { LiveBox, LiveDraw, LiveFamily, LivePicture, LiveStill } from "../kit.js";
 export { mix } from "./doors-kit.js";
 export { called, cut, f, given, lh, rnd, scene, times } from "./machines-kit.js";

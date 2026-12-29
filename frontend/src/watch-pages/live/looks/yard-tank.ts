@@ -4,7 +4,7 @@
 
 import type { LivePlain } from "../dress/plain.js";
 import { firstFit } from "../fit.js";
-import { type TemplateResult, type Drawn, type LiveBox, type LiveDraw, type LiveStill, NO_READING, artId, bigger, called, clamp, f, growth, html, isGone, isWide, lg, lh, line, mix, nothing, numberOf, rg, rnd, scene, times } from "./yard-kit.js";
+import { type TemplateResult, type Drawn, type LiveBox, type LiveDraw, type LiveStill, NO_READING, artId, asStrip, bigger, called, clamp, f, growth, html, isGone, isWide, lg, lh, line, mix, nothing, numberOf, rg, rnd, scene, times } from "./yard-kit.js";
 
 const C = clamp;
 
@@ -130,7 +130,8 @@ function filling(id: string, b: LiveBox, s: Tank): string {
   return `<defs>${paint}</defs><path d="${wave(2.2)}V${f(H)}H0z" fill="${K[2]}" opacity=".38"/><path d="${wave(0)}V${f(H)}H0z" fill="url(#${id}l)"/><path d="${wave(0)}" fill="none" stroke="${K[2]}" stroke-opacity="${b.low ? 0.3 : 0.85}" stroke-width="1.5"/>`;
 }
 
-const tank: LiveStill = (t) => {
+const tank: LiveStill = (own) => {
+  const t = asStrip(own);
   const s = tankOf(t),
     b = t.box,
     w = b.watch,

@@ -3,7 +3,7 @@
 
 import { type TemplateResult, html, nothing } from "lit";
 import { firstFit, sizeFor } from "../fit.js";
-import { type LiveBox, type LiveDraw, type LiveStill, artId, clamp, grown } from "../kit.js";
+import { type LiveBox, type LiveDraw, type LiveStill, artId, asStrip, clamp, grown } from "../kit.js";
 import { type Game, type Team, gameIn, mix } from "./play-game.js";
 import { type Stop, drawing, f1, lg, lh, raw } from "./play-kit.js";
 
@@ -72,7 +72,7 @@ const gamescoreIn: LiveStill = (t: LiveDraw) => {
   if (g.people) {
     const names = [A, B];
     const when = live ? g.big : [g.whole, pre ? g.line : ""].filter((s) => s !== "").join(", ");
-    const large = !strip && W >= (w ? 150 : 280) && H >= (w ? 88 : 140);
+    const large = !strip && W >= (w ? 150 : 280) && H >= (w ? 88 : 146);
     // A high tile has room for larger names.
     const high = large && !w && H > 260;
     const art = drawing(b, raw(ground + edges(b, { ...g, match: false })));
@@ -117,7 +117,7 @@ const gamescoreIn: LiveStill = (t: LiveDraw) => {
     };
   }
 
-  const sm = H < (w ? 88 : 140) || W < (w ? 150 : 280);
+  const sm = H < (w ? 88 : 146) || W < (w ? 150 : 280);
   // On a high tile the score is larger, and stands in the middle of it.
   const z = w ? (sm ? 38 : 50) : sm ? 54 : clamp(72 + (H - 250) * 0.3, 72, 112);
   const top = w ? 8 : sm ? 11 : 13;
@@ -145,7 +145,7 @@ const gamescoreIn: LiveStill = (t: LiveDraw) => {
 };
 
 /** On an iPad it is the tile the mock drew, larger. */
-export const gamescore: LiveStill = grown(361, 185, gamescoreIn);
+export const gamescore: LiveStill = grown(361, 185, (t) => gamescoreIn(asStrip(t)));
 
 export const SCORE_STYLES = `
 .k-gamescore .sc{position:absolute;font-weight:700;letter-spacing:-.045em;line-height:1;white-space:nowrap;text-shadow:0 2px 10px #0005}
