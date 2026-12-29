@@ -22439,6 +22439,778 @@
         }
       },
       "note": "The stick leans the way of the tap for 0.26 s and comes back; it is not dragged. The touch areas are the whole upper, lower, left and right parts, at least 40 high (watch 35). A button that is on glows in its thing's own color with a white icon, one that is off is a dark cap with a hint of that color. Without round buttons the stick stands in the middle. Names are cut by the room's name. A scene, script or button whose name says it opens the house (LiveDoorWords, _OPENS in live_pages_more.py) is never found by itself, and one a person picked asks first."
+    },
+    {
+      "id": "grill",
+      "board": 56,
+      "mock": "grill",
+      "code": "56A",
+      "name": "Grill",
+      "for": "Every probe as a ring that closes when its food is done.",
+      "icon": "flame.fill",
+      "color": "#ff7a2b",
+      "feel": "numbers",
+      "fits": [
+        {"none": true},
+        {
+          "domains": ["sensor"],
+          "classes": ["temperature"],
+          "words": ["grill", "smoker", "bbq", "barbecue", "probe", "meat", "meater", "traeger", "weber"]
+        }
+      ],
+      "with": [
+        {
+          "role": "probes",
+          "label": "Probes",
+          "domains": ["sensor"],
+          "classes": ["temperature"],
+          "words": ["grill", "smoker", "bbq", "barbecue", "probe", "meat", "meater", "traeger", "weber"],
+          "named": true,
+          "not": [
+            "target",
+            "setpoint",
+            "set point",
+            "goal",
+            "ambient",
+            "pit",
+            "chamber",
+            "peak",
+            "grill temperature",
+            "grill temp",
+            "smoker temperature",
+            "smoker temp",
+            "grill heat",
+            "water",
+            "soil",
+            "pool",
+            "fridge",
+            "freezer",
+            "aquarium",
+            "tank",
+            "outside",
+            "outdoor",
+            "battery"
+          ],
+          "many": true,
+          "needed": true,
+          "find": ["device", "home"],
+          "what": "Up to four"
+        },
+        {
+          "role": "pit",
+          "label": "Heat of the grill",
+          "domains": ["sensor"],
+          "classes": ["temperature"],
+          "words": ["pit", "chamber", "ambient", "grill", "smoker", "bbq", "barbecue"],
+          "named": true,
+          "not": [
+            "probe",
+            "meat",
+            "meater probe",
+            "target",
+            "setpoint",
+            "set point",
+            "goal",
+            "peak",
+            "internal",
+            "outside",
+            "outdoor"
+          ],
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        },
+        {
+          "role": "targets",
+          "label": "Targets",
+          "domains": ["number", "input_number", "sensor"],
+          "classes": ["temperature"],
+          "words": ["target", "setpoint", "set point", "goal", "done at"],
+          "named": true,
+          "not": [
+            "pit",
+            "chamber",
+            "ambient",
+            "grill temperature",
+            "grill temp",
+            "grill target",
+            "smoker target",
+            "time"
+          ],
+          "many": true,
+          "needed": false,
+          "find": ["device"],
+          "what": "One for each probe: the same number or name, else the same order"
+        },
+        {
+          "role": "minutes",
+          "label": "Time left",
+          "domains": ["sensor"],
+          "classes": ["duration", "timestamp"],
+          "words": ["left", "remaining", "estimated", "estimate", "eta", "ready", "finish", "done"],
+          "named": true,
+          "not": ["battery", "elapsed"],
+          "many": true,
+          "needed": false,
+          "find": ["device"],
+          "what": "What the maker says, one for each probe"
+        },
+        {
+          "role": "power",
+          "label": "On or off",
+          "domains": ["binary_sensor", "switch", "climate"],
+          "classes": ["running", "power", "heat"],
+          "words": ["grill", "smoker", "bbq", "barbecue", "traeger", "weber"],
+          "named": true,
+          "not": [
+            "probe",
+            "light",
+            "lamp",
+            "lid",
+            "door",
+            "sound",
+            "alarm",
+            "fan",
+            "connected",
+            "keep warm",
+            "super smoke",
+            "battery"
+          ],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "Only read: nothing here starts a grill"
+        }
+      ],
+      "set": [
+        {"key": "name", "label": "Name", "kind": "text", "default": "", "max": 30},
+        {
+          "key": "foods",
+          "label": "Food and its heat",
+          "kind": "marks",
+          "default": [],
+          "max": 4,
+          "why": "One for each probe, in their order, a name and a temperature: Brisket 203"
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[6, 2]], "first": [12, 6], "drawn": [[12, 6], [6, 5], [12, 2], [6, 2]]},
+        "watch": {"least": [[6, 3]], "first": [12, 7], "drawn": [[12, 7], [6, 7], [12, 3], [6, 3]]}
+      },
+      "y": {
+        "label": "Target",
+        "words": "100 to 210° (38 to 99°C), 1° a step, for the probe under the finger",
+        "sets": "number.set_value, input_number.set_value {value}",
+        "when": "the probe has a target that is a number"
+      },
+      "x": null,
+      "tap": "Every probe, with its target and the time left.",
+      "hold": "Every probe, and how it went.",
+      "gives": [
+        "The temperature of each probe and when it was last read",
+        "A target that is a number, or a second sensor",
+        "The time left where the maker gives it, else from the last 30 minutes of this integration's history",
+        "number.set_value, input_number.set_value"
+      ],
+      "lacks": [
+        {
+          "what": "A reading older than 15 minutes",
+          "instead": "No reading: a probe that was pulled out often keeps its last number"
+        },
+        {"what": "A target", "instead": "The number in a gray ring, never Done"},
+        {"what": "A rise that is steady for 10 minutes", "instead": "To 203°, with no time"},
+        {"what": "No probe in the food", "instead": "The heat of the grill in a gray ring, and No probes in"},
+        {
+          "what": "A grill that is off",
+          "instead": "A gray ring with a gray flame, and Off. No tap, slide or menu starts it"
+        }
+      ],
+      "example": {
+        "entityId": "live.4B1D6C2E-0F3A-4E57-9A10-000000005600",
+        "colSpan": 12,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {
+          "face": "grill",
+          "with": {"probes": ["sensor.smoker_probe_1", "sensor.smoker_probe_2"], "pit": ["sensor.smoker_temperature"]},
+          "set": {"name": "Smoker", "foods": ["Brisket=203", "Chicken=165"]}
+        }
+      },
+      "note": "The filled part of a ring is (now less 40 °F) by (target less 40 °F), 0 to 1. Done is now at or over the target: the ring becomes a full disc for as long as it is so, and nothing blinks. On 12 columns up to four columns; on 6 half a ring for the one nearest to done, with the number large. A finger beside every ring moves the target of the probe that is next. The time left: the maker's, unless the target was moved after it; else the rise, only when each third of the time went up and the last one did not slow down, exact up to 20 minutes, then to 5, from 100 minutes in hours. A typed target cannot be moved with a slide."
+    },
+    {
+      "id": "steakcut",
+      "board": 56,
+      "mock": "steakcut",
+      "code": "56B",
+      "name": "The cut",
+      "for": "A cut of meat that goes from red to done with the real heat inside it.",
+      "icon": "fork.knife",
+      "color": "#cf3d49",
+      "feel": "real",
+      "fits": [
+        {
+          "domains": ["sensor"],
+          "classes": ["temperature"],
+          "words": ["grill", "smoker", "bbq", "barbecue", "probe", "meat", "meater", "traeger", "weber"]
+        }
+      ],
+      "with": [
+        {
+          "role": "target",
+          "label": "Target",
+          "domains": ["number", "input_number", "sensor"],
+          "classes": ["temperature"],
+          "words": ["target", "setpoint", "set point", "goal", "done at"],
+          "named": true,
+          "not": ["pit", "chamber", "ambient", "grill", "smoker", "time"],
+          "many": false,
+          "needed": false,
+          "find": ["device"]
+        },
+        {
+          "role": "minutes",
+          "label": "Time left",
+          "domains": ["sensor"],
+          "classes": ["duration", "timestamp"],
+          "words": ["left", "remaining", "estimated", "estimate", "eta", "ready", "finish", "done"],
+          "named": true,
+          "not": ["battery", "elapsed"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "What the maker says"
+        }
+      ],
+      "set": [
+        {"key": "name", "label": "Name", "kind": "text", "default": "", "max": 30},
+        {
+          "key": "meat",
+          "label": "Meat",
+          "kind": "choice",
+          "default": null,
+          "auto": true,
+          "choices": [
+            {"value": "beef", "label": "Beef or lamb"},
+            {"value": "chicken", "label": "Chicken", "words": ["chicken", "turkey", "poultry", "duck", "wings"]},
+            {
+              "value": "other",
+              "label": "Other",
+              "words": [
+                "pork",
+                "ribs",
+                "shoulder",
+                "ham",
+                "fish",
+                "salmon",
+                "trout",
+                "tuna",
+                "bread",
+                "loaf",
+                "sausage",
+                "sausages"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "goal",
+          "label": "Done at",
+          "kind": "number",
+          "default": null,
+          "step": 1,
+          "unit": "°",
+          "auto": true,
+          "why": "Empty: the target of the probe. Chicken with no target is done at 165° (74°C)."
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[6, 4]], "first": [12, 6], "drawn": [[12, 6], [6, 6], [6, 4]]},
+        "watch": {"least": [[6, 6]], "first": [12, 8], "drawn": [[12, 8], [6, 7], [6, 6]]}
+      },
+      "y": null,
+      "x": {
+        "label": "Target",
+        "words": "100 to 210° (38 to 99°C), 1° a step",
+        "sets": "number.set_value, input_number.set_value {value}",
+        "when": "its target is a number"
+      },
+      "tap": "The heats and their names; a tap on one sets it, when the target can be set.",
+      "hold": "The same, and how it went.",
+      "gives": [
+        "The temperature of the probe and when it was last read",
+        "number.set_value, input_number.set_value",
+        "The time left, as for Grill"
+      ],
+      "lacks": [
+        {
+          "what": "Which meat it is",
+          "instead": "The option Meat; by itself a name with chicken or turkey is chicken, one with pork, ribs or fish is Other, else beef"
+        },
+        {
+          "what": "Words for other meat",
+          "instead": "Only how far it is to its target: rare, medium and well are said of beef and lamb alone"
+        },
+        {
+          "what": "A reading older than 15 minutes",
+          "instead": "The board with the probe on it and no meat, and No reading"
+        },
+        {"what": "A target that can be set", "instead": "No slide; the heats are only there to read"}
+      ],
+      "example": {
+        "entityId": "sensor.grill_probe_1",
+        "colSpan": 12,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {
+          "face": "steakcut",
+          "with": {"target": ["number.grill_probe_1_target"]},
+          "set": {"name": "Ribeye", "meat": "beef"}
+        }
+      },
+      "note": "The color belongs to the depth: heat at depth x (0 crust, 1 middle) = now + (214 less now) * (1 less x)^3.3, then the meat's table of colors. Beef from this heat up: Raw inside 0, Rare 120, Medium rare 130, Medium 140, Medium well 150, Well done 160 °F. Chicken: Raw inside 0, Not yet done 120, Done 165 °F (74 °C). In °C the words change at the same heat. The dot stays at the end of the scale when it is colder or hotter. Color and dot glide 0.3 s to a new reading; nothing else moves."
+    },
+    {
+      "id": "tank",
+      "board": 56,
+      "mock": "tank",
+      "code": "56C",
+      "name": "Tank level",
+      "for": "How full it is, how much that is, and for how many days it lasts.",
+      "icon": "drop.fill",
+      "color": "#2e8fe6",
+      "feel": "clear",
+      "fits": [
+        {
+          "domains": ["sensor"],
+          "noClass": true,
+          "units": ["%", "L", "gal", "m³", "kg", "lb"],
+          "words": [
+            "tank",
+            "propane",
+            "lpg",
+            "gas bottle",
+            "gas cylinder",
+            "cistern",
+            "rain barrel",
+            "rainwater",
+            "rain water",
+            "barrel",
+            "salt",
+            "softener",
+            "pellet",
+            "pellets",
+            "heating oil",
+            "oil tank"
+          ]
+        },
+        {
+          "domains": ["sensor"],
+          "classes": ["volume_storage", "volume", "weight"],
+          "words": [
+            "tank",
+            "propane",
+            "lpg",
+            "gas bottle",
+            "gas cylinder",
+            "cistern",
+            "rain barrel",
+            "rainwater",
+            "rain water",
+            "barrel",
+            "salt",
+            "softener",
+            "pellet",
+            "pellets",
+            "heating oil",
+            "oil tank"
+          ]
+        }
+      ],
+      "with": [
+        {
+          "role": "amount",
+          "label": "Amount",
+          "domains": ["sensor"],
+          "classes": ["volume_storage", "volume", "weight"],
+          "not": ["used", "usage", "consumption", "today", "flow", "capacity", "total", "daily", "price"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "Beside the percent, as in 310 gal"
+        }
+      ],
+      "set": [
+        {"key": "name", "label": "Name", "kind": "text", "default": "", "max": 30},
+        {
+          "key": "what",
+          "label": "What is in it",
+          "kind": "choice",
+          "default": null,
+          "auto": true,
+          "choices": [
+            {"value": "water", "label": "Water"},
+            {"value": "oil", "label": "Oil", "words": ["oil", "diesel", "kerosene"]},
+            {"value": "gas", "label": "Gas", "words": ["gas", "propane", "butane", "lpg"]},
+            {"value": "salt", "label": "Salt", "words": ["salt", "softener"]},
+            {"value": "pellets", "label": "Pellets", "words": ["pellet", "pellets"]}
+          ]
+        },
+        {"key": "low", "label": "Low at", "kind": "number", "default": 15, "min": 5, "max": 50, "step": 1, "unit": "%"},
+        {
+          "key": "full",
+          "label": "Full is",
+          "kind": "number",
+          "default": null,
+          "min": 1,
+          "max": 100000,
+          "step": 1,
+          "auto": true,
+          "why": "Empty: a sensor that is no percent shows its amount, with no level."
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[6, 2]], "first": [6, 5], "drawn": [[6, 5], [12, 2], [12, 4], [6, 2]]},
+        "watch": {"least": [[6, 3]], "first": [6, 6], "drawn": [[6, 6], [12, 3], [6, 3]]}
+      },
+      "y": null,
+      "x": {"label": "Earlier", "words": "Back through the last 14 days, one day a step", "looks": true},
+      "tap": "The last 14 days as bars.",
+      "hold": "The last 14 days, and what it is.",
+      "gives": [
+        "A sensor's state and unit_of_measurement: %, L, gal, m³, kg or lb",
+        "The statistics series, mean by day for 14 days: the days left, and the slide back"
+      ],
+      "lacks": [
+        {"what": "An amount with no Full is", "instead": "The amount is the big number, and there is no level"},
+        {
+          "what": "Fewer than 5 days on which it fell",
+          "instead": "No days are said: the amount, or Low when it is low"
+        },
+        {"what": "No past", "instead": "The slide does nothing"},
+        {
+          "what": "An answer (unavailable or unknown)",
+          "instead": "The name and No reading, with no number and no level"
+        }
+      ],
+      "example": {
+        "entityId": "sensor.rain_tank_level",
+        "colSpan": 6,
+        "rowSpan": 5,
+        "tileControl": "live",
+        "live": {"face": "tank", "set": {"what": "water", "low": 20}}
+      },
+      "note": "The level is the tile's own height. Two waves, 9 s and 14 s for one width; salt and pellets have an edge of grains that never moves. Days left = today's level by the mean of the days on which it fell, of the last 14; a day it was filled or stood still is left out, and it takes 5 days that fell. At or under Low at the liquid is orange, whatever is in it. The words are never cut by the liquid's edge."
+    },
+    {
+      "id": "realtank",
+      "board": 56,
+      "mock": "realtank",
+      "code": "56D",
+      "name": "The tank itself",
+      "for": "A gas bottle, an oil tank, a rain barrel or a bin of salt, as full as it is.",
+      "icon": "cylinder.fill",
+      "color": "#27a79a",
+      "feel": "real",
+      "fits": [
+        {
+          "domains": ["sensor"],
+          "noClass": true,
+          "units": ["%", "L", "gal", "m³", "kg", "lb"],
+          "words": [
+            "tank",
+            "propane",
+            "lpg",
+            "gas bottle",
+            "gas cylinder",
+            "cistern",
+            "rain barrel",
+            "rainwater",
+            "rain water",
+            "barrel",
+            "salt",
+            "softener",
+            "pellet",
+            "pellets",
+            "heating oil",
+            "oil tank"
+          ]
+        },
+        {
+          "domains": ["sensor"],
+          "classes": ["volume_storage", "volume", "weight"],
+          "words": [
+            "tank",
+            "propane",
+            "lpg",
+            "gas bottle",
+            "gas cylinder",
+            "cistern",
+            "rain barrel",
+            "rainwater",
+            "rain water",
+            "barrel",
+            "salt",
+            "softener",
+            "pellet",
+            "pellets",
+            "heating oil",
+            "oil tank"
+          ]
+        }
+      ],
+      "with": [
+        {
+          "role": "amount",
+          "label": "Amount",
+          "domains": ["sensor"],
+          "classes": ["volume_storage", "volume", "weight"],
+          "not": ["used", "usage", "consumption", "today", "flow", "capacity", "total", "daily", "price"],
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "Beside the percent, as in 310 gal"
+        }
+      ],
+      "set": [
+        {"key": "name", "label": "Name", "kind": "text", "default": "", "max": 30},
+        {
+          "key": "what",
+          "label": "Looks like",
+          "kind": "choice",
+          "default": null,
+          "auto": true,
+          "choices": [
+            {"value": "water", "label": "Rain barrel"},
+            {"value": "oil", "label": "Oil tank", "words": ["oil", "diesel", "kerosene"]},
+            {"value": "gas", "label": "Gas bottle", "words": ["gas", "propane", "butane", "lpg"]},
+            {"value": "salt", "label": "Salt bin", "words": ["salt", "softener"]},
+            {"value": "pellets", "label": "Pellet bin", "words": ["pellet", "pellets"]}
+          ]
+        },
+        {"key": "low", "label": "Low at", "kind": "number", "default": 15, "min": 5, "max": 50, "step": 1, "unit": "%"},
+        {
+          "key": "full",
+          "label": "Full is",
+          "kind": "number",
+          "default": null,
+          "min": 1,
+          "max": 100000,
+          "step": 1,
+          "auto": true,
+          "why": "Empty: a sensor that is no percent shows its amount, with no level."
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[4, 4]], "first": [6, 6], "drawn": [[6, 6], [12, 5], [4, 4]]},
+        "watch": {"least": [[6, 6]], "first": [6, 7], "drawn": [[6, 7], [6, 6]]}
+      },
+      "y": null,
+      "x": {"label": "Earlier", "words": "Back through the last 14 days, one day a step", "looks": true},
+      "tap": "The last 14 days as bars.",
+      "hold": "The last 14 days, and what it is.",
+      "gives": [
+        "A sensor's state and unit_of_measurement: %, L, gal, m³, kg or lb",
+        "The statistics series, mean by day for 14 days: the days left, and the slide back"
+      ],
+      "lacks": [
+        {"what": "An amount with no Full is", "instead": "The amount is the big number, and there is no level"},
+        {
+          "what": "Fewer than 5 days on which it fell",
+          "instead": "No days are said: the amount, or Low when it is low"
+        },
+        {"what": "No past", "instead": "The slide does nothing"},
+        {
+          "what": "An answer (unavailable or unknown)",
+          "instead": "The name and No reading, with no number and no level"
+        }
+      ],
+      "example": {
+        "entityId": "sensor.propane_level",
+        "colSpan": 6,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "realtank", "set": {"what": "gas"}}
+      },
+      "note": "The frost on the gas bottle, the oil in the glass tube, the water behind the barrel's stave and the grains in the bin stand as high as the sensor says; they are drawings of that number and nothing more. The days are those of Tank level. A new level takes 0.5 s, nothing moves by itself."
+    },
+    {
+      "id": "sauna",
+      "board": 56,
+      "mock": "sauna",
+      "code": "56E",
+      "name": "Sauna",
+      "for": "The wooden room with its stove: it glows as it heats.",
+      "icon": "flame.fill",
+      "color": "#e07a35",
+      "feel": "real",
+      "fits": [
+        {"domains": ["climate"], "words": ["sauna", "harvia", "huum", "tylo", "tylö", "steam room"]},
+        {"domains": ["switch"], "words": ["sauna", "harvia", "huum", "tylo", "tylö", "steam room"]}
+      ],
+      "with": [
+        {
+          "role": "temperature",
+          "label": "Thermometer",
+          "domains": ["sensor"],
+          "classes": ["temperature"],
+          "words": ["sauna", "harvia", "huum", "tylo", "tylö", "steam room"],
+          "named": true,
+          "not": ["target", "setpoint", "set point", "water", "outside", "floor", "heater element"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "area"],
+          "what": "For a sauna that is a switch, or that does not say how hot it is"
+        }
+      ],
+      "set": [
+        {"key": "name", "label": "Name", "kind": "text", "default": "", "max": 30},
+        {
+          "key": "hot",
+          "label": "Hot at",
+          "kind": "number",
+          "default": null,
+          "step": 1,
+          "unit": "°",
+          "auto": true,
+          "why": "Empty: 176° (80°C). Only for a sauna that is a switch: it says when it is ready and does not hold the heat there."
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[6, 2]], "first": [12, 7], "drawn": [[12, 7], [6, 7], [12, 2], [6, 2]]},
+        "watch": {"least": [[6, 3]], "first": [12, 8], "drawn": [[12, 8], [6, 8], [12, 3], [6, 3]]}
+      },
+      "y": {
+        "label": "Heat to",
+        "words": "120° (49°C) to the sauna's own maximum, 1° a step",
+        "sets": "climate.set_temperature {temperature}",
+        "when": "it is on, it is a thermostat and it says its maximum"
+      },
+      "x": {
+        "label": "Heat the sauna",
+        "words": "Hold, then over the whole track; let go at its end",
+        "sets": "climate.set_hvac_mode {hvac_mode: heat}; switch.turn_on",
+        "when": "it is off"
+      },
+      "tap": "On: off, at once. Off: only the words Hold, then slide to heat.",
+      "hold": "How hot, how it went, and Turn off after. Nothing there starts it.",
+      "gives": [
+        "climate: state, current_temperature, temperature, min_temp, max_temp, hvac_modes, hvac_action",
+        "climate.set_hvac_mode, climate.set_temperature, switch.turn_on, switch.turn_off",
+        "The last hour of its heat from this integration's history: the time left"
+      ],
+      "lacks": [
+        {"what": "A target on a switch", "instead": "No slide up and down; Hot at only says when it is ready"},
+        {"what": "A maximum", "instead": "No slide up and down: the tile never guesses how hot a sauna may get"},
+        {"what": "A heat that rises steadily", "instead": "To 176°, with no time"},
+        {"what": "Its heat, on a sauna with no thermometer", "instead": "On or Off in place of the number"},
+        {
+          "what": "An answer (unavailable or unknown)",
+          "instead": "The room dark, No reading, no slide to start it; a tap still turns it off"
+        }
+      ],
+      "example": {
+        "entityId": "climate.sauna",
+        "colSpan": 12,
+        "rowSpan": 7,
+        "tileControl": "live",
+        "live": {"face": "sauna"}
+      },
+      "note": "Heat starts only with a hold and a slide over the whole track: past 85% and on the lift. A tap, the menu, a style and VoiceOver without a question never start it; VoiceOver asks first. The target never goes past the sauna's own maximum. Lit goes 0 to 1 in 0.9 s, off in 1.1 s. The stones glow by (now less 68 °F) by (target less 68 °F), only while it is on. Within 3 °F of the target it is Ready, with three lines of haze. The dial goes from 50 to 220 °F, red from the target up. Hot at only says when a switch's sauna is ready."
+    },
+    {
+      "id": "saunaglass",
+      "board": 56,
+      "mock": "saunaglass",
+      "code": "56F",
+      "name": "Sand glass",
+      "for": "The sand glass on the sauna wall: first until it is hot, then your round.",
+      "icon": "hourglass",
+      "color": "#d9a45e",
+      "feel": "scenic",
+      "fits": [
+        {"domains": ["climate"], "words": ["sauna", "harvia", "huum", "tylo", "tylö", "steam room"]},
+        {"domains": ["switch"], "words": ["sauna", "harvia", "huum", "tylo", "tylö", "steam room"]}
+      ],
+      "with": [
+        {
+          "role": "temperature",
+          "label": "Thermometer",
+          "domains": ["sensor"],
+          "classes": ["temperature"],
+          "words": ["sauna", "harvia", "huum", "tylo", "tylö", "steam room"],
+          "named": true,
+          "not": ["target", "setpoint", "set point", "water", "outside", "floor", "heater element"],
+          "many": false,
+          "needed": false,
+          "find": ["device", "area"],
+          "what": "For a sauna that is a switch, or that does not say how hot it is"
+        }
+      ],
+      "set": [
+        {"key": "name", "label": "Name", "kind": "text", "default": "", "max": 30},
+        {
+          "key": "hot",
+          "label": "Hot at",
+          "kind": "number",
+          "default": null,
+          "step": 1,
+          "unit": "°",
+          "auto": true,
+          "why": "Empty: 176° (80°C). Only for a sauna that is a switch: it says when it is ready and does not hold the heat there."
+        },
+        {
+          "key": "round",
+          "label": "Your round",
+          "kind": "choice",
+          "default": "15",
+          "choices": [{"value": "10", "label": "10 min"}, {"value": "15", "label": "15 min"}]
+        }
+      ],
+      "size": {
+        "iphone": {"least": [[6, 6], [12, 2]], "first": [12, 6], "drawn": [[12, 6], [6, 7], [12, 2]]},
+        "watch": {"least": [[6, 7], [12, 3]], "first": [12, 8], "drawn": [[12, 8], [6, 8], [12, 3]]}
+      },
+      "y": {
+        "label": "Heat to",
+        "words": "120° (49°C) to the sauna's own maximum, 1° a step",
+        "sets": "climate.set_temperature {temperature}",
+        "when": "it is on, it is a thermostat and it says its maximum"
+      },
+      "x": {
+        "label": "Heat the sauna",
+        "words": "Hold, then over the whole track; let go at its end",
+        "sets": "climate.set_hvac_mode {hvac_mode: heat}; switch.turn_on",
+        "when": "it is off"
+      },
+      "tap": "Ready: turns the glass and starts your round. Its round button turns the sauna off. Off: only the words Hold, then slide to heat.",
+      "hold": "How hot, how it went, End this round, and Turn off after. Nothing there starts it.",
+      "gives": [
+        "climate: state, current_temperature, temperature, min_temp, max_temp, hvac_modes, hvac_action",
+        "climate.set_hvac_mode, climate.set_temperature, switch.turn_on, switch.turn_off",
+        "The last hour of its heat from this integration's history: the time left",
+        "tile_mark_get and tile_mark_set of this integration: the round, so every device in the home sees the same glass"
+      ],
+      "lacks": [
+        {"what": "A target on a switch", "instead": "No slide up and down; Hot at only says when it is ready"},
+        {"what": "A maximum", "instead": "No slide up and down: the tile never guesses how hot a sauna may get"},
+        {"what": "A heat that rises steadily", "instead": "To 176°, with no time"},
+        {"what": "Its heat, on a sauna with no thermometer", "instead": "On or Off in place of the number"},
+        {
+          "what": "An answer (unavailable or unknown)",
+          "instead": "The room dark, No reading, no slide to start it; a tap still turns it off"
+        },
+        {"what": "A tap while it still heats", "instead": "It says when it is ready"},
+        {"what": "A tap in a round", "instead": "It says how long is left, and never ends or starts one"}
+      ],
+      "example": {
+        "entityId": "climate.sauna",
+        "colSpan": 12,
+        "rowSpan": 6,
+        "tileControl": "live",
+        "live": {"face": "saunaglass", "set": {"round": "10"}}
+      },
+      "note": "While it heats the sand below is the heat, the same number as in Sauna. Ready: all of it is below. In a round it is the time gone by the round. Mark name: count:never:sauna-round-<slug of the thing's id>, n = its minutes, at = its start, n 0 when it was ended. A round that is over says so for 30 minutes. Turning takes 0.85 s; the stream runs only while sand falls. Turning the sauna off ends the round."
     }
   ],
   "plain": {
