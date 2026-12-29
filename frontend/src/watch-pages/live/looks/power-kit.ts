@@ -154,7 +154,8 @@ export function powerNeed(t: LiveDraw): LiveEnergyNeed | undefined {
   const own = t.entity === undefined ? undefined : [t.entity.entity_id];
   const need = (ids: readonly string[], span: LiveEnergyNeed["span"] = "today") => (ids.length === 0 ? undefined : { ids: [...new Set(ids)], span });
   switch (t.face.id) {
-    case "suntree": return need(own ?? (t.picked("solar") ? idsOf(t.role("solar").filter(isEnergy)) : s?.sun ?? []));
+    case "suntree":
+    case "solarday": return need(own ?? (t.picked("solar") ? idsOf(t.role("solar").filter(isEnergy)) : s?.sun ?? []));
     case "spinningmeter": return need(own !== undefined || t.picked("grid") || !s ? [] : [...s.bought, ...s.sold]);
     case "sunorange": return need(!s || t.picked("grid") || t.picked("solar") ? [] : [...s.sun, ...s.fromBattery, ...s.toBattery, ...s.bought, ...s.sold], t.option("period") === "week" ? "week" : "today");
     case "bathtub": return need(own ?? idsOf(t.role("water")));
