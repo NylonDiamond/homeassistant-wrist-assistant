@@ -238,7 +238,7 @@ def _climate(m: Maker, _pick: Any) -> list[Band]:
     def build(count: Mapping[str, int]) -> list[Band]:
         out: list[Band] = []
         if climates:
-            out += rows_of(m, thing(m, climates[0], "climate", phone=((12, 9), (12, 8)), watch=((12, 11),), in_room=False))
+            out += rows_of(m, thing(m, climates[0], "climate", phone=((12, 8),), watch=((12, 11),), in_room=False))
         if climates and m.phone and len(apart) in (3, 6):
             out += spread([m.entity("sensor", row, home.area_names.get(row["area_id"] or "")) for row in apart], {3: 4})
         elif len(rooms) >= 2:

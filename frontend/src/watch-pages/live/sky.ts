@@ -276,7 +276,7 @@ export const weather: LiveStill = (t) => {
   const dh = days ? (w ? 58 : 78) : 0;
   const top = w ? 50 : 74;
   const ch = b.h - dh - top + (w ? 2 : 6);
-  const week: TemplateResult | typeof nothing = !days ? nothing : html`<div class="days" style=${`height:${dh}px`}>${(t.sample ? SAMPLE_DAYS : plainDays(s)).slice(0, w ? 3 : 6).map(([day, kind, hi, low]) => html`<div>${day}<b style=${kind === "sun" ? "color:#ffd666" : ""}>${t.symbol(DAY_ICONS[kind], w ? 16 : 20)}</b><span>${hi}°<u>${low}°</u></span></div>`)}</div>`;
+  const week: TemplateResult | typeof nothing = !days ? nothing : html`<div class="days" style=${`height:${dh}px`}>${(t.sample ? SAMPLE_DAYS : plainDays(s)).slice(0, w ? 3 : Math.max(3, Math.min(6, Math.floor((b.w - 28) / 56)))).map(([day, kind, hi, low]) => html`<div>${day}<b style=${kind === "sun" ? "color:#ffd666" : ""}>${t.symbol(DAY_ICONS[kind], w ? 16 : 20)}</b><span>${hi}°<u>${low}°</u></span></div>`)}</div>`;
   return { cls, vars, body: html`${pictured}<div class="pad"><div class="row" style=${`gap:${w ? 9 : 13}px`}>${s.deg === undefined ? nothing : html`<div class="big ink">${deg(s.deg)}</div>`}<div class="col"><div class="nm ink">${nm}</div><div class="sub ink">${second}</div></div></div></div>${s.deg === undefined ? nothing : art(curve(s.sky, { w: b.w, h: ch, side: w ? 12 : 16, top: w ? 16 : 20, bot: w ? 22 : 30, step: w ? 6 : 4, dot: w ? 5 : 6.5, y: b.h - dh - ch - (w ? 3 : 6) }))}${week}` };
 };
 

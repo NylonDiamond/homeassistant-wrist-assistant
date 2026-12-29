@@ -27700,8 +27700,8 @@
       "line": "Only what is going on this minute. A tile comes when something starts, opens or arrives, and goes when it is over.",
       "wash": ["#c96a3a", "#33507a"],
       "faces": {
-        "iphone": ["garagedoor", "lock", "opening", "camera", "timer", "appliance", "player", "packages", "trashnext", "house"],
-        "watch": ["garagedoor", "lock", "opening", "timer", "appliance", "player", "packages", "trashnext", "house"]
+        "iphone": ["garagedoor", "lock", "opening", "camera", "timer", "appliance", "packages", "player", "trashnext", "house"],
+        "watch": ["garagedoor", "lock", "opening", "timer", "appliance", "packages", "player", "trashnext", "house"]
       },
       "needs": [
         {

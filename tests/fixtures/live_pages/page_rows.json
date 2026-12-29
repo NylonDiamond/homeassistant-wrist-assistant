@@ -551,15 +551,17 @@
   "garagedoor 12x2",
   "camera 12x6",
   "timer 6x6, appliance 6x6",
+  "packages 12x4",
   "player 12x2",
-  "packages 6x5, trashnext 6x5",
+  "trashnext 12x2",
   "house 12x2"
  ],
  "watch": [
   "garagedoor 12x3",
   "timer 6x5, appliance 6x5",
+  "packages 12x3",
   "player 12x3",
-  "packages 6x6, trashnext 6x6",
+  "trashnext 12x3",
   "house 12x3"
  ]
 },

@@ -57,6 +57,8 @@ MAX_CARDS = 8
 MAX_LEVERS = 4
 MAX_THINGS = {"iphone": 4, "watch": 3}
 
+# Each player's own: blue, green, orange, purple.
+_PLAYERS = ("#2F8CF0", "#2FA866", "#E8743B", "#9B6BF2")
 # The time asleep, and not a part of it, a goal or an average.
 _HOURS = ("s", "min", "h")
 _PART_OF_A_NIGHT = (
@@ -313,6 +315,11 @@ def _bed_halves(home: Home, room: str) -> tuple[Row, Row] | None:
     ]
     left, right = (_first(_by_name(rows, (side,))) for side in ("left", "right"))
     return (left, right) if left is not None and right is not None else None
+
+
+def _colored(tile: Tile, color: str | None) -> Tile:
+    """The tile in a color of its own, to tell it from the one beside it."""
+    return tile if color is None else {**tile, "color": color}
 
 
 def _last_night(m: Maker, room: str | None = None) -> tuple[Row | None, str]:
@@ -710,7 +717,8 @@ def _game(m: Maker, _pick: Any) -> list[Band]:
     three = ((4, 4),) if len(names) == 3 else ((6, 5),)
 
     def score(name: str) -> _Thing:
-        return _free(m, "handtally", lambda: m.free("handtally", name, options={"name": name, "every": "never"}),
+        color = _PLAYERS[names.index(name) % len(_PLAYERS)]
+        return _free(m, "handtally", lambda: _colored(m.free("handtally", name, options={"name": name, "every": "never"}), color),
                      three, ((6, 6), (6, 5)))
 
     most = 3 if len(names) == 3 else 2
@@ -772,11 +780,11 @@ def _workout(m: Maker, pick: str | None) -> list[Band]:
     timer = _timer(home, "workout", "interval", "exercise", "training", "gym", "fitness", "rest")
     out = _rows(m, _of(m, timer, "timer", phone=((12, 4),), watch=((12, 6),), in_room=False))
 
-    def counted(name: str, of: int) -> _Thing:
-        return _free(m, "handtally", lambda: m.free("handtally", name, options={"name": name, "of": of, "every": "day"}),
+    def counted(name: str, of: int, color: str | None = None) -> _Thing:
+        return _free(m, "handtally", lambda: _colored(m.free("handtally", name, options={"name": name, "of": of, "every": "day"}), color),
                      ((6, 5),), ((6, 6), (6, 5)))
 
-    out += _rows(m, counted("Round", 8), counted("Water", 8))
+    out += _rows(m, counted("Round", 8, "#E8743B"), counted("Water", 8))
     out += _rows(m, _of(m, _music(m, room), "bigtitle", phone=((12, 3),), watch=((12, 4),)))
     fan = _of(m, _first(home.of("fan", area=room)), "fanspeeds", "fan", phone=((6, 4), (12, 3)), watch=((12, 4),))
     warm = _of(m, _first(home.of("climate", area=room)), "climate", phone=((6, 5), (6, 4)), watch=((12, 3), (6, 5)))

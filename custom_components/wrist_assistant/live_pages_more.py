@@ -252,14 +252,18 @@ def _now(m: Maker, _pick: Any) -> list[Band]:
     players = [_when(m.player(row), row["id"], "eq", "playing") for row in home.speakers()[: MAX_NOW["players"]]]
     box, parcels = _packages(m)
     days = _trash_days(home)
-    late = [
-        *([_while_there_are_any(box, parcels)] if box is not None else []),
-        *([_while_it_is_near(m.free("trashday", "Trash Day"), days)] if days else []),
-    ]
+    parcel = [_while_there_are_any(box, parcels)] if box is not None else []
+    trash = _while_it_is_near(m.free("trashday", "Trash Day"), days) if days else None
     out = spread(doors, {1: low}) + spread(openings, {1: low}) + wide(camera, 6)
     # A timer needs a taller tile than the mock's beside another.
-    out += spread([*timers, *machines], {1: 4, 2: 6} if m.phone else {1: 3, 2: 5})
-    out += spread(players, {1: low}) + spread(late, {1: 5, 2: 5} if m.phone else {1: 6, 2: 6})
+    busy = [*timers, *machines]
+    if len(busy) % 2:
+        # The packages stand beside the odd one.
+        busy, parcel = [*busy, *parcel], []
+    out += spread(busy, {1: 4, 2: 6} if m.phone else {1: 3, 2: 5}) + spread(parcel, {1: 5 if m.phone else 6})
+    # The next bin in one line, so that nothing is missing beside it.
+    line = low if m.subjects else 5
+    out += spread(players, {1: low}) + wide(trash, line)
     return out + wide(m.house("check"), low) if out else []
 
 
