@@ -17,8 +17,9 @@
 //
 // The inspector shows the picked wall (its room and side, length, which moves
 // its far corner, thickness and the room's wall height, and Straighten, Square
-// the corners, Split wall, and Open up to the room behind it, which takes the
-// wall between the two away), what is on that wall with buttons to add more,
+// the corners, Split wall, Open up to the room behind it, which takes the
+// wall between the two away, and Join with it, which makes the two one room:
+// `join-rooms.ts`), what is on that wall with buttons to add more,
 // and the picked opening (its kind as pictures, width, height from the floor
 // and how tall, Remove). Edits go through the shell (`editor-mode.ts`).
 //
@@ -67,6 +68,7 @@ import { type HomeMapEditorContext, type HomeMapSelection, type HomeMapViewItem,
 import { hmeCard, hmeFields, hmeHint, hmeNumber, hmePic, hmeRow } from "./editor-parts.js";
 import { homeMapCount, homeMapMeters, homeMapOpeningName, homeMapShortcut, homeMapWallName, homeMapWallNames } from "./editor-view.js";
 import { homeMapPieceAt } from "./plan-pick.js";
+import { homeMapJoinButton } from "./join-rooms.js";
 import { homeMapOpenEdgesCard } from "./open-edges.js";
 import { type HomeSegment, homeDistanceToSegment, homeLabelPoint, homeMainDirection, homeProject, homeRoomUnder, homeWallsOf, segmentLength } from "./geometry.js";
 import {
@@ -941,7 +943,8 @@ export class ShapeMode {
         </div>
         ${homeMapBehindWall(ctx.floor, room, wi).map((other) => html`<div class="hme-row-end">
           <button type="button" class="hme-tb" title="Takes the wall between the two rooms away, with the doors and windows in it"
-            @click=${() => ctx.apply((d) => openBetweenRooms(d, roomId, other.id, wi), { select: { kind: "room", roomId } })}>Open up to ${homeMapRoomName(other)}</button></div>`)}
+            @click=${() => ctx.apply((d) => openBetweenRooms(d, roomId, other.id, wi), { select: { kind: "room", roomId } })}>Open up to ${homeMapRoomName(other)}</button>
+          ${homeMapJoinButton(ctx, room, other)}</div>`)}
       </section>`;
   }
 

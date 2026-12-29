@@ -15,7 +15,7 @@
 //   name, area, page, floor finish and wall height and the things in it.
 // - Shape: move a corner (a corner another room shares moves with it), type
 //   a wall's length, straighten a wall, square a room's corners, add or
-//   take away a corner, split a room in two, inner walls, doors, windows and
+//   take away a corner, split a room in two, join two rooms, inner walls, doors, windows and
 //   ways through, and stairs. Then the scan check: rooms that overlap,
 //   corners a little off square, small gaps between rooms that should touch
 //   and rooms with no way into their neighbours, each with its fix. And
@@ -2413,6 +2413,154 @@ export function openBetweenRooms(doc: HomeMapDocument, roomId: string, otherId: 
   rooms[at.ri] = orderedRoom(withWalls(one, one.walls));
   rooms[them.ri] = orderedRoom(withWalls(two, two.walls));
   return withFloor(doc, at.fi, { ...at.floor, rooms });
+}
+
+// ── joining two rooms ────────────────────────────────────────────────────
+
+/** The rooms a room can be joined with (`joinRooms`): those it runs beside. */
+export function homeMapRoomsBeside(floor: Pick<HomeMapFloor, "rooms">, room: HomeMapRoom): HomeMapRoom[] {
+  return floor.rooms.filter((other) => !sameHomeMapId(other.id, room.id) && sharedEdges(room, other).length > 0);
+}
+
+/** Corners this near each other are one, once two rooms were brought together. */
+const JOIN_REACH = 0.02;
+/** What two rooms go round that is in neither, in m²: a closet or a gap this
+ * large becomes floor of the joined room, inside the walls it has. */
+const JOIN_AROUND = 5;
+
+/** `ring` with every corner of `other` that lies on one of its sides, and with
+ * `other`'s place for a corner both have. Two corners of one room can be 1 cm
+ * apart, so each is met by the nearest, and by one only. */
+function ringWith(ring: readonly HomePoint[], other: readonly HomePoint[]): HomePoint[] {
+  const own = ring.map((p) => {
+    const q = other.reduce((best, o) => (distance(p, o) < distance(p, best) ? o : best), other[0]!);
+    return distance(p, q) <= JOIN_REACH && !ring.some((o) => o !== p && distance(o, q) < distance(p, q)) ? q : p;
+  });
+  return own.flatMap((p, i) => {
+    const q = own[(i + 1) % own.length]!, length = distance(p, q);
+    // A side both have as it is, though a corner is 1 cm off it.
+    if (other.some((o, k) => distance(o, q) < 1e-9 && distance(other[(k + 1) % other.length]!, p) < 1e-9)) return [p];
+    const on = other.map((c) => ({ c, on: homeProject(c, p, q) }))
+      .filter(({ c, on: { along, offset } }) => Math.abs(offset) <= JOIN_REACH && along > 0 && along < length && distance(c, p) > JOIN_REACH && distance(c, q) > JOIN_REACH)
+      .sort((x, y) => x.on.along - y.on.along);
+    return [p, ...on.map(({ c }) => c)];
+  });
+}
+
+/** The outline round two that share an edge, and that edge. Undefined when they share none, or go round a space that is in neither
+ * and larger than a closet: an outline has no hole. */
+function ringRound(one: readonly HomePoint[], two: readonly HomePoint[]): { outline: HomePoint[]; seam: { a: HomePoint; b: HomePoint }[] } | undefined {
+  const up = (ring: readonly HomePoint[]) => (homePolygonArea(ring) < 0 ? [...ring].reverse() : [...ring]);
+  const second = ringWith(up(two), up(one)), first = ringWith(up(one), second);
+  const sides = (ring: readonly HomePoint[]) => ring.map((a, i) => ({ a, b: ring[(i + 1) % ring.length]! })).filter(({ a, b }) => distance(a, b) > 0);
+  const is = (p: HomePoint, q: HomePoint) => distance(p, q) < 1e-9;
+  const mine = sides(first), theirs = sides(second);
+  const seam = mine.filter((e) => theirs.some((o) => is(e.a, o.b) && is(e.b, o.a)));
+  if (seam.length === 0) return undefined;
+  const isSeam = (e: { a: HomePoint; b: HomePoint }) => seam.some((o) => (is(e.a, o.a) && is(e.b, o.b)) || (is(e.a, o.b) && is(e.b, o.a)));
+  const left = [...mine, ...theirs].filter((e) => !isSeam(e));
+  const loops: HomePoint[][] = [];
+  while (left.length > 0) {
+    const start = left.shift()!, loop = [start.a];
+    let end = start.b;
+    while (!is(end, start.a)) {
+      const next = left.findIndex((e) => is(e.a, end));
+      if (next < 0) return undefined;
+      loop.push(end);
+      end = left.splice(next, 1)[0]!.b;
+    }
+    loops.push(loop);
+  }
+  const size = (loop: readonly HomePoint[]) => Math.abs(homePolygonArea(loop));
+  loops.sort((a, b) => size(b) - size(a));
+  if (loops.length === 0 || loops.slice(1).reduce((sum, loop) => sum + size(loop), 0) > JOIN_AROUND) return undefined;
+  return { outline: loops[0]!, seam };
+}
+
+/** Walls that met on the seam and run on in one line, as one. */
+function wallsRunOn(walls: readonly HomeMapWall[], seam: readonly { a: HomePoint; b: HomePoint }[]): HomeMapWall[] {
+  const out = [...walls];
+  const onSeam = (p: HomePoint) => seam.some(({ a, b }) => {
+    const { along, offset } = homeProject(p, a, b);
+    return Math.abs(offset) <= JOIN_REACH && along > -JOIN_REACH && along < distance(a, b) + JOIN_REACH;
+  });
+  for (const p of [...seam.flatMap((e) => [e.a, e.b]), ...walls.flatMap((w) => [w.a, w.b]).filter(onSeam)]) {
+    const at = (w: HomeMapWall) => (distance(w.a, p) <= WALL_END_REACH ? w.b : distance(w.b, p) <= WALL_END_REACH ? w.a : undefined);
+    for (let i = 0; i < out.length; i += 1) {
+      const from = at(out[i]!);
+      if (from === undefined) continue;
+      const j = out.findIndex((w, k) => {
+        const to = k > i ? at(w) : undefined;
+        if (to === undefined || distance(from, to) < 0.05) return false;
+        const { along, offset } = homeProject(p, from, to);
+        // On the line between their far ends, and both along it.
+        return along > 0 && along < distance(from, to) && [p, out[i]!.a, out[i]!.b, w.a, w.b].every((q) => Math.abs(homeProject(q, from, to).offset) <= JOIN_REACH) && Math.abs(offset) <= JOIN_REACH;
+      });
+      if (j < 0) continue;
+      const same = distance(out[i]!.b, p) <= WALL_END_REACH;
+      const to = at(out[j]!)!;
+      out[i] = { a: same ? from : to, b: same ? to : from, t: Math.max(out[i]!.t, out[j]!.t) };
+      out.splice(j, 1);
+      i = -1;
+    }
+  }
+  return out;
+}
+
+/**
+ * Two rooms made one, which undoes a split: the room `roomId` takes in all of
+ * `otherId`, its floor, walls, doors, windows, things and devices, and keeps
+ * its own name, area, page, finish and colours (the other's name, area or page
+ * where it has none). The wall between them goes, with what is in it
+ * (`openBetweenRooms`); where they were open to each other already, a wall
+ * that stood on a part of that line stays. A closet the two go round stays as
+ * walls inside the room. Undefined when they do not run beside each other, or
+ * go round more than `JOIN_AROUND` that is in neither.
+ */
+export function joinRooms(doc: HomeMapDocument, roomId: string, otherId: string): HomeMapDocument | undefined {
+  const at = roomAt(doc, roomId), them = roomAt(doc, otherId);
+  if (at === undefined || them === undefined || at.fi !== them.fi || sameHomeMapId(roomId, otherId)) return undefined;
+  const wereOpen = homeRoomsOpenTo(at.floor, at.room).some((r) => r === them.room);
+  const opened = openBetweenRooms(doc, roomId, otherId);
+  if (opened === undefined) return undefined;
+  const rooms = opened.floors[at.fi]!.rooms;
+  let one = rooms[at.ri]!, two = rooms[them.ri]!;
+  const stayed = (now: HomeMapRoom, before: HomeMapRoom) => JSON.stringify(now.outline) === JSON.stringify(before.outline);
+  if (wereOpen && stayed(one, at.room) && stayed(two, them.room)) [one, two] = [at.room, them.room];
+  const round = ringRound(one.outline, two.outline);
+  if (round === undefined) return undefined;
+  const { seam } = round;
+  // No corner in the middle of a straight side, where the edge met it.
+  let outline = round.outline;
+  for (let i = 0; i < outline.length && outline.length > 3;) {
+    const p = outline[i]!, a = outline[(i - 1 + outline.length) % outline.length]!, b = outline[(i + 1) % outline.length]!;
+    const { along, offset } = homeProject(p, a, b);
+    if (seam.some((e) => Math.min(distance(p, e.a), distance(p, e.b)) <= JOIN_REACH) && Math.abs(offset) <= JOIN_REACH / 2 && along > 0 && along < distance(a, b)) {
+      outline = outline.filter((_, k) => k !== i);
+      i = 0;
+    } else i += 1;
+  }
+  if (homePolygonArea(at.room.outline) < 0) outline = [...outline].reverse();
+  const { name, areaId, pageId } = them.room;
+  const joined: HomeMapRoom = {
+    ...(name === undefined ? {} : { name }),
+    ...(areaId === undefined ? {} : { areaId }),
+    ...(pageId === undefined ? {} : { pageId }),
+    ...at.room,
+    outline,
+    height: Math.max(one.height, two.height),
+    openings: [...one.openings, ...two.openings],
+    objects: [...one.objects, ...two.objects],
+  };
+  const speck = (w: HomeMapWall) => segmentLength(w) < WALL_SPECK;
+  const walls = wallsRunOn([...one.walls, ...two.walls].filter((w) => !speck(w)), seam);
+  if (outline.length > 256 || walls.length > 256 || joined.openings.length > 128 || joined.objects.length > 256) return undefined;
+  const moving = new Set(homeMapPinsOfRoom(at.floor, them.room.id).map((p) => p.id));
+  return withFloor(doc, at.fi, {
+    ...at.floor,
+    rooms: at.floor.rooms.flatMap((r) => (r === at.room ? [orderedRoom(withWalls(joined, walls))] : r === them.room ? [] : [r])),
+    pins: at.floor.pins.map((p) => (moving.has(p.id) ? orderedPin({ ...p, roomId: at.room.id }) : p)),
+  });
 }
 
 /** How far a scanned wall may stand off its room's outline. */

@@ -107,6 +107,7 @@ import {
   setObjectHidden,
   setObjectsHidden,
   setObjectsPart,
+  homeMapRoomsBeside,
   setRoomArea,
   setRoomColor,
   setRoomFinish,
@@ -209,6 +210,7 @@ import {
   sameHomeMapId,
 } from "./model.js";
 import { homeMapThingUnder } from "./plan-pick.js";
+import { homeMapJoinRows, homeMapJoinWith } from "./join-rooms.js";
 import { homeMapOpenEdgesCard } from "./open-edges.js";
 import { homeMapLineUpCard } from "./floor-stack.js";
 import { homeMapStairsCard, homeMapStairsWayCard } from "./stairs-fit.js";
@@ -1393,6 +1395,7 @@ export class ArrangeMode {
         <button type="button" class="hme-tb hme-icon danger" aria-label="Remove" title="Remove it (Delete)"
           @click=${() => ctx.apply((d) => removeObject(d, id, index), { select: { kind: "room", roomId: id } })}>${binIcon}</button>`;
     }
+    const beside = homeMapRoomsBeside(ctx.floor, room);
     return html`<span class="hme-pill-name">${homeMapRoomName(room)}</span>
       ${this.clip === undefined ? nothing : this.pasteButton(ctx)}
       <button type="button" class="hme-tb" @click=${() => ctx.apply((d) => turnRoom(d, id, 90))}>⟲ Turn 90°</button>
@@ -1403,12 +1406,16 @@ export class ArrangeMode {
         options: [
           { value: "snap", label: "Snap to walls" },
           { value: "level", label: "Level" },
+          ...beside.map((other) => ({ value: `join:${other.id}`, label: `Join with ${homeMapRoomName(other)}` })),
           { value: "delete", label: "Delete room" },
         ],
         pick: (what) => {
           if (what === "snap") ctx.apply((d) => snapRoomToWalls(d, id));
           else if (what === "level") ctx.apply((d) => levelRoom(d, id));
-          else void this.askDelete(ctx, room);
+          else if (what.startsWith("join:")) {
+            const other = beside.find((r) => what === `join:${r.id}`);
+            if (other !== undefined) homeMapJoinWith(ctx, room, other);
+          } else void this.askDelete(ctx, room);
         },
       })}`;
   }
@@ -1468,6 +1475,7 @@ export class ArrangeMode {
     const windows = room.openings.length - doors;
     const openingsValue = room.openings.length === 0 ? undefined : `${homeMapCount(doors, "door")}, ${homeMapCount(windows, "window")}`;
     const key = (part: string) => `room-${part}`;
+    const join = homeMapJoinRows(ctx, room);
     return html`
       ${this.roomBefore?.(ctx, room) ?? nothing}
 
@@ -1534,6 +1542,8 @@ export class ArrangeMode {
           options: [...ctx.doc.floors.map((f) => ({ value: f.id, label: homeMapFloorName(f) })), { value: "new", label: "New floor…" }],
           set: (v) => void this.moveToFloor(ctx, room, v),
         }))}`)}
+
+      ${join === undefined ? nothing : hmeFold(key("join"), "Join rooms", undefined, join)}
 
       ${hmeFold(key("finish"), "Floor and walls", HOME_MAP_FINISH_NAMES[room.finish ?? guess], html`<div class="hme-pics">
         ${hmePic({ label: `Auto: ${HOME_MAP_FINISH_NAMES[guess]}`, picture: hmeFinishSwatch(guess), on: room.finish === undefined, title: "Picked from the room's name and furniture", click: () => ctx.apply((d) => setRoomFinish(d, id, undefined)) })}
