@@ -47,7 +47,12 @@ export interface LiveAnswers {
   prices: (sensor: string) => LivePriceRows | undefined;
   usual: (meter: string) => LiveUsual | undefined;
   forecast: (weather: string, kind: "daily" | "hourly") => readonly LiveAhead[] | undefined;
+  /** The pictures of a folder of Home Assistant's media, the newest first. */
+  frames: (folder: string) => readonly LiveFrameRow[] | undefined;
+  /** One of them as an address, and when it was taken where it says so. */
+  framePicture: (id: string) => { url: string; taken: Date | undefined } | undefined;
 }
+export interface LiveFrameRow { id: string; name: string }
 
 // ── the keys of the integration's counts ─────────────────────────────────
 
@@ -82,6 +87,11 @@ export function askEvents(calendars: readonly string[], days: number, now: Date)
   return service("calendar", "get_events", calendars, { start_date_time: from!.toISOString(), end_date_time: to!.toISOString() }, 5 * MINUTE, `${liveDateText(from!)} ${days}`);
 }
 export const askForecast = (weather: string, kind: "daily" | "hourly"): LiveAsk => service("weather", "get_forecasts", [weather], { type: kind }, 15 * MINUTE, kind);
+
+export const askFrames = (folder: string): LiveAsk => ({ key: `${WA}/frame_list ${folder}`, message: { type: `${WA}/frame_list`, source: folder }, good: 10 * MINUTE });
+/** Its id on the socket is `entry`: `id` is the message's own. */
+export const askFramePicture = (id: string): LiveAsk => ({ key: `${WA}/frame_picture ${id}`, message: { type: `${WA}/frame_picture`, entry: id, width: FRAME_WIDTH }, good: 24 * 60 * MINUTE });
+const FRAME_WIDTH = 600;
 
 // ── what was asked ───────────────────────────────────────────────────────
 
@@ -209,6 +219,11 @@ export function liveAnswersOf(connection: Connection | undefined, asked: (ask: L
     }),
     usual: (meter) => when(read(askUsual(meter)), (answer) => ({ today: number(of(answer, "today")) ?? 0, byNow: number(of(answer, "by_now")) ?? 0, day: number(of(answer, "day")) ?? 0, days: number(of(answer, "days")) ?? 0 })),
     forecast: (weather, kind) => when(read(askForecast(weather, kind)), (answer) => rowsOf(of(of(answer, weather), "forecast")).flatMap(aheadOf)),
+    frames: (folder) => when(read(askFrames(folder)), (answer) => rowsOf(of(answer, "pictures")).flatMap((row) => (text(row.id) === "" ? [] : [{ id: text(row.id), name: text(row.name) }]))),
+    framePicture: (id) => when<{ url: string; taken: Date | undefined } | undefined>(read(askFramePicture(id)), (answer) => {
+      const [jpeg, at] = [text(of(answer, "jpeg")), number(of(answer, "at"))];
+      return jpeg === "" ? undefined : { url: `data:image/jpeg;base64,${jpeg}`, taken: at === undefined ? undefined : new Date(at * 1000) };
+    }),
   };
 }
 

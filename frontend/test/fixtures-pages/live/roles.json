@@ -512,6 +512,8 @@
   {"face": "litwords", "area": "living_room", "found": {"keys": ["switch.aquarium_filter", "light.aquarium", "switch.heat_lamp", "light.living_room_ceiling", "light.living_room", "fan.living_purifier", "light.living_room_shelf", "light.living_room_sofa", "light.party", "switch.projector", "switch.tv_plug"]}},
   {"face": "scenedice", "area": "living_room", "found": {"scenes": ["scene.living_movie", "scene.living_night", "scene.living_relax"]}},
   {"face": "arcadestick", "area": "living_room", "found": {"scenes": ["scene.living_movie", "scene.living_night", "scene.living_relax"], "keys": ["switch.aquarium_filter", "light.aquarium", "switch.heat_lamp", "light.living_room_ceiling", "light.living_room", "fan.living_purifier", "light.living_room_shelf", "light.living_room_sofa", "light.party", "switch.projector", "switch.tv_plug"]}},
+  {"face": "announce", "found": {"rooms": ["media_player.kitchen_speaker", "media_player.office"]}},
+  {"face": "intercom", "found": {"rooms": ["media_player.kitchen_speaker", "media_player.office"]}},
   {"face": "grill", "found": {"probes": ["sensor.meater_internal", "sensor.oven_probe", "sensor.smoker_probe_1", "sensor.smoker_probe_2"]}},
   {"face": "grill", "entity": "sensor.meater_internal", "found": {"probes": ["sensor.oven_probe", "sensor.smoker_probe_1", "sensor.smoker_probe_2"], "pit": ["sensor.meater_ambient"], "targets": ["sensor.meater_target"], "minutes": ["sensor.meater_left"]}},
   {"face": "grill", "with": {"probes": "sensor.smoker_probe_1"}, "found": {"pit": ["sensor.smoker_temperature"], "targets": ["number.smoker_probe_1_target", "number.smoker_probe_2_target"], "minutes": ["sensor.smoker_probe_1_left"], "power": ["switch.smoker"]}},

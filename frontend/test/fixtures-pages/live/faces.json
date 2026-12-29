@@ -568,7 +568,9 @@
     "nursery",
     "peephole",
     "snapprints",
-    "videowall"
+    "videowall",
+    "photoframe",
+    "photofull"
    ]
   },
   {
@@ -1052,6 +1054,10 @@
     "datestamp",
     "scenedice",
     "arcadestick",
+    "photoframe",
+    "photofull",
+    "announce",
+    "intercom",
     "grill"
    ]
   },
@@ -1683,7 +1689,9 @@
     "nursery",
     "peephole",
     "snapprints",
-    "videowall"
+    "videowall",
+    "photoframe",
+    "photofull"
    ]
   },
   {
@@ -1808,7 +1816,9 @@
    },
    "first": "",
    "faces": [
-    "guestwifi"
+    "guestwifi",
+    "photoframe",
+    "photofull"
    ]
   },
   {
@@ -1818,7 +1828,10 @@
     "attributes": {}
    },
    "first": "",
-   "faces": []
+   "faces": [
+    "photoframe",
+    "photofull"
+   ]
   },
   {
    "entity": {
@@ -1876,6 +1889,45 @@
     "filmleader",
     "screenhearts"
    ]
+  },
+  {
+   "entity": {
+    "entity_id": "sensor.saturday",
+    "state": "PRE",
+    "attributes": {
+     "date": "2026-12-20T18:00Z",
+     "team_abbr": "HAR",
+     "opponent_abbr": "RDG"
+    }
+   },
+   "first": "",
+   "faces": [
+    "gamescore",
+    "stadiumboard"
+   ]
+  },
+  {
+   "entity": {
+    "entity_id": "sensor.saturday",
+    "state": "PRE",
+    "attributes": {
+     "date": "2026-12-20T18:00Z",
+     "team_abbr": "HAR"
+    }
+   },
+   "first": "",
+   "faces": []
+  },
+  {
+   "entity": {
+    "entity_id": "sensor.next_flight",
+    "state": "IN",
+    "attributes": {
+     "date": "2026-12-20T18:00Z"
+    }
+   },
+   "first": "",
+   "faces": []
   }
  ]
 }
