@@ -37,9 +37,9 @@ _PKG = "wa_answers_home"
 _package = types.ModuleType(_PKG)
 _package.__path__ = [str(_DIR)]
 sys.modules[_PKG] = _package
-pr, us, pl, pc, un, ta = (
+pr, us, pl, pc, un, ta, rp = (
     importlib.import_module(f"{_PKG}.{name}")
-    for name in ("prices", "usual", "places", "people_call", "unattended", "timed_actions")
+    for name in ("prices", "usual", "places", "people_call", "unattended", "timed_actions", "reported")
 )
 
 CONFIG = """
@@ -443,6 +443,35 @@ def test_a_phone_that_cannot_be_reached(home, calls) -> None:
     assert home.pushes == []
 
 
+# ── when a sensor said the same again ─────────────────────────────────
+
+
+def test_a_sensor_that_says_the_same_and_one_that_stops(home) -> None:
+    hass, now, unit = home.hass, time.time(), {"unit_of_measurement": "mg/dL"}
+    heard = []
+    stop = hass.bus.async_listen("state_changed", lambda event: heard.append(event.data["entity_id"]))
+    # Both are 112 for half an hour. One says so every five minutes, the other
+    # said it twice and no more.
+    for minute in range(30, -1, -5):
+        hass.states.async_set("sensor.sugar_steady", "112", unit, timestamp=now - minute * 60)
+        if minute >= 25:
+            hass.states.async_set("sensor.sugar_stopped", "112", unit, timestamp=now - minute * 60)
+    home.run(hass.async_block_till_done())
+    stop()
+    # Nothing tells of a repeat, so no delta can.
+    assert sorted(heard) == ["sensor.sugar_steady", "sensor.sugar_stopped"]
+    both = ["sensor.sugar_steady", "sensor.sugar_stopped"]
+    assert all(hass.states.get(one).last_updated.timestamp() == pytest.approx(now - 1800, abs=0.01) for one in both)
+    reply = home.run(rp.async_reported(hass, both, None))["reported"]
+    assert reply[both[0]] == {"at": pytest.approx(now, abs=0.01), "changed": pytest.approx(now - 1800, abs=0.01)}
+    assert reply[both[1]] == {"at": pytest.approx(now - 1500, abs=0.01), "changed": pytest.approx(now - 1800, abs=0.01)}
+    # Another number begins again.
+    hass.states.async_set(both[0], "113", unit)
+    [new] = home.run(rp.async_reported(hass, both[:1], None))["reported"].values()
+    assert new["at"] == new["changed"] and new["changed"] >= now - 1
+    assert home.run(rp.async_reported(hass, both, home.guest)) == {"reported": {}}
+
+
 # ── a script and a button at a time ───────────────────────────────────
 
 
@@ -490,6 +519,8 @@ def test_each_op_answers_and_refuses_signed(home) -> None:
     assert ask("places_get", entity_id="person.walker", hours=100)[0] == 400
     assert ask("usual_get", entity_id="sensor.power_used")[1]["days"] == 10
     assert ask("prices_get", entity_id="sensor.nordpool_nordpool_current")[1]["unit"] == "SEK/kWh"
+    assert set(ask("reported_get", entity_ids=["person.kid", "sensor.nothing"])[1]["reported"]) == {"person.kid"}
+    assert ask("reported_get", entity_id="person.kid") == (400, {"ok": False, "error": "invalid", "message": "entity_ids is a list of entities"})
     assert ask("people_call", entity_ids=["person.kid"], message="Hi")[1]["no_phone"] == ["person.kid"]
     assert ask("people_call_get", entity_id=".op")[1]["message"] == "Hi"
     assert ask("phone_ring", entity_id="person.kid") == (200, {"ok": True, "sent": False})

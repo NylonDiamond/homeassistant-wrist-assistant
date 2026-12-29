@@ -23377,6 +23377,19 @@
           "find": ["device"],
           "what": "The sensor that says rising or falling, when the reading does not say it itself",
           "not": ["battery", "signal"]
+        },
+        {
+          "role": "taken",
+          "label": "Time of the reading",
+          "domains": ["sensor"],
+          "classes": ["timestamp"],
+          "words": ["reading time", "reading timestamp", "time of reading", "last reading", "last measurement", "measurement time", "measured at", "last glucose update", "last glucose time", "sgv time"],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "The sensor that says when the maker took the reading, when the reading does not say it itself",
+          "not": ["sync", "end", "expected", "expires", "battery", "calibration", "insulin", "carbs", "bolus", "dose", "since"]
         }
       ],
       "set": [
@@ -23429,7 +23442,7 @@
       "hold": "What the tile goes by: the range, the unit and the hours. One row opens the sensor.",
       "gives": [
         "State and unit of the sensor; its trend or direction as a word, or the Arrow sensor's word",
-        "When the reading was taken: the sensor's own time (date, timestamp, last_reading), else when it last changed or was reported",
+        "When the reading was taken: the sensor's own time (date, timestamp, last_reading), else the Time of the reading sensor's, else when it last changed or said the same number again (reported_get)",
         "History of the last hours, and of 24 hours for the sheet"
       ],
       "lacks": [
@@ -23483,6 +23496,19 @@
           "find": ["device"],
           "what": "The sensor that says rising or falling, when the reading does not say it itself",
           "not": ["battery", "signal"]
+        },
+        {
+          "role": "taken",
+          "label": "Time of the reading",
+          "domains": ["sensor"],
+          "classes": ["timestamp"],
+          "words": ["reading time", "reading timestamp", "time of reading", "last reading", "last measurement", "measurement time", "measured at", "last glucose update", "last glucose time", "sgv time"],
+          "named": true,
+          "many": false,
+          "needed": false,
+          "find": ["device"],
+          "what": "The sensor that says when the maker took the reading, when the reading does not say it itself",
+          "not": ["sync", "end", "expected", "expires", "battery", "calibration", "insulin", "carbs", "bolus", "dose", "since"]
         }
       ],
       "set": [
@@ -23528,7 +23554,7 @@
       "hold": "What the tile goes by: the range, the unit and the hours. One row opens the sensor.",
       "gives": [
         "State and unit of the sensor; its trend or direction as a word, or the Arrow sensor's word",
-        "When the reading was taken: the sensor's own time (date, timestamp, last_reading), else when it last changed or was reported",
+        "When the reading was taken: the sensor's own time (date, timestamp, last_reading), else the Time of the reading sensor's, else when it last changed or said the same number again (reported_get)",
         "History of the last hours, and of 24 hours for the sheet"
       ],
       "lacks": [
@@ -24671,7 +24697,7 @@
       "tap": "Every probe, with its target and the time left.",
       "hold": "Every probe, and how it went.",
       "gives": [
-        "The temperature of each probe and when it was last read",
+        "The temperature of each probe and when it was last read, also with the same number (reported_get)",
         "A target that is a number, or a second sensor",
         "The time left where the maker gives it, else from the last 30 minutes of this integration's history",
         "number.set_value, input_number.set_value"
@@ -24819,7 +24845,7 @@
       "tap": "The heats and their names; a tap on one sets it, when the target can be set.",
       "hold": "The same, and how it went.",
       "gives": [
-        "The temperature of the probe and when it was last read",
+        "The temperature of the probe and when it was last read, also with the same number (reported_get)",
         "number.set_value, input_number.set_value",
         "The time left, as for Grill"
       ],

@@ -3,10 +3,11 @@
 // The rules are the app's (LiveSugar.swift): a quick look, never an alarm.
 
 import { type TemplateResult, html, nothing, svg } from "lit";
+import { changedOf } from "../../live-answers.js";
 import type { LiveEntity } from "../../live-tiles.js";
 import type { LivePlain } from "../dress/plain.js";
 import { line, wordsWidth } from "../fit.js";
-import { type LiveDraw, type LiveStill, artId, clamp, clockWords, f, isGone, lg, lh, numberOf, rg, rnd, scene, times } from "./machines-kit.js";
+import { type LiveDraw, type LiveStill, artId, clamp, clockWords, f, grown, isGone, lg, lh, numberOf, rg, rnd, scene, times } from "./machines-kit.js";
 
 const PER_MMOL = 18.0182;
 /** Minutes: older is an old reading. */
@@ -53,9 +54,10 @@ export function trendOf(words: unknown): Trend | undefined {
   return /fortyfive|slight|slow|gradual/.test(all) ? [up ? -45 : 45] : up ? UP : DOWN;
 }
 
-/** When a reading was taken: the maker's own time, else the last report. */
-export function agoOf(entity: LiveEntity, now = Date.now()): number | undefined {
-  const all = entity as { last_updated?: unknown; last_changed?: unknown };
+/** When a reading was taken: the maker's own time, of the reading or of a
+ * sensor beside it, else when the sensor last said it (`said`), which for one
+ * that only reads a cloud again may be later than the reading. */
+export function agoOf(entity: LiveEntity, now = Date.now(), taken?: LiveEntity, said: (one: LiveEntity) => number | undefined = changedOf): number | undefined {
   const read = (raw: unknown): number | undefined => {
     const at = typeof raw === "number" ? (raw > 1e11 ? raw : raw > 1e9 ? raw * 1000 : NaN) : typeof raw === "string" && raw.includes(":") ? Date.parse(raw) : NaN;
     return Number.isFinite(at) && at <= now + 300_000 ? at : undefined;
@@ -64,7 +66,7 @@ export function agoOf(entity: LiveEntity, now = Date.now()): number | undefined 
     const at = read(entity.attributes?.[key]);
     if (at !== undefined) return Math.max(0, (now - at) / 60_000);
   }
-  const at = read(all.last_updated) ?? read(all.last_changed);
+  const at = (isGone(taken) ? undefined : read(taken?.state)) ?? said(entity);
   return at === undefined ? undefined : Math.max(0, (now - at) / 60_000);
 }
 
@@ -95,10 +97,11 @@ export function sugarOf(t: LiveDraw, now = Date.now()): Sugar {
   const none: Sugar = { unit, low, high, value: undefined, ago: 0, old: false, zone: "in", figure: "", trend: undefined, past: [] };
   if (t.sample || (t.card === true && isGone(of))) return { ...none, value: from(112, "mg/dL"), ago: 2, figure: sugarFigure(from(112, "mg/dL"), unit), trend: [-45], past };
   if (of === undefined || isGone(of)) return none;
+  t.answers.ages();
   const word = { low: "Low", lo: "Low", high: "High", hi: "High" }[(of.state ?? "").toLowerCase()];
   const number = numberOf(of);
   const value = word !== undefined ? from(word === "Low" ? 39 : 401, "mg/dL") : number === undefined ? undefined : from(number, mine);
-  const ago = agoOf(of, now);
+  const ago = agoOf(of, now, t.role("taken")[0], t.answers.said);
   if (value === undefined || ago === undefined || value * (unit === "mg/dL" ? 1 : PER_MMOL) < 10 || value * (unit === "mg/dL" ? 1 : PER_MMOL) > 1000) return none;
   const figure = word ?? sugarFigure(value, unit);
   const shown = word === undefined ? Number(figure) : value;
@@ -282,7 +285,8 @@ export function sugarPlain(t: LiveDraw): LivePlain {
   };
 }
 
-export const sugarStills = { glucose, steadyriver };
+/** On an iPad both are what the mock drew, larger. */
+export const sugarStills = { glucose: grown(361, 186, glucose), steadyriver: grown(361, 218, steadyriver) };
 
 export const SUGAR_STYLES = `
 .he4mk{display:flex;align-items:baseline;flex:none;font-weight:600;letter-spacing:-.045em;line-height:.98;white-space:nowrap}.he4mk svg{width:.7em;height:.7em;margin-left:.14em;overflow:visible;flex:none;transform:translateY(.01em)}.he4mk path{fill:none;stroke:currentColor;stroke-width:17.5;stroke-linecap:round;stroke-linejoin:round}

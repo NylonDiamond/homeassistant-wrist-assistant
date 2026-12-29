@@ -4,7 +4,7 @@
 
 import type { LivePlain } from "../dress/plain.js";
 import { firstFit } from "../fit.js";
-import { type TemplateResult, type Drawn, type LiveBox, type LiveDraw, type LiveStill, NO_READING, artId, called, clamp, f, html, isGone, isWide, lg, lh, line, mix, nothing, numberOf, rg, rnd, scene, times } from "./yard-kit.js";
+import { type TemplateResult, type Drawn, type LiveBox, type LiveDraw, type LiveStill, NO_READING, artId, asStrip, bigger, called, clamp, f, growth, html, isGone, isWide, lg, lh, line, mix, nothing, numberOf, rg, rnd, scene, times } from "./yard-kit.js";
 
 const C = clamp;
 
@@ -130,7 +130,8 @@ function filling(id: string, b: LiveBox, s: Tank): string {
   return `<defs>${paint}</defs><path d="${wave(2.2)}V${f(H)}H0z" fill="${K[2]}" opacity=".38"/><path d="${wave(0)}V${f(H)}H0z" fill="url(#${id}l)"/><path d="${wave(0)}" fill="none" stroke="${K[2]}" stroke-opacity="${b.low ? 0.3 : 0.85}" stroke-width="1.5"/>`;
 }
 
-const tank: LiveStill = (t) => {
+const tank: LiveStill = (own) => {
+  const t = asStrip(own);
   const s = tankOf(t),
     b = t.box,
     w = b.watch,
@@ -323,10 +324,12 @@ const realtank: LiveStill = (t) => {
     { w: W, h: H } = b,
     id = artId("rt"),
     q = ROOMS[s.kind],
-    wide = isWide(b),
+    // On a tile that is no wider than high the tank stands in the middle.
+    wide = isWide(b) && (w || W > H * 1.3),
+    g = growth(b, 361, 186),
     small = !wide && W < (w ? 90 : 130);
   const broad = s.kind === "oil" ? 142 : s.kind === "salt" || s.kind === "pellets" ? 102 : 98,
-    foot = wide ? (w ? 12 : 16) : w ? 33 : small ? 38 : 46;
+    foot = wide ? (w ? 12 : 16) : w ? 33 : small ? 38 : W > 240 ? 52 : 46;
   const k = Math.max(0.1, Math.min((H - foot - (w ? 7 : 11)) / 118, (wide ? W * 0.5 : W - (small ? 16 : w ? 12 : 30)) / broad)),
     cx = wide ? W * 0.27 : W / 2,
     fy = H - foot - (wide ? 0 : 3);
@@ -344,7 +347,7 @@ const realtank: LiveStill = (t) => {
     number = s.gone ? "" : `${s.number}${s.unit === "%" ? "%" : ` ${s.unit}`}`;
   const words = wide
     ? html`<div class="pad" style=${`left:${f(W * 0.53)}px;padding-left:0`}>
-        ${s.gone ? nothing : html`<div class="big ink">${numberWords(s)}</div>`}${s.share === undefined || s.amount === "" ? nothing : html`<div style=${`margin-top:${w ? 1 : 4}px`}>${line("sub ink", s.amount, W * 0.43, w ? 11.5 : 12.5)}</div>`}
+        ${s.gone ? nothing : html`<div class="big ink" style=${bigger(g)}>${numberWords(s)}</div>`}${s.share === undefined || s.amount === "" ? nothing : html`<div style=${`margin-top:${w ? 1 : 4}px`}>${line("sub ink", s.amount, W * 0.43, w ? 11.5 : 12.5)}</div>`}
         <div class="end">${line("nm ink", s.name, W * 0.47 - 14, w ? 13 : 14.5)}${line("sub ink", s.gone ? NO_READING : leftWords(s, false), W * 0.47 - 14, w ? 11.5 : 12.5, warm)}</div>
       </div>`
     : w || small
@@ -352,7 +355,7 @@ const realtank: LiveStill = (t) => {
       : html`<div class="pad">
           <div class="end row" style="align-items:flex-end;gap:4px">
             <div class="col sp">${line("nm ink", s.name, W - 88, 14.5)}${line("sub ink", s.gone ? NO_READING : leftWords(s, true) || (s.share === undefined ? "" : s.amount), W - 88, 12.5, warm)}</div>
-            ${s.gone ? nothing : html`<div class="val ink">${numberWords(s)}</div>`}
+            ${s.gone ? nothing : html`<div class=${`${W > 240 ? "big" : "val"} ink`} style=${bigger(W > 240 ? Math.min(g, 1.7) : 1)}>${numberWords(s)}</div>`}
           </div>
         </div>`;
   return {

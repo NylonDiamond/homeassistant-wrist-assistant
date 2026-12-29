@@ -26,10 +26,35 @@ export interface LiveBox {
   wide: boolean;
   /** Too low for words under the symbol: one line, side by side. */
   low: boolean;
+  /** What a corner of the tile's own drawing is rounded by there, against the
+   * mock's: less than 1 in a face made larger as a whole (`grown`). */
+  round?: number;
 }
 
 export function liveBox(watch: boolean, w: number, h: number, cols: number, rows: number): LiveBox {
   return { watch, w, h, cols, rows, tall: h > w * 1.15, wide: w > h * 1.7, low: h < (watch ? 62 : 84) };
+}
+
+/** How much larger than its mock a tile is, on an iPad's page; 1 on an iPhone's
+ * and a watch's, where no tile is wider than the mock's 361. The app's is
+ * `LiveBox.growth`; the rule is in its Views/Live/README.md. */
+export const growth = (box: Pick<LiveBox, "watch" | "w" | "h">, w: number, h: number): number => (box.watch ? 1 : clamp(Math.min(box.w / w, box.h / h), 1, 2.2));
+
+/** A strip across an iPad's page is a little higher than a phone's low tile, with
+ * no more room for a second line: it is drawn as one. The app's is
+ * `LiveBox.isStrip`. */
+export const asStrip = (draw: LiveDraw): LiveDraw => (draw.box.low || draw.box.watch || draw.box.w <= 370 || draw.box.h >= 112 ? draw : { ...draw, box: { ...draw.box, low: true } });
+
+/** A face that is the thing itself (a board, a paper, a plate) with all its
+ * words on it: larger than the mock drew it, it is drawn as the mock did and
+ * made larger as a whole. */
+export function grown(w: number, h: number, still: LiveStill): LiveStill {
+  return (draw) => {
+    const k = growth(draw.box, w, h);
+    if (k < 1.02) return still(draw);
+    const box = liveBox(false, draw.box.w / k, draw.box.h / k, draw.box.cols, draw.box.rows), picture = still({ ...draw, box: { ...box, round: 1 / k } });
+    return { ...picture, body: html`<div style=${`position:absolute;left:0;top:0;width:${box.w}px;height:${box.h}px;transform-origin:0 0;transform:scale(${k})`}>${picture.body}</div>` };
+  };
 }
 
 /** The energy of the home, as far as it has come (`live-energy.ts`). */

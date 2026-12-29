@@ -3,7 +3,7 @@
 
 import type { LivePlain } from "../dress/plain.js";
 import { probeOf, probeWords, isDone, probeName } from "./yard-grill.js";
-import { type Drawn, type LiveDraw, type LiveStill, NO_READING, artId, clamp, f, fahrenheit, given, heatWords, html, isWide, lg, lh, line, lu, mix, nothing, numberOf, ramp, rg, rnd, rule, scene, times } from "./yard-kit.js";
+import { type Drawn, type LiveDraw, type LiveStill, NO_READING, artId, bigger, clamp, f, fahrenheit, given, growth, heatWords, html, isWide, lg, lh, line, lu, mix, nothing, numberOf, ramp, rg, rnd, rule, scene, times } from "./yard-kit.js";
 
 export type Meat = "beef" | "chicken" | "other";
 interface Kind {
@@ -157,7 +157,8 @@ export function cutOf(t: LiveDraw, now = Date.now()) {
     celsius = t.entity?.attributes?.unit_of_measurement === "°C";
   const typed = typeof goal === "number" ? goal : meat === "chicken" ? rule(165, celsius) : undefined;
   const name = own || (t.entity === undefined ? t.name : probeName(t.nameOf(t.entity), t.deviceOf(t.entity)));
-  return { name, meat, probe: probeOf(t.entity, name, t.role("target")[0], typed, t.role("minutes")[0], now) };
+  t.answers.ages();
+  return { name, meat, probe: probeOf(t.entity, name, t.role("target")[0], typed, t.role("minutes")[0], now, t.answers.said(t.entity)) };
 }
 
 const steakcut: LiveStill = (t) => {
@@ -168,10 +169,11 @@ const steakcut: LiveStill = (t) => {
     H = b.h,
     id = artId("st"),
     M = MEATS[meat],
-    wide = isWide(b),
+    wide = isWide(b) && (w || W > H * 1.3),
+    g = growth(b, 361, 186),
     heat = probe.heat;
   const F = (value: number) => fahrenheit(value, probe.celsius),
-    yb = H * (wide ? 0.3 : 0.34),
+    yb = H * (wide || W > 240 ? 0.3 : 0.34),
     mini = H < (w ? 100 : 140) || W < (w ? 90 : 150),
     rows = w ? 9 : 20;
   const grain = times(rows, (i) => {
@@ -180,10 +182,13 @@ const steakcut: LiveStill = (t) => {
   }).join("");
   const board = `<rect width="${f(W)}" height="${f(yb)}" fill="url(#${id}w)"/><rect y="${f(yb)}" width="${f(W)}" height="${f(H - yb)}" fill="url(#${id}b)"/><path d="${grain}" stroke="#120906" stroke-width="1.3" fill="none" opacity=".42"/><path d="${grain}" transform="translate(0 1.4)" stroke="#e0a878" stroke-width=".7" fill="none" opacity=".13"/><path d="M0 ${f(yb + 0.7)}H${f(W)}" stroke="#e8b88c" stroke-opacity=".34" stroke-width="1.4"/><rect width="${f(W)}" height="${f(H)}" fill="url(#${id}l)"/>`;
   const defs = `${lg(`${id}w`, [0, "#1d1a1b"], [1, "#0f0c0c"])}${lg(`${id}b`, [0, "#4d3022"], [0.5, "#3a2318"], [1, "#1c100b"])}${rg(`${id}l`, W * 0.62, yb, W * 0.62, [0, "#ffd7a4", 0.2], [0.6, "#ffd7a4", 0], [1, "#000", 0.25])}${lg(`${id}p`, [0, "#f4f7fa"], [0.45, "#aab2bb"], [1, "#5b636d"])}`;
-  const sw = wide ? W * (w ? 0.5 : 0.545) : W * (w ? 0.84 : 0.82),
-    sh = wide ? Math.min(sw * 0.4, H * (w ? 0.36 : 0.42)) : mini ? Math.min(sw * 0.36, H * 0.35) : sw * (w ? 0.36 : 0.385);
-  const sx = wide ? W - sw - (w ? 2 : 26) : W * 0.07,
-    sy = wide ? H * (w ? 0.28 : 0.31) : H - (mini ? (w ? 12 : 16) : w ? 32 : 61) - sh - (mini ? 0 : 2);
+  const broad = wide ? W * (w ? 0.5 : 0.545) : W * (w ? 0.84 : 0.82),
+    sh = wide ? Math.min(broad * (!w && H > 260 ? 0.48 : 0.4), H * (w ? 0.36 : 0.42)) : mini ? Math.min(broad * 0.36, H * 0.35) : broad * (w ? 0.36 : W > 240 ? 0.46 : 0.385),
+    // A steak is no strip: on a long tile it keeps its shape.
+    sw = wide && !w ? Math.min(broad, sh / 0.32) : broad;
+  const sx = wide ? Math.min(W - sw - (w ? 2 : 26), w ? Infinity : W * 0.68 - sw / 2) : W * 0.07,
+    low = H - (mini ? (w ? 12 : 16) : w ? 32 : 61) - sh - (mini ? 0 : 2),
+    sy = wide ? H * (w ? 0.28 : 0.31) : w || mini ? low : Math.min(low, (H + 3 - sh) / 2 + 10);
   const drawn = heat === undefined ? undefined : meatArt(id, sw, sh, meat, F(heat), !w && wide);
   const cable = `<path d="M${f(W * 0.8)} ${f(H * 0.55)}l${w ? 12 : 20} ${w ? -1.4 : -2.4}" stroke="#15171a" stroke-width="${w ? 6 : 9}" stroke-linecap="round"/><path d="M${f(W * 0.8 + (w ? 12 : 20))} ${f(H * 0.548)}q18 -4 40 -22" stroke="#3a3f46" stroke-width="${w ? 2 : 3}" fill="none"/>`;
   const stick =
@@ -210,14 +215,14 @@ const steakcut: LiveStill = (t) => {
           <div class="sub ink">${NO_READING}</div>`
       : wide
         ? html`${line("nm ink", name, px, w ? 13 : 14.5)}
-            <div class="big ink" style=${`margin:${w ? 1 : 3}px 0 ${w ? 1 : 4}px -1px`}>${number}</div>
+            <div class="big ink" style=${`margin:${w ? 1 : 3}px 0 ${w ? 1 : 4}px -1px;${bigger(g)}`}>${number}</div>
             ${word === "" ? nothing : line("nm ink", word, px, w ? 13 : 14.5, "color:#ffd9c9")}${w && word !== "" ? nothing : html`<div style="margin-top:2px">${said(left, px)}</div>`}`
         : w
           ? html`<div class="val ink">${number}</div>
               ${said(name, px)}`
           : html`<div class="row" style="align-items:flex-start;gap:6px">
               <div class="col sp">${line("nm ink", name, px - 56, 14.5)}${said(probe.minutes === undefined && word !== "" ? word : left, px - 56)}</div>
-              <div class="val ink">${number}</div>
+              <div class=${`${W > 240 ? "big" : "val"} ink`} style=${bigger(W > 240 ? g : 1)}>${number}</div>
             </div>`;
   return {
     vars: "--c:#e0525a",

@@ -4,7 +4,7 @@
 
 import { type TemplateResult, html, nothing } from "lit";
 import type { LivePlain } from "../dress/plain.js";
-import { type LiveBox, type LiveDraw, type LiveStill, artId, clamp } from "../kit.js";
+import { type LiveBox, type LiveDraw, type LiveStill, artId, clamp, grown } from "../kit.js";
 import { art } from "../words.js";
 import { HAND, HAND_SHARE, type Food, askHand, dinnerDay, dinnersOf, esc, f1, f2, handLine, handWidth, isNarrow, missingWords, noise } from "./family-book.js";
 import { CHALK_ACCENTS, CHALK_DISHES, CHALK_LETTERS, DISH_ART } from "./family-dinner-art.js";
@@ -17,7 +17,7 @@ function plate(side: number, food: Food | undefined, style: string): TemplateRes
   return art(`<svg class="pl" style="${style}" viewBox="0 0 120 120" width="${f1(side)}" height="${f1(side)}"><defs><radialGradient id="${id}a" cx=".36" cy=".26" r=".95"><stop stop-color="#fffefb"/><stop offset=".55" stop-color="#efe8dd"/><stop offset="1" stop-color="#bfb2a1"/></radialGradient><linearGradient id="${id}b" x1=".2" y1=".1" x2=".8" y2="1"><stop stop-color="#cfc3b3"/><stop offset=".5" stop-color="#f3ede3"/><stop offset="1" stop-color="#fffdf8"/></linearGradient><radialGradient id="${id}c" cx=".45" cy=".4" r=".7"><stop stop-color="#fbf7f0"/><stop offset="1" stop-color="#e6ddd0"/></radialGradient><radialGradient id="${id}d"><stop offset=".7" stop-color="#000" stop-opacity=".5"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><ellipse cx="63" cy="68" rx="57" ry="54" fill="url(#${id}d)"/><circle cx="60" cy="58" r="52" fill="url(#${id}a)"/><circle cx="60" cy="58" r="50.5" fill="none" stroke="#c98a4e" stroke-opacity=".75"/><circle cx="60" cy="58" r="36" fill="url(#${id}b)"/><circle cx="60" cy="58" r="33.5" fill="url(#${id}c)"/>${food === undefined ? "" : DISH_ART[food]}</svg>`);
 }
 
-export const mealweek: LiveStill = (t) => {
+const mealweekIn: LiveStill = (t) => {
   const b = t.box, w = b.watch, now = dinnersOf(t), tonight = now.week[0]!, narrow = isNarrow(b), two = !narrow && !w, isKnown = now.missing === undefined;
   const picks = narrow && !w && !b.low && isKnown && tonight.text === "" && b.h > 170;
   const [why, more] = now.missing === undefined ? ["", ""] : missingWords(now.missing);
@@ -27,10 +27,11 @@ export const mealweek: LiveStill = (t) => {
     const px = b.w - (w ? 59 : 96);
     return { body: html`<div class="lo">${html`<div class="lb">Tonight</div>`}${said(`nm${faint}`, headline, px, w ? 15 : 18)}</div>${plate(w ? 50 : 76, tonight.food, `right:${w ? -4 : 0}px;top:50%;margin-top:${w ? -25 : -37}px`)}` };
   }
-  const high = two ? 46 : w ? 34 : 27, rows = !isKnown ? 0 : two ? clamp(Math.floor((b.h - 100) / 46), 0, 3) : clamp(Math.floor((b.h - (w ? 94 : 86)) / high), 0, 6), below = rows * high, H = b.h - below - (w ? 8 : 12);
+  // A high tile gives the days and the plate what is left over.
+  const high = two ? clamp((b.h - 130) / 4, 46, 84) : w ? 34 : 27, rows = !isKnown ? 0 : two ? clamp(Math.floor((b.h - 100) / 46), 0, 3) : clamp(Math.floor((b.h - (w ? 94 : 86)) / high), 0, 6), below = rows * high, H = b.h - below - (w ? 8 : 12);
   // Too low for a big name with a line under it.
   const flat = !w && b.h < 100;
-  const side = narrow ? (w ? 0 : 84) : w ? 78 : Math.min(H * 1.26, 150), size = narrow ? (w ? 17 : 20) : w ? 20 : flat ? 22 : headline.length > 28 ? 20 : headline.length > 17 ? 25 : 30, edge = side * (narrow ? 0.62 : 0.86);
+  const side = narrow ? (w ? 0 : 84) : w ? 78 : Math.min(H * 1.26, clamp(150 + (b.h - 250) * 0.6, 150, b.w * 0.56)), size = narrow ? (w ? 17 : 20) : w ? 20 : flat ? 22 : headline.length > 28 ? 20 : headline.length > 17 ? 25 : 30, edge = side * (narrow ? 0.62 : 0.86);
   const px = b.w - (w ? 11 : 16) - Math.max(edge, w ? 9 : 14), lines = !narrow || flat ? 2 : 3;
   // A word that is longer than the line makes them all smaller.
   const longest = Math.max(1, ...headline.split(/\s+/).map((word) => word.length)), fit = Math.min(size, px / (longest * 0.6));
@@ -47,6 +48,9 @@ export const mealweek: LiveStill = (t) => {
   const shown = now.week.slice(1, 1 + (two ? rows * 2 : rows)), columns = two ? [shown.slice(0, rows), shown.slice(rows)] : [shown], cell = two ? (b.w - 12) / 2 - 20 : b.w - (w ? 22 : 32) - (w ? 33 : 36);
   return { body: html`${top}${head}${rows > 0 ? html`<i class="ln" style=${`bottom:${below + (w ? 6 : 11)}px`}></i><div class="dd">${columns.map((column) => html`<div>${column.map((day) => html`<div class=${`dy${two ? " tw" : ""}${day.text === "" ? " e" : ""}`} style=${`height:${high}px`}>${subIn(b, dinnerDay(day, two), two ? cell : w ? 27 : 29, two ? "" : `flex:none;width:${w ? 27 : 29}px`)}<div class="row" style="gap:5px">${two ? nameIn(b, day.text === "" ? "Nothing yet" : day.text, cell - (day.isFromCalendar ? 17 : 0)) : said("nm", day.text === "" ? "Nothing yet" : day.text, cell, w ? 13 : 13.5)}${day.isFromCalendar && two ? html`<span class="cal">${t.symbol("calendar", 12)}</span>` : nothing}</div></div>`)}</div>`)}</div>` : nothing}` };
 };
+
+/** On an iPad it is the tile the mock drew, larger. */
+export const mealweek: LiveStill = grown(361, 230, mealweekIn);
 
 export function dinnerPlain(t: LiveDraw): LivePlain {
   const now = dinnersOf(t), base = { icon: "fork.knife", name: "Tonight", unit: "", buttons: [] };
@@ -167,10 +171,10 @@ function sticks(W: number, y: number): string {
   return `${one(W * 0.09, 31, "#ece8dc")}${one(W * 0.19, 20, "#f3c56a")}<rect x="${f1(x - 1)}" y="${f1(y - 10)}" width="50" height="13" rx="2" opacity=".3"/><rect x="${f1(x)}" y="${f1(y - 5)}" width="46" height="5.5" rx="1.5" fill="#c9c6bd"/><rect x="${f1(x)}" y="${f1(y - 12)}" width="46" height="8" rx="2.5" fill="#b5743f"/><rect x="${f1(x + 1.5)}" y="${f1(y - 11.4)}" width="43" height="2" rx="1" fill="#e2a873"/>`;
 }
 
-export const chalkmenu: LiveStill = (t) => {
+export const chalkmenu: LiveStill = grown(361, 316, (t) => {
   const b = t.box, w = b.watch, W = b.w, H = b.h, now = dinnersOf(t), day = now.week[0]!, small = isNarrow(b), isKnown = now.missing === undefined, id = artId("chalk");
   const rim = w ? 6 : small ? 8 : 11, ledge = w ? 7 : small ? 9 : 17, inside = W - 2 * rim, middle = W / 2;
-  const hasDays = t.option("days") !== "hide" && !small && isKnown && H > (w ? 140 : 220), below = hasDays ? (w ? 66 : 104) : 0, foot = H - ledge - below;
+  const hasDays = t.option("days") !== "hide" && !small && isKnown && H > (w ? 140 : 220), below = hasDays ? (w ? 66 : 104 + clamp((H - 350) * 0.35, 0, 60)) : 0, foot = H - ledge - below;
   const top = rim + (w ? 9 : small ? 10 : 14), size = w ? 0.88 : small ? 0.95 : 1.15;
   if (now.week.some((one) => chalkLetters(one.text) === undefined || chalkLetters(one.note) === undefined || chalkLetters(dinnerDay(one, true)) === undefined)) askHand();
   // Tonight, between two strokes.
@@ -180,9 +184,9 @@ export const chalkmenu: LiveStill = (t) => {
     + (flick < 5 ? "" : drawnLine(`M${f1(middle - half - flick)} ${f1(y)}Q${f1(middle - half - flick / 2)} ${f1(y - 3)} ${f1(middle - half)} ${f1(y)}M${f1(middle + half)} ${f1(y)}Q${f1(middle + half + flick / 2)} ${f1(y + 3)} ${f1(middle + half + flick)} ${f1(y)}`, YELLOW, w ? 1.2 : 1.6));
   // The dinner and its picture.
   const [why, more] = now.missing === undefined ? ["", ""] : missingWords(now.missing), words = isKnown ? (day.text === "" ? "Nothing yet" : day.text) : why, note = isKnown ? day.note : more, isFaint = !isKnown || day.text === "";
-  const first = top + size * 10 + (w ? 9 : small ? 11 : 15), room = foot - first - (w ? 6 : 10), beside = !small && !w, hasNote = beside && note !== "";
-  const wide = beside ? 106 : small ? (w ? 0 : room * 0.78) : w ? 62 : 0, high = beside ? room : room * 0.46, hasPicture = isKnown && wide > 0 && (beside || high > (w ? 24 : 34));
-  const across = beside ? inside - (isKnown ? wide + 50 : 30) : inside - (w ? 16 : 20), down = beside ? room - (hasNote ? 20 : 4) : room - (hasPicture ? high : 0) - 4;
+  const first = top + size * 10 + (w ? 9 : small ? 11 : 15), room = foot - first - (w ? 6 : 10), isWide = !small && !w, beside = isWide && room < 220, hasNote = isWide && note !== "";
+  const wide = isWide ? 106 : small ? (w ? 0 : room * 0.78) : w ? 62 : 0, high = beside ? room : room * 0.46, hasPicture = isKnown && wide > 0 && (isWide || high > (w ? 24 : 34));
+  const across = beside ? inside - (isKnown ? wide + 50 : 30) : inside - (w ? 16 : 20), down = beside ? room - (hasNote ? 20 : 4) : room - (hasPicture ? high : 0) - (hasNote ? 26 : 4);
   const fit = chalkFit(words, across, down, beside ? 2 : small ? 3 : 2, w ? 2.3 : small ? 2.5 : 3.7), row = 15.5 * fit.scale, tall = fit.lines.length * row - 5.5 * fit.scale;
   const x = beside && isKnown ? rim + 20 + across / 2 : middle, at = beside ? first + (room - tall - (hasNote ? 22 : 0)) / 2 : first + (hasPicture ? high + 4 : 0) + (down - tall) / 2;
   if (hasPicture) {
@@ -197,16 +201,16 @@ export const chalkmenu: LiveStill = (t) => {
   };
   if (hasNote) { const [text, scale] = short(note, across, 0.88); g += chalk(text, x, at + tall + 13, scale, { isMiddle: true, opacity: 0.78, room: across }); }
   if (hasDays) {
-    const rule = foot + (w ? 1 : 2), inset = w ? 8 : 18, line = w ? (below - 6) / 3 : (below - 17) / 3, cell = w ? inside - 16 : (inside - 36) / 2, start = w ? 34 : 42;
+    const rule = foot + (w ? 1 : 2), inset = w ? 8 : 18, line = w ? (below - 6) / 3 : (below - 17) / 3, cell = w ? inside - 16 : (inside - 36) / 2, big = w ? 0.86 : inside < 300 ? 0.9 : Math.min(1.15, 0.9 * Math.max(1, line / 29)), start = w ? 34 : (42 * big) / 0.9;
     g += drawnLine(handLine(rim + inset, rule, W - rim - inset, rule, 5, 0.9), WHITE, w ? 1 : 1.5, 0.55);
     // Read down, then the second column.
     now.week.slice(1, w ? 4 : 7).forEach((one, i) => {
-      const left = rim + inset + Math.floor(i / 3) * (cell + 8), y2 = rule + (w ? 5 : 7) + (i % 3) * line + (line - 9) / 2, [text, scale] = short(one.text === "" ? "Nothing yet" : one.text, cell - start - 6, w ? 0.86 : 0.9), width = w ? 1.15 : 1.3;
-      g += chalk(dinnerDay(one, false), left, y2, w ? 0.86 : 0.9, { color: YELLOW, opacity: 0.95, width, room: start - 4 }) + chalk(text, left + start, y2 + (0.9 - scale) * 5, scale, { opacity: one.text === "" ? 0.45 : 0.94, width, room: cell - start - 6 });
+      const left = rim + inset + Math.floor(i / 3) * (cell + 8), y2 = rule + (w ? 5 : 7) + (i % 3) * line + (line - 9) / 2, [text, scale] = short(one.text === "" ? "Nothing yet" : one.text, cell - start - 6, big), width = w ? 1.15 : 1.3;
+      g += chalk(dinnerDay(one, false), left, y2, big, { color: YELLOW, opacity: 0.95, width, room: start - 4 }) + chalk(text, left + start, y2 + ((w ? 0.9 : big) - scale) * 5, scale, { opacity: one.text === "" ? 0.45 : 0.94, width, room: cell - start - 6 });
     });
   }
   return { body: art(`<svg class="art" viewBox="0 0 ${f1(W)} ${f1(H)}"><defs><pattern id="${id}g" width="64" height="64" patternUnits="userSpaceOnUse" patternTransform="rotate(17) scale(${w ? 0.75 : 1})"><rect width="64" height="64" fill="#fff"/><path d="${SPECKS}" fill-opacity=".72"/></pattern><mask id="${id}k" maskUnits="userSpaceOnUse" x="0" y="0" width="${f1(W)}" height="${f1(H)}"><rect width="${f1(W)}" height="${f1(H)}" fill="url(#${id}g)"/></mask><linearGradient id="${id}h" x2="0" y2="1"><stop stop-opacity=".55"/><stop offset="1" stop-opacity="0"/></linearGradient></defs>${dust(b)}<g mask="url(#${id}k)">${g}</g><rect x="${rim}" y="${rim}" width="${f1(inside)}" height="${w ? 7 : 12}" fill="url(#${id}h)"/>${wood(b, id, rim, ledge)}${beside ? sticks(W, H - ledge + 3) : ""}</svg>`) };
-};
+});
 
 export const DINNER_STYLES = `
 .k-mealweek{--c:#f0a35c;background:radial-gradient(85% 75% at 92% 0,#b9652c80,transparent 70%),linear-gradient(155deg,#ffffff24,#ffffff11)}.wx .k-mealweek{background:radial-gradient(100% 60% at 92% 0,#b9652c90,transparent 70%),linear-gradient(155deg,#35332f,#212125)}

@@ -2,6 +2,7 @@
 // mock (tiles/yard.js of docs/new-subjects-mocks-2026-12 in the app repo), and a
 // heat as the app reads it (LiveYardParts.swift).
 
+import { changedOf } from "../../live-answers.js";
 import type { LiveEntity } from "../../live-tiles.js";
 import { lg } from "../art.js";
 import { type LiveBox, clamp, isGone, numberOf } from "../kit.js";
@@ -11,7 +12,7 @@ export { html, nothing } from "lit";
 export type { TemplateResult } from "lit";
 export { lg, rg } from "../art.js";
 export { line } from "../fit.js";
-export { artId, clamp, isGone, numberOf } from "../kit.js";
+export { artId, asStrip, clamp, growth, isGone, numberOf } from "../kit.js";
 export type { LiveBox, LiveDraw, LiveFamily, LivePicture, LiveStill } from "../kit.js";
 export { mix } from "./doors-kit.js";
 export { called, cut, f, given, lh, rnd, scene, times } from "./machines-kit.js";
@@ -44,6 +45,9 @@ export function arc(x: number, y: number, r: number, from: number, to: number): 
   return `M${at(from)}A${one(r)} ${one(r)} 0 ${to - from > 180 ? 1 : 0} 1 ${at(to)}`;
 }
 
+/** The large number, larger on an iPad's page with the thing it is of. */
+export const bigger = (k: number): string => (k > 1.02 ? `font-size:${(44 * k).toFixed(1)}px;line-height:1` : "");
+
 export const isWide = (b: LiveBox): boolean => b.w > (b.watch ? 150 : 240);
 export const NO_READING = "No reading";
 
@@ -59,13 +63,12 @@ export const heatWords = (value: number): string => `${Math.floor(value + 0.001)
 /** How long a probe's number counts: one that was pulled out often keeps its
  * last number for ever. */
 const GOOD = 15 * 60_000;
-/** A probe's heat, undefined for "No reading". */
-export function probeHeat(entity: LiveEntity | undefined, now = Date.now()): number | undefined {
+/** A probe's heat, undefined for "No reading". `said`: when it last said so,
+ * which at a steady heat is later than its last change. */
+export function probeHeat(entity: LiveEntity | undefined, now = Date.now(), said = changedOf(entity)): number | undefined {
   const value = isGone(entity) ? undefined : numberOf(entity);
   if (value === undefined) return undefined;
-  const { last_changed, last_updated } = entity as { last_changed?: unknown; last_updated?: unknown };
-  const read = Math.max(...[last_changed, last_updated].map((at) => (typeof at === "string" ? Date.parse(at) : NaN)).filter(Number.isFinite), -Infinity);
-  return Number.isFinite(read) && now - read > GOOD ? undefined : Math.floor(value + 0.001);
+  return said !== undefined && now - said > GOOD ? undefined : Math.floor(value + 0.001);
 }
 
 /** "40 min", "2 h": to the minute up to 20, then to 5. */
