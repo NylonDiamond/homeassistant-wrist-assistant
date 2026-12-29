@@ -31,7 +31,8 @@ const textOf = (row: Row, key: string): string | undefined => {
 const some = (...values: (string | undefined)[]): string[] => values.filter((one): one is string => one !== undefined);
 
 /** `energy/get_prefs`, in the forms homes of these two years have: a grid with
- * its meters on the row, or in `flow_from` and `flow_to`. */
+ * its meters on the row, or in `flow_from` and `flow_to`, and a battery measured
+ * in total or, since 2026.12, per direction. */
 export function liveEnergySettings(prefs: Row): LiveEnergySettings {
   const out: LiveEnergySettings = { sun: [], fromBattery: [], toBattery: [], bought: [], sold: [], level: undefined, devices: [] };
   for (const row of rowsOf(prefs.energy_sources)) {
@@ -40,8 +41,15 @@ export function liveEnergySettings(prefs: Row): LiveEnergySettings {
     const to = () => meters("stat_energy_to", "flow_to");
     if (row.type === "solar") out.sun.push(...from());
     else if (row.type === "battery") {
-      out.fromBattery.push(...from());
-      out.toBattery.push(...to());
+      const total = { out: from(), into: to() };
+      // Per direction the names are the battery's own: "to home" is out of it,
+      // where the total "to" is into it.
+      const { out: gives, into: takes } = total.out.length + total.into.length > 0 ? total : {
+        out: some(textOf(row, "stat_energy_to_home"), textOf(row, "stat_energy_to_grid")),
+        into: some(textOf(row, "stat_energy_from_grid"), textOf(row, "stat_energy_from_solar")),
+      };
+      out.fromBattery.push(...gives);
+      out.toBattery.push(...takes);
       out.level ??= textOf(row, "stat_soc");
     } else if (row.type === "grid") {
       out.bought.push(...from());

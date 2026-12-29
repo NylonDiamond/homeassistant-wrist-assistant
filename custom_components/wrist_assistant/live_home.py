@@ -111,6 +111,12 @@ _PLAIN_WORDS = frozenset(
 
 _STATE_WORDS = ("state", "status", "job", "operation")
 _NOT_A_TIMER = ("motion", "light", "lights", "delay", "irrigation", "sprinkler", "automation", "occupancy", "presence")
+# The keys of the Energy settings' battery that name a sensor of it: in total, or
+# per direction (Home Assistant 2026.12).
+_BATTERY_METERS = (
+    "stat_energy_from", "stat_energy_to", "stat_rate",
+    "stat_energy_from_grid", "stat_energy_from_solar", "stat_energy_to_home", "stat_energy_to_grid",
+)
 
 
 def _name(row: Row) -> str:
@@ -320,7 +326,7 @@ class Home:
             row.get(key)
             for row in (found if isinstance(found, list) else ())
             if isinstance(row, Mapping) and row.get("type") == "battery"
-            for key in ("stat_energy_from", "stat_energy_to", "stat_rate")
+            for key in _BATTERY_METERS
         ]
         devices = {self.by_id[one].get("device_id") for one in meters if isinstance(one, str) and one in self.by_id} - {None, ""}
         rows = [

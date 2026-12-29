@@ -28,6 +28,10 @@ DATA = {
         {"type": "solar", "stat_energy_from": "energy:sun", "config_entry_solar_forecast": ["a.b"]},
         {"type": "battery", "stat_energy_from": "sensor.out", "stat_energy_to": "sensor.in",
          "power_config": {"stat_rate_inverted": "sensor.battery"}},
+        # Measured per direction, since Home Assistant 2026.12.
+        {"type": "battery", "stat_energy_from_solar": "sensor.sun_in", "stat_energy_to_home": "sensor.home_out",
+         "stat_rate": "sensor.net", "power_config": {"stat_rate_from_solar": "sensor.sun_w", "stat_rate_to_home": "sensor.home_w"},
+         "entity_capacity": "sensor.size"},
     ],
     "device_consumption": [
         {"stat_consumption": "sensor.tv", "name": "sensor.tv", "included_in_stat": "sensor.room"},
@@ -47,11 +51,12 @@ def test_all_of_it_is_there_as_it_is_kept() -> None:
 
 
 def test_what_may_not_be_read_is_not_there() -> None:
-    kept = es.readable_settings(DATA, _but("sensor.price", "sensor.old_in", "sensor.oven", "sensor.room", "sensor.battery"))
-    grid, sun, battery = kept["energy_sources"]
+    kept = es.readable_settings(DATA, _but("sensor.price", "sensor.old_in", "sensor.oven", "sensor.room", "sensor.battery", "sensor.home_out"))
+    grid, sun, battery, ways = kept["energy_sources"]
     assert "entity_energy_price" not in grid and grid["stat_energy_from"] == "sensor.grid_in"
     assert sun == DATA["energy_sources"][2]
     assert "power_config" not in battery and battery["stat_energy_from"] == "sensor.out"
+    assert ways == {key: value for key, value in DATA["energy_sources"][4].items() if key != "stat_energy_to_home"}
     assert kept["device_consumption"] == [{"stat_consumption": "sensor.tv", "name": "sensor.tv"}]
 
 

@@ -229,6 +229,11 @@ def test_the_energy_settings_fill_their_roles() -> None:
     # No power sensor is named: the one of the meter's own device.
     assert lt.energy_found("grid", settings, beside) == ["sensor.day_now"]
     assert lt.energy_found("devices", settings, beside) == ["sensor.oven_now", "sensor.plug_now"]
+    # A battery measured per direction may have a power sensor for each: one on
+    # its device is no guess at the whole, only the one the settings name is.
+    ways = {"type": "battery", "stat_energy_from_solar": "sensor.sun_in", "stat_energy_to_home": "sensor.home_out"}
+    assert lt.energy_found("battery", {"energy_sources": [ways]}, beside) == []
+    assert lt.energy_found("battery", {"energy_sources": [{**ways, "stat_rate": "sensor.net"}]}, beside) == ["sensor.net"]
     for odd in (None, {}, {"energy_sources": None, "device_consumption": "x"}):
         assert lt.energy_found("grid", odd) == []
     # A role of one takes the first, and a home without Energy goes on looking.

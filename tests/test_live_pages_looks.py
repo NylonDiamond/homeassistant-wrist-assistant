@@ -346,6 +346,24 @@ def test_the_sun_needs_panels_and_the_price_a_price(lib) -> None:  # noqa: F811
     assert _full(lib).home_battery["id"] == "sensor.powerwall"
 
 
+def test_the_home_battery_is_found_by_any_of_its_meters(lib) -> None:  # noqa: F811
+    # No word of its name says it is the house's: only the meter on its device does.
+    level = thing("sensor.acme", "Acme", None, "50", {"unit_of_measurement": "%"}, device_class="battery", device_id="d_acme")
+    meter = thing("sensor.meter", "Acme Meter", None, "9", {"unit_of_measurement": "kWh"}, device_class="energy", device_id="d_acme")
+
+    def found(**keys: str):
+        row = _of(lib, level, meter, energy={"energy_sources": [{"type": "battery", **keys}]}).home_battery
+        return row and row["id"]
+
+    # In total, and since Home Assistant 2026.12 per direction.
+    assert found(stat_energy_from="sensor.meter", stat_energy_to="sensor.other") == "sensor.acme"
+    ways = ("stat_energy_from_grid", "stat_energy_from_solar", "stat_energy_to_home", "stat_energy_to_grid")
+    for way in ways:
+        assert found(**{**{one: f"sensor.{one}" for one in ways}, way: "sensor.meter"}) == "sensor.acme", way
+    assert found(stat_energy_from_solar="sensor.other", stat_energy_to_home="sensor.meter") == "sensor.acme"
+    assert found(stat_energy_from_solar="sensor.other", stat_energy_to_home="sensor.another") is None
+
+
 def test_carols_wake_nobody(lib) -> None:  # noqa: F811
     areas = [{"id": "bed", "name": "Bedroom"}, {"id": "hall", "name": "Hall"}]
     asleep = thing("media_player.bed", "Bedroom", "bed", "idle", dict(PLAYS), device_class="speaker")

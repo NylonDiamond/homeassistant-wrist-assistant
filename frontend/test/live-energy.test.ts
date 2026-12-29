@@ -76,6 +76,23 @@ describe("the settings", () => {
     expect(liveEnergySettings({ energy_sources: "x", device_consumption: [null, 3] }).devices).toEqual([]);
   });
 
+  // Since 2026.12, named from the battery's side: from the grid and the sun is
+  // into it, to the home and the grid out of it.
+  it("reads a battery measured in total or per direction", () => {
+    const read = (row: object) => { const { fromBattery, toBattery } = liveEnergySettings({ energy_sources: [{ type: "battery", ...row }] }); return { fromBattery, toBattery }; };
+    expect(read({ stat_energy_from_grid: "sensor.grid_in", stat_energy_from_solar: "sensor.sun_in", stat_energy_to_home: "sensor.home_out", stat_energy_to_grid: "sensor.grid_out" }))
+      .toEqual({ fromBattery: ["sensor.home_out", "sensor.grid_out"], toBattery: ["sensor.grid_in", "sensor.sun_in"] });
+    expect(read({ stat_energy_from_solar: "sensor.sun_in", stat_energy_to_home: "sensor.home_out" })).toEqual({ fromBattery: ["sensor.home_out"], toBattery: ["sensor.sun_in"] });
+    expect(read({ stat_energy_from: "sensor.out", stat_energy_to: "sensor.in" })).toEqual({ fromBattery: ["sensor.out"], toBattery: ["sensor.in"] });
+  });
+
+  // It may have a power sensor for each direction: one on its device is no guess
+  // at the whole.
+  it("takes only the live power the settings name for a battery per direction", () => {
+    const battery = (more: object) => liveEnergyRole("battery", { energy_sources: [{ type: "battery", stat_energy_from_solar: "sensor.sun_in", stat_energy_to_home: "sensor.home_out", ...more }] }, () => "sensor.one_way");
+    expect([battery({}), battery({ stat_rate: "sensor.net" })]).toEqual([[], ["sensor.net"]]);
+  });
+
   it("fills a role with live power, from the meter's own device where none is named", () => {
     const beside = (meter: string) => (meter === "sensor.grid_e" ? "sensor.grid_p" : undefined);
     expect(["solar", "battery", "grid", "meter", "devices"].map((role) => liveEnergyRole(role, PREFS, beside))).toEqual([
