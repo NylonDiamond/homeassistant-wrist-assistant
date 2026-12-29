@@ -79,6 +79,17 @@ const LIVE_BOOK_WORDS: Readonly<Record<LiveBookKey, { none: string; gone: string
   who: { none: "There is nobody with medicines in the family book yet.", gone: "Somebody who is not in the book any more" },
 };
 
+/** What a tile of the family book shows is not set here but in the iPhone app,
+ * where the tile itself opens it. */
+const LIVE_LISTS: Readonly<Record<string, string>> = {
+  chores: "Children, jobs and rewards are set in the iPhone app: hold this tile there.",
+  starchart: "Children, jobs and rewards are set in the iPhone app: hold this tile there.",
+  mealweek: "Dinners are written in the iPhone app: tap a day on this tile there.",
+  chalkmenu: "Dinners are written in the iPhone app: tap a day on this tile there.",
+  babylog: "Babies and the log are edited in the iPhone app: hold this tile there.",
+  babyday: "Babies and the log are edited in the iPhone app: hold this tile there.",
+};
+
 /** How many found devices of a role stand by name; the rest are a number. */
 const NAMES = 4;
 
@@ -413,6 +424,7 @@ export function renderLive(host: TileSettingsHost): TemplateResult {
   return html`<div class="lv-card">
     ${face === undefined ? nothing : html`<div class="hint keep">${face.for}</div>`}
     ${note === undefined ? nothing : html`<div class="hint warn keep" role="status">${note}</div>`}
+    ${face === undefined || !Object.hasOwn(LIVE_LISTS, face.id) ? nothing : html`<div class="hint keep">${LIVE_LISTS[face.id]}</div>`}
     ${face === undefined ? nothing : html`
       ${face.set.filter((option) => WHOSE.includes(option.kind)).map((option) => renderOption(host, face, option))}
       ${face.set.filter((option) => !WHOSE.includes(option.kind)).map((option) => renderOption(host, face, option))}
