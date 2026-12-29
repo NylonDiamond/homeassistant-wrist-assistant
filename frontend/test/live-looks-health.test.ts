@@ -9,7 +9,7 @@ import { NO_ANSWERS } from "../src/watch-pages/live-answers.js";
 import { type LiveEntity, LIVE_FACES, liveFace, liveFacesFor, liveFirstFace } from "../src/watch-pages/live-tiles.js";
 import { agoOf, bandOf, sugarOf, sugarPlain, trendOf } from "../src/watch-pages/live/looks/health-sugar.js";
 import { deskOf, deskWords } from "../src/watch-pages/live/looks/health-desk.js";
-import { drawnPills, pillsOf, soon } from "../src/watch-pages/live/looks/health-pills.js";
+import { drawnPills, pillsOf, soon, wordParts } from "../src/watch-pages/live/looks/health-pills.js";
 import { healthLooks } from "../src/watch-pages/live/looks/health.js";
 import { loadLooks } from "../src/watch-pages/live/looks/index.js";
 import { type LiveStillInput, liveDraw, livePicture } from "../src/watch-pages/live/still.js";
@@ -293,6 +293,15 @@ describe("medicines", () => {
       expect(withBook(face, null)).toContain("Needs a newer integration");
       expect(withBook(face, undefined)).toContain("Loading");
     }
+  });
+
+  it("have their whole name on a label, in two where one line is too short", () => {
+    const upTo = (most: number) => (part: string) => part.length <= most;
+    expect(wordParts("Iron", upTo(3))).toEqual(["Iron"]);
+    expect(wordParts("Magnesium", upTo(9))).toEqual(["Magnesium"]);
+    expect(wordParts("Magnesium", upTo(7))).toEqual(["Magne-", "sium"]);
+    expect(wordParts("Kopfschmerztablette", upTo(12))).toEqual(["Kopfschmerz-", "tablette"]);
+    expect(wordParts("Augentropfen", upTo(10))).toEqual(["Augentrop-", "fen"]);
   });
 
   it("are as many in a bottle as are left, and one that is left is always seen", () => {

@@ -131,7 +131,7 @@ const medicines: LiveStill = (t) => {
   const own = (one: Person) => p.doses.filter((d) => d.medicine.who === one.id);
   if (!wide) {
     const pills = W > 150 ? own(who).slice(-4) : [], beside = pills.length * (w ? 10 : 13) + (pills.length > 0 ? 10 : 0), px = W - (w ? 20 : 28);
-    return { vars, body: html`<div class="he" style=${`${pc};bottom:0`}></div><div class="pad" style=${pc}><div class="row">${disc(t, who, w ? 22 : 34)}<div class="col sp">${nm(who.name, px - (w ? 30 : 44) - beside, w)}${w ? nothing : sub(at, px - 44 - beside, w, white)}</div>${pills.length > 0 ? caps(p, pills) : nothing}</div><div style=${`margin-top:${w ? 4 : H < 165 ? 7 : 11}px`}>${w ? nm(n.medicine.name, px, w) : m1(n.medicine.name, px, 19)}</div>${sub(w ? at : firstFit(px, 12.5, dose, soon(p, n), n.medicine.dose), px, w, white)}<div class="end tk" style=${`min-width:0;height:${w ? 34 : H < 165 ? 38 : 42}px`}>Take</div></div>` };
+    return { vars, body: html`<div class="he" style=${`${pc};bottom:0`}></div><div class="pad" style=${pc}><div class="row">${disc(t, who, w ? 22 : 34)}<div class="col sp">${nm(firstFit(px - (w ? 30 : 44) - beside, w ? 13 : 14.5, who.name, who.name.split(" ")[0]!), px - (w ? 30 : 44) - beside, w)}${w ? nothing : sub(at, px - 44 - beside, w, white)}</div>${pills.length > 0 ? caps(p, pills) : nothing}</div><div style=${`margin-top:${w ? 4 : H < 165 ? 7 : 11}px`}>${w ? nm(n.medicine.name, px, w) : m1(n.medicine.name, px, 19)}</div>${sub(w ? at : firstFit(px, 12.5, dose, soon(p, n), n.medicine.dose), px, w, white)}<div class="end tk" style=${`min-width:0;height:${w ? 34 : H < 165 ? 38 : 42}px`}>Take</div></div>` };
   }
   // Where one person is on the tile, the rows are what else they take today.
   const mine = p.doses.filter((d) => d !== n), isMine = p.people.length === 1;
@@ -158,6 +158,17 @@ export function drawnPills(left: number, full: number, isSmall: boolean): readon
 }
 const escaped = (words: string): string => words.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/** A word as it goes on a label: whole, or in two with a hyphen, before a
+ * consonant and its vowel where there is one: "Augentrop-", "fen". */
+export function wordParts(word: string, fits: (part: string) => boolean): string[] {
+  const all = [...word];
+  if (fits(word) || all.length < 7) return [word];
+  const isVowel = (one: string) => "aeiouyäöüéèàáíóú".includes(one.toLowerCase());
+  const places = all.map((_, i) => i).filter((i) => i >= 3 && i <= all.length - 3 && fits(`${all.slice(0, i).join("")}-`));
+  const place = places.filter((i) => !isVowel(all[i]!) && isVowel(all[i + 1]!)).pop() ?? places.pop();
+  return place === undefined ? [word] : [`${all.slice(0, place).join("")}-`, all.slice(place).join("")];
+}
+
 interface Bottle { medicine: Medicine; person: Person; next: number | undefined; taken: string | undefined }
 const bottlesOf = (p: Pills): Bottle[] => p.medicines.map((medicine) => {
   const own = p.doses.filter((d) => d.medicine.id === medicine.id), next = own.find((d) => d.taken === undefined);
@@ -180,12 +191,14 @@ function glass(o: Bottle | undefined, cx: number, by: number, BW: number, BH: nu
   const strip = (to: number) => `M${f(lx)} ${f(ly)}Q${f(cx)} ${f(ly + cu * 2)} ${f(lx + lw)} ${f(ly)}V${f(to)}Q${f(cx)} ${f(to + cu * 2)} ${f(lx)} ${f(to)}z`, lab = strip(ly + lh2), band = strip(ly + 6 * k), color = o?.person.color ?? "#9aa2b0";
   let label = "";
   if (o !== undefined && m !== undefined) {
-    // In at most two lines, broken between words.
+    // In at most two lines, broken between words, and a word in itself only
+    // where it would be cut.
+    const sizes = small ? [11, 10, 9] : [12.5, 12, 11, 10], smallest = sizes[sizes.length - 1]!;
     const room = BW - 8 * k, least = small ? 11 : 12, fits = (words: string, size: number) => wordsWidth(words, size) <= room;
     let lines: string[] = [];
     // Its name stands over it where it is alone, so it says whose it is.
-    for (const word of (isAlone ? o.person.name : m.name).split(" ")) { const last = lines[lines.length - 1]; if (last !== undefined && fits(`${last} ${word}`, least)) lines[lines.length - 1] = `${last} ${word}`; else lines.push(word); }
-    const size = [...(small ? [] : [12.5]), least, ...(small ? [10, 9, 8.2] : [11, 10])].find((one) => lines.every((l) => fits(l, one))) ?? least, t0 = ly + cu + 6 * k + size * 1.08, max = t0 + size * 1.12 > ly + lh2 + cu * 0.6 ? 1 : 2;
+    for (const word of (isAlone ? o.person.name : m.name).split(" ").flatMap((one) => wordParts(one, (part) => fits(part, smallest)))) { const last = lines[lines.length - 1]; if (last !== undefined && fits(`${last} ${word}`, small ? 10 : least)) lines[lines.length - 1] = `${last} ${word}`; else lines.push(word); }
+    const size = sizes.find((one) => lines.every((l) => fits(l, one))) ?? (lines.length > 1 ? smallest : least), t0 = ly + cu + 6 * k + size * 1.08, max = t0 + size * 1.12 > ly + lh2 + cu * 0.6 ? 1 : 2;
     if (lines.length > max) lines = [...lines.slice(0, max - 1), lines.slice(max - 1).join(" ")];
     const cut = (words: string) => { if (fits(words, size)) return words; let one = words; while (one.length > 1 && !fits(`${one}…`, size)) one = one.slice(0, -1); return `${one.trim()}…`; };
     const under = t0 + lines.length * size * 1.12;
