@@ -35,7 +35,7 @@
 
 import { WATCH_TILE_CONTROL_ABSENT, setWatchTileControl, watchTileControl, watchTileControlOffers } from "./tile-control-model.js";
 import { hostLiveFace, liveControlHelp, renderLive, renderLooks, withLiveControl } from "./live-settings.js";
-import { LIVE_CONTROL, isLiveTile, liveChanged, liveIsLook, resetLive } from "./live-tiles.js";
+import { LIVE_CONTROL, isLiveTile, liveChanged, liveFaceOff, resetLive } from "./live-tiles.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import type { EntityRef } from "../model.js";
@@ -2215,7 +2215,7 @@ function renderControl(host: TileSettingsHost): TemplateResult {
   const mixed = pickedMixed(host, watchTileControl);
   const pick = (value: string) => commit(host, "tileControl", (d) => (value === LIVE_CONTROL ? withLiveControl(host, d) : setWatchTileControl(d, host.pageId, host.tileId, value)));
   const face = hostLiveFace(host);
-  const off = host.liveOff ?? (face !== undefined && liveIsLook(face) ? host.looksOff : undefined);
+  const off = face === undefined ? host.liveOff : liveFaceOff(host, face);
   const note = control === LIVE_CONTROL ? (off === undefined ? undefined : `${off} It is drawn as a button there.`) : isAndroidPlatform(host.platform)
     ? "The Android app draws this tile as a button for now."
     : watchTileControlNote(tile, host.hass.states[tileEntityId(tile)]);

@@ -244,6 +244,7 @@ from .ready_page import (
     build_ready_page,
     device_draws_live,
     device_draws_looks,
+    device_draws_subjects,
 )
 from .starter_page import new_starter_page, starter_sections, tile_count, tile_entity_ids, tile_state
 from .wa_pair_requests import (
@@ -8277,6 +8278,7 @@ async def _op_ready_page_choices(ctx: _OpContext) -> Response:
     elif device_kind not in (None, "iphone"):
         return _ready_page_refusal(ctx, "invalid", "device_kind must be iphone or ipad")
     newer, looks = device_draws_live(entry, "iphone"), device_draws_looks(entry, "iphone")
+    asked["subjects"] = device_draws_subjects(entry, "iphone")
     return ctx.signed_json({"ok": True, **await async_ready_choices(ctx.hass, newer, looks, **asked)})
 
 
@@ -8298,8 +8300,8 @@ async def _op_ready_page_add(ctx: _OpContext) -> Response:
              has nothing to show, or no speaker was picked),
              ``app_too_old`` 409 (a page of live tiles for an app without
              them, or one of the ten newer ones or of the nineteen of the
-             later looks for an app whose stored version does not draw
-             them, whatever ``live`` says),
+             later looks or of those with tiles for new subjects for an
+             app whose stored version does not draw them, whatever ``live`` says),
              ``no_pages_record`` 409 (the iPhone holds no pages yet),
              ``wrong_kind`` 409 (an iPad's page for no iPad),
              ``unavailable`` 503; any other refusal of the store as for
@@ -8356,6 +8358,7 @@ async def _op_ready_page_add(ctx: _OpContext) -> Response:
             live=device_draws_live(entry, "iphone", ctx.payload.get("live")),
             newer=device_draws_live(entry, "iphone"),
             looks=device_draws_looks(entry, "iphone"),
+            subjects=device_draws_subjects(entry, "iphone"),
         )
         added = pages.library_add_page(
             owner, {"schemaVersion": 1, "pages": [page]}, updated_by=owner, device_kind=page_kind
