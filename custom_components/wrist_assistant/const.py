@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from .client_certificate_store import ClientCertificateStore
     from .complication_push import ComplicationPhonePush
     from .complication_store import ComplicationStore
+    from .family_book import FamilyBook
     from .home_map_store import HomeMapStore
     from .http_actions_runner import HTTPActionRunner
     from .http_actions_store import HTTPActionsStore
@@ -125,6 +126,8 @@ class WristAssistantData:
     # The counts and "done" marks of tiles (tile_marks.py). None until setup
     # loads them.
     tile_marks: TileMarks | None = field(default=None)
+    # The family book (family_book.py). None until setup loads it.
+    family_book: FamilyBook | None = field(default=None)
     # Tell me when (tell_me_when.py): every person's alerts. None until setup
     # loads them.
     tell_me_when: TellMeWhen | None = field(default=None)
@@ -202,6 +205,11 @@ LOOKS_STORAGE_VERSION = 1
 # Written on the first one set.
 TILE_MARKS_STORAGE_KEY = "wrist_assistant.tile_marks"
 TILE_MARKS_STORAGE_VERSION = 1
+# The family book (family_book.py): chores, dinners, the baby's log and
+# medicines. Private, so nothing but its own ops reads it. Written on the first
+# change.
+FAMILY_BOOK_STORAGE_KEY = "wrist_assistant.family_book"
+FAMILY_BOOK_STORAGE_VERSION = 1
 # Earlier versions of the library's pages (page_versions.py). Written on the
 # first change of a page.
 PAGE_VERSIONS_STORAGE_KEY = "wrist_assistant.page_versions"
@@ -883,6 +891,17 @@ ENERGY_SETTINGS_CAPABILITY = "energy_settings"
 # signed `tile_mark_get` and `tile_mark_set` ops, a count or a "done" that no
 # entity holds. The apps count on a tile only when they see this.
 TILE_MARKS_CAPABILITY = "tile_marks"
+# The family book (family_book.py, app repo docs/new_subjects_plan_2026-12.md):
+# the signed ops of chores, dinners, the baby and medicines, and `family_book`
+# on the delta reply, a number that goes up with each change. The apps offer
+# these tiles only when they see this.
+FAMILY_BOOK_CAPABILITY = "family_book"
+# The photo frame (frame_pictures.py, the same plan): the signed
+# `frame_folders`, `frame_list` and `frame_picture` ops, pictures of Home
+# Assistant's own media folders.
+FRAME_PICTURES_CAPABILITY = "frame_pictures"
+# Saying words in rooms (announce.py, the same plan): the signed `announce` op.
+ANNOUNCE_CAPABILITY = "announce"
 # Comfort (comfort.py, app repo docs/comfort_chart_plan_2026-12.md): the
 # signed `comfort_get` (a thermostat's chart, how long to the set point, the
 # outside temperature and an open door while it heats), `comfort_pause`,

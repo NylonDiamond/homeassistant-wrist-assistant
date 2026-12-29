@@ -7,11 +7,12 @@ import { type TemplateResult, css, html, nothing } from "lit";
 import type { EntityRef } from "../model.js";
 import { checkField, entityField, numberField, segField, textField } from "../editors.js";
 import { uiIcon } from "../ui-icons.js";
-import { livePicksFor } from "./live-asks.js";
+import { liveBookPicks, livePicksFor } from "./live-asks.js";
 import { liveEnergyPrefs } from "./live-energy.js";
 import { liveEnergyEntities, liveEntityOf, liveFoundRoles, liveRoleEntities } from "./live-home.js";
 import {
   LIVE_CONTROL,
+  type LiveBookKey,
   type LiveFace,
   type LiveOption,
   type LiveRole,
@@ -58,12 +59,21 @@ export const LIVE_WORDS = {
   first: "None picked, so it shows the first ones of the TV's list.",
   asking: "Asking Home Assistant…",
   noPicks: "Nothing to pick from here.",
+  everybody: "Everybody",
+  noBook: "The family book cannot be read just now.",
 } as const;
 
 /** Why there is nothing to tick, by the kind of thing. */
 const LIVE_NO_PICKS: Readonly<Record<string, string>> = {
   media_player: "The player says what it has while it is on. Open this again then.",
   script: "This script asks for nothing with a short list to turn through.",
+};
+
+/** Each list of the family book, with nobody in it, and with one who left. */
+const LIVE_BOOK_WORDS: Readonly<Record<LiveBookKey, { none: string; gone: string }>> = {
+  kid: { none: "There are no children in the family book yet.", gone: "A child who is not in the book any more" },
+  baby: { none: "There is no baby in the family book yet.", gone: "A baby who is not in the book any more" },
+  who: { none: "There is nobody with medicines in the family book yet.", gone: "Somebody who is not in the book any more" },
 };
 
 /** How many found devices of a role stand by name; the rest are a number. */
@@ -228,6 +238,19 @@ function renderOption(host: TileSettingsHost, face: LiveFace, option: LiveOption
         selected: typeof value === "string" ? value : "",
       }, (v) => set(v === "" ? null : v))}${option.needed === true && value === undefined ? html`<div class="hint warn ts-under" role="status">Pick the room this tile is for.</div>` : why}`;
     }
+    case "book": {
+      const key = option.key as LiveBookKey;
+      const { picks, asking } = liveBookPicks(host, key);
+      const held = typeof value === "string" ? value : "";
+      const known = held === "" || picks?.some((one) => one.value === held) === true;
+      // While nobody can say who it is, it is not said to be gone.
+      const now = picks === undefined ? (asking ? LIVE_WORDS.asking : "The one picked before") : LIVE_BOOK_WORDS[key].gone;
+      const says = asking ? undefined : picks === undefined ? LIVE_WORDS.noBook : picks.length === 0 ? LIVE_BOOK_WORDS[key].none : undefined;
+      return html`${menuField(option.label, {
+        options: [{ value: "", label: LIVE_WORDS.everybody }, ...(known ? [] : [{ value: held, label: now, disabled: true }]), ...(picks ?? []).map((one) => ({ value: one.value, label: one.name }))],
+        selected: held,
+      }, (v) => set(v === "" ? null : v))}${says === undefined ? why : html`<div class="hint ts-under" role="status">${says}</div>`}`;
+    }
     case "page": {
       const pages = watchLinkTargetPages(watchLinkDocument(host), host.pageId, "pageLink");
       const known = typeof value !== "string" || pages.some((p) => watchPageId(p)?.toUpperCase() === value.toUpperCase());
@@ -367,6 +390,9 @@ export function renderLooks(host: TileSettingsHost, title: string): TemplateResu
   })}</div>`;
 }
 
+/** What a tile is about goes before how it looks. */
+const WHOSE: readonly string[] = ["area", "book"];
+
 export function renderLive(host: TileSettingsHost): TemplateResult {
   const face = hostLiveFace(host);
   const note = liveSizeNote(host, face);
@@ -374,8 +400,8 @@ export function renderLive(host: TileSettingsHost): TemplateResult {
     ${face === undefined ? nothing : html`<div class="hint keep">${face.for}</div>`}
     ${note === undefined ? nothing : html`<div class="hint warn keep" role="status">${note}</div>`}
     ${face === undefined ? nothing : html`
-      ${face.set.filter((option) => option.kind === "area").map((option) => renderOption(host, face, option))}
-      ${face.set.filter((option) => option.kind !== "area").map((option) => renderOption(host, face, option))}
+      ${face.set.filter((option) => WHOSE.includes(option.kind)).map((option) => renderOption(host, face, option))}
+      ${face.set.filter((option) => !WHOSE.includes(option.kind)).map((option) => renderOption(host, face, option))}
       ${face.with.map((role) => renderRole(host, face, role))}`}
   </div>`;
 }

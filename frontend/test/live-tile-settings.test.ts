@@ -1,13 +1,13 @@
 // A live tile's settings and Add a tile, drawn from a host on a real draft: what
 // a pick, a typed number and a device that draws no live tiles do.
 
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { SymbolBrowser } from "../src/symbols.js";
 import { renderAddTile } from "../src/watch-pages/add-tile.js";
 import { WatchPagesDraft } from "../src/watch-pages/draft.js";
 import { type AddTileHost, NO_ICONS, type TileSettingsHost } from "../src/watch-pages/editor-host.js";
 import { renderLive, renderLooks } from "../src/watch-pages/live-settings.js";
-import { LIVE_FACES, liveFaceFits, liveIsLook } from "../src/watch-pages/live-tiles.js";
+import { LIVE_FACES, type LiveOption, liveFace, liveFaceFits, liveIsLook, liveOptionValue, liveWithoutSecrets } from "../src/watch-pages/live-tiles.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
 import { renderTileSettings } from "../src/watch-pages/tile-settings.js";
 
@@ -141,6 +141,74 @@ describe("a live tile's settings", () => {
     expect(cards({}).names).toBeGreaterThan(0);
     expect(cards({ looksOff: why }).names).toBe(0);
     expect(cards({ looksOff: why }).text).toContain(why);
+  });
+});
+
+describe("an option that names somebody of the family book", () => {
+  // No face has one yet, so one that is there gets it for the test.
+  const face = liveFace("count")!;
+  const was = [...face.set];
+  const kid: LiveOption = { key: "kid", label: "Who", kind: "book", default: null };
+  afterEach(() => { face.set = [...was]; });
+
+  const shown = async (answer: () => Promise<unknown>, set?: Record<string, unknown>, option = kid) => {
+    face.set = [...was, option];
+    const asked: unknown[] = [];
+    let drawn = 0;
+    const connection = { sendMessagePromise: (message: unknown) => { asked.push(message); return answer(); } };
+    const { host, tiles } = hostOf([tile("live.A", { live: { face: "count", ...(set === undefined ? {} : { set }) } })], { hass: { ...HASS, connection }, requestUpdate: () => { drawn += 1; } });
+    const field = () => templates(renderLive(host)).filter((t) => flat(t).startsWith('<label class="field"><span>Who')).at(-1);
+    const first = flat(renderLive(host));
+    await new Promise((done) => setTimeout(done));
+    return { first, text: flat(renderLive(host)), field, tiles, asked, drawn: () => drawn, options: [...flat(field()).matchAll(/<option[^>]*>([^<]*)/g)].map((one) => one[1]) };
+  };
+  const KIDS = { kids: [{ id: "emma2345", name: "Emma" }, { id: "leo23456", name: "Leo" }, { id: 5 }, null] };
+
+  it("has everybody first, then the names, and keeps the id", async () => {
+    const { first, options, field, tiles, asked, drawn } = await shown(async () => KIDS);
+    expect(first).toContain("Everybody");
+    expect(first).not.toContain("cannot be read");
+    expect(options).toEqual(["Everybody", "Emma", "Leo"]);
+    expect(asked).toEqual([{ type: "wrist_assistant/chores_get" }]);
+    expect(drawn()).toBe(1);
+    bound(field(), "Emma", "@change=")({ target: { value: "leo23456" } });
+    expect(liveOf(tiles()[0]!).set).toEqual({ kid: "leo23456" });
+    bound(field(), "Emma", "@change=")({ target: { value: "" } });
+    expect(liveOf(tiles()[0]!).set).toBeUndefined();
+  });
+
+  it("asks each list where it is", async () => {
+    const baby = await shown(async () => ({ babies: [{ id: "mia23456", name: "Mia" }] }), undefined, { ...kid, key: "baby" });
+    expect([baby.options, baby.asked]).toEqual([["Everybody", "Mia"], [{ type: "wrist_assistant/baby_get", hours: 1 }]]);
+    const who = await shown(async () => ({ people: [{ id: "ann23456", name: "Ann" }] }), undefined, { ...kid, key: "who" });
+    expect([who.options, who.asked]).toEqual([["Everybody", "Ann"], [{ type: "wrist_assistant/medicines_get" }]]);
+  });
+
+  it("says calmly that the book is empty or cannot be read", async () => {
+    expect((await shown(async () => ({ kids: [] }))).text).toContain("There are no children in the family book yet.");
+    const broken = await shown(async () => { throw new Error("unknown_command"); }, { kid: "emma2345" });
+    expect(broken.text).toContain("The family book cannot be read just now.");
+    // Nobody can say that this child is gone.
+    expect(broken.options).toEqual(["Everybody", "The one picked before"]);
+    expect(liveOf(broken.tiles()[0]!).set).toEqual({ kid: "emma2345" });
+  });
+
+  it("never turns one who left into everybody", async () => {
+    const { options, tiles, field } = await shown(async () => KIDS, { kid: "gone2345" });
+    expect(options).toEqual(["Everybody", "A child who is not in the book any more", "Emma", "Leo"]);
+    expect(liveOptionValue(face, tiles()[0]!, "kid")).toBe("gone2345");
+    expect(flat(field())).toContain("<option value=gone2345 ?disabled=true");
+    // What is no id at all is everybody, as with a room.
+    for (const odd of [5, "", ["emma2345"], null, {}]) expect(liveOptionValue(face, tile("live.A", { live: { face: "count", set: { kid: odd } } }) as unknown as WatchPageTile, "kid")).toBeUndefined();
+  });
+
+  it("does not leave the home with the page", () => {
+    face.set = [...was, kid];
+    const without = (live: Record<string, unknown>) => liveWithoutSecrets(tile("live.A", { live }) as unknown as WatchPageTile).live;
+    expect(without({ face: "count", set: { kid: "emma2345", name: "Cups" } })).toEqual({ face: "count", set: { name: "Cups" } });
+    expect(without({ face: "later", set: { who: "ann23456" } })).toEqual({ face: "later" });
+    // The help cord's "Who it calls" is words of its own.
+    expect(without({ face: "helpcord", set: { who: "Grandma" } })).toEqual({ face: "helpcord", set: { who: "Grandma" } });
   });
 });
 

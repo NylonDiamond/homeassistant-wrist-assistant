@@ -85,8 +85,12 @@ export interface LiveChoice {
   heat?: number;
 }
 
-export type LiveOptionKind = "choice" | "several" | "switch" | "number" | "marks" | "area" | "page" | "entities" | "sources" | "steps" | "text" | "date";
+export type LiveOptionKind = "choice" | "several" | "switch" | "number" | "marks" | "area" | "page" | "entities" | "sources" | "steps" | "text" | "date" | "book";
 export type LiveValue = string | number | boolean | string[];
+
+/** The lists of the family book an option of kind `book` picks from. */
+export const LIVE_BOOK_KEYS = ["kid", "baby", "who"] as const;
+export type LiveBookKey = (typeof LIVE_BOOK_KEYS)[number];
 
 export interface LiveOption {
   key: string;
@@ -516,6 +520,9 @@ export function liveOptionAccepts(option: LiveOption, value: unknown): LiveValue
       return Math.min(option.max ?? Infinity, Math.max(option.min ?? -Infinity, value)) + 0;
     case "area":
     case "page":
+    // An id the book has no more stays: the tile then shows nobody. Read as
+    // none it would show everybody.
+    case "book":
       return typeof value === "string" && value !== "" ? value : undefined;
     case "text":
       return typeof value === "string" ? value.trim().slice(0, option.max) : undefined;
@@ -665,12 +672,17 @@ export function liveWithoutPages(tile: WatchPageTile, gone: (pageId: string) => 
  * the look it had before. */
 const SECRET_KEYS: ReadonlySet<string> = new Set(LIVE_FACES.flatMap((face) => face.set.filter((option) => option.secret).map((option) => option.key)));
 
-/** The tile without a password typed on it, for a page that leaves the home:
- * shared, exported or sent to the gallery. The very tile when it has none. The
+/** The tile without a password typed on it, and without who of the family book
+ * it is about, for a page that leaves the home: shared, exported or sent to the
+ * gallery. The very tile when it has none. The
  * integration does the same (`live_tiles.strip_secrets`). */
 export function liveWithoutSecrets(tile: WatchPageTile): WatchPageTile {
   let out = tile;
-  for (const key of Object.keys(readLive(tile).set)) if (SECRET_KEYS.has(key)) out = changePart(out, "set", key, undefined);
+  const live = readLive(tile);
+  // Another face may have words under such a key ("Who it calls").
+  const words = new Set((live.face === undefined ? undefined : liveFace(live.face))?.set.filter((option) => option.kind !== "book").map((option) => option.key));
+  const isPrivate = (key: string) => SECRET_KEYS.has(key) || ((LIVE_BOOK_KEYS as readonly string[]).includes(key) && !words.has(key));
+  for (const key of Object.keys(live.set)) if (isPrivate(key)) out = changePart(out, "set", key, undefined);
   return out;
 }
 
