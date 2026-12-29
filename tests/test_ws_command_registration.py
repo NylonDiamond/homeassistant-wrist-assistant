@@ -228,7 +228,6 @@ _OPEN = {
         "ws_reported_get",
     },
     _SUBJECTS_MODULE.name: {
-        # Only a number that says the book changed.
         "ws_family_book_subscribe",
         "ws_chores_get",
         "ws_chore_done",

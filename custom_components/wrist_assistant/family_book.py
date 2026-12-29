@@ -2,8 +2,10 @@
 
 Most homes have no entity for these, so the integration keeps them (app repo
 ``docs/new_subjects_plan_2026-12.md``, "The family book"). One file for the
-home, made on the first change; one that is missing or damaged starts empty
-rather than failing setup.
+home, made on the first change, and what is damaged in it is left out. A file that
+cannot be read is no empty book: every ask is ``unavailable`` then and nothing is
+saved over it, and it is read again, at an ask and by itself (:data:`READ_AGAIN_S`).
+One that is no JSON any more Home Assistant puts aside itself, and says so.
 
 Every change raises :attr:`FamilyBook.rev`, which rides every delta reply with a
 body as ``family_book``, and wakes every parked poll: a device that shows such a
@@ -17,7 +19,8 @@ starts on Monday, and a weekday is 0 (Monday) to 6 (Sunday).
 Who may: everybody paired reads and ticks, and changes dinners, the baby's log
 and medicines. Chores, rewards and what a parent looks at only a parent changes:
 an administrator of Home Assistant (:class:`Who`). A refusal is a
-:class:`BookError` with ``invalid``, ``not_found``, ``not_permitted`` or ``full``.
+:class:`BookError` with ``invalid``, ``not_found``, ``not_permitted``, ``full`` or
+``unavailable``.
 
 Points: what a tick gave stands on the tick, so taking it back takes exactly
 that back, from the child that got it, also after the job was changed. A job has
@@ -45,6 +48,7 @@ import unicodedata
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from itertools import combinations
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
@@ -56,6 +60,10 @@ from .const import FAMILY_BOOK_STORAGE_KEY, FAMILY_BOOK_STORAGE_VERSION
 _LOGGER = logging.getLogger(__name__)
 
 _SAVE_DEBOUNCE_SECONDS = 1
+# How long after a file could not be read it is tried again by itself: soon, then
+# at this pace. An ask tries it sooner, but not each one.
+READ_AGAIN_S = (30, 300)
+READ_AGAIN_AT_ASK_S = 10
 
 MAX_KIDS = 12
 MAX_JOBS = 60
@@ -77,6 +85,9 @@ MAX_COST = 100_000
 # How long ticks can be changed: this week and the seven days before are shown.
 DONE_DAYS = 13
 UNDO_S = 600
+# How long the id of an ask is remembered: the same one again is the same press.
+ASKED_S = 600
+MAX_REQUEST = 64
 # A dinner: how far back one is kept (for the ones written most), how far ahead
 # one may stand, and how much one ask may name.
 MEAL_BACK_DAYS = 400
@@ -299,6 +310,16 @@ class FamilyBook:
         self._save_pending = False
         self._closed = False
         self._listeners: list[Callable[[], None]] = []
+        # Whether the file was read, or there is none. Else when it was tried last,
+        # how often, and the wait for the next try.
+        self.is_read = False
+        self._tried_at = 0
+        self._tries = 0
+        self._cancel_read: Callable[[], None] | None = None
+        self._reading = asyncio.Lock()
+        self._empty()
+
+    def _empty(self) -> None:
         self.rev = 0
         self._kids: dict[str, dict[str, Any]] = {}
         self._jobs: dict[str, dict[str, Any]] = {}
@@ -318,18 +339,58 @@ class FamilyBook:
         # day → medicine → time → {"at", "n"}: ``n`` what went off ``left``.
         self._taken: dict[str, dict[str, dict[str, dict[str, Any]]]] = {}
         self._extra: list[dict[str, Any]] = []
+        # The id of an ask that must count once → when it came.
+        self._asked: dict[str, int] = {}
 
     # ── the file ──────────────────────────────────────────────────────
 
     async def async_load(self) -> None:
-        """Read the book from disk, less what is damaged."""
+        """Read the book from disk, less what is damaged. A file that cannot be
+        read is left as it is and tried again later."""
+        self._tried_at = self._now()
+        self._tries += 1
         try:
             data = await self._store.async_load()
-        except Exception:  # noqa: BLE001 (a damaged file must not fail setup)
-            _LOGGER.warning("Could not read the family book; starting with an empty one", exc_info=True)
+            if data is not None and not isinstance(data, dict):
+                raise TypeError("the file holds no book")
+            self._read(data or {})
+        except Exception as err:  # noqa: BLE001 (must not fail setup)
+            # Without its text, which may hold a line of the file.
+            _LOGGER.warning("Could not read the family book (%s); it is left as it is and read again later", type(err).__name__)
+            self._empty()
+            self._read_later()
             return
-        if not isinstance(data, dict):
+        self.is_read = True
+
+    @callback
+    def _read_later(self) -> None:
+        if self._closed or self._cancel_read is not None:
             return
+        from homeassistant.helpers.event import async_call_later
+
+        async def again(_now: Any) -> None:
+            self._cancel_read = None
+            await self.async_read_again()
+
+        self._cancel_read = async_call_later(self._hass, READ_AGAIN_S[min(self._tries, len(READ_AGAIN_S)) - 1], again)
+
+    async def async_read_again(self, *, wait: int = 0) -> bool:
+        """Whether the book can be used, after another try to read it when it
+        could not and the last try is ``wait`` seconds ago."""
+        async with self._reading:
+            if self.is_read or self._closed or 0 <= self._now() - self._tried_at < wait:
+                return self.is_read
+            await self.async_load()
+            if not self.is_read:
+                return False
+            if self._cancel_read is not None:
+                self._cancel_read()
+                self._cancel_read = None
+        # Who shows such a tile was told number 0.
+        self._tell()
+        return True
+
+    def _read(self, data: Mapping[str, Any]) -> None:
         rev = _number(data.get("rev"))
         self.rev = int(rev) if rev is not None and rev >= 0 else 0
         for key, fields, extra in (
@@ -350,6 +411,12 @@ class FamilyBook:
         self._load_meals(data)
         self._load_log(data)
         self._load_taken(data)
+        for medicine_id, medicine in self._medicines.items():
+            medicine.setdefault("since", self._first_dose(medicine_id))
+        asked = data.get("asked")
+        for request, at in asked.items() if isinstance(asked, dict) else ():
+            if isinstance(request, str) and _seconds(at) is not None:
+                self._asked[request] = int(at)
         self._roll()
 
     @staticmethod
@@ -373,6 +440,8 @@ class FamilyBook:
         if not _is_in(raw.get("who"), self._people):
             raise BookError("invalid", "a medicine of nobody")
         medicine["who"] = raw["who"]
+        if _is_day(raw.get("since")):
+            medicine["since"] = raw["since"]
         for key, start in (("times", []), ("as_needed", False), ("per", 1)):
             medicine.setdefault(key, start)
         most = _number(raw.get("most"))
@@ -434,15 +503,22 @@ class FamilyBook:
             if isinstance(raw, dict) and isinstance(raw.get("medicine"), str) and _seconds(raw.get("at")) is not None:
                 self._extra.append({"medicine": raw["medicine"], "at": int(raw["at"]), "n": _number(raw.get("n")) or 0})
 
+    def _first_dose(self, medicine_id: str) -> str:
+        """The first day a medicine from before ``since`` was taken, else today."""
+        days = [day for day, medicines in self._taken.items() if medicines.get(medicine_id)]
+        days += [_day_of(one["at"]).isoformat() for one in self._extra if one["medicine"] == medicine_id]
+        return min(days, default=self._today().isoformat())
+
     def _serialize(self) -> dict[str, Any]:
         return {
             "rev": self.rev, "kids": self._kids, "jobs": self._jobs, "rewards": self._rewards, "done": self._done,
             "had": self._had, "rolled": self._rolled, "meals": self._meals, "babies": self._babies, "log": self._log,
             "people": self._people, "medicines": self._medicines, "taken": self._taken, "extra": self._extra,
+            "asked": self._asked,
         }
 
     def _schedule_save(self) -> None:
-        if self._closed:
+        if self._closed or not self.is_read:
             return
         self._save_pending = True
         self._store.async_delay_save(self._serialize, _SAVE_DEBOUNCE_SECONDS)
@@ -451,6 +527,9 @@ class FamilyBook:
         """Called on unload: write a save still waiting out its debounce now,
         which cancels the delayed one, and save nothing after."""
         self._closed = True
+        if self._cancel_read is not None:
+            self._cancel_read()
+            self._cancel_read = None
         if not self._save_pending:
             return
         self._save_pending = False
@@ -470,6 +549,9 @@ class FamilyBook:
     def _changed(self) -> None:
         self.rev = max(self.rev + 1, self._now())
         self._schedule_save()
+        self._tell()
+
+    def _tell(self) -> None:
         for listener in list(self._listeners):
             try:
                 listener()
@@ -518,6 +600,7 @@ class FamilyBook:
             self._log = [one for one in self._log if one["at"] >= oldest]
         first = today - timedelta(days=TAKEN_DAYS)
         self._extra = [one for one in self._extra if _day_of(one["at"]) >= first]
+        self._asked = {request: at for request, at in self._asked.items() if 0 <= now - at < ASKED_S}
 
     def _fold(self, first: str) -> None:
         """Add the days before ``first`` to each child's own number, and drop
@@ -680,6 +763,12 @@ class FamilyBook:
         _only_parent(who)
         self._roll()
         kid = self._kid(payload.get("kid"))
+        request = payload.get("request")
+        if request is not None and (not isinstance(request, str) or not 0 < len(request) <= MAX_REQUEST):
+            raise BookError("invalid", "request must be an id of the device's own")
+        if request in self._asked:
+            # The same press, sent again when its answer did not arrive.
+            return self.chores_get(who)
         reward_id = payload.get("reward")
         reward = self._rewards.get(reward_id) if isinstance(reward_id, str) else None
         if reward is None:
@@ -688,6 +777,8 @@ class FamilyBook:
             raise BookError("invalid", "not enough points for that")
         kid["balance"] -= reward["cost"]
         kid["last"] = {"reward": reward_id, "cost": reward["cost"], "at": self._now()}
+        if request is not None:
+            self._asked[request] = self._now()
         self._changed()
         return self.chores_get(who)
 
@@ -858,7 +949,7 @@ class FamilyBook:
             raise BookError("invalid", f"{what} must be a time of the last {BABY_DAYS} days")
         return min(int(value), now)
 
-    def _entry(self, before: Mapping[str, Any], sent: Mapping[str, Any]) -> dict[str, Any]:
+    def _entry(self, before: Mapping[str, Any], sent: Mapping[str, Any], *, is_new: bool = False) -> dict[str, Any]:
         """A line of the log with what was sent, each part only where its kind
         has it."""
         entry, kind = dict(before), before["kind"]
@@ -876,6 +967,9 @@ class FamilyBook:
                 entry.pop(key, None)
                 if sent[key] is not None:
                     entry[key] = read(sent[key])
+        if not is_new and _runs(before) and sent.get("end") is not None:
+            # Nobody ended it for more than a day. No sleep is that long.
+            entry["end"] = min(entry["end"], entry["at"] + MAX_SPAN_S)
         if "end" in entry and not 0 <= entry["end"] - entry["at"] <= MAX_SPAN_S:
             raise BookError("invalid", "end must be up to a day after at")
         return entry
@@ -884,7 +978,7 @@ class FamilyBook:
         self._roll()
         baby = self._baby(payload.get("baby"), is_needed=True)
         kind = _one_of(payload.get("kind"), "kind", KINDS)
-        entry = self._entry({"id": self._new_id(), "baby": baby, "kind": kind, "at": self._now()}, payload)
+        entry = self._entry({"id": self._new_id(), "baby": baby, "kind": kind, "at": self._now()}, payload, is_new=True)
         if who.name:
             entry["by"] = who.name
         if len(self._log) >= MAX_LOG:
@@ -905,7 +999,7 @@ class FamilyBook:
             if one["at"] > entry["at"]:
                 entry["end"] = min(one["at"], entry["at"] + MAX_SPAN_S, entry.get("end", one["at"]))
             elif _runs(one):
-                one["end"] = entry["at"]
+                one["end"] = min(entry["at"], one["at"] + MAX_SPAN_S)
 
     def _line_of(self, payload: Mapping[str, Any]) -> int:
         for at, one in enumerate(self._log):
@@ -1052,7 +1146,8 @@ class FamilyBook:
             if before is not None and "full" not in before and sent.get("full") == before.get("most"):
                 # A device sends a row back as it got it: nobody set this.
                 sent = {key: value for key, value in sent.items() if key != "full"}
-            after = _merged(before or {"times": [], "as_needed": False, "per": 1}, sent, _MEDICINE)
+            start = {"times": [], "as_needed": False, "per": 1, "since": self._today().isoformat()}
+            after = _merged(before or start, sent, _MEDICINE)
             _keep_most(after)
             if before is None or "who" in sent:
                 if not _is_in(sent.get("who"), self._people):
@@ -1063,8 +1158,23 @@ class FamilyBook:
                 after.pop("days", None)
             elif not after["times"]:
                 raise BookError("invalid", "a medicine has times, or is as_needed")
+            if before is not None and thing_id is not None:
+                self._move_doses(thing_id, before["times"], after["times"])
         thing_id = self._put(held, most, thing_id, after)
         return {**self.medicines_get(), "id": thing_id}
+
+    def _move_doses(self, medicine_id: str, before: list[str], after: list[str]) -> None:
+        """A dose that was taken stays taken when its time is changed. Which new
+        time took the place of which old one is read from the times themselves, so
+        a dose that is gone never stands for another one of the day."""
+        for medicines in self._taken.values():
+            doses = medicines.get(medicine_id, {})
+            # One that is as needed for a while has no times to compare.
+            gone = [time for time in before or sorted(doses) if time not in after]
+            moved = _paired(gone, [time for time in after if time not in before])
+            for old, new in moved.items():
+                if old in doses and new not in doses:
+                    doses[new] = doses.pop(old)
 
 
 # ── small parts ───────────────────────────────────────────────────────
@@ -1155,6 +1265,21 @@ def _keep_most(medicine: dict[str, Any]) -> None:
 def _with_full(medicine: Mapping[str, Any]) -> dict[str, Any]:
     row = {key: value for key, value in medicine.items() if key != "most"}
     return {"full": medicine["most"], **row} if medicine.get("most") else row
+
+
+def _minute(time: str) -> int:
+    return int(time[:2]) * 60 + int(time[3:])
+
+
+def _paired(old: list[str], new: list[str]) -> dict[str, str]:
+    """Which of the new times of day took the place of which old one: in their
+    order, and with more of one kind those that are nearest."""
+    few, many = sorted((old, new), key=len)
+    nearest = min(
+        combinations(many, len(few)),
+        key=lambda some: sum(abs(_minute(one) - _minute(other)) for one, other in zip(few, some, strict=True)),
+    )
+    return dict(zip(few, nearest, strict=True)) if few is old else dict(zip(nearest, few, strict=True))
 
 
 def _tidy(value: float) -> int | float:
@@ -1265,6 +1390,8 @@ async def async_run(
     """Do one op as the user, for a device and for the panel alike."""
     if book is None:
         raise BookError("unavailable", "integration not ready")
+    if not book.is_read and not await book.async_read_again(wait=READ_AGAIN_AT_ASK_S):
+        raise BookError("unavailable", "the family book could not be read; nothing in it is lost")
     if op == "meals_get":
         return await _async_meals(book, payload, user_id, hass)
     return _OPS[op](book, payload, await async_who(hass, user_id))

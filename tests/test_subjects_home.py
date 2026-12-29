@@ -98,6 +98,45 @@ async def async_setup_platform(hass, config, add, discovery_info=None):
     add([Dinners()])
 '''
 
+SWITCH = '''
+from homeassistant.components.switch import SwitchEntity
+from homeassistant.exceptions import HomeAssistantError
+
+BLOCKERS = []
+
+
+class Blocker(SwitchEntity):
+    """An ad blocker that says what it is only when it is read."""
+
+    _attr_should_poll = False
+    _attr_name = _attr_unique_id = "Pi-hole"
+    _attr_is_on = True
+    is_blocking = True
+    is_late = False
+
+    async def _set(self, on):
+        self.is_blocking = on
+        if self.is_late:
+            raise HomeAssistantError("no answer in time")
+        self._attr_is_on = on
+        self.async_write_ha_state()
+
+    async def async_turn_on(self, **kwargs):
+        await self._set(True)
+
+    async def async_turn_off(self, **kwargs):
+        await self._set(False)
+
+    def say(self, on, available=True):
+        self._attr_is_on, self._attr_available = on, available
+        self.async_write_ha_state()
+
+
+async def async_setup_platform(hass, config, add, discovery_info=None):
+    BLOCKERS.append(Blocker())
+    add(BLOCKERS)
+'''
+
 CONFIG = """
 homeassistant:
   name: Test
@@ -114,6 +153,8 @@ media_source:
 media_player:
   - platform: subjecttest
 calendar:
+  - platform: subjecttest
+switch:
   - platform: subjecttest
 tts:
 """
@@ -140,6 +181,7 @@ def home(tmp_path_factory):
     (platform / "manifest.json").write_text('{"domain": "subjecttest", "name": "Subject test", "version": "1.0.0"}')
     (platform / "media_player.py").write_text(PLAYER)
     (platform / "calendar.py").write_text(CALENDAR)
+    (platform / "switch.py").write_text(SWITCH)
     (folder / "configuration.yaml").write_text(CONFIG.format(media=media, port=_port()))
     repo = str(Path(__file__).resolve().parents[1])
     path, sys.path[:] = list(sys.path), [str(folder), *(one for one in sys.path if one not in ("", repo))]
@@ -163,7 +205,11 @@ def home(tmp_path_factory):
     hass, people, book = loop.run_until_complete(asyncio.wait_for(start(), 300))
     from custom_components.subjecttest import media_player as players
 
-    yield SimpleNamespace(hass=hass, run=loop.run_until_complete, people=people, book=book, players=players.PLAYERS)
+    from custom_components.subjecttest import switch as blockers
+
+    yield SimpleNamespace(
+        hass=hass, run=loop.run_until_complete, people=people, book=book, players=players.PLAYERS, blocker=blockers.BLOCKERS[0]
+    )
     loop.run_until_complete(book.async_shutdown())
     loop.run_until_complete(hass.async_stop(force=True))
     sys.path[:] = path
@@ -290,6 +336,107 @@ def test_a_frame_of_the_media_folder(signed, panel) -> None:
     drawn = panel("frame_picture", entry=own["id"], width=4000)
     assert Image.open(io.BytesIO(base64.b64decode(drawn["jpeg"]))).size == (1200, 900)
     assert signed("frame_list", source="media-source://media_source/local/../..")[1]["error"] == "not_found"
+
+
+def test_a_book_the_disk_does_not_give_is_left_alone(home) -> None:
+    async def run() -> None:
+        book = fb.FamilyBook(home.hass)
+        file = Path(home.hass.config.path(".storage", "wrist_assistant.family_book"))
+        await home.book._store.async_save(home.book._serialize())
+        kept, mum = file.read_text(), home.people["mum"].id
+        file.chmod(0)
+        try:
+            await book.async_load()
+            with pytest.raises(fb.BookError) as refused:
+                await fb.async_run(home.hass, book, "chores_edit", {"kid": {"name": "Leo"}}, mum)
+            assert refused.value.code == "unavailable" and not book.is_read
+        finally:
+            file.chmod(0o600)
+        assert file.read_text() == kept
+        assert await book.async_read_again()
+        reply = await fb.async_run(home.hass, book, "chores_get", {}, mum)
+        assert reply["kids"] == (await fb.async_run(home.hass, home.book, "chores_get", {}, mum))["kids"]
+        await book.async_shutdown()
+
+    home.run(run())
+
+
+def test_a_paused_ad_blocker_comes_back_on(home) -> None:
+    """The timers as setup wires them, and an ad blocker with the contexts Home
+    Assistant itself gives its reports."""
+    from homeassistant.const import EVENT_STATE_CHANGED
+    from homeassistant.core import Context, callback
+
+    ta, act = (importlib.import_module(f"{_PKG}.{name}") for name in ("timed_actions", "activity"))
+    hass, blocker, ads = home.hass, home.blocker, "switch.pi_hole"
+
+    async def run() -> None:
+        contexts, hooks = act.ActivityContexts(), ta.HassHooks(hass)
+        hooks.note_context = lambda context_id: contexts.note_context(context_id, act.SOURCE_TIMER)
+        timers = ta.TimedActions(hass, hooks)
+        await timers.async_load()
+        reasons: list[str] = []
+        timers.async_add_end_listener(lambda _timer, reason: reasons.append(reason))
+
+        @callback
+        def changed(event) -> None:
+            if timers.follows(event.data["entity_id"]):
+                old, new = event.data["old_state"], event.data["new_state"]
+                hass.async_create_task(timers.async_note_state(
+                    ads, new and new.state, old and old.state, by_hand=act.is_by_hand(event.context, contexts.source_of(event.context.id)),
+                ))
+
+        stop = hass.bus.async_listen(EVENT_STATE_CHANGED, changed)
+        assert hooks.is_ad_blocker(ads) and not hooks.is_ad_blocker("switch.heater")
+        guest = await hass.auth.async_create_user("Guest", group_ids=["system-admin"])
+
+        async def pause(user=home.people["mum"]) -> None:
+            reasons.clear()
+            assert await timers.async_start(ads, 5, "on", user.id)
+            await hass.async_block_till_done()
+            assert not blocker.is_blocking and ads in timers.snapshot()
+
+        # One old reading right after the call: Home Assistant puts it in the
+        # call's own context, which has a person in it.
+        await pause()
+        blocker.say(True)
+        await hass.async_block_till_done()
+        assert hass.states.get(ads).context.user_id == home.people["mum"].id
+        assert timers.follows(ads) and timers.snapshot() == {} and reasons == []
+        blocker.say(False)
+        await hass.async_block_till_done()
+        assert ads in timers.snapshot()
+        # Somebody turns it on in Home Assistant.
+        await hass.services.async_call("switch", "turn_on", {"entity_id": ads}, blocking=True, context=Context(user_id=guest.id))
+        await hass.async_block_till_done()
+        assert not timers.follows(ads) and reasons == ["already_there"] and blocker.is_blocking
+        # It goes off and says that it failed, and says off only later.
+        blocker.is_late, reasons[:] = True, []
+        with pytest.raises(ta.TimedActionError):
+            await timers.async_start(ads, 5, "on", guest.id)
+        assert not blocker.is_blocking and timers.follows(ads) and timers.snapshot() == {}
+        blocker.is_late = False
+        blocker.say(False)
+        await hass.async_block_till_done()
+        assert ads in timers.snapshot()
+        # Its time is up, and who paused it is no user any more.
+        await hass.auth.async_remove_user(guest)
+        await timers._async_fire(ads)
+        await hass.async_block_till_done()
+        assert blocker.is_blocking and hass.states.get(ads).state == "on" and reasons == ["time_up"] and not timers.follows(ads)
+        # It is away at the end, and is asked again when it is back.
+        await pause()
+        blocker.say(False, available=False)
+        await timers._async_fire(ads)
+        await hass.async_block_till_done()
+        assert not blocker.is_blocking and reasons == []
+        blocker.say(False)
+        await hass.async_block_till_done()
+        assert blocker.is_blocking and reasons == ["time_up"]
+        stop()
+        timers.async_shutdown()
+
+    home.run(run())
 
 
 def test_words_in_rooms(home, signed) -> None:
