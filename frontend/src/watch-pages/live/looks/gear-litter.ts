@@ -116,7 +116,7 @@ const litterbox: LiveStill = (t) => {
     const tight = b.w < (w ? 90 : 140), plain = tight || w;
     return { cls, vars, body: html`<div class="pad" style=${w ? "padding:8px 10px" : "padding:13px 14px 12px"}><div class="row" style=${`align-items:flex-start${plain ? "" : ";min-height:44px"}`}><div class=${`${plain ? "val" : "big"} sp`}>${n}</div>${plain ? nothing : action("Clean", true)}</div><div style=${`margin:${w ? 5 : 4}px 0 0`}>${slot(s.v, c, w ? 6 : 8)}</div><div class="end">${two(b, name, litterWords(t, s, plain), b.w - side * 2)}</div></div>` };
   }
-  const tx = w ? 96 : 150, tw = b.w - tx - (w ? 16 : 22), th = w ? Math.min(b.h - 58, 60) : Math.min(b.h - 86, 96), id = artId("lb");
+  const tx = w ? 96 : 150, tw = b.w - tx - (w ? 16 : 22), th = w ? Math.min(b.h - 64, 60) : Math.min(b.h - 86, 96), id = artId("lb");
   const said = s.st === "clean" ? (t.sample || t.card === true ? "Luna, 12 min ago" : "") : litterWords(t, s);
   return {
     cls, vars,

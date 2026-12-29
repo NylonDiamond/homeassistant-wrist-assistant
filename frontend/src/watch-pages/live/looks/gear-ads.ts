@@ -107,8 +107,8 @@ export const mothsOf = (share: number, most: number): number => clamp(Math.round
 
 const mothlamp: LiveStill = (t) => {
   const b = t.box, w = b.watch, s = adsOf(t), id = artId("mo"), name = nameOf(t, "Moth lamp"), low = isLow(b), wide = b.w > (w ? 150 : 240), lit = s.st !== "none", on = s.st === "on", o = on ? 0 : 1, tight = b.w < (w ? 90 : 150);
-  const k = low ? (w ? 0.42 : 0.52) : Math.min(w ? 0.88 : 1.45, (b.h - (w ? 0 : 20)) / 128, b.w / (w ? 146 : 150));
-  const cx = low ? (w ? 26 : 36) : wide ? b.w * (w ? 0.6 : 0.5) : b.w / 2, cy = low ? b.h / 2 + 2 : wide ? b.h * 0.47 : (b.h - (w ? 22 : 34)) * 0.52;
+  const k = low ? (w ? 0.42 : 0.52) : Math.min(w ? 0.88 : 1.45, (b.h - (w ? 0 : 20)) / 128, b.w / (w ? 146 : 150)) * (wide ? 1 : w ? 0.86 : 0.92);
+  const cx = low ? (w ? 26 : 36) : wide ? b.w * (w ? 0.6 : 0.5) : b.w / 2, cy = low ? b.h / 2 + 2 : wide ? b.h * 0.47 : (b.h - (w ? 22 : 34)) * (w ? 0.43 : 0.48);
   const W = 42 * k, T = cy - 55 * k, B = cy + 42 * k, R = Math.max(b.w * 0.62, b.h * 0.75), share = s.share ?? 0;
   const n = lit ? mothsOf(share, low ? 3 : w ? (wide ? 8 : 5) : tight ? 5 : wide ? 14 : 8) : 0;
   let moths = "", resting = "", left = 0, right = 0;
@@ -117,7 +117,7 @@ const mothlamp: LiveStill = (t) => {
     const ax = low ? 2 : (w ? 3 : 6) + rnd(i + 9) * (w ? 3 : 7), u = (j * 0.618 + (isLeft ? 0.35 : 0.12)) % 1, v = (j * 0.755 + 0.2) % 1;
     const room = Math.max(2, (isLeft ? cx : low && wide ? cx + 30 : b.w - cx) - W - 2 * ax - (w ? 4 : 9));
     const y0 = wide && isLeft && !low ? -0.1 * b.h : -cy + (low ? 8 : w ? 12 : 20), y1 = low ? b.h - cy - 8 : wide ? (w ? 0.12 : 0.22) * b.h : b.h - (w ? 42 : 76) - cy;
-    const x = inn ? (rnd(i + 5) - 0.5) * (M > 0 ? 44 : -44) * k : low && !isLeft ? b.w * (wide ? 0.6 + 0.16 * v : 0.76 + 0.16 * v) - cx : M * (W + ax + (w ? 3 : 5) + v * room), y = inn ? (u - 0.55) * 58 * k : y0 + u * (y1 - y0);
+    const x = inn ? (rnd(i + 5) - 0.5) * (M > 0 ? 44 : -44) * k : low && !isLeft ? b.w * (w ? (wide ? 0.74 + 0.03 * v : 0.93 + 0.03 * v) : wide ? 0.6 + 0.16 * v : 0.76 + 0.16 * v) - cx : M * (W + ax + (w ? 3 : 5) + v * room), y = inn ? (u - 0.55) * 58 * k : y0 + u * (y1 - y0);
     moths += `<g transform="translate(${f(x)} ${f(y)})" opacity="${f(inn ? 1 : 1 - 0.35 * v)}">${moth(id, f(z), f(rnd(i + 13) * 110 - 55))}</g>`;
   }
   if (on && !low && share > 5) for (const [x, y, r] of ([[-0.93, 0.2, 30], [0.88, -0.12, -24]] as const).slice(0, w ? 1 : 2)) resting += `<g transform="translate(${f(x * W)} ${f(y * 50 * k)}) rotate(${r})">${moth(id, w ? 0.55 : 0.85)}</g>`;
@@ -146,4 +146,4 @@ export const ADS_STYLES = `
 :is(.k-adblock,.k-mothlamp) .ge4p{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 15px 0 8px;white-space:nowrap}.wx :is(.k-adblock,.k-mothlamp) .ge4p{padding:0 11px 0 7px;gap:6px}:is(.k-adblock,.k-mothlamp) .ge4p.rd{padding:0}
 :is(.k-adblock,.k-mothlamp) .ge4p .art{position:static;flex:none}.k-adblock .ge4p .art,.k-mothlamp .ge4p .art{width:40px;height:40px}.wx :is(.k-adblock,.k-mothlamp) .ge4p .art{width:34px;height:34px}:is(.k-adblock,.k-mothlamp) .ge4p:not(.rd) .art{width:24px;height:24px}.wx :is(.k-adblock,.k-mothlamp) .ge4p:not(.rd) .art{width:20px;height:20px}
 .root .k-mothlamp{background:#0d1420}.k-mothlamp:is(.s-off,.s-none)>.art{filter:saturate(.35) brightness(.82)}.k-mothlamp .ge4p{background:#15100bb8;box-shadow:inset 0 0 0 1px #ffdca035}
-.k-mothlamp .foot{height:78px;background:linear-gradient(transparent,#070a10d9)}.wx .k-mothlamp .foot{height:52px}.k-mothlamp .foot.up{height:116px;background:linear-gradient(transparent,#070a1057 28%,#070a10b3 55%,#070a10eb)}.wx .k-mothlamp .foot.up{height:82px}`;
+.k-mothlamp .foot{height:78px;background:linear-gradient(transparent,#070a10d9)}.wx .k-mothlamp .foot{height:52px}.k-mothlamp .foot.up{height:116px;background:linear-gradient(transparent,#070a108c 24%,#070a10d4 52%,#070a10f2)}.wx .k-mothlamp .foot.up{height:80px}`;
