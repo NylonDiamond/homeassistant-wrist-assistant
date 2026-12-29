@@ -6,7 +6,7 @@
 import { type TemplateResult, html, nothing } from "lit";
 import type { LivePlain } from "../dress/plain.js";
 import { firstFit, line, wordsWidth } from "../fit.js";
-import { type LiveDraw, type LiveStill, artId, clamp, clockWords, f, lg, lh, rg, rnd, scene, times } from "./machines-kit.js";
+import { type LiveDraw, type LiveStill, artId, clamp, clockWords, f, grown, lg, lh, rg, rnd, scene, times } from "./machines-kit.js";
 
 type Row = Readonly<Record<string, unknown>>;
 type Form = "tablet" | "capsule" | "softgel";
@@ -136,7 +136,9 @@ const medicines: LiveStill = (t) => {
   // Where one person is on the tile, the rows are what else they take today.
   const mine = p.doses.filter((d) => d !== n), isMine = p.people.length === 1;
   const others: { one: Person; all: Dose[]; next: Dose | undefined; dose?: Dose }[] = isMine ? [...mine.filter((d) => d.taken === undefined), ...mine.filter((d) => d.taken !== undefined).reverse()].map((d) => ({ one: who, all: [], next: d.taken === undefined ? d : undefined, dose: d })) : p.people.filter((one) => one.id !== who.id).map((one) => ({ one, all: own(one), next: own(one).find((d) => d.taken === undefined) })).filter((q) => q.all.length > 0).sort((a, c) => (a.next?.minute ?? 9999) - (c.next?.minute ?? 9999));
-  const rh = w ? 37 : 52, count = clamp(Math.floor((H - (w ? 48 : 86)) / (rh - 2)), 0, others.length), top = H - count * rh - (count > 0 ? (w ? 2 : 4) : 0), room = W - (w ? 110 : 178);
+  const least = w ? 37 : 52, count = clamp(Math.floor((H - (w ? 48 : 86)) / (least - 2)), 0, others.length);
+  // What a high tile has left goes to the rows, before the one on top.
+  const rh = w || H <= 260 || count === 0 ? least : Math.min(84, least + (Math.max(0, H - count * least - 154) / count) * 0.8), top = H - count * rh - (count > 0 ? (w ? 2 : 4) : 0), room = W - (w ? 110 : 178);
   return { vars, body: html`<div class="he" style=${`${pc};height:${f(top)}px`}>${disc(t, who, w ? 26 : 46)}<div class="col sp" style=${`gap:${w ? 0 : 2}px`}>${m1(n.medicine.name, room, w ? 15.5 : 21)}${line("nm", firstFit(room, w ? 11 : 14.5, whoT, at), room, w ? 12 : 14.5, "font-weight:500;color:#ffffffdc")}${w ? nothing : sub(dose, room, w, "color:#ffffffb8")}</div><div class="tk">Take</div></div>${others.slice(0, count).map(({ one, all, next, dose: single }, i) => {
     const shown = all.slice(-(w ? 5 : 6)), px = W - (w ? 48 : 71) - shown.length * (w ? 10 : 13) - (w ? 8 : next === undefined ? 11 : 62);
     return html`<div class="rw" style=${`--p:${one.color};height:${rh}px;top:${f(top + i * rh + (w ? 0 : 2))}px`}>${disc(t, one, w ? 22 : 32, next === undefined)}<div class="col sp">${nm(single?.medicine.name ?? (w || next === undefined ? one.name : next.medicine.name), px, w)}${sub(rowWords(p, one, next, single, w, px), px, w)}</div>${caps(p, shown)}${next !== undefined && !w ? html`<div class="rg">${t.symbol("checkmark", 17)}</div>` : nothing}</div>`;
@@ -215,7 +217,7 @@ const pillbottles: LiveStill = (t) => {
   const s = shownOf(t), b = t.box, w = b.watch, { w: W, h: H } = b, id = artId("bo"), vars = "--c:#f0a03c", L = "pills" in s ? bottlesOf(s.pills) : [];
   const foc = L.reduce((best, o, i) => (o.next !== undefined && (best < 0 || o.next < L[best]!.next!) ? i : best), -1), max = Math.max(1, Math.floor((W - (w ? 8 : 14)) / (w ? 60 : 78)));
   const from = L.length > max ? clamp(Math.max(foc, 0) - (max > 2 ? 1 : 0), 0, L.length - max) : 0, V = L.map((_, i) => i).slice(from, from + max), n = Math.max(V.length, 1);
-  const head = w ? (H > 100 ? 22 : 0) : n === 1 ? 48 : 40, foot = w ? 26 : n === 1 || L.every((o) => o.medicine.left === undefined) ? 32 : 46, by = H - foot, k = w ? 0.68 : 1, cell = (W - (w ? 8 : 16)) / n, B0 = Math.min(cell - (w ? 7 : 12), w ? 56 : 74), BH = Math.max(10, Math.min((by - head - 3) / 1.21, B0 * 1.62)), BW = Math.min(B0, BH * 0.8), x0 = w ? 4 : 8, kk = k * (BW / (w ? 54 : 74)) ** 0.4;
+  const head = w ? (H > 100 ? 22 : 0) : n === 1 ? 48 : 40, foot = w ? 26 : n === 1 || L.every((o) => o.medicine.left === undefined) ? 32 : 46, k = w ? 0.68 : 1, cell = (W - (w ? 8 : 16)) / n, B0 = Math.min(cell - (w ? 7 : 12), w ? 56 : 74), BH = Math.max(10, Math.min((H - foot - head - 3) / 1.21, B0 * 1.62)), lift = w ? 0 : Math.max(0, H - foot - head - BH * 1.21 - 60) * 0.35, by = H - foot - lift, BW = Math.min(B0, BH * 0.8), x0 = w ? 4 : 8, kk = k * (BW / (w ? 54 : 74)) ** 0.4;
   const light = V.length === 0 ? (W > (w ? 150 : 260) ? W - (w ? 40 : 64) : W / 2) : x0 + cell * (foc < 0 ? n / 2 : V.indexOf(foc) + 0.5), dim = foc < 0;
   const defs = rg(`${id}bg`, light - 10 * k, by - BH * 0.55, BH * 1.25, [0, "#fff0d6", dim ? 0.16 : 0.42], [0.45, "#d9b48a", dim ? 0.07 : 0.16], [1, "#d9b48a", 0]) + lh(`${id}gb`, [0, "#5c2305"], [0.1, "#b85c10"], [0.3, "#f39a2b"], [0.46, "#ffbd55"], [0.66, "#e98a1e"], [0.88, "#a34d0b"], [1, "#4c1b04"]) + lg(`${id}gv`, [0, "#ffdf9c", 0.34], [0.5, "#ffb340", 0.05], [1, "#7a3206", 0.38]) + lh(`${id}go`, [0, "#4a1903", 0.72], [0.16, "#c5650f", 0.34], [0.42, "#ffb040", 0.1], [0.72, "#e07c14", 0.24], [1, "#3f1502", 0.76])
     + lh(`${id}pa`, [0, "#a99a84"], [0.14, "#ece3d2"], [0.42, "#fffcf4"], [0.75, "#efe7d8"], [1, "#a08f78"]) + lh(`${id}ps`, [0, "#000", 0.34], [0.3, "#fff", 0.2], [0.7, "#000", 0], [1, "#000", 0.38]) + lh(`${id}cp`, [0, "#9298a3"], [0.2, "#e3e6ea"], [0.42, "#ffffff"], [0.72, "#dfe2e7"], [1, "#8a909b"]) + `<radialGradient id="${id}lt"><stop offset="0" stop-color="#fff0b8" stop-opacity=".85"/><stop offset=".5" stop-color="#ffd070" stop-opacity=".4"/><stop offset="1" stop-color="#ffb84a" stop-opacity="0"/></radialGradient>` + lg(`${id}ca`, [0, "#ffb04a", 0.85], [1, "#ff8a1e", 0]) + lg(`${id}sh`, [0, "#dfe9f0", 0.75], [0.18, "#9fb0bd", 0.5], [1, "#5c6c7a", 0.25]);
@@ -240,7 +242,8 @@ export function pillsPlain(t: LiveDraw): LivePlain {
   };
 }
 
-export const pillStills = { medicines, pillbottles };
+/** On an iPad both are what the mock drew, larger. */
+export const pillStills = { medicines: grown(361, 290, medicines), pillbottles: grown(361, 218, pillbottles) };
 
 export const PILL_STYLES = `
 .k-medicines .di{border-radius:50%;display:grid;place-items:center;flex:none;font-weight:700;color:#fff;background:linear-gradient(150deg,color-mix(in srgb,var(--p) 88%,#fff),color-mix(in srgb,var(--p) 78%,#000));box-shadow:inset 0 1px 0 #ffffff50}
