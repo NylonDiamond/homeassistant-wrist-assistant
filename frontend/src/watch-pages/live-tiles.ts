@@ -156,6 +156,8 @@ export interface LivePageFit {
   domains: string[];
   classes?: string[];
   nameWords?: string[];
+  /** Only a thing that has every one of these attributes. */
+  attributes?: string[];
   outside?: true;
   least?: number;
 }
@@ -166,6 +168,8 @@ export interface LivePageNeed {
   any?: LivePageFit[];
   rooms?: number;
   energy?: true;
+  /** The family book, which HouseLit keeps in Home Assistant. */
+  book?: true;
   device?: string;
 }
 
@@ -753,6 +757,8 @@ export interface LiveHome {
   rooms: number;
   /** Whether Home Assistant's Energy settings have a source. */
   energy: boolean;
+  /** Whether Home Assistant keeps the family book. */
+  book?: boolean;
   /** The kinds of device found: `car`, `appliance`. */
   devices: readonly string[];
 }
@@ -762,6 +768,7 @@ function pageFitHolds(fit: LivePageFit, home: LiveHome): boolean {
     fit.domains.includes(tileKind(entity.entity_id)) &&
     (!fit.classes || fit.classes.includes(deviceClass(entity))) &&
     (!fit.nameWords || liveHasWord(nameText(entity), fit.nameWords)) &&
+    (fit.attributes ?? []).every((name) => entity.attributes?.[name] !== undefined) &&
     (!fit.outside || (entity.area_name !== undefined && liveHasWord(entity.area_name, LIVE_OUTSIDE_WORDS)))).length;
   return count >= (fit.least ?? 1);
 }
@@ -770,6 +777,7 @@ function pageFitHolds(fit: LivePageFit, home: LiveHome): boolean {
 export function liveNeedHolds(need: LivePageNeed, home: LiveHome): boolean {
   if (need.rooms !== undefined) return home.rooms >= need.rooms;
   if (need.energy) return home.energy;
+  if (need.book) return home.book === true;
   if (need.device !== undefined) return home.devices.includes(need.device);
   return (need.any ?? []).some((fit) => pageFitHolds(fit, home));
 }

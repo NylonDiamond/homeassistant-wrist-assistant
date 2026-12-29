@@ -146,6 +146,8 @@ describe("the apps that draw the tiles for new subjects", () => {
     expect([now, before, pixel].map(deviceDrawsSubjects)).toEqual([true, false, true]);
     expect(subjectsOffText([now, pixel])).toBeUndefined();
     expect(subjectsOffText([now, before])).toBe("Old iPhone needs a newer HouseLit for the newest tiles.");
+    expect(LIVE_PAGES.map((page) => page.id).filter(readyNeedsSubjects)).toEqual(["gameday", "cookout", "chores", "health", "baby", "lab"]);
+    expect(liveRefusal([before, pixel], "chores")).toBe("Old iPhone needs a newer HouseLit. Update it, or untick it.");
     const storm = LIVE_PAGES.find((page) => page.id === "storm")!, board = storm.board;
     expect(readyNeedsSubjects("storm")).toBe(false);
     expect(liveRefusal([before], "storm")).toBeUndefined();
@@ -164,11 +166,17 @@ describe("the ready-made pages", () => {
 
   it("stand in four groups, each in Home Assistant's order", () => {
     const by = (key: string) => all.filter((page) => readyGroupOf(page) === key).map((page) => page.kind);
-    expect(all).toHaveLength(42);
-    expect(READY_GROUPS.map(({ key }) => by(key).length)).toEqual([23, 6, 6, 7]);
+    expect(all).toHaveLength(48);
+    expect(READY_GROUPS.map(({ key }) => by(key).length)).toEqual([27, 6, 8, 7]);
     expect(by("rooms")).toEqual(["bathroom", "bedroom", "living", "laundry", "garage", "hallway"]);
     expect(by("glance")).toEqual(["nightstand", "big", "kids", "trip", "storm", "sunpower", "style"]);
-    expect(readyOrder([...all].reverse()).slice(0, 23).every((page) => !readyNeedsLooks(page.kind))).toBe(true);
+    expect(by("home").slice(-4)).toEqual(["chores", "health", "baby", "lab"]);
+    expect(by("moments").slice(-2)).toEqual(["gameday", "cookout"]);
+    // In a group they stay as Home Assistant sorts them: a filled family book
+    // puts its page right after Home.
+    const chores = all.find((page) => page.kind === "chores")!;
+    expect(readyOrder([all[0]!, chores, ...all.slice(1).filter((page) => page !== chores)]).slice(0, 3).map((page) => page.kind)).toEqual(["home", "chores", "security"]);
+    expect(readyOrder([...all].reverse()).slice(0, 27).every((page) => !readyNeedsLooks(page.kind) || readyNeedsSubjects(page.kind))).toBe(true);
   });
 
   it("send the style that was picked where a TV would go", () => {
