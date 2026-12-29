@@ -172,14 +172,18 @@ describe("a tile for a new subject", () => {
   it("stands in Add a tile, off, with the reason once", () => {
     const line = `id="at-live-off">${why}</div>`;
     const text = () => flat(renderAddTile(hostOf([], { subjectsOff: why }).host));
-    expect(text()).not.toContain("at-live-off");
     const face = liveFace("count")!, was = face.board;
-    face.board = 53;
+    // Without those the table has by now.
+    const others = LIVE_FACES.filter((one) => (one.board ?? 0) >= 53).map((one) => [one, one.board] as const);
+    for (const [one] of others) one.board = 52;
     try {
+      expect(text()).not.toContain("at-live-off");
+      face.board = 53;
       expect(text()).toContain(line);
       expect(text()).toContain("aria-describedby=at-live-off");
     } finally {
       face.board = was;
+      for (const [one, board] of others) one.board = board;
     }
   });
 });

@@ -1051,7 +1051,13 @@
     "litwords",
     "datestamp",
     "scenedice",
-    "arcadestick"
+    "arcadestick",
+    "chores",
+    "starchart",
+    "mealweek",
+    "chalkmenu",
+    "babylog",
+    "babyday"
    ]
   },
   {
