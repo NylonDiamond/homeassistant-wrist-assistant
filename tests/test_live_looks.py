@@ -151,6 +151,18 @@ def test_a_look_that_needs_a_list_a_unit_or_a_group() -> None:
         assert not lt.face_fits("chandelier", {"entity_id": "light.a", "attributes": {"entity_id": members}})
 
 
+def test_a_door_is_no_desk_whatever_its_name() -> None:
+    """Sit and Stand are one tap, so what says it opens the house never gets them."""
+    def cover(kind: str | None, name: str = "Desk") -> dict[str, Any]:
+        return {"entity_id": "cover.a", "state": "open", "attributes": {"friendly_name": name, "device_class": kind}}
+
+    for face in ("standdesk", "deskside"):
+        assert lt.face_fits(face, cover("damper")) and lt.face_fits(face, cover(None))
+        assert not lt.face_fits(face, cover(None, "Garage")) and not lt.face_fits(face, cover("damper", "Air vent"))
+        for kind in ("garage", "gate", "door", "window", "shade"):
+            assert not lt.face_fits(face, cover(kind)), kind
+
+
 # ── what fills a role ──────────────────────────────────────────────────────
 
 
@@ -291,7 +303,7 @@ def test_a_face_of_what_guards_the_house_asks_for_a_hold_and_a_slide() -> None:
     # person's own choice too.
     may_be_a_shade = {
         "shade", "shadebuttons", "shadeslider", "shadestops", "curtain", "awning", "zipper", "sunpatch",
-        "flowershutters", "moonshade",
+        "flowershutters", "moonshade", "standdesk", "deskside",
     }
     for face, spec in lt.FACES.items():
         guards = [fit for fit in spec["fits"] if _is_guard(fit.get("domains", ()), fit.get("classes"))]
@@ -405,7 +417,7 @@ def test_an_older_app_gets_no_first_face_it_cannot_draw() -> None:
 
 def test_the_looks_are_the_boards_of_the_round() -> None:
     boards = {lt.FACES[face]["board"] for face in lt.LOOK_FACES}
-    assert boards == {*range(41, 55), 56} and len(lt.LOOK_FACES) == 214
+    assert boards == {*range(41, 58)} and len(lt.LOOK_FACES) == 226
 
 
 def test_every_feel_and_season_reads() -> None:

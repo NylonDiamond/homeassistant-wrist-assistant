@@ -46,6 +46,9 @@ const LOOKS: Readonly<Record<number, string>> = {
   52: "brassplate wordrings eclipse knifeswitch cardhand glowtubes spiritlevel marblejar litsign litwords hundreddots telegraph " +
     "datestamp scenedice woodruler arcadestick",
   53: "gamescore stadiumboard photoframe photofull announce intercom",
+  54: "chores starchart mealweek chalkmenu babylog babyday",
+  55: "glucose steadyriver standdesk deskside medicines pillbottles",
+  56: "grill steakcut tank realtank sauna saunaglass",
   57: "litterbox litterglobe adblock mothlamp inklevels inkbottles",
 };
 const PAGES = ["home", "security", "night", "climate", "tv", "lights", "cleaning", "energy", "family", "morning", "kitchen", "outside", "car",
@@ -75,7 +78,7 @@ function words(): [string, string][] {
 
 describe("the table", () => {
   it("has every face and page once", () => {
-    expect(LIVE_FACES).toHaveLength(311);
+    expect(LIVE_FACES).toHaveLength(317);
     expect(LIVE_FACES.filter((f) => !liveIsLook(f)).map((f) => f.id).sort()).toEqual([...FACES].sort());
     for (const [board, ids] of Object.entries(LOOKS)) expect(LIVE_FACES.filter((f) => f.board === Number(board)).map((f) => f.id), board).toEqual(ids.split(" "));
     // The later pages stand after the first ones, on boards of their own.
@@ -85,8 +88,8 @@ describe("the table", () => {
     expect(new Set(LIVE_PAGES.map((p) => p.id)).size).toBe(LIVE_PAGES.length);
   });
 
-  it("covers boards 1 to 23, 31 to 38, 41 to 54, 56 and 57", () => {
-    expect([...new Set(LIVE_FACES.flatMap((f) => (f.board === null ? [] : [f.board])))].sort((a, b) => a - b)).toEqual([...upTo(1, 23), ...upTo(31, 38), ...upTo(41, 54), 56, 57]);
+  it("covers boards 1 to 23, 31 to 38 and 41 to 57", () => {
+    expect([...new Set(LIVE_FACES.flatMap((f) => (f.board === null ? [] : [f.board])))].sort((a, b) => a - b)).toEqual([...upTo(1, 23), ...upTo(31, 38), ...upTo(41, 57)]);
   });
 
   it("says of every face what kind of look it is", () => {
