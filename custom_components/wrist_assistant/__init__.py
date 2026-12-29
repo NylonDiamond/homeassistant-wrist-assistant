@@ -63,6 +63,7 @@ from .const import (
     FAMILY_BOOK_CAPABILITY,
     FRAME_PICTURES_CAPABILITY,
     ANNOUNCE_CAPABILITY,
+    REPORTED_CAPABILITY,
     HOUSE_LOCKUP_CAPABILITY,
     HOME_CHECK_CAPABILITY,
     LIVE_PAGES_CAPABILITY,
@@ -1539,6 +1540,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # its words gets its volume back at the latest now.
     coordinator.register_capability(FRAME_PICTURES_CAPABILITY)
     coordinator.register_capability(ANNOUNCE_CAPABILITY)
+    # When a sensor last said the same again (reported.py).
+    coordinator.register_capability(REPORTED_CAPABILITY)
 
     async def _announce_over() -> None:
         await announcer(hass).async_shutdown()

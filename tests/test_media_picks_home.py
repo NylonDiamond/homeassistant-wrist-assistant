@@ -483,6 +483,9 @@ def test_the_panels_commands(home, picks) -> None:
     home.hass.states.async_set("sensor.warm", "21", {"state_class": "measurement"})
     assert home.run(ask(type="wrist_assistant/prices_get", entity_id="sensor.warm")) == ["no_prices"]
     assert home.run(ask(type="wrist_assistant/usual_get", entity_id="sensor.warm")) == ["no_history"]
+    [reply] = home.run(ask(type="wrist_assistant/reported_get", entity_ids=["sensor.warm", "sensor.gone"]))
+    assert list(reply["reported"]) == ["sensor.warm"] and reply["reported"]["sensor.warm"].keys() == {"at", "changed"}
+    assert home.run(ask(type="wrist_assistant/reported_get", entity_ids=["sensor.warm"] * 21)) == ["invalid"]
     marks = {"type": "wrist_assistant/tile_marks_get", "entity_ids": ["tile:a"]}
     before = home.hass.data.pop(mp.DOMAIN, None)
     assert home.run(ask(**marks)) == ["unavailable"]

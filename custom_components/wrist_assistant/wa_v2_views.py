@@ -2139,6 +2139,16 @@ async def _op_usual_get(ctx: _OpContext) -> Response:
     return await _answer(ctx, async_usual(ctx.hass, ctx.payload.get("entity_id"), ctx.user_id), UsualError)
 
 
+async def _op_reported_get(ctx: _OpContext) -> Response:
+    """When sensors last said anything, also the same again: ``{entity_ids}``,
+    at most 20. Reply ``{"ok": true, "reported": {entity_id: {"at": t,
+    "changed": t}}}``, without those that are not there or that this user may
+    not read."""
+    from .reported import ReportedError, async_reported
+
+    return await _answer(ctx, async_reported(ctx.hass, ctx.payload.get("entity_ids"), ctx.user_id), ReportedError)
+
+
 async def _op_places_get(ctx: _OpContext) -> Response:
     """Where a person or a tracker was: ``{entity_id, hours}``, at most 48.
     Reply ``{"ok": true, "places": [[t, latitude, longitude, accuracy |
@@ -9045,9 +9055,11 @@ _OP_HANDLERS: dict[str, Any] = {
     "frame_picture": _op_frame_picture,
     "announce": _op_announce,
     # Prices, what is usual, where somebody was and calling people
-    # (prices.py, usual.py, places.py, people_call.py).
+    # (prices.py, usual.py, places.py, people_call.py), and when a sensor last
+    # said the same again (reported.py).
     "prices_get": _op_prices_get,
     "usual_get": _op_usual_get,
+    "reported_get": _op_reported_get,
     "places_get": _op_places_get,
     "people_call": _op_people_call,
     "people_call_get": _op_people_call_get,

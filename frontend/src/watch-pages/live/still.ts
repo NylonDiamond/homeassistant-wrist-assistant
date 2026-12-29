@@ -63,6 +63,8 @@ export function liveStillFits(tile: WatchPageTile, face: LiveFace, device: LiveD
 export interface LiveWants {
   asks: Map<string, LiveAsk>;
   past: LiveEnergyNeed[];
+  /** It says how old something is, so it is drawn again by the minute. */
+  ages?: boolean;
 }
 export const liveWants = (): LiveWants => ({ asks: new Map(), past: [] });
 
@@ -107,6 +109,7 @@ export function liveDraw(input: LiveStillInput, wants?: LiveWants): LiveDraw {
   const room = area === undefined ? undefined : areaName(area);
   const box = liveBox(device === "watch", input.width, input.height, Number(tile.colSpan) || 1, Number(tile.rowSpan) || 1);
   const label = typeof tile.customLabel === "string" && tile.customLabel.trim() !== "" ? tile.customLabel.trim() : undefined;
+  const answers = liveAnswersOf(states === undefined ? undefined : input.home?.connection, (ask) => wants?.asks.set(ask.key, ask));
   return {
     face,
     box,
@@ -125,7 +128,7 @@ export function liveDraw(input: LiveStillInput, wants?: LiveWants): LiveDraw {
     sample: states === undefined || (none && !says && !(face.id === "guestwifi" && input.kindOnly !== true)) || (input.kindOnly === true && own && face.with.length === 0),
     card: input.kindOnly === true,
     energy: says ? { settings, holds: face.id === "nightcandle" && settings && !own ? liveHomeBatteryHolds(hass, entityId, role("battery").map((one) => one.entity_id), settings) : undefined, past: (need) => { wants?.past.push(need); return liveEnergyPast(connection, need); }, now: new Date() } : undefined,
-    answers: liveAnswersOf(states === undefined ? undefined : input.home?.connection, (ask) => wants?.asks.set(ask.key, ask)),
+    answers: { ...answers, said: (one) => { if (wants !== undefined && one !== undefined) wants.ages = true; return answers.said(one); } },
     deviceOf: (one) => deviceName(input.home, one.entity_id),
     nameOf: (one) => shortName(String(one.attributes?.friendly_name ?? "").trim() || sentence((one.entity_id.split(".")[1] ?? one.entity_id).replace(/_/g, " ")), room),
     areaName,
@@ -254,9 +257,14 @@ export class WaLiveStill extends LitElement {
   #wants: LiveWants | undefined;
   #coming: (() => void) | undefined;
   #own: readonly CSSStyleSheet[] | undefined;
+  #minute: ReturnType<typeof setTimeout> | undefined;
 
   protected override updated(): void {
     this.#askHome();
+    // An age goes on where nothing in the home changes. Out of sight a browser
+    // slows this down by itself.
+    clearTimeout(this.#minute);
+    this.#minute = this.#wants?.ages === true && this.isConnected ? setTimeout(() => this.requestUpdate(), 60_000) : undefined;
     // Only one that waits is drawn again when a drawing or a style has come.
     const waits = this.input !== undefined && this.isConnected && liveStillWaits(this.input);
     if (waits && this.#coming === undefined) {
@@ -272,6 +280,7 @@ export class WaLiveStill extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    clearTimeout(this.#minute);
     this.#heard?.();
     this.#heard = undefined;
     this.#answered?.();

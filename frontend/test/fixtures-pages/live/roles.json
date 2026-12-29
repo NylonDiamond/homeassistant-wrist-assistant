@@ -60,6 +60,7 @@
   {"id": "switch.desk_plug", "name": "Desk", "area_id": "office", "device_id": "d_desk_plug", "device_class": "outlet", "state": "on", "attributes": {}},
   {"id": "sensor.desk_plug_energy", "name": "Desk Energy", "area_id": "office", "device_id": "d_desk_plug", "device_class": "energy", "state": "1.2", "attributes": {"unit_of_measurement": "kWh"}},
   {"id": "sensor.desk_plug_power", "name": "Desk Power", "area_id": "office", "device_id": "d_desk_plug", "device_class": "power", "state": "74", "attributes": {"unit_of_measurement": "W"}},
+  {"id": "sensor.dexcom_time", "name": "Dexcom Glucose Reading Time", "device_id": "d_dexcom", "device_class": "timestamp", "state": "2026-12-16T11:58:00+00:00", "attributes": {}},
   {"id": "sensor.dexcom_trend", "name": "Dexcom Glucose Trend", "device_id": "d_dexcom", "device_class": "enum", "state": "rising_slightly", "attributes": {}},
   {"id": "sensor.dexcom_glucose", "name": "Dexcom Glucose Value", "device_id": "d_dexcom", "device_class": "blood_glucose_concentration", "state": "112", "attributes": {"unit_of_measurement": "mg/dL"}},
   {"id": "sensor.dexcom_battery", "name": "Dexcom Trend Battery", "device_id": "d_dexcom", "device_class": "battery", "state": "80", "attributes": {"unit_of_measurement": "%"}},
@@ -534,8 +535,8 @@
   {"face": "sauna", "entity": "climate.sauna", "found": {"temperature": ["sensor.barrel_sauna_heat"]}},
   {"face": "sauna", "entity": "switch.barrel_sauna", "found": {"temperature": ["sensor.barrel_sauna_heat"]}},
   {"face": "saunaglass", "entity": "switch.barrel_sauna", "found": {"temperature": ["sensor.barrel_sauna_heat"]}},
-  {"face": "glucose", "entity": "sensor.dexcom_glucose", "found": {"trend": ["sensor.dexcom_trend"]}},
-  {"face": "steadyriver", "entity": "sensor.dexcom_glucose", "found": {"trend": ["sensor.dexcom_trend"]}},
+  {"face": "glucose", "entity": "sensor.dexcom_glucose", "found": {"trend": ["sensor.dexcom_trend"], "taken": ["sensor.dexcom_time"]}},
+  {"face": "steadyriver", "entity": "sensor.dexcom_glucose", "found": {"trend": ["sensor.dexcom_trend"], "taken": ["sensor.dexcom_time"]}},
   {"face": "standdesk", "entity": "cover.lift_desk", "found": {"height": ["sensor.lift_desk_height"], "sitkey": ["button.lift_desk_sit"], "standkey": ["button.lift_desk_stand"], "stopkey": ["button.lift_desk_stop"]}},
   {"face": "deskside", "entity": "cover.lift_desk", "found": {"height": ["sensor.lift_desk_height"], "sitkey": ["button.lift_desk_sit"], "standkey": ["button.lift_desk_stand"], "stopkey": ["button.lift_desk_stop"], "lamp": ["light.lift_desk"]}},
   {"face": "standdesk", "entity": "number.standing_desk", "found": {}}

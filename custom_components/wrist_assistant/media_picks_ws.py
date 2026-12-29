@@ -8,6 +8,7 @@ WebSocket it already holds and as the signed-in user:
     wrist_assistant/prices_get         {entity_id}
     wrist_assistant/usual_get          {entity_id}
     wrist_assistant/tile_marks_get     {entity_ids}
+    wrist_assistant/reported_get       {entity_ids}
 
 Any signed-in user may ask, and gets only a player or a script that user may
 control, a sensor that user may read, and the marks, which are the home's.
@@ -27,6 +28,7 @@ from homeassistant.core import HomeAssistant, callback
 from .const import DOMAIN
 from .media_picks import MediaPickError, media_picks
 from .prices import PricesError, async_prices
+from .reported import ReportedError, async_reported
 from .script_fields import ScriptFieldsError, async_script_fields
 from .tile_marks import TileMarkError
 from .usual import UsualError, async_usual
@@ -39,6 +41,7 @@ def async_register_media_picks_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_prices_get)
     websocket_api.async_register_command(hass, ws_usual_get)
     websocket_api.async_register_command(hass, ws_tile_marks_get)
+    websocket_api.async_register_command(hass, ws_reported_get)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "wrist_assistant/media_picks", vol.Required("entity_id"): str})
@@ -105,3 +108,15 @@ def ws_tile_marks_get(hass: HomeAssistant, connection: ActiveConnection, msg: di
         connection.send_error(msg["id"], err.code, err.message)
         return
     connection.send_result(msg["id"], {"marks": reply})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "wrist_assistant/reported_get", vol.Required("entity_ids"): [str]})
+@websocket_api.async_response
+async def ws_reported_get(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """When sensors last said anything, as the signed ``reported_get`` answers it."""
+    try:
+        reply = await async_reported(hass, msg["entity_ids"], connection.user.id)
+    except ReportedError as err:
+        connection.send_error(msg["id"], err.code, err.message)
+        return
+    connection.send_result(msg["id"], reply)
