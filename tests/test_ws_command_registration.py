@@ -227,6 +227,7 @@ _OPEN = {
         "ws_tile_marks_get",
     },
     _SUBJECTS_MODULE.name: {
+        "ws_family_book_subscribe",
         "ws_chores_get",
         "ws_chore_done",
         "ws_chore_check",
