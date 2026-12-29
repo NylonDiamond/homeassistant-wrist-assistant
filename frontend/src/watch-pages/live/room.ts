@@ -3,7 +3,7 @@
 
 import { type TemplateResult, html, nothing } from "lit";
 import type { LiveEntity } from "../live-tiles.js";
-import { type LiveBox, type LiveFamily, type LiveStill, type Rgb, WARMTH_TRACK, clamp, fillColor, grip, isGone, kelvinRgb, level, numberOf, rail, rgbCss } from "./kit.js";
+import { type LiveBox, type LiveFamily, type LiveStill, type Rgb, WARMTH_TRACK, clamp, fillColor, grip, grown, isGone, kelvinRgb, level, numberOf, rail, rgbCss } from "./kit.js";
 import { TALL_STYLES, isTall, tallRoom } from "./tall.js";
 import { art, hourNow, seedOf } from "./words.js";
 
@@ -153,7 +153,7 @@ export function roomOf(role: (name: string) => LiveEntity[], nameOf: (entity: Li
   };
 }
 
-const room: LiveStill = (t) => {
+const roomIn: LiveStill = (t) => {
   const s = t.sample ? SAMPLE_ROOM : roomOf(t.role, t.nameOf);
   const b = t.box;
   const w = b.watch;
@@ -364,6 +364,9 @@ const fan: LiveStill = (t) => {
   const n = slim ? Math.min(34, b.h - 46) : w ? Math.min(b.h - 42, 60) : Math.min(b.h - (airNow === undefined ? 62 : 72), b.w - 102);
   return { cls, vars, body: html`${sideFill(b, V, grips && !(slim && H < (swings ? 42 : 36)), 74)}<div class="pad" style=${swings ? `padding-bottom:${w ? 14 : 22}px` : ""}><div class="row" style="justify-content:space-between;align-items:flex-start">${fanDisc(kind, n, airNow?.[0])}${value("")}</div><div class="end col"><div class="nm ink">${t.name}</div>${w ? nothing : air}</div></div>${line}` };
 };
+
+/** Larger than its tall size it is drawn as there and made larger as a whole. */
+const room = grown(361, 252, roomIn);
 
 export const roomFamily: LiveFamily = {
   stills: { light, room, shade, fan },

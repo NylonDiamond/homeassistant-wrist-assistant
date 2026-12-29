@@ -7,6 +7,7 @@ import { html, nothing } from "lit";
 import { type LiveDraw, type LiveStill, asStrip, clamp, isGone, numberOf } from "../kit.js";
 import { called, f, minutesOf, scene, spell } from "./machines-kit.js";
 import { CALM, type Pair, type Three, digitsHigh, ground, level, number, round, run, stand, strip, words } from "../deep.js";
+import { firstFit } from "../fit.js";
 
 export interface Heat {
   name: string;
@@ -64,7 +65,7 @@ export function heatOf(t: LiveDraw): Heat {
   const heats = !off && (burns ?? (now !== undefined && target !== undefined && target - now > slack)),
     ready = !off && !heats && now !== undefined && target !== undefined && target - now <= slack;
   const said = now ?? (off ? undefined : target);
-  const line = off ? (now === undefined ? "" : "Off") : now === undefined ? (target === undefined ? "" : "Set to this") : heats && target !== undefined ? time ?? `Heating to ${say(target)}°` : ready ? "Ready" : target === undefined ? "" : `Set to ${say(target)}°`;
+  const line = off ? (now === undefined ? "" : "Off") : now === undefined ? (target === undefined ? "" : "Target") : heats && target !== undefined ? time ?? `Heating to ${say(target)}°` : ready ? "Ready" : target === undefined ? "" : `Set to ${say(target)}°`;
   return {
     ...base,
     off,
@@ -120,7 +121,7 @@ export const heatlevel: LiveStill = (own) => {
     body: html`${ground(base)}${level(b, full, s.off ? COOL : WARM)}
     ${mark === undefined ? nothing : scene(b, `<rect x="${f(W - long)}" y="${f(mark - thick / 2)}" width="${long + thick}" height="${thick}" rx="${thick / 2}" fill="#fff"/>`)}
     ${mark === undefined || !wide || s.markWords === "" ? nothing : words(s.markWords, w ? 14 : 20, long + (w ? 5 : 8), mark - (w ? 8.4 : 12), 90, "", true)}
-    ${words(s.name, name, pad, pad - 1, px)}${number(s.number, s.degree ? "°" : "", big * at.size, at.number, pad, 0.9)}${words(line, small, pad, at.line, px - (s.ready && W >= 150 ? side : 0))}
+    ${words(s.name, name, pad, pad - 1, px)}${number(s.number, s.degree ? "°" : "", big * at.size, at.number, pad, 0.9)}${words(firstFit(px, small, line, line.replace("Heating to", "To"), line.replace(" left", "")), small, pad, at.line, px - (s.ready && W >= 150 ? side : 0))}
     ${s.ready && W >= 150 ? round(t, "checkmark", side, `position:absolute;right:${pad}px;bottom:${pad}px;color:#b04a20`) : nothing}`,
   };
 };

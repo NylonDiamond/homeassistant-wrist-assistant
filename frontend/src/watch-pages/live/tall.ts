@@ -40,7 +40,7 @@ function head(b: LiveBox, o: Head): TemplateResult {
     y += big * 1.2 + (w ? 0 : 1);
     return words(said, big, w ? pad : pad, at, px, style, !w);
   };
-  return html`${number(o.number, unit === "" || unit === "%" ? unit : ` ${unit}`, size, pad + 2, pad, 0.4)}${row(o.name, w ? 13.5 : 16.5, "")}${row(o.line, w ? 12.5 : 14.5, `color:${o.tint ?? "#fff"}`)}${row(o.more, w ? 11.5 : 13, "font-weight:500;opacity:.86")}`;
+  return html`${number(o.number, unit === "" || unit === "%" ? unit : ` ${unit}`, size, pad + 2, pad, 0.4)}${row(o.name, w ? 13.5 : 16.5, "")}${row(o.line === undefined ? undefined : firstFit(px, w ? 12.5 : 14.5, o.line, o.line.replace(" from the ", " ")), w ? 12.5 : 14.5, `color:${o.tint ?? "#fff"}`)}${row(o.more, w ? 11.5 : 13, "font-weight:500;opacity:.86")}`;
 }
 
 const key = (t: Pick<LiveDraw, "symbol">, icon: string, side: number, style: string): TemplateResult => html`<div class="wkb" style=${`position:absolute;width:${f(side)}px;height:${f(side)}px;${style}`}>${t.symbol(icon, f(side * 0.4))}</div>`;

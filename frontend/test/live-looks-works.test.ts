@@ -92,7 +92,7 @@ describe("hot water", () => {
     expect(heatOf(draw(...tank("eco", 120, 120)))).toMatchObject({ ready: true, heats: false, line: "Ready" });
   });
   it("gives the target for a tank that says no temperature, and no level", () => {
-    expect(heatOf(draw(...tank("electric", undefined, 125)))).toMatchObject({ number: "125", line: "Set to this", water: undefined });
+    expect(heatOf(draw(...tank("electric", undefined, 125)))).toMatchObject({ number: "125", line: "Target", water: undefined });
   });
   it("is quiet when it is off, and has no number when it is away", () => {
     expect(heatOf(draw(...tank("off", 71, 120)))).toMatchObject({ off: true, heats: false, mark: undefined, line: "Off" });

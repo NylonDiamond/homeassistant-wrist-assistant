@@ -4,7 +4,7 @@
 import { type TemplateResult, html, nothing } from "lit";
 import type { LiveEntity } from "../live-tiles.js";
 import { tileKind } from "../model.js";
-import { type LiveBox, type LiveDraw, type LiveFamily, type LivePicture, type LiveStill, clamp, isGone, level, numberOf } from "./kit.js";
+import { type LiveBox, type LiveDraw, type LiveFamily, type LivePicture, type LiveStill, clamp, grown, isGone, level, numberOf } from "./kit.js";
 import { isTall, tallClimate } from "./tall.js";
 import { art, digits, listOf, minutesOf, stepDigits, textOf } from "./words.js";
 
@@ -207,7 +207,7 @@ function miniDial(s: Heat, z: number, inside: unknown): TemplateResult {
 
 const heatVars = (s: Heat) => `--c:${s.act < 0 ? COLD : s.act > 0 ? HOT : "#dfe3ea"};--lt:${s.act < 0 ? "#b5dbff" : "#ffc3a3"}`;
 
-const climate: LiveStill = (t): LivePicture => {
+const climateIn: LiveStill = (t): LivePicture => {
   const s = t.sample ? SAMPLE_HEAT : heatOf(t.entity, t.role("temperature")[0], t.role("humidity")[0]);
   const b = t.box;
   const w = b.watch;
@@ -461,6 +461,9 @@ const valve: LiveStill = (t) => {
 
 const K = ":is(.k-climate,.k-climode,.k-number,.k-select,.k-humid,.k-heater,.k-valve)";
 const W3 = ":is(.k-humid,.k-heater,.k-valve)";
+
+/** Larger than its tall size it is drawn as there and made larger as a whole. */
+const climate = grown(361, 285, climateIn);
 
 export const climateFamily: LiveFamily = {
   stills: { climate, climode, number, select, humid, heater, valve },

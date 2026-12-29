@@ -6,7 +6,7 @@ import { type TemplateResult, html, nothing } from "lit";
 import { type LiveEnergySettings, type LiveSpan, liveSpanStart } from "../live-energy.js";
 import type { LiveEntity, LiveFace } from "../live-tiles.js";
 import { art, hourWords, kilowatts, wordsOf } from "./art.js";
-import { type LiveBox, type LiveDraw, type LiveFamily, type LivePicture, type LiveStill, clamp, isGone, numberOf, rail } from "./kit.js";
+import { type LiveBox, type LiveDraw, type LiveFamily, type LivePicture, type LiveStill, clamp, grown, isGone, numberOf, rail } from "./kit.js";
 import { type TallEnergy, isTall, tallEnergy } from "./tall.js";
 import { APPLIANCE_STYLES, PLUG_STYLES, appliance, plug } from "./power.js";
 
@@ -216,7 +216,7 @@ function dayOf(t: LiveDraw, now: Flow | undefined): Pick<TallEnergy, "hours" | "
 
 const NO_FLOW: Flow = { sh: 0, sb: 0, sg: 0, bh: 0, bg: 0, gh: 0, gb: 0, home: 0 };
 
-const energy: LiveStill = (t) => {
+const energyIn: LiveStill = (t) => {
   const b = t.box;
   const w = b.watch;
   const streams = streamsOf(t);
@@ -442,6 +442,9 @@ const daychart: LiveStill = (t) => {
     ? html`<div class="row"><div class="nm sp">${name}</div><div class="val" style=${w ? "font-size:17px" : ""}>${value}</div></div>`
     : html`<div class="nm">${name}</div><div class="val" style=${`margin-top:2px${w ? ";font-size:17px" : ""}`}>${value}</div>`}</div>` };
 };
+
+/** Larger than its tall size it is drawn as there and made larger as a whole. */
+const energy = grown(361, 252, energyIn);
 
 export const energyFamily: LiveFamily = {
   stills: { energy, usebar, daychart, plug, appliance },

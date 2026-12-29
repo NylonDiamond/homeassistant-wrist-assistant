@@ -6,6 +6,7 @@ import { printOf } from "../things.js";
 import { type LiveDraw, type LiveStill, asStrip, clamp, isGone } from "../kit.js";
 import { called, f, minutesOf, scene, spell } from "./machines-kit.js";
 import { CALM, type Pair, digitsHigh, ground, number, round, run, strip, words } from "../deep.js";
+import { firstFit } from "../fit.js";
 
 export interface Job {
   name: string;
@@ -114,7 +115,7 @@ export const printjob: LiveStill = (own) => {
   return {
     cls: s.gone ? "na" : "",
     body: html`${ground(base)}${scene(b, bracket({ x: left, y: top, w: Math.max(1, W - left - right), h: Math.max(1, H - top - foot) }, s.part ?? 0, s.runs || s.done, s.runs))}
-    ${words(s.name, w ? 13 : wide ? 17 : 14.5, pad, pad - 1, wide ? W * 0.55 : W - pad * 1.6)}${number(s.number, unit, big, at, pad, 0.55)}${words(s.line, small, pad, line, W - pad * 1.6 - (key === undefined ? 0 : side))}
+    ${words(s.name, w ? 13 : wide ? 17 : 14.5, pad, pad - 1, wide ? W * 0.55 : W - pad * 1.6)}${number(s.number, unit, big, at, pad, 0.55)}${words(firstFit(W - pad * 1.6 - (key === undefined ? 0 : side), small, s.line, s.line.replace(" left", "")), small, pad, line, W - pad * 1.6 - (key === undefined ? 0 : side))}
     ${key === undefined ? nothing : round(t, key, side, `position:absolute;right:${f(pad * 0.8)}px;bottom:${f(pad * 0.8)}px`)}`,
   };
 };

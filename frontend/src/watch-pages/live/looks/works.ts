@@ -3,7 +3,7 @@
 // first load may import this file.
 
 import type { LivePlain } from "../dress/plain.js";
-import type { LiveDraw, LiveFamily } from "../kit.js";
+import { type LiveDraw, type LiveFamily, grown } from "../kit.js";
 import { heatOf, heatlevel } from "./works-heat.js";
 import { worksKit } from "../deep.js";
 import { jobOf, printjob } from "./works-print.js";
@@ -12,7 +12,8 @@ import { dayWords, solarOf, solarday } from "./works-sun.js";
 import { serversOf } from "./power-water.js";
 import { called } from "./machines-kit.js";
 
-const stills = { heatlevel, printjob, serverload, solarday };
+/** Larger than these sizes each is made larger as a whole, as in the app. */
+const stills = { heatlevel: grown(361, 185, heatlevel), printjob: grown(361, 185, printjob), serverload: grown(361, 252, serverload), solarday: grown(361, 252, solarday) };
 
 /** For a whole style, which has a picture of its own for each kind of fact. */
 const plain: Readonly<Record<string, (t: LiveDraw) => LivePlain>> = {
