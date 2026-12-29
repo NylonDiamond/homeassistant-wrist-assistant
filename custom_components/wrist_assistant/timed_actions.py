@@ -53,14 +53,29 @@ An automation can be paused the same way (the Activity tab, app repo
 Instead of ``minutes`` a start may give ``until``: ``"morning"`` (the next
 7:00 in Home Assistant's time zone) or an epoch time, at most 24 hours away.
 
-A switch that is on and has the end ``on`` is paused too (an ad blocker, app
-repo ``docs/new_subjects_plan_2026-12.md``), and must never stay off because its
-device was away for a moment. Home Assistant passes over a call to a thing that
-is unavailable, without an error. So a pause is refused then, and at its end the
-timer stays on disk until the switch took the call: it is asked again after the
-waits below, then every five minutes, and at once when it comes back, for a day
-(:data:`LATE_S`), also after a restart. The call goes out also when the switch
-says ``on``, which may be from before the pause. Its ring goes at the first try.
+An ad blocker with the end ``on`` is paused (app repo
+``docs/new_subjects_plan_2026-12.md``), and must never stay off for good. That is
+a switch the table of live tiles has the ad blocker for
+(:meth:`Hooks.is_ad_blocker`); any other switch has the timer of a light. For it:
+
+- the timer is on disk before the switch goes off. When the call fails it stays,
+  since the call may have got through all the same: with the switch off it is a
+  pause like any other, else it is not shown until a report says off, and ends
+  without a word. Only a call Home Assistant refused leaves nothing.
+- a report of ``on`` does not end it, since one may be from before the pause. The
+  timer is only not shown meanwhile. It ends early when a person, an automation
+  or a script turned the switch on, which the context of the change says
+  (``by_hand`` of :meth:`TimedActions.async_note_state`): a poll has none, and the
+  timers' own calls are told apart. Turned on at the blocker's own page is no more
+  than a report, and the call at the end changes nothing then.
+- at its end the switch is turned on whatever it says. Home Assistant passes over
+  a call to a thing that is unavailable, without an error, so a pause is refused
+  then, and at the end the timer stays on disk until the switch took the call: it
+  is asked again after the waits below, then every five minutes, and at once when
+  it comes back, for a day (:data:`LATE_S`), also after a restart. One that took
+  the call and still says off is asked a few times more.
+- who paused it was allowed to, so one who no longer is does not keep it off: it
+  is turned on as Home Assistant itself then.
 
 A siren and a media player take ``off`` alone (app repo
 ``docs/many_more_looks_plan_2026-12.md``), and a start does nothing now. At the
@@ -204,7 +219,7 @@ REASON_FAILED = "failed"
 REASON_CHANGED = "changed"
 # The waits, in seconds, before each new try of an ending that failed.
 END_RETRY_DELAYS = (10, 60, 300)
-# How long a paused switch is tried after its time, before it counts as failed.
+# How long a paused ad blocker is tried after its time, before it counts as failed.
 LATE_S = 24 * 3600
 # How long after its start a timer outlives a report that its thing still is,
 # or is again after it was away, where the timer would bring it.
@@ -253,6 +268,9 @@ class Hooks(Protocol):
         """Whether a button or a script may open, unlock, disarm or sound a
         siren (unattended.py)."""
 
+    def is_ad_blocker(self, entity_id: str) -> bool:
+        """Whether a switch is an ad blocker (``live_tiles.is_ad_blocker``)."""
+
     async def may_control(self, user_id: str | None, entity_id: str) -> bool: ...
 
     async def call(self, entity_id: str, service: str, user_id: str | None) -> None:
@@ -292,12 +310,22 @@ class Timer:
     # A player that plays a sound of the night, and was not on repeat before it:
     # what goes round now does so for that sound.
     sound: bool = False
-    # A switch this timer (or the one it took the place of) turned off, so it
-    # has to come back on. ``late``: its time is up and it is not on yet, not
-    # stored, since ``ends_at`` says it. ``tries``: how often it was asked.
+    # An ad blocker that has to come back on. The rest is not stored. ``late``:
+    # its time is up and it is not on yet, which ``ends_at`` says. ``tries``: how
+    # often it was asked, and ``took`` whether it took the call. ``unsure``: the
+    # call that turns it off failed, and it may be off all the same. ``said_on``:
+    # it said on after it was off, and nobody turned it on.
     paused: bool = False
     late: bool = False
     tries: int = 0
+    took: bool = False
+    unsure: bool = False
+    said_on: bool = False
+
+    @property
+    def is_shown(self) -> bool:
+        """Whether there is something to count down to."""
+        return not (self.late or self.unsure or self.said_on)
 
     def as_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -608,6 +636,7 @@ class TimedActions:
             )
             timer = self._timers[entity_id]
             timer.late = timer.paused and timer.ends_at <= self._hooks.now()
+            timer.said_on = timer.paused and _is_at(entity_id, end, self._hooks.state_of(entity_id))
             self._schedule(entity_id)
 
     @callback
@@ -649,8 +678,7 @@ class TimedActions:
         """The running timers as the delta reply carries them."""
         out: dict[str, dict[str, Any]] = {}
         for entity_id, timer in sorted(self._timers.items()):
-            if timer.late:
-                # Its time is up, so there is nothing to count down to.
+            if not timer.is_shown:
                 continue
             one: dict[str, Any] = {
                 "ends_at": int(round(timer.ends_at)),
@@ -736,10 +764,11 @@ class TimedActions:
         still = _domain(entity_id) in KIND_DOMAINS | END_ONLY_DOMAINS or end in RUN_ENDS
         other = end if still else _other(entity_id, end)
         act_now = not still and not _is_at(entity_id, other, state)
-        pauses = end == "on" and _domain(entity_id) == "switch"
-        if pauses and state == "unavailable":
-            # The call would be passed over, and the tile say that it is off.
-            raise TimedActionError("unavailable", "the switch does not answer now")
+        if end == "on" and _domain(entity_id) == "switch" and self._hooks.is_ad_blocker(entity_id):
+            if state == "unavailable":
+                # The call would be passed over, and the tile say that it is off.
+                raise TimedActionError("unavailable", "the switch does not answer now")
+            return await self._async_start_pause(entity_id, minutes, ends_at, act_now, user_id)
         # The old timer goes first, so the state change below cannot drop the
         # new one. A failed call puts it back: the disk still holds it.
         old = self._timers.get(entity_id)
@@ -757,7 +786,6 @@ class TimedActions:
         if ends_at is None:
             ends_at = float(round(now + minutes * 60))
         timer = Timer(entity_id, ends_at, end, user_id, now, until is not None)
-        timer.paused = pauses and (act_now or (old is not None and old.paused))
         timer.softer = softer and _domain(entity_id) == "media_player"
         timer.sound = bool(faded is not None and faded.sound if sound is None else sound)
         if faded is not None:
@@ -766,6 +794,56 @@ class TimedActions:
         self._timers[entity_id] = timer
         self._schedule(entity_id)
         await self._changed()
+        return int(timer.ends_at)
+
+    async def _async_start_pause(
+        self, entity_id: str, minutes: int | None, ends_at: float | None, act_now: bool, user_id: str | None
+    ) -> int:
+        """Pause an ad blocker: the timer first, then the switch."""
+        old, now = self._timers.get(entity_id), self._hooks.now()
+        timer = Timer(
+            entity_id, float(round(now + (minutes or 0) * 60)) if ends_at is None else ends_at, "on", user_id, now,
+            ends_at is not None, paused=True, unsure=act_now,
+        )
+        self._drop(entity_id)
+        self._timers[entity_id] = timer
+        # A stop of Home Assistant from here on leaves a timer that turns it on.
+        await self._save()
+        failure: TimedActionError | None = None
+        if act_now:
+            try:
+                await self._hooks.call(entity_id, _service(entity_id, "off"), user_id)
+            except TimedActionError as err:
+                failure = err
+            except BaseException:
+                # The request went away in the middle of the call.
+                if self._timers.get(entity_id) is timer:
+                    self._schedule(entity_id)
+                raise
+        if self._timers.get(entity_id) is not timer:
+            # Somebody ended it or started another during the call.
+            if failure is not None:
+                raise failure
+            return int(timer.ends_at)
+        if failure is not None and (failure.code != "failed" or (old is not None and old.paused)):
+            # Refused, so nothing was sent; or the pause that runs turns it on.
+            del self._timers[entity_id]
+            if old is not None:
+                self._timers[entity_id] = old
+                self._schedule(entity_id)
+            await self._save()
+            raise failure
+        if failure is None or _is_at(entity_id, "off", self._hooks.state_of(entity_id)):
+            # An error after the call got through: it is off, so it is paused.
+            timer.unsure, failure = False, None
+        if ends_at is None:
+            # The minutes count from when it is off.
+            timer.started_at = self._hooks.now()
+            timer.ends_at = float(round(timer.started_at + (minutes or 0) * 60))
+        self._schedule(entity_id)
+        await self._changed()
+        if failure is not None:
+            raise failure
         return int(timer.ends_at)
 
     def _locks_by_itself(self, entity_id: str) -> bool:
@@ -880,7 +958,7 @@ class TimedActions:
         if end == "now" and timer.paused:
             timer.ends_at = self._hooks.now()
             await self._async_resume(timer, REASON_ENDED_NOW)
-            if self._timers.get(entity_id) is timer:
+            if self._timers.get(entity_id) is timer and not timer.took:
                 raise TimedActionError("failed", "the switch does not answer; it is turned on once it does")
             return None
         if end == "now":
@@ -914,7 +992,7 @@ class TimedActions:
             timer.at = False
         # The ring's length starts again from here.
         timer.started_at = now
-        timer.late, timer.tries = False, 0
+        timer.late, timer.tries, timer.took = False, 0, False
         self._keep_or_give_back(timer, timer)
         self._schedule(entity_id)
         await self._changed()
@@ -922,10 +1000,13 @@ class TimedActions:
 
     # ── states and endings ────────────────────────────────────────────
 
-    async def async_note_state(self, entity_id: str, state: str | None, before: str | None = None) -> None:
+    async def async_note_state(
+        self, entity_id: str, state: str | None, before: str | None = None, *, by_hand: bool = False
+    ) -> None:
         """An entity's state changed, from ``before`` when that is known. A
         timer whose entity reached its end state some other way has nothing
-        left to do.
+        left to do. ``by_hand``: a person, an automation or a script changed it
+        (:func:`activity.is_by_hand`), which only a paused ad blocker asks.
 
         Only getting there counts, never being there: a timer may start on a
         door that is locked already ("Lock in 30 min", to go out in 15), and
@@ -946,14 +1027,8 @@ class TimedActions:
             if self._was_run(entity_id, state, before):
                 await self._already_there(timer)
             return
-        if timer.late:
-            if entity_id in self._ending:
-                return
-            if _is_at(entity_id, timer.end, state):
-                await self._resumed(timer)
-            elif state not in _GONE_STATES and state is not None and (before is None or before in _GONE_STATES):
-                # It is back, and still off.
-                await self._async_resume(timer)
+        if timer.paused:
+            await self._note_paused(timer, state, before, by_hand)
             return
         at = _is_at(entity_id, timer.end, state)
         was_at = timer.was_at
@@ -975,6 +1050,30 @@ class TimedActions:
             self._wait_idle(timer)
             return
         await self._already_there(timer)
+
+    async def _note_paused(self, timer: Timer, state: str | None, before: str | None, by_hand: bool) -> None:
+        """What a report says of a paused ad blocker: see the module's text."""
+        entity_id = timer.entity_id
+        if state == before or state is None or state in _GONE_STATES or entity_id in self._ending:
+            return
+        is_on = _is_at(entity_id, timer.end, state)
+        if by_hand and is_on:
+            await self._resumed(timer, REASON_TIME_UP if timer.late else REASON_ALREADY_THERE)
+        elif by_hand and (timer.unsure or timer.said_on):
+            # It was on, and somebody turns it off: for as long as they like.
+            await self._resumed(timer, REASON_CHANGED)
+        elif timer.late:
+            if is_on and timer.took:
+                await self._resumed(timer)
+            elif not timer.took or before is None or before in _GONE_STATES:
+                await self._async_resume(timer)
+        elif is_on:
+            if not timer.said_on:
+                timer.said_on = True
+                await self._changed()
+        elif timer.unsure or timer.said_on:
+            timer.unsure = timer.said_on = False
+            await self._changed()
 
     async def _already_there(self, timer: Timer) -> None:
         self._drop(timer.entity_id)
@@ -1028,8 +1127,8 @@ class TimedActions:
         await self._async_end(timer, 0)
 
     async def _async_resume(self, timer: Timer, reason: str = REASON_TIME_UP) -> None:
-        """Turn a paused switch back on. One that does not take it keeps its
-        timer, late, until it does (:data:`LATE_S`)."""
+        """Turn a paused ad blocker back on. One that does not take it keeps
+        its timer, late, until it does (:data:`LATE_S`)."""
         entity_id = timer.entity_id
         if entity_id in self._ending:
             return
@@ -1041,29 +1140,30 @@ class TimedActions:
             await self._changed()
             if self._timers.get(entity_id) is not timer:
                 return
-        state = self._hooks.state_of(entity_id)
         failure: TimedActionError | None = TimedActionError("failed", "the switch does not answer")
-        if state is not None and state != "unavailable":
+        if self._hooks.state_of(entity_id) not in (None, "unavailable"):
             self._ending[entity_id] = timer
             try:
-                await self._hooks.call(entity_id, self._service(timer), timer.user_id)
-                failure = None
-            except TimedActionError as err:
-                failure = err
+                failure = await self._call_on(timer)
             finally:
                 if self._ending.get(entity_id) is timer:
                     del self._ending[entity_id]
             if self._timers.get(entity_id) is not timer:
                 # Somebody cancelled it or started another meanwhile.
                 return
+        state = self._hooks.state_of(entity_id)
         if failure is None:
-            await self._resumed(timer, reason)
-            return
-        if failure.code != "failed" or self._hooks.now() >= timer.ends_at + LATE_S:
+            # Gone as it was asked: the call may have been passed over.
+            took = state not in (None, "unavailable")
+            if took and not timer.took:
+                timer.tries = 0
+            timer.took = took
+            if took and (_is_at(entity_id, timer.end, state) or timer.tries >= len(END_RETRY_DELAYS)):
+                await self._resumed(timer, reason)
+                return
+        elif self._hooks.now() >= timer.ends_at + LATE_S:
             _LOGGER.warning("A timer could not turn %s back on: %s", entity_id, failure.message)
-            self._drop(entity_id)
-            await self._changed()
-            self._ended(timer, REASON_FAILED)
+            await self._resumed(timer, REASON_FAILED)
             return
         if self._closed:
             return
@@ -1076,10 +1176,25 @@ class TimedActions:
 
         self._cancels[entity_id] = self._hooks.schedule(self._hooks.now() + wait, again)
 
+    async def _call_on(self, timer: Timer) -> TimedActionError | None:
+        """The call that turns it on, as who paused it, else as Home Assistant."""
+        failure: TimedActionError | None = None
+        for user_id in dict.fromkeys((timer.user_id, None)):
+            try:
+                await self._hooks.call(timer.entity_id, self._service(timer), user_id)
+                return None
+            except TimedActionError as err:
+                failure = err
+                if err.code != "not_permitted":
+                    break
+        return failure
+
     async def _resumed(self, timer: Timer, reason: str = REASON_TIME_UP) -> None:
+        """A pause is over. Of one nobody was told of, nobody is told this."""
         self._drop(timer.entity_id)
         await self._changed()
-        self._ended(timer, reason)
+        if not timer.unsure:
+            self._ended(timer, reason)
 
     async def _async_end(self, timer: Timer, attempt: int) -> None:
         """Do ``timer``'s end action, the ``attempt``-th try. A failed try
@@ -1331,6 +1446,11 @@ class HassHooks:
         from .unattended import opens_in
 
         return opens_in(self._hass, entity_id)
+
+    def is_ad_blocker(self, entity_id: str) -> bool:
+        from .live_tiles import is_ad_blocker
+
+        return is_ad_blocker({"id": entity_id, "attributes": self.attributes_of(entity_id)})
 
     def next_morning(self) -> float:
         from datetime import timedelta

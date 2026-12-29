@@ -32,6 +32,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 from .activity import SOURCE_TIMER as ACTIVITY_SOURCE_TIMER
+from .activity import is_by_hand
 from .activity import ActivityContexts
 from .api import DeltaCoordinator
 from .apns_client import APNsClient
@@ -1477,6 +1478,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
                 entity_id,
                 None if new_state is None else new_state.state,
                 None if old_state is None else old_state.state,
+                by_hand=is_by_hand(event.context, activity_contexts.source_of(event.context.id)),
             )
         )
 

@@ -108,6 +108,16 @@ class FakeHooks:
         self.fail_services: set[str] = set()
         # What may open or unlock.
         self.opening: set[str] = set()
+        # The switches that are an ad blocker.
+        self.blockers: set[str] = {"switch.pi_hole"}
+        # Whose calls Home Assistant refuses, an error after the call got
+        # through, and what runs at each call.
+        self.refused_callers: set[str] = set()
+        self.late_error = False
+        self.at_call: Any = None
+
+    def is_ad_blocker(self, entity_id: str) -> bool:
+        return entity_id in self.blockers
 
     def opens(self, entity_id: str) -> bool:
         return entity_id in self.opening
@@ -125,10 +135,18 @@ class FakeHooks:
         return user_id not in self.refused_users
 
     async def call(self, entity_id: str, service: str, user_id: str | None) -> None:
+        if self.at_call is not None:
+            self.at_call(service)
+        if user_id in self.refused_callers:
+            raise self.mod.TimedActionError("not_permitted", "this user may not control that entity")
         if self.fail_calls:
             raise self.mod.TimedActionError("failed", "device offline")
         self.calls.append((entity_id, service, user_id))
-        self.states[entity_id] = SERVICE_STATES[service]
+        if self.states.get(entity_id) != "unavailable":
+            # Home Assistant passes over a thing that is away.
+            self.states[entity_id] = SERVICE_STATES[service]
+        if self.late_error:
+            raise self.mod.TimedActionError("failed", "no answer in time")
 
     def attributes_of(self, entity_id: str) -> dict[str, Any]:
         return dict(self.attrs.get(entity_id, {}))
@@ -205,6 +223,11 @@ class Env:
 
     def change(self, entity_id: str, user: str | None = "u1", **kw: Any):
         return asyncio.run(self.timers.async_change(entity_id, user, **kw))
+
+    def note(self, entity_id: str, state: str, before: str | None = None, **kw: Any) -> None:
+        """The entity says ``state`` now."""
+        self.hooks.states[entity_id] = state
+        asyncio.run(self.timers.async_note_state(entity_id, state, before, **kw))
 
     def refused(self, call, code: str) -> None:
         with pytest.raises(self.mod.TimedActionError) as err:
@@ -346,28 +369,248 @@ def test_a_switch_that_still_says_on_is_turned_on_all_the_same(env):
 
 def test_a_pause_somebody_ended_stays_ended(env):
     end = _pause(env)
-    asyncio.run(env.timers.async_note_state(ADS, "off", "on"))
-    asyncio.run(env.timers.async_note_state(ADS, "on", "off"))
+    env.note(ADS, "off", "on")
+    env.note(ADS, "on", "off", by_hand=True)
     assert env.timers.snapshot() == {} and env.hooks.events[-1]["reason"] == "already_there"
-    env.hooks.states[ADS] = "off"
+    env.note(ADS, "off", "on", by_hand=True)
     env.hooks.run_due(end)
     assert len(env.hooks.calls) == 1
+
+
+def test_one_old_reading_does_not_end_a_pause(env):
+    end = _pause(env)
+    env.note(ADS, "off", "on")
+    # Its integration asked the blocker before it was off, and says so late.
+    env.note(ADS, "on", "off")
+    # Nothing counts down on a switch that says on.
+    assert env.timers.snapshot() == {} and env.timers.follows(ADS) and env.hooks.events == []
+    rev = env.timers.rev
+    env.note(ADS, "off", "on")
+    assert ADS in env.timers.snapshot() and env.timers.rev > rev
+    env.hooks.run_due(end)
+    assert env.hooks.calls[1:] == [(ADS, "turn_on", "u1")]
+    assert [event["reason"] for event in env.hooks.events] == ["time_up"]
+
+
+def test_a_pause_that_was_ended_at_the_blocker_itself_does_no_harm(env):
+    end = _pause(env)
+    env.note(ADS, "off", "on")
+    # On its own web page, so Home Assistant only sees that it is on.
+    env.note(ADS, "on", "off")
+    env.hooks.run_due(end)
+    assert env.hooks.calls[1:] == [(ADS, "turn_on", "u1")] and env.hooks.scheduled == {}
+    # Off for good by hand after that is somebody's choice.
+    end = _again(env)
+    env.note(ADS, "on", "off")
+    env.note(ADS, "off", "on", by_hand=True)
+    assert not env.timers.follows(ADS)
+    env.hooks.run_due(end)
+    assert env.hooks.calls == [(ADS, "turn_off", "u1")] and env.hooks.states[ADS] == "off"
+
+
+def _again(env) -> float:
+    env.hooks.calls.clear()
+    env.hooks.events.clear()
+    now = env.hooks.t
+    env.hooks.states[ADS] = "on"
+    env.start(ADS, 5, "on")
+    return now + 300
+
+
+def test_a_pause_that_worked_and_reported_an_error_still_ends(env):
+    env.hooks.states[ADS] = "on"
+    env.hooks.late_error = True
+    # It is off, so it is a pause.
+    assert env.start(ADS, 5, "on") == int(NOW + 300)
+    env.hooks.late_error = False
+    assert ADS in env.timers.snapshot()
+    env.hooks.run_due(NOW + 300)
+    assert env.hooks.states[ADS] == "on" and [event["reason"] for event in env.hooks.events] == ["time_up"]
+
+
+def test_a_pause_nobody_knows_the_end_of_is_kept_and_not_shown(env):
+    env.hooks.states[ADS] = "on"
+    env.hooks.fail_calls = True
+    env.refused(lambda: env.start(ADS, 5, "on"), "failed")
+    env.hooks.fail_calls = False
+    # It says on, and that may be from before.
+    assert env.timers.snapshot() == {} and FakeStore.files[KEY]["timers"][ADS]["paused"] is True
+    # The next reading says that it did go off.
+    env.note(ADS, "off", "on")
+    assert ADS in env.timers.snapshot()
+    env.hooks.run_due(NOW + 300)
+    assert env.hooks.calls == [(ADS, "turn_on", "u1")] and len(env.hooks.events) == 1
+
+
+def test_a_pause_that_never_was_ends_without_a_word(env):
+    env.hooks.states[ADS] = "on"
+    env.hooks.fail_calls = True
+    env.refused(lambda: env.start(ADS, 5, "on"), "failed")
+    env.hooks.fail_calls = False
+    env.hooks.run_due(NOW + 300)
+    assert env.hooks.events == [] and env.hooks.states[ADS] == "on" and not env.timers.follows(ADS)
+    # And one that somebody turns off by hand instead is theirs.
+    env.hooks.fail_calls = True
+    env.refused(lambda: env.start(ADS, 5, "on"), "failed")
+    env.hooks.fail_calls = False
+    env.note(ADS, "off", "on", by_hand=True)
+    assert not env.timers.follows(ADS) and env.hooks.scheduled == {} and env.hooks.events == []
+
+
+def test_a_longer_pause_that_fails_keeps_the_one_that_runs(env):
+    end = _pause(env)
+    env.note(ADS, "off", "on")
+    env.note(ADS, "on", "off")
+    env.hooks.fail_calls = True
+    env.refused(lambda: env.start(ADS, 30, "on"), "failed")
+    env.hooks.fail_calls = False
+    assert FakeStore.files[KEY]["timers"][ADS]["ends_at"] == end
+    env.hooks.run_due(end)
+    assert env.hooks.calls[-1] == (ADS, "turn_on", "u1") and env.hooks.scheduled == {}
+
+
+def test_a_pause_is_on_disk_before_the_switch_goes_off(env):
+    seen = []
+
+    def at_call(service: str) -> None:
+        seen.append((service, FakeStore.files.get(KEY, {}).get("timers", {}).get(ADS, {}).get("paused")))
+
+    env.hooks.at_call = at_call
+    _pause(env)
+    assert seen == [("turn_off", True)]
+    # Home Assistant stops in the middle of the call.
+    FakeStore.files.clear()
+    env.hooks.scheduled.clear()
+    env.timers = env.new_timers()
+
+    def stops(_service: str) -> None:
+        raise SystemExit
+
+    env.hooks.states[ADS], env.hooks.at_call = "on", stops
+    with pytest.raises(SystemExit):
+        env.start(ADS, 5, "on")
+    # A request that only went away leaves a timer that ends.
+    assert len(env.hooks.scheduled) == 1
+    env.hooks.scheduled.clear()
+    env.hooks.states[ADS], env.hooks.at_call = "off", None
+    env.timers = env.new_timers()
+    assert ADS in env.timers.snapshot()
+    env.hooks.run_due(NOW + 300)
+    assert env.hooks.states[ADS] == "on"
+
+
+def test_a_pause_that_is_refused_leaves_nothing(env):
+    env.hooks.states[ADS] = "on"
+    env.hooks.refused_callers.add("u1")
+    env.refused(lambda: env.start(ADS, 5, "on"), "not_permitted")
+    assert not env.timers.follows(ADS) and env.hooks.scheduled == {} and FakeStore.files[KEY]["timers"] == {}
+
+
+def test_a_pause_ends_also_when_who_paused_it_may_no_more(env):
+    end = _pause(env)
+    env.hooks.refused_callers.add("u1")
+    env.hooks.run_due(end)
+    assert env.hooks.calls[1:] == [(ADS, "turn_on", None)] and env.hooks.states[ADS] == "on"
+    assert [event["reason"] for event in env.hooks.events] == ["time_up"] and env.hooks.scheduled == {}
+
+
+def test_a_call_that_was_passed_over_is_sent_again(env):
+    end = _pause(env)
+
+    def goes(_service: str) -> None:
+        env.hooks.states[ADS] = "unavailable"
+
+    # It goes away as it is asked.
+    env.hooks.at_call = goes
+    env.hooks.run_due(end)
+    assert env.hooks.events == [] and env.timers.follows(ADS)
+    env.hooks.at_call = None
+    env.note(ADS, "off", "unavailable")
+    assert env.hooks.states[ADS] == "on" and [event["reason"] for event in env.hooks.events] == ["time_up"]
+
+
+def test_a_switch_that_still_says_off_is_asked_a_few_times_more(env):
+    end = _pause(env)
+    said: list[str] = []
+
+    def stays(service: str) -> None:
+        said.append(service)
+
+    env.hooks.at_call = stays
+    call = env.hooks.call
+
+    async def slow(entity_id: str, service: str, user_id: str | None) -> None:
+        await call(entity_id, service, user_id)
+        env.hooks.states[ADS] = "off"
+
+    env.hooks.call = slow
+    env.hooks.run_due(end)
+    assert said == ["turn_on"] and env.hooks.events == []
+    # It says on a moment later, and is not asked again.
+    env.note(ADS, "on", "off")
+    assert [event["reason"] for event in env.hooks.events] == ["time_up"] and env.hooks.scheduled == {}
+    # One that never does is not asked for a day: the call went through.
+    said.clear()
+    end = _again(env)
+    for wait in (0, 10, 60, 300, 300, 300):
+        end += wait
+        env.hooks.run_due(end)
+    assert said == ["turn_off", *["turn_on"] * 4] and len(env.hooks.events) == 1 and env.hooks.scheduled == {}
 
 
 def test_a_late_switch_that_somebody_turned_on_or_gave_up(env):
     end = _pause(env)
     env.hooks.states[ADS] = "unavailable"
     env.hooks.run_due(end)
-    asyncio.run(env.timers.async_note_state(ADS, "on", "unavailable"))
+    env.note(ADS, "on", "unavailable", by_hand=True)
     assert [event["reason"] for event in env.hooks.events] == ["time_up"] and len(env.hooks.calls) == 1
-    env.hooks.calls.clear()
-    end = env.hooks.t + 300
-    env.hooks.states[ADS] = "on"
-    env.start(ADS, 5, "on")
+    # One that comes back and says on may say so from before: it is asked too.
+    end = _again(env)
+    env.hooks.states[ADS] = "unavailable"
+    env.hooks.run_due(end)
+    env.note(ADS, "on", "unavailable")
+    assert env.hooks.calls[-1] == (ADS, "turn_on", "u1") and not env.timers.follows(ADS)
+    end = _again(env)
     env.hooks.states[ADS] = "unavailable"
     env.hooks.run_due(end)
     env.change(ADS, end="cancel")
     assert env.hooks.scheduled == {} and not env.timers.follows(ADS)
+
+
+HEATER = "switch.heater_plug"
+
+
+def test_another_switch_that_is_away_at_its_end_does_not_come_on_hours_later(env):
+    env.hooks.states[HEATER] = "on"
+    env.start(HEATER, 20, "on")
+    env.hooks.states[HEATER] = "unavailable"
+    env.hooks.run_due(NOW + 1200)
+    # Home Assistant passed the call over, and that was it.
+    assert env.hooks.calls == [(HEATER, "turn_off", "u1"), (HEATER, "turn_on", "u1")]
+    assert env.hooks.scheduled == {} and not env.timers.follows(HEATER)
+    env.hooks.t = NOW + 20 * 3600
+    env.note(HEATER, "off", "unavailable")
+    assert len(env.hooks.calls) == 2 and env.hooks.states[HEATER] == "off"
+    assert "paused" not in str(FakeStore.files[KEY])
+
+
+def test_another_switch_that_fails_is_tried_three_times_more(env):
+    env.hooks.states[HEATER] = "unavailable"
+    # Also one that is away may get a timer.
+    env.start(HEATER, 20, "on")
+    env.hooks.states[HEATER], env.hooks.fail_calls = "off", True
+    end = NOW + 1200
+    for wait in (0, 10, 60, 300):
+        assert env.hooks.events == []
+        end += wait
+        env.hooks.run_due(end)
+    assert [event["reason"] for event in env.hooks.events] == ["failed"] and env.hooks.scheduled == {}
+    # And one that says on has nothing left to do.
+    env.hooks.fail_calls = False
+    env.hooks.states[HEATER] = "off"
+    env.start(HEATER, 20, "on")
+    env.note(HEATER, "on", "off")
+    assert env.hooks.events[-1]["reason"] == "already_there" and env.hooks.scheduled == {}
 
 
 def test_resume_now(env):
