@@ -127,7 +127,7 @@ function low(t: LiveDraw, s: Grill, id: string, defs: string): TemplateResult {
     w = b.watch,
     side = w ? 9 : 12,
     order = s.on ? nearest(s) : [];
-  const shown = (s.on ? [...order, ...s.probes.map((_, i) => i).filter((i) => !order.includes(i))] : []).slice(0, b.w > 300 ? 3 : b.w > 180 ? 2 : 1).map((i) => s.probes[i]!);
+  const shown = (s.on ? [...order, ...s.probes.map((_, i) => i).filter((i) => !order.includes(i))] : []).slice(0, b.w > 480 ? 4 : b.w > 300 ? 3 : b.w > 180 ? 2 : 1).map((i) => s.probes[i]!);
   if (shown.length === 0)
     return html`<div class="pad" style=${`flex-direction:row;align-items:center;gap:${w ? 8 : 11}px;padding:0 ${side}px`}>
       <div class="well">${t.symbol("flame.fill", w ? 15 : 19)}</div>
@@ -185,7 +185,7 @@ function columns(b: LiveBox, s: Grill, id: string, defs: string): TemplateResult
     const wide = (b.w - 2 * side) / Math.ceil(N / rows),
       high = (b.h - head - under + (w ? 0 : 6)) / rows - (w ? 0 : 6) - words - (w ? (tight ? 6 : 8) : 10);
     // A full disc is whole, a ring is open at its foot.
-    return Math.max(6, Math.min(wide / 2 - (tight ? 2 : w ? 3 : 2) - (tall && wide > 180 ? 12 : 0), high / 1.86, !tall ? Infinity : (high + 8 - Math.max(0, Math.min(14, (high - 92) * 0.4) + Math.max(0, high - 300) * 0.05)) / 2));
+    return Math.max(6, Math.min(wide / 2 - (tight ? 2 : w ? 3 : 2) - (tall && wide > 180 ? 12 : !w && b.w > 370 ? 5 : 0), high / 1.86, !tall ? Infinity : (high + 8 - Math.max(0, Math.min(14, (high - 92) * 0.4) + Math.max(0, high - 300) * 0.05)) / 2));
   };
   let rows = 1;
   for (let more = 2; tall && more <= N; more++) if (radius(more) > radius(rows) * 1.2) rows = more;

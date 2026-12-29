@@ -176,7 +176,7 @@ const babydayIn: LiveStill = (t) => {
 };
 
 /** On an iPad it is the ring the mock drew, larger with all that is on it. */
-export const babyday: LiveStill = grown(361, 240, babydayIn);
+export const babyday: LiveStill = grown(420, 240, babydayIn);
 
 export const BABY_STYLES = `
 .k-babylog{--c:${SLEEP};background:linear-gradient(155deg,#ffffff1c,#ffffff0c)}.wx .k-babylog{background:none;box-shadow:none}
