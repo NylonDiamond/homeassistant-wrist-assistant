@@ -21,7 +21,7 @@ import re
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
-from .live_pages_more import _opens as _is_named_so
+from .live_home import opens as _is_named_so
 from .live_tiles import has_word
 
 _MORE_WORDS = (
