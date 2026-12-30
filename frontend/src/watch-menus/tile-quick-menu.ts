@@ -848,7 +848,7 @@ export class WaTileQuickMenu extends LitElement {
         <div class="qs-look">
           <div class="ts-stack">${symbolField({ icons: host.icons, symbols: host.symbols }, typeof slot.icon === "string" ? slot.icon : "",
             (v) => this.edit(set, (d) => setWatchMenuSlotIcon(d, ref, id, v)), `qm:icon:${id}`,
-            { tint: typeof slot.color === "string" ? slot.color : def?.color })}</div>
+            { plainNames: true, tint: typeof slot.color === "string" ? slot.color : def?.color })}</div>
           <div class="ts-no-alpha ts-stack">${colorField("Color", typeof slot.color === "string" ? slot.color : undefined,
             (v) => { if (v !== undefined) this.edit(set, (d) => setWatchMenuSlotColor(d, ref, id, v)); }, false, def?.color)}</div>
         </div>

@@ -245,7 +245,7 @@ function switcherDetailRows(host: SwitcherSettingsHost): TemplateResult {
         title=${`The ${device} picks one from the page's first tile`} @click=${() => write(host, (d) => setWatchPageSwitcherIcon(d, host.pageId, ""))}>Automatic icon</button>
     </div>
     ${typingRow(host, "switcherIcon", symbolField({ icons: host.icons, symbols: host.symbols, device: hostDevice(host), platform: host.platform }, typed(host, "switcherIcon") ?? s.switcherIcon ?? "", setIcon, "sw:switcher-icon",
-      { emptyText: `Picked by the ${device}`, tint: s.switcherColor }))}`}
+      { plainNames: true, emptyText: `Picked by the ${device}`, tint: s.switcherColor }))}`}
     ${colorPickerView({
       label: "Color",
       color: s.switcherColor,

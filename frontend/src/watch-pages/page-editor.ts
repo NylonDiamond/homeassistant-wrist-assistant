@@ -3243,7 +3243,7 @@ export class WaPageEditor extends LitElement {
     const simple = (d: WatchPagesDocument, look: PageLook) => setWatchPageDress(withPageLook(d, id, look), id, undefined);
     return html`<div class="pgp-looks" role="radiogroup" aria-label="Look" @pointerleave=${() => endPageTry(host)}
       @focusout=${(e: FocusEvent) => { const to = e.relatedTarget; if (!(to instanceof Node && (e.currentTarget as HTMLElement).contains(to))) endPageTry(host); }}>
-      ${!editable ? nothing : html`<h4 class="tl-gt">Simple</h4><div class="pb-looks">${pageLooksOffered(now).map(({ id: look, label, title }) => card(look, label, title, look === now && dress === undefined, (d) => simple(d, look), () => this.moves.look(look, (d) => setWatchPageDress(d, id, undefined))))}</div>`}
+      ${!editable ? nothing : html`<h4 class="tl-gt">Simple</h4><div class="pb-looks">${pageLooksOffered(now).map(({ id: look, label, title }) => card(look, label, title, look === now && dress === undefined, (d) => simple(d, look), () => this.moves.look(look, (d) => setWatchPageDress(d, id, undefined))))}</div>${watchPageTiles(stored).some(isLiveTile) ? html`<div class="hint keep">These change simple tiles only. A tile with a design of its own stays as it is.</div>` : nothing}`}
       <h4 class="tl-gt">Styles</h4><div class="pb-looks">${editable ? nothing : card("own", "The app's own", "", dress === undefined, (d) => setWatchPageDress(d, id, undefined), () => this.edit(setWatchPageDress(from(), id, undefined)))}${offeredDresses(dress).map((one) => card(one.id, one.name, `Every tile and the page in ${one.name}`, dress === one.id, (d) => setWatchPageDress(d, id, one.id), () => this.edit(setWatchPageDress(from(), id, one.id))))}</div>
       ${styleOffNote(host, dress)}
     </div>

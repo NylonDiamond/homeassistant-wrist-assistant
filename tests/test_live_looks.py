@@ -378,6 +378,19 @@ def test_the_new_subjects_need_a_newer_build_still(version, build, platform, kin
     assert lt.draws_looks(version, build, platform, kind) or not subjects
 
 
+@pytest.mark.parametrize(
+    ("version", "build", "platform", "kind", "slides"),
+    [
+        ("3.3.0", "10", "ios", "iphone", False), ("3.3.0", "11", "ios", "iphone", True), ("3.3.0", "10", None, "watch", False),
+        ("3.3.0", "11", None, "watch", True), ("3.3.1", "1", None, "watch", True), (None, None, None, "watch", False),
+        ("3.3.0", "7", "android", "iphone", False), ("3.3.0", "8", "android", "iphone", True),
+        ("3.3.0", "100000007", "wearos", "watch", False), ("3.3.0", "100000008", "wearos", "watch", True),
+    ],
+)
+def test_a_tiles_own_slide_needs_a_newer_build_still(version, build, platform, kind, slides) -> None:
+    assert lt.draws_slides(version, build, platform, kind) is slides
+
+
 def test_an_app_without_the_new_subjects_gets_none(monkeypatch) -> None:
     assert lt.SUBJECT_FACES <= lt.LOOK_FACES
     monkeypatch.setattr(lt, "SUBJECT_FACES", frozenset({"smokelamp", "brickfire"}))

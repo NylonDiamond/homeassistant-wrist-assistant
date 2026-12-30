@@ -103,10 +103,11 @@ MIN_LOOKS_BUILD: dict[str, int] = {"ios": 7, "watchos": 7, "android": 7, "wearos
 # And for what :func:`needs_subjects` names.
 MIN_SUBJECTS_VERSION: dict[str, tuple[int, int, int]] = dict.fromkeys(MIN_APP_VERSION, (3, 3, 0))
 MIN_SUBJECTS_BUILD: dict[str, int] = {"ios": 10, "watchos": 10, "android": 8, "wearos": 100000008}
-# And the first build that reads a tile's own hold and slide (SLIDE_KEY). Only
-# the panel asks for it (MIN_BUILD_FOR_SLIDES in version.ts): an older app, and
-# every Android one, passes the key over and does what the design does.
-MIN_SLIDES_BUILD: dict[str, int] = {"ios": 11, "watchos": 11}
+# And the first build that reads a tile's own hold and slide (SLIDE_KEY; the
+# panel has the same in MIN_BUILD_FOR_SLIDES of version.ts): an older app passes
+# the key over and does what the design does.
+MIN_SLIDES_VERSION: dict[str, tuple[int, int, int]] = dict.fromkeys(MIN_APP_VERSION, (3, 3, 0))
+MIN_SLIDES_BUILD: dict[str, int] = {"ios": 11, "watchos": 11, "android": 8, "wearos": 100000008}
 
 # The domains whose entities are told apart by their device class.
 _CLASSED = frozenset({"sensor", "binary_sensor", "cover", "media_player", "event"})
@@ -134,6 +135,12 @@ def draws_subjects(app_version: Any, app_build: Any, platform: Any, kind: str | 
     """Whether a device draws the tiles for new subjects too, as
     :func:`draws_looks` reads its stored version."""
     return _is_from(app_version, app_build, platform, kind, MIN_SUBJECTS_VERSION, MIN_SUBJECTS_BUILD)
+
+
+def draws_slides(app_version: Any, app_build: Any, platform: Any, kind: str | None) -> bool:
+    """Whether a device reads what a hold and a slide sets on a tile
+    (``slide``), as :func:`draws_looks` reads its stored version."""
+    return _is_from(app_version, app_build, platform, kind, MIN_SLIDES_VERSION, MIN_SLIDES_BUILD)
 
 
 def _is_from(

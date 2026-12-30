@@ -34,14 +34,14 @@ import {
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, WATCH_SCREENS_KEY, tileEntityId, tileKind, watchPageId, watchPageName, watchPageTiles, watchPagesOf } from "./model.js";
 import { type TileSettingsHost, applyMoved, hostDevice, watchLinkDocument } from "./editor-host.js";
 import { sameWatchId } from "./edit.js";
-import type { TileSize } from "./page-moving.js";
+import type { SettingMoves, TileSize } from "./page-moving.js";
 import { roomAreas } from "./new-page-sheet.js";
 import { commit, fieldNote, linkButton, menuField, typed, typedNumber, typingField } from "./tile-settings.js";
 import { OWN_DESIGN, type LookDoes, SLIDE_KEY, type SlideWay, hostFor, lookDoes, onePlain, slideIsStart, slideSetup, slideStart, slideStored } from "./look-does.js";
 import { WATCH_TILE_CONTROL_ABSENT, setWatchTileControl, watchTileControl } from "./tile-control-model.js";
 import { REMOVE, setKey } from "./tile-settings-model.js";
 import { watchLinkTargetPages } from "./tile-new.js";
-import { type TileLook, type TileLooks, liveLook, tileInLook, tileLookKey, tileLookSize, tileLooksFor, tileLooksNote, withTileLook } from "./tile-looks.js";
+import { type TileLook, type TileLooks, liveLook, tileInLook, tileLookKey, tileLookSize, tileLookSizesInstead, tileLooksFor, tileLooksNote, withTileLook } from "./tile-looks.js";
 import { renderLookCards } from "./tile-look-cards.js";
 import { bareKey, lookGroups, recommended, sizeOnPage, wearsLook, withLookDress } from "./look-groups.js";
 
@@ -404,15 +404,15 @@ const sameRects = (a: Rects, b: Rects) => a.size === b.size && [...a].every(([id
 /** Trying designs starts each time from the page as it stood before the first
  * one, so a tile and its neighbors get their size and place back. Anything the
  * person moves in between is the new start. */
-function fromBefore(host: TileSettingsHost, ids: string, make: (document: WatchPagesDocument) => { next: WatchPagesDocument; sizes: TileSize[] }): void {
+function fromBefore(host: TileSettingsHost, ids: string, make: (document: WatchPagesDocument) => { next: WatchPagesDocument } & Pick<SettingMoves, "sizes" | "instead">): void {
   const key = `pane:before:${host.pageId}`;
   const held = host.uiState.get(key) as { ids: string; before: Rects; after: Rects } | undefined;
   const now = rectsOf(host.page);
   const before = held !== undefined && held.ids === ids && sameRects(held.after, now) ? held.before : now;
   let start = host.document;
   if (before !== now) for (const [id, rect] of before) RECT.forEach((k, i) => { if (now.get(id)?.[i] !== rect[i]) start = setKey(start, host.pageId, id, k, () => rect[i]); });
-  const { next, sizes } = make(start);
-  applyMoved(host, next, { sizes });
+  const { next, ...moves } = make(start);
+  applyMoved(host, next, moves);
   host.uiState.set(key, { ids, before, after: rectsOf(host.page) });
 }
 
@@ -492,14 +492,14 @@ export function renderLooks(host: TileSettingsHost, title: string, all?: readonl
     host.endCoalesce();
     fromBefore(host, tiles.map((t) => String(t.id)).join(), (document) => {
       let next = document;
-      const sizes = [];
+      const sizes: TileSize[] = [], now = tiles.map((tile) => tileIn(document, host.pageId, String(tile.id)) ?? tile);
       for (const tile of tiles) {
         const id = String(tile.id);
         const size = tileLookSize(look, device, tileIn(document, host.pageId, id) ?? tile);
         if (size !== undefined) sizes.push(size);
         next = keepSlide(host, withLookDress(withTileLook(host.hass, next, host.pageId, id, look), host.pageId, id, look, host.page), id, tile, look);
       }
-      return { next, sizes };
+      return { next, sizes, instead: tileLookSizesInstead(look, device, now) };
     });
   };
   return html`<div class="lv-looks"><div class="ts-sub-h"><span>${title}</span><small>${[...looks.live, ...looks.plain].find((look) => look.key === now)?.name}</small></div>${renderLookCards({

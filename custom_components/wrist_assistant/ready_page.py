@@ -591,6 +591,14 @@ def device_draws_subjects(entry: Any, kind: str) -> bool:
     return draws_subjects(*(getattr(entry, name, None) for name in ("app_version", "app_build", "platform")), kind)
 
 
+def device_draws_slides(entry: Any, kind: str) -> bool:
+    """Whether a paired device reads what a hold and a slide sets on a tile, by
+    its stored version (``live_tiles.draws_slides``)."""
+    from .live_tiles import draws_slides
+
+    return draws_slides(*(getattr(entry, name, None) for name in ("app_version", "app_build", "platform")), kind)
+
+
 async def async_ready_choices(
     hass: Any, newer: bool | None = None, looks: bool | None = None, device_kind: str = "iphone",
     subjects: bool | None = None,

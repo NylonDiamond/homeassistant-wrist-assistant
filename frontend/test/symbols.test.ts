@@ -6,7 +6,7 @@
 // duplicates inside a category, and what search and recents actually return.
 
 import { describe, expect, it } from "vitest";
-import { CURATED_SYMBOLS, SYMBOL_CATEGORIES, SymbolBrowser, searchSymbols } from "../src/symbols.js";
+import { CURATED_SYMBOLS, SYMBOL_CATEGORIES, SymbolBrowser, plainSymbolName, searchSymbols } from "../src/symbols.js";
 import { cupertinoToSF, sfToCupertino } from "../src/icons.js";
 
 /** Apple's names are lowercase words joined by dots. A hyphen or capital here
@@ -180,5 +180,18 @@ describe("SymbolBrowser", () => {
     browser.noteUsed("   ");
     expect(browser.recent).toEqual([]);
     expect(changed()).toBe(0);
+  });
+});
+
+describe("an icon's name in words", () => {
+  it("reads as a person says it", () => {
+    expect(["lightbulb.led.fill", "lightbulb.slash.fill", "fan.ceiling.fill", "gearshape", "iphone", "mdi:ceiling-light-outline", "outline"].map(plainSymbolName))
+      .toEqual(["Light bulb LED, filled", "Light bulb off, filled", "Fan ceiling, filled", "Gear", "iPhone", "Ceiling light, outline", "Outline"]);
+  });
+
+  it("is another for every icon of the starting list, and never a code", () => {
+    const names = CURATED_SYMBOLS.map(plainSymbolName);
+    expect(new Set(names).size).toBe(names.length);
+    for (const name of names) expect(name).toMatch(/^(?:[A-Z0-9]|iP|hi-fi)[^._:]*$/);
   });
 });

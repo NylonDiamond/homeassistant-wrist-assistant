@@ -21,7 +21,8 @@ pages_list                                      pages: [{page_id, device_kind,
                                                 device_kind, form,
                                                 screen_size, app_version,
                                                 draws_live, draws_looks,
-                                                draws_subjects
+                                                draws_subjects,
+                                                draws_slides
 page_get       page_id, since_revision?         page, revision, device_kind,
                                                 owners, editable; or
                                                 unchanged, revision
@@ -118,6 +119,7 @@ from .ready_page import (
     build_ready_page,
     device_draws_live,
     device_draws_looks,
+    device_draws_slides,
     device_draws_subjects,
 )
 from .watch_config_store import WatchConfigStoreError
@@ -299,6 +301,7 @@ def _pages_list(call: _Call) -> dict[str, Any]:
         "draws_live": device_draws_live(entry, kind),
         "draws_looks": device_draws_looks(entry, kind),
         "draws_subjects": device_draws_subjects(entry, kind),
+        "draws_slides": device_draws_slides(entry, kind),
     }
 
 

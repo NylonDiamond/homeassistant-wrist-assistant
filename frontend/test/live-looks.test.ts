@@ -14,11 +14,12 @@ import { liveFace, liveFacesWithoutEntity, liveRole, liveWithoutSecrets } from "
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
 import { pageShareText } from "../src/watch-pages/page-share.js";
 import { lookStepTo } from "../src/watch-pages/tile-look-cards.js";
-import { tileInLook, tileLookBig, tileLookFirst, tileLookKey, tileLookSize, tileLookWide, tileLooksFor, withTileLook } from "../src/watch-pages/tile-looks.js";
+import { liveLook, tileInLook, tileLookBig, tileLookFirst, tileLookKey, tileLookSize, tileLookSizesInstead, tileLookWide, tileLooksFor, withTileLook } from "../src/watch-pages/tile-looks.js";
 import { renderTileInspector } from "../src/watch-pages/tile-settings.js";
 import { loadLiveDresses } from "../src/watch-pages/live/dress/load.js";
 import { OWN_DESIGN, onePlain } from "../src/watch-pages/look-does.js";
 import { lookGroups, recommended } from "../src/watch-pages/look-groups.js";
+import { movePageOf, withSettingMoves } from "../src/watch-pages/page-moving.js";
 import { openPane } from "./every-pane.js";
 
 const one = (entity_id: string, state: string, attributes: Record<string, unknown> = {}) => ({ entity_id, state, attributes });
@@ -182,6 +183,21 @@ describe("the Design tab", () => {
     expect(shown.filter(([, on]) => on === "true")).toEqual([["dimmer", "true"]]);
     expect(text.match(/>Recommended</g)).toHaveLength(1);
     expect(text.match(/>Customizable</g)).toHaveLength(1);
+  });
+
+  it("gives several lamps of one size one new size", () => {
+    const lights = (count: number, cols: number, rows: number) => Array.from({ length: count }, (_, i) => ({ id: `L${i}`, entityId: "light.sofa", gridCol: (i * cols) % 12, gridRow: Math.floor((i * cols) / 12) * rows, colSpan: cols, rowSpan: rows }));
+    for (const items of [lights(4, 3, 3), lights(3, 4, 3), lights(4, 6, 2), lights(8, 3, 3)]) {
+      const page = doc(...items), before = (page.pages as WatchPage[])[0]!;
+      for (const key of ["lamp", "toggle", "pullcord", "chandelier", "litnumber", "neonname", "eclipse"]) {
+        const one = liveLook(liveFace(key)!), sizes = items.flatMap((t) => tileLookSize(one, "iphone", t as unknown as WatchPageTile) ?? []);
+        const { document } = withSettingMoves(before, page, "P", (p) => ({ ...movePageOf(p, "iphone", 1, {}), one: false }), { sizes, instead: tileLookSizesInstead(one, "iphone", items as unknown as WatchPageTile[]) }, {});
+        const made = (document!.pages as WatchPage[])[0]!.items as WatchPageTile[];
+        expect(new Set(made.map((t) => `${t.colSpan}x${t.rowSpan}`)).size, `${items.length} of ${items[0]!.colSpan} by ${items[0]!.rowSpan} as ${key}`).toBe(1);
+      }
+    }
+    // Tiles that differ to begin with have no size they all go to.
+    expect(tileLookSizesInstead(look("light.sofa", "lamp"), "iphone", [...lights(1, 3, 3), ...lights(1, 6, 2)] as unknown as WatchPageTile[])).toEqual([]);
   });
 
   it("gives the tile the room a look needs, and lies on no other", () => {

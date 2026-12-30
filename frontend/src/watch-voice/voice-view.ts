@@ -458,7 +458,7 @@ function renderPhraseEditor(host: VoiceViewHost, phrase: JsonObject, previewTool
   const lookBody = html`<fieldset class="vo-rows" ?disabled=${host.busy} aria-label="Look">
     ${String(phrase.displayMode ?? "icon") !== "icon" ? nothing : row(symbolField({ icons: host.icons, symbols: host.symbols }, typeof phrase.icon === "string" ? phrase.icon : "",
       (v) => set("icon", v, true), `vo:icon:${id}`,
-      { tint: color }), undefined, { cls: "vo-stack" })}
+      { plainNames: true, tint: color }), undefined, { cls: "vo-stack" })}
     ${row(colorField("Color", isPlainVoiceColor(color) ? color : undefined,
       (v) => { if (v !== undefined) set("color", v, true); }, false, VOICE_KEYS.newPhrase.color),
       special === undefined ? undefined : `${special}, which the panel does not offer. Picking a color here replaces it.`, { cls: "vo-no-alpha" })}

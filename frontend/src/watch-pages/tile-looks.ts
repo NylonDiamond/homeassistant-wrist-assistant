@@ -109,6 +109,16 @@ export function tileLookSize(look: TileLook, device: LiveDevice, tile: WatchPage
   return { id: String(tile.id ?? ""), cols: size.colSpan, rows: size.rowSpan };
 }
 
+/** The other sizes several tiles of one size can all take in a look, the
+ * nearest to what they have first. None where they differ to begin with. */
+export function tileLookSizesInstead(look: TileLook, device: LiveDevice, tiles: readonly WatchPageTile[]): (readonly [number, number])[] {
+  const { face } = look, cols = Number(tiles[0]?.colSpan) || 1, rows = Number(tiles[0]?.rowSpan) || 1;
+  if (face === undefined || tiles.length < 2 || !tiles.every((t) => Number(t.colSpan) === cols && Number(t.rowSpan) === rows)) return [];
+  const { first, drawn } = face.size[device];
+  const near = [...drawn].map(([c, r]) => [c, r] as const).sort((a, z) => Math.abs(a[0] - cols) - Math.abs(z[0] - cols));
+  return [[cols, first[1]] as const, ...near].filter(([c, r]) => liveSizeFits(face, device, c, r));
+}
+
 /** How big a new tile of the look is. */
 export function tileLookFirst(look: TileLook, device: LiveDevice, kind: string): { colSpan: number; rowSpan: number } {
   if (look.face !== undefined) {

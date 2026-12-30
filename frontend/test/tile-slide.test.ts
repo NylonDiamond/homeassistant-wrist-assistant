@@ -204,12 +204,14 @@ it("a tap is said as a person would", () => {
 });
 
 describe("an older app", () => {
-  const phone = { ownerId: "a", kind: "iphone", name: "Phone", appVersion: "3.3.0", appBuild: "10", platform: "ios" }, android = { ...phone, name: "Pixel", appBuild: "9999", platform: "android" };
+  const phone = { ownerId: "a", kind: "iphone", name: "Phone", appVersion: "3.3.0", appBuild: "10", platform: "ios" }, android = { ...phone, name: "Pixel", appBuild: "7", platform: "android" };
   it("keeps the slide of the design", () => {
     expect(slidesFor("3.3.0", "11")).toBe(true);
     expect(slidesFor("3.3.0", "10")).toBe(false);
     expect(slidesFor("3.4.0", "1")).toBe(true);
-    expect(slidesFor("3.4.0", "9999", true)).toBe(false);
+    // The Android apps count their own builds, and a Wear OS one is far above.
+    expect(slidesFor("3.3.0", "8", true)).toBe(true);
+    expect(slidesFor("3.3.0", "7", true)).toBe(false);
     type Devices = Parameters<typeof slidesOffText>[0];
     expect(slidesOffText([{ ...phone, appBuild: "11" }] as unknown as Devices)).toBeUndefined();
     expect(slidesOffText([phone] as unknown as Devices)).toBe("Phone needs a newer HouseLit to pick what each way sets.");

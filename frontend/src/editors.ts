@@ -399,7 +399,7 @@ import {
 import { deviceAreaId, productName, type HassEntityState, type HassLike } from "./ha-api.js";
 import { MIN_ZOOM, familyTitle, type IconProvider } from "./renderer.js";
 import { IMAGE_UPLOAD_ACCEPT, encodeInlinePicture, formatKiB } from "./inline-image.js";
-import { CURATED_SYMBOLS, MDI_PREFIX, SYMBOL_CATEGORIES, SymbolBrowser, searchSymbols, type SymbolPack } from "./symbols.js";
+import { CURATED_SYMBOLS, MDI_PREFIX, SYMBOL_CATEGORIES, SymbolBrowser, plainSymbolName, searchSymbols, type SymbolPack } from "./symbols.js";
 import { alignFrame, centerFrame, isAligned, isCentered, typedFrame, type AlignEdge, type CenterAxis } from "./interact.js";
 import {
   DESIGN_BOX,
@@ -1974,14 +1974,14 @@ export function symbolCount(shown: number, matches: number, searching: boolean, 
 /** One glyph in the recent strip. The name is the tooltip and the accessible
  * name, not a caption: SF names run long and wrapped mid-word under every
  * tile. It shows as text only when there is no glyph to draw (no icon pack). */
-function symbolTile(host: SymbolFieldHost, name: string, selected: boolean, pick: (n: string) => void): TemplateResult {
+function symbolTile(host: SymbolFieldHost, name: string, selected: boolean, pick: (n: string) => void, text = name): TemplateResult {
   // The color passed here is overridden by CSS `currentColor`, which wins over
   // the presentation attribute the provider writes, so tiles follow the theme.
   const glyph = host.icons.render(name, 22, "#FFFFFF");
-  return html`<button type="button" class="sym ${selected ? "on" : ""}" title=${name} aria-label=${name}
+  return html`<button type="button" class="sym ${selected ? "on" : ""}" title=${text} aria-label=${text}
     aria-pressed=${selected ? "true" : "false"} @click=${() => pick(name)}>
     ${glyph === undefined
-      ? html`<span class="sym-name">${name}</span>`
+      ? html`<span class="sym-name">${text}</span>`
       : html`<span class="sym-glyph">${glyph}</span>`}
   </button>`;
 }
@@ -1989,12 +1989,12 @@ function symbolTile(host: SymbolFieldHost, name: string, selected: boolean, pick
 /** One row of the dropdown list: the glyph, then its name, the way Home
  * Assistant's own icon picker lists them. A row keeps the `sym` class of the
  * old grid tile, which is what a host listening for a pick looks for. */
-function symbolLine(host: SymbolFieldHost, name: string, selected: boolean, pick: (n: string) => void, text = name): TemplateResult {
+function symbolLine(host: SymbolFieldHost, name: string, selected: boolean, pick: (n: string) => void, text = name, plain = false): TemplateResult {
   const glyph = host.icons.render(name, 20, "#FFFFFF");
   return html`<button type="button" role="option" class="sym sym-line ${selected ? "on" : ""}" title=${name}
     aria-selected=${selected ? "true" : "false"} @click=${() => pick(name)}>
     <span class="sym-glyph">${glyph ?? nothing}</span>
-    <span class="sym-line-name mono">${text}</span>
+    <span class="sym-line-name ${plain ? "" : "mono"}">${text}</span>
   </button>`;
 }
 
@@ -2022,13 +2022,14 @@ function symbolWell(
   current: string,
   pick: (n: string) => void,
   custom: TemplateResult | typeof nothing,
+  plain: boolean,
 ): TemplateResult {
   return html`<div class="sym-well ${host.icons.available() ? "" : "named"}">
     ${recent.length === 0 ? nothing : html`<div class="sym-sec">Recent</div>
-      <div class="sym-grid recent">${recent.map((n) => symbolTile(host, n, n === current, pick))}</div>
+      <div class="sym-grid recent">${recent.map((n) => symbolTile(host, n, n === current, pick, plain ? plainSymbolName(n) : n))}</div>
       <div class="sym-sec">All</div>`}
     ${custom}
-    <div class="sym-list" role="listbox">${shown.map((n) => symbolLine(host, n, n === current, pick))}</div>
+    <div class="sym-list" role="listbox">${shown.map((n) => symbolLine(host, n, n === current, pick, plain ? plainSymbolName(n) : n, plain))}</div>
   </div>`;
 }
 
@@ -2055,6 +2056,9 @@ export interface SymbolFieldOptions {
   defaultOpen?: boolean;
   /** Only names there are: half a word typed is never offered as an icon. */
   known?: boolean;
+  /** Says icons in words ("Light bulb, filled") in place of their names. A row
+   * still tells its name when pointed at, and a search takes either. */
+  plainNames?: boolean;
   /** False drops the x, for a host with its own way back to no icon (the
    * tile's No icon and Default chips) or with no such thing as none. */
   clearable?: boolean;
@@ -2129,7 +2133,7 @@ export function symbolField(
   key: string,
   opts: SymbolFieldOptions = {},
 ): TemplateResult {
-  const { setPath, label = "Icon", defaultOpen = false, clearable = true } = opts;
+  const { setPath, label = "Icon", defaultOpen = false, clearable = true, plainNames = false } = opts;
   const tint = iconTint(opts.tint);
   const browser = host.symbols;
   const open = browser.isOpen(key, defaultOpen);
@@ -2240,7 +2244,7 @@ export function symbolField(
         ${symbolSearch(browser, key, query, showing === "mdi" ? "Search Material Design icons, or type a name" : "Search icons, or type a name", enter)}
         ${category}
       </div>
-      ${symbolWell(host, recent, shown, current, pick, custom)}
+      ${symbolWell(host, recent, shown, current, pick, custom, plainNames)}
       ${foot}
       ${notes}
     </div>`;
@@ -2272,7 +2276,7 @@ export function symbolField(
   const shownName = empty ? opts.emptyGlyph : current;
   // A Custom SVG layer's marker is not a name anything can draw.
   const glyph = shownName === undefined || shownName === CUSTOM_SVG_SYMBOL ? undefined : host.icons.render(shownName, 18, "#FFFFFF");
-  const boxText = empty ? (opts.emptyText ?? "Choose an icon") : current;
+  const boxText = empty ? (opts.emptyText ?? "Choose an icon") : plainNames ? plainSymbolName(current) : current;
 
   return html`<div class="field sym-field ${open ? "open" : ""} ${label === "" ? "no-label" : ""} ${tint === undefined ? "" : "tinted"}"
     style=${tint === undefined ? "" : `--sym-tint:${tint}`} data-sym-key=${key} @keydown=${onKey}>
@@ -2282,7 +2286,7 @@ export function symbolField(
         <button type="button" class="sym-pick" aria-haspopup="listbox" aria-expanded=${open ? "true" : "false"}
           title=${empty ? boxText : `${current}\nClick to change`} @click=${toggleMenu}>
           <span class="sym-now ${glyph === undefined ? "none" : ""}">${glyph ?? uiIcon("icon")}</span>
-          <span class="sym-now-name ${empty ? "empty" : "mono"}">${boxText}</span>
+          <span class="sym-now-name ${empty ? "empty" : plainNames ? "" : "mono"}">${boxText}</span>
           <span class="sym-caret" aria-hidden="true">${uiIcon("down")}</span>
         </button>
         ${clearable && !empty

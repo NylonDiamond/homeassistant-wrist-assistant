@@ -248,6 +248,9 @@ export interface TileSize {
  * asks for, or `replaced`, tiles taken out for others that take their place. */
 export interface SettingMoves {
   sizes?: readonly TileSize[];
+  /** Other sizes for all of `sizes`, tried in turn where a row leaves some of
+   * them another size than the rest. */
+  instead?: readonly (readonly [cols: number, rows: number])[];
   replaced?: true;
 }
 
@@ -351,7 +354,22 @@ export function withSettingMoves(before: WatchPage, next: WatchPagesDocument, pa
   const page = watchPagesOf(shownDocument(next)).find((p) => sameWatchId(p.id, pageId));
   if (page === undefined) return { document: next };
   if (moves.replaced === true) return withTilesReplaced(before, next, pageId, on(before), states);
-  return withTileSizes(next, pageId, on(page), moves.sizes ?? []);
+  const { sizes = [], instead = [] } = moves;
+  const got = withTileSizes(next, pageId, on(page), sizes);
+  if (sizes.length < 2 || instead.length === 0 || spansOf(got, pageId, sizes).size === 1) return got;
+  for (const [cols, rows] of instead) {
+    const other = withTileSizes(next, pageId, on(page), sizes.map(({ id }) => ({ id, cols, rows })));
+    const [span = "", ...others] = spansOf(other, pageId, sizes), [wide = 0, tall = 0] = span.split(" ").map(Number);
+    if (others.length === 0 && wide >= cols && tall >= rows) return other;
+  }
+  return got;
+}
+
+/** Every size the tiles of `sizes` came out at. */
+function spansOf({ document }: MovedEdit, pageId: string, sizes: readonly TileSize[]): Set<string> {
+  const page = document === undefined ? undefined : watchPagesOf(document).find((p) => sameWatchId(p.id, pageId));
+  const tiles = page === undefined ? [] : watchPageTiles(page).filter((t) => sizes.some(({ id }) => sameWatchId(t.id, id)));
+  return new Set(tiles.map((t) => `${t.colSpan} ${t.rowSpan}`));
 }
 
 // ── the words ────────────────────────────────────────────────────────────

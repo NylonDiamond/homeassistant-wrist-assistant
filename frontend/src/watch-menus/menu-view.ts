@@ -1111,7 +1111,7 @@ function slotFolds(host: MenusViewHost, ref: MenuListRef, slot: JsonObject): Fol
   const lookBody = html`<fieldset class="me-body" ?disabled=${host.busy} aria-label="Icon and color">
     <div class="ts-stack">${symbolField({ icons: host.icons, symbols: host.symbols }, typeof slot.icon === "string" ? slot.icon : "",
       (v) => host.edit((d) => setWatchMenuSlotIcon(d, ref, id, v), `slot:${id}:icon`), `me:icon:${id}`,
-      { tint: typeof slot.color === "string" ? slot.color : def?.color })}</div>
+      { plainNames: true, tint: typeof slot.color === "string" ? slot.color : def?.color })}</div>
     <div class="ts-no-alpha">${colorField("Color", typeof slot.color === "string" ? slot.color : undefined,
       (v) => { if (v !== undefined) host.edit((d) => setWatchMenuSlotColor(d, ref, id, v), `slot:${id}:color`); }, false, def?.color)}</div>
   </fieldset>`;

@@ -257,6 +257,33 @@ export type SymbolPack = "sf" | "mdi";
  * `import.meta.url`, which only the entry may. */
 export const MDI_PREFIX = "mdi:";
 
+/** The parts of an icon's name that are no words as a person writes them. */
+const NAME_WORDS: Readonly<Record<string, string>> = {
+  "100percent": "full", "75percent": "75%", "50percent": "50%", "25percent": "25%", "0percent": "empty",
+  appletv: "Apple TV", applewatch: "Apple Watch", batteryblock: "battery block", bottomhalf: "bottom", tophalf: "top",
+  checkmark: "check mark", cpu: "CPU", degreesign: "degree sign", deskclock: "desk clock", desktopcomputer: "desktop computer",
+  ev: "EV", exclamationmark: "exclamation mark", externaldrive: "external drive", fuelpump: "fuel pump", gearshape: "gear", heavyrain: "heavy rain",
+  hifispeaker: "hi-fi speaker", homekit: "HomeKit", homepod: "HomePod", ipad: "iPad", iphone: "iPhone", laptopcomputer: "laptop", led: "LED",
+  lightbulb: "light bulb", mappin: "map pin", memorychip: "memory chip", parkingsign: "parking sign", pawprint: "paw print", poweroutlet: "power outlet",
+  powerplug: "power plug", questionmark: "question mark", radiowaves: "radio waves", sdcard: "SD card", slash: "off", textbox: "text box", textformat: "text",
+  thumbsdown: "thumbs down", thumbsup: "thumbs up", tv: "TV", wifi: "Wi-Fi", xmark: "cross",
+};
+
+/** An icon's name as a person would say it: `lightbulb.led.fill` is "Light
+ * bulb LED, filled" and `mdi:ceiling-light-outline` is "Ceiling light,
+ * outline". */
+export function plainSymbolName(name: string): string {
+  const parts = name.trim().replace(MDI_PREFIX, "").split(/[.\-]/).filter(Boolean);
+  const last: string[] = [];
+  const words = parts.flatMap((part) => {
+    if (part === "fill" || part === "filled") { last.push("filled"); return []; }
+    if (part === "outline" && parts.length > 1) { last.push("outline"); return []; }
+    return [NAME_WORDS[part] ?? part];
+  });
+  const said = [words.join(" ") || name, ...last].join(", ");
+  return /^(iP|hi-fi)/.test(said) ? said : said.charAt(0).toUpperCase() + said.slice(1);
+}
+
 export class SymbolBrowser {
   /**
    * Which icon lists are dropped open. A field says which way it starts

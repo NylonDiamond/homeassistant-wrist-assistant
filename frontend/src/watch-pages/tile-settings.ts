@@ -37,6 +37,7 @@ import { WATCH_TILE_CONTROL_ABSENT, setWatchTileControl, watchTileControl, watch
 import { hostLiveFace, renderLive, renderLooks, withLiveControl } from "./live-settings.js";
 import { LIVE_CONTROL, isLiveTile, liveChanged, liveFaceOff, resetLive } from "./live-tiles.js";
 import { css, html, nothing, type TemplateResult } from "lit";
+import { plainSymbolName } from "../symbols.js";
 import { live } from "lit/directives/live.js";
 import type { EntityRef } from "../model.js";
 import { type EntityPickSource, areaLookup, checkField, colorField, entityField, numberField, segField, sliderField, symbolField, symbolNameSet, templateBox, textField } from "../editors.js";
@@ -2446,7 +2447,7 @@ function renderIconGlyph(host: TileSettingsHost, compact = false): TemplateResul
   const chips = html`<div class="ts-after" role="group" aria-label="Icon">
       <button type="button" class="pe-chip ${noIconOn ? "on" : ""}" aria-pressed=${noIconOn ? "true" : "false"} @click=${noIcon}>No icon</button>
       <button type="button" class="pe-chip ${defaultOn ? "on" : ""}" aria-pressed=${defaultOn ? "true" : "false"}
-        title=${host.domainStyle === true ? `No icon of its own: the ${hostDeviceNoun(host)} draws its default` : defaults.icon === undefined ? `The ${hostDeviceNoun(host)} picks the icon` : `The default for this kind of tile: ${defaults.icon}`}
+        title=${host.domainStyle === true ? `No icon of its own: the ${hostDeviceNoun(host)} draws its default` : defaults.icon === undefined ? `The ${hostDeviceNoun(host)} picks the icon` : `The default for this kind of tile: ${plainSymbolName(defaults.icon)}`}
         @click=${defaultIcon}>Default</button>
     </div>`;
   return html`
@@ -2460,12 +2461,13 @@ function renderIconGlyph(host: TileSettingsHost, compact = false): TemplateResul
       {
         clearable: false,
         known: true,
+        plainNames: true,
         // The icon as it draws: in its own color, else the tile's.
         tint: oneLook(host) && s.glyphColor !== undefined ? watchColorEnds(s.glyphColor)?.from : watchColorEnds(s.color ?? defaults.color)?.from,
         // In the top card the field is one small box, its list a dropdown, and
         // the chips the list's first row.
         ...(compact ? { label: "", menuLead: chips } : {}),
-        emptyText: mixed ? MIXED_WORD : s.icon === "" ? "No icon" : defaults.icon === undefined ? "Default" : `Default (${defaults.icon})`,
+        emptyText: mixed ? MIXED_WORD : s.icon === "" ? "No icon" : defaults.icon === undefined ? "Default" : `Default (${plainSymbolName(defaults.icon)})`,
         ...(!mixed && s.icon === undefined && defaults.icon !== undefined ? { emptyGlyph: defaults.icon } : {}),
       },
     )}
@@ -4356,6 +4358,7 @@ function renderStateIconBox(host: TileSettingsHost, row: LookStateRow, tint: str
     `pe:ts:lookState:${row.key}`,
     {
       label: "",
+      plainNames: true,
       tint: watchColorEnds(tint)?.from,
       emptyText: "Same as the tile",
       ...(drawn === undefined ? {} : { emptyGlyph: drawn }),
@@ -4459,7 +4462,7 @@ function renderStateIconPicker(host: TileSettingsHost, state: string, icon: stri
       commit(host, setting, (d) => setWatchTileStateIcon(d, host.pageId, host.tileId, state, value));
     },
     `pe:ts:state:${state}`,
-    { defaultOpen: true, clearable: false, known: true, tint },
+    { defaultOpen: true, clearable: false, known: true, plainNames: true, tint },
   )}</div>`;
 }
 
