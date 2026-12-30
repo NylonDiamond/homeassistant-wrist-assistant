@@ -4,6 +4,7 @@ Assistant keeps them, without what the device's user may not read."""
 from __future__ import annotations
 
 import asyncio
+import copy
 import importlib.util
 import sys
 import types
@@ -40,6 +41,49 @@ DATA = {
     "device_consumption_water": [],
 }
 
+# The same home on Home Assistant 2027.1, with what the form from before had no
+# name for: a gas producer, a store of heat, and a resource of later.
+NEW = {
+    "sources": [
+        {**DATA["energy_sources"][0], "resource": "electricity", "type": "meter"},
+        {"resource": "gas", "type": "production", "stat_energy_from": "sensor.biogas"},
+        {**DATA["energy_sources"][2], "resource": "electricity", "type": "production"},
+        {"resource": "electricity", "type": "storage", "stat_energy_from": "sensor.out", "stat_energy_to": "sensor.in",
+         "rate_config": {"stat_rate_inverted": "sensor.battery"}},
+        {"resource": "electricity", "type": "storage", "stat_energy_from_solar": "sensor.sun_in", "stat_energy_to_home": "sensor.home_out",
+         "stat_rate": "sensor.net", "rate_config": {"stat_rate_from_solar": "sensor.sun_w", "stat_rate_to_home": "sensor.home_w"},
+         "entity_capacity": "sensor.size"},
+        {"resource": "heat", "type": "storage", "stat_energy_from": "sensor.tank"},
+        {"resource": "electricity", "type": "home", "stat_energy_to": "sensor.house"},
+        {"resource": "water", "type": "meter", "stat_energy_from": "sensor.water", "stat_rate": "sensor.flow"},
+        {"resource": "gas", "type": "meter", "stat_energy_from": "sensor.gas", "stat_cost": "sensor.gas_cost"},
+        {"resource": "heat", "type": "meter", "stat_energy_from": "sensor.heat"},
+        {"type": "meter", "stat_energy_from": "sensor.of_nothing"},
+        "broken",
+    ],
+    "devices": [
+        {"resource": "electricity", **DATA["device_consumption"][0]},
+        {"resource": "water", "stat_consumption": "sensor.shower", "stat_rate": "sensor.shower_flow"},
+        {"resource": "steam", "stat_consumption": "sensor.boiler"},
+        {"resource": "electricity", **DATA["device_consumption"][1]},
+    ],
+    "fixed_costs": [],
+}
+BEFORE = {
+    "energy_sources": [
+        *(DATA["energy_sources"][at] for at in (0, 2, 3, 4)),
+        {"type": "home", "stat_energy_to": "sensor.house"},
+        {"type": "water", "stat_energy_from": "sensor.water", "stat_rate": "sensor.flow"},
+        {"type": "gas", "stat_energy_from": "sensor.gas", "stat_cost": "sensor.gas_cost"},
+        {"type": "heat", "stat_energy_from": "sensor.heat"},
+    ],
+    "device_consumption": DATA["device_consumption"],
+    "device_consumption_gas": [],
+    "device_consumption_water": [{"stat_consumption": "sensor.shower", "stat_rate": "sensor.shower_flow"}],
+    "device_consumption_heat": [],
+    "fixed_costs": [],
+}
+
 
 def _but(*hidden):
     return lambda entity_id: entity_id not in hidden
@@ -58,6 +102,21 @@ def test_what_may_not_be_read_is_not_there() -> None:
     assert "power_config" not in battery and battery["stat_energy_from"] == "sensor.out"
     assert ways == {key: value for key, value in DATA["energy_sources"][4].items() if key != "stat_energy_to_home"}
     assert kept["device_consumption"] == [{"stat_consumption": "sensor.tv", "name": "sensor.tv"}]
+
+
+def test_either_form_is_read_as_the_one_from_before() -> None:
+    held = copy.deepcopy(NEW)
+    assert es.as_before(held) == BEFORE
+    assert held == NEW, "what Home Assistant holds stays as it is"
+    assert es.as_before(DATA) == DATA and es.as_before(BEFORE) == BEFORE
+    # With both, as its websocket answers, what is there is taken.
+    assert es.as_before({**NEW, **BEFORE}) == BEFORE
+    assert es.as_before({"sources": [], "devices": []}) == {
+        "energy_sources": [], "device_consumption": [], "device_consumption_gas": [],
+        "device_consumption_water": [], "device_consumption_heat": [],
+    }
+    assert es.as_before({"sources": None, "devices": "x"}) == {}
+    assert es.as_before(None) is None and es.as_before([]) is None
 
 
 class _Manager:
@@ -104,6 +163,16 @@ def test_the_reply(ask) -> None:
     assert reply["cost_sensors"] == {"sensor.grid_in": "sensor.grid_in_cost", "sensor.tv": "sensor.tv_cost"}
     assert ask(user_id=None) == reply
     assert ask(hidden=("sensor.tv_cost", "sensor.grid_in"))["cost_sensors"] == {}
+
+
+def test_the_reply_of_2027_1(ask, monkeypatch) -> None:
+    monkeypatch.setattr(_Manager, "data", NEW)
+    assert ask()["energy"] == BEFORE
+    assert ask()["cost_sensors"] == {"sensor.grid_in": "sensor.grid_in_cost", "sensor.tv": "sensor.tv_cost"}
+    kept = ask(hidden=("sensor.price", "sensor.battery", "sensor.oven", "sensor.water", "sensor.flow"))["energy"]
+    assert "entity_energy_price" not in kept["energy_sources"][0] and "power_config" not in kept["energy_sources"][2]
+    assert "water" not in {row["type"] for row in kept["energy_sources"]}
+    assert kept["device_consumption"] == [DATA["device_consumption"][0]]
 
 
 def test_nobody_reads_nothing_and_no_energy_is_null(ask, monkeypatch) -> None:

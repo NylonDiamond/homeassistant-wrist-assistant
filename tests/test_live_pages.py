@@ -44,7 +44,7 @@ _MOCK_LEAVES_OUT = {"security": ("lock.shed", "cover.gate")}
 @pytest.fixture(scope="module")
 def lib():
     with base._loaded():
-        for name in ("starter_page", "new_tile", "ready_page"):
+        for name in ("starter_page", "new_tile", "energy_settings", "ready_page"):
             base._load(name)
         tiles = base._load("live_tiles")
         home, _maker, _rows, more, looks, subjects, pages, fill, pad = (
@@ -458,6 +458,24 @@ def test_a_rooms_page_of_live_tiles(lib, kind: str) -> None:
         ("light.office_desk", (0, 0, 6, 5)), ("fan.purifier", (6, 0, 6, 5)),
     ], "side by side, as the mock has them"
     assert office["items"][0]["customLabel"] == "Desk"
+
+
+def test_the_energy_settings_of_2027_1_make_the_same_home(lib) -> None:
+    kinds = {"grid": "meter", "solar": "production", "battery": "storage"}
+    new = {
+        "sources": [{**row, "resource": "electricity", "type": kinds[row["type"]]} for row in ENERGY["energy_sources"]],
+        "devices": [{"resource": "electricity", **row} for row in ENERGY["device_consumption"]],
+    }
+    homes = []
+    for held in (ENERGY, new):
+        settings = lib.ready._energy_settings(types.SimpleNamespace(data={"energy_manager": types.SimpleNamespace(data=held)}))
+        assert {key: settings[key] for key in ENERGY} == ENERGY
+        homes.append(_home(lib, energy=settings))
+    old, now = homes
+    assert now.energy and now.meters and now.sources == old.sources
+    for role in ("grid", "solar", "battery", "devices", "lines", "meter", "cost", "price"):
+        assert now.energy_ids(role) == old.energy_ids(role), role
+    assert lib.ready._energy_settings(types.SimpleNamespace(data={})) is None
 
 
 def test_a_room_page_is_live_only_for_a_device_that_draws_it(lib, monkeypatch) -> None:

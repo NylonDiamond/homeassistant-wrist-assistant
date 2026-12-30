@@ -537,8 +537,11 @@ def _home(hass: Any) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
 def _energy_settings(hass: Any) -> Any:
     """The person's Energy settings, or None. Home Assistant's own manager of
     them, which its Energy integration makes as it starts, holds them in
-    ``data``; asked for in the first moments of a start it may not be there."""
-    return getattr(getattr(hass, "data", {}).get("energy_manager"), "data", None)
+    ``data``, in the form of its version (``energy_settings.as_before``); asked
+    for in the first moments of a start it may not be there."""
+    from .energy_settings import as_before
+
+    return as_before(getattr(getattr(hass, "data", {}).get("energy_manager"), "data", None))
 
 
 def live_home(hass: Any, rows: list[dict[str, Any]], states: dict[str, dict[str, Any]]) -> Any:
