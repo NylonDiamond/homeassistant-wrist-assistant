@@ -547,7 +547,7 @@ export const tilePanesStyles = css`
   .tp-subs { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 14px; }
   .tp-subs button.tp-reset { margin: 0 0 0 auto; border-radius: 9px; padding: 0 12px; font-size: 12.5px; }
   .tp-subs button { display: inline-flex; align-items: center; gap: 6px; height: 32px; margin: 0; padding: 0 13px; border: 1px solid var(--edge); border-radius: 999px; background: none; color: var(--wa-ink); font: 540 13px var(--wa-font); cursor: pointer; }
-  .tp-subs button:hover:not(:disabled) { background: var(--wa-hover); }
+  .tp-subs button:hover:not(:disabled):not(.on) { background: var(--wa-hover); }
   .tp-subs button.on { border-color: var(--wa-ink); background: var(--wa-ink); color: var(--wa-card); }
   .tp-block + .tp-block { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--wa-line); }
   .tp-block .tp-h1 { margin-bottom: 6px; }
