@@ -507,7 +507,9 @@ export function renderLooks(host: TileSettingsHost, title: string, all?: readonl
     groups: lookGroups(host.hass, entityId, looks, host.page, device, host.tile, now), label: title, disabled: host.busy, note: host.liveOff === undefined ? tileLooksNote(host, entityId) : undefined,
     deps: [entity, host.tile, host.icons, host.pictureKey],
     sample: (look) => {
-      const made = tileInLook(host.hass, host.tile, look, device);
+      // A button that is in another design for a while comes back as one.
+      const back = look.name === OWN_DESIGN && host.tile.tileControl === LIVE_CONTROL && host.uiState.get(plainWas(String(host.tile.id ?? ""))) === WATCH_TILE_CONTROL_ABSENT;
+      const made = tileInLook(host.hass, host.tile, back ? { ...look, control: WATCH_TILE_CONTROL_ABSENT } : look, device);
       const { dress: _dress, ...bare } = made as WatchPageTile & Record<string, unknown>;
       const tile = { ...bare, ...(look.dress === undefined ? {} : { dress: look.dress }), ...sizeOnPage(host.page, look, device, tileKind(entityId)) } as WatchPageTile;
       return { page: { ...page, items: [tile] } as unknown as WatchPage, tile };

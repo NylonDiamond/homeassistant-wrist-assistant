@@ -262,6 +262,11 @@ beforeAll(() => {
   g.Node ??= class {};
 });
 
+it("a design with buttons of its own says so", () => {
+  for (const [id, has] of [["climode", true], ["keys", true], ["camact", true], ["light", false], ["scenes", false], ["rocker", false]] as const)
+    expect(lookDoes(HASS, "light.full", { control: "live", face: liveFace(id)! }).buttons, id).toBe(has);
+});
+
 it("a page turned to sliders or buttons for an older app takes each tile's own slide off", () => {
   const document = { schemaVersion: 1, pages: [{ id: "P", name: "Den", items: [tile("light.full", { slide: { on: false } }), { ...tile("climate.den", { slide: { on: true } }), id: "U" }] }] } as unknown as WatchPagesDocument;
   const [light, climate] = (withPageControl(document, "P", "slider").pages as WatchPage[])[0]!.items as Record<string, unknown>[];

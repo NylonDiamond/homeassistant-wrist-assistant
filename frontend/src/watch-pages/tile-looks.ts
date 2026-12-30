@@ -135,6 +135,8 @@ export function tileLookFirst(look: TileLook, device: LiveDevice, kind: string):
 /** The tile as its picture shows it: in the look, at the look's own size. */
 export function tileInLook(hass: HassLike, tile: WatchPageTile, look: TileLook, device: LiveDevice): WatchPageTile {
   const id = typeof tile.id === "string" && tile.id !== "" ? tile.id : "T";
+  // A button and a slider are both the simple tile: it stays the one it is.
+  if (look.name === OWN_DESIGN && typeof tile.id === "string" && [WATCH_TILE_CONTROL_ABSENT, "slider"].includes(watchTileControl(tile)) && tile.tileControl !== LIVE_CONTROL) look = { ...look, control: watchTileControl(tile) };
   const alone = { pages: [{ id: "P", items: [{ ...tile, id }] }] } as unknown as WatchPagesDocument;
   const made = watchPageTiles(watchPagesOf(withTileLook(hass, alone, "P", id, look))[0]!)[0]!;
   return { ...made, gridCol: 0, gridRow: 0, ...tileLookFirst(look, device, tileKind(tileEntityId(tile))) };

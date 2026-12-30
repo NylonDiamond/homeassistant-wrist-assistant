@@ -114,6 +114,16 @@ describe("the looks of a device", () => {
     expect(tileLookSize(onePlain(HASS, "light.sofa", tileLooksFor(HASS, "light.sofa")).plain[0]!, "iphone", small)).toBeUndefined();
     expect(tileInLook(HASS, small, levels, "iphone")).toMatchObject({ colSpan, rowSpan, live: { face: "lightlevels" } });
   });
+
+  it("draw the simple tile as it is, a button or a slider", () => {
+    const simple = onePlain(HASS, "light.sofa", tileLooksFor(HASS, "light.sofa")).plain[0]!;
+    expect(simple).toMatchObject({ name: OWN_DESIGN, control: "slider" });
+    const button = at("light.sofa", { tileControl: undefined }) as unknown as WatchPageTile;
+    expect(tileInLook(HASS, button, simple, "iphone").tileControl).toBeUndefined();
+    expect(tileInLook(HASS, { ...button, tileControl: "slider" }, simple, "iphone").tileControl).toBe("slider");
+    // From another design it is the one a new tile is.
+    expect(tileInLook(HASS, { ...button, tileControl: "live", live: { face: "light" } } as WatchPageTile, simple, "iphone").tileControl).toBe("slider");
+  });
 });
 
 describe("the tiles for no single device", () => {

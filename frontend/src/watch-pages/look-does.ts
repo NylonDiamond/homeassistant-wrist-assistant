@@ -88,7 +88,7 @@ export function lookDoes(hass: HassLike, entityId: string, look: Pick<TileLook, 
     // One that sets the same both ways (a radiator) has the second under its own id.
     ...(up === undefined ? {} : { up }), ...(side === undefined ? {} : { side: side.id === up?.id ? { ...side, id: LIVE_SLIDES.own.side } : side }),
     tap: tap ?? "", guarded: [y, x].some((axis) => axis != null && LIVE_SLIDES.guards.includes(axis.label)),
-    buttons: /(^|[.;] )(?!On:|Off:|Wide:|Low:|Else:|Elsewhere:|A sensor|The name:|A plant|For a)[^.:]{1,40}:/.test(tap ?? ""),
+    buttons: /\b[Aa] tap on a |^Each key /.test(tap ?? "") || /(^|[.;] )(?!On:|Off:|Wide:|Low:|Else:|Elsewhere:|A sensor|The name:|A plant|For a)[^.:]{1,40}:/.test(tap ?? ""),
   };
 }
 
