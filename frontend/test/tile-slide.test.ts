@@ -304,6 +304,23 @@ describe("the switch beside the preview", () => {
     }
   });
 
+  it("knows the size a tile began with when a try is undone", () => {
+    const { one, draw, draft } = hostOf([tile("light.full", { colSpan: 4, rowSpan: 2 }) as Record<string, unknown>]);
+    const size = () => [one().colSpan, one().rowSpan], before = size();
+    const wear = (name: string) => {
+      const card = templates(draw()).find((t) => t.strings.some((s) => s.includes("aria-checked")) && t.values.some((v) => typeof v === "string" && v.startsWith(`${name}. `)))!;
+      (card.values[card.strings.findIndex((s) => s.trimEnd().endsWith("@click="))] as () => void)();
+    };
+    wear("Dimmer");
+    const first = size();
+    expect(first).not.toEqual(before);
+    wear("Light");
+    draft.undo();
+    expect(size()).toEqual(first);
+    wear("Simple tile");
+    expect(size()).toEqual(before);
+  });
+
   it("is the slider of before on an older app", () => {
     const { one, draw } = hostOf([tile("light.full") as Record<string, unknown>], { slidesOff: "Phone needs a newer HouseLit to pick what each way sets." });
     expect(text(draw())).toContain("Phone needs a newer HouseLit");

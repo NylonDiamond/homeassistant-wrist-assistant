@@ -401,19 +401,22 @@ type Rects = Map<string, (number | undefined)[]>;
 const rectsOf = (page: WatchPage): Rects => new Map(((page as unknown as { items?: readonly WatchPageTile[] }).items ?? []).map((t) => [String(t.id), RECT.map((k) => t[k] as number | undefined)]));
 const sameRects = (a: Rects, b: Rects) => a.size === b.size && [...a].every(([id, r]) => b.get(id)?.every((v, i) => v === r[i]) === true);
 
+interface Tried { ids: string; before: Rects; after: Rects }
+
 /** Trying designs starts each time from the page as it stood before the first
  * one, so a tile and its neighbors get their size and place back. Anything the
- * person moves in between is the new start. */
+ * person moves in between is the new start. Each try is kept, so the start is
+ * still known after Undo. */
 function fromBefore(host: TileSettingsHost, ids: string, make: (document: WatchPagesDocument) => { next: WatchPagesDocument } & Pick<SettingMoves, "sizes" | "instead">): void {
   const key = `pane:before:${host.pageId}`;
-  const held = host.uiState.get(key) as { ids: string; before: Rects; after: Rects } | undefined;
+  const tried = (host.uiState.get(key) as readonly Tried[] | undefined) ?? [];
   const now = rectsOf(host.page);
-  const before = held !== undefined && held.ids === ids && sameRects(held.after, now) ? held.before : now;
+  const before = [...tried].reverse().find((one) => one.ids === ids && sameRects(one.after, now))?.before ?? now;
   let start = host.document;
   if (before !== now) for (const [id, rect] of before) RECT.forEach((k, i) => { if (now.get(id)?.[i] !== rect[i]) start = setKey(start, host.pageId, id, k, () => rect[i]); });
   const { next, ...moves } = make(start);
   applyMoved(host, next, moves);
-  host.uiState.set(key, { ids, before, after: rectsOf(host.page) });
+  host.uiState.set(key, [...tried.filter((one) => one.ids === ids && one.before === before).slice(-30), { ids, before, after: rectsOf(host.page) }]);
 }
 
 /** What a design does, with the ways picked for this tile. */

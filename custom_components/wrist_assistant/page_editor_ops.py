@@ -17,7 +17,8 @@ my_devices_get                                  devices: [{id, name,
 pages_list                                      pages: [{page_id, device_kind,
                                                 name, icon, hidden, revision,
                                                 tiles, editable,
-                                                shared_with}],
+                                                shared_with,
+                                                slides_off}],
                                                 device_kind, form,
                                                 screen_size, app_version,
                                                 draws_live, draws_looks,
@@ -65,7 +66,9 @@ and ``app_too_old`` 409 are its refusals. ``draws_live`` in ``pages_list``
 says the same of the device whose pages they are, and ``draws_looks`` whether
 its app draws the later looks and the whole styles too: a tile made for one that
 does not starts as an older look, or as a button. ``draws_subjects`` says it
-of the tiles for new subjects.
+of the tiles for new subjects. ``draws_slides`` says whether it reads a tile's
+own hold and slide, and ``slides_off`` of a page which other devices that have it
+do not.
 
 ``my_devices_get`` lists the devices of the person who asks: this phone or iPad
 (``is_me``), their others, and their watches (``pad_pages.persons_devices``).
@@ -275,6 +278,10 @@ def _my_devices_get(call: _Call) -> dict[str, Any]:
     }
 
 
+def _draws_slides(entry: Any) -> bool:
+    return device_draws_slides(entry, "iphone" if is_iphone_entry(entry) else "watch")
+
+
 def _pages_list(call: _Call) -> dict[str, Any]:
     """One device's pages, in its order."""
     entry = call.secrets.get(call.owner)
@@ -282,6 +289,7 @@ def _pages_list(call: _Call) -> dict[str, Any]:
     pages = []
     for held in call.store.device_pages(call.owner):
         owners = held["owners"]
+        others = [owner for owner in owners if owner != call.owner]
         pages.append(
             {
                 **{
@@ -289,7 +297,8 @@ def _pages_list(call: _Call) -> dict[str, Any]:
                     for key in ("page_id", "device_kind", "name", "icon", "hidden", "revision", "tiles")
                 },
                 "editable": not call.others(owners),
-                "shared_with": call.names([owner for owner in owners if owner != call.owner]),
+                "shared_with": call.names(others),
+                "slides_off": call.names([owner for owner in others if not _draws_slides(call.secrets.get(owner))]),
             }
         )
     return {
@@ -301,7 +310,7 @@ def _pages_list(call: _Call) -> dict[str, Any]:
         "draws_live": device_draws_live(entry, kind),
         "draws_looks": device_draws_looks(entry, kind),
         "draws_subjects": device_draws_subjects(entry, kind),
-        "draws_slides": device_draws_slides(entry, kind),
+        "draws_slides": _draws_slides(entry),
     }
 
 
