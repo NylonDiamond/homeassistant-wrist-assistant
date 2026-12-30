@@ -97,6 +97,22 @@ def test_one_that_becomes_whole_is_sent_at_once_and_once(coordinator, compact, d
     asyncio.run(go())
 
 
+def test_a_slim_cover_says_which_tilts_are_open_and_closed(coordinator) -> None:
+    """The watch's Tilt page is slim. A cover of an older Home Assistant says
+    neither, and gets neither."""
+    _, hass, coord = coordinator
+    old = {"current_position": 0, "current_tilt_position": 100, "supported_features": 255}
+
+    async def go():
+        _set(hass, coord, "cover.old", "closed", **old, supported_speeds=["slow"])
+        _set(hass, coord, "cover.new", "closed", **old, open_tilt_position=50, closed_tilt_positions=[0, 100])
+        _, body = await _poll(coord, entities=["cover.old", "cover.new"])
+        assert _event(body, "cover.old")["attributes"] == old
+        assert _event(body, "cover.new")["attributes"] == {**old, "open_tilt_position": 50, "closed_tilt_positions": [0, 100]}
+
+    asyncio.run(go())
+
+
 def test_a_change_and_the_first_whole_set_are_one_event(coordinator) -> None:
     _, hass, coord = coordinator
 

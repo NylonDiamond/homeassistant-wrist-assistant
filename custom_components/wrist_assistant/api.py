@@ -465,6 +465,9 @@ _SLIM_ATTRIBUTES: dict[str, set[str]] = {
     },
     "cover": {
         "friendly_name", "device_class", "current_position", "current_tilt_position",
+        # Which tilts are open and closed (Home Assistant 2026.12), for the
+        # watch's Tilt page.
+        "open_tilt_position", "closed_tilt_positions",
         "supported_features", "icon", "entity_picture",
     },
     "valve": {

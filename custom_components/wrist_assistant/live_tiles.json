@@ -1302,7 +1302,7 @@
       "tap": "Opens it, or closes it when it is more than half open. A second tap while it moves stops it.",
       "hold": "Opens at, closes at, tell me when.",
       "gives": [
-        "current_position and current_tilt_position (0 to 100, 100 is open); open_cover, close_cover, stop_cover",
+        "current_position (0 to 100, 100 is open) and current_tilt_position (0 to 100, open and closed where open_tilt_position and closed_tilt_positions say, else at 100 and at 0); open_cover, close_cover, stop_cover",
         "Day or night outside: sun.sun"
       ],
       "lacks": [

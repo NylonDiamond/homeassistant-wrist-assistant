@@ -1,6 +1,7 @@
 // What the stills of the room, climate, camera and weather families say of a
 // home: the logic behind the drawings, with homes that miss things.
 
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { LiveEntity } from "../src/watch-pages/live-tiles.js";
 import { agendaOf, alongDay, planWhen, plansOf, ticksThatFit } from "../src/watch-pages/live/agenda.js";
@@ -9,7 +10,7 @@ import { dayOf, readingWords, roomHeats, scaleOf, stepAt } from "../src/watch-pa
 import { amountOf, chipsThatFit, choiceWords, heatOf, heatWords, rulerMarks } from "../src/watch-pages/live/climate.js";
 import { calmWords, dayRail, looseOf, openingOf } from "../src/watch-pages/live/doors.js";
 import { placeAll, somebody } from "../src/watch-pages/live/people.js";
-import { airOf, gripOnWords, isDay, roomOf, sceneNow, shadeOf } from "../src/watch-pages/live/room.js";
+import { airOf, gripOnWords, isDay, roomOf, sceneNow, shadeOf, slatsOpen } from "../src/watch-pages/live/room.js";
 import { isElsewhere, sunHours, weatherOf } from "../src/watch-pages/live/sky.js";
 import { ageWords, andWords, cssUrl, digits, minutesOf, minutesSince, stepDigits } from "../src/watch-pages/live/words.js";
 
@@ -60,6 +61,18 @@ describe("a room", () => {
     expect(shadeOf(one("cover.a", "unavailable"))).toMatchObject({ gone: true, slides: false, words: "Offline" });
     expect(isDay(one("sun.sun", "below_horizon"), new Date(2026, 0, 1, 12))).toBe(false);
     expect(isDay(undefined, new Date(2026, 0, 1, 12))).toBe(true);
+  });
+
+  it("turns slats as the cover says its tilt goes, and as always when it says nothing or nonsense", () => {
+    const { cases } = JSON.parse(readFileSync(new URL("fixtures-parity/slats.json", import.meta.url), "utf8")) as { cases: { name: string; attributes: Record<string, unknown>; tilts: { at: number; open: number }[] }[] };
+    for (const { name, attributes, tilts } of cases) {
+      for (const { at, open } of tilts) {
+        const blinds = one("cover.a", "open", { current_position: 0, current_tilt_position: at, supported_features: 255, ...attributes });
+        expect(slatsOpen(blinds, at), `${name}, ${at}`).toBeCloseTo(open, 9);
+        // The line under the words keeps the slats' own number.
+        expect(shadeOf(blinds), `${name}, ${at}`).toMatchObject({ tilt: at, flat: slatsOpen(blinds, at) });
+      }
+    }
   });
 
   it("names the air by what the sensor measures", () => {

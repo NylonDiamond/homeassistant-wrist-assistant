@@ -26,6 +26,12 @@ phone's own look, zoomed as the phone draws it (`OneLookZoom`).
   previews draw in One Look, by page, tile and device: its item, its grid unit,
   cell and drawn size, what it says from the panel's kind rules (name, symbol,
   state line, accessory and so on), and the panel's own layout.
+- `slats.json`: written by hand, edited in the app's copy. What a tilt says for a
+  cover that names its open tilt and its closed ones (Home Assistant 2026.12), for
+  one that does not, and for values that make no sense: `open` is how open the
+  slats look, `word` the Shade tile's word, `page` the watch's Tilt page's,
+  `opens` and `shuts` where that page's two buttons send them (from, to). Run by
+  `CoverEntityTests`, `live-stills-home.test.ts` and Android's `SlatTiltTest`.
 - `symbols.json`: written by the panel. Every SF Symbol it ships, and every one
   these tiles name.
 - `symbol-sizes.json`: written by the app. Each of those symbols as the devices

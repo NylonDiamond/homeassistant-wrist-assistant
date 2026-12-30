@@ -221,11 +221,35 @@ export function shadeView(w: number, h: number, pan: number, day: boolean): stri
   return `<svg class="sky" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" preserveAspectRatio="none"><defs><linearGradient id="${id}" x2="0" y2="1">${day ? '<stop stop-color="#4b93d6"/><stop offset=".55" stop-color="#8fc3ea"/><stop offset=".85" stop-color="#f3dfc2"/>' : '<stop stop-color="#0c1534"/><stop offset=".5" stop-color="#1c2b5c"/><stop offset=".85" stop-color="#46568f"/>'}</linearGradient><radialGradient id="${id}-m"><stop offset=".1" stop-color="#e9ecff" stop-opacity=".42"/><stop offset="1" stop-color="#b9c4ff" stop-opacity="0"/></radialGradient></defs><rect width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="url(#${id})"/>${above}${ridge(h * 0.76, 9, 0.6, 3, day ? "#8fb3bd" : "#263566")}${PINES.map(([x, H]) => pine(x, H)).join("")}${ridge(h * 0.86, 5, 2, 2, day ? "#4b7368" : "#10183a")}</svg>`;
 }
 
+/** How open slats are at a tilt, 0 shut to 100 flat. Home Assistant 2026.12
+ * says which tilt is open and which ends, 0 or 100, are closed: many blinds are
+ * closed at both and open between. Without that, or with values that make no
+ * sense, 100 is open and 0 closed. The apps' `SlatTilt` is the same rule. */
+export function slatsOpen(entity: LiveEntity | undefined, tilt: number): number {
+  const said = entity?.attributes?.closed_tilt_positions;
+  let open = entity?.attributes?.open_tilt_position;
+  let closed: readonly unknown[] = Array.isArray(said) ? said : [];
+  if (typeof open !== "number" || !Number.isInteger(open) || open < 0 || open > 100 || closed.length === 0 || closed.some((end) => (end !== 0 && end !== 100) || end === open)) {
+    open = 100;
+    closed = [0];
+  }
+  const flat = open as number;
+  if (tilt === flat) return 100;
+  const end = tilt < flat ? 0 : 100;
+  if (closed.includes(end)) return (100 * (tilt - end)) / (flat - end);
+  // Past the open place toward an end that is not closed: they turn on at the
+  // same pace, and never look shut.
+  return Math.max(25, 100 - (100 * Math.abs(tilt - flat)) / Math.abs(100 - end - flat));
+}
+
 interface Shade {
   gone: boolean;
   /** How far open, in percent. */
   v: number;
+  /** The slats' own number, for the line under the words. */
   tilt: number;
+  /** How open they are at it, for the picture. */
+  flat: number;
   /** Whether it goes to a place of its own, and its slats turn. */
   slides: boolean;
   tilts: boolean;
@@ -238,9 +262,10 @@ export function shadeOf(entity: LiveEntity | undefined): Shade {
   const place = numberOf(entity, "current_position");
   const features = numberOf(entity, "supported_features");
   const v = clamp(place ?? (state === "closed" ? 0 : state === "closing" || state === "opening" ? 50 : 100), 0, 100);
+  const tilt = clamp(numberOf(entity, "current_tilt_position") ?? 30, 0, 100);
   return {
-    gone, v,
-    tilt: clamp(numberOf(entity, "current_tilt_position") ?? 30, 0, 100),
+    gone, v, tilt,
+    flat: slatsOpen(entity, tilt),
     slides: !gone && (features === undefined ? place !== undefined : (features & 4) !== 0),
     tilts: !gone && (features === undefined ? numberOf(entity, "current_tilt_position") !== undefined : (features & 128) !== 0),
     words: gone ? "Offline" : state === "opening" ? "Opening" : state === "closing" ? "Closing" : v < 2 ? "Closed" : v > 98 ? "Open" : `${Math.round(v)}% open`,
@@ -255,7 +280,7 @@ export function isDay(sun: LiveEntity | undefined, now = new Date()): boolean {
 const PANS = [0, 185, 390, 600] as const;
 
 const shade: LiveStill = (t) => {
-  const s: Shade = t.sample ? { gone: false, v: 62, tilt: 55, slides: true, tilts: true, words: "62% open" } : shadeOf(t.entity);
+  const s: Shade = t.sample ? { gone: false, v: 62, tilt: 55, flat: 55, slides: true, tilts: true, words: "62% open" } : shadeOf(t.entity);
   const b = t.box;
   const w = b.watch;
   const day = !t.sample && isDay(t.state("sun.sun"));
@@ -270,7 +295,7 @@ const shade: LiveStill = (t) => {
     const hem = html`<div class="hem">${small || !s.slides || (blinds && h === b.h && H > h - 14) || (h === b.h && H > h - (w ? 42 : 60) && H < h - 8) ? nothing : grip}</div>`;
     if (!blinds) return html`<div class="drop" style=${`height:${H.toFixed(1)}px`}><div class="linen"></div><div class="stitch"></div>${hem}</div>`;
     const p = small ? 6 : w ? 9 : 12;
-    return html`<div class="drop bl" style=${`height:${H.toFixed(1)}px;--p:${p}px;--sh:${(p + 1.5 - ((p - 1.5) * s.tilt) / 100).toFixed(2)}px`}><div class="slats">${art("<i></i>".repeat(Math.ceil(h / p)))}</div><u style="left:22%"></u><u style="left:78%"></u>${hem}</div>`;
+    return html`<div class="drop bl" style=${`height:${H.toFixed(1)}px;--p:${p}px;--sh:${(p + 1.5 - ((p - 1.5) * s.flat) / 100).toFixed(2)}px`}><div class="slats">${art("<i></i>".repeat(Math.ceil(h / p)))}</div><u style="left:22%"></u><u style="left:78%"></u>${hem}</div>`;
   };
   const deep = !oneRow && ((b.h - (w ? 15 : 21)) * s.v) / 100 < (w ? 44 : 62);
   const cls = `${blinds ? "blinds" : "roller"}${deep ? " deep" : ""}${day ? " day" : ""}${s.gone ? " gone" : ""}`;
