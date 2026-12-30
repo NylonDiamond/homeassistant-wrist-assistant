@@ -662,7 +662,14 @@ def _pool(m: Maker, _pick: Any) -> list[Band]:
     out += rows_of(m, whole(m, plants, *tall, (12, 5)))
     # The pump of a pool is on its tile, and is no switch beside it too.
     others = [row for row in pumps if not (m.subjects and row["id"] in on_a_tile)]
-    out += spread([m.entity("toggle", row) for row in others[: 4 if m.phone else 1]], {1: 2, 2: 3} if m.phone else {1: 3})
+    # A pump asks before it stops, as it does on the tile of the water.
+    out += spread(
+        [
+            {**m.entity("toggle", row), **({"requiresConfirmation": True} if has_word(name_text(row), ("pump",)) else {})}
+            for row in others[: 4 if m.phone else 1]
+        ],
+        {1: 2, 2: 3} if m.phone else {1: 3},
+    )
     for row in lights[: 2 if m.phone else 1]:
         out += _wide_light(m, row)
     if not m.phone:
