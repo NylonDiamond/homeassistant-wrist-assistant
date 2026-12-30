@@ -159,8 +159,9 @@ export function renderTileStyle(host: TileSettingsHost): TemplateResult {
   return html`${renderStyles({
     host, label: "Tile style",
     cards: [
-      { value: undefined, name: `${STYLE_WORDS.page} (${ofPage?.name ?? "the app's own"})`, ground: ofPage?.colors.page },
-      { value: DRESS_NONE, name: STYLE_WORDS.own, ground: undefined }, ...styles(dress),
+      // On a page without a style both are the app's own: one is enough.
+      ...(ofPage === undefined && dress === DRESS_NONE ? [] : [{ value: undefined, name: ofPage === undefined ? STYLE_WORDS.own : `${STYLE_WORDS.page} (${ofPage.name})`, ground: ofPage?.colors.page }]),
+      ...(ofPage === undefined && dress !== DRESS_NONE ? [] : [{ value: DRESS_NONE, name: STYLE_WORDS.own, ground: undefined }]), ...styles(dress),
     ],
     now: mixed || !known ? undefined : { value: dress as string | undefined },
     sample: (card) => {

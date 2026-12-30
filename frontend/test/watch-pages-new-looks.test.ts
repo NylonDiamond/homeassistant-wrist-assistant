@@ -107,6 +107,12 @@ describe("a style", () => {
     expect("dress" in tile()).toBe(false);
   });
 
+  it("of a tile on a page without one has the app's own once", () => {
+    expect(cardsOf(renderTileStyle(hostOf().host)).slice(0, 2)).toEqual(["page", "paper"]);
+    expect(flat(renderTileStyle(hostOf().host))).not.toContain("As the page");
+    expect(cardsOf(renderTileStyle(hostOf({}, { dress: "none" }).host)).slice(0, 2)).toEqual(["none", "paper"]);
+  });
+
   it("this panel does not know has no card, and stays", () => {
     const { host, page } = hostOf({ dress: "glitter" });
     expect(onOf(renderPageStyle(host, false))).toEqual([]);
