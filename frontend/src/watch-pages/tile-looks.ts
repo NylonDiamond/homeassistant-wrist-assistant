@@ -8,6 +8,7 @@ import { liveEntityOf, liveFoundRoles, liveInSeasonOf } from "./live-home.js";
 import { LIVE_CONTROL, LIVE_FEELS, type LiveDevice, type LiveEntity, type LiveFace, type LiveOff, isLiveEntityId, liveFacesFor, liveIsLook, liveIsSubject, liveModernFace, liveRole, liveSizeFits, liveTileFace, readLive, setLiveFace, setLiveRole } from "./live-tiles.js";
 import { type WatchPageTile, type WatchPagesDocument, tileEntityId, tileKind, watchPageTiles, watchPagesOf } from "./model.js";
 import { sameWatchId } from "./edit.js";
+import { OWN_DESIGN } from "./look-does.js";
 import { moveNewSize } from "./page-moves.js";
 import type { TileSize } from "./page-moving.js";
 import { WATCH_TILE_CONTROL_ABSENT, setWatchTileControl, watchTileControl, watchTileControlFits, watchTileControlOffers } from "./tile-control-model.js";
@@ -104,9 +105,12 @@ export function withTileLook(hass: HassLike, document: WatchPagesDocument, pageI
  * new tile of that look has. Undefined when it fits as it is. */
 export function tileLookSize(look: TileLook, device: LiveDevice, tile: WatchPageTile): TileSize | undefined {
   const cols = Number(tile.colSpan) || 1, rows = Number(tile.rowSpan) || 1;
+  // The simple tile is drawn at any size: one with no room for its level is a
+  // button that slides.
+  if (look.name === OWN_DESIGN) return undefined;
   if (look.face === undefined ? watchTileControlFits(look.control, cols, rows) : liveSizeFits(look.face, device, cols, rows)) return undefined;
   const size = tileLookFirst(look, device, tileKind(tileEntityId(tile)));
-  return { id: String(tile.id ?? ""), cols: size.colSpan, rows: size.rowSpan };
+  return { id: String(tile.id ?? ""), cols: size.colSpan, rows: size.rowSpan, whole: true };
 }
 
 /** The other sizes several tiles of one size can all take in a look, the

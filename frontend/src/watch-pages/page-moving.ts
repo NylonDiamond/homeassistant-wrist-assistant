@@ -242,6 +242,8 @@ export interface TileSize {
   id: string;
   cols?: number;
   rows?: number;
+  /** It must be that wide: where its row has no room it gets one of its own. */
+  whole?: true;
 }
 
 /** What else an edit in the settings does to the page's places: the sizes it
@@ -277,12 +279,26 @@ export function withTileSizes(document: WatchPagesDocument, pageId: string, on: 
     let now = page;
     let next = document;
     let full: MoveResult["full"];
-    for (const { id, cols, rows } of sizes) {
-      const result = movePage(anyShape(now, moveIdOf(id)), { do: "size", ids: [moveIdOf(id)], ...(cols === undefined ? {} : { cols }), ...(rows === undefined ? {} : { rows }) });
+    const make = (move: PageMove, id: string): MoveResult => {
+      const result = movePage(anyShape(now, id), move);
+      if (moveChanges(result)) {
+        next = withMove(next, pageId, result);
+        now = pageAfter(now, result);
+      }
+      return result;
+    };
+    for (const { id: of, cols, rows, whole } of sizes) {
+      const id = moveIdOf(of), size: PageMove = { do: "size", ids: [id], ...(cols === undefined ? {} : { cols }), ...(rows === undefined ? {} : { rows }) };
+      const had = { next, now }, result = make(size, id), first = { next, now };
       full ??= result.full;
-      if (!moveChanges(result)) continue;
-      next = withMove(next, pageId, result);
-      now = pageAfter(now, result);
+      // A row that has other tiles gives only so much at once. Then the tile
+      // gets one of its own, if that makes it as wide as it asked to be.
+      const isShort = () => whole === true && cols !== undefined && (now.tiles.find((t) => t.id === id)?.colSpan ?? cols) < cols;
+      if (!isShort() || result.full !== undefined) continue;
+      if (make(size, id).full === undefined && !isShort()) continue;
+      ({ next, now } = had);
+      make({ do: "step", ids: [id], to: "up" }, id);
+      if (make(size, id).full !== undefined || isShort()) ({ next, now } = first);
     }
     return { document: next, ...(full === undefined ? {} : { full }) };
   };
@@ -358,7 +374,7 @@ export function withSettingMoves(before: WatchPage, next: WatchPagesDocument, pa
   const got = withTileSizes(next, pageId, on(page), sizes);
   if (sizes.length < 2 || instead.length === 0 || spansOf(got, pageId, sizes).size === 1) return got;
   for (const [cols, rows] of instead) {
-    const other = withTileSizes(next, pageId, on(page), sizes.map(({ id }) => ({ id, cols, rows })));
+    const other = withTileSizes(next, pageId, on(page), sizes.map((size) => ({ ...size, cols, rows })));
     const [span = "", ...others] = spansOf(other, pageId, sizes), [wide = 0, tall = 0] = span.split(" ").map(Number);
     if (others.length === 0 && wide >= cols && tall >= rows) return other;
   }

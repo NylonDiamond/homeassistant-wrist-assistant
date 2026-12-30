@@ -107,9 +107,11 @@ describe("the looks of a device", () => {
     const small = at("light.sofa", { colSpan: 3, rowSpan: 2 }) as WatchPageTile;
     const levels = look("light.sofa", "lightlevels");
     const { colSpan, rowSpan } = tileLookFirst(levels, "iphone", "light");
-    expect(tileLookSize(levels, "iphone", small)).toEqual({ id: "T", cols: colSpan, rows: rowSpan });
+    expect(tileLookSize(levels, "iphone", small)).toEqual({ id: "T", cols: colSpan, rows: rowSpan, whole: true });
     expect(tileLookSize(levels, "iphone", { ...small, colSpan: 12, rowSpan: 12 })).toBeUndefined();
     expect(tileLookSize(look("light.sofa", "plain:button"), "iphone", small)).toBeUndefined();
+    // The simple tile slides as a button where its level has no room.
+    expect(tileLookSize(onePlain(HASS, "light.sofa", tileLooksFor(HASS, "light.sofa")).plain[0]!, "iphone", small)).toBeUndefined();
     expect(tileInLook(HASS, small, levels, "iphone")).toMatchObject({ colSpan, rowSpan, live: { face: "lightlevels" } });
   });
 });
@@ -185,13 +187,24 @@ describe("the Design tab", () => {
     expect(text.match(/>Customizable</g)).toHaveLength(1);
   });
 
+  it("gives a wide look a row of its own where its row has no room", () => {
+    const items = [{ ...at("light.sofa"), colSpan: 4, rowSpan: 2 }, { id: "U", entityId: "light.hall", gridCol: 4, gridRow: 0, colSpan: 4, rowSpan: 2 }];
+    const { host, tiles } = hostOf(...items);
+    openPane(host.uiState, "design");
+    bound(renderTileInspector(host), "data-look=lightlevels", "@click=")();
+    expect(tiles().map((t) => [t.colSpan, t.gridRow])).toEqual([[12, 0], [6, 3]]);
+    // A small one after it starts from the page as it was: one row again.
+    bound(renderTileInspector(host), "data-look=roundlight", "@click=")();
+    expect(tiles()[1]).toMatchObject({ gridRow: 0 });
+  });
+
   it("gives several lamps of one size one new size", () => {
     const lights = (count: number, cols: number, rows: number) => Array.from({ length: count }, (_, i) => ({ id: `L${i}`, entityId: "light.sofa", gridCol: (i * cols) % 12, gridRow: Math.floor((i * cols) / 12) * rows, colSpan: cols, rowSpan: rows }));
     for (const items of [lights(4, 3, 3), lights(3, 4, 3), lights(4, 6, 2), lights(8, 3, 3)]) {
       const page = doc(...items), before = (page.pages as WatchPage[])[0]!;
       for (const key of ["lamp", "toggle", "pullcord", "chandelier", "litnumber", "neonname", "eclipse"]) {
         const one = liveLook(liveFace(key)!), sizes = items.flatMap((t) => tileLookSize(one, "iphone", t as unknown as WatchPageTile) ?? []);
-        const { document } = withSettingMoves(before, page, "P", (p) => ({ ...movePageOf(p, "iphone", 1, {}), one: false }), { sizes, instead: tileLookSizesInstead(one, "iphone", items as unknown as WatchPageTile[]) }, {});
+        const { document } = withSettingMoves(before, page, "P", (p) => ({ ...movePageOf(p, "iphone", 12, {}), one: false }), { sizes, instead: tileLookSizesInstead(one, "iphone", items as unknown as WatchPageTile[]) }, {});
         const made = (document!.pages as WatchPage[])[0]!.items as WatchPageTile[];
         expect(new Set(made.map((t) => `${t.colSpan}x${t.rowSpan}`)).size, `${items.length} of ${items[0]!.colSpan} by ${items[0]!.rowSpan} as ${key}`).toBe(1);
       }
