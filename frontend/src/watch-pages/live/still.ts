@@ -9,6 +9,7 @@ import type { HassLike } from "../../ha-api.js";
 import type { IconProvider } from "../../renderer.js";
 import { type LiveAsk, askLiveAnswers, liveAnswersOf, onLiveAnswers } from "../live-answers.js";
 import { type LiveEnergyNeed, askLiveEnergy, askLiveEnergyPast, liveEnergyPast, liveEnergyPrefs, liveEnergySettings, onLiveEnergy } from "../live-energy.js";
+import { keptLightColor } from "../light-color.js";
 import { liveAreaOf, liveHomeBatteryHolds, liveRoleEntities, liveTileArea } from "../live-home.js";
 import { type LiveDevice, type LiveEntity, type LiveFace, isLiveEntityId, liveOption, liveOptionAccepts, liveOptionValue, liveRole, liveSizeFits, readLive } from "../live-tiles.js";
 import { type WatchPageTile, tileEntityId, tileLabel } from "../model.js";
@@ -122,6 +123,7 @@ export function liveDraw(input: LiveStillInput, wants?: LiveWants): LiveDraw {
     option: (key) => liveOptionValue(face, tile, key, entity, role),
     chosen,
     color: typeof tile.color === "string" && /^#[0-9a-f]{6}/i.test(tile.color) ? tile.color.slice(0, 7) : undefined,
+    kept: keptLightColor(tile, face.id),
     // A heading, whose devices only a person picks, says what it is without.
     // A typed network is nobody's device, and a card of the kind shows its good
     // example where the kind has no devices at all.

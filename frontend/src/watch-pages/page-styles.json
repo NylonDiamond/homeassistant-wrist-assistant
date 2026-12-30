@@ -4,6 +4,7 @@
   "keys": {
     "arrange": { "type": "json" },
     "color": { "type": "color" },
+    "followsLight": { "type": "bool" },
     "colorOpacity": { "type": "number", "required": true, "default": 1 },
     "backgroundPattern": { "type": "enum", "required": true, "default": "none" },
     "patternOpacity": { "type": "number", "required": true, "default": 1 },

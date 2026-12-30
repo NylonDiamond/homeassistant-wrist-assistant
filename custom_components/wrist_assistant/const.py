@@ -905,6 +905,10 @@ ANNOUNCE_CAPABILITY = "announce"
 # When a sensor last said anything, also the same again (reported.py, the same
 # plan): the signed `reported_get` op. The apps ask for it only when they see this.
 REPORTED_CAPABILITY = "reported_times"
+# `followsLight` in a tile or a page's looks: whether a light's tile is drawn in
+# the color its light has. The apps offer the choice only when they see this: an
+# older integration refuses a page edit with a look it does not know.
+LIGHT_COLOR_CAPABILITY = "light_color"
 # Comfort (comfort.py, app repo docs/comfort_chart_plan_2026-12.md): the
 # signed `comfort_get` (a thermostat's chart, how long to the set point, the
 # outside temperature and an open door while it heats), `comfort_pause`,

@@ -170,6 +170,7 @@ export const WATCH_ICON_SIZE_RANGE = { min: 8, auto: 20 } as const;
 export const WATCH_TILE_SETTING_KEYS: readonly string[] = [
   "icon",
   "color",
+  "followsLight",
   "iconSizeOverride",
   "iconShadow",
   "dimWhenOff",

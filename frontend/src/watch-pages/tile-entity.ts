@@ -49,6 +49,7 @@ const KIND_KEYS: ReadonlySet<string> = new Set([
   "automationSkipConditionOverride",
   "calendarSourceColors",
   "decimalPlaces",
+  "followsLight",
   "live",
   "mediaArtwork",
   "peekDisableAnimation",

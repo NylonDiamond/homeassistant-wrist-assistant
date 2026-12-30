@@ -35,6 +35,8 @@
 
 import { WATCH_TILE_CONTROL_ABSENT, setWatchTileControl, watchTileControl, watchTileControlOffers } from "./tile-control-model.js";
 import { hostLiveFace, renderLive, renderLooks, withLiveControl } from "./live-settings.js";
+import { FOLLOWS_LIGHT_KEY, followsLight, lightColorNow, lightColorOffered } from "./light-color.js";
+import { liveEntityOf } from "./live-home.js";
 import { LIVE_CONTROL, isLiveTile, liveChanged, liveFaceOff, resetLive } from "./live-tiles.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { plainSymbolName } from "../symbols.js";
@@ -262,6 +264,8 @@ import {
   watchTileIconPhotoLook,
   watchTileIconSettings,
   watchTileTextSettings,
+  REMOVE,
+  setKey,
 } from "./tile-settings-model.js";
 import {
   type ChoiceTrial,
@@ -1136,10 +1140,10 @@ const PART_TITLES: Readonly<Partial<Record<TileInspectorPart, string>>> = {
 export function tileInspectorParts(host: TileSettingsHost): { group: TileInspectorGroup; parts: TileInspectorPart[] }[] {
   const sections = tileInspectorSections(host);
   // A live tile draws in the colors of what it shows: of the look it has its
-  // icon alone.
+  // icon alone, and a light's own one the color it can keep.
   const live = isLiveTile(host.tile);
   const has = (part: TileInspectorPart): boolean => {
-    if (live && part !== "icon" && ICON_PARTS.has(part)) return false;
+    if (live && part !== "icon" && ICON_PARTS.has(part) && !(part === "color" && hasLightColor(host))) return false;
     switch (part) {
       case "color":
       case "icon":
@@ -1254,7 +1258,7 @@ export function pickedInspectorParts(host: TileSettingsHost): {
 /** The looks of a part that a level can hold (`page-styles.json`). A part with
  * none is always one tile's. */
 export function partStyleKeys(part: TileInspectorPart): readonly string[] {
-  const all = part === "color" ? ["color", "colorOpacity"] : part === "icon" ? ["icon"] : part === "arrange" ? ["arrange"] : part === "control" ? ["tileControl"] : part === "phone" ? ["usePersonPhoto"]
+  const all = part === "color" ? ["color", FOLLOWS_LIGHT_KEY, "colorOpacity"] : part === "icon" ? ["icon"] : part === "arrange" ? ["arrange"] : part === "control" ? ["tileControl"] : part === "phone" ? ["usePersonPhoto"]
     : part === "state" ? [...Object.keys(watchStylingReset(part)), "decimalPlaces"]
     : part === "border" || part === "background" ? Object.keys(watchStylingReset(part)) : PART_KEYS[part] ?? SECTION_KEYS[part as WatchTileSettingsSection] ?? [];
   // With the ones that move together with them (a pattern and its color).
@@ -1383,6 +1387,8 @@ export function watchTileInspectorPartChanged(host: TileSettingsHost, part: Tile
     case "dress":
       return tile[DRESS_KEY] !== undefined;
     case "color": {
+      // One that follows its light has no color to be another than its kind's.
+      if (hasLightColor(host) && (followsLight(tile) || tile[FOLLOWS_LIGHT_KEY] === false)) return !followsLight(tile);
       const color = watchTileIconSettings(tile).color;
       return !colorAtDefault(host, color, host.domainStyle === true ? undefined : kindDefaults(host).color);
     }
@@ -1430,8 +1436,10 @@ function keysAtDefault(host: TileSettingsHost, keys: readonly string[]): (d: Wat
 export function watchTileInspectorPartReset(host: TileSettingsHost, part: TileInspectorPart): ((d: WatchPagesDocument) => WatchPagesDocument) | undefined {
   const { pageId, tileId } = host;
   switch (part) {
-    case "color":
-      return watchTileDefaultColorEdit(host);
+    case "color": {
+      const color = watchTileDefaultColorEdit(host), light = lightColorReset(host);
+      return (d) => light(color(d));
+    }
     case "arrange":
       return arrangeResetEdit(host);
     case "dress":
@@ -1489,7 +1497,7 @@ export function partTitle(host: TileSettingsHost, part: TileInspectorPart): stri
 function partBody(host: TileSettingsHost, part: TileInspectorPart, extras: TileSettingsExtras): TemplateResult | typeof nothing {
   switch (part) {
     case "color":
-      return renderTileColor(host, kindDefaults(host).color, true);
+      return (wideLevel(host) ? hasLightColor(host) : everyPicked(host, () => hasLightColor(host))) ? renderLightColor(host, kindDefaults(host).color, true) : renderTileColor(host, kindDefaults(host).color, true);
     case "iconColor":
       return renderGlyphColor(host);
     case "icon":
@@ -1765,7 +1773,8 @@ const RESET_LOOK_KEYS: readonly string[] = [
 export function watchTileResetEdit(host: TileSettingsHost): (d: WatchPagesDocument) => WatchPagesDocument {
   const defaults = host.domainStyle === true ? { icon: undefined, color: undefined } : kindDefaults(host);
   const { pageId, tileId } = host;
-  const look = keysAtDefault(host, RESET_LOOK_KEYS);
+  const rest = keysAtDefault(host, RESET_LOOK_KEYS), light = lightColorReset(host);
+  const look = (d: WatchPagesDocument) => light(rest(d));
   return (d) => {
     let next = setWatchTileIconDefault(d, pageId, tileId, { icon: defaults.icon ?? null, color: defaults.color ?? null });
     for (const task of ["state", "border", "background"] as const) next = resetWatchTileTask(next, pageId, tileId, task);
@@ -2725,6 +2734,34 @@ function tileColorForm(host: TileSettingsHost, defaultColor: string | undefined)
   return { title: "Fill", shown: mode, forms: WATCH_COLOR_MODES.map(([m]) => m), pick };
 }
 
+/** Whether the tile can be in its light's color or in its own. */
+function hasLightColor(host: TileSettingsHost): boolean {
+  return host.domainStyle !== true && lightColorOffered(host.tile, liveEntityOf(host.hass, tileEntityId(host.tile)));
+}
+
+/** The edit that has a light's tile follow its light again, where something
+ * said whether it does: the live one by itself, a simple one because it says
+ * so. */
+function lightColorReset(host: TileSettingsHost): (d: WatchPagesDocument) => WatchPagesDocument {
+  return (d) => (hasLightColor(host)
+    ? setKey(d, host.pageId, host.tileId, FOLLOWS_LIGHT_KEY, (tile) => (tile[FOLLOWS_LIGHT_KEY] === undefined ? undefined : isLiveTile(tile) ? REMOVE : true))
+    : d);
+}
+
+/** The switch over a light's color. */
+export const MATCH_LIGHT_TITLE = "Match the light";
+export const MATCH_LIGHT_ON = "The tile takes the color the light has";
+export const MATCH_LIGHT_OFF = "The tile keeps the color below";
+
+/** The color of a light's tile: the light's own, or with the switch off one
+ * that stays. */
+function renderLightColor(host: TileSettingsHost, defaultColor: string | undefined, top: boolean): TemplateResult {
+  const follows = everyPicked(host, () => followsLight(host.tile));
+  const flip = () => commit(host, "followsLight", (d) => setKey(d, host.pageId, host.tileId, FOLLOWS_LIGHT_KEY, () => !follows));
+  return html`<label class="tp-fill ts-match"><span>${MATCH_LIGHT_TITLE}<small>${follows ? MATCH_LIGHT_ON : MATCH_LIGHT_OFF}</small></span><input type="checkbox" role="switch" .checked=${follows} ?disabled=${host.busy} @change=${flip} /></label>
+    ${follows ? nothing : renderTileColor(host, defaultColor, top)}`;
+}
+
 /** The tile's color. In the top card (`top`) the Solid or Gradient switch leads
  * the swatch row, and the Rainbow swatch shows with the gradients only. */
 function renderTileColor(host: TileSettingsHost, defaultColor: string | undefined, top = false): TemplateResult {
@@ -2740,7 +2777,9 @@ function renderTileColor(host: TileSettingsHost, defaultColor: string | undefine
   const swatches = watchThemeSwatches(theme, gradient);
   /** The tile's color when the edit is made, not when it was drawn. */
   const colorNow = () => watchTileIconSettings(host.tile).color;
-  const colorEdit = (value: string) => (d: WatchPagesDocument) => setWatchTileColor(d, host.pageId, host.tileId, value);
+  // A color picked for a light's tile is the one it keeps.
+  const kept = (d: WatchPagesDocument) => (hasLightColor(host) ? setKey(d, host.pageId, host.tileId, FOLLOWS_LIGHT_KEY, (tile) => (followsLight(tile) ? false : undefined)) : d);
+  const colorEdit = (value: string) => (d: WatchPagesDocument) => kept(setWatchTileColor(d, host.pageId, host.tileId, value));
   const write = (value: string, typing = false) => commit(host, "color", colorEdit(value), { typing });
   const custom = (value: string | undefined) => {
     const reason = watchColorRefusal(value, hostDevice(host));
@@ -2757,7 +2796,7 @@ function renderTileColor(host: TileSettingsHost, defaultColor: string | undefine
   const atDefault = everyPicked(host, () => colorAtDefault(host, colorNow(), host.domainStyle === true ? undefined : kindDefaults(host).color));
   const differ = pickedMixed(host, (t) => watchTileIconSettings(t).color);
   // Made when it runs, so each picked tile gets its own kind's color.
-  const defaultEdit = (d: WatchPagesDocument) => watchTileDefaultColorEdit(host)(d);
+  const defaultEdit = (d: WatchPagesDocument) => kept(watchTileDefaultColorEdit(host)(d));
   const resetColor = () => commit(host, "color", defaultEdit);
   // The Form switch is this picker's heading: the Icon card has no Color
   // heading of its own.
@@ -2769,7 +2808,9 @@ function renderTileColor(host: TileSettingsHost, defaultColor: string | undefine
   const held = mode === "gradient" || mode === "rainbow";
   const lights = everyPicked(host, () => tileKind(tileEntityId(host.tile)) === "light");
   const clearNote = [lights ? CLEAR_GLOW_LIGHT_NOTE : CLEAR_GLOW_NOTE, held ? CLEAR_GLOW_GRADIENT_NOTE : ""].filter((s) => s !== "").join(" ");
-  const lookNote = clear ? clearNote : oneLook(host) ? oneLookColorNote(mode, hostDevice(host)) : undefined;
+  // A light's own design is drawn in one color.
+  const flat = everyPicked(host, () => isLiveTile(host.tile));
+  const lookNote = flat ? undefined : clear ? clearNote : oneLook(host) ? oneLookColorNote(mode, hostDevice(host)) : undefined;
   const rainbowNote = oneLook(host) ? ONE_LOOK_RAINBOW_NOTE : `The ${hostDeviceNoun(host)} cycles the tile through every color.`;
   return html`${colorPickerView({
     color: differ ? undefined : color,
@@ -2788,8 +2829,8 @@ function renderTileColor(host: TileSettingsHost, defaultColor: string | undefine
       on: atDefault,
       pick: resetColor,
     },
-    form: clear && !held ? undefined : { ...tileColorForm(host, defaultColor)!, title: top ? "Fill" : "Color", inRow: top },
-    rainbow: (clear && !held) || (top && !held) ? undefined : { note: rainbowNote },
+    form: (clear && !held) || flat ? undefined : { ...tileColorForm(host, defaultColor)!, title: top ? "Fill" : "Color", inRow: top },
+    rainbow: flat || (clear && !held) || (top && !held) ? undefined : { note: rainbowNote },
     custom: { shown: typed(host, "color") ?? (differ ? undefined : watchCustomBoxColor(color)), pick: custom },
     wrap: (body) => typingField(host, "color", body),
   })}${lookNote === undefined ? nothing : html`<div class="hint ts-under">${lookNote}</div>`}`;
@@ -4626,6 +4667,10 @@ const BACKGROUND_READ = {
  * color to read. */
 function tileOwnColor(host: TileSettingsHost): string | undefined {
   if (host.domainStyle === true || pickedMixed(host, (t) => watchTileIconSettings(t).color)) return undefined;
+  if (hasLightColor(host) && followsLight(host.tile)) {
+    const now = lightColorNow(host.hass.states[tileEntityId(host.tile)]);
+    if (now !== undefined) return now;
+  }
   const own = oneLookOwnGlyph(watchColorEnds(watchTileIconSettings(host.tile).color ?? kindDefaults(host).color)?.from);
   return own === undefined ? undefined : oneLookHex(oneLookDeepenForWhite(own));
 }

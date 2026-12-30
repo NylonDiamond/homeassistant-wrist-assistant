@@ -63,8 +63,9 @@ const light: LiveStill = (t) => {
     : width < (w ? 96 : 150) || tall
       ? html`${fill(w ? 37 : 51, h - (line ? (w ? 15 : 25) : w ? 10 : 20) - (w ? 49 : 60))}<div class=${`pad t${x}`}>${icon}<div class=${`end val ink${dim}`}>${value}</div><div class="nm ink" style="max-width:100%;margin-top:3px">${t.name}</div></div>${track}`
       : html`${fill(w ? (width < 130 ? 32 : 6) : 8, h - (line ? (w ? 14 : 22) : w ? 9 : 14) - (w ? 24 : 30))}<div class="pad" style=${line ? `padding-bottom:${w ? 14 : 22}px` : ""}><div class="row" style="justify-content:space-between;align-items:flex-start">${icon}<div class=${`val ink${dim}`}>${value}</div></div><div class="end nm ink">${t.name}</div></div>${track}`;
-  const color = rgbCss(s.color);
-  return { body, cls: s.on ? "on" : s.gone ? "gone" : "", vars: `--c:${color};--mix:${color};--f1:${fillColor(s.color)};--f2:${fillColor(s.color, 4.8)}` };
+  const shown = t.kept ?? s.color;
+  const color = rgbCss(shown);
+  return { body, cls: s.on ? "on" : s.gone ? "gone" : "", vars: `--c:${color};--mix:${color};--f1:${fillColor(shown)};--f2:${fillColor(shown, 4.8)}` };
 };
 
 // ── a line with a mark for every stop ────────────────────────────────────

@@ -53,11 +53,11 @@ const iconOr = (t: LiveDraw, icon: string): string => (t.icon === t.face.icon ? 
 // ── one thing, by its kind ───────────────────────────────────────────────
 
 const light: Facts = (t, e) => {
-  if (t.sample) return say(t, { kind: { is: "level", share: 0.7 }, value: "70", unit: "%", tone: "on", light: [255, 188, 99] });
+  if (t.sample) return say(t, { kind: { is: "level", share: 0.7 }, value: "70", unit: "%", tone: "on", light: t.kept ?? [255, 188, 99] });
   const s = lampOf(e);
   if (s.gone) return gone(t, { is: "level", share: undefined });
   if (!s.on) return say(t, { kind: { is: "level", share: s.slides ? 0 : undefined }, value: "Off" });
-  return say(t, { kind: { is: "level", share: s.slides ? s.v / 100 : undefined }, value: s.slides ? String(s.v) : "On", unit: s.slides ? "%" : "", tone: "on", light: s.color });
+  return say(t, { kind: { is: "level", share: s.slides ? s.v / 100 : undefined }, value: s.slides ? String(s.v) : "On", unit: s.slides ? "%" : "", tone: "on", light: t.kept ?? s.color });
 };
 
 const turnsOn: Facts = (t, e) => {

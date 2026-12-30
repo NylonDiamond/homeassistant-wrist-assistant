@@ -91,6 +91,9 @@ export interface LiveDraw {
   chosen: (key: string) => LiveValue | undefined;
   /** The color a person gave the tile, `#rrggbb`. */
   color: string | undefined;
+  /** The color a light's own tile keeps, whatever the light's is
+   * (`light-color.ts`); undefined where it follows its light. */
+  kept?: Rgb | undefined;
   /** Nothing of the home stands behind the tile: draw good samples. */
   sample: boolean;
   /** Only a picture of the kind, as on the cards of Add tile. What is only in

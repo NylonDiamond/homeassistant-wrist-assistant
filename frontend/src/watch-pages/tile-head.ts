@@ -162,7 +162,7 @@ export const LOOK_COPY_KEY = "tile-settings:look-copy";
  * dimming, the text's look, and the layout. Never the tile's icon or photo,
  * its name, its state icons or what it does: those belong to the tile itself. */
 const LOOK_KEYS: readonly string[] = [
-  "color", "glyphColorHex", "iconSizeOverride", "iconShadow", "iconGlow", "dimWhenOff", "activeIconAnimationEnabled", "iconTapAnimation",
+  "color", "followsLight", "glyphColorHex", "iconSizeOverride", "iconShadow", "iconGlow", "dimWhenOff", "activeIconAnimationEnabled", "iconTapAnimation",
   "labelFontSizeOverride", "labelFontWeight", "labelFontDesign", "labelShadow", "labelColorHex", "arrange",
 ];
 

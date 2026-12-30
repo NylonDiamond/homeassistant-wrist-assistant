@@ -82,6 +82,7 @@ import { type HomeMapDocument, homeMapFloorName, homeMapLightsOn } from "../home
 import { HOME_TILE_DEFAULT_TURN, homeTileArt, homeTileGround, homeTileLightsColor, homeTilePlanRect, homeTileTitleColor } from "../home-map/tile-art.js";
 import { watchHomeMapArtOptions, watchHomeMapDrawnFloor, watchHomeMapIsLive, watchHomeMapRoomOf, watchHomeMapTileTitle, watchHomeMapTileWords } from "./home-map-tile.js";
 import { watchPagePhoto, watchPagePhotoStyle } from "./page-photo.js";
+import { tileInLightColor } from "./light-color.js";
 import { liveTileFaceIn } from "./live-home.js";
 import { isLiveTile } from "./live-tiles.js";
 import { type LiveDressEntry, pageDress } from "./live/dress/list.js";
@@ -3520,13 +3521,14 @@ export function renderWatchTileFace(
  * out centred (the head's Arrange rows).
  */
 export function watchTileOneLookModel(
-  stored: WatchPageTile,
+  item: WatchPageTile,
   size: { width: number; height: number },
   given: WatchPagePreviewInput,
   unit: number,
 ): OneLookPreviewModel | undefined {
   const oneLook = previewOneLook(given);
   if (oneLook === undefined) return undefined;
+  const stored = tileInLightColor(item, withStateMode(item, given).states);
   const inset = previewTileCellInset(given, stored, size.width, size.height);
   const tile = watchSyncedTile(stored, given.page);
   const { input, stub } = withStub(tile, withStateMode(tile, given));
@@ -3960,7 +3962,7 @@ type TileFaceBox = { left: number; top: number } | "fill";
  * (`previewTileCellInset`), as the app frames it, and its corners are still
  * the cell's (`TileStyleModifier.cornerRadius` reads the cell's size). */
 function tileFace(
-  stored: WatchPageTile,
+  item: WatchPageTile,
   cellWidth: number,
   cellHeight: number,
   cellBox: TileFaceBox,
@@ -3969,6 +3971,8 @@ function tileFace(
   s: number,
   titled: boolean,
 ): TemplateResult {
+  // A plain light tile in its light's color, where it follows that.
+  const stored = tileInLightColor(item, withStateMode(item, given).states);
   const inset = previewTileCellInset(given, stored, cellWidth, cellHeight);
   const width = cellWidth - inset * 2;
   const height = cellHeight - inset * 2;
@@ -4013,7 +4017,7 @@ function tileFace(
   const live = isLiveTile(stored) ? liveTileFaceIn(stored, input.states) : undefined;
   const on = given.phone === undefined ? "watch" : "iphone";
   if (live !== undefined && liveStillFits(stored, live, on)) {
-    const still: LiveStillInput = { pageDress: given.page.dress, tile: stored, face: live, device: on, width, height, states: input.states, home: input.home, icons: input.icons, kindOnly: given.kindOnly };
+    const still: LiveStillInput = { pageDress: given.page.dress, tile: item, face: live, device: on, width, height, states: input.states, home: input.home, icons: input.icons, kindOnly: given.kindOnly };
     const corner = liveStillDress(still)?.radius[on === "watch" ? 1 : 0] ?? previewTileCornerRadius(input, cellWidth, cellHeight);
     return html`<div class="wp-tile wp-live-face" data-live=${live.id} style=${`${box}border-radius:${corner * s}px`} title=${titled ? hint : nothing}>
       <wa-live-still .input=${still} .scale=${s} .radius=${corner} .solid=${previewBrightPage(given)}></wa-live-still>

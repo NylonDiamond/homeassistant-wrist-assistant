@@ -67,6 +67,7 @@ from .const import (
     REPORTED_CAPABILITY,
     HOUSE_LOCKUP_CAPABILITY,
     HOME_CHECK_CAPABILITY,
+    LIGHT_COLOR_CAPABILITY,
     LIVE_PAGES_CAPABILITY,
     LIVE_WATTS_CAPABILITY,
     ROUTINE_RUN_CAPABILITY,
@@ -1544,6 +1545,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     coordinator.register_capability(ANNOUNCE_CAPABILITY)
     # When a sensor last said the same again (reported.py).
     coordinator.register_capability(REPORTED_CAPABILITY)
+    # A light's tile in its light's color, or in its own (page_styles.json).
+    coordinator.register_capability(LIGHT_COLOR_CAPABILITY)
 
     async def _announce_over() -> None:
         await announcer(hass).async_shutdown()

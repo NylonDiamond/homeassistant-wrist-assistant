@@ -4,6 +4,7 @@
 // Without any drawing.
 
 import type { HassLike } from "../ha-api.js";
+import { FOLLOWS_LIGHT_KEY, becomesFollowing } from "./light-color.js";
 import { liveEntityOf, liveFoundRoles, liveInSeasonOf } from "./live-home.js";
 import { LIVE_CONTROL, LIVE_FEELS, type LiveDevice, type LiveEntity, type LiveFace, type LiveOff, isLiveEntityId, liveFacesFor, liveIsLook, liveIsSubject, liveModernFace, liveRole, liveSizeFits, liveTileFace, readLive, setLiveFace, setLiveRole } from "./live-tiles.js";
 import { type WatchPageTile, type WatchPagesDocument, tileEntityId, tileKind, watchPageTiles, watchPagesOf } from "./model.js";
@@ -139,7 +140,7 @@ export function tileInLook(hass: HassLike, tile: WatchPageTile, look: TileLook, 
   if (look.name === OWN_DESIGN && typeof tile.id === "string" && [WATCH_TILE_CONTROL_ABSENT, "slider"].includes(watchTileControl(tile)) && tile.tileControl !== LIVE_CONTROL) look = { ...look, control: watchTileControl(tile) };
   const alone = { pages: [{ id: "P", items: [{ ...tile, id }] }] } as unknown as WatchPagesDocument;
   const made = watchPageTiles(watchPagesOf(withTileLook(hass, alone, "P", id, look))[0]!)[0]!;
-  return { ...made, gridCol: 0, gridRow: 0, ...tileLookFirst(look, device, tileKind(tileEntityId(tile))) };
+  return { ...made, ...(look.name === OWN_DESIGN && becomesFollowing(tile) ? { [FOLLOWS_LIGHT_KEY]: true } : {}), gridCol: 0, gridRow: 0, ...tileLookFirst(look, device, tileKind(tileEntityId(tile))) };
 }
 
 /** Whether a look is wide and low, so its picture takes two places of the grid. */

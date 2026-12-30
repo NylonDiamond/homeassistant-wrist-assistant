@@ -12,6 +12,7 @@ import { type ArrangeStagePart, arrangePickedPart, setArrangePickedPart } from "
 import { readyLookOf } from "./arrange-looks.js";
 import type { TileSettingsHost } from "./editor-host.js";
 import { buildYourOwn, hostLiveFace, lookDoesNow, lookNameNow } from "./live-settings.js";
+import { keptLightColor } from "./light-color.js";
 import { isLiveTile } from "./live-tiles.js";
 import { DRESS_KEY, tileDress } from "./live/dress/list.js";
 import { OWN_DESIGN, SLIDE_KEY, SLIDE_NONE, SLIDE_OWN, type Slide, type SlideSetup, type SlideWay, type Way, canSlide, hostFor, slideFlipped, slideStored, tapWords, tileSlide, wayIcon, withSlideWay } from "./look-does.js";
@@ -163,7 +164,9 @@ function panesOf(host: TileSettingsHost, t: PaneTools, x: PaneExtras): Pane[] {
   add("what", "does", own("what").length === 0 ? "" : t.kindTitle(own("what")), own("what").map((p) => sectionSummary(alone, p as never)).find((s) => s !== "") ?? "", kind("what"));
   // What a design with its own picture leaves out is kept, and said.
   const fresh = live ? newWatchTile({ kind: "entity", entityId: tileEntityId(alone.tile) } as never, alone.page) as Record<string, unknown> : {};
-  const waits = live && ["color", "gradient", "icon", "iconColor", "glyphColor", "arrange", "stateBarStyle", "backgroundPattern", "borderStyle", "tapAction", "rules"].some((k) => k in alone.tile && JSON.stringify(alone.tile[k]) !== JSON.stringify(fresh[k]));
+  // The light's own design shows the color a person picked.
+  const keeps = hostLiveFace(alone);
+  const waits = live && [...(keeps !== undefined && keptLightColor(alone.tile, keeps.id) !== undefined ? [] : ["color"]), "gradient", "icon", "iconColor", "glyphColor", "arrange", "stateBarStyle", "backgroundPattern", "borderStyle", "tapAction", "rules"].some((k) => k in alone.tile && JSON.stringify(alone.tile[k]) !== JSON.stringify(fresh[k]));
   add("design", "look", has("control") || has("live") ? "Design" : own("design").length === 0 ? "" : partTitle(alone, own("design")[0]!), design ?? "", () => html`${waits ? html`<p class="tp-kept">Your own colors, icon, text and tap are kept. They come back when you pick ${OWN_DESIGN}.</p>` : nothing}${kind("design")()}`);
   const face = hostLiveFace(alone);
   if (face === undefined || face.set.length + face.with.length > 0) add("options", "look", "What it shows", "", kind("options"));
@@ -184,7 +187,7 @@ function panesOf(host: TileSettingsHost, t: PaneTools, x: PaneExtras): Pane[] {
     return html`${t.states === undefined ? nothing : html`<div class="ts-top ts-look-lead tp-states">${t.statesRow}</div>`}${partBar(alone, "icon")}<div class="ts-top ts-look-lead">
       ${t.now.includes("icon") ? html`<div class="ts-top-row ts-top-look ${t.photo ? "has-photo" : ""}">${t.large("icon")}</div>` : nothing}
       ${t.now.includes("iconColor") ? html`<div class="ts-top-row ts-top-alone">${t.large("iconColor")}</div>` : nothing}
-    </div>${rows.length === 0 ? nothing : fold(host, "icon", "Glow and more", rows.some(t.changedOf), () => t.rows(rows))}${t.statesRow === nothing || t.states !== undefined ? nothing : html`<div class="ts-top ts-look-lead tp-states">${t.statesRow}</div>`}${live && own("color").length === 0 ? ownNote(alone, host, "icon", `${design ?? "This design"} draws its own colors and text. To set those yourself, switch to ${OWN_DESIGN}.`) : nothing}`;
+    </div>${rows.length === 0 ? nothing : fold(host, "icon", "Glow and more", rows.some(t.changedOf), () => t.rows(rows))}${t.statesRow === nothing || t.states !== undefined ? nothing : html`<div class="ts-top ts-look-lead tp-states">${t.statesRow}</div>`}${live ? ownNote(alone, host, "icon", `${design ?? "This design"} draws its own ${own("color").length === 0 ? "colors and text" : "text"}. To set ${own("color").length === 0 ? "those" : "that"} yourself, switch to ${OWN_DESIGN}.`) : nothing}`;
   });
   add("name", "look", "Name", sectionSummary(alone, "text"), () => html`${partBar(alone, "name")}${fold(host, "name", "Font, color and shadow", t.changedOf("text"), () => t.rows(["text"]))}`);
   add("value", "look", "Value", t.value, () => html`${partBar(alone, "state")}${canSlide(alone.hass, tileEntityId(alone.tile)) ? fold(host, "value", "Style, bar and shadow", t.changedOf("state"), () => t.rows(["state"])) : t.rows(["state"])}`);

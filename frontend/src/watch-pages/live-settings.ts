@@ -9,6 +9,7 @@ import { checkField, entityField, numberField, segField, textField } from "../ed
 import { uiIcon } from "../ui-icons.js";
 import { liveBookPicks, liveFolderPicks, livePicksFor } from "./live-asks.js";
 import { liveEnergyPrefs } from "./live-energy.js";
+import { FOLLOWS_LIGHT_KEY, becomesFollowing } from "./light-color.js";
 import { liveEnergyEntities, liveEntityOf, liveFoundRoles, liveRoleEntities } from "./live-home.js";
 import {
   LIVE_CONTROL,
@@ -390,6 +391,10 @@ function keepSlide(host: TileSettingsHost, document: WatchPagesDocument, tileId:
   const control = watchTileControl(was);
   const plain = control === "slider" || control === WATCH_TILE_CONTROL_ABSENT;
   if (plain) host.uiState.set(plainWas(tileId), control);
+  // A light's tile that becomes a simple one follows its light, unless a person
+  // picked a color for it. The color a new tile comes with is no pick.
+  const picked = host.styles !== undefined && (host.styles.here(["color"]) || host.styles.follows(["color"]));
+  if (look.name === OWN_DESIGN && !picked && becomesFollowing(was)) document = setKey(document, host.pageId, tileId, FOLLOWS_LIGHT_KEY, () => true);
   if (look.name !== OWN_DESIGN) return slideIsStart(host.hass, was) ? setKey(document, host.pageId, tileId, SLIDE_KEY, () => REMOVE) : document;
   if (!plain && host.uiState.get(plainWas(tileId)) === WATCH_TILE_CONTROL_ABSENT) return setWatchTileControl(document, host.pageId, tileId, WATCH_TILE_CONTROL_ABSENT);
   const start = plain || host.slidesOff !== undefined || slideStored(was) !== undefined || look.control !== "slider" ? undefined : slideStart(host.hass, tileEntityId(was));
