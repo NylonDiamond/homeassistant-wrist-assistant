@@ -426,7 +426,7 @@ function doesAsSet(host: TileSettingsHost, entityId: string, look: TileLook, isN
   // The others show the ways picked here too: a slide goes with the tile.
   if (!isNow && (slideStored(host.tile) === undefined || slideIsStart(host.hass, host.tile))) return does;
   const set = slideSetup(host.hass, isNow || look.face !== undefined ? host.tile : { ...host.tile, tileControl: look.control } as WatchPageTile, look);
-  if (set === undefined || set.fixed) return does;
+  if (set === undefined || (set.fixed && set.on)) return does;
   const way = (id: string): SlideWay | undefined => (set.on ? set.options.find((one) => one.id === id) : undefined);
   const { up: _up, side: _side, ...rest } = does;
   const up = way(set.up), side = way(set.side);

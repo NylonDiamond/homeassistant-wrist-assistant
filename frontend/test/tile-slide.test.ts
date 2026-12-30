@@ -321,6 +321,16 @@ describe("the switch beside the preview", () => {
     expect(size()).toEqual(before);
   });
 
+  it("is given to no door, and stays on one that has it", () => {
+    const shown = (more: Record<string, unknown>) => change(hostOf([tile("cover.gate", more) as Record<string, unknown>]).draw(), "Hold and slide") !== undefined;
+    expect(shown({})).toBe(false);
+    expect(shown({ tileControl: "slider" })).toBe(true);
+    expect(shown({ tileControl: "slider", slide: { on: false, up: "open", side: "none" } })).toBe(false);
+    expect(slideStart(HASS, "cover.gate")).toBeUndefined();
+    expect(onePlain(HASS, "cover.gate", tileLooksFor(HASS, "cover.gate")).plain[0]?.control).not.toBe("slider");
+    expect(onePlain(HASS, "cover.shade", tileLooksFor(HASS, "cover.shade")).plain[0]?.control).toBe("slider");
+  });
+
   it("is the slider of before on an older app", () => {
     const { one, draw } = hostOf([tile("light.full") as Record<string, unknown>], { slidesOff: "Phone needs a newer HouseLit to pick what each way sets." });
     expect(text(draw())).toContain("Phone needs a newer HouseLit");

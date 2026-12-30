@@ -57,6 +57,12 @@ function able(hass: HassLike, entityId: string, set: LiveSlideSet): boolean {
   return typeof features === "number" ? (features & set.features) !== 0 : setsOf(entityId)[0] === set;
 }
 
+/** A garage door, a gate or a front door. A finger that slides by accident would
+ * open it, so no editor gives it a slide; one that has it keeps it until it is
+ * turned off. */
+export const isDoor = (hass: HassLike, entityId: string): boolean =>
+  tileKind(entityId) === "cover" && ["garage", "gate", "door"].includes(String(hass.states[entityId]?.attributes?.["device_class"]));
+
 /** What a slide can set on a plain tile of this device, the first one first. */
 export const slideSets = (hass: HassLike, entityId: string): SlideWay[] => setsOf(entityId).filter((one) => able(hass, entityId, one)).map(({ id, label }) => ({ id, label }));
 
@@ -119,6 +125,11 @@ export interface SlideSetup extends Slide {
 /** What a tile in this design slides now, and what it could. Undefined where
  * there is nothing to slide. */
 export function slideSetup(hass: HassLike, tile: WatchPageTile, look: Pick<TileLook, "face" | "control">): SlideSetup | undefined {
+  const now = readSetup(hass, tile, look);
+  return now !== undefined && !now.on && isDoor(hass, tileEntityId(tile)) ? { ...now, fixed: true } : now;
+}
+
+function readSetup(hass: HassLike, tile: WatchPageTile, look: Pick<TileLook, "face" | "control">): SlideSetup | undefined {
   const entityId = tileEntityId(tile);
   const does = lookDoes(hass, entityId, look);
   const live = look.face !== undefined;
@@ -177,7 +188,7 @@ export function slideFlipped(now: SlideSetup): Slide {
 /** The slide a new slider tile starts with: a second thing sideways, where the
  * device has one. Undefined where it has none, as the tile slides without it. */
 export function slideStart(hass: HassLike, entityId: string): Slide | undefined {
-  const [up, side] = canSlide(hass, entityId) ? slideSets(hass, entityId) : [];
+  const [up, side] = canSlide(hass, entityId) && !isDoor(hass, entityId) ? slideSets(hass, entityId) : [];
   return up === undefined || side === undefined ? undefined : { on: true, up: up.id, side: side.id };
 }
 
@@ -205,7 +216,7 @@ export const OWN_DESIGN = "Simple tile";
  * slide, and a button where not. */
 export function onePlain(hass: HassLike, entityId: string, looks: TileLooks): TileLooks {
   const slide = looks.plain.find((l) => l.control === "slider"), button = looks.plain.find((l) => l.control === WATCH_TILE_CONTROL_ABSENT);
-  const one = slide !== undefined && canSlide(hass, entityId) ? slide : button ?? slide;
+  const one = slide !== undefined && canSlide(hass, entityId) && !isDoor(hass, entityId) ? slide : button ?? slide;
   if (one === undefined) return looks;
   return { ...looks, plain: [{ ...one, name: OWN_DESIGN }, ...looks.plain.filter((l) => l !== slide && l !== button)] };
 }
