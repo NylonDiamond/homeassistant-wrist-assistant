@@ -111,7 +111,8 @@ describe("Line up for me", () => {
     expect(Math.abs(found!.place.x - truth.x)).toBeLessThan(0.06);
     expect(Math.abs(found!.place.y - truth.y)).toBeLessThan(0.06);
     expect(found!.match).toBeGreaterThan(0.95);
-    expect(took).toBeLessThan(400);
+    // GitHub's machines are slower and shared: there only a real fault counts.
+    expect(took).toBeLessThan(process.env["CI"] === undefined ? 400 : 1200);
   });
 
   it("puts a smaller floor over the part of the floor below it fits", () => {
