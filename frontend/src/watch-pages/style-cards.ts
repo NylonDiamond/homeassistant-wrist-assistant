@@ -106,6 +106,11 @@ function note(text: string | undefined): TemplateResult | typeof nothing {
   return text === undefined ? nothing : html`<div class="hint warn keep ts-under" role="status">${text}</div>`;
 }
 
+/** Which devices of the page do not draw the style it wears. */
+export function styleOffNote(host: { readonly styleOff?: string | undefined }, dress: unknown): TemplateResult | typeof nothing {
+  return liveDressEntry(dress) === undefined || host.styleOff === undefined ? nothing : note(`${host.styleOff} The app's own look is drawn there.`);
+}
+
 /** The page's Style: the app's own, then those offered. `page` is what is stored. */
 export function renderPageStyle(sh: TileSettingsHost, plain: boolean): TemplateResult {
   const dress = sh.page[DRESS_KEY];
@@ -124,7 +129,7 @@ export function renderPageStyle(sh: TileSettingsHost, plain: boolean): TemplateR
     pick: (card) => commit(sh, "dress", set(card)),
   })}
   ${known === undefined || plain ? nothing : html`<div class="hint keep ts-under">${STYLE_WORDS.over}</div>`}
-  ${known === undefined || sh.styleOff === undefined ? nothing : note(`${sh.styleOff} The app's own look is drawn there.`)}`;
+  ${styleOffNote(sh, dress)}`;
 }
 
 /** A page's own look, but for the style, as one string: the samples are drawn

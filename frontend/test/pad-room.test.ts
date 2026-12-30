@@ -18,6 +18,7 @@ import { livePicture } from "../src/watch-pages/live/still.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
 import { renderWatchTileFace } from "../src/watch-pages/preview.js";
 import { renderTileSettings, tileInspectorSections } from "../src/watch-pages/tile-settings.js";
+import { everyPlace } from "./every-place.js";
 
 (globalThis as { document?: unknown }).document ??= { activeElement: null };
 (globalThis as { HTMLElement?: unknown }).HTMLElement ??= class {};
@@ -71,8 +72,9 @@ describe("the room picked on the map", () => {
 
   it("is offered on an iPad page and on no other", () => {
     const name = `>${face.name}<`;
-    expect(flatten(renderAddTile(hostOf("ipad", []).host))).toContain(face.name);
-    expect(flatten(renderAddTile(hostOf(undefined, []).host))).not.toContain(name.slice(1, -1));
+    const offered = (device: "ipad" | undefined) => { const { host } = hostOf(device, []); return everyPlace(host.uiState, () => renderAddTile(host)); };
+    expect(offered("ipad")).toContain(name);
+    expect(offered(undefined)).not.toContain(face.name);
   });
 });
 

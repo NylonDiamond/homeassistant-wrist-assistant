@@ -7,7 +7,6 @@
 // direction is kept too, read as removed and offered nowhere.
 
 import { nothing } from "lit";
-import { type TileHeadParts, renderTileHead } from "../src/watch-pages/tile-head.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -133,15 +132,14 @@ function host(tileId: string) {
 }
 
 describe("a stored macro tile's settings", () => {
-  it("are one line that says why, with nothing to edit and no Name in the head", () => {
+  it("are one line that says why, with nothing to edit and no Name", () => {
     const { host: h } = host(MACRO);
     expect(watchTileSettingsSections(h.tile)).toEqual(["removed"]);
     const drawn = text(renderTileSettings(h));
     expect(drawn).toContain(WATCH_REMOVED_TILE_TEXT);
     expect(WATCH_REMOVED_TILE_TEXT).toBe("Macros were removed. Use a Home Assistant script instead.");
     for (const gone of ["Run silently", "When it finishes", "Target", "<input", "<select"]) expect(drawn, gone).not.toContain(gone);
-    const head: TileHeadParts = {};
-    expect(text(renderTileHead(h, head))).not.toContain(`aria-label="Name"`);
+    expect(drawn).not.toContain(`aria-label="Name"`);
   });
 });
 

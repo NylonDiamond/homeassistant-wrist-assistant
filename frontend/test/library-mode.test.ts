@@ -135,6 +135,10 @@ async function menuEditor(id = SPARE) {
   return { ...h, ...t, host, draft: () => keptWatchMenusDraft(t.key)! };
 }
 
+// The page's settings ask for the focused field, and Node has no document.
+(globalThis as { document?: unknown }).document ??= { activeElement: null };
+(globalThis as { HTMLElement?: unknown }).HTMLElement ??= class {};
+
 describe("the status pages editor in library mode", () => {
   it("edits the one status page read with library/item, never the preview device's record", async () => {
     const e = await statusEditor();
@@ -230,22 +234,20 @@ describe("the page editor in library mode", () => {
     const bar = flat(e.call("renderTopBar", e.draft()));
     expect(bar).toContain("Back to the Pages board");
     for (const gone of ["Add page", "tb-menus", "tb-sync", "pe-watch-picker", "Preview as", "lib-on"]) expect(bar).not.toContain(gone);
-    // The devices stand in the editor bar after the page picker: "On no
-    // device yet" while it is on none, then the fold with every device,
-    // inside the devices pill once it is opened. Not over the stage any
-    // more, and not in the inspector.
-    expect(flat(e.call("renderBarTicks", e.page()))).toMatch(/class="pe-bar-on pe-bar-inline none"[\s\S]*On no device yet/);
-    e.el.barFold = true;
+    // The devices stand in the editor bar after the page picker, in one pill:
+    // "On no device yet" while it is on none, and every device once it is
+    // opened. Not over the stage, and not in the inspector.
     expect(flat(e.call("renderBarTicks", e.page()))).toMatch(/class="pe-bar-devs none"[\s\S]*On no device yet/);
     e.el.barDevicesOpen = true;
     const ticks = flat(e.call("renderBarTicks", e.page()));
     expect(ticks).toMatch(/class="pe-bar-on pe-bar-devs-pop none"[^>]*aria-label=Which devices do you want this on\?[\s\S]*On no device yet[\s\S]*Jesse's Watch[\s\S]*Jesse's iPhone/);
     expect(ticks).not.toContain("On this watch.");
-    // Not on the right side either, nor under More in the page bar, which
-    // holds each device's own row.
+    // Not on the right side either, nor under More of the page's settings,
+    // which holds each device's own row.
     expect(flat(e.call("renderPageCards", e.page()))).not.toContain("pe-bar-on");
-    const more = flat(e.call("renderPageTray", e.page(), undefined, "more", []));
-    expect(more).toContain("pb-devs");
+    (e.el.uiState as Map<string, unknown>).set("page:tab", "more");
+    const more = flat(e.call("renderPagePane", e.page(), []));
+    expect(more).toContain("pe-pg-devs");
     expect(more).not.toContain("pe-bar-on");
     const body = e.body();
     expect(body).not.toContain("pe-bar-on");

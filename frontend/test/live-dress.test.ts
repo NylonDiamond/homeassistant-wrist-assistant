@@ -88,7 +88,7 @@ describe("the first load", () => {
   it("has no style, no table of them and no new look in it", () => {
     const all = [...bring("src/panel.ts"), ...bring("src/watch-pages/page-editor.ts"), ...bring("src/watch-pages/preview.ts")];
     expect(all.some((file) => file.endsWith("live/dress/list.ts"))).toBe(true);
-    const late = all.filter((file) => file.endsWith("dresses.json") || (/live\/(dress|looks)\//.test(file) && !/(dress\/(list|load)|looks\/index)\.ts$/.test(file)));
+    const late = all.filter((file) => file.endsWith("dresses.json") || (/live\/(dress|looks)\//.test(file) && !/(dress\/(list|load|pictures)|looks\/index)\.ts$/.test(file)));
     expect([...new Set(late)]).toEqual([]);
   });
   it("reads import.meta only in the entry", () => {

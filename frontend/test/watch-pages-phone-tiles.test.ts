@@ -90,7 +90,9 @@ import {
 import { type WatchPhoneAddKind, addNewWatchTile, newWatchTile, watchAddEntityId, watchEntityAddFromHass } from "../src/watch-pages/tile-new.js";
 import { watchTileSectionsFor } from "../src/watch-pages/tile-settings-options.js";
 import { renderTileSettings, tileInspectorSections, tileWordsHost } from "../src/watch-pages/tile-settings.js";
-import { renderTileHead, renderTileFoot } from "../src/watch-pages/tile-head.js";
+import { renderTileFoot } from "../src/watch-pages/tile-head.js";
+import { ADD_VIEW_KEY } from "../src/watch-pages/add-tile-visit.js";
+import { everyPlace, goToPlace } from "./every-place.js";
 
 // These pin the old tile look, which a device below One Look's version
 // still draws; One Look's own are in one-look-render.test.ts.
@@ -290,12 +292,11 @@ describe("newWatchTile for the iPhone only kinds", () => {
 // ── the add dialog ───────────────────────────────────────────────────────
 
 describe("the Add a tile view's iPhone only group", () => {
-  it("lists the four kinds under the phone glyph, last, on an iPhone's editor, each with its icon and line, and each adds its tile", () => {
+  it("lists the four kinds in a place of their own, last, on an iPhone's editor, each with its icon and line, and each adds its tile", () => {
     const { host, tiles } = addHost("iphone");
-    const body = renderAddTile(host);
-    const text = flatten(body);
-    expect(text).toContain(`<span>${watchPhoneGroupTitle()}</span>`);
-    expect(text.lastIndexOf(watchPhoneGroupTitle())).toBeGreaterThan(text.indexOf('id="at-search"'));
+    const text = goToPlace(host.uiState, () => renderAddTile(host), WATCH_PHONE_ADD_BUTTONS[0]!.hint, ["other"]);
+    const places = [...text.matchAll(/data-place=/g)];
+    expect(text.lastIndexOf(watchPhoneGroupTitle())).toBeGreaterThan(places.at(-1)!.index);
     for (const b of WATCH_PHONE_ADD_BUTTONS) {
       expect(text).toContain(`<span class="at-kind-name">${b.label}</span>`);
       expect(text).toContain(`<span class="at-kind-hint">${b.hint}</span>`);
@@ -303,9 +304,6 @@ describe("the Add a tile view's iPhone only group", () => {
     expect(WATCH_PHONE_ADD_BUTTONS.map((b) => b.icon)).toEqual(["map.fill", "chart.xyaxis.line", "character.cursor.ibeam", "globe"]);
     for (const b of WATCH_PHONE_ADD_BUTTONS) expect(b.hint).not.toMatch(/[–—]| - /);
     expect(WATCH_PHONE_ADD_BUTTONS.map((b) => b.label)).toEqual(["Map", "Chart", "Text field", "Web card"]);
-    // The phone glyph's body, on the group's title; each row has its tile's icon.
-    const glyph = 'x="6" y="2.5" width="12" height="19"';
-    expect(text.split(glyph).length - 1).toBeGreaterThanOrEqual(1);
     for (const [i, b] of WATCH_PHONE_ADD_BUTTONS.entries()) {
       handler(renderAddTile(host), `<span class="at-kind-name">${b.label}</span>`, "@click=")();
       expect(tiles()).toHaveLength(i + 1);
@@ -316,7 +314,9 @@ describe("the Add a tile view's iPhone only group", () => {
 
   it("is not on a watch's page, which the watch alone draws", () => {
     for (const device of ["watch", undefined] as const) {
-      const text = flatten(renderAddTile(addHost(device).host));
+      const { host } = addHost(device);
+      const text = everyPlace(host.uiState, () => renderAddTile(host), ["other"]);
+      expect(text).toContain(WATCH_ADD_KIND_WORDS.spacer.hint);
       expect(text).not.toContain(watchPhoneGroupTitle());
       for (const b of WATCH_PHONE_ADD_BUTTONS) expect(text).not.toContain(`<span class="at-kind-name">${b.label}</span>`);
       expect(text).not.toContain("at-phone");
@@ -332,30 +332,27 @@ describe("the Add a tile view's iPhone only group", () => {
 describe("the Add a tile view's order", () => {
   const name = (label: string) => `<span class="at-kind-name">${label}</span>`;
 
-  it("puts the entity search first, then Other tiles in groups, each kind with its line", () => {
-    const text = flatten(renderAddTile(addHost("iphone").host));
-    const order = [
-      'id="at-search"',
-      "Other tiles",
-      ">Days and time<",
-      ">Things you have<",
-      ">Go somewhere<",
-      name("Go to page"),
-      name("Peek page"),
-      ">Layout<",
-      name("Space"),
-      name("Header"),
-      ">House buttons<",
-      ...["Leaving", "Hush", "Lock Up", "Home Check"].map(name),
-      ">Do something<",
-      ...["Assist", "Speak", "Point control"].map(name),
-      ">Show something<",
-      ...["Music", "Template"].map(name),
-      `<span>${watchPhoneGroupTitle()}</span>`,
+  it("puts the entity search first, then the special tiles in groups, each kind with its line", () => {
+    const { host } = addHost("iphone");
+    const inOrder = (text: string, order: readonly string[]) => {
+      const at = order.map((marker) => text.indexOf(marker));
+      for (const [i, marker] of order.entries()) expect(at[i], marker).toBeGreaterThanOrEqual(0);
+      expect([...at].sort((a, b) => a - b)).toEqual(at);
+    };
+    const groups: [string, string[]][] = [
+      ["Days and time", []],
+      ["Things you have", []],
+      ["Go somewhere", ["Go to page", "Peek page"]],
+      ["Layout", ["Space", "Header"]],
+      ["House buttons", ["Leaving", "Hush", "Lock Up", "Home Check"]],
+      ["Do something", ["Assist", "Speak", "Point control"]],
+      ["Show something", ["Music", "Template"]],
+      [watchPhoneGroupTitle(), WATCH_PHONE_ADD_BUTTONS.map((b) => b.label)],
     ];
-    const at = order.map((marker) => text.indexOf(marker));
-    for (const [i, marker] of order.entries()) expect(at[i], marker).toBeGreaterThanOrEqual(0);
-    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    const first = goToPlace(host.uiState, () => renderAddTile(host), name("Space"), ["other"]);
+    inOrder(first, ['id="at-search"', "Special tiles", ...groups.map(([title]) => `>${title}<`)]);
+    for (const [, kinds] of groups) if (kinds.length > 0) inOrder(goToPlace(host.uiState, () => renderAddTile(host), name(kinds[0]!), ["other"]), kinds.map(name));
+    const text = everyPlace(host.uiState, () => renderAddTile(host), ["other"]);
     expect(WATCH_APP_ADD_BUTTONS.map((b) => b.label)).toEqual(["Music", "Template", "Assist", "Speak", "Point control", "Leaving", "Hush", "Lock Up", "Home Check"]);
     // Every kind says what it does.
     for (const words of [WATCH_ADD_KIND_WORDS.spacer, WATCH_ADD_KIND_WORDS.header, WATCH_ADD_KIND_WORDS.pageLink, WATCH_ADD_KIND_WORDS.peekLink, ...WATCH_APP_ADD_BUTTONS]) {
@@ -363,20 +360,19 @@ describe("the Add a tile view's order", () => {
     }
     // The search goes over the home's devices by room. This home has none.
     expect(text).toContain(`role="combobox" aria-autocomplete="list" aria-expanded=false aria-controls="at-listbox"`);
-    expect(text).toContain(`role="listbox" id="at-listbox" aria-multiselectable="true"`);
-    expect(text).toContain("Home Assistant has no entity the iPhone has a tile for.");
+    (host.uiState.get(ADD_VIEW_KEY) as { tab: string }).tab = "rooms";
+    expect(flatten(renderAddTile(host))).toContain("Home Assistant has no entity the iPhone has a tile for.");
     // The two links open their list, so they say so; the others, the
     // Designer too, add at once.
     const cards = text.split("class=at-card ").slice(1).map((c) => c.slice(0, c.indexOf("</button>")));
     expect(cards.length).toBeGreaterThan(10);
     const opening = cards.filter((c) => c.includes("aria-expanded=false")).map((c) => /<span class="at-kind-name">([^<]+)/.exec(c)?.[1]);
     expect(opening).toEqual(["Go to page", "Peek page"]);
-    expect(text.split("aria-expanded=false").length - 1).toBe(3);
   });
 
   it("shows no count in the bar until the first add, then counts, and an add taken back is not counted", () => {
     const { host, tiles } = addHost("iphone");
-    const before = flatten(renderAddTile(host));
+    const before = goToPlace(host.uiState, () => renderAddTile(host), WATCH_ADD_KIND_WORDS.spacer.hint);
     expect(before).not.toContain("No tiles added yet");
     expect(before).toContain('<span class="at-count" role="status"></span>');
     handler(renderAddTile(host), WATCH_ADD_KIND_WORDS.spacer.hint, "@click=")();
@@ -393,7 +389,7 @@ describe("the Add a tile view's order", () => {
 
   it("marks a kind a page holds once as on the page, and takes it out by a second click", () => {
     const { host, tiles } = addHost("iphone");
-    expect(flatten(renderAddTile(host))).not.toContain('class="at-onp"');
+    expect(goToPlace(host.uiState, () => renderAddTile(host), name("Hush"))).not.toContain('class="at-onp"');
     handler(renderAddTile(host), name("Hush"), "@click=")();
     expect(tiles()).toHaveLength(1);
     const text = flatten(renderAddTile(host));
@@ -432,7 +428,7 @@ describe("the Add a tile view's order", () => {
   it("keeps Music off with its reason when Music Assistant is missing", () => {
     const { host, tiles } = addHost("iphone");
     Object.defineProperty(host, "musicAssistant", { value: false });
-    const text = flatten(renderAddTile(host));
+    const text = goToPlace(host.uiState, () => renderAddTile(host), WATCH_APP_ADD_BUTTONS[0]!.hint);
     expect(text).toContain("The Music tile needs the Music Assistant integration in Home Assistant.");
     expect(text).toContain("aria-describedby=at-app-blocked");
     handler(renderAddTile(host), WATCH_APP_ADD_BUTTONS[0]!.hint, "@click=")();
@@ -593,7 +589,7 @@ describe("the settings of an iPhone only tile on a watch's editor", () => {
   it("name the iPhone, the one device that shows the tile, as an iPhone's editor does", () => {
     for (const kind of WATCH_PHONE_TILE_KINDS) {
       const { host } = tileHost(`${kind}.${UUID}`, { color: "#RAINBOW", hideWhenInactive: true }, "watch");
-      const text = flatten(renderTileHead(host, {})) + flatten(renderTileFoot(host, { actions: html``, remove: html`` })) + flatten(draw(host));
+      const text = flatten(renderTileFoot(host, { actions: html``, remove: html`` })) + flatten(draw(host));
       expect(text.match(/[^.>]*\b(the watch|watch's)\b[^.<]*/gi) ?? [], kind).toEqual([]);
       for (const line of ["The iPhone picks the icon", "The iPhone cycles the tile through every color.", "The iPhone leaves the tile out while it is off."]) {
         expect(text, `${kind}: ${line}`).toContain(line);

@@ -20,7 +20,6 @@ import { type PlacedWatchTile, type WatchPage, type WatchPageTile, type WatchPag
 import { TILE_OWN_KEY } from "./page-styles.js";
 import { endPageTry, tryPageEdit } from "./page-settings.js";
 import type { WatchPagePreviewInput } from "./preview.js";
-import { type LooksOpen, TILE_LOOKS_CLOSED } from "./tile-looks.js";
 import { type WatchTileAdd, addNewWatchTile, addWatchTile, newWatchTile, watchAddEntityId, watchAddRefusal, watchOnceTile } from "./tile-new.js";
 
 export type LinkKind = "pageLink" | "peekLink";
@@ -68,31 +67,34 @@ export interface AddTileViewHost extends AddTileHost {
   readonly dragged?: () => boolean;
 }
 
+/** Where one looks for a tile: a room, a kind of thing, or the tiles that are no
+ * device. */
+export type AddPlaceTab = "rooms" | "kinds" | "other";
+
 /** What the view remembers between draws. One object, changed in place
  * and only here and in the modules that draw it. */
 export interface AddTileView {
   /** The page the view adds to: another page starts a fresh view. */
   pageId: string;
   query: string;
-  /** The kind filter's plain name, `""` for all. */
-  kind: string;
-  /** How many rows the search's answer draws. */
+  /** Where the view is: undefined until its first draw, which starts at the
+   * page's own room. */
+  tab: AddPlaceTab | undefined;
+  /** The place picked there: a room's id, a kind, a group of special tiles. */
+  place: string | undefined;
+  /** The kind picked over a room's devices. */
+  chip: string | undefined;
+  /** On a narrow screen: what is in the place shows, not the list of them. */
+  inside: boolean;
+  /** What does not answer now shows too. */
+  away: boolean;
+  /** How many rows a long list draws, 0 for its first ones. */
   shown: number;
-  /** How many devices a room draws, by its id, once Show more was pressed. */
-  rooms: Map<string, number>;
   /** The room the page is about, worked out once a visit, so the list does not
    * turn round while tiles are added. Null for none. */
   pageRoom: string | null | undefined;
   /** The option the arrow keys are on; undefined until they are used. */
   highlighted: string | undefined;
-  /** The device whose looks are open under its row. */
-  open: string | undefined;
-  /** Whether all of them are, and of which kind of look. */
-  looks: LooksOpen;
-  /** The groups of tiles for no single device that show all of theirs. */
-  whole: Set<string>;
-  /** The press under way went down on a row's plus or check. */
-  onMark?: boolean | undefined;
   /** Which list is open under the kind buttons. */
   links: OpenList | undefined;
   /** What each tile this visit added is said to be, by its id, in order. */
@@ -127,12 +129,10 @@ const ENDED_KEY = "addTile:ended";
 /** What a visit starts without, whether the page is another or not. */
 const newVisit = () => ({
   shown: 0,
-  rooms: new Map<string, number>(),
+  inside: false,
+  away: false,
   pageRoom: undefined,
   highlighted: undefined,
-  open: undefined,
-  looks: TILE_LOOKS_CLOSED,
-  whole: new Set<string>(),
   links: undefined,
   said: new Map<string, string>(),
   note: undefined,
@@ -146,12 +146,12 @@ const newVisit = () => ({
 });
 
 /** The view for this draw. A visit to another page starts over; a new visit
- * to the same page keeps the kind filter (a person often comes back for one
- * more of the same kind) and starts the rest over. */
+ * to the same page keeps the place (a person often comes back for one more
+ * from the same room) and starts the rest over. */
 export function addTileView(host: AddTileHost): AddTileView {
   let view = host.uiState.get(ADD_VIEW_KEY) as AddTileView | undefined;
   if (view === undefined || view.pageId !== host.pageId) {
-    view = { pageId: host.pageId, query: "", kind: "", samples: new Map(), wait: undefined, cache: view?.cache ?? new WatchAddListCache(), ...newVisit() };
+    view = { pageId: host.pageId, query: "", tab: undefined, place: undefined, chip: undefined, samples: new Map(), wait: undefined, cache: view?.cache ?? new WatchAddListCache(), ...newVisit() };
     host.uiState.set(ADD_VIEW_KEY, view);
   } else if (host.uiState.get(ENDED_KEY) === true) {
     Object.assign(view, newVisit(), { query: "" });

@@ -187,6 +187,14 @@ export function liveStillWaits(input: LiveStillInput): boolean {
  * families'. */
 export interface LiveStillDrawn { body: TemplateResult; sheets: readonly (readonly [name: string, css: () => string])[]; wants: LiveWants }
 
+/** Which designs draw the icon a person picks: learned as each is drawn. */
+export const liveDrawsIcon = new Map<string, boolean>();
+function noteIcon(id: string, draw: LiveDraw): void {
+  const icon = draw.icon;
+  if (!liveDrawsIcon.has(id)) liveDrawsIcon.set(id, false);
+  Object.defineProperty(draw, "icon", { enumerable: true, configurable: true, get: () => { liveDrawsIcon.set(id, true); return icon; } });
+}
+
 /** The picture in its frame, as the element draws it: `scale` CSS pixels a
  * point, corners of `radius` points, on graphite where the page is light. One
  * at less than half its size (a page's small picture) stands still. */
@@ -195,6 +203,7 @@ export function liveStillDrawn(input: LiveStillInput, scale: number, radius?: nu
   const wants = liveWants();
   const draw = liveDraw(input, wants);
   const entry = liveStillDress(input);
+  if (entry === undefined && !waits) noteIcon(input.face.id, draw);
   const example = liveIsExample(input, draw);
   const dressed = entry === undefined || waits ? undefined : liveDressed(entry.id);
   const family = liveFamilyOf(input.face.id);

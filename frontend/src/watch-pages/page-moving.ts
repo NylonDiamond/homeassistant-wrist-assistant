@@ -171,7 +171,9 @@ export function closingSpots(on: MovePage): ClosingSpot[] {
 function newTileOf(tile: WatchPageTile, page: WatchPage, states: Readonly<Record<string, HassEntityState>> | undefined, keepSize: boolean): MoveNewTile {
   const g = tileGeometry(tile);
   const plain = WATCH_TILE_DEFAULTS.tile;
-  const own = keepSize || g.colSpan !== plain.colSpan || g.rowSpan !== plain.rowSpan;
+  // A tile made the size of the page's others keeps it.
+  const inLine = watchPageTiles(page).filter((t) => t.colSpan === tile.colSpan && t.rowSpan === tile.rowSpan).length > 3;
+  const own = keepSize || inLine || g.colSpan !== plain.colSpan || g.rowSpan !== plain.rowSpan;
   return { ...traitsOf(resolveTileStyles(tile, page), moveIdOf(typeof tile.id === "string" ? tile.id : ""), states), ...(own ? { colSpan: g.colSpan, rowSpan: g.rowSpan } : {}), ...(keepSize || isLiveTile(tile) ? { keepsWidth: true } : {}) };
 }
 
@@ -313,7 +315,7 @@ export function withTilesReplaced(before: WatchPage, next: WatchPagesDocument, p
 
 /** The page with the rows `gone` tiles left wholly empty taken out, on an iPad
  * page those of a column. `on` knows the tiles that were there before. */
-function withoutEmptyRows(document: WatchPagesDocument, pageId: string, on: MovePage, gone: readonly MovePlace[]): WatchPagesDocument {
+export function withoutEmptyRows(document: WatchPagesDocument, pageId: string, on: MovePage, gone: readonly MovePlace[]): WatchPagesDocument {
   const page = watchPagesOf(document).find((p) => sameWatchId(p.id, pageId));
   if (page === undefined) return document;
   const ids = watchTileMoveIds(page);

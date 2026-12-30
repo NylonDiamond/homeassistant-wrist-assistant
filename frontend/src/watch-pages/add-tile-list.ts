@@ -180,19 +180,6 @@ function sameItems(a: readonly unknown[], b: readonly unknown[]): boolean {
 
 // ── paging and the highlight ─────────────────────────────────────────────
 
-/** How many rows the list draws at first, and how many more each "Show
- * more" adds. A home can hold thousands of entities; drawing them all on
- * every keystroke is what makes a list slow to type in. */
-export const WATCH_ADD_ROWS = 60;
-
-/** How many rows to draw: at least one page, at most all, and always far
- * enough to include the highlighted row. */
-export function watchAddRowCount(total: number, shown: number, highlight: number): number {
-  const wanted = Math.max(shown, WATCH_ADD_ROWS);
-  const reach = highlight >= 0 ? Math.ceil((highlight + 1) / WATCH_ADD_ROWS) * WATCH_ADD_ROWS : 0;
-  return Math.min(total, Math.max(wanted, reach));
-}
-
 /** The highlight moved by `delta` rows, held inside the list (no wrap: the
  * last row of a long list is not a step away from the first). */
 export function watchAddStep(index: number, delta: number, length: number): number {
@@ -395,15 +382,10 @@ const LIVE_GROUPS: readonly { key: WatchLiveGroupKey; boards: readonly number[];
   { key: "any", boards: [52], faces: ["count", "head"] },
 ];
 
-export const WATCH_LIVE_GROUP_KEYS: readonly WatchLiveGroupKey[] = LIVE_GROUPS.map((group) => group.key);
-
 /** The group of a live tile that is for no single device. */
 export function watchLiveGroupOf(face: Pick<LiveFace, "id" | "board">): WatchLiveGroupKey {
   return (LIVE_GROUPS.find((group) => group.faces?.includes(face.id)) ?? LIVE_GROUPS.find((group) => face.board !== null && group.boards.includes(face.board)))?.key ?? "things";
 }
-
-/** How many cards of such a group show before Show more. */
-export const WATCH_LIVE_GROUP_FEW = 4;
 
 function liveGroups(): { key: WatchAddGroupKey; cards: readonly WatchAddCardKey[] }[] {
   const all = liveFacesWithoutEntity();
@@ -460,7 +442,8 @@ export function watchAddCardKeys(): WatchAddCardKey[] {
 export function watchAddCardFinds(query: string, words: { label: string; hint: string; also?: string }, group: string): boolean {
   const typed = query.trim().toLowerCase().split(/\s+/).filter((w) => w !== "");
   if (typed.length === 0) return true;
-  const text = `${words.label} ${words.hint} ${words.also ?? ""} ${group}`.toLowerCase();
+  const more = /page/i.test(words.label) ? " link open shortcut" : "";
+  const text = `${words.label}${more} ${words.hint} ${words.also ?? ""} ${group}`.toLowerCase();
   return typed.every((w) => text.includes(w));
 }
 
@@ -475,9 +458,6 @@ export function watchAddOnPageText(count: number, once: boolean): string {
 /** What a device's row says while the page holds a tile for it from before: its
  * plus adds another. */
 export const WATCH_ADD_ON_PAGE_TEXT = "On this page";
-
-/** What a row this visit added says to a screen reader. */
-export const WATCH_ADD_ADDED_TEXT = "Added";
 
 /** Whether a kind comes before the devices in a search: its name starts with
  * what is typed, and no device's does ("spac" is a space). */
@@ -499,8 +479,8 @@ export const WATCH_ADD_VIEW_WORDS = {
   title: "Add a tile",
   back: "Page",
   backTitle: "Back to the page's settings",
-  start: "Click a device to see its looks, or drag it onto the page",
-  startTouch: "Tap a device to see its looks",
+  start: "Click a device to add it. To change how it looks, click its tile on the page.",
+  startTouch: "Tap a device to add it. To change how it looks, tap its tile.",
   pickLook: "pick a look",
   looksOpen: "looks open",
   addFirst: "Add it",
@@ -654,12 +634,6 @@ export function watchLeftOutText(count: number, device: SettingDevice = "watch")
   return count === 1
     ? `1 entity is left out: the ${noun} has no tile for its kind.`
     : `${count} entities are left out: the ${noun} has no tile for their kind.`;
-}
-
-/** The "Show more" row: how many the next press adds, of how many left. */
-export function watchAddMoreText(left: number, step = WATCH_ADD_ROWS): string {
-  const next = Math.min(left, step);
-  return next === left ? `Show ${left} more` : `Show ${next} more (${left} left)`;
 }
 
 /** The words when the list has no rows. `device` is the device showing the

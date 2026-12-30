@@ -90,6 +90,9 @@ export interface WatchPagesEditorHost {
   readonly looksOff?: string | undefined;
   /** The same of the tiles for new subjects (`subjectsOffText`). A getter. */
   readonly subjectsOff?: string | undefined;
+  /** Why what a hold and a slide sets cannot be picked here
+   * (`slidesOffText`). A getter. Absent: every device reads it. */
+  readonly slidesOff?: string | undefined;
   /** The same of a style. A getter. */
   readonly styleOff?: string | undefined;
   /** Take the last edit back, as the editor's Undo button does. Absent where
@@ -178,6 +181,10 @@ export interface WatchPagesEditorHost {
    * itself, whatever keys its edits carry. False when nothing changed or the
    * edit was refused (`busy`). */
   apply(next: WatchPagesDocument, options?: WatchPagesApplyOptions): boolean;
+  /** `apply` for an edit that made each tile its own value already: it is kept
+   * on those tiles, whatever level the settings are on, and never goes from
+   * one to the others. Absent where a change has one level alone. */
+  readonly applyEach?: (next: WatchPagesDocument) => boolean;
   /** `apply` for an edit that asks for another size of a tile, or takes tiles
    * out for others: the page makes the room by the moving rules, in the same
    * step. A full screen says so at the stage's foot, with a way out. Absent

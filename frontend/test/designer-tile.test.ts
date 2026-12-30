@@ -52,6 +52,7 @@ import { WATCH_DESIGNER_WORDS, designerSummary, renderDesignerTask } from "../sr
 import { WatchPagesDraft } from "../src/watch-pages/draft.js";
 import { type AddTileHost, NO_ICONS, type TileSettingsHost } from "../src/watch-pages/editor-host.js";
 import { SymbolBrowser } from "../src/symbols.js";
+import { goToPlace } from "./every-place.js";
 
 const PAGE = "D0000000-0000-4000-8000-0000000000F1";
 
@@ -567,9 +568,8 @@ describe("the Add tile dialog", () => {
       close: () => { closed += 1; },
     });
     const add = host as unknown as AddTileHost;
-    const body = renderAddTile(add);
-    expect(flatten(body)).toContain("Designer");
-    click(body, "Designer<")();
+    goToPlace(add.uiState, () => renderAddTile(add), "Designer<");
+    click(renderAddTile(add), "Designer<")();
     expect(tiles()).toHaveLength(1);
     const tile = tiles()[0]!;
     expect([tile.colSpan, tile.rowSpan]).toEqual([DESIGNER_SIZE_PRESETS[0]!.colSpan, DESIGNER_SIZE_PRESETS[0]!.rowSpan]);

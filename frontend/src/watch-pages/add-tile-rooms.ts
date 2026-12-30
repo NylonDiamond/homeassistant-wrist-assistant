@@ -120,17 +120,6 @@ export function watchAddRooms(candidates: readonly WatchAddCandidate[], home: Ad
   return { page, floors, none: roomOf("", WATCH_ADD_NO_ROOM) };
 }
 
-/** How many devices a room shows at first, and how many more each "Show more"
- * adds: a room can hold hundreds, most of them sensors, which come last. */
-export const WATCH_ADD_ROOM_ROWS = 8;
-export const WATCH_ADD_ROOM_MORE = 24;
-
-/** How many of a room's devices to draw. One left over is drawn too, in the
- * place of the line that would say so. */
-export function watchAddRoomCount(total: number, shown = WATCH_ADD_ROOM_ROWS): number {
-  return total - shown <= 1 ? total : shown;
-}
-
 /** The rooms of the list in the order they are drawn. */
 export function watchAddRoomList(rooms: AddRooms): AddRoom[] {
   return [...(rooms.page === undefined ? [] : [rooms.page]), ...rooms.floors.flatMap((f) => f.rooms), ...(rooms.none === undefined ? [] : [rooms.none])];

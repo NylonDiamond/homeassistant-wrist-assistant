@@ -11,6 +11,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { everyPane } from "./every-pane.js";
 import type { HassLike } from "../src/ha-api.js";
 import { SymbolBrowser } from "../src/symbols.js";
 import { MIN_VERSION_FOR_PHOTO_TILES, photoTilesFor, photoTilesUpdateNote } from "../src/version.js";
@@ -32,7 +33,6 @@ import {
   CLEAR_GLOW_NOTE,
   clearPhotoTile,
   partTitle,
-  renderTileInspector,
   watchTileInspectorPartChanged,
   watchTileInspectorPartReset,
 } from "../src/watch-pages/tile-settings.js";
@@ -437,7 +437,7 @@ describe("the Clear look's Color", () => {
     const { host } = await setup([tile(A, "light.desk", { iconPhotoId: LAMP, iconPhotoLook: "clear" })], [A]);
     expect(clearPhotoTile(host)).toBe(true);
     expect(partTitle(host, "color")).toBe(CLEAR_GLOW_COLOR_TITLE);
-    const all = flat(renderTileInspector(host));
+    const all = flat(everyPane(host));
     const text = colorPart(all);
     expect(text).toContain(`<span>${CLEAR_GLOW_COLOR_TITLE}</span>`);
     expect(text).toContain(CLEAR_GLOW_LIGHT_NOTE);
@@ -449,7 +449,7 @@ describe("the Clear look's Color", () => {
 
   it("keeps the Solid and Gradient switch while the tile holds a gradient, and says what it glows in", async () => {
     const { host } = await setup([tile(A, "light.desk", { iconPhotoId: LAMP, iconPhotoLook: "clear", color: "GRADIENT|#FF0000|#0000FF" })], [A]);
-    const all = flat(renderTileInspector(host));
+    const all = flat(everyPane(host));
     // The switch leads the swatches, in the top card.
     expect(colorPart(all)).toContain(">Gradient<");
     expect(colorPart(all)).toContain(CLEAR_GLOW_GRADIENT_NOTE);
@@ -457,7 +457,7 @@ describe("the Clear look's Color", () => {
 
   it("says the plain glow line on a tile that is not a light", async () => {
     const { host } = await setup([tile(A, "fan.ceiling", { iconPhotoId: FAN, iconPhotoLook: "clear" })], [A]);
-    const text = colorPart(flat(renderTileInspector(host)));
+    const text = colorPart(flat(everyPane(host)));
     expect(text).toContain(CLEAR_GLOW_NOTE);
     expect(text).not.toContain(CLEAR_GLOW_LIGHT_NOTE);
   });

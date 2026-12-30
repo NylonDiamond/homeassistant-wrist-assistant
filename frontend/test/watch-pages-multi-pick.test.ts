@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 
+import { everyPane } from "./every-pane.js";
 import { SymbolBrowser } from "../src/symbols.js";
 import { WatchPagesDraft } from "../src/watch-pages/draft.js";
 import { NO_ICONS, type TilePick, type TileSettingsHost, extendHost } from "../src/watch-pages/editor-host.js";
@@ -17,7 +18,7 @@ import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-
 import { acrossPicked, editPickedTiles, onlyTileChanged, pickedValue } from "../src/watch-pages/multi-pick.js";
 import { endTileTry, watchTriedTile, watchTryLabel } from "../src/watch-pages/picture-choice.js";
 import { editTile, setWatchTileColor, watchTileIconGlow, watchTileIconSettings } from "../src/watch-pages/tile-settings-model.js";
-import { pickedInspectorParts, renderTileInspector } from "../src/watch-pages/tile-settings.js";
+import { pickedInspectorParts } from "../src/watch-pages/tile-settings.js";
 
 (globalThis as { document?: unknown }).document ??= { activeElement: null };
 (globalThis as { HTMLElement?: unknown }).HTMLElement ??= class {};
@@ -220,7 +221,7 @@ describe("the inspector over several tiles", () => {
 
   it("shows Mixed where the tiles differ, the shared value where they agree, and marks no choice of a Mixed one", () => {
     const { host } = pickHost(items(), [A, B]);
-    const text = flat(renderTileInspector(host));
+    const text = flat(everyPane(host));
     // One glows, one does not: the switch says Mixed.
     expect(text).toContain("Glow icon when on (mixed)");
     // Both draw a line border: Style shows it, with no Mixed.
@@ -234,7 +235,7 @@ describe("the inspector over several tiles", () => {
   it("writes a pick to every picked tile in one undo step, each keeping the rest of its own", () => {
     const { host, draft } = pickHost(items(), [A, B]);
     const before = draft.document;
-    handler(renderTileInspector(host), "Glow icon when on", "@change=")({ target: { checked: true } });
+    handler(everyPane(host), "Glow icon when on", "@change=")({ target: { checked: true } });
     for (const id of [A, B]) expect(watchTileIconGlow(tileIn(draft.document, id)).mode).toBe("auto");
     // Each tile's own glow size stays.
     expect(watchTileIconGlow(tileIn(draft.document, A)).size).toBe(140);
@@ -251,15 +252,15 @@ describe("the inspector over several tiles", () => {
     ], [A, C]);
     const one = (id: string, entityId: string) => {
       const single = pickHost([tile(id, entityId, 0, { color: "#FF453A" })], [id]);
-      fire(renderTileInspector(single.host), `aria-label=Default\n`);
+      fire(everyPane(single.host), `aria-label=Default\n`);
       return watchTileIconSettings(tileIn(single.draft.document, id)).color;
     };
-    fire(renderTileInspector(host), `aria-label=Default\n`);
+    fire(everyPane(host), `aria-label=Default\n`);
     expect(watchTileIconSettings(tileIn(draft.document, A)).color).toBe(one(A, "light.desk"));
     expect(watchTileIconSettings(tileIn(draft.document, C)).color).toBe(one(C, "switch.fan"));
   });
 
-  it("leaves out what is one tile's, named on each group's grey line", () => {
+  it("leaves out what is one tile's, and says so", () => {
     const { host } = pickHost(items(), [A, B]);
     const { groups, hidden } = pickedInspectorParts(host);
     const parts = groups.flatMap((g) => g.parts);
@@ -270,28 +271,21 @@ describe("the inspector over several tiles", () => {
     expect(hidden.get("look")).toEqual(["arrange"]);
     expect(hidden.get("slide")).toEqual(["action"]);
     expect(hidden.get("on")).toBeUndefined();
-    const text = flat(renderTileInspector(host));
-    // The top card names the one-tile parts of its own and of the kind's and
-    // Hold and slide's cards, which are not drawn. Size is not drawn for a
-    // page's tile even alone (the stage sizes it), so the line never names it.
-    const top = text.slice(text.indexOf(`<section class="ts-top" aria-label="Main settings">`), text.indexOf(`<div class="ts-cards">`));
-    expect(top).toContain(`<p class="hint keep ts-picked-off">Shown when one tile is picked: A tap, Ask first, When it shows, Under your finger, Hold and slide.</p>`);
-    expect(text).not.toContain(`data-group="slide"`);
-    // The Look card names its own.
-    const look = text.slice(text.indexOf(`data-group="look"`));
-    expect(look).toContain(`<p class="hint keep ts-picked-off">Shown when one tile is picked: Layout.</p>`);
-    // And under it the line for the look of each state, which is one tile's.
-    expect(look).toContain(`<p class="hint keep ts-picked-off">State icons and colors: shown when one tile is picked.</p>`);
-    expect(text.match(/class="hint keep ts-picked-off"/g)).toHaveLength(3);
+    const text = flat(everyPane(host));
+    // The tabs that hold only those are off, and say why.
+    const off = [...text.matchAll(/role="tab"[^>]*\?disabled=true\s+title=Pick one tile to change this[^]*?@click=>(\w+)/g)].map((m) => m[1]);
+    expect(new Set(off)).toEqual(new Set(["Design", "More"]));
+    expect(text).not.toContain("Watch shortcuts");
+    expect(text).toContain(`State icons and colors: shown when one tile is picked.`);
     expect(text).not.toContain(`class="ts-state-row`);
   });
 
   // State icons and colors are per state of one entity. The plan
   // (panel_simple_editor_plan_2026-12.md, step 2) keeps their grey line for
-  // several picked tiles: the Look card draws it under its own grey line.
+  // several picked tiles.
   it("says the look for each state is one tile's", () => {
     const { host } = pickHost(items(), [A, B]);
-    const text = flat(renderTileInspector(host));
+    const text = flat(everyPane(host));
     expect(text).not.toContain(`class="ts-state-row`);
     expect(text).toContain("State icons and colors: shown when one tile is picked.");
   });
@@ -307,18 +301,10 @@ describe("the inspector over several tiles", () => {
 describe("pointing at a choice", () => {
   const items = () => [tile(A, "light.desk", 0), tile(B, "light.hall", 2)];
 
-  /** The inspector with the Icon row's More open, where When off stands. */
-  const withIconMore = (host: TileSettingsHost) => {
-    const folded = renderTileInspector(host);
-    expect(flat(folded)).not.toContain(`aria-label=When off`);
-    fire(folded, `title=More settings of the icon `);
-    return renderTileInspector(host);
-  };
-
   it("draws it on every picked tile, names it for the stage, and never touches the draft", () => {
     const { host, draft, updates } = pickHost(items(), [A, B]);
     const before = draft.document;
-    const drawn = withIconMore(host);
+    const drawn = everyPane(host);
     expect(draft.document).toBe(before);
     fire(drawn, `data-value=keep `, "@pointerenter=");
     expect(watchTileIconSettings(watchTriedTile(host.uiState, A)!).dimWhenOff.value).toBe(false);
@@ -337,7 +323,7 @@ describe("pointing at a choice", () => {
     // No icon, so Icon color (whose swatches come first) is not offered and
     // the first swatch is Tile color's.
     const { host, draft } = pickHost([tile(A, "light.desk", 0, { icon: "" })], [A]);
-    const drawn = renderTileInspector(host);
+    const drawn = everyPane(host);
     fire(drawn, `class="ts-swatch " aria-pressed=false\n        title=#`, "@pointerenter=");
     const label = watchTryLabel(host.uiState)!;
     expect(label).toMatch(/^Color: #[0-9A-F]{6}$/);
@@ -354,7 +340,7 @@ describe("pointing at a choice", () => {
 
   it("is stale once the draft moves on", () => {
     const { host, draft } = pickHost(items(), [A, B]);
-    fire(withIconMore(host), `data-value=keep `, "@pointerenter=");
+    fire(everyPane(host), `data-value=keep `, "@pointerenter=");
     expect(watchTriedTile(host.uiState, A, draft.document)).toBeDefined();
     draft.apply(setWatchTileColor(draft.document, PAGE_ID, B, "#FF0000"));
     expect(watchTriedTile(host.uiState, A, draft.document)).toBeUndefined();

@@ -1779,6 +1779,10 @@
           "type": "json",
           "required": false
         },
+        "slide": {
+          "type": "json",
+          "required": false
+        },
         "dress": {
           "type": "string",
           "required": false
@@ -2561,6 +2565,7 @@
       "templateString": "Only a template tile draws it; an empty string is kept.",
       "design": "Only a designer tile reads it (docs/designer_tile_plan_2026-12.md in the app repo): the complication document the tile draws, as a custom complication document is saved, with supportedFamilies [\"rectangular\"], slotIndex 0, template (the compiled Jinja of its values, absent when it needs none), entities (the entity ids its entityState values read) and version 1. Layers are fractions of the tile's box (designerTileBox), so they stretch with its spans. At most 48 KB as JSON, 64 layers and a template of 16384 code points.",
       "live": "Read only beside tileControl live (docs/live_tiles_plan_2026-12.md in the app repo): {face, with, set}. face is a name of the table live-tiles.json, absent for the entity's own first face; with holds other entities by role, a string or a list, an empty list for none; set holds the options that differ from the default, a string, number, boolean or list of strings. Unknown faces, roles, options and values are kept and passed over. At most 16 KB as JSON. A tile with a live. id must have a face.",
+      "slide": "What a finger that holds and slides sets (slides in live-tiles.json): {on, up, side}. on true or false; up and side an id of that table, design-up or design-side for the design's own slide, or none. Absent: what the tile's design does. Read on a live tile, a slider, a button and a player of a kind in the table; an app without it slides as the design does.",
       "templateRefreshInterval": "Unused.",
       "assistPrimaryAction": "speakOnly reads as assistOnly on an Assist tile.",
       "assistSpeechVolumePercent": "0 to 100, clamped on read.",

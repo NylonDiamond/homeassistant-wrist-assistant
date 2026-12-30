@@ -232,9 +232,9 @@ export const STAGE_LIVE_KEY = "wrist-assistant-panel.pages.live.v1";
  * browser keeps nothing, so the page looks as it does on the device. */
 export function loadStageLive(storage: ColumnStorage | undefined = browserStorage()): boolean {
   try {
-    return storage?.getItem(STAGE_LIVE_KEY) !== "0";
+    return storage?.getItem(STAGE_LIVE_KEY) === "1";
   } catch {
-    return true;
+    return false;
   }
 }
 

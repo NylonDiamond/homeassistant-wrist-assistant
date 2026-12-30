@@ -19,6 +19,7 @@ import { renderTileSettings } from "../src/watch-pages/tile-settings.js";
 import { setWatchPageLinkTarget } from "../src/watch-pages/tile-settings-model.js";
 import "../src/watch-pages/page-editor.js";
 import { connectLibrary, flat, libraryHome, settle } from "./library-editor-home.js";
+import { goToPlace } from "./every-place.js";
 
 const U = (n: number) => `11B0E000-0000-4000-8000-${n.toString(16).toUpperCase().padStart(12, "0")}`;
 const HALL = U(1), YARD = U(2), DEN = U(3), MINE = U(4), SHED = U(5);
@@ -80,8 +81,8 @@ async function editor(options: { complications?: Record<string, JsonObject[]> } 
   return {
     el, ha, watch, phone, owners, call, draft, page,
     // The ticks sit in the bar's devices pill, opened.
-    ticks: () => { el.barFold = true; el.barDevicesOpen = true; return flat(call("renderBarTicks", page())); },
-    pill: () => { el.barFold = true; el.barDevicesOpen = false; return flat(call("renderBarTicks", page())); },
+    ticks: () => { el.barDevicesOpen = true; return flat(call("renderBarTicks", page())); },
+    pill: () => { el.barDevicesOpen = false; return flat(call("renderBarTicks", page())); },
   };
 }
 
@@ -245,7 +246,7 @@ describe("a link tile's pages, from the library", () => {
   /** The names offered by the Add tile dialog's Peek page list. */
   function addList(host: TileSettingsHost, kind: "pageLink" | "peekLink"): string {
     const add = extendHost<WatchPagesEditorHost, Pick<AddTileHost, "tileId" | "tile">>(host, { tileId: () => undefined, tile: () => undefined }) as AddTileHost;
-    renderAddTile(add);
+    goToPlace(add.uiState, () => renderAddTile(add), "Peek page", ["other"]);
     const view = [...add.uiState.values()].find((v) => typeof v === "object" && v !== null && "links" in v) as { links?: string };
     view.links = kind;
     return flat(renderAddTile(add));

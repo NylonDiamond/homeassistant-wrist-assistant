@@ -14,7 +14,7 @@ import { type WatchPage, type WatchPageTile, type WatchPagesDocument, isMapWatch
 import { editPickedTiles } from "./multi-pick.js";
 import { type PageControl, type PageLook, pageControlChanges, pageControlOf, pageLookChanges, pageLookOf, withPageControl, withPageLook } from "./page-looks.js";
 import type { MoveDirection, MovePage, MovePlace, MoveResult, PageMove } from "./page-moves.js";
-import { type AddAt, type OpenSpot, type PlannedMove, moveChanges, moveIdOf, movePageOf, pageScreenRows, type SettingMoves, keepPageRoom, placeAddedTiles, planMove, withMove, withMoveScrolling, withSettingMoves } from "./page-moving.js";
+import { type AddAt, type OpenSpot, type PlannedMove, moveChanges, moveIdOf, movePageOf, pageScreenRows, type SettingMoves, keepPageRoom, placeAddedTiles, planMove, withMove, withMoveScrolling, withSettingMoves, withoutEmptyRows } from "./page-moving.js";
 import { setWatchPageFitToScreen } from "./page-settings-model.js";
 import { type StyleLevel, TILE_OWN_KEY, resolvePageStyles, resolveTileStyles, shownDocument, storeShownEdit, tileOwnKeys } from "./page-styles.js";
 import { LOOK_COPY_KEY, watchTileLookOf, watchTileWithLook } from "./tile-head.js";
@@ -466,6 +466,16 @@ export class EditorMoves {
     const was = now === undefined ? undefined : this.undoAdd.get(now);
     const tile = page === undefined ? undefined : host.tileOn(page, tileId);
     if (was === undefined || was.ids.length !== 1 || !sameWatchId(was.ids[0], tileId) || page === undefined || tile === undefined) {
+      // A check taken off leaves the tiles around it as they are.
+      if (now !== undefined && page !== undefined && tile !== undefined) {
+        const on = this.movePage(page), pageId = watchPageId(page), near = this.nearest(page, [tileId]);
+        const name = host.tileShownName(tile);
+        fadeTilesOut(host, [tileId]);
+        if (!host.edit(withoutEmptyRows(deleteWatchTile(now, pageId, tileId), pageId, on, on.tiles.filter((t) => t.id === moveIdOf(tileId))))) return;
+        if (sameWatchId(host.selectedTileId, tileId)) host.selectTile(near);
+        this.toast(`${name} taken out again`, { label: "Undo", run: () => host.undo() });
+        return;
+      }
       this.remove(tileId);
       return;
     }
@@ -601,12 +611,12 @@ export class EditorMoves {
     if (result !== undefined && !moveChanges(result)) this.toast("The page already fills the screen");
   }
 
-  look(look: PageLook): void {
+  look(look: PageLook, also: (document: WatchPagesDocument) => WatchPagesDocument = (d) => d): void {
     const page = this.canMove();
     const document = this.host.draft?.document;
     if (page === undefined || document === undefined) return;
     const ids = pageLookChanges(this.host.storedPage() ?? page, look);
-    if (!this.host.edit(withPageLook(document, watchPageId(page), look))) return;
+    if (!this.host.edit(also(withPageLook(document, watchPageId(page), look)))) return;
     this.ripple(ids);
     this.host.levels.offerKeep(document, watchPageId(page), ids);
   }

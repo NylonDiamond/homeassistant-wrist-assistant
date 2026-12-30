@@ -1,9 +1,10 @@
-// The looks of a tile as pictures: a grid of small cards, each the very tile
-// in that look, drawn by the stage's own tile face with the person's device,
-// its name under it. Add a tile opens one under a device, and "Works as" in a
-// tile's settings is one; both show the same pictures in the same order. The
-// list is `tile-looks.ts`.
+// The designs of a tile as pictures: a grid of small cards, each the very tile
+// in that design, drawn by the stage's own tile face with the person's device,
+// with its name and what a finger does on it. The list is `tile-looks.ts`, the
+// titles it stands under `look-groups.ts`.
 
+import type { LookGroup } from "./look-groups.js";
+import { OWN_DESIGN, type LookDoes, doesLine } from "./look-does.js";
 import { type TemplateResult, css, html, nothing } from "lit";
 import { uiIcon } from "../ui-icons.js";
 import { watchAddStepTo } from "./add-tile-list.js";
@@ -11,8 +12,8 @@ import type { WatchAddSample } from "./add-tile-samples.js";
 import type { AddTilePictureFrame } from "./add-tile-visit.js";
 import type { WatchPage } from "./model.js";
 import { type WatchPagePreviewInput, renderWatchTileFace } from "./preview.js";
-import { type LooksOpen, TILE_LOOKS_CLOSED, TILE_LOOKS_FEW, TILE_LOOKS_PLAIN, type TileLook, type TileLooks, tileLookBig, tileLookFeels, tileLookWide, tileLooksMany, tileLooksShown } from "./tile-looks.js";
-import type { LiveDevice, LiveFeel } from "./live-tiles.js";
+import { type TileLook, tileLookBig, tileLookWide } from "./tile-looks.js";
+import type { LiveDevice } from "./live-tiles.js";
 import { whenSeen } from "./when-seen.js";
 
 /** No picture draws a tile larger than this many pixels a point. */
@@ -59,7 +60,8 @@ export function drawTileSample(frameOf: PictureFrameOf | undefined, sample: Draw
 const ROOM = { one: { width: 112, height: 92 }, wide: { width: 244, height: 92 }, big: { width: 244, height: 158 } } as const;
 
 export interface LookCardsInput {
-  looks: TileLooks;
+  /** All of them under their titles. */
+  groups: readonly LookGroup[];
   device: LiveDevice;
   /** The kind of the device, which says how big a plain look is. */
   kind: string;
@@ -68,89 +70,32 @@ export interface LookCardsInput {
   sample: (look: TileLook) => DrawnSample | undefined;
   /** A picture is drawn again only when one of these changes. */
   deps: readonly unknown[];
-  /** The one in use, or added. */
+  /** The one in use. */
   on: (look: TileLook) => boolean;
-  /** `radio`: one of them is the tile's; `option`: of the devices' list. */
-  role: "radio" | "option";
-  /** The words over the grid, and its name to a screen reader. */
+  /** Their name to a screen reader. */
   label: string;
-  /** Each card's own id, for the arrow keys of a list. */
-  id?: (look: TileLook) => string;
-  /** The card the keys are on. */
-  lit?: (look: TileLook) => boolean;
-  events: (look: TileLook) => LookCardEvents;
+  press: (look: TileLook) => void;
   disabled?: boolean;
-  /** Whether all of them are open, and how that changes. Absent: they all are,
-   * with nothing over them. */
-  open?: { now: LooksOpen; to: (next: LooksOpen) => void };
-  /** The button or the chip the keys are on, by its own id. */
-  litId?: string | undefined;
-  /** The start of those ids. */
-  idStart?: string;
+  /** What a finger does on each. */
+  does: (look: TileLook) => LookDoes;
+  /** The key of the one to start with. */
+  best?: string | undefined;
   /** One line under the grid. */
   note?: string | undefined;
-}
-
-/** What opens, narrows and shuts all the looks, in the order it is drawn, so
- * that the keys of a list go the same way. */
-export interface LooksButton {
-  id: string;
-  label: string;
-  count?: number;
-  on: boolean;
-  to: LooksOpen;
-  /** To a screen reader. */
-  says: string;
-}
-
-export const ALL_LOOKS_WORDS = { all: "All looks", fewer: "Fewer looks", kinds: "Kinds of look" } as const;
-
-/** The chips over the grid, while all are open, and the button under it. Both
- * empty where there are no more looks than show at first. */
-export function looksButtons(looks: TileLooks, open: LooksOpen, idStart: string): { chips: LooksButton[]; foot: LooksButton | undefined } {
-  if (!tileLooksMany(looks)) return { chips: [], foot: undefined };
-  const n = looks.live.length;
-  if (!open.all) return { chips: [], foot: { id: `${idStart}all`, label: ALL_LOOKS_WORDS.all, count: n, on: false, to: { all: true }, says: `All ${n} looks` } };
-  const feels = tileLookFeels(looks.live);
-  const picked = feels.find((one) => one.feel === open.feel)?.feel;
-  const chip = (feel: LiveFeel | undefined, label: string, count: number): LooksButton =>
-    ({ id: `${idStart}feel-${feel ?? "all"}`, label, count, on: picked === feel, to: { all: true, ...(feel === undefined ? {} : { feel }) }, says: `${label}, ${count} ${count === 1 ? "look" : "looks"}` });
-  return {
-    chips: feels.length < 2 ? [] : [chip(undefined, "All", n), ...feels.map((one) => chip(one.feel, one.label, one.count))],
-    foot: { id: `${idStart}fewer`, label: ALL_LOOKS_WORDS.fewer, on: false, to: TILE_LOOKS_CLOSED, says: `Show only the first ${TILE_LOOKS_FEW}` },
-  };
-}
-
-export interface LookCardEvents {
-  click: (e: Event) => void;
-  down?: (e: PointerEvent) => void;
-  move?: (e: PointerEvent) => void;
-  leave?: () => void;
-}
-
-/** What a card says to a screen reader: its name, what it does, and in a list
- * whether it was added. */
-function cardLabel(input: LookCardsInput, look: TileLook): string {
-  return `${look.name}. ${look.hint}${input.role === "option" && input.on(look) ? " Added." : ""}`;
 }
 
 function lookCard(input: LookCardsInput, look: TileLook, first: boolean): TemplateResult {
   const on = input.on(look);
   const big = tileLookBig(look, input.device, input.kind);
   const wide = big || tileLookWide(look, input.device, input.kind);
-  const e = input.events(look);
-  const radio = input.role === "radio";
-  return html`<button type="button" role=${input.role} id=${input.id?.(look) ?? nothing} data-look=${look.key}
-    class="tl-card ${on ? "on" : ""} ${wide ? "wide" : ""} ${big ? "big" : ""} ${input.lit?.(look) === true ? "hl" : ""}" ?disabled=${input.disabled === true}
-    tabindex=${radio && first ? "0" : "-1"} aria-checked=${radio ? (on ? "true" : "false") : nothing} aria-selected=${radio ? nothing : on ? "true" : "false"}
-    aria-label=${cardLabel(input, look)} title=${look.hint}
-    @mousedown=${radio ? undefined : (ev: MouseEvent) => ev.preventDefault()}
-    @pointerdown=${e.down} @pointermove=${e.move} @pointerleave=${e.leave} @click=${e.click}>
+  return html`<button type="button" role="radio" data-look=${look.key} class="tl-card ${on ? "on" : ""} ${wide ? "wide" : ""} ${big ? "big" : ""}" ?disabled=${input.disabled === true}
+    tabindex=${first ? "0" : "-1"} aria-checked=${on ? "true" : "false"} aria-label=${`${look.name}. ${look.hint}`} title=${look.hint} @click=${() => input.press(look)}>
     <span class="tl-well" style=${`--k:${look.face?.color ?? "#8E8E93"}`}>${whenSeen([look.key, ...input.deps], () => {
       const sample = input.sample(look);
       return (sample === undefined ? undefined : drawTileSample(input.frame, sample, big ? ROOM.big : wide ? ROOM.wide : ROOM.one)) ?? html`<span class="tl-none">${uiIcon("shape")}</span>`;
     })}</span>
     <span class="tl-name"><span>${look.name}</span>${on ? html`<i class="tl-tick" aria-hidden="true">${uiIcon("check")}</i>` : nothing}</span>
+    ${look.key === input.best ? html`<span class="tl-own">Recommended</span>` : nothing}${look.name === OWN_DESIGN ? html`<span class="tl-own">Customizable</span>` : nothing}${doesLine(input.does(look))}
   </button>`;
 }
 
@@ -180,79 +125,52 @@ export function stepThroughCards(e: KeyboardEvent, selector: string): void {
   cards[next]?.focus();
 }
 
-/** The pictures: the live tiles, then the plain ones under their quiet title.
- * Of many live tiles the first few, with a button that opens them all. */
+/** Every design there is, in one list to scroll, under a few titles. The chips
+ * over a long one go to a title. */
 export function renderLookCards(input: LookCardsInput): TemplateResult {
-  const open = input.open?.now ?? { all: true };
-  const { live, plain } = input.open === undefined ? input.looks : tileLooksShown(input.looks, open, [...input.looks.live, ...input.looks.plain].find(input.on)?.key);
-  const { chips, foot } = input.open === undefined ? { chips: [], foot: undefined } : looksButtons(input.looks, open, input.idStart ?? "tl-");
-  const all = [...live, ...plain];
+  const { groups } = input;
+  const all = groups.flatMap((g) => g.looks);
   // The keys come to the one in use, or the first.
   const entry = all.find(input.on) ?? all[0];
-  const grid = (looks: readonly TileLook[]) => looks.map((look) => lookCard(input, look, look === entry));
-  const list = input.role === "option";
-  const titled = live.length > 0 && plain.length > 0;
-  const part = (label: string, looks: readonly TileLook[]) => (looks.length === 0 ? nothing : html`<div class="tl-grid" role=${list ? "group" : nothing} aria-label=${list ? label : nothing}>${grid(looks)}</div>`);
-  // In a list each is one of its options; elsewhere a button of its own.
-  const button = (one: LooksButton, cls: string) => html`<button type="button" class="${cls} ${one.on ? "on" : ""} ${input.litId === one.id ? "hl" : ""}" id=${one.id} role=${list ? "option" : nothing}
-    tabindex=${list ? "-1" : nothing} aria-selected=${list ? (one.on ? "true" : "false") : nothing} aria-pressed=${!list && cls === "tl-chip" ? (one.on ? "true" : "false") : nothing}
-    aria-label=${one.says} @mousedown=${list ? (ev: MouseEvent) => ev.preventDefault() : undefined}
-    @click=${(ev: Event) => pressLooksButton(ev, one, () => input.open?.to(one.to))}>${one.label}${one.count === undefined ? nothing : html`<i>${one.count}</i>`}</button>`;
+  const go = (e: Event, id: string) => (e.currentTarget as HTMLElement).closest(".tl-all")?.querySelector(`[data-g="${id}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
   return html`<div class="tl-all">
-    ${chips.length === 0 ? nothing : html`<div class="tl-chips" role="group" aria-label=${ALL_LOOKS_WORDS.kinds}>${chips.map((one) => button(one, "tl-chip"))}</div>`}
-    <div class="tl" role=${list ? "presentation" : "radiogroup"} aria-label=${list ? nothing : input.label} @keydown=${list ? undefined : (e: KeyboardEvent) => stepThroughCards(e, ".tl-card:not(:disabled)")}>
-      ${part(input.label, live)}
-      ${foot === undefined ? nothing : button(foot, "tl-more")}
-      ${titled ? html`<div class="tl-plain" aria-hidden="true">${TILE_LOOKS_PLAIN}</div>` : nothing}
-      ${part(titled ? `${input.label}, ${TILE_LOOKS_PLAIN.toLowerCase()}` : input.label, plain)}
+    ${groups.length < 2 || all.length < 9 ? nothing : html`<div class="tl-chips" role="group" aria-label="Go to">${groups.map((g) => html`<button type="button" class="tl-chip" @click=${(e: Event) => go(e, g.id)}>${g.title}<i>${g.looks.length}</i></button>`)}</div>`}
+    <div class="tl" role="radiogroup" aria-label=${input.label} @keydown=${(e: KeyboardEvent) => stepThroughCards(e, ".tl-card:not(:disabled)")}>
+      ${groups.map((g) => html`<section class="tl-g" data-g=${g.id}>${groups.length < 2 ? nothing : html`<h4 class="tl-gt">${g.title}</h4>`}
+        <div class="tl-grid">${g.looks.map((look) => lookCard(input, look, look === entry))}</div></section>`)}
     </div>
     ${input.note === undefined ? nothing : html`<div class="tl-note">${input.note}</div>`}
   </div>`;
 }
 
-/** The button that was pressed is another one, or none, once it is drawn: the
- * focus stays where the looks are. */
-function pressLooksButton(e: Event, one: LooksButton, press: () => void): void {
-  const from = e.currentTarget as HTMLElement | null;
-  const all = from?.closest?.<HTMLElement>(".tl-all") ?? undefined;
-  const focused = from !== null && typeof from.matches === "function" && from.matches(":focus-visible");
-  press();
-  if (all === undefined || one.to.feel !== undefined) return;
-  // The kinds stand over the looks, out of sight on a phone's sheet.
-  requestAnimationFrame(() => (one.to.all ? all.querySelector(".tl-chip.on") ?? all : all).scrollIntoView({ block: "nearest" }));
-  if (focused) requestAnimationFrame(() => (all.querySelector<HTMLElement>(".tl-chip.on") ?? all.querySelector<HTMLElement>(".tl-more"))?.focus());
-}
-
 export const tileLookStyles = css`
   .tl { min-width: 0; }
   .tl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(126px, 100%), 1fr)); grid-auto-flow: row dense; gap: 8px; min-width: 0; }
-  /* The kinds of look over all of them. */
+  /* The titles, over all of them. */
   .tl-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-  button:is(.tl-chip, .tl-more) {
+  button.tl-chip {
     position: relative; min-height: 30px; padding: 0 11px; border: 1px solid var(--wa-line); border-radius: 15px; background: var(--wa-raised, var(--wa-card));
     font: inherit; font-size: 12.5px; font-weight: 500; color: var(--wa-ink); white-space: nowrap; cursor: pointer; scroll-margin: 130px 0 12px;
   }
   /* A finger's worth of room, with the line as low as it is. */
-  button:is(.tl-chip, .tl-more)::after { content: ""; position: absolute; inset: -7px -3px; }
-  button:is(.tl-chip, .tl-more) > i { margin-left: 6px; font-style: normal; font-weight: 500; color: var(--wa-muted); font-variant-numeric: tabular-nums; }
-  button:is(.tl-chip, .tl-more):hover { border-color: var(--wa-line-strong); background: var(--wa-hover, var(--wa-panel)); }
-  button:is(.tl-chip, .tl-more):focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  button.tl-chip.on { border-color: var(--wa-ink); background: var(--wa-ink); color: var(--wa-card); }
-  button.tl-chip.on > i { color: inherit; opacity: .72; }
-  button.tl-more { margin-top: 10px; font-weight: 600; color: var(--wa-hue-green, #1d8455); }
-  button:is(.tl-chip, .tl-more).hl { border-color: var(--wa-sel-ring, var(--wa-hue-green, #1d8455)); box-shadow: inset 0 0 0 1.5px var(--wa-sel-ring, var(--wa-hue-green, #1d8455)); }
+  button.tl-chip::after { content: ""; position: absolute; inset: -7px -3px; }
+  button.tl-chip > i { margin-left: 6px; font-style: normal; font-weight: 500; color: var(--wa-muted); font-variant-numeric: tabular-nums; }
+  button.tl-chip:hover { border-color: var(--wa-line-strong); background: var(--wa-hover, var(--wa-panel)); }
+  button.tl-chip:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .tl-g + .tl-g { margin-top: 24px; }
+  .tl-g { scroll-margin-top: 120px; }
+  .tl-gt { margin: 0 2px 9px; font: 620 15px/1.3 var(--wa-font); letter-spacing: -.01em; color: var(--wa-ink); }
   .tl-note { margin: 10px 2px 0; font-size: 12px; line-height: 1.4; color: var(--wa-muted); }
-  .tl-plain { margin: 12px 2px 6px; font-size: 12px; font-weight: 500; color: var(--wa-muted); }
   button.tl-card {
     display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 5px 5px 7px; border: 1px solid var(--wa-line); border-radius: 13px;
     background: var(--wa-raised, var(--wa-card)); color: var(--wa-ink); font: inherit; text-align: left; cursor: pointer; scroll-margin: 130px 0 12px;
     transition: border-color .12s ease-out, background-color .12s ease-out;
   }
   button.tl-card.wide { grid-column: span 2; }
+  .tl-own { padding: 0 5px; font-size: 12px; line-height: 1.3; color: var(--wa-hue-green, #1d8455); }
   button.tl-card:hover:not(:disabled) { border-color: var(--wa-line-strong); background: var(--wa-hover, var(--wa-panel)); }
   button.tl-card:focus-visible { outline: none; box-shadow: var(--wa-ring); }
   button.tl-card.on { border-color: var(--wa-hue-green, #1d8455); box-shadow: inset 0 0 0 1px var(--wa-hue-green, #1d8455); }
-  button.tl-card:is(.hl, .hl:hover) { border-color: var(--wa-sel-ring, var(--wa-hue-green, #1d8455)); box-shadow: inset 0 0 0 1.5px var(--wa-sel-ring, var(--wa-hue-green, #1d8455)); }
   button.tl-card.on:focus-visible { box-shadow: var(--wa-ring); }
   button.tl-card:disabled { cursor: default; opacity: .55; }
   /* The device's own black in both skins, lit in the look's color. */
@@ -266,6 +184,10 @@ export const tileLookStyles = css`
   .tl-none { color: rgba(255, 255, 255, .5); }
   .tl-name { display: flex; align-items: center; gap: 6px; min-height: 18px; padding: 0 4px; font-size: 12.5px; font-weight: 500; line-height: 1.25; }
   .tl-name > span { min-width: 0; overflow-wrap: anywhere; }
+  .tl-does { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 0 4px; font-size: 11.5px; font-weight: 500; line-height: 1.3; color: var(--wa-muted); }
+  .tl-does > span { display: inline-flex; align-items: center; gap: 4px; }
+  svg.way { flex: none; color: var(--mint, #1f9d63); }
+  .tl-does svg.way { width: 12px; height: 12px; }
   .tl-tick { flex: none; margin-left: auto; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--mint, #1f9d63); color: light-dark(#fff, #123129); }
   .tl-tick > svg.ui-icon { width: 10px; height: 10px; }
   /* One card to a row: nothing is wide there. */

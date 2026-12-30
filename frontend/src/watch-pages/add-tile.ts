@@ -3,17 +3,17 @@
 // stays in view and shows each new tile as it lands.
 //
 // At its top, which stays in view, the search, what this visit added with Undo,
-// and Done. Under it the home's devices by room (`add-tile-devices.ts`), then
-// "Other tiles": every kind that is no device (the live tiles for the whole
-// home, a room, a day or a thing first), each a card with a picture of
-// the tile it adds, drawn by the stage's own tile face from a small page of its
-// own (`add-tile-samples.ts`). They stand in groups named for what a tile is
-// for: Go somewhere (go to page, peek page, status page) with Layout beside it
-// (spacer, header) as two small cards, House buttons (Leaving, Hush,
-// Lock Up, Home Check), Do something (Assist, Speak, HTTP action, Point
-// control) and Show something (Music, Template, the Home map kinds once the
-// home has a map with a floor, Designer). Last, on an iPhone's page, the kinds
-// only the iPhone draws: a map, a chart, a text field and a web card. A kind
+// and Done. Under it the places on the left and what is there on the right: the
+// home's rooms, its kinds of device (`add-tile-devices.ts`), and the special
+// tiles, every kind that is no device (the live tiles for the whole home, a
+// room, a day or a thing first), each a card with a picture of the tile it adds,
+// drawn by the stage's own tile face from a small page of its own
+// (`add-tile-samples.ts`). They stand in groups named for what a tile is for: Go
+// somewhere (go to page, peek page, status page), Layout (spacer, header), House
+// buttons (Leaving, Hush, Lock Up, Home Check), Do something (Assist, Speak, HTTP
+// action, Point control) and Show something (Music, Template, the Home map kinds
+// once the home has a map with a floor, Designer). Last, on an iPhone's page, the
+// kinds only the iPhone draws: a map, a chart, a text field and a web card. A kind
 // that needs an answer first (which page, which floor, which action) opens its
 // short list under its row of cards. With no catalog, one line says where the
 // library lists come from; without Music Assistant, Music is off and one line
@@ -40,7 +40,6 @@ import { goToWatchHttpActions } from "../shell.js";
 import { type UiIconName, uiIcon } from "../ui-icons.js";
 import {
   type WatchAddCardKey,
-  type WatchAddGroupKey,
   type WatchAddPool,
   type WatchAppAddButton,
   type WatchPhoneAddButton,
@@ -51,10 +50,9 @@ import {
   WATCH_ADD_VIEW_WORDS,
   WATCH_APP_ADD_BUTTONS,
   WATCH_DESIGNER_ADD_WORDS,
-  WATCH_LIVE_GROUP_FEW,
-  WATCH_LIVE_GROUP_KEYS,
   WATCH_PHONE_ADD_BUTTONS,
   watchAddCardFinds,
+  watchAddEmptyText,
   watchAddKindFirst,
   watchAddLooks,
   watchAddOnPageText,
@@ -67,7 +65,7 @@ import {
   watchPhoneGroupTitle,
   watchPhoneLandsText,
 } from "./add-tile-list.js";
-import { addDevices, addPool, closeLooks, deviceOffer, fewerLooks, renderAddSearch, rowName } from "./add-tile-devices.js";
+import { type OtherGroup, addDevices, addPool, deviceOffer, renderAddPlaces, renderAddSearch, rowName } from "./add-tile-devices.js";
 import { watchPageRoom } from "./add-tile-rooms.js";
 import { type WatchAddOpens, type WatchAddSample, watchAddDeviceSample, watchAddSample } from "./add-tile-samples.js";
 import {
@@ -526,12 +524,6 @@ function card(host: AddTileViewHost, view: AddTileView, words: { label: string; 
   </button>`;
 }
 
-/** The line under the library cards without an iPhone catalog, naming
- * the list Home Assistant does not know; nothing when it knows both. */
-function noPhoneLine(text: string | undefined): TemplateResult | typeof nothing {
-  return text === undefined ? nothing : html`<div class="at-muted at-lib-none">${text}</div>`;
-}
-
 /** How many tiles of a card's kind the page holds, and whether one is all
  * it may hold. A tile with a fixed entity id (Assist, Leaving) is counted
  * by that id; any other by its kind. */
@@ -573,20 +565,11 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
     host.selectTile(undefined);
     host.close();
   };
-  // Escape shuts all the looks, then the few that are open, empties the search,
-  // then shuts an open list, then ends the view. A tile held over the page is
+  // Escape empties the search, then shuts an open list, then ends the view. A tile held over the page is
   // the editor's to let go of.
   const onEscape = (e: KeyboardEvent) => {
     if (e.key !== "Escape" || e.isComposing || host.busy) return;
     e.preventDefault();
-    if (view.open !== undefined && view.looks.all) {
-      fewerLooks(host, view);
-      return;
-    }
-    if (view.open !== undefined) {
-      closeLooks(host, view);
-      return;
-    }
     if (view.query !== "") {
       hideOffer(host, view);
       Object.assign(view, { query: "", shown: 0, highlighted: undefined, note: undefined });
@@ -606,7 +589,7 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
     const undo = host.undo;
     // What an edit made since answers no longer holds.
     const note = view.note?.document === host.document ? view.note.text : undefined;
-    return html`<div class="insp-head at-bar" @keydown=${onEscape}>
+    return html`<div class="insp-head at-bar placed" @keydown=${onEscape}>
       <div class="at-top">
         <div class="at-ttl">
           <button type="button" class="pe-back at-from" title=${words.backTitle} @click=${toPage}>${uiIcon("left")}<span>${watchPageName(host.page) || words.back}</span></button>
@@ -635,25 +618,16 @@ function renderView(host: AddTileViewHost, view: AddTileView): TemplateResult {
     </div>`;
   }
 
-  // The kinds first: the search says in the devices' place that only they match.
   const kinds = otherTiles(host, view, addPool(host, view));
-  const devices = addDevices(host, view, (searching) => (!searching || kinds.found.length === 0 ? undefined : watchAddKindFirst(view.query, kinds.found.map((k) => k.label), []) ? "" : "No device matches. The tiles that match are below."));
+  const devices = addDevices(host, view);
   const { searching } = devices;
   const kindFirst = searching && watchAddKindFirst(view.query, kinds.found.map((k) => k.label), devices.results);
   const other = kinds.draw(searching && view.highlighted === undefined && (kindFirst || devices.results.every((c) => devices.added.has(c.entityId))));
+  // Where no device matches: a kind of the name typed speaks for itself.
+  const none = !searching || devices.results.length > 0 ? "" : kinds.found.length === 0 ? watchAddEmptyText(view.query, "", 1, hostDevice(host)) : kindFirst ? "" : "No device matches. The tiles that match are below.";
   const find = renderAddSearch(host, view, devices, { first: kindFirst, press: kinds.found[0]?.press });
-  const toOther = (e: Event) => {
-    const root = (e.currentTarget as HTMLElement).getRootNode() as ShadowRoot;
-    const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
-    root.querySelector<HTMLElement>("#at-other")?.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
-    root.querySelector<HTMLElement>("#at-other button")?.focus({ preventScroll: true });
-  };
-  return html`${head(find)}<div class="insp-body at-view" @keydown=${onEscape}>
-    ${searching ? nothing : html`<button type="button" class="at-jump" @click=${toOther}>${words.others}${uiIcon("chevron")}</button>`}
-    ${kindFirst ? other : nothing}
-    ${devices.body}
-    ${kindFirst ? nothing : other}
-  </div>`;
+  return html`${head(find)}<div class="insp-body at-view" @keydown=${onEscape}>${renderAddPlaces(host, view, kinds.groups, kinds.one,
+    { rows: devices.results, none, other })}</div>`;
 }
 
 /** A kind the search finds, in the order of its cards, and what its card does. */
@@ -662,14 +636,18 @@ interface FoundKind {
   press: () => void;
 }
 
-/** The kinds that are no device: the ones the search finds, and their cards.
- * `draw(next)` marks the first as the one Enter takes. */
-function otherTiles(host: AddTileViewHost, view: AddTileView, pool: WatchAddPool): { found: FoundKind[]; draw: (next: boolean) => TemplateResult | typeof nothing } {
+/** The place of the kinds only an iPhone draws. */
+const PHONE_PLACE = "phone";
+
+/** The kinds that are no device: the ones the search finds, their cards
+ * (`draw(next)` marks the first as the one Enter takes), and the groups they
+ * stand in with the cards of each. */
+function otherTiles(host: AddTileViewHost, view: AddTileView, pool: WatchAddPool): { found: FoundKind[]; draw: (next: boolean) => TemplateResult | typeof nothing; groups: OtherGroup[]; one: (key: string) => TemplateResult } {
   const searching = view.query.trim() !== "";
   const look = lookKeyOf(host.page);
   const catalog = host.catalog;
   const home = liveOffers(host.hass);
-  view.pageRoom ??= watchPageRoom(host.page, host.hass) ?? null;
+  if (view.pageRoom === undefined) view.pageRoom = watchPageRoom(host.page, host.hass) ?? null;
   const floors = watchHomeMapAddFloors(host.homeMap);
   const canMapPage = watchMapPageAddRemovedCount(host.document, host.pageId) !== undefined;
   // The one app card that can be off says why under its group.
@@ -721,7 +699,7 @@ function otherTiles(host: AddTileViewHost, view: AddTileView, pool: WatchAddPool
     if (!searching || host.liveOff !== undefined) return [];
     const room = view.pageRoom == null ? undefined : host.hass.areas?.[view.pageRoom]?.name ?? undefined;
     const tiles = watchPageTiles(host.page);
-    return watchAddLooks(view.query, view.kind === "" ? pool.candidates : pool.candidates.filter((c) => c.kind === view.kind), host.hass, { room, later: host.looksOff === undefined, subjects: host.subjectsOff === undefined }).map(({ face, devices }): Spec => {
+    return watchAddLooks(view.query, pool.candidates, host.hass, { room, later: host.looksOff === undefined, subjects: host.subjectsOff === undefined }).map(({ face, devices }): Spec => {
       const look = liveLook(face), key = `look:${face.id}` as const, first = devices[0]!;
       const list = `look:${face.id}` as const;
       const offers = devices.map((c) => ({ offer: { ...deviceOffer(host, c, look), label: rowName(c), after: (tileId: string) => { view.links = undefined; deviceOffer(host, c, look).after?.(tileId); } }, room: c.area }));
@@ -868,70 +846,31 @@ function otherTiles(host: AddTileViewHost, view: AddTileView, pool: WatchAddPool
     };
   });
 
+  /** What a search finds: the looks of single devices, then the kinds by their
+   * groups. */
   const draw = (next: boolean): TemplateResult | typeof nothing => {
-    if (all.length === 0) return nothing;
-    /** One group: its title, then its cards, four to a row where there is
-     * room. Nothing when the search leaves it empty. */
-    const group = (key: WatchAddGroupKey, cls: string, after: unknown = nothing): TemplateResult | typeof nothing => {
-      const g = groups.find((x) => x.key === key);
-      if (g === undefined || g.cards.length === 0) return nothing;
-      const mini = cls === "n1";
-      // The tiles of a subject are many: the first few, then all of them.
-      const few = cls === "many" && !searching && !view.whole.has(key) && g.cards.length > WATCH_LIVE_GROUP_FEW + 1;
-      const left = g.cards.length - WATCH_LIVE_GROUP_FEW;
-      const shut = cls === "many" && !searching && view.whole.has(key);
-      const turn = (e: Event) => {
-        const box = (e.currentTarget as HTMLElement).closest<HTMLElement>(".at-group");
-        if (few) view.whole.add(key);
-        else view.whole.delete(key);
-        host.requestUpdate();
-        if (box === null) return;
-        // The button moves away under the finger: the keys go to the first of
-        // the new ones, and a group that shuts stays in view.
-        requestAnimationFrame(() => {
-          if (few) box.querySelectorAll<HTMLElement>("button.at-card")[WATCH_LIVE_GROUP_FEW]?.focus({ preventScroll: true });
-          else box.scrollIntoView({ block: "nearest" });
-        });
-      };
-      const cards = (few ? g.cards.slice(0, WATCH_LIVE_GROUP_FEW) : g.cards).map((c) => cardOf(c, mini, next && c === likely));
-      return html`<div class="at-group ${cls}" role="group" aria-label=${g.title}>
-        <div class="at-sub">${g.title}</div>
-        ${mini ? html`<div class="at-stack">${cards}</div>` : cards}
-        ${!few && !shut ? nothing : html`<button type="button" class="at-more" aria-label=${few ? `Show ${left} more of ${g.title}` : `Show fewer of ${g.title}`} @click=${turn}>${few ? `Show ${left} more` : "Show fewer"}</button>`}
-        ${after}
-      </div>`;
-    };
-    // Where the library lists come from, under the group that holds one.
-    const libraryNote = searching ? nothing
-      : catalog === undefined ? html`<div class="at-muted at-lib-none">${WATCH_NO_CATALOG_TEXT}</div>`
-      : catalog.noPhone === true ? noPhoneLine(watchNoPhoneLibraryText(catalog))
-      : nothing;
-    const go = group("go", searching ? "" : "n3");
-    // The line the cards that are off point to.
-    const off = host.liveOff ?? host.looksOff ?? (WATCH_LIVE_GROUP_KEYS.some((key) => groups.some((g) => g.key === key && g.cards.some((c) => c.options.why === host.subjectsOff))) ? host.subjectsOff : undefined);
-    return html`<section class="at-other" id="at-other" aria-labelledby="at-other-h">
-      <div class="at-sec-h"><h3 class="at-other-h" id="at-other-h">${WATCH_ADD_VIEW_WORDS.others}</h3>${searching ? nothing : html`<span>${WATCH_ADD_VIEW_WORDS.othersLine}</span>`}</div>
-      <div class="at-board">
-        ${lookCards.length === 0 ? nothing : html`<div class="at-group many" role="group" aria-label=${WATCH_ADD_VIEW_WORDS.looks}>
-          <div class="at-sub">${WATCH_ADD_VIEW_WORDS.looks}</div>
-          ${lookCards.map((c) => cardOf(c, false, next && c === likely))}
-        </div>`}
-        ${off === undefined || searching || !WATCH_LIVE_GROUP_KEYS.some((key) => groups.some((g) => g.key === key && g.cards.length > 0)) ? nothing : html`<div class="at-muted at-off" id="at-live-off">${off}</div>`}
-        ${WATCH_LIVE_GROUP_KEYS.map((key) => group(key, "many"))}
-        ${go}
-        ${
-          // Beside Go somewhere as two small cards; alone, cards like the rest.
-          group("layout", searching || go === nothing ? "" : "n1")}
-        ${group("house", "")}
-        ${group("do", "", libraryNote)}
-        ${group("show", "", appBlocked === undefined || searching ? nothing : html`<div class="at-muted" id="at-app-blocked">${appBlocked}</div>`)}
-        ${phoneCards.length === 0 ? nothing : html`<div class="at-group at-phone" role="group" aria-label=${phoneTitle}>
-          <div class="at-sub at-phone-h">${uiIcon("phone")}<span>${phoneTitle}</span></div>
-          ${phoneCards.map((c) => cardOf(c, false, next && c === likely))}
-          <div class="at-muted">${phoneWordsFor(host, watchPhoneLandsText())}</div>
-        </div>`}
-      </div>
+    if (!searching || all.length === 0) return nothing;
+    const group = (title: string, cards: readonly Spec[]) => (cards.length === 0 ? nothing : html`<div class="at-group many" role="group" aria-label=${title}>
+      <div class="at-sub">${title}</div>
+      ${cards.map((c) => cardOf(c, false, next && c === likely))}
+    </div>`);
+    return html`<section class="at-other" id="at-other" aria-label=${WATCH_ADD_VIEW_WORDS.others}>
+      <div class="at-board">${group(WATCH_ADD_VIEW_WORDS.looks, lookCards)}${groups.map((g) => group(g.title, g.cards))}${group(phoneTitle, phoneCards)}</div>
     </section>`;
   };
-  return { found, draw };
+  const places = [
+    ...groups.filter((g) => g.cards.length > 0).map((g) => ({ key: g.key as string, title: g.title, count: g.cards.length })),
+    ...(phoneCards.length === 0 ? [] : [{ key: PHONE_PLACE, title: phoneTitle, count: phoneCards.length }]),
+  ];
+  /** The cards of one group, with what is to say of them. */
+  const one = (key: string): TemplateResult => {
+    const cards = key === PHONE_PLACE ? phoneCards : groups.find((g) => g.key === key)?.cards ?? [];
+    const line = (text: string | undefined, id: string) => (text === undefined ? nothing : html`<div class="at-muted" id=${id}>${text}</div>`);
+    // The line the cards that are off point to, then where the lists come from.
+    const off = cards.find((c) => c.options.whyId === "at-live-off" && c.options.disabled === true)?.options.why;
+    const lists = key !== "go" && key !== "do" ? undefined : catalog === undefined ? WATCH_NO_CATALOG_TEXT : catalog.noPhone === true ? watchNoPhoneLibraryText(catalog) : undefined;
+    return html`<div class="at-board"><div class="at-group many" role="group">${line(off, "at-live-off")}${cards.map((c) => cardOf(c, false, false))}
+      ${line(key === "show" ? appBlocked : undefined, "at-app-blocked")}${line(lists, "at-lists")}${line(key === PHONE_PLACE ? phoneWordsFor(host, watchPhoneLandsText()) : undefined, "at-lands")}</div></div>`;
+  };
+  return { found, draw, groups: places, one };
 }

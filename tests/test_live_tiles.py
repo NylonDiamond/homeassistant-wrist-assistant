@@ -100,6 +100,35 @@ def test_an_entity_has_the_panels_faces(case: dict) -> None:
     assert sorted(fits) == sorted(case["faces"])
 
 
+@pytest.mark.parametrize(
+    ("asks", "face"),
+    [
+        ({"looks": True, "subjects": True}, "toggle"),
+        ({"looks": False, "subjects": False}, None),
+    ],
+)
+def test_a_new_tile_starts_as_one_its_app_draws(asks: dict, face: str | None) -> None:
+    siren = {"entity_id": "siren.house", "state": "off", "attributes": {}}
+    start, plain = lt.start_as(siren, (), **asks)
+    assert start == face or (start is not None and asks["looks"] is False)
+    assert plain.get("control") is None
+    for kind in ("scene", "script", "button"):
+        assert lt.start_as({"entity_id": f"{kind}.a", "state": "off", "attributes": {}}, (), **asks) == (None, lt.PLAIN_START)
+    start, plain = lt.start_as({"entity_id": "media_player.a", "state": "off", "attributes": {}}, (), **asks)
+    assert start is None and plain["control"] == "player"
+
+
+@pytest.mark.parametrize("slide", [None, {}, {"on": True}, {"on": False, "up": "color", "side": "none"}, {"on": True, "up": None, "later": "word"}])
+def test_a_tiles_slide_is_kept(mod, slide: Any) -> None:  # noqa: F811
+    mod._check_items({"items": [{**_tile("1", "light.a"), "slide": slide}]}, "pages[0]")
+
+
+@pytest.mark.parametrize("slide", ["on", [], True, {"on": 1}, {"on": "yes"}, {"up": 3}, {"side": "x" * 41}, {str(n): "x" for n in range(9)}])
+def test_a_slide_no_app_reads_is_refused(mod, slide: Any) -> None:  # noqa: F811
+    with pytest.raises(mod.WatchConfigValidationError, match="slide"):
+        mod._check_items({"items": [{**_tile("1", "light.a"), "slide": slide}]}, "pages[0]")
+
+
 _MADE = json.loads(
     (_ROOT / "frontend" / "test" / "fixtures-pages" / "live" / "new-tiles.json").read_text()
 )["cases"]

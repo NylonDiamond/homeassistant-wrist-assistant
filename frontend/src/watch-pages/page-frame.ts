@@ -424,10 +424,9 @@ export const pageFrameStyles = css`
      covers the device. */
   .pe-dock-area { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; min-width: 0; }
   .pe-dock > .pe-seg { flex: none; max-width: 100%; }
-  /* The states' row keeps its height whether a tile is picked or not, so
+  /* The value's row keeps its height whether a tile is picked or not, so
      picking one never moves the device or refits it. The strip floats in
-     it and stays one line (its chips scroll sideways, \`.pe-state-chips\`),
-     so it never rises over the device above it. */
+     it and stays one line, so it never rises over the device above it. */
   .pe-try-slot { position: relative; align-self: stretch; height: 32px; flex: none; }
   .pe-dock-area > .stage-tools.pe-dock {
     position: relative; top: auto; z-index: 8; margin: 0; height: auto; min-height: 46px; width: max-content; max-width: calc(100% - 8px);
@@ -455,13 +454,11 @@ export const pageFrameStyles = css`
      narrow column stands them one under the other, the Look card second. */
   .pe-page-insp { min-width: 0; }
   .pe-pg > .pe-pg-top { order: 1; }
-  .pe-pg > .ts-grp.ts-look { order: 2; }
   .pe-pg > .pe-pg-side { order: 3; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   @container insp (min-width: 860px) {
     .pe-pg.ts-insp { grid-template-rows: auto 1fr; }
     .pe-pg > .pe-pg-top { grid-column: 1; grid-row: 1; }
     .pe-pg > .pe-pg-side { grid-column: 1; grid-row: 2; }
-    .pe-pg > .ts-grp.ts-look { grid-column: 2; grid-row: 1 / -1; }
   }
   /* The page's card: its name as a tile's, then the devices it is on. */
   .pe-pg-top .pe-page-name { display: grid; grid-template-columns: var(--ts-top-lab) minmax(0, 1fr); align-items: center; gap: 10px; margin: 0; padding: 0; min-height: 0; }
@@ -478,7 +475,6 @@ export const pageFrameStyles = css`
   .pe-pg .ts-grp[data-group="watch"] { --ts-hue: 72, 206, 190; }
   .pe-pg .ts-grp[data-group="switcher"] { --ts-hue: 124, 140, 255; }
   .pe-pg .ts-grp > .sec-b { margin: 8px 14px 12px; padding: 0; }
-  .pe-pg .ts-grp.ts-look > .sec-b { margin: 8px 14px 10px; }
   .pe-pg .sec { margin: 0; border-radius: 16px; box-shadow: var(--wa-shadow-card, 0 1px 2px rgba(0, 0, 0, .12)), inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent); }
   .pe-pg .sec-h { height: 38px; }
   .pe-pg .sec-h::before { content: ""; display: block; flex: none; width: 3px; height: 13px; border-radius: 2px; background: var(--c); }
@@ -491,11 +487,6 @@ export const pageFrameStyles = css`
      not edited tile by tile keeps its name row above it. */
   .pe-pg.pe-pg-list { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
   .pe-rows-h { margin: 6px 2px 0; font-size: 12px; font-weight: 650; color: var(--wa-muted); letter-spacing: .01em; }
-  .pe-rows { display: flex; flex-direction: column; gap: 4px; }
-  .pe-row { border-radius: 12px; }
-  .pe-row-name { padding: 4px 0 6px; }
-  .pe-row-name > .field.pe-page-name { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 10px; margin: 0; }
-  .pe-row-name > .field.pe-page-name > span { font-size: 13px; color: var(--wa-muted); padding-left: 4px; }
   .pe-pg-end { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 12px; padding-top: 12px; box-shadow: inset 0 1px 0 var(--wa-line); }
   .pe-pg-end > .pe-no-tile { flex: 1; margin: 0; padding: 0; border: 0; }
   /* Delete page looks like Remove tile: a red outlined pill. */

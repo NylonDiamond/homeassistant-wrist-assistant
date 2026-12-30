@@ -12,7 +12,6 @@ import {
   WATCH_ADD_GROUPS,
   WATCH_ADD_GROUP_TITLES,
   WATCH_ADD_KIND_WORDS,
-  WATCH_ADD_ROWS,
   WATCH_ADD_VIEW_WORDS,
   WATCH_APP_ADD_BUTTONS,
   WatchAddListCache,
@@ -23,12 +22,10 @@ import {
   watchAddFirstOpen,
   watchAddKindFirst,
   watchAddCardFinds,
-  watchAddMoreText,
   watchAddOnPageText,
   watchAddPool,
   watchAddRefusalText,
   watchAddResults,
-  watchAddRowCount,
   watchAddStep,
   watchAddStepTo,
   watchAddedCountText,
@@ -242,18 +239,7 @@ describe("the cache", () => {
 
 });
 
-describe("paging and the highlight", () => {
-  it("draws a page of rows at first, all of a short list, and always the highlighted row", () => {
-    expect(WATCH_ADD_ROWS).toBe(60);
-    expect(watchAddRowCount(3000, WATCH_ADD_ROWS, 0)).toBe(60);
-    expect(watchAddRowCount(25, WATCH_ADD_ROWS, 0)).toBe(25);
-    expect(watchAddRowCount(3000, 120, 5)).toBe(120);
-    expect(watchAddRowCount(3000, 60, 60)).toBe(120);
-    expect(watchAddRowCount(3000, 60, 250)).toBe(300);
-    expect(watchAddRowCount(130, 60, 125)).toBe(130);
-    expect(watchAddRowCount(0, 60, -1)).toBe(0);
-  });
-
+describe("the highlight", () => {
   it("moves the highlight inside the list, without wrapping", () => {
     expect(watchAddStep(0, 1, 3)).toBe(1);
     expect(watchAddStep(2, 1, 3)).toBe(2);
@@ -317,13 +303,6 @@ describe("words", () => {
     expect(watchLeftOutText(12)).toBe("12 entities are left out: the watch has no tile for their kind.");
   });
 
-  it("says how many more rows a press shows", () => {
-    expect(watchAddMoreText(12)).toBe("Show 12 more");
-    expect(watchAddMoreText(60)).toBe("Show 60 more");
-    expect(watchAddMoreText(240)).toBe("Show 60 more (240 left)");
-    expect(watchAddMoreText(46, 24)).toBe("Show 24 more (46 left)");
-  });
-
   it("says why the list is empty", () => {
     expect(watchAddEmptyText("", "", 0)).toBe("Home Assistant has no entity the watch has a tile for.");
     expect(watchAddEmptyText("zz", "", 5)).toBe("Nothing matches that search.");
@@ -336,7 +315,6 @@ describe("words", () => {
       ...(["onPage", "smartPage", "systemPage", "noPage", "badItems"] as const).map((c) => watchAddRefusalText(c, "X")),
       watchAddedCountText(2),
       watchLeftOutText(2)!,
-      watchAddMoreText(200),
       watchAddEmptyText("q", "Lights", 3),
     ];
     for (const t of texts) expect(t).not.toMatch(/[–—]| - /);

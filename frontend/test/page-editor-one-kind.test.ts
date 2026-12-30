@@ -170,7 +170,6 @@ describe("the editor on an iPhone's page", () => {
   it("offers only the iPhones to show it on", async () => {
     const e = editorAt(HALL, "iphone");
     await e.open();
-    e.el.barFold = true;
     e.el.barDevicesOpen = true;
     const ticks = flat(e.call("renderBarTicks", e.page()));
     expect(ticks).toContain("Jesse's iPhone");

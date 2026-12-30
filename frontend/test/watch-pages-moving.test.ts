@@ -1,12 +1,14 @@
 // Moving tiles in the page editor, from the press to the edit: a tile dragged
 // over the page and dropped, an edge pulled, several tiles together, the arrow
-// keys and the size row, Add a tile, Duplicate and Delete, a full screen, the
+// keys, Add a tile, Duplicate and Delete, a full screen, the
 // page bar's One screen, Tidy up and Look, the keys, and the pick an undo
 // brings back. What a move does to the places is the rules' own
 // (`page-moves.test.ts`, `watch-pages-page-moving.test.ts`).
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { PAGE_TAB_KEY } from "../src/watch-pages/editor-stage.js";
+import { everyPlace, goToPlace } from "./every-place.js";
 import type { HassLike, OwnerSummary, WatchConfigRecord } from "../src/ha-api.js";
 import { libraryDraftKey } from "../src/library/item-mode.js";
 import { DROP_REST_MS } from "../src/watch-pages/editor-gestures.js";
@@ -462,7 +464,7 @@ describe("several picked tiles", () => {
   });
 });
 
-describe("the arrow keys and the size row", () => {
+describe("the arrow keys", () => {
   it("move the picked tile with an arrow and size it with Shift, each one undo step", () => {
     const e = editor();
     e.call("selectTile", "LAMP");
@@ -481,21 +483,6 @@ describe("the arrow keys and the size row", () => {
     expect(e.draft().document).toBe(before);
   });
 
-  it("read the width and height of the tile, or of the edge being pulled, and take a typed number", () => {
-    const e = editor();
-    e.call("selectTile", "LAMP");
-    const row = () => flat(e.call("renderSizeRow", e.page(), e.picked()));
-    expect(row()).toMatch(/aria-label=Width[\s\S]*aria-label=Height/);
-    e.moves.size({ cols: 9 });
-    expect(e.boxes()).toMatchObject({ LAMP: [0, 0, 9, 4], FAN: [9, 0, 3, 4] });
-    // Two of different sizes: Mixed, each button one step for both.
-    e.call("setPick", ["LAMP", "FAN"], "LAMP");
-    expect(row()).toContain("placeholder=Mixed");
-    // A header is always the page's width.
-    const headed = editor([tile("H", "divider.1", [0, 0, 12, 2])]);
-    headed.call("selectTile", "H");
-    expect(flat(headed.call("renderSizeRow", headed.page(), ["H"])).match(/\?disabled=true/g)).toHaveLength(3);
-  });
 });
 
 describe("Delete, Duplicate and Add a tile", () => {
@@ -733,23 +720,26 @@ describe("the page bar", () => {
 
   it("shows its looks as this page would be in each, keeps one with a press, and offers Color only where the page has it", () => {
     const e = editor();
-    e.el.pageTray = "look";
-    const text = flat(e.call("renderPageBar", e.page(), []));
-    expect([...text.matchAll(/data-look=(\w+) aria-checked=(\w+)/g)].map((m) => [m[1], m[2]])).toEqual([["standard", "true"], ["cards", "false"], ["big", "false"], ["glow", "false"], ["calm", "false"]]);
+    const looks = () => [...flat(e.call("renderPagePane", e.page(), [])).matchAll(/data-look=(\w+) aria-checked=(\w+)/g)].map((m) => [m[1], m[2]]);
+    const styles = [["paper", "false"], ["ink", "false"], ["neon", "false"], ["lcd", "false"]];
+    expect(looks()).toEqual([["standard", "true"], ["cards", "false"], ["big", "false"], ["glow", "false"], ["calm", "false"], ...styles]);
     e.moves.look("color");
     expect(e.page().useGradientColors).toBe(true);
-    expect(flat(e.call("renderPageBar", e.page(), []))).toContain(`<span class="pb-l">Look</span><span class="pb-v">Color</span>`);
-    expect([...flat(e.call("renderPageBar", e.page(), [])).matchAll(/data-look=(\w+) aria-checked=(\w+)/g)].map((m) => [m[1], m[2]])).toEqual([["standard", "false"], ["cards", "false"], ["big", "false"], ["glow", "false"], ["color", "true"], ["calm", "false"]]);
+    expect(looks()).toEqual([["standard", "false"], ["cards", "false"], ["big", "false"], ["glow", "false"], ["color", "true"], ["calm", "false"], ...styles]);
     e.draft().undo();
     expect(e.draft().canUndo).toBe(false);
   });
 
   it("has no Look, One screen or Tidy up on a page that fills itself", () => {
     const e = editor([], { dynamicConfig: { rules: [] } });
-    const text = flat(e.call("renderPageBar", e.page(), []));
-    expect(text).not.toContain("data-tray=look");
-    expect(text).not.toContain("Tidy up");
-    expect(text).toContain("data-tray=more");
+    const at = (tab: string) => { (e.el.uiState as Map<string, unknown>).set(PAGE_TAB_KEY, tab); return flat(e.call("renderPagePane", e.page(), [])); };
+    // The app's own and the styles, which an auto page can wear too.
+    expect(at("look")).not.toContain("data-look=standard");
+    expect(at("look")).not.toContain("Hold and slide");
+    const more = at("more");
+    expect(more).not.toContain("Tidy up");
+    expect(more).not.toContain("One screen");
+    expect(more).toContain("Delete page");
   });
 });
 
@@ -791,13 +781,13 @@ describe("the keys", () => {
     expect(e.boxes().LAMP).toEqual([6, 0, 6, 4]);
   });
 
-  it("step out one thing at a time with Escape: the tray, Add a tile, the pick of several, the settings, the tile", () => {
+  it("step out one thing at a time with Escape: the page's settings, Add a tile, the pick of several, the settings, the tile", () => {
     const e = editor();
     e.call("setPick", ["LAMP", "FAN"], "LAMP");
     e.el.addTileOpen = true;
-    e.el.pageTray = "look";
+    e.el.pageOpen = true;
     expect(e.key("Escape")).toBe(true);
-    expect(e.el.pageTray).toBeUndefined();
+    expect(e.el.pageOpen).toBe(false);
     expect(e.key("Escape")).toBe(true);
     expect(e.el.addTileOpen).toBe(false);
     expect(e.key("Escape")).toBe(true);
@@ -869,16 +859,16 @@ function adding(items: unknown[] = HALL, more: object = {}, kind: "watch" | "iph
   const view = () => drawn(e.call("renderAddTileView"));
   /** The handler of `event` on the row, the look or the card named. */
   const on = (name: string, event: string) => {
+    // Where it stands: in this place, or another one.
+    const named = new RegExp(`class="(adp-n|at-kind-name)">${name}<`);
+    goToPlace(e.el.uiState as Map<string, unknown>, () => e.call("renderAddTileView"), named);
     const { text, on: all } = view();
-    const label = text.search(new RegExp(`class="(at-row|at-kind|tl)-name">(<span>)?${name}<`));
-    expect(label, name).toBeGreaterThan(0);
+    const label = text.search(named);
     // A row's handlers stand before its name.
     return all.filter((h) => h.event === event && h.at < label).pop()!.run;
   };
   const mouse = { pointerType: "mouse", buttons: 0 };
-  // On the plus of a row, which adds at once. The rest of it opens its looks.
-  const click = (name: string) => on(name, "click")({ ...mouse, target: { closest: () => ({}) } });
-  const open = (name: string) => on(name, "click")(mouse);
+  const click = (name: string) => on(name, "click")(mouse);
   const point = (name: string) => on(name, "pointermove")(mouse);
   const find = (query: string) => {
     const box = view().on.find((h) => h.event === "input")!;
@@ -889,8 +879,8 @@ function adding(items: unknown[] = HALL, more: object = {}, kind: "watch" | "iph
     const at = text.indexOf('id="at-search"');
     all.find((h) => h.event === "keydown" && h.at > at)!.run({ key, target: null, preventDefault() {} });
   };
-  const names = () => [...view().text.matchAll(/class="at-row-name">([^<]*)</g)].map((m) => m[1]!);
-  const checked = () => [...view().text.matchAll(/class="?at-row [^>]*aria-selected=true aria-label=([^,]*)/g)].map((m) => m[1]!.replace(/"/g, ""));
+  const names = () => [...view().text.matchAll(/class="adp-n">([^<]*)</g)].map((m) => m[1]!);
+  const checked = () => [...view().text.matchAll(/class="adp-row [^"]*\badded\b[^"]*"[\s\S]*?class="adp-n">([^<]*)</g)].map((m) => m[1]!);
   const has = (id: string) => watchPageTiles(e.page()).some((t) => t.entityId === id);
   const carry = (name: string, to: readonly [number, number]) => {
     on(name, "pointerdown")({ button: 0, isPrimary: true, pointerId: 7, pointerType: "mouse", clientX: 900, clientY: 40, currentTarget: null });
@@ -898,21 +888,35 @@ function adding(items: unknown[] = HALL, more: object = {}, kind: "watch" | "iph
   };
   /** The view leaves the page, as when it closes. */
   const uiEnd = () => (e.el.uiState as Map<string, unknown>).set("addTile:ended", true);
-  return { ...e, uiEnd, view, on, click, open, point, find, keyIn, names, checked, has, carry };
+  return { ...e, uiEnd, view, on, click, point, find, keyIn, names, checked, has, carry };
 }
 
 describe("Add a tile", () => {
-  it("lists the page's room first, then the others on their floors, and says which the page has", () => {
+  it("opens at the page's room, with the others on their floors, and says which the page has", () => {
     const e = adding();
-    expect(e.names()).toEqual(["New Light", "Shade", "FAN", "Spot", "Far", "Lamp"]);
     const { text } = e.view();
-    expect(text).toMatch(/Hall<\/b><span>Suggested for this page<\/span>[\s\S]*Downstairs[\s\S]*Kitchen<\/b>/);
-    expect(text).toContain('<span class="at-row-sub">Unavailable</span>');
+    expect(e.names()).toEqual(["New Light", "Shade"]);
+    expect(text).toMatch(/This page's room<\/h4>[\s\S]*Hall[\s\S]*Downstairs<\/h4>[\s\S]*Kitchen[\s\S]*Everywhere else<\/h4>/);
+    // What does not answer now waits under a line.
+    const all = everyPlace(e.el.uiState as Map<string, unknown>, () => e.call("renderAddTileView"), ["rooms"]);
+    expect(all).toContain("Show 1 that is offline now");
+    expect(all).not.toContain('class="adp-n">Far<');
     e.find("lamp");
     // What the page has from before says so, and is not checked: its plus adds another.
     expect(e.names()).toEqual(["Lamp"]);
     expect(e.checked()).toEqual([]);
-    expect(e.view().text).toContain('<span class="at-row-sub">On this page · light.lamp</span>');
+    expect(e.view().text).toContain('<span class="adp-s">On this page</span>');
+  });
+
+  it("opens at the kind on a page of one kind of thing, and keeps the place to the next visit", () => {
+    const e = adding([tile("A", "light.new", [0, 0, 6, 4]), tile("B", "light.lamp", [6, 0, 6, 4]), tile("C", "light.spot", [0, 4, 6, 4])], { name: "Lights" });
+    expect(e.view().text).toMatch(/aria-selected=true[^>]*>Kinds</);
+    expect([...e.names()].sort()).toEqual(["FAN", "Lamp", "New Light", "Spot"]);
+    goToPlace(e.el.uiState as Map<string, unknown>, () => e.call("renderAddTileView"), 'class="adp-n">Shade<', ["kinds"]);
+    e.el.addTileOpen = false;
+    e.uiEnd();
+    e.call("openAddTile");
+    expect(e.names()).toEqual(["Shade"]);
   });
 
   it("adds another of a device the page has, and a second click takes out only that one", () => {
@@ -979,6 +983,8 @@ describe("Add a tile", () => {
     e.click("Shade");
     expect(e.has("cover.shade")).toBe(false);
     expect(e.has("light.spot")).toBe(true);
+    expect(e.checked()).toEqual([]);
+    e.on("Spot", "click");
     expect(e.checked()).toEqual(["Spot"]);
     // What was added before it is picked.
     expect(e.picked()).toEqual([String(watchPageTiles(e.page()).find((t) => t.entityId === "light.spot")!.id)]);
@@ -1006,48 +1012,15 @@ describe("Add a tile", () => {
 
   it("adds and takes out the row the arrow keys are on, which the page shows first", () => {
     const e = adding();
+    e.find("light");
     e.keyIn("ArrowDown");
     expect(e.view().text).toContain("aria-activedescendant=at-o-light.new");
     vi.advanceTimersByTime(100);
     expect(e.body()).toMatch(/class="pe-tile [^"]*\bmaybe\b/);
-    // Enter opens its looks, and goes to the first of them.
-    e.keyIn("Enter");
-    expect(e.checked()).toEqual([]);
-    expect(e.view().text).toContain("aria-activedescendant=at-l-light.new-light");
     e.keyIn("Enter");
     expect(e.checked()).toEqual(["New Light"]);
     e.keyIn("Enter");
     expect(e.checked()).toEqual([]);
-  });
-
-  it("adds the very look pressed, on a page of sliders too, and opens and shuts them by the row", () => {
-    const e = adding([tile("LAMP", "light.lamp", [0, 0, 6, 6], { tileControl: "slider" })]);
-    e.open("Spot");
-    expect(e.view().text).toContain('id="at-looks"');
-    expect(watchPageTiles(e.page())).toHaveLength(1);
-    e.click("Button");
-    const spot = watchPageTiles(e.page()).find((t) => t.entityId === "light.spot")!;
-    expect(Object.hasOwn(spot, "tileControl")).toBe(false);
-    expect((e.call("currentPage") as WatchPage).items).toHaveLength(2);
-    expect((e.call("currentPage") as unknown as { items: WatchPageTile[] }).items.find((t) => t.entityId === "light.spot")!.tileControl).toBeUndefined();
-    // A mouse's click names the row alone, as the row holds the pointer.
-    const far = { button: 0, isPrimary: true, pointerId: 7, pointerType: "mouse", clientX: 900, clientY: 40, currentTarget: null };
-    e.on("Far", "pointerdown")({ ...far, target: { closest: () => ({}) } });
-    e.gestures.onPointerUp(far);
-    e.open("Far");
-    expect(watchPageTiles(e.page())).toHaveLength(3);
-    e.click("Far");
-    expect(watchPageTiles(e.page())).toHaveLength(2);
-    // Pressed again it goes, and the row shuts them.
-    e.click("Button");
-    expect(watchPageTiles(e.page())).toHaveLength(1);
-    e.open("Spot");
-    expect(e.view().text).not.toContain('id="at-looks"');
-    // On a page whose kind is a slider for all of them the look is the tile's own.
-    const layered = adding(HALL, { styles: { kinds: { light: { tileControl: "slider" } } } });
-    layered.open("Spot");
-    layered.click("Button");
-    expect(watchPageTiles(layered.page()).find((t) => t.entityId === "light.spot")!.own).toEqual(["tileControl"]);
   });
 
   it("shows where a row would land while the pointer rests on it, with no step made, and that very tile is added", () => {
@@ -1156,8 +1129,9 @@ describe("Add a tile", () => {
   });
 
   it("offers the kinds the page's device draws, and a kind held once is taken out by its card", () => {
-    const watch = adding([], {}, "watch").view().text;
-    const phone = adding([], {}, "iphone").view().text;
+    const all = (e: ReturnType<typeof adding>) => everyPlace(e.el.uiState as Map<string, unknown>, () => e.call("renderAddTileView"), ["other"]);
+    const watch = all(adding([], {}, "watch"));
+    const phone = all(adding([], {}, "iphone"));
     for (const name of ["Go to page", "Space", "Header", "Hush", "Assist", "Template", "Point control", "Designer"]) {
       expect(watch).toContain(`class="at-kind-name">${name}`);
       expect(phone).toContain(`class="at-kind-name">${name}`);

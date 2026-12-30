@@ -126,6 +126,31 @@ export interface LiveAxis {
   when?: string;
 }
 
+/** One thing a slide sets. */
+export interface LiveSlideSet {
+  id: string;
+  label: string;
+  domains: string[];
+  /** The face whose slide sets it, and which of its two; without them only a
+   * plain tile has it. */
+  face?: string;
+  way?: "x" | "y";
+  set?: Record<string, string>;
+  /** Other names the faces have for it. */
+  same?: string[];
+  features?: number;
+  modes?: string[];
+}
+
+export interface LiveSlides {
+  key: string;
+  none: string;
+  own: { up: string; side: string };
+  /** Slides that open a door or start something: never changed. */
+  guards: string[];
+  sets: LiveSlideSet[];
+}
+
 /** The kinds of look, for the picker's chips. */
 export const LIVE_FEELS = ["clear", "real", "fun", "scenic", "numbers"] as const;
 export type LiveFeel = (typeof LIVE_FEELS)[number];
@@ -199,7 +224,14 @@ const TABLE = liveTiles as unknown as {
   pages: LivePage[];
   outsideWords: string[];
   modern: Record<string, string>;
+  slides: LiveSlides;
+  starts: { plain: Record<LiveDevice, [number, number]>; instead: Record<string, string | null>; else: Record<string, string>; controls: Record<string, { control: string; size: Record<LiveDevice, [number, number]> }> };
 };
+
+/** What a hold and a slide can set on each kind of device (`slide` of a tile),
+ * read the same way by the apps (`TileSlides`); how it is written and read is in
+ * the table itself. */
+export const LIVE_SLIDES: LiveSlides = TABLE.slides;
 
 /** The value of `tileControl`, the key beside it, and how the id of a tile
  * with no single entity starts. */
@@ -313,6 +345,24 @@ export function liveFirstFace(entity: LiveEntity, found: Iterable<string> = []):
 export function liveModernFace(face: LiveFace, entity: LiveEntity, off: LiveOff = {}): LiveFace {
   const modern = liveFace(TABLE.modern[face.id] ?? "");
   return modern !== undefined && liveFaceOff(off, modern) === undefined && liveFaceFits(modern, entity) ? modern : face;
+}
+
+/** The size of a new plain button. */
+export const livePlainSize = (device: LiveDevice): { colSpan: number; rowSpan: number } => ({ colSpan: TABLE.starts.plain[device][0], rowSpan: TABLE.starts.plain[device][1] });
+
+/** What a new tile of the entity starts as: a face, or a plain tile's size with
+ * its `tileControl`, none for a plain button (`start_as` in live_tiles.py). */
+export function liveStart(entity: LiveEntity, found: readonly string[] = [], off: LiveOff = {}): { face?: LiveFace; control?: string; size?: Record<LiveDevice, [number, number]> } {
+  const kind = tileKind(entity.entity_id);
+  const first = liveFirstFace(entity, found);
+  if (first === undefined) {
+    const other = liveFace(TABLE.starts.else[kind] ?? "");
+    return other !== undefined && liveFaceFits(other, entity, found) ? { face: other } : TABLE.starts.controls[kind] ?? { size: TABLE.starts.plain };
+  }
+  const instead = TABLE.starts.instead[first.id];
+  if (instead === null) return { size: TABLE.starts.plain };
+  const face = instead === undefined ? undefined : liveFace(instead);
+  return { face: face !== undefined && liveFaceFits(face, entity, found) ? face : liveModernFace(first, entity, off) };
 }
 
 /** Month and day as one number, in the home's own time zone. */

@@ -293,7 +293,7 @@ from .library import (
 from .library import clear_menus as library_clear_menus
 from .library import forget as library_forget
 from .library import reach as library_reach
-from .live_tiles import DRESS_KEY, LIVE_KEY
+from .live_tiles import DRESS_KEY, LIVE_KEY, SLIDE_KEY
 from .page_links import (
     LINK_UNITS,
     LinkOps,
@@ -1039,6 +1039,28 @@ def _check_items(page: dict[str, Any], where: str) -> None:
         # A null object is a live tile with nothing changed, as for the glow.
         if item.get(LIVE_KEY) is not None:
             _check_live(item[LIVE_KEY], at)
+        # A null slide is the design's own, as for the glow.
+        if item.get(SLIDE_KEY) is not None:
+            _check_slide(item[SLIDE_KEY], at)
+
+
+def _check_slide(slide: Any, at: str) -> None:
+    """The guard for the ``slide`` of a tile, run only where
+    :func:`_check_items` runs: a panel save or a restore, never a device save.
+
+    An object: ``on`` true or false, ``up`` and ``side`` a short word each. Which
+    words there are is not read: an app passes over one it does not know, so a
+    newer panel's goes through.
+    """
+    where = f"{at}.{SLIDE_KEY}"
+    if not isinstance(slide, dict) or len(slide) > 8:
+        raise WatchConfigValidationError(f"{where} must be an object of on, up and side")
+    for key, value in slide.items():
+        if key == "on":
+            if not isinstance(value, bool):
+                raise WatchConfigValidationError(f"{where}.on must be true or false")
+        elif value is not None and not (isinstance(value, str) and len(value) <= 40):
+            raise WatchConfigValidationError(f"{where}.{key} must be a word, 40 characters at most")
 
 
 # A whole style's id, as the table ``dresses.json`` of the panel and the apps

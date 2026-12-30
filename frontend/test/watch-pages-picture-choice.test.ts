@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 
+import { everyPane } from "./every-pane.js";
 import { SymbolBrowser } from "../src/symbols.js";
 import { WatchPagesDraft } from "../src/watch-pages/draft.js";
 import { NO_ICONS, type TileSettingsHost } from "../src/watch-pages/editor-host.js";
@@ -22,7 +23,7 @@ import {
   setWatchTileIconGlow,
   watchTileIconGlow,
 } from "../src/watch-pages/tile-settings-model.js";
-import { SHORT_ROW, TILE_INSPECTOR_GROUPS, TILE_INSPECTOR_PARTS, TILE_KIND_PARTS, renderTileInspector, renderTileSettings, tileInspectorParts } from "../src/watch-pages/tile-settings.js";
+import { SHORT_ROW, TILE_INSPECTOR_GROUPS, TILE_INSPECTOR_PARTS, TILE_KIND_PARTS, renderTileSettings, tileInspectorParts } from "../src/watch-pages/tile-settings.js";
 import { WATCH_TILE_SETTINGS_SECTION_TITLES, type WatchTileSettingsSection } from "../src/watch-pages/tile-settings-options.js";
 import { PATTERN_GROUND, pictureChoice, tilePictures, watchTriedTile } from "../src/watch-pages/picture-choice.js";
 import { watchStylingChoices } from "../src/watch-pages/tile-styling.js";
@@ -244,15 +245,15 @@ describe("picture choices", () => {
     expect(row(text).match(/class="pc-swatch"/g)).toHaveLength(patterns.length);
     expect(patterns.length).toBeGreaterThan(15);
     expect(row(text)).toContain(`<span class="pc-label">Show less</span>`);
-    // Weight and Design: one row of buttons each, no "Aa" chips, each
+    // Weight and Font: one row of buttons each, no "Aa" chips, each
     // button's words in what it picks, spelled out but for Semibold, the
     // full name its tooltip and accessible name.
     expect(text).not.toContain(`class="pc-aa"`);
-    const weight = text.slice(text.indexOf(`aria-label=Weight`), text.indexOf(`aria-label=Design`));
+    const weight = text.slice(text.indexOf(`aria-label=Weight`), text.indexOf(`aria-label=Font `));
     expect([...weight.matchAll(/aria-label=([A-Za-z]+) data-value/g)].map((m) => m[1])).toEqual(["Light", "Regular", "Medium", "Semibold", "Bold"]);
     expect([...weight.matchAll(/<span class="pc-seg-w" style=[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Light", "Regular", "Medium", "Semi", "Bold"]);
     expect(weight).toMatch(/aria-label=Bold data-value=bold title=Bold[\s\S]*?<span class="pc-seg-w" style=font-family:[^;]*;font-weight:700>Bold<\/span>/);
-    const design = text.slice(text.indexOf(`aria-label=Design`));
+    const design = text.slice(text.indexOf(`aria-label=Font `));
     expect(design).toMatch(/aria-label=Serif data-value=serif title=Serif[\s\S]*?<span class="pc-seg-w" style=font-family:ui-serif/);
     expect([...design.matchAll(/<span class="pc-seg-w" style=[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Default", "Rounded", "Mono", "Serif"]);
     expect(text).toContain(`<span class="pc-line" style=border-top:4px solid currentColor></span>`);
@@ -397,18 +398,7 @@ describe("the inspector's groups", () => {
       { group: "kind", parts: ["control", "dress"] },
       { group: "slide", parts: ["action"] },
     ]);
-    // Size is the page editor's: without its rows it is not drawn.
-    const text = flat(renderTileInspector(host));
-    expect([...text.matchAll(/class="ts-grp-t">([^<]+)/g)].map((m) => m[1])).toEqual(["Look", "Hold and slide"]);
-    expect([...text.matchAll(/class="ts-run-t">([^<]+)/g)].map((m) => m[1])).toEqual(["What is on the tile", "Background and effects"]);
-    expect(text).not.toContain("ts-grp-d");
-    expect(text).not.toContain("data-part=size");
-    expect(text).toContain(`data-part=arrange aria-label=Layout`);
-    // Tap animation and When it shows are rows of the top card.
-    expect(text).toContain(`<section class="ts-sec ts-top-rows" data-part=tapAnimation aria-label=Tap animation>`);
-    expect(text).toContain(`<section class="ts-sec ts-top-rows" data-part=visibility aria-label=When it shows>`);
-    expect(text.indexOf("data-part=tapAnimation")).toBeLessThan(text.indexOf(`class="ts-grp-t">Look`));
-    // A light has a card of its own kind: Button or slider, on the iPhone.
-    expect(text).toContain(`class="ts-kind"`);
+    // Size is set by pulling the tile's edge, so it has no rows here.
+    expect(flat(everyPane(host))).not.toContain("data-part=size");
   });
 });

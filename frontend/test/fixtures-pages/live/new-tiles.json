@@ -126,10 +126,13 @@
     "attributes": {}
    },
    "tile": {
-    "colSpan": 6,
+    "colSpan": 12,
     "customLabel": "A",
     "entityId": "siren.a",
-    "rowSpan": 7,
+    "live": {
+     "face": "toggle"
+    },
+    "rowSpan": 3,
     "tileControl": "live"
    }
   },
@@ -178,8 +181,7 @@
     "colSpan": 6,
     "customLabel": "Good Night",
     "entityId": "script.good_night",
-    "rowSpan": 7,
-    "tileControl": "live"
+    "rowSpan": 3
    }
   },
   {
@@ -193,8 +195,7 @@
     "colSpan": 6,
     "customLabel": "Movie",
     "entityId": "scene.movie",
-    "rowSpan": 7,
-    "tileControl": "live"
+    "rowSpan": 3
    }
   },
   {
@@ -627,7 +628,10 @@
     "colSpan": 6,
     "customLabel": "A",
     "entityId": "siren.a",
-    "rowSpan": 6,
+    "live": {
+     "face": "toggle"
+    },
+    "rowSpan": 3,
     "tileControl": "live"
    }
   },
@@ -673,11 +677,10 @@
     "attributes": {}
    },
    "tile": {
-    "colSpan": 4,
+    "colSpan": 6,
     "customLabel": "Good Night",
     "entityId": "script.good_night",
-    "rowSpan": 6,
-    "tileControl": "live"
+    "rowSpan": 3
    }
   },
   {
@@ -688,11 +691,10 @@
     "attributes": {}
    },
    "tile": {
-    "colSpan": 4,
+    "colSpan": 6,
     "customLabel": "Movie",
     "entityId": "scene.movie",
-    "rowSpan": 6,
-    "tileControl": "live"
+    "rowSpan": 3
    }
   },
   {

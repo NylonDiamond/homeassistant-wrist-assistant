@@ -1,11 +1,11 @@
-// Every look a device's tile can have, in the order both Add a tile and "Works
-// as" show them: its live tiles, the first one in front, then the plain ones
-// (a button, a slider, two buttons). A person picks one by its picture
-// (`tile-look-cards.ts`). Without any drawing.
+// Every look a device's tile can have: its live tiles, the first one in front,
+// then the plain ones (a button, a slider, two buttons). A person picks one by
+// its picture (`tile-look-cards.ts`), under the titles of `look-groups.ts`.
+// Without any drawing.
 
 import type { HassLike } from "../ha-api.js";
 import { liveEntityOf, liveFoundRoles, liveInSeasonOf } from "./live-home.js";
-import { LIVE_CONTROL, LIVE_FEELS, type LiveFeel, type LiveDevice, type LiveEntity, type LiveFace, type LiveOff, isLiveEntityId, liveFacesFor, liveIsLook, liveIsSubject, liveModernFace, liveRole, liveSizeFits, liveTileFace, readLive, setLiveFace, setLiveRole } from "./live-tiles.js";
+import { LIVE_CONTROL, LIVE_FEELS, type LiveDevice, type LiveEntity, type LiveFace, type LiveOff, isLiveEntityId, liveFacesFor, liveIsLook, liveIsSubject, liveModernFace, liveRole, liveSizeFits, liveTileFace, readLive, setLiveFace, setLiveRole } from "./live-tiles.js";
 import { type WatchPageTile, type WatchPagesDocument, tileEntityId, tileKind, watchPageTiles, watchPagesOf } from "./model.js";
 import { sameWatchId } from "./edit.js";
 import { moveNewSize } from "./page-moves.js";
@@ -23,6 +23,8 @@ export interface TileLook {
   control: string;
   /** The live tile it is; none for a plain one. */
   face?: LiveFace;
+  /** The whole style it is drawn in; none is the page's. */
+  dress?: string;
 }
 
 /** The two parts of the list. */
@@ -30,9 +32,6 @@ export interface TileLooks {
   live: readonly TileLook[];
   plain: readonly TileLook[];
 }
-
-/** The title over the plain ones. */
-export const TILE_LOOKS_PLAIN = "Plain";
 
 const plainKey = (control: string): string => `plain:${control}`;
 
@@ -74,41 +73,6 @@ function byFeel(live: readonly TileLook[]): TileLook[] {
   const each = LIVE_FEELS.filter((feel) => feel !== first.face?.feel).flatMap((feel) => live.find((look) => look.face?.feel === feel) ?? []);
   const lead = [first, ...each];
   return [...lead, ...live.filter((look) => !lead.includes(look))];
-}
-
-/** How many live tiles show before All looks. */
-export const TILE_LOOKS_FEW = 6;
-
-/** Whether all of them are open, and which kind of look is picked there. */
-export interface LooksOpen {
-  all: boolean;
-  feel?: LiveFeel | undefined;
-}
-
-export const TILE_LOOKS_CLOSED: LooksOpen = { all: false };
-
-/** The names of the kinds of look, on the chips over all of them. */
-export const TILE_LOOK_FEELS: Readonly<Record<LiveFeel, string>> = { clear: "Clear", real: "Real", fun: "Fun", scenic: "Scenic", numbers: "Numbers" };
-
-/** The kinds of look there are among these, with how many of each. */
-export function tileLookFeels(live: readonly TileLook[]): { feel: LiveFeel; label: string; count: number }[] {
-  return LIVE_FEELS.map((feel) => ({ feel, label: TILE_LOOK_FEELS[feel], count: live.filter((look) => look.face?.feel === feel).length })).filter((one) => one.count > 0);
-}
-
-/** Whether there are more than show at first. */
-export const tileLooksMany = (looks: TileLooks): boolean => looks.live.length > TILE_LOOKS_FEW;
-
-/** The looks that show: the first few, the one in use always among them, or
- * all, or all of one kind. The plain ones are of no kind of look. */
-export function tileLooksShown(looks: TileLooks, open: LooksOpen, on?: string): TileLooks {
-  if (!tileLooksMany(looks)) return looks;
-  if (open.all) {
-    const live = open.feel === undefined ? [] : looks.live.filter((look) => look.face?.feel === open.feel);
-    return live.length === 0 ? looks : { live, plain: [] };
-  }
-  const few = looks.live.slice(0, TILE_LOOKS_FEW);
-  const used = few.some((look) => look.key === on) ? undefined : looks.live.find((look) => look.key === on);
-  return { live: used === undefined ? few : [...few.slice(0, -1), used], plain: looks.plain };
 }
 
 /** The look a tile has now; undefined for a live tile this panel does not know. */

@@ -4,7 +4,7 @@
 // tile. Pointing at a look shows it on the page, a click writes it.
 //
 // Under the big tile a bar works on the part that is picked: its size, bold,
-// its turn in its stack, hide, and More for its own colors and sizes. The parts
+// its turn in its stack, and hide. The parts
 // the tile has and does not show wait beside it, to be dragged or clicked back.
 // Then Place freely, the same look for every tile of the kind, and Save this
 // look, which keeps the layout for the whole home (`home-looks.ts`).
@@ -46,16 +46,6 @@ import { type TileArrange, encodeTileArrange, normalizeTileArrange } from "./one
 import { endTileTry, tryTileEdit } from "./picture-choice.js";
 import { setWatchTileArrange, watchTileArrange, withOptional } from "./tile-settings-model.js";
 import { resetButton } from "./tile-settings.js";
-
-/** The Look card as the top of a tile's settings: the tile's own fields (its
- * name, where it shows, what it controls) stand over it, and `thumb` is the
- * tile drawn small for while no live one can be shown. */
-export interface ArrangeBench {
-  fields: TemplateResult;
-  thumb: TemplateResult | typeof nothing;
-  /** The dot that says the look is set here, which puts it back. */
-  mark?: TemplateResult | typeof nothing;
-}
 
 /** The look's Reset: the key goes, as Standard writes it. */
 export function arrangeResetEdit(host: TileSettingsHost): (d: WatchPagesDocument) => WatchPagesDocument {
@@ -208,12 +198,11 @@ function renderBar(host: TileSettingsHost, bench: ArrangeBenchTile): TemplateRes
     ?disabled=${host.busy || extra.off === true} @click=${act}>${body}</button>`;
   const last = isFlowPart(part) && bench.without(part) === undefined;
   return html`<div class="lk-bar" role="group" aria-label=${name}>
-    <div class="lk-bar-row"><b>${name}</b>
+    <div class="lk-bar-row"><b>The ${name.toLowerCase()} on the tile</b>
       ${bold === undefined ? nothing : button("Bold", bold.on ? `Draw ${words} in a normal weight` : `Draw ${words} bold`, () => writeArrange(host, "bold", bold.other), html`<span class="lk-b">B</span>`, { on: bold.on })}
       ${up === undefined && down === undefined ? nothing : html`${button("Move up", `Put ${words} one up`, () => up !== undefined && writeArrange(host, "order", up), uiIcon("up"), { off: up === undefined })}
         ${button("Move down", `Put ${words} one down`, () => down !== undefined && writeArrange(host, "order", down), uiIcon("down"), { off: down === undefined })}`}
       ${button(`Hide ${words}`, last ? "The last part stays" : `Hide ${words}`, () => hidePart(host, bench, part), "Hide", { off: last })}
-      ${host.parts === undefined ? nothing : button(`More for ${words}`, `The colors and sizes of ${words}`, () => host.parts?.more(part), html`More${uiIcon("right")}`)}
     </div>
     ${renderSize(host, bench, part)}
   </div>`;
@@ -305,26 +294,23 @@ function drawOf(host: TileSettingsHost, source: ArrangeFrameSource): ArrangeDraw
 /**
  * The Look card. `picture` is the big tile, `lookPicture` one look's, `states`
  * the words to see it with; without them (a rule's style) the looks stand alone
- * in words. `bench` puts the card at the top of the tile's settings.
+ * in words.
  */
 export function renderArrangeSection(
   host: TileSettingsHost,
   picture?: () => TemplateResult | typeof nothing,
   lookPicture?: ArrangeLookPicture,
   states?: () => TemplateResult | typeof nothing,
-  bench?: ArrangeBench,
 ): TemplateResult {
   const source = sourceOf(host);
-  const fields = bench === undefined ? nothing : html`<div class="ts-bench-fields">${bench.fields}</div>`;
   const looks = looksFor(host, source);
   const stored = watchTileArrange(host.tile);
   const several = host.picked !== undefined;
-  const head = html`<div class="lk-head"><b>${bench?.mark ?? nothing}Look${lookIsMixed(host) ? html` <em class="pc-mixed">${MIXED_WORD}</em>` : nothing}</b>${several || looks.length === 0 ? nothing : states?.() ?? nothing}</div>`;
+  const head = html`<div class="lk-head"><b>Look${lookIsMixed(host) ? html` <em class="pc-mixed">${MIXED_WORD}</em>` : nothing}</b>${several || looks.length === 0 ? nothing : states?.() ?? nothing}</div>`;
   if (looks.length === 0) {
     const model = arrangeFrame(source, host.tile)?.model;
     const reason = arrangeFaceBlock(model) ?? arrangeFreeBlock(model);
-    return html`<div class="lk-card"><div class="lk-grid flat">${fields}
-      ${bench === undefined || bench.thumb === nothing ? nothing : html`<div class="lk-well still">${bench.thumb}</div>`}
+    return html`<div class="lk-card"><div class="lk-grid flat">
       ${reason === undefined ? nothing : html`<p class="lk-note">${reason}${stored === undefined ? "" : " The layout stored on it is kept but not drawn."}</p>`}
       ${reason === undefined || stored === undefined ? nothing : html`<div class="lk-tools">${resetButton("Clear the stored layout", "Clear the stored layout", () => writeArrange(host, "reset", undefined))}</div>`}
     </div></div>`;
@@ -333,25 +319,76 @@ export function renderArrangeSection(
   const draw = several ? undefined : drawOf(host, source);
   const work = draw === undefined ? undefined : new ArrangeBenchTile(draw);
   const live = several ? nothing : picture?.() ?? nothing;
-  const shown = live === nothing ? bench?.thumb ?? nothing : live;
   const keys = (e: KeyboardEvent) => {
     if (work === undefined || e.metaKey || e.ctrlKey || e.altKey || !partKey(host, work, e.key, e.shiftKey)) return;
     e.preventDefault();
     e.stopPropagation();
   };
   const covers = live === nothing ? undefined : work?.covers;
-  const well = shown === nothing ? nothing : html`<div class="lk-well ${live === nothing ? "still" : ""}" tabindex="-1" role="group" aria-label="This tile" @keydown=${keys}
-      @pointerdown=${(e: PointerEvent) => { if (e.target === e.currentTarget) pickPart(host, undefined); }}>${shown}
+  const well = live === nothing ? nothing : html`<div class="lk-well" tabindex="-1" role="group" aria-label="This tile" @keydown=${keys}
+      @pointerdown=${(e: PointerEvent) => { if (e.target === e.currentTarget) pickPart(host, undefined); }}>${live}
       ${covers === undefined ? nothing : html`<p class="lk-covers" role="status">${covers.say} <button type="button" ?disabled=${host.busy} @click=${() => writeArrange(host, "fix", covers.fixed)}>Fix it</button></p>`}
     </div>`;
-  const shape = shown === nothing ? "none" : draw !== undefined && lookTileIsWide(draw.cell) ? "one" : "two";
-  return html`<div class="lk-card"><div class="lk-grid ${shape} ${arrangeAiming(host.uiState) === undefined && arrangeSizing(host.uiState) === undefined ? "" : "held"}">${fields}${head}
+  const shape = live === nothing ? "none" : draw !== undefined && lookTileIsWide(draw.cell) ? "one" : "two";
+  return html`<div class="lk-card"><div class="lk-grid ${shape} ${arrangeAiming(host.uiState) === undefined && arrangeSizing(host.uiState) === undefined ? "" : "held"}">${head}
     ${well}
     ${work === undefined || live === nothing || work.hold === undefined ? nothing : html`<div class="lk-part-tools" data-own-keys @keydown=${keys}>${renderBar(host, work)}${renderWaiting(host, work)}</div>`}
     ${renderLooks(host, arrangeLookCells(host, looks), lookPicture)}
     ${renderTools(host, live === nothing ? undefined : work)}
     ${renderNotes(host, source)}
   </div></div>`;
+}
+
+/** The big tile alone, with its states over it: the top of a tile's settings. */
+export function renderArrangeWell(host: TileSettingsHost, picture: (() => TemplateResult | typeof nothing) | undefined, states: (() => TemplateResult | typeof nothing) | undefined, thumb: TemplateResult | typeof nothing, pair?: ArrangePair): TemplateResult {
+  const source = sourceOf(host);
+  const movable = looksFor(host, source).length > 0 && host.picked === undefined;
+  const live = movable ? picture?.() ?? nothing : nothing;
+  const draw = live === nothing ? undefined : drawOf(host, source);
+  const work = draw === undefined ? undefined : new ArrangeBenchTile(draw);
+  const keys = (e: KeyboardEvent) => {
+    if (work === undefined || e.metaKey || e.ctrlKey || e.altKey || !partKey(host, work, e.key, e.shiftKey)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const covers = work?.covers;
+  const both = pair === undefined ? undefined : html`<div class="tp-pair ${pair.wide ? "wide" : ""} ${pair.faces.length === 1 ? "one" : ""}">${pair.faces.map((f) => html`<figure><figcaption>${f.word}</figcaption>${f.face}</figure>`)}</div>`;
+  return html`<div class="lk-card tp-well"><div class="lk-grid flat ${arrangeAiming(host.uiState) === undefined && arrangeSizing(host.uiState) === undefined ? "" : "held"}">
+    <div class="tp-well-h">${pair === undefined ? states?.() ?? nothing : nothing}</div>
+    <div class="lk-well ${live === nothing ? "still" : ""}" tabindex="-1" role="group" aria-label="This tile" @keydown=${keys}
+      @pointerdown=${(e: PointerEvent) => { if (e.target === e.currentTarget) pickPart(host, undefined); }}>${both ?? (live === nothing ? thumb : live)}${pair?.menu ?? nothing}
+      ${covers === undefined ? nothing : html`<p class="lk-covers" role="status">${covers.say} <button type="button" ?disabled=${host.busy} @click=${() => writeArrange(host, "fix", covers.fixed)}>Fix it</button></p>`}
+    </div>
+    ${work === undefined || work.hold === undefined ? nothing : html`<div data-own-keys>${renderWaiting(host, work)}</div>
+      <p class="tp-tip">Drag a part to move it. Click one to change it.</p>`}
+  </div></div>`;
+}
+
+/** The tile in each of its two states, or in the one picked. */
+export interface ArrangePair { wide: boolean; faces: readonly { word: string; face: TemplateResult | typeof nothing }[]; menu: TemplateResult | typeof nothing }
+
+/** The looks, Place freely and the notes, for the Layout part. */
+export function renderArrangeChoices(host: TileSettingsHost, live: boolean, lookPicture?: ArrangeLookPicture): TemplateResult {
+  const source = sourceOf(host);
+  const looks = looksFor(host, source);
+  if (looks.length === 0) return renderArrangeSection(host, undefined, lookPicture);
+  host.parts?.looks.want();
+  const draw = host.picked !== undefined ? undefined : drawOf(host, source);
+  return html`<div class="lk-card tp-looks"><div class="lk-grid flat">
+    ${renderLooks(host, arrangeLookCells(host, looks), lookPicture)}
+    ${renderTools(host, draw === undefined || !live ? undefined : new ArrangeBenchTile(draw))}
+    ${renderNotes(host, source)}
+  </div></div>`;
+}
+
+/** Size, order, bold and Hide of one part, first in that part's settings. */
+export function renderArrangePart(host: TileSettingsHost, part: ArrangeStagePart): TemplateResult | typeof nothing {
+  const source = sourceOf(host);
+  if (host.picked !== undefined || looksFor(host, source).length === 0 || arrangePickedPart(host.uiState, host.tileId) !== part) return nothing;
+  const draw = drawOf(host, source);
+  const work = draw === undefined ? undefined : new ArrangeBenchTile(draw);
+  if (work === undefined || work.hold === undefined || !work.shown.includes(part)) return nothing;
+  return html`<div class="lk-card tp-bar"><div class="lk-part-tools" data-own-keys>${renderBar(host, work)}</div></div>`;
 }
 
 /** The tiles a look goes to: the picked ones, or those of the kind or the page

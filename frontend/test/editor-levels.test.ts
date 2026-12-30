@@ -1,4 +1,4 @@
-// The Change row of the page editor (`editor-levels.ts`): what a change is for
+// "Apply to" of a tile's settings (`editor-levels.ts`): what a change is for
 // (this tile, all tiles of its kind, the whole page), stored in the page's
 // layers, with the dots that say what is set there, Keep it, Reset, tries and
 // several picked tiles. The rules themselves are `page-styles.test.ts`.
@@ -21,6 +21,7 @@ import { setWatchTileArrange, setWatchTileColor } from "../src/watch-pages/tile-
 import { addWatchTile } from "../src/watch-pages/tile-new.js";
 import { LEVEL_HIDDEN_NOTE, TILE_INSPECTOR_PARTS, partStyleKeys, pickedInspectorParts } from "../src/watch-pages/tile-settings.js";
 import "../src/watch-pages/page-editor.js";
+import { PANES, openFolds, openPane } from "./every-pane.js";
 
 (globalThis as { document?: unknown }).document ??= { activeElement: null };
 (globalThis as { HTMLElement?: unknown }).HTMLElement ??= class {};
@@ -101,7 +102,18 @@ const color = (el: Editor, hex: string) => change(el, (d, i) => setWatchTileColo
 const shown = (el: Editor, key: string) => (el.currentPage()!.items as WatchPageTile[]).map((t) => t[key]);
 const stored = (el: Editor) => el.storedPage() as WatchPage & { styles?: { page?: Record<string, unknown>; kinds?: Record<string, Record<string, unknown>> } };
 const owns = (el: Editor) => (stored(el).items as WatchPageTile[]).map((t) => (t["own"] as string[] | undefined) ?? []);
-const row = (el: Editor) => el.levels.render(el.currentPage()!);
+const inspector = (el: Editor, part: (typeof PANES)[number] = "color") => {
+  const page = el.currentPage()!;
+  openPane(el.uiState, part);
+  openFolds(el.uiState);
+  const picked = (page.items as WatchPageTile[]).find((t) => t.id === el.selectedTileId);
+  return (el as unknown as { renderInspector(p: WatchPage, t: WatchPageTile | undefined, ps: readonly WatchPage[]): unknown }).renderInspector(page, picked, [page]);
+};
+/** What "Apply to" over a part offers; nothing where there is no choice. */
+const applyTo = (el: Editor, part?: (typeof PANES)[number]): string[] => {
+  const text = flat(inspector(el, part)), at = text.indexOf('aria-label="Apply to"');
+  return at < 0 ? [] : [...text.slice(at, text.indexOf("</select>", at)).matchAll(/<option[^>]*>([^<]+)/g)].map((m) => m[1]!.trim());
+};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -117,17 +129,19 @@ describe("what a change can be for", () => {
     expect(labels(editor(LIGHTS()))).toEqual(["This tile", "All 3 lights", "Whole page"]);
     // The only switch: no "All 1 switches".
     expect(labels(editor(LIGHTS(), {}, COFFEE))).toEqual(["This tile", "Whole page"]);
-    // The only tile: nothing to choose, so no row of buttons.
+    // The only tile: nothing to choose, so no list.
     const alone = editor([tile(1, "light.desk")]);
     expect(labels(alone)).toEqual(["This tile"]);
-    expect(flat(row(alone))).not.toContain("radiogroup");
+    expect(applyTo(alone)).toEqual([]);
+    // What a control is goes to its kind at most.
+    expect(applyTo(editor(LIGHTS()))).toEqual(["this tile", "all 3 lights", "every tile on the page"]);
+    expect(applyTo(editor(LIGHTS()), "design")).toEqual(["this tile", "all 3 lights"]);
   });
 
   it("is this tile alone for a tile with no look, and on an auto page", () => {
     expect(labels(editor([...LIGHTS(), tile(5, "spacer.x")], {}, id(5)))).toEqual(["This tile"]);
     const smart = editor([], { dynamicConfig: { rules: [] } }, undefined);
     expect(smart.levels.now().choices).toHaveLength(1);
-    expect(row(smart)).toBeTypeOf("symbol");
   });
 
   it("stays while the pick moves to another tile of the kind, and is this tile again on another kind, for several or for none", () => {
@@ -156,7 +170,7 @@ describe("what a change can be for", () => {
 
   it("names the kind in plain words with how many there are", () => {
     const el = editor([tile(1, "binary_sensor.door"), tile(2, "binary_sensor.hall"), tile(3, "binary_sensor.porch"), tile(4, "switch.coffee")]);
-    expect(words(row(el))).toContain("This tile All 3 on/off sensors Whole page");
+    expect(applyTo(el)).toEqual(["this tile", "all 3 on/off sensors", "every tile on the page"]);
   });
 });
 
@@ -167,7 +181,6 @@ describe("a change at each level", () => {
     expect(shown(el, "color")).toEqual(["#FF0000", undefined, undefined, undefined]);
     expect(owns(el)[0]).toContain("color");
     expect(stored(el).styles).toBeUndefined();
-    expect(words(row(el))).toContain("Set only here. Click a dot to follow all lights.");
   });
 
   it("of all lights is stored once for the kind, so one added later has it", () => {
@@ -273,7 +286,6 @@ describe("the dots and Reset", () => {
     el.levels.pick("tile");
     expect(host(el).styles!.here(["color"])).toBe(false);
     expect(host(el).styles!.follows(["color"])).toBe(true);
-    expect(words(row(el))).toContain("Follows what you set for all lights.");
     color(el, "#FF0000");
     const styles = host(el).styles!;
     expect([styles.here(["color"]), styles.over(["color"])]).toEqual([true, "all lights"]);
@@ -290,7 +302,7 @@ describe("the dots and Reset", () => {
     el.levels.pick("kind");
     color(el, "#00FF00");
     change(el, (d, i) => setWatchTileControl(d, PAGE, i, "slider"));
-    expect(words(row(el))).toContain("Reset look");
+    expect(words(inspector(el))).toContain("Reset look");
     host(el).styles!.reset();
     // The color as Default writes it, on each of them, and no layer over it.
     expect(shown(el, "color")).not.toContain("#00FF00");
@@ -327,7 +339,7 @@ describe("several picked tiles", () => {
     alone.apply(setWatchTileArrange(alone.document, PAGE, DESK, { v: 1, parts: { name: { spot: "tl" } } }));
     expect(shown(el, "arrange").map((a) => a !== undefined)).toEqual([true, true, false, false]);
     expect(owns(el).map((o) => o.includes("arrange"))).toEqual([true, true, false, false]);
-    expect(words(row(el))).toContain("A change goes to every picked tile.");
+    expect(words(inspector(el))).toContain("2 tiles");
   });
 
   it("on a wider level store it once, over what they had", () => {
@@ -343,21 +355,15 @@ describe("several picked tiles", () => {
 });
 
 describe("the settings on a wider level", () => {
-  const inspector = (el: Editor) => {
-    const page = el.currentPage()!;
-    const picked = (page.items as WatchPageTile[]).find((t) => t.id === el.selectedTileId);
-    return (el as unknown as { renderInspector(p: WatchPage, t: WatchPageTile | undefined, ps: readonly WatchPage[]): unknown }).renderInspector(page, picked, [page]);
-  };
-
   it("say which tiles they change, and hold nothing that is one tile's", () => {
     const el = editor(LIGHTS());
     el.levels.pick("kind");
     const text = flat(inspector(el));
-    expect(text).toMatch(/<span class="pe-tile-kick">Changing<\/span><b class="pe-tile-name">All 3 lights<\/b>/);
-    expect(text).toContain(">Desk, Hall, Kitchen</p>");
-    expect(words(inspector(el))).toContain("Works as");
+    expect(words(inspector(el))).toContain("Changes all 3 lights: Desk, Hall, Kitchen");
+    expect(words(inspector(el, "design"))).toContain("Simple tile");
     for (const gone of [`aria-label="Name"`, "pe-strip-dup", "pe-del-tile", `aria-label="Width"`, ">This tile</span>"]) expect(text, gone).not.toContain(gone);
-    expect(words(inspector(el))).toMatch(/Set on one tile at a time: [^.]*When it shows/);
+    // A part that is one tile's own goes back to This tile when it is opened.
+    expect(words(inspector(el, "shows"))).not.toContain("When it shows Always");
   });
 
   it("wear a green dot where the level is set and none for a tile's own look", () => {
@@ -380,5 +386,78 @@ describe("the parts of the settings", () => {
   it("cover every look a level can hold, so each has its dot", () => {
     const covered = new Set(TILE_INSPECTOR_PARTS.flatMap(([part]) => [...partStyleKeys(part)]));
     expect(Object.keys(PAGE_STYLE_KEYS).filter((key) => !covered.has(key))).toEqual([]);
+  });
+});
+
+// ── what each tile gets by itself ───────────────────────────────────────
+
+/** The `@change` of the smallest template with this text in it. */
+function flip(root: unknown, text: string): () => void {
+  const all = (node: unknown): Tpl[] => (Array.isArray(node) ? node.flatMap(all) : isTpl(node) ? [node, ...node.values.flatMap(all)] : []);
+  const found = all(root).flatMap((t) => {
+    const at = t.strings.findIndex((s) => s.trimEnd().endsWith("@change="));
+    return at >= 0 && flat(t).includes(text) ? [{ size: flat(t).length, run: t.values[at] as (e: unknown) => void }] : [];
+  }).sort((a, b) => a.size - b.size)[0];
+  if (found === undefined) throw new Error(`no switch ${text}`);
+  return () => found.run({ target: { checked: true } });
+}
+const drawn = (el: Editor, build: string) => Object.defineProperty(el, "drawnOn", { value: () => [{ name: "Phone", kind: "iphone", ownerId: "a", appVersion: "3.3.0", appBuild: build, platform: "ios" }] });
+const MIXED = () => [
+  tile(1, "light.desk"), tile(2, "light.hall", { tileControl: "live", live: { face: "light" }, rowSpan: 6, gridRow: 0 }),
+  tile(3, "climate.den", { tileControl: "steps", gridRow: 6 }), tile(4, "switch.coffee", { gridRow: 6 }),
+];
+const FILL = "Fill up to its level", SLIDE = "Hold and slide";
+const reach: [string, (el: Editor) => void][] = [
+  ["several picked", (el) => el.setPick([DESK, HALL, KITCHEN, COFFEE], DESK)],
+  ["all lights", (el) => el.levels.pick("kind")],
+  ["the whole page", (el) => el.levels.pick("page")],
+];
+
+describe("a switch for tiles of more than one design", () => {
+  for (const [name, pick] of reach) {
+    it(`fills only the plain ones: ${name}`, () => {
+      const el = editor(MIXED());
+      drawn(el, "11");
+      pick(el);
+      flip(inspector(el), FILL)();
+      expect(shown(el, "tileControl")).toEqual(["slider", "live", "steps", undefined]);
+      // Nothing is kept for the lights to come.
+      expect(JSON.stringify(stored(el).styles ?? {})).not.toContain("slider");
+      el.undo();
+      expect(shown(el, "tileControl")).toEqual([undefined, "live", "steps", undefined]);
+    });
+
+    it(`slides only the plain ones on an older app: ${name}`, () => {
+      const el = editor(MIXED());
+      drawn(el, "10");
+      pick(el);
+      flip(inspector(el, "design"), SLIDE)();
+      expect(shown(el, "tileControl")).toEqual(["slider", "live", "steps", undefined]);
+      expect(shown(el, "slide")).toEqual([undefined, undefined, undefined, undefined]);
+    });
+  }
+
+  it("takes what a newer app stored away on an older one, so the switch moves", () => {
+    const el = editor([tile(1, "light.desk", { slide: { on: true, up: "brightness", side: "none" } }), tile(2, "light.hall")]);
+    drawn(el, "10");
+    flip(inspector(el, "design"), SLIDE)();
+    expect([shown(el, "slide")[0], shown(el, "tileControl")[0]]).toEqual([undefined, undefined]);
+    flip(inspector(el, "design"), SLIDE)();
+    expect([shown(el, "slide")[0], shown(el, "tileControl")[0]]).toEqual([undefined, "slider"]);
+  });
+});
+
+describe("the page's Look tab", () => {
+  it("offers a tile with a look of its own to keep it, and takes the style off", () => {
+    const el = editor([tile(1, "light.desk"), tile(2, "light.hall")], { dress: "neon" });
+    change(el, (d, i) => setWatchTileArrange(d, PAGE, i, { v: 1, parts: { name: { spot: "tl" } } }));
+    const before = JSON.stringify(shown(el, "arrange")[0]);
+    (el as unknown as { moves: { look(look: string, also?: (d: WatchPagesDocument) => WatchPagesDocument): void } }).moves
+      .look("big", (d) => ({ ...d, pages: (d.pages as WatchPage[]).map(({ dress: _dress, ...page }) => page) }) as unknown as WatchPagesDocument);
+    expect(el.currentPage()!["dress"]).toBeUndefined();
+    expect(JSON.stringify(shown(el, "arrange")[0])).not.toBe(before);
+    expect(el.stageToast?.action?.label).toBe("Keep it");
+    el.stageToast!.action!.run();
+    expect(JSON.stringify(shown(el, "arrange")[0])).toBe(before);
   });
 });

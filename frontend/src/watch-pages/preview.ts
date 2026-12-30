@@ -2860,7 +2860,7 @@ export interface WatchTileBadge {
 
 /** What a binary sensor's on and off read as, by device class
  * (`SensorEntity.binaryStateLabel`); any other class reads On and Off. */
-const BINARY_WORDS: Readonly<Record<string, readonly [string, string]>> = {
+export const BINARY_WORDS: Readonly<Record<string, readonly [string, string]>> = {
   battery: ["Low", "Normal"], battery_charging: ["Charging", "Not charging"],
   carbon_monoxide: ["Detected", "Clear"], gas: ["Detected", "Clear"], motion: ["Detected", "Clear"], smoke: ["Detected", "Clear"],
   sound: ["Detected", "Clear"], vibration: ["Detected", "Clear"], tamper: ["Detected", "Clear"],

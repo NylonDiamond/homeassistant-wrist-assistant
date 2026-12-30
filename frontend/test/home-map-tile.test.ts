@@ -13,6 +13,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { everyPane } from "./every-pane.js";
+import { everyPlace, goToPlace } from "./every-place.js";
 import type { HassEntityState } from "../src/ha-api.js";
 import type { HomeMapDocument, HomeMapFloor } from "../src/home-map/model.js";
 import pageKeys from "../src/watch-pages/page-keys.json";
@@ -64,7 +66,7 @@ import {
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, VIRTUAL_TILE_KINDS, tileClass, tileDevices, tileKindLabel } from "../src/watch-pages/model.js";
 import { renderWatchTileFace } from "../src/watch-pages/preview.js";
 import { WATCH_TILE_APP, addNewWatchTile, newWatchTile, watchAddEntityId } from "../src/watch-pages/tile-new.js";
-import { TILE_KIND_TAG, renderTileInspector, renderTileSettings, tileInspectorSections } from "../src/watch-pages/tile-settings.js";
+import { renderTileSettings, tileInspectorSections } from "../src/watch-pages/tile-settings.js";
 import { watchTileSettingsSections } from "../src/watch-pages/tile-settings-options.js";
 
 const FIXTURE_TEXT = readFileSync(join(__dirname, "..", "..", "tests", "fixtures", "home_map", "basic.json"), "utf8");
@@ -242,60 +244,64 @@ describe("the Add a tile view", () => {
   // The name, then its BETA pill.
   const button = `<span class="at-kind-name">${WATCH_HOME_MAP_ADD_WORDS.label}<span class="beta-pill"`;
 
+  /** The view where it shows `marker`, and the words of every place in it. */
+  const at = (host: Parameters<typeof renderAddTile>[0], marker: string) => { goToPlace(host.uiState, () => renderAddTile(host), marker); return renderAddTile(host); };
+  const allOf = (host: Parameters<typeof renderAddTile>[0]) => everyPlace(host.uiState, () => renderAddTile(host));
+
   it("offers nothing without a map, or with one whose floors have no room", () => {
-    expect(flatten(renderAddTile(addHost(undefined).host))).not.toContain(button);
-    expect(flatten(renderAddTile(addHost(null).host))).not.toContain(button);
+    expect(allOf(addHost(undefined).host)).not.toContain(button);
+    expect(allOf(addHost(null).host)).not.toContain(button);
     const empty = { v: 1 as const, floors: [{ ...fixture().floors[0]!, rooms: [], pins: [] }] };
     expect(watchHomeMapAddFloors(empty)).toEqual([]);
-    expect(flatten(renderAddTile(addHost(empty).host))).not.toContain(button);
+    expect(allOf(addHost(empty).host)).not.toContain(button);
   });
 
   it("adds the one floor at once, under Show something, and takes it out by a second click", () => {
     const { host, tiles } = addHost(fixture());
-    const text = flatten(renderAddTile(host));
+    const text = allOf(host);
     expect(text).toContain(button);
     expect(text).toContain(WATCH_HOME_MAP_ADD_WORDS.hint);
     expect(text.indexOf(button)).toBeGreaterThan(text.indexOf(">Show something<"));
     expect(text.indexOf(button)).toBeLessThan(text.indexOf("Designer<"));
-    handler(renderAddTile(host), button, "@click=")();
+    handler(at(host, button), button, "@click=")();
     expect(tiles().map((t) => t.entityId)).toEqual([`home_map.${FLOOR}`]);
-    expect(flatten(renderAddTile(host))).toContain("Added a Home map tile.");
-    expect(flatten(renderAddTile(host))).toContain('<span class="at-onp">On the page</span>');
-    handler(renderAddTile(host), button, "@click=")();
+    expect(allOf(host)).toContain("Added a Home map tile.");
+    expect(allOf(host)).toContain('<span class="at-onp">On the page</span>');
+    handler(at(host, button), button, "@click=")();
     expect(tiles()).toHaveLength(0);
-    expect(flatten(renderAddTile(host))).not.toContain('<span class="at-onp">On the page</span>');
+    expect(allOf(host)).not.toContain('<span class="at-onp">On the page</span>');
   });
 
   it("leaves a tile that was there before the visit, and shows where it is", () => {
     const { host, tiles } = addHost(fixture());
-    handler(renderAddTile(host), button, "@click=")();
+    handler(at(host, button), button, "@click=")();
     const id = tiles()[0]!.id;
     // Add a tile opened again: the tile is an older one now.
     host.uiState.clear();
     const picked: (string | undefined)[] = [];
     Object.defineProperty(host, "selectTile", { value: (t: string | undefined) => { picked.push(t); }, configurable: true });
-    expect(flatten(renderAddTile(host))).toContain('<span class="at-onp">On the page</span>');
-    handler(renderAddTile(host), button, "@click=")();
+    expect(allOf(host)).toContain('<span class="at-onp">On the page</span>');
+    handler(at(host, button), button, "@click=")();
     expect(tiles().map((t) => t.id)).toEqual([id]);
     expect(picked).toEqual([id]);
-    expect(flatten(renderAddTile(host))).toMatch(/already on this page/);
+    expect(allOf(host)).toMatch(/already on this page/);
   });
 
   it("offers a whole page of map on an iPhone page only", () => {
     const watch = addHost(fixture()).host;
     Object.defineProperty(watch, "device", { value: "watch", configurable: true });
-    expect(flatten(renderAddTile(watch))).not.toContain(WATCH_MAP_PAGE_WORDS.addHint);
+    expect(allOf(watch)).not.toContain(WATCH_MAP_PAGE_WORDS.addHint);
     const phone = addHost(fixture()).host;
     Object.defineProperty(phone, "device", { value: "iphone", configurable: true });
-    expect(flatten(renderAddTile(phone))).toContain(WATCH_MAP_PAGE_WORDS.addHint);
+    expect(allOf(phone)).toContain(WATCH_MAP_PAGE_WORDS.addHint);
   });
 
   it("asks which floor when the map has several with rooms, and adds the one picked", () => {
     const { host, tiles } = addHost(twoFloors());
-    expect(flatten(renderAddTile(host))).not.toContain(WATCH_HOME_MAP_ADD_WORDS.question);
-    handler(renderAddTile(host), button, "@click=")();
+    expect(allOf(host)).not.toContain(WATCH_HOME_MAP_ADD_WORDS.question);
+    handler(at(host, button), button, "@click=")();
     expect(tiles()).toHaveLength(0);
-    const open = flatten(renderAddTile(host));
+    const open = allOf(host);
     expect(open).toContain(WATCH_HOME_MAP_ADD_WORDS.question);
     expect(open).toContain('<span class="at-page-name">Ground floor</span>');
     expect(open).toContain('<span class="at-page-name">Upstairs</span>');
@@ -303,7 +309,7 @@ describe("the Add a tile view", () => {
     expect(open).toContain('<span class="at-tag">2 rooms</span>');
     handler(renderAddTile(host), '<span class="at-page-name">Upstairs</span>', "@click=")();
     expect(tiles().map((t) => t.entityId)).toEqual([`home_map.${UPSTAIRS}`]);
-    const after = flatten(renderAddTile(host));
+    const after = allOf(host);
     expect(after).toContain("Added a Home map tile for Upstairs.");
     expect(after).not.toContain(WATCH_HOME_MAP_ADD_WORDS.question);
   });
@@ -316,27 +322,14 @@ describe("the Home map tile's settings", () => {
     expect(watchTileSettingsSections({ entityId: `home_map.${FLOOR}` })).toEqual(["target", "icon", "text", "border", "visibility", "background"]);
   });
 
-  it("stand in the inspector as one Home map card, the kind's own card after Look, not in the top card", () => {
+  it("stand in a tab named Home map, with no heading of its own, before the others", () => {
     const { host } = tileHost(`home_map.${FLOOR}`, twoFloors());
-    const text = flatten(renderTileInspector(host));
-    const from = text.indexOf(`data-group="kind"`);
-    expect(from).toBeGreaterThan(text.indexOf(`data-group="look"`));
-    const kind = text.slice(from);
-    // The kind's card holds the Home map card first, titled by the kind,
-    // tagged as this tile's, and the Map part under it has no heading of its
-    // own.
-    expect(text).toContain(`<section class="ts-grp ts-groups" data-group="kind" aria-label=Home map><section class="ts-kind" data-kind=home_map aria-label=Home map>`);
-    expect(kind).toContain(`<div class="ts-sec-h ts-kind-h"><h4>Home map</h4><span class="ts-kind-tag">${TILE_KIND_TAG}</span>`);
+    const text = flatten(everyPane(host));
+    expect(text).toMatch(/role="tab"[^>]*>Home map</);
+    expect(text).toContain(`<section class="ts-kind" data-kind=home_map aria-label=Home map>`);
+    const kind = text.slice(text.indexOf(`<section class="ts-kind" data-kind=home_map`));
     expect(kind).toContain(`<section class="ts-sec" data-part=target aria-label=Map>`);
-    expect(kind).not.toContain("<h4>Map</h4>");
-    expect(kind).not.toContain("<h5>");
     for (const row of ["<span>Floor</span>", "<span>Room</span>", "Devices", "Room names"]) expect(kind, row).toContain(row);
-    // The tap's animation stands in the top card, before the Look card.
-    const tapAnimation = text.indexOf("data-part=tapAnimation ");
-    expect(tapAnimation).toBeGreaterThan(-1);
-    expect(tapAnimation).toBeLessThan(text.indexOf(`data-group="look"`));
-    // Nowhere else.
-    expect(text.slice(0, from)).not.toContain("<span>Floor</span>");
     expect(text.split("<span>Floor</span>")).toHaveLength(2);
   });
 

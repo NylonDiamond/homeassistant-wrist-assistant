@@ -29,6 +29,8 @@ import { addTileStyles } from "./add-tile.js";
 import { watchPagePreviewStyles } from "./preview.js";
 import { watchFrameStyles } from "../watch-frame.js";
 import { phoneFrameStyles } from "../phone-frame.js";
+import { addPlacesStyles } from "./add-tile-devices.js";
+import { tilePanesStyles } from "./tile-panes.js";
 import { tileSettingsStyles } from "./tile-settings.js";
 import { tileHeadStyles } from "./tile-head.js";
 import { pageSettingsStyles } from "./page-settings.js";
@@ -143,10 +145,9 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
     flex: 1 1 0; min-height: 0; overflow: hidden;
   }
   /* The page bar is over both, the columns under it. */
-  .layout.pe-layout.pe-wide > .pe-pbar-w { grid-column: 1 / -1; grid-row: 1; }
   .layout.pe-layout.pe-wide > .column, .layout.pe-layout.pe-wide > .gutter { grid-row: 2; }
   .layout.pe-layout.cols-1 { flex: none; min-height: auto; overflow: visible; }
-  .pe-layout.pe-wide > .column.inspector { overflow-y: auto; overscroll-behavior: contain; }
+  .pe-layout.pe-wide > .column.inspector { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
   /* The canvas card fills its column: the dock stays put, and only the
      devices scroll above it, each page in its own frame, or the stage with
      Full page, so a long page can still be dragged down its length.
@@ -373,10 +374,9 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   .canvas-card.lit .stage-tools .pe-switch.pe-live > input:checked::after { transform: translateX(10px); }
   .canvas-card.lit .stage-tools .pe-tip::after { top: auto; bottom: calc(100% + 8px); }
   /* The dock: one floating bar at the stage's foot, in glass. First the
-     picked tile's states, then the zoom, Watch view and Live
+     picked tile's value, then the zoom, Watch view and Live
      preview, a thin line between each group. It stays on one line:
-     its words never wrap, a long tile name is cut short, and the states
-     give way first, scrolling sideways (.pe-state-chips). It sticks to
+     its words never wrap, and a long tile name is cut short. It sticks to
      the foot of the window on a stacked editor, which scrolls as one
      page. */
   .pe-stage-area > .pe-dock-area { position: sticky; bottom: 10px; z-index: 8; container: pe-dock / inline-size; }
@@ -398,8 +398,6 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   .pe-fbar > .pe-try > .vchip.vpill.testing { box-shadow: none; }
   .pe-fbar .vchip.vpill b { flex: 0 1 auto; max-width: 180px; font-weight: 600; color: var(--wa-ink); }
   .pe-fbar .vchip.vpill .test-ctl { width: 180px; }
-  .pe-fbar button.pe-state-chip { height: 26px; padding: 0 9px; font-size: 13px; background: transparent; }
-  .pe-fbar button.pe-state-chip:hover { background: var(--wa-hover); }
   .canvas-card.lit .pe-fbar button.tb { font-size: 13.5px; }
   .canvas-card.lit .pe-fbar button.tb.icon { font-size: 16px; }
   .pe-fbar .pe-zoom-pct { min-width: 46px; font-size: 13.5px; }
@@ -432,28 +430,6 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   .vchip.vpill .test-ctl { display: flex; align-items: center; min-width: 0; }
   .vchip.vpill .test-ctl input[type=range] { margin: 0; accent-color: var(--wa-testing); cursor: pointer; }
   .vchip.vpill button.val { background: none; border: 0; padding: 0; cursor: text; }
-  /* A state with a known set of words: the name, then every state as a
-     chip in one line. The pill is as tall as its row under the device, and
-     chips past its width scroll sideways (a mouse wheel scrolls them too,
-     \`renderStateChips\`) rather than wrap to a line over the device. */
-  .vchip.vpill.pe-states { height: 32px; padding-top: 4px; padding-bottom: 4px; }
-  .vchip.vpill.pe-states b { flex: 0 1 auto; max-width: 180px; }
-  .pe-state-chips {
-    display: flex; flex: 1 1 auto; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0;
-    overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain;
-  }
-  .pe-state-chips::-webkit-scrollbar { display: none; }
-  button.pe-state-chip {
-    display: inline-flex; flex: none; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border: 1px solid var(--wa-line-strong); border-radius: 999px;
-    background: var(--wa-card); color: var(--wa-ink); font: inherit; font-size: 11.5px; white-space: nowrap; cursor: pointer;
-  }
-  button.pe-state-chip:hover { background: var(--wa-panel); }
-  button.pe-state-chip:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  button.pe-state-chip.on {
-    background: color-mix(in srgb, var(--wa-testing) 18%, transparent); border-color: var(--wa-testing); color: var(--wa-testing); font-weight: 600;
-  }
-  /* Home Assistant's state now. */
-  .pe-state-live { display: block; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--wa-live, #2f9e6a); }
   .pe-screen { overflow: visible; user-select: none; -webkit-user-select: none; }
   .pe-screen:focus { outline: none; }
   /* The cells stay inside the screen's round bottom corners, and show only
@@ -529,11 +505,6 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   }
   button.tb-btn.pe-bar-add:hover:not(:disabled) { background: var(--wa-primary-bg); filter: brightness(1.08); }
   button.tb-btn.pe-bar-add svg.ui-icon { width: 13px; height: 13px; }
-  /* Copy to my watch, or to my iPhone: in the bar where there is room, always
-     in the menu beside it. */
-  button.tb-btn.pe-bar-copy { display: inline-flex; align-items: center; gap: 6px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--wa-line-strong); font-weight: 500; }
-  button.tb-btn.pe-bar-copy svg.ui-icon { width: 14px; height: 14px; }
-  @media (max-width: 1379px) { .pe-bar button.tb-btn.pe-bar-copy:has(> svg.ui-icon) { display: none; } }
   /* What the page is for. */
   .pe-bar-kind { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--mint) 15%, transparent); color: light-dark(#0b6a4b, #8fe3c2); font: 560 12.5px/1 var(--wa-font); white-space: nowrap; }
   .pe-bar-kind svg.ui-icon { width: 14px; height: 14px; }
@@ -822,4 +793,4 @@ export const pageEditorStyles = [formStyles, chromeTokens, topBarStyles, columnS
   @container (max-width: 820px) {
     .pe-hint { display: none; }
   }
-`, tileSettingsStyles, tileHeadStyles, specialSettingsStyles, liveSettingsStyles, appSettingsStyles, designerSettingsStyles, templateEditorStyles, pageSettingsStyles, addTileStyles, tileLookStyles, styleCardStyles, smartSettingsStyles, libraryModeStyles, onEachDeviceStyles, headBarStyles, editorStackStyles, editorLevelStyles, fitFoldStyles];
+`, tileSettingsStyles, tileHeadStyles, specialSettingsStyles, liveSettingsStyles, appSettingsStyles, designerSettingsStyles, templateEditorStyles, pageSettingsStyles, addTileStyles, tileLookStyles, styleCardStyles, smartSettingsStyles, libraryModeStyles, onEachDeviceStyles, headBarStyles, editorStackStyles, editorLevelStyles, fitFoldStyles, tilePanesStyles, addPlacesStyles];

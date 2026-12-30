@@ -1,5 +1,5 @@
-// A tile picked by its look: the list Add a tile and "Works as" both show
-// (`tile-looks.ts`), what a change of look keeps, the text, password and date
+// A tile picked by its look: the designs a device has (`tile-looks.ts`) and the
+// titles they stand under (`look-groups.ts`), what a change of look keeps, the text, password and date
 // settings, and a page shared without a guest's password.
 
 import { beforeAll, describe, expect, it } from "vitest";
@@ -13,9 +13,13 @@ import { renderLive } from "../src/watch-pages/live-settings.js";
 import { liveFace, liveFacesWithoutEntity, liveRole, liveWithoutSecrets } from "../src/watch-pages/live-tiles.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
 import { pageShareText } from "../src/watch-pages/page-share.js";
-import { lookStepTo, looksButtons } from "../src/watch-pages/tile-look-cards.js";
-import { TILE_LOOKS_CLOSED, TILE_LOOKS_FEW, tileInLook, tileLookBig, tileLookFeels, tileLookFirst, tileLookKey, tileLookSize, tileLookWide, tileLooksFor, tileLooksShown, withTileLook } from "../src/watch-pages/tile-looks.js";
-import { renderTileSettings } from "../src/watch-pages/tile-settings.js";
+import { lookStepTo } from "../src/watch-pages/tile-look-cards.js";
+import { tileInLook, tileLookBig, tileLookFirst, tileLookKey, tileLookSize, tileLookWide, tileLooksFor, withTileLook } from "../src/watch-pages/tile-looks.js";
+import { renderTileInspector } from "../src/watch-pages/tile-settings.js";
+import { loadLiveDresses } from "../src/watch-pages/live/dress/load.js";
+import { OWN_DESIGN, onePlain } from "../src/watch-pages/look-does.js";
+import { lookGroups, recommended } from "../src/watch-pages/look-groups.js";
+import { openPane } from "./every-pane.js";
 
 const one = (entity_id: string, state: string, attributes: Record<string, unknown> = {}) => ({ entity_id, state, attributes });
 const STATES = Object.fromEntries([
@@ -58,33 +62,26 @@ describe("the looks of a device", () => {
     expect(new Set(live.map((l) => l.key)).size).toBe(live.length);
   });
 
-  it("show the first few, the one in use among them, then all, or one kind", () => {
-    const looks = tileLooksFor(HASS, "light.sofa");
-    const shown = (open: Parameters<typeof tileLooksShown>[1], on?: string) => tileLooksShown(looks, open, on);
-    expect(looks.live.length).toBeGreaterThan(TILE_LOOKS_FEW);
-    expect(shown(TILE_LOOKS_CLOSED)).toEqual({ live: looks.live.slice(0, TILE_LOOKS_FEW), plain: looks.plain });
-    const last = looks.live[looks.live.length - 1]!;
-    expect(shown(TILE_LOOKS_CLOSED, last.key).live).toEqual([...looks.live.slice(0, TILE_LOOKS_FEW - 1), last]);
-    expect(shown({ all: true })).toBe(looks);
-    const feels = tileLookFeels(looks.live);
-    expect(feels.reduce((n, one) => n + one.count, 0)).toBe(looks.live.length);
-    for (const { feel, count } of feels) {
-      const only = shown({ all: true, feel });
-      expect([only.live.length, only.plain, only.live.every((l) => l.face!.feel === feel)]).toEqual([count, [], true]);
-    }
-    // Few of them need no button.
-    const few = { ...looks, live: looks.live.slice(0, 3) };
-    expect(tileLooksShown(few, TILE_LOOKS_CLOSED)).toBe(few);
-    expect(looksButtons(few, TILE_LOOKS_CLOSED, "x-")).toEqual({ chips: [], foot: undefined });
-  });
-
-  it("have a chip for each kind of look there is, with how many", () => {
-    const looks = tileLooksFor(HASS, "light.sofa");
-    expect(looksButtons(looks, TILE_LOOKS_CLOSED, "x-")).toMatchObject({ chips: [], foot: { id: "x-all", label: "All looks", count: looks.live.length, to: { all: true } } });
-    const { chips, foot } = looksButtons(looks, { all: true, feel: "real" }, "x-");
-    expect(chips.map((c) => c.label)).toEqual(["All", ...tileLookFeels(looks.live).map((f) => f.label)]);
-    expect(chips.filter((c) => c.on).map((c) => c.label)).toEqual(["Real"]);
-    expect(foot).toMatchObject({ label: "Fewer looks", to: { all: false } });
+  it("stand under two titles, the one to start with first and Simple tile after it", async () => {
+    await loadLiveDresses();
+    const page = { id: "P", name: "Den", items: [] } as unknown as WatchPage;
+    const looks = onePlain(HASS, "light.sofa", tileLooksFor(HASS, "light.sofa"));
+    const groups = lookGroups(HASS, "light.sofa", looks, page, "iphone");
+    expect(groups.map((g) => g.title)).toEqual(["Simple", "Pictures"]);
+    expect(groups[0]!.looks[0]).toBe(recommended(HASS, "light.sofa", looks));
+    expect(groups[0]!.looks[1]!.name).toBe(OWN_DESIGN);
+    // Each once, and every design there is.
+    const all = groups.flatMap((g) => g.looks.map((l) => l.key));
+    expect(new Set(all).size).toBe(all.length);
+    for (const l of [...looks.live, ...looks.plain]) expect(all, l.key).toContain(l.key);
+    // The styles are designs as any other, after the pictures.
+    const pictures = groups[1]!.looks, styled = pictures.filter((l) => l.dress !== undefined);
+    expect(styled.length).toBeGreaterThan(0);
+    expect(pictures.slice(-styled.length)).toEqual(styled);
+    // A page that wears one has its own titled list first.
+    const worn = lookGroups(HASS, "light.sofa", looks, { ...page, dress: "paper" } as unknown as WatchPage, "iphone");
+    expect(worn.map((g) => g.title)).toEqual(["Paper, like this page", "Simple", "Pictures"]);
+    expect(worn[2]!.looks.some((l) => l.dress === "paper")).toBe(false);
   });
 
   it("know which one a tile has", () => {
@@ -174,21 +171,23 @@ function hostOf(...items: Record<string, unknown>[]) {
   return { host, tiles: () => page().items as WatchPageTile[] };
 }
 
-describe("Works as", () => {
-  it("shows the same looks in the same order, the one in use marked", () => {
+describe("the Design tab", () => {
+  it("shows every design at once, the one in use marked", () => {
     const { host } = hostOf(at("light.sofa", { live: { face: "dimmer" } }));
-    host.uiState.set("lv:looks:T", { all: true });
-    const text = flat(renderTileSettings(host));
-    const shown = [...text.matchAll(/role=radio [^>]*data-look=([^\s]+)[^>]*aria-checked=(true|false)/g)].map((m) => [m[1], m[2]]);
-    const { live, plain } = tileLooksFor(HASS, "light.sofa");
-    expect(shown).toEqual([...live, ...plain].map((l) => [l.key, l.key === "dimmer" ? "true" : "false"]));
-    expect(text).toContain('<div class="tl-plain" aria-hidden="true">Plain</div>');
+    openPane(host.uiState, "design");
+    const text = flat(renderTileInspector(host));
+    const shown = [...text.matchAll(/role="radio" data-look=([^\s]+)[^>]*aria-checked=(true|false)/g)].map((m) => [m[1], m[2]]);
+    const looks = onePlain(HASS, "light.sofa", tileLooksFor(HASS, "light.sofa"));
+    expect(shown.map(([key]) => key)).toEqual(lookGroups(HASS, "light.sofa", looks, host.page, "iphone", host.tile, "dimmer").flatMap((g) => g.looks.map((l) => l.key)));
+    expect(shown.filter(([, on]) => on === "true")).toEqual([["dimmer", "true"]]);
+    expect(text.match(/>Recommended</g)).toHaveLength(1);
+    expect(text.match(/>Customizable</g)).toHaveLength(1);
   });
 
   it("gives the tile the room a look needs, and lies on no other", () => {
     const { host, tiles } = hostOf(at("light.sofa"), { id: "U", entityId: "light.hall", gridCol: 4, gridRow: 0, colSpan: 8, rowSpan: 6 }, { id: "V", entityId: "switch.fan", gridCol: 0, gridRow: 6, colSpan: 12, rowSpan: 4 });
-    host.uiState.set("lv:looks:T", { all: true });
-    bound(renderTileSettings(host), "data-look=lightlevels", "@click=")();
+    openPane(host.uiState, "design");
+    bound(renderTileInspector(host), "data-look=lightlevels", "@click=")();
     const made = tiles().find((t) => t.id === "T")!;
     expect(made.live).toEqual({ face: "lightlevels" });
     expect([made.colSpan, made.rowSpan]).toEqual([...liveFace("lightlevels")!.size.iphone.first]);

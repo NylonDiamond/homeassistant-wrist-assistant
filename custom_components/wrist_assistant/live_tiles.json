@@ -27354,6 +27354,49 @@
       "note": "The height of the liquid is the level; an empty bottle is dry and its foot has no color. The light comes from the top left and falls through the ink onto the shelf, stronger the fuller the bottle."
     }
   ],
+  "starts": {
+    "what": "What a new tile of a device starts as, where that is not its first face (fits, first). instead: by that first face, the face it starts as in its place, or none for a plain tile. else: for a kind with no first face, a face it can have. controls: for a kind with neither, its tileControl, with the size of a new one (columns, rows). plain: the size of a plain button.",
+    "plain": { "iphone": [6, 3], "watch": [6, 3] },
+    "instead": { "push": null, "beacon": "toggle" },
+    "else": { "sensor": "sensor" },
+    "controls": {
+      "media_player": { "control": "player", "size": { "iphone": [12, 2], "watch": [12, 3] } }
+    }
+  },
+  "slides": {
+    "key": "slide",
+    "none": "none",
+    "own": { "up": "design-up", "side": "design-side" },
+    "write": "slide {on, up, side} beside a tile's other keys: whether a finger that holds and slides sets something, and what each way sets, an id of sets, own or none. A tile without the key does what its design does, and a plain tile what its tileControl says. on false: no slide, so a hold opens the controls. Only for the kinds in sets, on a tile that is live, a slider, a button or a player. A design with a slide that guards something (guards) keeps its own and passes the key over, and so does an app without it. A way whose id is not known or not there does what the design does that way.",
+    "reads": "same: words the faces use for the same thing (the label of their y or x), so the face's own slide is used and its picture moves along. face and way: the face whose slide sets it where the tile's own has none; without them only a plain tile has it, the entity's level as on a slider. set: options that face needs for it. features: at least one of these bits in supported_features. modes: only a light with one of these in supported_color_modes.",
+    "guards": [
+      "Cord",
+      "Heat the sauna",
+      "Height",
+      "Lever",
+      "Little door",
+      "Pull down to open",
+      "Slide to open",
+      "Slide up to open",
+      "Turn on",
+      "Water main"
+    ],
+    "sets": [
+      { "id": "brightness", "label": "Brightness", "domains": ["light"], "face": "light", "way": "y", "same": ["All bulbs", "Flames", "Light"] },
+      { "id": "warmth", "label": "Warmth", "domains": ["light"], "face": "light", "way": "x", "modes": ["color_temp"] },
+      { "id": "color", "label": "Color", "domains": ["light"], "face": "colorwheel", "way": "x", "modes": ["hs", "rgb", "rgbw", "rgbww", "xy"] },
+      { "id": "speed", "label": "Speed", "domains": ["fan"], "face": "fan", "way": "y", "same": ["Fan"], "features": 1 },
+      { "id": "swing", "label": "Swing", "domains": ["fan"], "face": "fan", "way": "x", "features": 2 },
+      { "id": "open", "label": "Open", "domains": ["cover"], "face": "shade", "way": "y", "same": ["Out"], "features": 4 },
+      { "id": "slats", "label": "Slats", "domains": ["cover"], "face": "shade", "way": "x", "set": { "type": "blinds" }, "features": 128 },
+      { "id": "open", "label": "Open", "domains": ["valve"], "features": 4 },
+      { "id": "volume", "label": "Volume", "domains": ["media_player"], "face": "bigtitle", "way": "y", "same": ["Its own name", "Its own name; Volume for a player"], "features": 4 },
+      { "id": "place", "label": "Place in the song", "domains": ["media_player"], "face": "bigtitle", "way": "x", "same": ["Film", "Song"], "features": 2 },
+      { "id": "volume", "label": "Volume", "domains": ["music_hub"] },
+      { "id": "target", "label": "Temperature", "domains": ["climate"], "face": "climate", "way": "y", "same": ["Heat to", "Target", "Warm to", "Warmth"], "features": 3 },
+      { "id": "mode", "label": "Mode", "domains": ["climate"], "face": "climate", "way": "x" }
+    ]
+  },
   "plain": {
     "button": {
       "today": "The plain tile, tileControl absent.",

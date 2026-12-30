@@ -8,7 +8,6 @@ import {
   type AddRoomsHome,
   WATCH_ADD_NO_FLOOR,
   WATCH_ADD_NO_ROOM,
-  watchAddRoomCount,
   watchAddRoomList,
   watchAddRoomName,
   watchAddRooms,
@@ -76,13 +75,6 @@ describe("the rooms", () => {
     const none = watchAddRooms(poolOf({}), {});
     expect(none.floors).toEqual([]);
     expect(none.none?.rows).toHaveLength(9);
-  });
-
-  it("show eight devices at first, and one left over rather than a line that says one more", () => {
-    expect(watchAddRoomCount(5)).toBe(5);
-    expect(watchAddRoomCount(9)).toBe(9);
-    expect(watchAddRoomCount(10)).toBe(8);
-    expect(watchAddRoomCount(40, 32)).toBe(32);
   });
 });
 

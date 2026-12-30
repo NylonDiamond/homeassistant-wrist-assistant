@@ -10,6 +10,7 @@ import { renderLive, renderLooks } from "../src/watch-pages/live-settings.js";
 import { LIVE_FACES, type LiveOption, liveFace, liveFaceFits, liveIsLook, liveOptionValue, liveWithoutSecrets } from "../src/watch-pages/live-tiles.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
 import { renderTileSettings } from "../src/watch-pages/tile-settings.js";
+import { everyPlace, goToPlace } from "./every-place.js";
 
 interface Tpl { strings: readonly string[]; values: readonly unknown[] }
 const isTpl = (v: unknown): v is Tpl => typeof v === "object" && v !== null && Array.isArray((v as Tpl).strings) && Array.isArray((v as Tpl).values);
@@ -152,26 +153,28 @@ describe("a tile for a new subject", () => {
   const looks = (more: Record<string, unknown>) => flat(renderLooks(hostOf([tile("siren.hall", { live: { face: "beacon" } })], { hass, ...more }).host, "Works as"));
   const added = (more: Record<string, unknown>) => {
     const { host, tiles } = hostOf([], { hass, ...more });
+    goToPlace(host.uiState, () => renderAddTile(host), "id=at-o-siren.hall");
     bound(renderAddTile(host), "id=at-o-siren.hall", "@click=")({ target: { closest: () => ({}) } });
-    return tiles()[0]!.tileControl;
+    return (tiles()[0]!.live as { face?: string } | undefined)?.face;
   };
 
-  it("is said to be a button on a device whose app is older, and starts as one", () => {
+  it("is said to be a button on a device whose app is older, and never starts as a design that app has not", () => {
     const settings = (more: Record<string, unknown>) => flat(renderTileSettings(hostOf([tile("siren.hall", { live: { face: "beacon" } })], { hass, ...more }).host));
     // Not one yet: nothing is said of it, and nothing changes.
     expect(settings({ subjectsOff: why })).not.toContain(why);
     expect(looks({ subjectsOff: why })).not.toContain(why);
-    expect(added({ subjectsOff: why })).toBe("live");
+    expect(added({ subjectsOff: why })).toBe("toggle");
     siren.board = 53;
     expect(settings({ subjectsOff: why })).toContain(`${why} It is drawn as a button there.`);
     expect(settings({})).not.toContain(why);
     expect(looks({ subjectsOff: why })).toContain(why);
-    expect([added({}), added({ subjectsOff: why })]).toEqual(["live", undefined]);
+    // The switch it starts as is on every app.
+    expect([added({}), added({ subjectsOff: why })]).toEqual(["toggle", "toggle"]);
   });
 
   it("stands in Add a tile, off, with the reason once", () => {
-    const line = `id="at-live-off">${why}</div>`;
-    const text = () => flat(renderAddTile(hostOf([], { subjectsOff: why }).host));
+    const line = `id=at-live-off>${why}</div>`;
+    const text = () => { const { host } = hostOf([], { subjectsOff: why }); return everyPlace(host.uiState, () => renderAddTile(host), ["other"]); };
     const face = liveFace("count")!, was = face.board;
     // Those of the new subjects, as long as they are not counted as ones.
     const newer = LIVE_FACES.filter((one) => (one.board ?? 0) >= 53).map((one) => [one, one.board] as const);
@@ -275,11 +278,12 @@ describe("Add a tile", () => {
   });
 
   it("does not add a live tile of the house for a device that would show a dead button, and says why", () => {
-    const { text, host, tiles } = added({ liveOff: why });
-    expect(text).toContain(`<div class="at-muted at-off" id="at-live-off">${why}</div>`);
+    const { host, tiles } = added({ liveOff: why });
+    expect(goToPlace(host.uiState, () => renderAddTile(host), "at-live-off")).toContain(`<div class="at-muted" id=at-live-off>${why}</div>`);
     bound(renderAddTile(host), 'aria-describedby=at-live-off', "@click=")(new Event("click"));
     expect(tiles()).toHaveLength(1);
-    expect(added({}).text).not.toContain("at-live-off");
+    const fine = added({}).host;
+    expect(everyPlace(fine.uiState, () => renderAddTile(fine))).not.toContain("at-live-off");
   });
 });
 

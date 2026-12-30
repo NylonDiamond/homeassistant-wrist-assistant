@@ -11,8 +11,7 @@ export const arrangeCardStyles = css`
   .lk-grid.two { grid-template: "f f" "h h" "s l" "p p" "t t" / minmax(166px, 38%) minmax(0, 1fr); }
   .lk-grid.flat { grid-template: none / minmax(0, 1fr); }
   .lk-grid.flat > .lk-well, .lk-grid.flat > .lk-tools { grid-area: auto; }
-  .lk-grid:not(.flat) > .ts-bench-fields { grid-area: f; }
-  .lk-grid > :not(.lk-well, .ts-bench-fields, .lk-head, .lk-part-tools, .lk-looks, .lk-tools) { grid-column: 1 / -1; }
+  .lk-grid > :not(.lk-well, .lk-head, .lk-part-tools, .lk-looks, .lk-tools) { grid-column: 1 / -1; }
   .lk-head { grid-area: h; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; }
   .lk-head > b { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--wa-ink); }
   .lk-part-tools { grid-area: p; display: grid; gap: 8px; min-width: 0; }

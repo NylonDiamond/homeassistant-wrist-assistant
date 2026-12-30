@@ -62,7 +62,7 @@ import type { PagePhotoStore } from "./page-photo-store.js";
 import { commit, dropStaleTyping, linkButton, resetButton, stylingEnumField, typed, typingField } from "./tile-settings.js";
 import { colorPickerView } from "./color-picker.js";
 import { DRESS_KEY } from "./live/dress/list.js";
-import { renderPageStyle, styleName } from "./style-cards.js";
+import { renderPageStyle } from "./style-cards.js";
 import {
   sameWatchColor,
   watchColorEnds,
@@ -76,7 +76,6 @@ import {
   watchPageRoleSwatches,
   watchPatternSwatches,
   watchStylingChoices,
-  watchStylingLabel,
   watchStylingReset,
   watchStylingSlider,
   watchStylingTheme,
@@ -174,22 +173,6 @@ export function renderPageReset(host: WatchPagesEditorHost): TemplateResult | ty
   const sh = scoped(host);
   return html`<span class="ps-reset">${resetButton("Reset page", "The background and title back to their defaults, the photo removed. The theme stays.", () =>
     commit(sh, "reset", (d) => resetWatchPage(d, host.pageId)))}</span>`;
-}
-
-/** What a section is set to now, in a word or two: the folded Look card's
- * summary. */
-export function pageSettingSummary(page: WatchPage, section: WatchPageSettingSection): string {
-  const s = watchPageSettings(page);
-  switch (section) {
-    case "style":
-      return styleName(page[DRESS_KEY]);
-    case "theme":
-      return `${watchThemeDisplayName(s.theme)}${s.gradient ? ", gradient" : ""}`;
-    case "background":
-      return DECORATION_CHOICES.find(([d]) => d === s.decoration)?.[1] ?? "";
-    case "title":
-      return s.titleStyle === "none" ? "Hidden" : watchStylingLabel("pageTitleDisplayStyle", s.titleStyle);
-  }
 }
 
 /** A theme's picture (`.ps-theme-pic`): its first three role colors on its

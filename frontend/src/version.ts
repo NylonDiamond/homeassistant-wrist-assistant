@@ -152,6 +152,17 @@ export function subjectsFor(appVersion: string | null | undefined, appBuild: str
   return fromBuild(appVersion, appBuild, MIN_BUILD_FOR_SUBJECTS[isAndroid ? "android" : "apple"]);
 }
 
+/** The first build of the same version that reads a tile's own hold and slide
+ * (`slide`, `live_tiles.MIN_SLIDES_BUILD`). An older app does what the design
+ * does; no Android app reads it yet. */
+export const MIN_BUILD_FOR_SLIDES = 11;
+
+/** Whether an app at this version and build reads a tile's own hold and slide,
+ * read as `liveTilesFor` reads it. */
+export function slidesFor(appVersion: string | null | undefined, appBuild: string | null | undefined, isAndroid = false): boolean {
+  return !isAndroid && fromBuild(appVersion, appBuild, MIN_BUILD_FOR_SLIDES);
+}
+
 function fromBuild(appVersion: string | null | undefined, appBuild: string | null | undefined, least: number): boolean {
   const have = parseVersion(appVersion);
   const need = parseVersion(MIN_VERSION_FOR_LIVE_TILES);

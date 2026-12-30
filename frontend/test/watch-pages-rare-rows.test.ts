@@ -1,29 +1,25 @@
 // The tile inspector's rare rows and its Hold and slide pad (tile-settings.ts).
 //
-// What is on the tile is drawn as rows (`renderOnRows`): the icon, the name and
-// each card of the State settings is one row with its Style, Color and Size.
-// The rare settings of a row (the icon's glow and When off, the name's design
-// and shadow, the state's shadow, the bar's border and shadow) stand under the
-// row's own Options, which opens them under it and is kept in the editor's view
-// state.
+// The icon, the name and each card of the State settings is a list of lines.
+// What few change waits under one line of the part (`tile-panes.ts`), which
+// opens it and stays as it was left.
 //
-// Hold and slide is one arrow pad, in a card that starts folded: four
-// direction buttons around a small tile, and the picked direction's rows in
-// one box under it.
+// The four slides are one arrow pad, under Watch shortcuts: four direction
+// buttons around a small tile, and the picked direction's rows in one box
+// under it.
 //
 // No DOM: the settings are drawn to their Lit templates and read as text,
 // and a button is pressed by calling the handler its template holds.
 
 import { describe, expect, it } from "vitest";
 
+import { PANES, everyPane, openPane } from "./every-pane.js";
 import { SymbolBrowser } from "../src/symbols.js";
 import { WatchPagesDraft } from "../src/watch-pages/draft.js";
 import { NO_ICONS, type TileSettingsHost } from "../src/watch-pages/editor-host.js";
-import { sectionOpen, setSectionOpen } from "../src/watch-pages/fold-memory.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
 import { watchHoldSlideMenus } from "../src/watch-pages/tile-settings-options.js";
 import {
-  INSPECTOR_FOLD_MODULE,
   renderTileInspector,
   slideArrowWords,
   slidePadDirection,
@@ -143,27 +139,12 @@ function part(text: string, id: string): string {
   return text.slice(at, next < 0 ? undefined : at + 1 + next);
 }
 
-/** One row of What is on the tile, with what its Options or its color well
- * opened under it, up to the next row. */
+/** The lines of one part, up to the next part's. */
 function row(text: string, id: string): string {
   const at = text.indexOf(`data-row=${id} `);
   if (at < 0) throw new Error(`no ${id} row`);
-  const start = text.lastIndexOf(`<div class="ts-row`, at);
-  const next = text.slice(at).search(/<div class="ts-row [^"]*" data-row=|<\/fieldset>/);
-  return text.slice(start, next < 0 ? undefined : at + next);
-}
-
-/** What a row's Options opened under it, or undefined while it is shut. */
-function rowMore(text: string, id: string): string | undefined {
-  const r = row(text, id);
-  const at = r.indexOf(`<div class="ts-row-x" data-row-x=${id}>`);
-  return at < 0 ? undefined : r.slice(at);
-}
-
-/** The words on a row's Options button (Hide while open), or undefined
- * when it has none. */
-function rowMoreWords(text: string, id: string): string | undefined {
-  return /<button type="button" class="link ts-row-more"[^>]*>(Options|Hide)<\/button>/.exec(row(text, id))?.[1];
+  const next = text.slice(at + 1).search(/<section class="ts-sec tp-lines|<\/fieldset>/);
+  return text.slice(at, next < 0 ? undefined : at + 1 + next);
 }
 
 /** Each word's place in `text`, which must hold them all, in that order. */
@@ -173,83 +154,55 @@ function inOrder(text: string, words: readonly string[]): void {
   expect([...order].sort((a, b) => a - b)).toEqual(order);
 }
 
-const drawn = (t: WatchPageTile, uiState?: Map<string, unknown>) => flat(renderTileInspector(tileHost(t, uiState).host));
+const drawn = (t: WatchPageTile, uiState?: Map<string, unknown>) => flat(everyPane(tileHost(t, uiState).host));
 
 // ── rare rows ────────────────────────────────────────────────────────────
 
-/** The settings with the rows' Options open for `rows`, as the view state keeps it. */
-const withMore = (...rows: string[]) => new Map<string, unknown>(rows.map((id) => [`tile-settings:rowMore:${id}`, true]));
+describe("the rare settings of a part", () => {
+  const RARE = ["Name shadow", "Text shadow", "Bar border", "Bar shadow", "Animate while on", "Glow color"];
 
-describe("the rare rows under each row's Options", () => {
-  it("are folded at first, each row with an Options of its own and no More line in the cards", () => {
-    const text = drawn(tile("light.desk", LIGHT_AS_SAVED));
-    const cards = text.slice(text.indexOf(`<div class="ts-cards">`));
-    expect(cards).not.toContain("ts-rare");
-    expect(cards).not.toContain("ts-row-x");
-    for (const id of ["icon", "name", "state:valueLabel", "state:textSize", "state:bar"]) {
-      expect(rowMoreWords(text, id), id).toBe("Options");
-      expect(row(text, id), id).toContain(`class="link ts-row-more" aria-expanded=false`);
-      expect(rowMore(text, id), id).toBeUndefined();
+  it("are drawn nowhere until their line is opened", () => {
+    const { host } = tileHost(tile("light.desk", LIGHT_AS_SAVED));
+    for (const id of PANES) {
+      openPane(host.uiState, id);
+      const text = flat(renderTileInspector(host));
+      for (const word of RARE) expect(text, `${id} ${word}`).not.toContain(word);
     }
-    // The rare settings are drawn nowhere until asked for.
-    for (const word of ["Name shadow", "Design", "Text shadow", "Bar border", "Bar shadow", "Animate while on", "Glow color"]) expect(text, word).not.toContain(word);
-    // The common ones stand on the rows.
-    expect(row(text, "icon")).toContain("Icon size");
-    expect(row(text, "icon")).toContain("<span>Glow</span>");
-    expect(row(text, "icon")).toContain("<span>Shadow</span>");
-    // Tap animation is a row of the top card, under A tap.
-    const top = text.slice(0, text.indexOf(`<div class="ts-cards">`));
-    expect(part(top, "tapAnimation")).toContain("Tap animation");
+    const all = drawn(tile("light.desk", LIGHT_AS_SAVED));
+    for (const word of RARE) expect(all, word).toContain(word);
   });
 
-  it("put the name's Weight, Color and Size on its row, and Design and Name shadow under its Options", () => {
+  it("stand after the common ones, each a line with its name", () => {
+    const text = drawn(tile("light.desk", LIGHT_AS_SAVED));
+    inOrder(row(text, "name"), ["Weight", "Color", "Font size", "Name shadow"]);
+    expect(row(text, "state:textSize")).toContain(">Status</h5>");
+    expect(row(text, "state:textSize")).toContain(`data-ts-field=badgeFontSizeOverride`);
+    inOrder(row(text, "state:bar"), [">Bar</h5>", "Bar color", "Bar border", "Bar shadow"]);
+    expect(row(text, "state:valueLabel")).toContain("Text shadow");
+  });
+
+  it("stay open from tile to tile, and closed again where they were closed", () => {
     const uiState = new Map<string, unknown>();
     const { host, updates } = tileHost(tile("light.desk", LIGHT_AS_SAVED), uiState);
-    const before = row(flat(renderTileInspector(host)), "name");
-    inOrder(before, ["Weight", "Name color", "Font size"]);
-    fire(renderTileInspector(host), `title=More settings of the name `);
+    openPane(uiState, "name");
+    fire(renderTileInspector(host), "<span>Font, color and shadow</span>");
     expect(updates()).toBe(1);
-    expect(uiState.get("tile-settings:rowMore:name")).toBe(true);
+    expect(flat(renderTileInspector(tileHost(tile("light.desk"), uiState).host))).toContain("Name shadow");
+    fire(renderTileInspector(host), "<span>Font, color and shadow</span>");
+    expect(flat(renderTileInspector(host))).not.toContain("Name shadow");
+  });
+
+  it("say on their line that one of them is changed, without opening", () => {
+    const { host } = tileHost(tile("light.desk", { ...LIGHT_AS_SAVED, stateBarBorder: true }));
+    openPane(host.uiState, "value");
     const text = flat(renderTileInspector(host));
-    expect(rowMoreWords(text, "name")).toBe("Hide");
-    expect(row(text, "name")).toContain(`class="link ts-row-more" aria-expanded=true`);
-    inOrder(rowMore(text, "name")!, ["Design", "Name shadow"]);
-    // Only the row asked for opens.
-    expect(rowMore(text, "state:bar")).toBeUndefined();
-    // The open row follows the person from tile to tile.
-    expect(rowMore(drawn(tile("light.desk", LIGHT_AS_SAVED), uiState), "name")).toContain("Name shadow");
-    fire(renderTileInspector(host), `title=Fold these settings away `);
-    expect(uiState.has("tile-settings:rowMore:name")).toBe(false);
-    expect(rowMore(flat(renderTileInspector(host)), "name")).toBeUndefined();
-  });
-
-  it("draw each State card as one row under its name, the rest of the card under its Options", () => {
-    const text = drawn(tile("light.desk", LIGHT_AS_SAVED), withMore("state:valueLabel", "state:textSize", "state:bar"));
-    // The state text is the Status row, its size in the Size cell.
-    expect(row(text, "state:textSize")).toContain("<b>Status</b>");
-    expect(row(text, "state:textSize")).toContain(`data-ts-field=badgeFontSizeOverride`);
-    expect(row(text, "state:textSize")).toContain(">Size</span>");
-    // The bar's style and color on its row, its border and shadow under Options.
-    const bar = row(text, "state:bar");
-    inOrder(bar, ["<b>Bar</b>", "Bar color", `data-row-x=state:bar`, "Bar border", "Bar shadow"]);
-    expect(bar.slice(0, bar.indexOf(`data-row-x=`))).not.toContain("Bar border");
-    expect(rowMore(text, "state:valueLabel")).toContain("Text shadow");
-  });
-
-  it("stand the same way with a value of their own, which the part counts as changed", () => {
-    const changed = tile("light.desk", { ...LIGHT_AS_SAVED, labelFontSizeOverride: 14, stateBarBorder: true, badgeFontSizeOverride: 9 });
-    const text = drawn(changed);
-    expect(row(text, "name")).toContain("Font size");
-    expect(row(text, "name")).toContain(`<b>Name</b><span class="ts-dot"`);
-    // The State part's dot stands on its first row only.
-    expect(row(text, "state:valueLabel")).toContain(`<b>Brightness</b><span class="ts-dot"`);
-    expect(row(text, "state:bar")).not.toContain(`ts-dot`);
-    // A value of its own does not open the Options it sits under.
-    expect(rowMoreWords(text, "state:bar")).toBe("Options");
+    expect(text).toMatch(/<span>Style, bar and shadow<\/span><i class="tp-dot" title="Changed"><\/i>/);
     expect(text).not.toContain("Bar border");
-    expect(text.slice(text.indexOf(`<div class="ts-cards">`))).not.toContain("ts-rare");
-    const opened = rowMore(drawn(changed, withMore("state:bar")), "state:bar")!;
-    expect(opened).toMatch(/Bar border<\/span>\s*<input type="checkbox" \.checked=true/);
+    // The part's dot stands on its first list only.
+    const open = drawn(tile("light.desk", { ...LIGHT_AS_SAVED, stateBarBorder: true }));
+    expect(row(open, "state:valueLabel")).toContain(`<span class="ts-dot"`);
+    expect(row(open, "state:bar")).not.toContain("ts-dot");
+    expect(row(open, "state:bar")).toMatch(/Bar border<\/span>\s*<input type="checkbox" \.checked=true/);
   });
 });
 
@@ -281,7 +234,7 @@ describe("a row being typed in", () => {
 });
 
 describe("the More line of the old kind", () => {
-  it("is gone: a row's own Options hold its rare settings", () => {
+  it("is gone: a line of its own holds the rare settings", () => {
     expect(drawn(tile("light.desk", LIGHT_AS_SAVED))).not.toMatch(/class="ts-(rare|more)"/);
     expect(tileSettingsStyles.cssText).not.toMatch(/\.ts-rare\b|button\.ts-more\b(?!-)/);
   });
@@ -291,31 +244,23 @@ describe("the More line of the old kind", () => {
 
 describe("hold and slide as one arrow pad", () => {
   const action = (text: string) => part(text, "action");
-  /** The editor's view state with the Hold and slide card open. */
-  const slideOpen = () => {
-    const uiState = new Map<string, unknown>();
-    setSectionOpen(uiState, INSPECTOR_FOLD_MODULE, "slide", true, true);
-    return uiState;
-  };
-
-  it("starts folded with what it does on its line, and its head opens it", () => {
-    const uiState = new Map<string, unknown>();
-    const { host, updates } = tileHost(tile("light.desk", LIGHT_AS_SAVED), uiState);
-    const folded = flat(renderTileInspector(host));
-    expect(folded).toContain(`data-group="slide" aria-label=Hold and slide ?data-open=false>`);
-    expect(folded).toContain(`<span class="ts-fold-sum">Down: Open light controls</span>`);
-    expect(() => action(folded)).toThrow();
-    fire(renderTileInspector(host), `aria-controls="ts-fold-slide"`);
+  it("waits under Watch shortcuts, whose line opens it", () => {
+    const { host, updates } = tileHost(tile("light.desk", LIGHT_AS_SAVED));
+    openPane(host.uiState, "shows");
+    expect(() => action(flat(renderTileInspector(host)))).toThrow();
+    fire(renderTileInspector(host), "<span>Watch shortcuts</span>");
     expect(updates()).toBe(1);
-    expect(sectionOpen(uiState, INSPECTOR_FOLD_MODULE, "slide", true)).toBe(true);
-    const open = flat(renderTileInspector(host));
-    expect(open).toContain(`?data-open=true>`);
-    expect(open).not.toContain("ts-fold-sum");
-    expect(action(open)).toContain(`<div class="ts-pad" role="group"`);
+    expect(action(flat(renderTileInspector(host)))).toContain(`<div class="ts-pad" role="group"`);
+  });
+
+  it("waits, and says so, while the tile's own Hold and slide is on", () => {
+    const text = drawn(tile("light.desk", { ...LIGHT_AS_SAVED, slide: { on: true, up: "brightness", side: "warmth" } }));
+    expect(text).toContain("Slide shortcuts wait while <b>Hold and slide</b> is on.");
+    expect(() => action(text)).toThrow();
   });
 
   it("draws the four directions around the tile, each with what it does, and Nothing quietly", () => {
-    const pad = action(drawn(tile("light.desk", { ...LIGHT_AS_SAVED, holdSlideActions: ["up", "toggle"] }), slideOpen()));
+    const pad = action(drawn(tile("light.desk", { ...LIGHT_AS_SAVED, holdSlideActions: ["up", "toggle"] })));
     expect(pad).toContain(`<div class="ts-pad" role="group" aria-label="Hold and slide directions">`);
     for (const d of ["up", "down", "left", "right"]) expect(pad).toContain(`data-direction=${d}`);
     expect(pad).toMatch(/<button type="button" class="ts-slide-arr set on" data-direction=up\s+aria-pressed=true/);
@@ -347,18 +292,18 @@ describe("hold and slide as one arrow pad", () => {
     expect(slidePadDirection(host, light.rows)).toBe("down");
     expect(slideArrowWords(none.rows.find((r) => r.direction === "down")!)).toBe("Nothing");
 
-    const { host: tileHostNow, updates } = tileHost(tile("light.desk", LIGHT_AS_SAVED), slideOpen());
-    fire(renderTileInspector(tileHostNow), `data-direction=right\n`);
+    const { host: tileHostNow, updates } = tileHost(tile("light.desk", LIGHT_AS_SAVED));
+    fire(everyPane(tileHostNow), `data-direction=right\n`);
     expect(updates()).toBe(1);
-    const after = action(flat(renderTileInspector(tileHostNow)));
+    const after = action(flat(everyPane(tileHostNow)));
     expect(after).toMatch(/class="ts-slide-arr on" data-direction=right\s+aria-pressed=true/);
     expect(after).toMatch(/data-direction=right\s+role="region" aria-label=Slide right \?hidden=false>/);
     expect(after).toMatch(/data-direction=down\s+role="region" aria-label=Slide down \?hidden=true>/);
   });
 
   it("keeps each direction's menu working from its own box", () => {
-    const { host, draft } = tileHost(tile("light.desk", LIGHT_AS_SAVED), slideOpen());
-    const menus = templates(renderTileInspector(host)).filter((t) => t.strings.some((s) => s.includes("<label class=\"field\"><span>")) && flat(t).includes("<span>Slide left</span>"));
+    const { host, draft } = tileHost(tile("light.desk", LIGHT_AS_SAVED));
+    const menus = templates(everyPane(host)).filter((t) => t.strings.some((s) => s.includes("<label class=\"field\"><span>")) && flat(t).includes("<span>Slide left</span>"));
     expect(menus.length).toBeGreaterThan(0);
     const change = templates(menus.at(-1))
       .flatMap((t) => t.strings.map((s, i) => (s.trimEnd().endsWith("@change=") ? t.values[i] : undefined)))
@@ -369,11 +314,11 @@ describe("hold and slide as one arrow pad", () => {
   });
 
   it("keeps showing the direction it opened on after that direction is set to None", () => {
-    const { host, draft } = tileHost(tile("light.desk", LIGHT_AS_SAVED), slideOpen());
+    const { host, draft } = tileHost(tile("light.desk", LIGHT_AS_SAVED));
     // A light's pad opens on Down, the first direction that does something.
-    const before = action(flat(renderTileInspector(host)));
+    const before = action(flat(everyPane(host)));
     expect(before).toMatch(/data-direction=down\s+role="region" aria-label=Slide down \?hidden=false>/);
-    const menus = templates(renderTileInspector(host)).filter((t) => t.strings.some((s) => s.includes("<label class=\"field\"><span>")) && flat(t).includes("<span>Slide down</span>"));
+    const menus = templates(everyPane(host)).filter((t) => t.strings.some((s) => s.includes("<label class=\"field\"><span>")) && flat(t).includes("<span>Slide down</span>"));
     const change = templates(menus.at(-1))
       .flatMap((t) => t.strings.map((s, i) => (s.trimEnd().endsWith("@change=") ? t.values[i] : undefined)))
       .find((v): v is (e: unknown) => void => typeof v === "function")!;
@@ -381,7 +326,7 @@ describe("hold and slide as one arrow pad", () => {
     const stored = ((draft.document.pages as WatchPage[])[0]!.items as WatchPageTile[])[0]!;
     expect(stored.holdSlideActions).toEqual(["down", "none"]);
     // Down does nothing now, yet its box stays the one shown.
-    const after = action(flat(renderTileInspector(host)));
+    const after = action(flat(everyPane(host)));
     expect(after).toMatch(/class="ts-slide-arr on" data-direction=down\s+aria-pressed=true/);
     expect(after).toMatch(/data-direction=down\s+role="region" aria-label=Slide down \?hidden=false>/);
     expect(after).toMatch(/data-direction=up\s+role="region" aria-label=Slide up \?hidden=true>/);

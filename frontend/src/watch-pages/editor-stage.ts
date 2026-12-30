@@ -92,12 +92,12 @@ import type { WaPageEditor } from "./page-editor.js";
 
 /** What the stage reads and sets on `<wa-page-editor>`. */
 export type EditorStageHost = Pick<WaPageEditor,
-  | "addTileOpen" | "asOnWatch" | "barDevicesOpen" | "barFold" | "barHost" | "barInlineNeed" | "behavior"
+  | "addTileOpen" | "asOnWatch" | "barDevicesOpen" | "barHost" | "behavior"
   | "busy" | "clickTile" | "coachDone" | "commitTestValue" | "currentPage" | "draft" | "drawnPageId" | "drawnScales" | "edit"
   | "editableTilePage" | "editingOff" | "editingValue" | "endCoach" | "fitZoom" | "framedPageId"
   | "gesture" | "gestures" | "goToHeadPart" | "goToTile" | "hass" | "headPartAtClick" | "helpOn" | "homeMapDoc"
   | "hoverState" | "icons" | "isPicked" | "item" | "lib" | "linkDevices" | "linkKind"
-  | "levels" | "liveStates" | "memoIcons" | "movePage" | "moves" | "multiPicked" | "narrow" | "onTilePointerDown" | "openAddTile" | "pageTray"
+  | "levels" | "liveStates" | "memoIcons" | "movePage" | "moves" | "multiPicked" | "narrow" | "onTilePointerDown" | "openAddTile" | "pageOpen"
   | "peekStageTile" | "phoneLayoutOf" | "phonePlatform" | "phoneWord" | "phones" | "photoGlow" | "photoOn"
   | "photoOnMask" | "photoSize" | "photoUrl" | "pickTileWithNoId" | "pickerCatalog"
   | "pictureOwnerOf" | "pressedSelected" | "previewKind" | "previewStates" | "renderFitState" | "renderRoot"
@@ -350,14 +350,20 @@ function renderCaption(host: EditorStageHost, kind: WatchScreen): TemplateResult
     ${uiIcon(kindIcon(host.previewKind))}<span>${kind === "watch" ? "Watch" : host.phoneWord}</span></button>`;
 }
 
+/** Which tab of the page's settings is open, in the editor's `uiState`. */
+export const PAGE_TAB_KEY = "page:tab";
+
 export async function openLayout(host: EditorStageHost): Promise<void> {
-  // The tile gap and how the page fits are under More in the page bar; the tile picked stays picked.
+  // The tile gap and how the page fits are under More of the page's settings,
+  // which stand on the right while no tile is picked, or under their button.
   host.addTileOpen = false;
-  host.pageTray = "more";
+  host.uiState.set(PAGE_TAB_KEY, "more");
+  if (host.stacked) host.pageOpen = true;
+  else host.selectTile(undefined);
+  host.requestUpdate();
   await host.updateComplete;
-  const tray = host.renderRoot?.querySelector<HTMLElement>(".pb-tray[data-tray=more]");
-  tray?.querySelector("[data-layout-screen]")?.scrollIntoView({ block: "nearest" });
-  host.renderRoot?.querySelector<HTMLElement>("button.pb-btn[data-tray=more]")?.focus({ preventScroll: true });
+  host.renderRoot?.querySelector(".pgp [data-layout-screen]")?.scrollIntoView({ block: "nearest" });
+  host.renderRoot?.querySelector<HTMLElement>(".pgp [role=tab].on")?.focus({ preventScroll: true });
 }
 
 function renderWholeButton(host: EditorStageHost): TemplateResult {
@@ -444,44 +450,9 @@ function renderAddKindLink(host: EditorStageHost): TemplateResult | typeof nothi
     @click=${() => openAddDevice(host)}>${words}</button>`;
 }
 
-/**
- * Folds the bar's device chips into the pill when they push the page's
- * name short or run into the bar's right side, and unfolds them once the
- * room they took is free again. The 24px between the two keeps a width
- * near the edge from flipping back and forth.
- */
-export function fitBarDevices(host: EditorStageHost): void {
-  const bar = (host.barHost ?? host.renderRoot).querySelector<HTMLElement>(".pe-bar");
-  const right = bar?.querySelector<HTMLElement>(".pe-bar-right");
-  if (bar == null || right == null) return;
-  // A phone's one row has no room for the chips.
-  if (bar.classList.contains("pe-compact")) {
-    if (!host.barFold) host.barFold = true;
-    return;
-  }
-  const edge = right.getBoundingClientRect().left;
-  if (!host.barFold) {
-    const on = bar.querySelector<HTMLElement>(".pe-bar-on.pe-bar-inline");
-    if (on === null) return;
-    const name = bar.querySelector<HTMLInputElement>(".pe-name-in");
-    const cut = name === null ? 0 : Math.max(0, name.scrollWidth - name.clientWidth);
-    const clipped = on.scrollWidth - on.clientWidth;
-    const free = edge - on.getBoundingClientRect().right;
-    if (cut > 1 || clipped > 1 || free < 8) {
-      host.barInlineNeed = on.scrollWidth + cut;
-      host.barFold = true;
-    }
-    return;
-  }
-  const pill = bar.querySelector<HTMLElement>(".pe-bar-devs-w");
-  if (pill === null || host.barDevicesOpen || host.untickAsk !== undefined) return;
-  const box = pill.getBoundingClientRect();
-  if (edge - box.right + box.width >= host.barInlineNeed + 24) host.barFold = false;
-}
-
 /** Open the bar's "+ Add to a device" popover. */
 function openAddDevice(host: EditorStageHost): void {
-  if (host.barFold && !host.barDevicesOpen) {
+  if (!host.barDevicesOpen) {
     host.barDevicesOpen = true;
     void host.updateComplete.then(() => openAddDevice(host));
     return;
@@ -572,54 +543,17 @@ function renderLiveStrip(host: EditorStageHost, page: WatchPage, tile: WatchPage
   const live = real !== undefined ? `${real.state}${unit}` : "Not in Home Assistant";
   const override = host.testStates.get(entityId);
   const control = testControlFor(entityId, real, override);
-  return html`<div class="pe-try" role="group" aria-label="Try the tile's states"><div class="vchip vpill ctl ${control.kind === "choice" ? "pe-states" : ""} ${override !== undefined ? "testing" : ""}"
+  // The preview beside the settings has the same choice, where there is room for it.
+  if (control.kind === "choice") return nothing;
+  return html`<div class="pe-try" role="group" aria-label="Try the tile's states"><div class="vchip vpill ctl ${override !== undefined ? "testing" : ""}"
     style=${`--k:${color}`} title=${override !== undefined ? `Home Assistant's state now: ${live}` : entityId}>
     <span class="vp-icon">${glyph ?? uiIcon("states")}</span><b>${label}</b>
-    ${control.kind === "choice"
-      ? renderStateChips(host, entityId, label, control.options, real?.state, override)
-      : renderTestControl(host, entityId, label, real, override, unit, live, control)}
+    ${renderTestControl(host, entityId, label, real, override, unit, live, control)}
     ${override !== undefined
       ? html`<button type="button" class="live-reset" title="Back to Home Assistant's state" aria-label=${`Back to Home Assistant's state for ${label}`}
           @click=${() => { host.editingValue = undefined; host.setTestValue(entityId, undefined); }}>${uiIcon("reset")}</button>`
       : html`<span class="live-reset-slot" aria-hidden="true"></span>`}
   </div></div>`;
-}
-
-/** Every state an entity with a known set of words can take, as a row of
- * chips on one line, scrolled sideways when they outgrow the pill. The chip the pointer rests on (or that holds focus) shows in the
- * previews while it is there; a click keeps it, and a click on the kept
- * chip lets it go. A dot marks Home Assistant's state now. */
-export function renderStateChips(host: EditorStageHost, id: string, name: string, options: readonly string[], real: string | undefined, pinned: string | undefined): TemplateResult {
-  const show = (state: string): void => { host.hoverState = { entityId: id, state }; };
-  const hide = (state: string): void => {
-    if (host.hoverState?.entityId === id && host.hoverState.state === state) host.hoverState = undefined;
-  };
-  const pick = (state: string): void => {
-    if (state === pinned) {
-      host.setTestValue(id, undefined);
-      host.hoverState = undefined;
-    } else host.setTestValue(id, state);
-  };
-  // The chips stay on one line and scroll sideways past the pill's width;
-  // a mouse's wheel only scrolls up and down, so it scrolls them across.
-  const across = (e: WheelEvent): void => {
-    const row = e.currentTarget as HTMLElement;
-    if (row.scrollWidth <= row.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
-    e.preventDefault();
-    row.scrollLeft += e.deltaY;
-  };
-  return html`<div class="pe-state-chips" role="group" aria-label=${`States to try for ${name}`} @wheel=${across}>
-    ${options.map((o) => {
-      const isLive = o === real;
-      const on = o === pinned;
-      const title = on ? `Kept in the preview. Click to go back to Home Assistant's state.`
-        : isLive ? "Home Assistant's state now"
-        : "Point here to preview this state, click to keep it";
-      return html`<button type="button" class="pe-state-chip ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"} title=${title}
-        @pointerenter=${() => show(o)} @pointerleave=${() => hide(o)} @focus=${() => show(o)} @blur=${() => hide(o)}
-        @click=${() => pick(o)}>${o}${isLive ? html`<i class="pe-state-live" aria-hidden="true"></i>` : nothing}</button>`;
-    })}
-  </div>`;
 }
 
 /** The control for the selected tile's test state when its entity has no

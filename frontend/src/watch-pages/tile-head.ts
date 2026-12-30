@@ -1,6 +1,5 @@
-// The first row of the tile inspector's top card: the tile's Name, how many
-// parts hold a value of their own with Reset look, then the tile's actions
-// (Duplicate, Copy look, Paste look, Remove).
+// A tile's name to type in, the row of its actions (Duplicate, Copy look, Paste
+// look, Remove), and which part of the tile each setting stands for.
 //
 // The stage and the settings talk to each other. Each settings section stands
 // for a part of the tile (`TILE_HEAD_PART_OF`): hovering it lights that part of
@@ -29,7 +28,7 @@ import {
 import { arrangeStageParts } from "./arrange-model.js";
 import { type WatchPagePreviewInput, watchTileOneLookModel } from "./preview.js";
 import type { WatchPageTile } from "./model.js";
-import { isLiveEntityId, liveFace, readLive } from "./live-tiles.js";
+import { isLiveEntityId, isLiveTile, liveFace, readLive } from "./live-tiles.js";
 import type { OneLookRect } from "./one-look/layout.js";
 import { oneLookZoomedRect } from "./one-look/metrics.js";
 
@@ -204,30 +203,28 @@ function renderLookActions(host: TileSettingsHost): TemplateResult {
       @click=${() => { if (copied !== undefined) { host.endCoalesce(); commit(host, "pasteLook", (d) => editTile(d, pageId, tileId, (tile) => watchTileWithLook(tile, copied))); } }}>Paste look</button>`;
 }
 
-// ── the head ─────────────────────────────────────────────────────────────
-
-/** What the page editor hands the head: what only it draws or does. */
-export interface TileHeadParts {
-  /** Under the row: the group line, while the tile is in a group. */
-  below?: TemplateResult | typeof nothing;
-  /** The tile itself, drawn small at the head's left (the page editor's side
-   * card), so the settings under it read as this tile's. */
-  picture?: TemplateResult | typeof nothing;
-  /** The name to type in stands over the card already (`renderTileName`). */
-  namedAbove?: boolean;
+/** Puts a tile's whole look back, or that of every tile the level names. */
+export function resetLookButton(busy: boolean, reset: () => void, cls: string): TemplateResult {
+  return html`<button type="button" class=${cls} ?disabled=${busy} @click=${reset}
+    title="Put the icon, color, text, state, border, background and layout back. The name, size, tap and when it shows stay. Undo brings them back.">Reset look</button>`;
 }
+
+// ── the head ─────────────────────────────────────────────────────────────
 
 /** What the page editor hands the foot: the actions only it does. */
 export interface TileFootParts {
   /** The actions before Copy look (Duplicate). */
   actions: TemplateResult | typeof nothing;
+  /** Puts the whole look back; undefined when nothing of it is set. */
+  resetLook?: (() => void) | undefined;
   /** The last action (Remove). */
   remove: TemplateResult | typeof nothing;
 }
 
 /** Whether a tile has a name of its own to type. */
 function tileNamed(host: TileSettingsHost): boolean {
-  return host.domainStyle !== true && watchTileSettingsSections(host.tile, host.hass.states).includes("text");
+  return host.domainStyle !== true && (watchTileSettingsSections(host.tile, host.hass.states).includes("text")
+    || (isLiveTile(host.tile) && tileHeadHasEntity(host.tile)));
 }
 
 /** The tile's name to type in; empty, it shows the name the device falls back
@@ -249,49 +246,9 @@ export function renderTileName(watchHost: TileSettingsHost): TemplateResult | un
   return tileNamed(host) ? html`<div class="ts-root pe-tile-namef">${nameField(host)}</div>` : undefined;
 }
 
-/** What a live tile with no single entity is: "Room". */
-function liveOwnName(tile: WatchPageTile): string | undefined {
-  const { face } = readLive(tile);
-  return isLiveEntityId(tileEntityId(tile)) && face !== undefined ? liveFace(face)?.name : undefined;
-}
-
-/**
- * The first row of the top card: the tile's Name (for a tile with a Text
- * section; empty shows the name the watch falls back to and stores no label),
- * then the actions. How much of it is changed, and Reset, are the Change row's
- * over it (`editor-levels.ts`). A tile with no entity says what it is where a
- * Name would not be. Inside a `.ts-root`, so
- * the editor lets the name's box go when the selection moves.
- */
-export function renderTileHead(watchHost: TileSettingsHost, parts: TileHeadParts): TemplateResult | typeof nothing {
-  const host = tileWordsHost(watchHost);
-  const tile = host.tile;
-  const entityId = tileEntityId(tile);
-  const kind = tileKind(entityId);
-  const named = tileNamed(host);
-  const name = !named || parts.namedAbove === true ? nothing
-    : html`<div class="ts-head-f ts-head-name"><span class="ts-top-lab">Name</span>${nameField(host)}</div>`;
-  const what = tileHeadHasEntity(tile) ? nothing
-    : html`<div class="ts-head-f ts-head-shows"><span class="ts-top-lab">Shows</span><span class="ts-head-none">${entityId === "" || kind === "spacer" || kind === "divider" ? "No entity" : liveOwnName(tile) ?? tileKindLabel(kind)}</span></div>`;
-  if (parts.picture !== undefined && parts.picture !== nothing) {
-    return html`<div class="ts-head ts-root has-pic" role="group" aria-label="Tile">
-      <div class="ts-head-pic-row">
-        <div class="ts-head-pic" data-tile-part="tile" aria-hidden="true">${parts.picture}</div>
-        <div class="ts-head-fields">${named ? name : what}</div>
-      </div>
-      ${parts.below ?? nothing}
-    </div>`;
-  }
-  if (named && name === nothing && (parts.below ?? nothing) === nothing) return nothing;
-  return html`<div class="ts-head ts-root" role="group" aria-label="Tile">
-    ${named && name === nothing ? nothing : html`<div class="ts-head-row">${named ? name : what}</div>`}
-    ${parts.below ?? nothing}
-  </div>`;
-}
-
 /**
  * The last row of the top card, under its settings: the tile's actions
- * (Duplicate, Copy look, Paste look, Remove). They act on the whole tile, so
+ * (Duplicate, Copy look, Paste look, Reset look, Remove). They act on the whole tile, so
  * they stand apart from the rows that set one thing.
  */
 export function renderTileFoot(watchHost: TileSettingsHost, parts: TileFootParts): TemplateResult {
@@ -300,6 +257,7 @@ export function renderTileFoot(watchHost: TileSettingsHost, parts: TileFootParts
     <div class="ts-head-acts" role="group" aria-label="Tile actions">
       ${parts.actions}
       ${renderLookActions(host)}
+      ${parts.resetLook === undefined ? nothing : resetLookButton(host.busy, parts.resetLook, "ghost")}
       ${parts.remove}
     </div>
   </div>`;
@@ -307,23 +265,8 @@ export function renderTileFoot(watchHost: TileSettingsHost, parts: TileFootParts
 
 /* The head's rules: one row in the top card. */
 export const tileHeadStyles = css`
-  .ts-head { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; background: none; }
-  .ts-head-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; }
-  .ts-head-f { display: grid; grid-template-columns: var(--ts-top-lab) minmax(0, 1fr); align-items: center; gap: 10px; flex: 1 1 320px; min-width: 0; }
-  .ts-head .ts-head-f .ts-typing { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
-  .ts-head .ts-head-f input[type=text] {
-    width: 100%; min-width: 0; height: 36px; min-height: 36px; padding: 0 12px; font-size: 14px; font-weight: 500; border-radius: 12px;
-    border-color: var(--wa-line-strong); background-color: var(--wa-field);
-  }
-  .ts-head-none { font-size: 13px; color: var(--wa-muted); }
   /* With the tile drawn at the left: the tile, then its name over where it
      shows, the name's label left out since the field says it. */
-  .ts-head-pic-row { display: flex; align-items: center; gap: 14px; min-width: 0; }
-  .ts-head-pic { flex: none; display: grid; place-items: center; min-width: 84px; }
-  .ts-head-fields { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; flex: 1; min-width: 0; }
-  .ts-head.has-pic .ts-head-f { display: flex; width: 100%; flex: none; }
-  .ts-head.has-pic .ts-head-f > .ts-top-lab { display: none; }
-  .ts-head.has-pic .ts-head-f input[type=text] { height: 38px; font-size: 16px; font-weight: 650; }
   .ts-head-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; margin-left: auto; }
   /* The foot: the card's last row, over a hair line. */
   .ts-head-side.ts-head-foot {

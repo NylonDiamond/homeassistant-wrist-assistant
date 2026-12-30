@@ -11,7 +11,6 @@ import type { OwnerSummary } from "../ha-api.js";
 import { type LibraryItem, devicesFor, pagesOfKind, sameId } from "../library/model.js";
 import { SHOWN_ON_TEXT, renderTicks } from "../library/ticks.js";
 import { onDevicesQuestion, renderStripSaved } from "../library/item-mode.js";
-import { atStart, kindIcon } from "../page-kind.js";
 import { dirtyElsewhereText, unsavedTicksText } from "./library-editing.js";
 import { type UntickAsk, askUntick, tickItem } from "./library-editing-io.js";
 import { REFERENCE_CASE, caseForScreenSize } from "../renderer.js";
@@ -36,18 +35,16 @@ import {
   watchPageTiles,
   watchPagesOf,
 } from "./model.js";
-import { WATCH_MAP_PAGE_WORDS } from "./map-page.js";
-import { kindWord } from "./devices.js";
 import { watchSkippedTileNames } from "./phone-tiles-model.js";
 import { ANDROID_PHONE_SIZE_TEXT, PHONE_SIZE_TEXT, isAndroidPhoneModel } from "../phone-frame.js";
-import { ON_NO_DEVICE_TEXT, pageDevicesText, renderAutosave, renderBarMeta, renderHintsButton, renderNameInPlace, renderSwitcherButton, renderUndoRedo, setHintsOn } from "./page-frame.js";
-import { AUTO_PAGE_WORDS, smartStageFacts } from "./smart-settings.js";
+import { ON_NO_DEVICE_TEXT, pageDevicesText, renderAutosave, renderNameInPlace, renderSwitcherButton, renderUndoRedo, setHintsOn } from "./page-frame.js";
+import { smartStageFacts } from "./smart-settings.js";
 import { type Note, IS_MAC, plural } from "./editor-shared.js";
 import type { WaPageEditor } from "./page-editor.js";
 
 /** What the top bar reads and sets on `<wa-page-editor>`. */
 export type EditorTopHost = Pick<WaPageEditor,
-  | "backLabel" | "barActions" | "barDevicesOpen" | "barFold" | "barHost" | "busy" | "clientHeight"
+  | "backLabel" | "barActions" | "barDevicesOpen" | "barHost" | "busy" | "clientHeight"
   | "closePicker" | "colorOf" | "contextPages" | "copyEntry" | "copyableCount" | "currentPage" | "deleteTile"
   | "deviceName" | "duplicatePage" | "duplicateRefusal" | "duplicateTile" | "editableTilePage"
   | "copyPageOver" | "copyPageWays" | "editingOff" | "haMenu" | "hasVersions" | "hass" | "headDrawn" | "helpOn" | "hostWidth" | "leave" | "entry" | "item" | "lib"
@@ -57,7 +54,7 @@ export type EditorTopHost = Pick<WaPageEditor,
   | "pickerFind" | "pickerMakeRefusal" | "pickerOpen" | "pictureOwnerOf" | "previewKind" | "previewStates"
   | "readingIds" | "redo" | "renderPageThumb" | "save" | "saveMenuOpen" | "saves" | "screenOf" | "selectAll"
   | "selectedTileId" | "sizeObserver" | "stacked" | "style" | "tileOn" | "togglePicker" | "topMenuOpen"
-  | "undo" | "untickAsk" | "viewName" | "watches"> & HTMLElement;
+  | "undo" | "untickAsk" | "addTileOpen" | "selectTile" | "viewName" | "watches"> & HTMLElement;
 
 const MOD = IS_MAC ? "⌘" : "Ctrl+";
 
@@ -108,16 +105,8 @@ export function renderBarTicks(host: EditorTopHost, page: WatchPage): TemplateRe
   const owners = entry?.owners ?? [];
   const saved = renderStripSaved(entry === undefined ? undefined : host.lib.store?.savedStamp("pages", entry.id));
   const count = owners.length;
-  // The ticked devices stand in the bar as chips while they fit with the
-  // page's whole name (Jesse, 2026-12-17: "if there's room I want to see
-  // and change them easily"); where they do not, one pill folds them and
-  // a click opens them under it (`fitBarDevices`).
-  if (!host.barFold) {
-    return html`<span class="pe-bar-div" aria-hidden="true"></span>
-      <div class="pe-bar-on pe-bar-inline ${count === 0 ? "none" : ""}" role="group" aria-label=${onDevicesQuestion("pages")}>
-        ${body}${saved}
-      </div>`;
-  }
+  // One pill says how many devices show the page, and a click opens them
+  // under it, so the bar stays one row.
   const open = host.barDevicesOpen || host.untickAsk !== undefined;
   return html`<span class="pe-bar-div" aria-hidden="true"></span>
     <div class="pe-bar-devs-w">
@@ -126,7 +115,7 @@ export function renderBarTicks(host: EditorTopHost, page: WatchPage): TemplateRe
         <span class="pe-bar-dots" aria-hidden="true">${owners.slice(0, 5).map((o) => html`<i style=${`background:${host.colorOf(o) ?? "var(--wa-muted)"}`}></i>`)}</span>
         ${host.stacked && host.barHost === undefined
           ? html`<span class="pe-bar-n" aria-label=${count === 0 ? ON_NO_DEVICE_TEXT : `On ${plural(count, "device", "devices")}`}>${count}</span>`
-          : html`<span>${count === 0 ? ON_NO_DEVICE_TEXT : `On ${plural(count, "device", "devices")}`}</span>${uiIcon("down")}`}
+          : html`<span>${count === 0 ? ON_NO_DEVICE_TEXT : count === 1 ? `On ${host.deviceName(owners[0]!)}` : `On ${plural(count, "device", "devices")}`}</span>${uiIcon("down")}`}
       </button>
       ${open ? html`<div class="pe-bar-devs-back" @click=${() => { host.barDevicesOpen = false; host.untickAsk = undefined; }}></div>
         <div class="pe-bar-on pe-bar-devs-pop ${count === 0 ? "none" : ""}" role="group" aria-label=${onDevicesQuestion("pages")}>
@@ -205,15 +194,11 @@ export async function untickNow(host: EditorTopHost, ask: UntickAsk): Promise<vo
 }
 
 /**
- * The editor bar, the one row over the stage and the inspector (Jesse,
- * 2026-10-26: it stands in for three, the panel's head with Shared, ···
- * and Save, the page's head with All pages, the picker and the devices,
- * and the canvas head with the preview device, the page's facts and the
- * edit buttons). Left to right (mock-pages, view 2): All pages, a divider,
- * the switcher's grid button, the name in place, what the page holds and
- * Shared (`renderPagePicker`), the devices the page is on
- * (`renderBarTicks`), then a divider and the fixed right cluster: Undo and
- * Redo, where the saving stands, the ··· menu and Hints.
+ * The editor bar, the one row over the stage and the inspector. Left to right:
+ * All pages, a divider, the switcher's grid button and the name in place
+ * (`renderPagePicker`), the devices the page is on (`renderBarTicks`), then a
+ * divider and the fixed right cluster: Undo and Redo, where the saving stands,
+ * the ··· menu, Page settings and Add a tile.
  *
  * Every change is saved by itself (`editor-save.ts`), and reaches every
  * device that has the page. The bar says "Saved", "Saving…", or why it is not
@@ -231,9 +216,8 @@ export function renderTopBar(host: EditorTopHost, draft: WatchPagesDraft | undef
   const pages = document === undefined ? [] : watchPagesOf(host.contextPages(document));
   // The picker's thumbnails are drawn at the edited picture's size.
   const owner = host.pictureOwnerOf(host.previewKind);
-  // A phone keeps the bar to one row (Jesse, 2026-12-19): the way back
-  // without its words, the devices as dots and a count, the save state as
-  // its sign, and Hints in the ··· menu.
+  // A phone keeps the bar to one row: the way back without its words, the
+  // devices as dots and a count, and the save state as its sign.
   const compact = host.stacked && host.barHost === undefined;
   return html`<div class="wa-bar pe-bar${compact ? " pe-compact" : ""}" role="group" aria-label="Page editor">
     ${host.haMenu ? html`<button class="icon tb-icon tb-menu" title="Home Assistant menu" aria-label="Home Assistant menu"
@@ -244,16 +228,13 @@ export function renderTopBar(host: EditorTopHost, draft: WatchPagesDraft | undef
       ${renderBarTicks(host, page)}`}
     <span class="spacer"></span>
     <div class="pe-bar-right">
-      ${page === undefined || !host.editableTilePage(page) ? nothing
-        : html`<button type="button" class="tb-btn pe-bar-add" title="Add a tile to this page" aria-label="Add a tile"
-            @click=${() => host.openAddTile()}>${uiIcon("plus")}<span>Add a tile</span></button>`}
-      ${compact || page === undefined ? nothing : host.copyPageWays.map((way) => html`<button type="button" class="tb-btn pe-bar-copy" title="A new page with the same tiles, arranged for that screen. After that they are two pages."
-            @click=${() => host.copyPageOver(way.kind)}>${uiIcon(kindIcon(way.kind))}<span>${way.word}</span></button>`)}
       <span class="pe-bar-div" aria-hidden="true"></span>
       ${draft === undefined ? nothing : html`${renderUndoRedo({ canUndo: draft.canUndo, canRedo: draft.canRedo, onUndo: () => host.undo(), onRedo: () => host.redo() })}
         ${renderSaving(host, draft)}`}
       ${renderTopMenu(host, draft)}
-      ${compact ? nothing : renderHintsButton(host.helpOn, () => toggleHints(host))}
+      ${page === undefined ? nothing : html`<span class="pe-bar-div" aria-hidden="true"></span>
+        ${compact ? nothing : html`<button type="button" class="tb-btn pgp-btn ${host.selectedTileId === undefined && !host.addTileOpen ? "on" : ""}" title="The look, the colors and the background of the whole page" @click=${() => { host.addTileOpen = false; host.selectTile(undefined); }}>${uiIcon("pages")}<span>Page settings</span></button>`}
+        ${!host.editableTilePage(page) ? nothing : html`<button type="button" class="tb-btn pe-bar-add" title="Add a tile to this page" aria-label="Add a tile" @click=${() => host.openAddTile()}>${uiIcon("plus")}<span>Add a tile</span></button>`}`}
       ${host.barActions}
     </div>
   </div>`;
@@ -323,8 +304,8 @@ export function renderTopMenu(host: EditorTopHost, draft: WatchPagesDraft | unde
       ${page === undefined || isSystemWatchPage(page) ? nothing : html`<button class="row pe-menu-share" role="menuitem"
         title="This page as text, to send to someone else"
         @click=${run(() => host.openShare())}>Share page…</button>`}
-      ${host.stacked && host.barHost === undefined ? html`<button class="row pe-menu-hints" role="menuitemcheckbox" aria-checked=${host.helpOn ? "true" : "false"}
-        title="Hints on the stage and under the settings" @click=${run(() => toggleHints(host))}>${host.helpOn ? "Hide hints" : "Show hints"}</button>` : nothing}
+      <button class="row pe-menu-hints" role="menuitemcheckbox" aria-checked=${host.helpOn ? "true" : "false"}
+        title="Hints on the stage and under the settings" @click=${run(() => toggleHints(host))}>${host.helpOn ? "Hide hints" : "Show hints"}</button>
     </div>` : nothing}
   </span>`;
 }
@@ -395,31 +376,21 @@ export function watchSize(host: EditorTopHost): void {
   host.observeTop();
 }
 
-/** "Watch", "iPhone", "iPad" or "Phone": what the open page is drawn for. */
-function kindTitle(host: EditorTopHost): string {
-  return atStart(kindWord(host.previewKind, host.linkDevices));
-}
-
 /**
  * The page's head in the editor bar: the small grid button that opens the
  * switcher's popover (`renderPickerPopover`: every page in the library as a
  * card with its picture, to open another in this editor or copy this one),
- * the page's name as a text field in place (`renderNameInPlace`), whether it
- * is a watch's page or a phone's, and how many tiles it holds (which devices
- * show it is the chips beside it).
+ * and the page's name as a text field in place (`renderNameInPlace`). How many
+ * tiles it holds is in the ··· menu.
  */
 export function renderPagePicker(host: EditorTopHost, page: WatchPage, pages: readonly WatchPage[], owner: OwnerSummary | undefined): TemplateResult {
   const name = watchPageName(page);
-  const tiles = watchPageTiles(page).length;
-  const what = isSmartWatchPage(page) ? AUTO_PAGE_WORDS.kind : isMapWatchPage(page) ? WATCH_MAP_PAGE_WORDS.kind : plural(tiles, "tile", "tiles");
   const open = host.pickerOpen;
   return html`<div class="pe-pp-wrap">
       ${renderSwitcherButton({ open, title: "Pick a page to edit, or make one", label: `Switch page. Editing ${name}`, onClick: () => host.togglePicker() })}
       ${open ? renderPickerPopover(host, page, pages, owner) : nothing}
     </div>
-    ${renderNameInPlace(host.nameField(page))}
-    <span class="pe-bar-kind">${uiIcon(kindIcon(host.previewKind))}<span>${kindTitle(host)} page</span></span>
-    ${renderBarMeta(what)}`;
+    ${renderNameInPlace(host.nameField(page))}`;
 }
 
 /**

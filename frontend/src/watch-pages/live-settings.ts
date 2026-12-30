@@ -31,14 +31,19 @@ import {
   setLiveOption,
   setLiveRole,
 } from "./live-tiles.js";
-import { type WatchPage, type WatchPageTile, type WatchPagesDocument, WATCH_SCREENS_KEY, tileEntityId, tileKind, watchPageId, watchPageName } from "./model.js";
+import { type WatchPage, type WatchPageTile, type WatchPagesDocument, WATCH_SCREENS_KEY, tileEntityId, tileKind, watchPageId, watchPageName, watchPageTiles, watchPagesOf } from "./model.js";
 import { type TileSettingsHost, applyMoved, hostDevice, watchLinkDocument } from "./editor-host.js";
+import { sameWatchId } from "./edit.js";
+import type { TileSize } from "./page-moving.js";
 import { roomAreas } from "./new-page-sheet.js";
 import { commit, fieldNote, linkButton, menuField, typed, typedNumber, typingField } from "./tile-settings.js";
-import { setWatchTileControl } from "./tile-control-model.js";
+import { OWN_DESIGN, type LookDoes, SLIDE_KEY, type SlideWay, hostFor, lookDoes, onePlain, slideIsStart, slideSetup, slideStart, slideStored } from "./look-does.js";
+import { WATCH_TILE_CONTROL_ABSENT, setWatchTileControl, watchTileControl } from "./tile-control-model.js";
+import { REMOVE, setKey } from "./tile-settings-model.js";
 import { watchLinkTargetPages } from "./tile-new.js";
-import { type LooksOpen, TILE_LOOKS_CLOSED, type TileLook, type TileLooks, liveLook, tileInLook, tileLookKey, tileLookSize, tileLooksFor, tileLooksNote, withTileLook } from "./tile-looks.js";
+import { type TileLook, type TileLooks, liveLook, tileInLook, tileLookKey, tileLookSize, tileLooksFor, tileLooksNote, withTileLook } from "./tile-looks.js";
 import { renderLookCards } from "./tile-look-cards.js";
+import { bareKey, lookGroups, recommended, sizeOnPage, wearsLook, withLookDress } from "./look-groups.js";
 
 export const LIVE_WORDS = {
   title: "What it shows",
@@ -111,13 +116,6 @@ export function withLiveControl(host: TileSettingsHost, document: WatchPagesDocu
   if (face === undefined) return document;
   const made = setLiveFace(document, host.pageId, host.tileId, face, entity, found);
   return made === document ? setWatchTileControl(document, host.pageId, host.tileId, LIVE_CONTROL) : made;
-}
-
-/** The line under "Works as" while the tile is a live tile. */
-export function liveControlHelp(face: LiveFace | undefined): string {
-  if (face === undefined) return "Shows what the device does and takes a slide of the finger.";
-  const slides = [face.y, face.x].flatMap((axis) => (axis === null || axis.looks === true ? [] : [axis.label.toLowerCase()]));
-  return `${face.for}${slides.length === 0 ? "" : ` Hold it for a moment, then slide: ${slides.join(", ")}.`}`;
 }
 
 /** Why the tile is drawn as a button all the same. */
@@ -376,44 +374,146 @@ export function marksFrom(text: string): string[] | undefined {
   return marks.every((m) => m !== null && m[1]!.trim() !== "") ? marks.map((m) => `${m![1]!.trim()}=${m![2]!}`) : undefined;
 }
 
+/** A plain tile that is a button is the same design as its slider. */
+function lookNow(host: TileSettingsHost, looks: TileLooks): string | undefined {
+  const now = tileLookKey(host.tile, liveEntityOf(host.hass, tileEntityId(host.tile)));
+  if ([...looks.live, ...looks.plain].some((l) => l.key === now)) return now;
+  return now === "plain:slider" || now === `plain:${WATCH_TILE_CONTROL_ABSENT}` ? looks.plain.find((l) => l.name === OWN_DESIGN)?.key : now;
+}
+
+const plainWas = (tileId: string): string => `lv:plain:${tileId}`;
+
+/** What a tile's slide becomes in another design. One a person picked goes
+ * along; the one a new slider starts with does not, so the design brings its
+ * own. A button that was in another design for a while comes back as one. */
+function keepSlide(host: TileSettingsHost, document: WatchPagesDocument, tileId: string, was: WatchPageTile, look: TileLook): WatchPagesDocument {
+  const control = watchTileControl(was);
+  const plain = control === "slider" || control === WATCH_TILE_CONTROL_ABSENT;
+  if (plain) host.uiState.set(plainWas(tileId), control);
+  if (look.name !== OWN_DESIGN) return slideIsStart(host.hass, was) ? setKey(document, host.pageId, tileId, SLIDE_KEY, () => REMOVE) : document;
+  if (!plain && host.uiState.get(plainWas(tileId)) === WATCH_TILE_CONTROL_ABSENT) return setWatchTileControl(document, host.pageId, tileId, WATCH_TILE_CONTROL_ABSENT);
+  const start = plain || host.slidesOff !== undefined || slideStored(was) !== undefined || look.control !== "slider" ? undefined : slideStart(host.hass, tileEntityId(was));
+  return start === undefined ? document : setKey(document, host.pageId, tileId, SLIDE_KEY, () => start);
+}
+
+const RECT = ["gridCol", "gridRow", "colSpan", "rowSpan"] as const;
+type Rects = Map<string, (number | undefined)[]>;
+const rectsOf = (page: WatchPage): Rects => new Map(((page as unknown as { items?: readonly WatchPageTile[] }).items ?? []).map((t) => [String(t.id), RECT.map((k) => t[k] as number | undefined)]));
+const sameRects = (a: Rects, b: Rects) => a.size === b.size && [...a].every(([id, r]) => b.get(id)?.every((v, i) => v === r[i]) === true);
+
+/** Trying designs starts each time from the page as it stood before the first
+ * one, so a tile and its neighbors get their size and place back. Anything the
+ * person moves in between is the new start. */
+function fromBefore(host: TileSettingsHost, ids: string, make: (document: WatchPagesDocument) => { next: WatchPagesDocument; sizes: TileSize[] }): void {
+  const key = `pane:before:${host.pageId}`;
+  const held = host.uiState.get(key) as { ids: string; before: Rects; after: Rects } | undefined;
+  const now = rectsOf(host.page);
+  const before = held !== undefined && held.ids === ids && sameRects(held.after, now) ? held.before : now;
+  let start = host.document;
+  if (before !== now) for (const [id, rect] of before) RECT.forEach((k, i) => { if (now.get(id)?.[i] !== rect[i]) start = setKey(start, host.pageId, id, k, () => rect[i]); });
+  const { next, sizes } = make(start);
+  applyMoved(host, next, { sizes });
+  host.uiState.set(key, { ids, before, after: rectsOf(host.page) });
+}
+
+/** What a design does, with the ways picked for this tile. */
+function doesAsSet(host: TileSettingsHost, entityId: string, look: TileLook, isNow: boolean): LookDoes {
+  const does = lookDoes(host.hass, entityId, look);
+  if (look.face === undefined && look.name !== OWN_DESIGN) return does;
+  // The others show the ways picked here too: a slide goes with the tile.
+  if (!isNow && (slideStored(host.tile) === undefined || slideIsStart(host.hass, host.tile))) return does;
+  const set = slideSetup(host.hass, isNow || look.face !== undefined ? host.tile : { ...host.tile, tileControl: look.control } as WatchPageTile, look);
+  if (set === undefined || set.fixed) return does;
+  const way = (id: string): SlideWay | undefined => (set.on ? set.options.find((one) => one.id === id) : undefined);
+  const { up: _up, side: _side, ...rest } = does;
+  const up = way(set.up), side = way(set.side);
+  return { ...rest, ...(up === undefined ? {} : { up }), ...(side === undefined ? {} : { side }) };
+}
+
+/** The design a tile is in, and what a finger does on it. */
+export function lookDoesNow(host: TileSettingsHost): { look: TileLook; does: LookDoes } | undefined {
+  const looks = looksOf(host);
+  const now = lookNow(host, looks);
+  const look = [...looks.live, ...looks.plain].find((l) => l.key === now);
+  return look === undefined ? undefined : { look, does: lookDoes(host.hass, tileEntityId(host.tile), look) };
+}
+
 /** The looks the tile's device has, with the one the tile has when it fits no
  * more: offline, say. */
 function looksOf(host: TileSettingsHost): TileLooks {
-  const looks = tileLooksFor(host.hass, tileEntityId(host.tile), host.looksOff === undefined, host.subjectsOff === undefined);
+  const every = tileLooksFor(host.hass, tileEntityId(host.tile), host.looksOff === undefined, host.subjectsOff === undefined);
+  const looks = onePlain(host.hass, tileEntityId(host.tile), every);
   const now = hostLiveFace(host);
   return now === undefined || looks.live.some((look) => look.face === now) ? looks : { ...looks, live: [liveLook(now), ...looks.live] };
 }
 
-/** "Works as" as pictures: every look of the tile's device, drawn with it, the
+/** The name of the design the tile is in. */
+export function lookNameNow(host: TileSettingsHost): string | undefined {
+  const looks = looksOf(host);
+  const all = [...looks.live, ...looks.plain];
+  const now = lookNow(host, looks);
+  return all.find((look) => look.key === now)?.name;
+}
+
+const tileIn = (document: WatchPagesDocument, pageId: string, tileId: string): WatchPageTile | undefined => {
+  const page = watchPagesOf(document).find((p) => sameWatchId(p.id, pageId));
+  return page === undefined ? undefined : watchPageTiles(page).find((t) => sameWatchId(t.id, tileId));
+};
+
+/** Puts the tile in the design whose parts are all a person's own. */
+export function buildYourOwn(host: TileSettingsHost): (() => void) | undefined {
+  const look = looksOf(host).plain.find((l) => l.name === OWN_DESIGN);
+  if (look === undefined || host.busy) return undefined;
+  return () => {
+    host.endCoalesce();
+    fromBefore(host, host.tileId, (document) => {
+      const size = tileLookSize(look, hostDevice(host), tileIn(document, host.pageId, host.tileId) ?? host.tile);
+      return { next: keepSlide(host, withTileLook(host.hass, document, host.pageId, host.tileId, look), host.tileId, host.tile, look), sizes: size === undefined ? [] : [size] };
+    });
+  };
+}
+
+/** The designs as pictures: every look of the tile's device, drawn with it, the
  * one in use marked. Undefined where there is nothing to choose. */
-export function renderLooks(host: TileSettingsHost, title: string): TemplateResult | undefined {
+export function renderLooks(host: TileSettingsHost, title: string, all?: readonly WatchPageTile[]): TemplateResult | undefined {
   const looks = looksOf(host);
   if (looks.live.length + looks.plain.length < 2) return undefined;
   const entityId = tileEntityId(host.tile);
   const entity = liveEntityOf(host.hass, entityId);
-  const now = tileLookKey(host.tile, entity);
+  const one = lookNow(host, looks);
+  // Several tiles: the one they all have, if they do.
+  const now = all !== undefined && all.some((t) => { const h = hostFor(host, t); return lookNow(h, looksOf(h)) !== one; }) ? undefined : one;
   const device = hostDevice(host);
   const { items: _items, [WATCH_SCREENS_KEY]: _screens, ...page } = host.page as WatchPage & Record<string, unknown>;
-  const openKey = `lv:looks:${host.tileId}`;
+  const tiles = all ?? [host.tile];
+  const isOn = (look: TileLook): boolean => bareKey(look) === now && tiles.every((t) => wearsLook(look, t, host.page));
   const pick = (look: TileLook) => {
-    if (host.busy || look.key === now) return;
+    if (host.busy || isOn(look)) return;
     host.endCoalesce();
-    const size = tileLookSize(look, device, host.tile);
-    applyMoved(host, withTileLook(host.hass, host.document, host.pageId, host.tileId, look), { sizes: size === undefined ? [] : [size] });
+    fromBefore(host, tiles.map((t) => String(t.id)).join(), (document) => {
+      let next = document;
+      const sizes = [];
+      for (const tile of tiles) {
+        const id = String(tile.id);
+        const size = tileLookSize(look, device, tileIn(document, host.pageId, id) ?? tile);
+        if (size !== undefined) sizes.push(size);
+        next = keepSlide(host, withLookDress(withTileLook(host.hass, next, host.pageId, id, look), host.pageId, id, look, host.page), id, tile, look);
+      }
+      return { next, sizes };
+    });
   };
   return html`<div class="lv-looks"><div class="ts-sub-h"><span>${title}</span><small>${[...looks.live, ...looks.plain].find((look) => look.key === now)?.name}</small></div>${renderLookCards({
-    looks, device, kind: tileKind(entityId), frame: host.pictureFrame, role: "radio", label: title, disabled: host.busy, note: host.liveOff === undefined ? tileLooksNote(host, entityId) : undefined,
+    device, kind: tileKind(entityId), frame: host.pictureFrame, does: (look: TileLook) => doesAsSet(host, entityId, look, bareKey(look) === now), best: recommended(host.hass, entityId, looks)?.key,
+    groups: lookGroups(host.hass, entityId, looks, host.page, device, host.tile, now), label: title, disabled: host.busy, note: host.liveOff === undefined ? tileLooksNote(host, entityId) : undefined,
     deps: [entity, host.tile, host.icons, host.pictureKey],
-    open: {
-      now: (host.uiState.get(openKey) as LooksOpen | undefined) ?? TILE_LOOKS_CLOSED,
-      to: (next) => { host.uiState.set(openKey, next); host.requestUpdate(); },
-    },
     sample: (look) => {
-      const tile = tileInLook(host.hass, host.tile, look, device);
+      const made = tileInLook(host.hass, host.tile, look, device);
+      const { dress: _dress, ...bare } = made as WatchPageTile & Record<string, unknown>;
+      const tile = { ...bare, ...(look.dress === undefined ? {} : { dress: look.dress }), ...sizeOnPage(host.page, look, device, tileKind(entityId)) } as WatchPageTile;
       return { page: { ...page, items: [tile] } as unknown as WatchPage, tile };
     },
-    on: (look) => look.key === now,
-    events: (look) => ({ click: () => pick(look) }),
+    on: isOn,
+    press: pick,
   })}</div>`;
 }
 

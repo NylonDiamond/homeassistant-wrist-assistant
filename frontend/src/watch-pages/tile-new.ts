@@ -39,7 +39,7 @@ import {
   LIVE_KEY,
   liveFace,
   liveFirstFace,
-  liveModernFace,
+  liveStart,
 } from "./live-tiles.js";
 import {
   type JsonObject,
@@ -504,6 +504,12 @@ export interface WatchEntityAdd {
   live?: { device: LiveDevice; found?: readonly string[]; face?: string; off?: LiveOff };
   /** What a plain tile is under the finger (`tileControl`), when not a button. */
   control?: string;
+  /** Its size, when not the design's first. */
+  size?: { colSpan: number; rowSpan: number };
+  /** A whole style of its own, when not the page's. */
+  dress?: string;
+  /** What a hold and a slide sets on it, when not what its design does. */
+  slide?: { on: boolean; up: string; side: string };
 }
 
 /** Swift's `Double(text)`: a decimal or hex floating point number, `inf`,
@@ -751,21 +757,20 @@ export function newWatchEntityTile(
   }
   const appExtras = own(APP_ENTITY_EXTRAS, domain);
   if (appExtras !== undefined) Object.assign(fields, structuredClone(appExtras));
-  return freshTile({ ...fields, ...(add.control === undefined ? {} : { tileControl: add.control }), ...liveStart(add) });
+  return freshTile({ ...fields, ...(add.control === undefined ? {} : { tileControl: add.control }), ...(add.dress === undefined ? {} : { dress: add.dress }), ...(add.slide === undefined ? {} : { slide: { ...add.slide } }), ...startKeys(add), ...(add.size === undefined ? {} : add.size) });
 }
 
-/** What makes a new tile of an entity its live tile: nothing when its kind has
- * none to start as. An older look with a newer one that is read at once starts as
- * that one (`liveModernFace`). The face is written when the entity alone does not
- * say it: then, and when only a found role makes it the first (a switch with a
- * meter is a plug). `as_live_tile` in new_tile.py does the same. */
-function liveStart(add: WatchEntityAdd): JsonObject {
+/** What makes a new tile of an entity its live tile, or the plain one its kind
+ * starts as (`liveStart` of `live-tiles.ts`): nothing for a plain button. The
+ * face is written when the entity alone does not say it: when it is not the
+ * kind's first, and when only a found role makes it that (a switch with a meter
+ * is a plug). `as_live_tile` in new_tile.py does the same. */
+function startKeys(add: WatchEntityAdd): JsonObject {
   if (add.live === undefined) return {};
   const entity: LiveEntity = { entity_id: add.entityId, ...(add.state === undefined ? {} : { state: add.state }), attributes: { ...add.attributes } };
-  const first = add.live.face === undefined ? liveFirstFace(entity, add.live.found) : undefined;
-  const face = add.live.face === undefined ? first && liveModernFace(first, entity, add.live.off) : liveFace(add.live.face);
-  if (face === undefined) return {};
-  return { ...liveSized(face, add.live.device), ...(liveFirstFace(entity) === face ? {} : { [LIVE_KEY]: { face: face.id } }) };
+  const { face, control, size } = add.live.face === undefined ? liveStart(entity, add.live.found, add.live.off) : { face: liveFace(add.live.face), control: undefined, size: undefined };
+  if (face !== undefined) return { ...liveSized(face, add.live.device), ...(liveFirstFace(entity) === face ? {} : { [LIVE_KEY]: { face: face.id } }) };
+  return size === undefined ? {} : { ...(control === undefined ? {} : { tileControl: control }), colSpan: size[add.live.device][0], rowSpan: size[add.live.device][1] };
 }
 
 function liveSized(face: LiveFace, device: LiveDevice): JsonObject {

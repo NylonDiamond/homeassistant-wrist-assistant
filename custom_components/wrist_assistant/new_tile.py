@@ -32,8 +32,8 @@ from .live_tiles import (
     faces_without_entity,
     first_face,
     found_roles,
-    modern_face,
     size_kind,
+    start_as,
 )
 from .page_keys import TILE_KEYS
 from .starter_page import entity_label, is_tv_remote
@@ -210,20 +210,21 @@ def as_live_tile(
     looks: bool = True,
     subjects: bool = True,
 ) -> dict[str, Any]:
-    """A new tile of an entity as its live tile, at the first size of its face
-    on ``watch`` or ``iphone``; the tile as it is when its kind has no face to
-    start as. An older look with a newer one that is read at once starts as that
-    one, written (``modern_face``). ``beside`` are the entities of its device: a switch with a power
+    """A new tile of an entity as what its kind starts as (``start_as``): its
+    live tile at the first size of its face on ``watch`` or ``iphone``, or a
+    plain tile with a use of its own; the tile as it is for a plain button. An
+    older look with a newer one that is read at once starts as that one
+    (``modern_face``). ``beside`` are the entities of its device: a switch with a power
     meter among them is a plug, and then the face is written, since the
     entity alone does not say it (``newWatchEntityTile`` with ``live``).
     ``looks`` False is for an app that does not draw the later looks
     (``live_tiles.draws_looks``), and ``subjects`` False for one without the
     tiles for new subjects (``live_tiles.draws_subjects``)."""
-    found = found_roles(entity, beside)
-    face = first_face(entity, found, looks, subjects)
+    face, plain = start_as(entity, found_roles(entity, beside), looks, subjects)
     if face is None:
-        return dict(tile)
-    face = modern_face(face, entity, subjects, looks)
+        columns, rows = plain["size"][size_kind(device)]
+        control = {"tileControl": plain["control"]} if "control" in plain else {}
+        return dict(sorted({**tile, **control, "colSpan": columns, "rowSpan": rows}.items()))
     out = _live_sized(dict(tile), face, device)
     if first_face(entity, (), looks, subjects) != face:
         out[LIVE_KEY] = {"face": face}

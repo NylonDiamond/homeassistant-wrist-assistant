@@ -206,8 +206,8 @@ describe("the bar for the picked part", () => {
     expect(Object.hasOwn(host.tile, "arrange")).toBe(false);
   });
 
-  it("makes a text bold, moves it in its stack, hides it and opens its own settings", () => {
-    const { host, flow, pick, did, bench } = tileHost({ ...KITCHEN, arrange: { v: 1, parts: {}, flow: { parts: { icon: { spot: "tl" }, name: { spot: "bl" }, state: { spot: "bl" } } } } });
+  it("makes a text bold, moves it in its stack and hides it", () => {
+    const { host, flow, pick, bench } = tileHost({ ...KITCHEN, arrange: { v: 1, parts: {}, flow: { parts: { icon: { spot: "tl" }, name: { spot: "bl" }, state: { spot: "bl" } } } } });
     pick("name");
     const was = bench().bold("name")!.on;
     fire(card(host), "click", "aria-label=Bold");
@@ -217,8 +217,6 @@ describe("the bar for the picked part", () => {
     fire(card(host), "click", above ? "aria-label=Move down" : "aria-label=Move up");
     const next = bench().stage!.parts;
     expect(next.name!.y < next.state!.y).toBe(!above);
-    fire(card(host), "click", "aria-label=More for the name");
-    expect(did).toContain("more name");
     fire(card(host), "click", "aria-label=Hide the name");
     expect(flow()!.parts.name).toMatchObject({ hidden: true });
     expect(text(card(host))).toMatch(/class="lk-gone" data-p=name/);

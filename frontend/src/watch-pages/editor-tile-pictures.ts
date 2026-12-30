@@ -5,18 +5,18 @@
 // Functions of the element (`EditorTilePicturesHost`).
 
 import { html, nothing, type TemplateResult } from "lit";
+import { uiIcon } from "../ui-icons.js";
 import { repeat } from "lit/directives/repeat.js";
 import { REFERENCE_CASE, caseForScreenSize } from "../renderer.js";
 import { testControlFor } from "../test-controls.js";
 import { drawnAs } from "../page-kind.js";
 import { sameWatchId } from "./edit.js";
 import { type WatchPage, type WatchPageTile, isVirtualTileKind, tileEntityId, tileKind, tileGeometry, watchPagesOf } from "./model.js";
-import { type WatchPagePreviewInput, renderWatchTileFace } from "./preview.js";
+import { BINARY_WORDS, type WatchPagePreviewInput, renderWatchTileFace, watchTileStatesAs } from "./preview.js";
 import { watchPreviewLayout, watchPreviewSideInset } from "./preview.js";
 import { phonePagesScreen } from "../phone-frame.js";
-import { renderTileFoot, renderTileHead } from "./tile-head.js";
+import { renderTileFoot } from "./tile-head.js";
 import { watchTriedTile } from "./picture-choice.js";
-import { renderTileGroupLine } from "./group-settings.js";
 import { ArrangeBenchTile, type FlowStage, isFlowPart, lookTileIsWide, partName } from "./arrange-bench.js";
 import { type PartAiming, arrangeAiming, partDrag, partSizeDrag, pickPart } from "./arrange-drag.js";
 import { flowZones } from "./arrange-snap.js";
@@ -55,8 +55,6 @@ const LOOK_BOX = { width: 66, height: 46 } as const;
 const LOOK_WIDEST = 2.2;
 /** The box a state's tile is drawn in, in the Look card's strip of states. */
 const LOOK_STATE_W = 84;
-/** The box the side card's head draws the selected tile in, CSS px. */
-const HEAD_TILE_BOX = { width: 112, height: 84 } as const;
 
 const LOOK_STATE_H = 48;
 
@@ -105,26 +103,9 @@ function renderPartBoxes(settings: TileSettingsHost, tile: WatchPageTile, bench:
   })}`;
 }
 
-/**
- * The first row of the top card (`tile-head.ts`): the tile's Name, and the
- * group line while the tile is in a group. With no host (no draft yet), an
- * empty one.
- */
-export function renderTileStrip(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile, _pages: readonly WatchPage[], bench = false, namedAbove = false): TemplateResult | typeof nothing {
-  const settings = host.tileSettingsHost(page, tile);
-  if (settings === undefined) return html`<div class="pe-strip"><div class="ts-head ts-root" role="group" aria-label="Tile"></div></div>`;
-  const head = renderTileHead(settings, {
-    // The live tile is the picture where the Layout section leads.
-    ...(bench ? {} : { picture: renderLookStateFace(host, page, tile, undefined, HEAD_TILE_BOX) }),
-    namedAbove,
-    below: host.editingOff(page) ? nothing : renderTileGroupLine(settings, host.groupActions),
-  });
-  return head === nothing ? nothing : html`<div class="pe-strip">${head}</div>`;
-}
-
 /** The top card's last row:
  * Duplicate, Copy look, Paste look and Remove (`renderTileFoot`). */
-export function renderTileFootRow(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile): TemplateResult | typeof nothing {
+export function renderTileFootRow(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile, resetLook?: () => void): TemplateResult | typeof nothing {
   const settings = host.tileSettingsHost(page, tile);
   if (settings === undefined) return nothing;
   const acts = tileActs(host, page, tile);
@@ -135,7 +116,7 @@ export function renderTileFootRow(host: EditorTilePicturesHost, page: WatchPage,
     ${id === "" ? nothing : host.renderGoMenu(page, [id], "ghost", acts.delRefusal)}`;
   const remove = id === "" ? nothing : html`<button type="button" class="ghost pe-strip-del pe-del-tile" ?disabled=${acts.delRefusal !== undefined}
       title=${acts.delRefusal ?? "Remove the tile (Delete or Backspace)"} @click=${() => host.deleteTile(id)}>Remove</button>`;
-  return renderTileFoot(settings, { actions, remove });
+  return renderTileFoot(settings, { actions, resetLook, remove });
 }
 
 /**
@@ -182,7 +163,7 @@ export function selectedTileInput(host: EditorTilePicturesHost, page: WatchPage,
  * of its parts. Nothing while a tile is carried or pulled on the stage, with
  * several picked, or for a tile with no place.
  */
-export function renderArrangePicture(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile): TemplateResult | typeof nothing {
+export function renderArrangePicture(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile, as?: { box: { width: number; height: number }; on: boolean }): TemplateResult | typeof nothing {
   const g = host.gesture;
   const free = host.oneLookOn() && !host.multiPicked && !host.editingOff(page)
     && !(g?.started === true && g.kind !== "part");
@@ -191,14 +172,18 @@ export function renderArrangePicture(host: EditorTilePicturesHost, page: WatchPa
   if (settings === undefined || picture === undefined) return nothing;
   const { layout, placed, drawn } = picture;
   const cell = { width: placed.width, height: placed.height };
-  const box = lookTileIsWide(cell) ? BIG_WIDE : BIG_BESIDE;
+  const box = as?.box ?? (lookTileIsWide(cell) ? BIG_WIDE : BIG_BESIDE);
+  const inputAt = (scale: number): WatchPagePreviewInput => {
+    const input = selectedTileInput(host, page, picture, scale);
+    return as?.on === true ? pairInput(input, drawn, "on") : input;
+  };
   const room = host.stacked && host.clientWidth > 0 ? host.clientWidth - BIG_SHEET_SIDES : box.width;
   const s = Math.min(Math.min(box.width, room) / cell.width, box.height / cell.height, BIG_MAX_SCALE);
-  const bench = new ArrangeBenchTile({ tile: drawn, cell, input: selectedTileInput(host, page, picture, 1), unit: layout.unit });
+  const bench = new ArrangeBenchTile({ tile: drawn, cell, input: inputAt(1), unit: layout.unit });
   const aiming = g?.kind === "part" && g.started ? arrangeAiming(host.uiState) : undefined;
   return html`<span class="pe-head-tile lk-face ${aiming === undefined ? "" : "held"}" data-ghost=${aiming !== undefined && isFlowPart(aiming.part) ? aiming.part : nothing} data-w=${cell.width} data-scale=${s}
     style=${`width:${Math.round(cell.width * s)}px;height:${Math.round(cell.height * s)}px`}>${
-    renderWatchTileFace(drawn, cell, selectedTileInput(host, page, picture, s), layout.unit)}${
+    renderWatchTileFace(drawn, cell, inputAt(s), layout.unit)}${
     aiming !== undefined && bench.stage !== undefined ? renderPartZones(bench.stage, s, aiming) : nothing}${
     aiming === undefined ? renderPartBoxes(settings, tile, bench, s) : nothing}</span>`;
 }
@@ -208,6 +193,74 @@ const stateWords = (state: string): string => {
   const words = state.replaceAll("_", " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
+
+// ── the tile on and off, both at once ─────────────────────────────
+
+/** What on and off are called, for the kinds that have both. */
+const PAIR_WORDS: Readonly<Record<string, readonly [string, string]>> = {
+  light: ["On", "Off"], switch: ["On", "Off"], input_boolean: ["On", "Off"], fan: ["On", "Off"], automation: ["On", "Off"], siren: ["On", "Off"], remote: ["On", "Off"], humidifier: ["On", "Off"],
+  cover: ["Open", "Closed"], valve: ["Open", "Closed"], lock: ["Locked", "Unlocked"], media_player: ["Playing", "Off"], vacuum: ["Cleaning", "Docked"], lawn_mower: ["Mowing", "Docked"],
+  person: ["Home", "Away"], device_tracker: ["Home", "Away"], timer: ["Running", "Idle"], climate: ["On", "Off"], alarm_control_panel: ["Armed", "Disarmed"],
+};
+/** The states those two stand for, so the menu lists only the others. */
+const PAIR_STATES: ReadonlySet<string> = new Set(["on", "off", "open", "closed", "locked", "unlocked", "playing", "cleaning", "docked", "mowing", "home", "not_home", "active", "idle", "armed_home", "disarmed", "unknown"]);
+
+function pairWords(host: EditorTilePicturesHost, tile: WatchPageTile): readonly [string, string] | undefined {
+  const entityId = tileEntityId(tile);
+  const kind = tileKind(entityId);
+  if (kind === "binary_sensor") return BINARY_WORDS[String(host.hass?.states?.[entityId]?.attributes?.device_class ?? "")] ?? ["On", "Off"];
+  return PAIR_WORDS[kind];
+}
+
+/** `input` with the tile's device on, or off, whatever it is now. */
+function pairInput(input: WatchPagePreviewInput, tile: WatchPageTile, as: "on" | "off"): WatchPagePreviewInput {
+  const id = tileEntityId(tile);
+  const states = watchTileStatesAs(tile, input.states, as);
+  const now = states?.[id];
+  // Kinds the all-on picture leaves as they are.
+  const word = as === "on" ? ({ binary_sensor: "on", humidifier: "on", device_tracker: "home" } as Readonly<Record<string, string>>)[tileKind(id)] : undefined;
+  return { ...input, stateMode: "live", states: word === undefined || now === undefined ? states : { ...states, [id]: { ...now, state: word } } };
+}
+
+/** The tile's preview over its settings: on and off side by side, or one over
+ * the other for a wide tile. Another state picked from the menu stands there
+ * alone, and on the page. One picture for a tile with no on and off. */
+export function renderTilePair(host: EditorTilePicturesHost, page: WatchPage, tile: WatchPageTile): { wide: boolean; faces: readonly { word: string; face: TemplateResult | typeof nothing }[]; menu: TemplateResult | typeof nothing } | undefined {
+  const words = pairWords(host, tile);
+  const picture = words === undefined ? undefined : selectedTilePicture(host, page, tile);
+  if (words === undefined || picture === undefined) return undefined;
+  const entityId = tileEntityId(tile);
+  const real = host.hass?.states?.[entityId];
+  const tried = host.testStates.get(entityId);
+  const { layout, placed, drawn } = picture;
+  const wide = placed.width > placed.height * 1.9;
+  const box = wide ? { width: 330, height: 86 } : { width: 168, height: 150 };
+  const still = (as: "on" | "off", key: string) => {
+    const kept = host.gesture?.started === true ? host.arrangeLookPictures.get(key) : undefined;
+    if (kept !== undefined) return kept;
+    const s = Math.min(box.width / placed.width, box.height / placed.height, BIG_MAX_SCALE);
+    const out = html`<span class="pe-head-tile" style=${`width:${Math.round(placed.width * s)}px;height:${Math.round(placed.height * s)}px`}>${
+      renderWatchTileFace(drawn, { width: placed.width, height: placed.height }, pairInput(selectedTileInput(host, page, picture, s), drawn, as), layout.unit)}</span>`;
+    host.arrangeLookPictures.set(key, out);
+    return out;
+  };
+  const id = tileIdOf(tile);
+  const control = testControlFor(entityId, real, tried);
+  const others = control.kind !== "choice" ? [] : control.options.filter((o) => !PAIR_STATES.has(o));
+  const both = `${words[0]} and ${words[1].toLowerCase()}`;
+  const menu = others.length === 0 || host.multiPicked ? nothing : html`<label class="tp-other ${tried === undefined ? "" : "on"}" title="See the tile in another state">${uiIcon("more")}<select aria-label="See the tile in another state"
+      @change=${(e: Event) => { host.hoverState = undefined; host.setTestValue(entityId, (e.target as HTMLSelectElement).value || undefined); }}>
+      <option value="" ?selected=${tried === undefined}>${both}</option>
+      ${others.map((o) => html`<option value=${o} ?selected=${o === tried}>${stateWords(o)}</option>`)}
+    </select></label>`;
+  if (tried !== undefined && others.includes(tried)) {
+    const big = wide ? box : { width: 230, height: 150 };
+    const face = renderArrangePicture(host, page, tile, { box: big, on: false });
+    return { wide, menu, faces: [{ word: stateWords(tried), face: face === nothing ? renderLookStateFace(host, page, tile, tried, big) : face }] };
+  }
+  const on = renderArrangePicture(host, page, tile, { box, on: true });
+  return { wide, menu, faces: [{ word: words[0], face: on === nothing ? still("on", `${id}:pair:on`) : on }, { word: words[1], face: still("off", `${id}:pair:off`) }] };
+}
 
 /** At the Look card's head: the words the tile's entity can say, to see how the
  * tile looks with each, shared with the states under the stage. Two or three

@@ -190,8 +190,9 @@ describe("the page's cards on an iPhone", () => {
     const { el, call } = phoneEditor(mine);
     el.selectedPageId = U(90);
     const page = (mine.pages as JsonObject[])[0]!;
-    // The switcher's line is under More in the page bar.
-    const text = flat(call("renderPageTray", page, call("editorHost", page), "more", []));
+    // The switcher's line is under More of the page's settings.
+    (el.uiState as Map<string, unknown>).set("page:tab", "more");
+    const text = flat(call("renderPagePane", page, []));
     expect(text).toContain(`<div class="sw-line"`);
     const rows = text.slice(text.indexOf(`<div class="sw-line"`));
     expect(rows).toContain("Left out. The page stays on the iPhone.");

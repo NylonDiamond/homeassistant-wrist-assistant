@@ -126,6 +126,9 @@ const smallTable = {
     build.onLoad({ filter: /[\\/]live-tiles\.json$/ }, ({ path }) => {
       const table = JSON.parse(readFileSync(path, "utf8"));
       for (const face of table.faces) for (const key of TABLE_ONLY) delete face[key];
+      delete table.slides.write;
+      delete table.slides.reads;
+      delete table.starts.what;
       return { contents: JSON.stringify(table), loader: "json" };
     });
   },

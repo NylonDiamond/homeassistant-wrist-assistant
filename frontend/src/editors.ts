@@ -1637,6 +1637,8 @@ export interface EntityFieldOptions {
   /** Of those, only the ones this says yes to are listed (any id can still be
    * typed). */
   accept?: (entityId: string) => boolean;
+  /** Those that answer this come first; the rest stay in the list. */
+  first?: (entityId: string) => number;
   /** For rows that are already tight. Kept so callers need not change; the
    * field has no extra controls to drop any more. */
   compact?: boolean;
@@ -1693,7 +1695,9 @@ export function entityField(host: Pick<EditorHost, "hass"> & Partial<Pick<Editor
     } else setOwn(next, source);
   };
   const search = entitySearches.get(key);
-  const results = search ? entityResults(host.hass, opts.domain, search.query, opts.preferNumeric === true, opts.accept) : [];
+  const first = opts.first;
+  const results = !search ? [] : first === undefined ? entityResults(host.hass, opts.domain, search.query, opts.preferNumeric === true, opts.accept)
+    : searchEntities(entityChoices(host.hass.states ?? {}, opts.domain, areaLookup(host.hass), (id, name) => productName(host.hass, id, name)), search.query, 100000).sort((a, b) => first(a.entityId) - first(b.entityId)).slice(0, ENTITY_RESULT_LIMIT);
   const index = search ? Math.max(0, Math.min(search.index, results.length - 1)) : 0;
   const live = ref.entityId ? states[ref.entityId] : undefined;
 
@@ -2049,6 +2053,8 @@ export interface SymbolFieldOptions {
   /** Whether the list shows before anyone has touched this field. Only a
    * field that a click just asked for (a state's icon) starts open. */
   defaultOpen?: boolean;
+  /** Only names there are: half a word typed is never offered as an icon. */
+  known?: boolean;
   /** False drops the x, for a host with its own way back to no icon (the
    * tile's No icon and Default chips) or with no such thing as none. */
   clearable?: boolean;
@@ -2209,7 +2215,7 @@ export function symbolField(
     // While searching, recents are noise: the list under them is the answer.
     if (query.trim() !== "") recent = [];
     const typed = typedName(query);
-    const custom = typed === "" || matches.includes(typed)
+    const custom = typed === "" || matches.includes(typed) || (opts.known === true && !isReal(typed))
       ? nothing
       : html`<div class="sym-list">${symbolLine(host, typed, typed === current, (n) => pick(n, isReal(n)), `Use "${typed}"`)}</div>`;
     // Enter takes the name typed when the list has it, then the best match,

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { HassLike } from "../src/ha-api.js";
 import { SymbolBrowser } from "../src/symbols.js";
 import { looksFor, subjectsFor } from "../src/version.js";
-import { WATCH_LIVE_GROUP_KEYS, watchAddLooks, watchLiveGroupOf } from "../src/watch-pages/add-tile-list.js";
+import { WATCH_ADD_GROUPS, watchAddLooks, watchLiveGroupOf } from "../src/watch-pages/add-tile-list.js";
 import type { LinkDevice } from "../src/watch-pages/devices.js";
 import { WatchPagesDraft } from "../src/watch-pages/draft.js";
 import { NO_ICONS, type TileSettingsHost } from "../src/watch-pages/editor-host.js";
@@ -196,9 +196,9 @@ describe("the ready-made pages", () => {
 
 describe("the tiles for no single device", () => {
   it("each have a group, and no group is empty", () => {
-    const keys = new Set(liveFacesWithoutEntity().map(watchLiveGroupOf));
-    expect([...keys].filter((key) => !WATCH_LIVE_GROUP_KEYS.includes(key))).toEqual([]);
-    expect(WATCH_LIVE_GROUP_KEYS.filter((key) => !keys.has(key))).toEqual([]);
+    const groups = WATCH_ADD_GROUPS.map((group) => ({ key: group.key as string, live: group.cards.filter((card) => card.startsWith("live:")) }));
+    for (const face of liveFacesWithoutEntity()) expect(groups.filter((group) => group.live.includes(`live:${face.id}`)).map((group) => group.key), face.id).toEqual([watchLiveGroupOf(face)]);
+    for (const group of WATCH_ADD_GROUPS) expect(group.cards, group.key).not.toEqual([]);
   });
 });
 

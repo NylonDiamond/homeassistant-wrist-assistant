@@ -59,6 +59,7 @@ const KIND_KEYS: ReadonlySet<string> = new Set([
   "showCurrentTempOnTile",
   "showTargetTempOnTile",
   "singleTapAction",
+  "slide",
   "stateColorRules",
   "tileControl",
   "stateColors",

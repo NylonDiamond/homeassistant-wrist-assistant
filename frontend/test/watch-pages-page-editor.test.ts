@@ -40,6 +40,7 @@ import {
   stageZoomLabel,
   stageZoomOut,
 } from "../src/watch-pages/stage.js";
+import { type EditorTilePicturesHost, renderTilePair } from "../src/watch-pages/editor-tile-pictures.js";
 
 /** The watch picture's grid as the stage last drew it. */
 function gridArgs(el: Record<string, unknown>): [number, number, number, number] {
@@ -171,6 +172,12 @@ function editor(selectedTileId?: string, document: WatchPagesDocument = HALL, st
   };
 }
 
+/** The body with T-RIGHT a sensor that reads `value`, picked. */
+function trying(value: string): string {
+  const document = JSON.parse(JSON.stringify(HALL).replaceAll("light.right", "sensor.right")) as WatchPagesDocument;
+  return editor("T-RIGHT", document, { "sensor.right": { entity_id: "sensor.right", state: value, attributes: { friendly_name: "Right", unit_of_measurement: "%" } } }).body();
+}
+
 /** Stand-ins for what a key, a press and a selection reach for in a
  * browser: the window's listeners, the element classes, the focused element
  * and the render root. Undone after each test that uses them. */
@@ -252,13 +259,13 @@ describe("the editor bar", () => {
   /** The bar, from its start to the end of the sticky top block. */
   const barOf = (text: string): string => text.slice(text.indexOf(`<div class="wa-bar pe-bar"`), text.indexOf(`<div class="layout pe-layout`));
 
-  it("is one row over both columns: All pages, the picker, the devices pill, then Undo, Redo, the save status, ··· and Help", () => {
+  it("is one row over both columns: All pages, the picker, the devices pill, then Undo, Redo, the save status, ··· and Add a tile", () => {
     const { whole } = withLibrary();
     const text = whole();
     const bar = barOf(text);
     expect(bar).toContain(`class="tb-btn tb-back pe-bar-back" title=Back to the Pages board`);
     expect(bar).toContain("<span>All pages</span>");
-    const order = [`pe-bar-back"`, `class="pe-pp"`, `class="pe-name"`, `class="pe-bar-meta"`, `class="pe-bar-on pe-bar-inline `, `class="spacer"`, `class="pe-bar-right"`, `aria-label="Undo"`, `aria-label="Redo"`, `class="pe-sv ok"`, `class="tb-btn tb-more"`, `pe-bar-help`]
+    const order = [`pe-bar-back"`, `class="pe-pp"`, `class="pe-name"`, `class="pe-bar-devs `, `class="spacer"`, `class="pe-bar-right"`, `aria-label="Undo"`, `aria-label="Redo"`, `class="pe-sv ok"`, `class="tb-btn tb-more"`]
       .map((p) => bar.indexOf(p));
     expect(order.every((i) => i > -1), String(order)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -274,7 +281,7 @@ describe("the editor bar", () => {
     }
   });
 
-  it("draws a grid button for the switcher, then the name as a field in place, then the tile count, with no Shared", () => {
+  it("draws a grid button for the switcher, then the name as a field in place, with no Shared", () => {
     const { whole } = editor();
     const text = whole();
     const button = text.slice(text.indexOf(`<button type="button" class="pe-pp"`), text.indexOf("</button>", text.indexOf(`class="pe-pp"`)));
@@ -282,23 +289,16 @@ describe("the editor bar", () => {
     expect(button).toContain("aria-label=Switch page. Editing Hall");
     expect(button).toContain("title=Pick a page to edit, or make one");
     expect(text).toMatch(/<span class="pe-name" data-size=Hall>\s*<input type="text" class="pe-name-in" size="1" aria-label=Page name/);
-    expect(text).toContain(`<span class="pe-bar-meta">4 tiles</span>`);
     expect(text).not.toContain(">Shared<");
     expect(text).not.toContain("pe-pp-pop");
   });
 
-  it("stands the ticked devices after the name while they fit, else folds them into one pill which opens Shown on with ticked devices as checkboxes, the rest folded, with no saves at once", () => {
+  it("holds the ticked devices in one pill after the name, which opens Shown on with ticked devices as checkboxes, the rest folded, with no saves at once", () => {
     const { el, whole, owners } = withLibrary();
-    // While they fit: the ticks themselves, in the bar, and no pill.
-    const wide = barOf(whole());
-    expect(wide).toMatch(/<div class="pe-bar-on pe-bar-inline "[^>]*aria-label=Which devices do you want this on\?>/);
-    expect(wide).toContain(`role="checkbox"`);
-    expect(wide).not.toContain("pe-bar-devs");
-    el.barFold = true;
     const shut = barOf(whole());
     // Shut: one pill saying how many devices, and no ticks.
     expect(shut).toMatch(/<button type="button" class="pe-bar-devs " aria-expanded=false aria-haspopup="true"/);
-    expect(shut).toMatch(/<span>On \d+ devices?<\/span>/);
+    expect(shut).toMatch(/<span>On [^<]+<\/span>/);
     expect(shut).not.toContain(`role="checkbox"`);
     expect(shut).not.toContain("pe-bar-devs-pop");
     // Open: the old ticks, under the pill.
@@ -343,12 +343,13 @@ describe("the editor bar", () => {
     expect(draft().document.pages).not.toEqual(opened.pages);
   });
 
-  it("toggles Help, the same switch as the inspector's, kept in this browser", () => {
+  it("has Show hints in the ··· menu, the same switch as the inspector's", () => {
     const { el, whole } = editor();
+    el.topMenuOpen = true;
     el.helpOn = false;
-    expect(barOf(whole())).toMatch(/class="tb-btn pe-bar-help " aria-pressed=false/);
+    expect(whole()).toContain(">Show hints</button>");
     el.helpOn = true;
-    expect(barOf(whole())).toMatch(/class="tb-btn pe-bar-help on" aria-pressed=true/);
+    expect(whole()).toContain(">Hide hints</button>");
   });
 
   it("keeps a way back while the page is still loading", () => {
@@ -763,12 +764,11 @@ describe("the stage's quiet tiles", () => {
     expect(one.rows).toBeLessThan(33);
   });
 
-  it("puts the states to try, the device, the zoom and Live in one bar at the stage's foot, with no device to preview on", () => {
-    const { body } = editor("T-RIGHT");
-    const text = body();
+  it("puts the value to try, the device, the zoom and Live in one bar at the stage's foot, with no device to preview on", () => {
+    const text = trying("50");
     const dock = text.indexOf(`<div class="stage-tools pe-dock pe-fbar"`);
     expect(dock).toBeGreaterThan(text.indexOf(`<div class="pe-stage-body">`));
-    // The picked tile's states first, then the device, the zoom and Live.
+    // The picked tile's value first, then the device, the zoom and Live.
     const states = text.indexOf(`<div class="pe-try"`);
     expect(states).toBeGreaterThan(dock);
     expect(text.indexOf(`class="tb device-caption"`)).toBeGreaterThan(states);
@@ -1295,7 +1295,7 @@ describe("the ··· menu", () => {
     expect(bar).toContain(`aria-label="Redo"`);
   });
 
-  it("offers the copy for the other kind of device, in the bar and the menu, only in a home that has one", () => {
+  it("offers the copy for the other kind of device in the menu, only in a home that has one", () => {
     const { el, whole } = editor();
     el.topMenuOpen = true;
     const word = (devices: { kind: string }[]) => {
@@ -1310,7 +1310,6 @@ describe("the ··· menu", () => {
     expect(whole()).not.toContain("pe-bar-copy");
     Object.defineProperty(el, "copyPageWays", { configurable: true, value: [{ kind: "iphone", word: "Copy to my iPhone" }] });
     const text = whole();
-    expect(text).toMatch(/class="tb-btn pe-bar-copy"[\s\S]*?<span>Copy to my iPhone<\/span>/);
     expect(menuOf(text)).toMatch(/class="row pe-menu-over"[^>]*>Copy to my iPhone…</);
   });
 
@@ -1347,36 +1346,25 @@ describe("the ··· menu", () => {
   });
 });
 
-/** The state chips in a strip's markup, in order: each one's word and
- * whether it is the kept one. */
-function stateChips(strip: string): { word: string; on: boolean }[] {
-  return [...strip.matchAll(/<button type="button" class="pe-state-chip (on)?"[^>]*>([^<]*)/g)].map((m) => ({ word: m[2]!, on: m[1] !== undefined }));
-}
-
 describe("the Live strip", () => {
   const stripOf = (text: string): string => {
     const at = text.indexOf(`<div class="pe-try"`);
     return at < 0 ? "" : text.slice(at, text.indexOf(`<span class="tb-zoom"`, at));
   };
 
-  it("names the selected tile and lays out its entity's states first in the dock, and stands there only with one tile to try", () => {
+  it("names the selected tile and offers its value first in the dock, only where there is one to slide or type", () => {
     expect(editor().body()).not.toContain(`class="pe-try"`);
-    const text = editor("T-RIGHT").body();
+    // On and off are beside the settings, and a spacer has no entity.
+    for (const id of ["T-RIGHT", "T-GAP"]) expect(editor(id).body(), id).not.toContain(`class="pe-try"`);
+    const text = trying("50");
     // First in the dock's bar.
     expect(text.indexOf(`<div class="pe-try"`)).toBeGreaterThan(text.indexOf(`<div class="stage-tools pe-dock pe-fbar"`));
     const strip = stripOf(text);
     expect(strip).toContain(`<div class="vchip vpill`);
     expect(strip).toContain(`<b>Right</b>`);
-    // A light's states, every one a chip in a row, none kept.
-    expect(stateChips(strip)).toEqual(["on", "off", "unavailable", "unknown"].map((word) => ({ word, on: false })));
-    expect(strip).not.toContain("<select");
-    // Home Assistant's state now is marked.
-    expect(strip).toMatch(/title=Home Assistant's state now[^>]*>on<i class="pe-state-live"/);
     expect(strip).toContain(`<span class="live-reset-slot"`);
     // No Live, All on or Testing word, and no button to switch them.
     for (const gone of ["vb-live", "vb-head", "All on", "Show live", "Show all on", "Back to live", "Testing"]) expect(strip, gone).not.toContain(gone);
-    // A spacer has no entity to try a state on.
-    expect(editor("T-GAP").body()).not.toContain(`class="pe-try"`);
     // On a stage too narrow for the whole bar it floats just over it, in
     // room the bar keeps with no tile picked too, so picking one never
     // moves or refits the device.
@@ -1393,10 +1381,8 @@ describe("the Live strip", () => {
     // At the stage's foot, off the device, where the states stand after.
     expect(text.indexOf(`<div class="pe-coach" role="note">`)).toBeGreaterThan(text.indexOf(`<div class="pe-dock-area">`));
     expect(text).toContain("Click a tile to edit it. Drag it to move it.");
-    expect(text).not.toContain(`<div class="pe-try"`);
     el.coachDone = true;
     expect(body()).not.toContain("pe-coach");
-    expect(body()).toContain(`<div class="pe-try"`);
   });
 
   it("previews a hovered state, keeps a clicked one, never in Home Assistant's states, and leaves Live preview alone", () => {
@@ -1405,21 +1391,24 @@ describe("the Live strip", () => {
     const setTestValue = (id: string, value: string | undefined) => (el.setTestValue as (i: string, v: string | undefined) => void).call(el, id, value);
     const previewStates = () => (el.previewStates as () => Record<string, { state: string }>).call(el);
     const testedIds = () => (el.testedIds as () => ReadonlySet<string> | undefined).call(el);
-    const strip = (): string => stripOf(body());
-    expect(strip()).toContain(`class="vchip vpill ctl pe-states "`);
+    const kept = () => {
+      const page = (el.currentPage as () => WatchPage)();
+      const pair = renderTilePair(el as unknown as EditorTilePicturesHost, page, (page.items as WatchPageTile[]).find((t) => t.id === "T-RIGHT")!);
+      return /<label class="tp-other ([^"]*)"[\s\S]*?<\/select>/.exec(flat(pair!.menu));
+    };
+    // On and off stand side by side; the others wait in the corner.
+    expect(body()).not.toContain(`<div class="pe-try"`);
+    expect(kept()![1]).toBe("");
+    expect([...kept()![0].matchAll(/<option value=(\w*)/g)].map((m) => m[1])).toEqual(["", "unavailable"]);
     expect(testedIds()).toBeUndefined();
 
     setTestValue("light.right", "off");
-    const after = strip();
-    expect(stateChips(after).filter((c) => c.on).map((c) => c.word)).toEqual(["off"]);
-    expect(after).toContain(`class="vchip vpill ctl pe-states testing"`);
-    expect(after).toContain(`<button type="button" class="live-reset" title="Back to Home Assistant's state"`);
     expect(el.liveStates).toBe(false);
     expect(previewStates()["light.right"]!.state).toBe("off");
     expect([...testedIds()!]).toEqual(["light.right"]);
     expect((el.hass as HassLike).states["light.right"]!.state).toBe("on");
 
-    // The chip under the pointer draws over the kept one, and goes with it.
+    // A state under the pointer draws over the kept one, and goes with it.
     el.hoverState = { entityId: "light.right", state: "unavailable" };
     expect(previewStates()["light.right"]!.state).toBe("unavailable");
     expect((el.testStates as Map<string, string>).get("light.right")).toBe("off");
@@ -1429,7 +1418,10 @@ describe("the Live strip", () => {
     setTestValue("light.right", undefined);
     expect((el.testStates as Map<string, string>).size).toBe(0);
     expect(previewStates()).toBe((el.hass as HassLike).states);
-    expect(strip()).not.toContain(`class="live-reset"`);
+    setTestValue("light.right", "unavailable");
+    expect(kept()![1]).toBe("on");
+    setTestValue("light.right", undefined);
+    expect(kept()![1]).toBe("");
     expect(el.liveStates).toBe(false);
   });
 
@@ -1466,20 +1458,6 @@ describe("the Live preview switch", () => {
   it("lets its hint hang out of the dock", () => {
     const css = sheet();
     expect(rule(css, ".pe-dock-area > .stage-tools.pe-dock")).toContain("overflow: visible");
-    expect(css).toMatch(/button\.pe-state-chip\.on\s*\{[^}]*var\(--wa-testing\) 18%/);
-  });
-
-  it("keeps the states strip to one line, so a tile of many states never covers Preview on above it", () => {
-    const css = sheet();
-    // The chips scroll sideways in a pill as tall as its row, rather than
-    // wrap to a second line that rises out of the row.
-    expect(css).toMatch(/\.pe-state-chips\s*\{[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto/);
-    expect(css).not.toMatch(/\.pe-state-chips\s*\{[^}]*flex-wrap: wrap/);
-    expect(rule(css, ".vchip.vpill.pe-states")).toContain("height: 32px");
-    expect(css).toMatch(/\n\s*button\.pe-state-chip\s*\{[^}]*flex: none/);
-    // A mouse wheel scrolls the chips across while they overflow.
-    const text = editor("T-RIGHT").body();
-    expect(text).toMatch(/<div class="pe-state-chips" role="group" aria-label=[^>]*@wheel=/);
   });
 });
 
@@ -1899,29 +1877,28 @@ describe("the one picture", () => {
     expect(text).toMatch(/<div class="pe-frame" data-frame=iphone[^>]*>\s*<div class="pe-device iphone"/);
     expect(text).toContain(`class="pe-whole-btn" aria-pressed=false`);
     expect(text).toContain(">Full page<");
-    // The device's options are under More in the page bar, shut until the
-    // caption opens it.
-    expect(text).not.toContain(`id="pb-tray"`);
+    // The device's options are under More of the page's settings, which the
+    // caption opens.
     expect(text).not.toContain("data-layout-screen");
     const drawn = (el.renderBody as (w: unknown) => unknown).call(el, el.owners);
     const side = findTemplate(drawn, (t) => t.strings.some((s) => s.includes(`class="tb device-caption"`)))!;
     // The caption is a template of its own in the dock.
     const caption = side.strings.map((s) => s.trimEnd().endsWith("@click=")).lastIndexOf(true);
     (side.values[caption] as () => void)();
-    expect(el.pageTray).toBe("more");
+    expect((el.uiState as Map<string, unknown>).get("page:tab")).toBe("more");
     const layout = body();
-    expect(layout).toMatch(/id="pb-tray" data-tray=more[\s\S]*?pb-lay[\s\S]*?data-layout-screen=iphone/);
+    expect(layout).toMatch(/data-tab=page-more[\s\S]*?data-layout-screen=iphone/);
     expect(layout.match(/data-layout-screen=/g)).toHaveLength(1);
     const iphone = layout.slice(layout.indexOf("data-layout-screen=iphone"));
     expect(iphone).toContain("Space between tiles");
-    // One screen itself is in the bar; what fits and Fill the screen stand
+    // One screen itself is over them; what fits and Fill the screen stand
     // here only while it is on.
     expect(iphone).not.toContain("Fill the screen");
     // A watch's page has no tile gap to set.
     const watch = pictured("watch");
     watch.call("render");
     (watch.el.moves as { oneScreen(one: boolean): void }).oneScreen(true);
-    watch.el.pageTray = "more";
+    (watch.el.uiState as Map<string, unknown>).set("page:tab", "more");
     const own = watch.body();
     const lines = own.slice(own.indexOf("data-layout-screen=watch"));
     expect(lines.slice(0, lines.indexOf("</section>"))).toMatch(/pe-screen-fit-state[\s\S]*>Fill the screen</);

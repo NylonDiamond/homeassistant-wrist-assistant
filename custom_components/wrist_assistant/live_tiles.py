@@ -67,6 +67,9 @@ LOOK_FACES: frozenset[str] = frozenset(
 # The look a ready-made page takes in place of an older one, by the older one:
 # one that is read at once (:func:`modern_face`).
 MODERN: dict[str, str] = TABLE["modern"]
+# What a new tile starts as where that is not its first face (:func:`start_as`).
+STARTS: dict[str, Any] = TABLE["starts"]
+PLAIN_START: dict[str, Any] = {"size": STARTS["plain"]}
 # Those for new subjects (boards 53 and on: a game, the family book, a grill) and
 # those the ready-made pages are made of since (boards 58 to 60),
 # which are later looks too: an app that draws these draws all of them.
@@ -78,6 +81,8 @@ AD_BLOCKER_FACES = ("adblock", "mothlamp")
 # Those of a switch that only a hold and a slide over the whole tile may turn on.
 SLIDE_TO_START_FACES: frozenset[str] = frozenset({"sauna", "saunaglass"})
 DRESS_KEY = "dress"
+# What a finger that holds and slides sets on a tile (``slides`` of the table).
+SLIDE_KEY = "slide"
 
 # The first app that draws live tiles, by platform (device_platform.py). A
 # platform that is not here has no such app yet.
@@ -98,6 +103,10 @@ MIN_LOOKS_BUILD: dict[str, int] = {"ios": 7, "watchos": 7, "android": 7, "wearos
 # And for what :func:`needs_subjects` names.
 MIN_SUBJECTS_VERSION: dict[str, tuple[int, int, int]] = dict.fromkeys(MIN_APP_VERSION, (3, 3, 0))
 MIN_SUBJECTS_BUILD: dict[str, int] = {"ios": 10, "watchos": 10, "android": 8, "wearos": 100000008}
+# And the first build that reads a tile's own hold and slide (SLIDE_KEY). Only
+# the panel asks for it (MIN_BUILD_FOR_SLIDES in version.ts): an older app, and
+# every Android one, passes the key over and does what the design does.
+MIN_SLIDES_BUILD: dict[str, int] = {"ios": 11, "watchos": 11}
 
 # The domains whose entities are told apart by their device class.
 _CLASSED = frozenset({"sensor", "binary_sensor", "cover", "media_player", "event"})
@@ -306,6 +315,32 @@ def first_face(
         ),
         None,
     )
+
+
+def start_as(
+    row: Mapping[str, Any], found: Collection[str] = (), looks: bool = True, subjects: bool = True
+) -> tuple[str | None, Mapping[str, Any]]:
+    """What a new tile of the entity starts as: a face, or a plain tile's size
+    with what it is under the finger, no ``control`` for a plain button
+    (``starts`` of the table; ``liveStart`` in the panel)."""
+    kind = row["entity_id"].split(".", 1)[0]
+    first = first_face(row, found, looks, subjects)
+    if first is None:
+        other = STARTS["else"].get(kind)
+        if other is not None and _face_offered(other, looks, subjects) and face_fits(other, row, found):
+            return other, {}
+        return None, STARTS["controls"].get(kind, PLAIN_START)
+    if first in STARTS["instead"]:
+        instead = STARTS["instead"][first]
+        if instead is None:
+            return None, PLAIN_START
+        if _face_offered(instead, looks, subjects) and face_fits(instead, row, found):
+            return instead, {}
+    return modern_face(first, row, subjects, looks), {}
+
+
+def _face_offered(face: str, looks: bool, subjects: bool) -> bool:
+    return (looks or face not in LOOK_FACES) and (subjects or face not in SUBJECT_FACES)
 
 
 def faces_without_entity() -> list[str]:

@@ -9,7 +9,7 @@ import { isAndroidPlatform } from "../device-platform.js";
 import type { DeviceKind } from "../library/client.js";
 import { drawnAs } from "../page-kind.js";
 import type { IconProvider } from "../renderer.js";
-import { MIN_VERSION_FOR_LIVE_TILES, liveTilesFor, looksFor, oneLookAtVersion, subjectsFor, versionForCopy } from "../version.js";
+import { MIN_VERSION_FOR_LIVE_TILES, liveTilesFor, looksFor, oneLookAtVersion, slidesFor, subjectsFor, versionForCopy } from "../version.js";
 import { type LinkDevice, joinWords } from "./devices.js";
 import { DRESS_KEY, DRESS_NONE } from "./live/dress/list.js";
 import { liveIsLook, liveIsSubject, livePage, liveTileFaces } from "./live-tiles.js";
@@ -67,6 +67,14 @@ export function subjectsOffText(devices: readonly LinkDevice[]): string | undefi
   const old = devices.filter((device) => !deviceDrawsSubjects(device));
   if (old.length === 0) return undefined;
   return `${joinWords(old.map((device) => device.name))} ${old.length === 1 ? "needs" : "need"} ${neededApp(old)} for the newest tiles.`;
+}
+
+/** Why what a hold and a slide sets cannot be picked for the tiles of a page;
+ * undefined when every device of it reads that (`slide` of a tile). */
+export function slidesOffText(devices: readonly LinkDevice[]): string | undefined {
+  const old = devices.filter((device) => !slidesFor(device.appVersion, device.appBuild, isAndroidPlatform(device.platform)));
+  if (old.length === 0) return undefined;
+  return `${joinWords(old.map((device) => device.name))} ${old.length === 1 ? "needs" : "need"} a newer HouseLit to pick what each way sets.`;
 }
 
 /** What devices with an older app do not draw of a page, or of tiles on their

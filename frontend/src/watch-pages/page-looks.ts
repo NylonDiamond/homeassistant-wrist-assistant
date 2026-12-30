@@ -24,7 +24,7 @@
 import { arrangeOffered } from "./arrange-model.js";
 import { type ReadyLook, readyLookOf, tileWithReadyLook } from "./arrange-looks.js";
 import { findWatchPage } from "./edit.js";
-import { isLiveTile } from "./live-tiles.js";
+import { LIVE_SLIDES, isLiveTile } from "./live-tiles.js";
 import { type WatchPage, type WatchPageTile, type WatchPagesDocument, isJsonObject, isSmartWatchPage, tileEntityId, tileKind, watchPageTiles } from "./model.js";
 import { setWatchPageGradientColors } from "./page-settings-model.js";
 import { type LayerValues, PAGE_STYLE_KEYS, PAGE_STYLES_KEY, resolvePageStyles, styleLevelOf, tileOwnKeys, tileStyleGroup, withPageLayers, withStyleBundles } from "./page-styles.js";
@@ -42,12 +42,6 @@ export const PAGE_LOOKS: readonly { id: PageLook; label: string; title: string }
   { id: "glow", label: "Glow", title: "A lit edge on what is on" },
   { id: "color", label: "Color", title: "Tiles in gradient colors" },
   { id: "calm", label: "Calm", title: "Text only, no icons, no effects" },
-];
-
-/** The two controls, in the order the bar shows them. */
-export const PAGE_CONTROLS: readonly { id: PageControl; label: string; title: string }[] = [
-  { id: "button", label: "Buttons", title: "A tap turns it on or off" },
-  { id: "slider", label: "Sliders", title: "Hold a tile and slide up or down for its level, where the tile is big enough" },
 ];
 
 /** The looks to offer for a page that wears `worn`. The devices draw a tile as
@@ -286,6 +280,13 @@ export function withPageControl(document: WatchPagesDocument, pageId: string, co
     const now = (isJsonObject(kinds[group]) ? kinds[group].tileControl : undefined) ?? "button";
     if (now === "button" || now === "slider") layers[group] = { tileControl: control === "slider" ? "slider" : undefined };
   }
-  const next = withPageLayers(page, { page: {}, kinds: layers }, ["tileControl"], (tile) => controlledTile(tile, control));
+  const laid = withPageLayers(page, { page: {}, kinds: layers }, ["tileControl"], (tile) => controlledTile(tile, control));
+  // What one of them was set to slide by itself goes too.
+  const turned = new Set(leveled(page).map((tile) => tile.id));
+  const next = { ...laid, items: (laid.items as unknown[]).map((item) => {
+    if (!isJsonObject(item) || !(LIVE_SLIDES.key in item) || !turned.has(item.id as string)) return item;
+    const { [LIVE_SLIDES.key]: _slide, ...bare } = item;
+    return bare;
+  }) };
   return JSON.stringify(next) === JSON.stringify(page) ? document : { ...document, pages: document.pages.map((p: unknown) => (p === page ? next : p)) };
 }

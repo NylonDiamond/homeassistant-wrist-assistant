@@ -1,4 +1,4 @@
-// The Change row of a tile's settings: whether what is changed is for this tile
+// "Apply to" in a tile's settings: whether what is changed is for this tile
 // (or the picked ones), for every tile of its kind on the page, or for the whole
 // page. The rules are `page-styles.ts`; here is what the editor does with them:
 // which level is on, the host the settings are drawn with on it, the dots that
@@ -8,12 +8,12 @@
 // the change reaches as if all were picked (`multi-pick.ts`), so they say Mixed
 // where the tiles differ, and what they make is stored once for all of them.
 
-import { css, html, nothing, type TemplateResult } from "lit";
+import { css } from "lit";
 import type { WatchPagesApplyOptions } from "./draft.js";
 import { sameWatchId } from "./edit.js";
 import { type TilePick, type TileSettingsHost, type TileStylesHost, extendHost } from "./editor-host.js";
 import { rippleTiles } from "./editor-stage.js";
-import { type WatchPage, type WatchPageTile, type WatchPagesDocument, isMapWatchPage, isSmartWatchPage, watchPageId, watchPageTiles } from "./model.js";
+import { type WatchPage, type WatchPageTile, type WatchPagesDocument, watchPageId, watchPageTiles } from "./model.js";
 import { acrossPicked, editPickedTiles } from "./multi-pick.js";
 import {
   type LostStyles,
@@ -35,7 +35,7 @@ import {
 } from "./page-styles.js";
 import { forgetTileTry } from "./picture-choice.js";
 import { editTile, withOptional } from "./tile-settings-model.js";
-import { kindStyleFallback, tileLooksChanged, watchTileResetEdit } from "./tile-settings.js";
+import { kindStyleFallback, watchTileResetEdit } from "./tile-settings.js";
 import type { WaPageEditor } from "./page-editor.js";
 
 /** What it reads and sets on `<wa-page-editor>`. */
@@ -47,7 +47,7 @@ export type EditorLevelsHost = Pick<WaPageEditor,
 const CHANGE_WORDS: readonly (readonly [RegExp, string])[] = [
   [/^color/, "Color"], [/^arrange$/, "Look"], [/^glyphColor/, "Icon color"], [/^iconGlow$/, "Glow"], [/^icon/, "Icon"],
   [/pattern/i, "Pattern"], [/^(tileAnimation|animation|effect)/, "Effect"], [/^overlay/, "Overlay"], [/^border/, "Border"],
-  [/^(label|showLabel)/, "Name"], [/^(state|badge|status|decimal|show)/, "Value"], [/^tileControl$/, "Button or slider"], [/^singleTapAction$/, "Tap"], [/^requiresConfirmation$/, "Ask first"],
+  [/^(label|showLabel)/, "Name"], [/^(state|badge|status|decimal|show)/, "Value"], [/^tileControl$/, "Design"], [/^slide$/, "Hold and slide"], [/^singleTapAction$/, "Tap"], [/^requiresConfirmation$/, "Ask first"],
 ];
 
 function changeWord(keys: Iterable<string>): string {
@@ -344,46 +344,6 @@ export class EditorLevels {
     return { text: `${changeWord(keys)} changed on ${count} tiles. ${said} had ${one ? "its" : "their"} own`, label: one ? "Keep it" : "Keep them" };
   }
 
-  // ── the row ────────────────────────────────────────────────────────────
-
-  /** The Change row under the tile's name: the levels, a line that says what the
-   * one on means, and its Reset. `size` stands on that line, at its end. */
-  render(page: WatchPage, size: TemplateResult | typeof nothing = nothing): TemplateResult | typeof nothing {
-    const host = this.host.editableTilePage(page) ? this.settings(page) : undefined;
-    const styles = host?.styles;
-    if (host === undefined || styles === undefined) return size;
-    const now = this.now(page);
-    const changed = styles.here(RESET_STYLE_KEYS) || tileLooksChanged(host);
-    const all = now.level !== "tile" || now.hand.length > 1;
-    return html`<div class="pe-chg">
-      ${now.choices.length < 2 ? nothing : html`<div class="pe-chg-row"><span class="pe-chg-l">Change</span>
-        <div class="pb-seg pe-chg-seg" role="radiogroup" aria-label="What a change is for">${now.choices.map(({ level, label }) => html`<button type="button" role="radio"
-          class=${level === now.level ? "on" : ""} aria-checked=${level === now.level ? "true" : "false"} data-level=${level} @click=${() => this.pick(level)}>${label}</button>`)}</div></div>`}
-      <div class="pe-chg-tip"><span>${this.tip(now, styles, page)}</span>${!changed ? nothing : html`<button type="button" class="link pe-chg-reset" ?disabled=${host.busy}
-        title="Put the icon, color, text, state, border, background and layout back. The name, size, tap and when it shows stay. Undo brings them back."
-        @click=${() => styles.reset()}>Reset look</button>`}${size}</div>
-    </div>`;
-  }
-
-  private tip(now: LevelNow, styles: TileStylesHost, page: WatchPage): TemplateResult | string {
-    const keys = Object.keys(PAGE_STYLE_KEYS);
-    if (now.level === "kind") return `All ${now.word} on this page change, and any you add later.`;
-    if (now.level === "page") return "Every tile on this page changes, and any you add later.";
-    if (now.hand.length > 1) return "A change goes to every picked tile.";
-    if (styles.here(keys)) {
-      const to = styles.over(keys) ?? (now.choices.some((c) => c.level === "kind") ? `all ${now.word}` : undefined);
-      return html`<i class="ts-dot own" aria-hidden="true"></i>${to === undefined ? "Set only here. Click a dot to put it back." : `Set only here. Click a dot to follow ${to}.`}`;
-    }
-    const stored = this.host.storedPage() ?? page;
-    const tile = watchPageTiles(stored).find((t) => sameWatchId(t.id, now.hand[0]));
-    const held = tile === undefined || isSmartWatchPage(stored) || isMapWatchPage(stored) ? undefined : stylesFollow(stored, tile, keys);
-    const whole = Object.keys(pageLayer(stored)).length > 0;
-    if (held === "kind") return `Follows what you set for all ${now.word}${whole ? " and for the whole page" : ""}.`;
-    if (held === "page") return "Follows what you set for the whole page.";
-    if (now.choices.length < 2) return "";
-    return now.choices.some((c) => c.level === "kind") ? "Only this tile changes." : "The only one of its kind here.";
-  }
-
   /** The line under the title on a wider level: the tiles by name. */
   names(page: WatchPage): string {
     return this.now(page).ids.flatMap((id) => {
@@ -399,22 +359,6 @@ function pageLayer(page: WatchPage): Readonly<Record<string, unknown>> {
 }
 
 export const editorLevelStyles = css`
-  .pe-chg { display: flex; flex-direction: column; gap: 7px; padding: 0 2px 12px; min-width: 0; }
-  .pe-chg-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .pe-chg-l { flex: none; font-size: 13px; color: var(--wa-muted); }
-  .pe-chg-seg { flex: 1 1 auto; min-width: 0; max-width: 460px; }
-  .pe-chg-seg > button { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  /* A phone: three levels in one line, whole ("All 12 on/off sensors"). */
-  @media (max-width: 480px) { .pe-chg-seg > button { padding: 0 4px; } }
-  @media (max-width: 380px) { .pe-chg-l { display: none; } }
-  .pe-chg-tip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 18px; font-size: 12.5px; line-height: 1.4; color: var(--wa-muted); }
-  .pe-chg-tip > span { flex: 1 1 130px; min-width: 0; }
-  .pe-chg-tip .ts-dot { display: inline-block; margin-right: 6px; vertical-align: 1px; }
-  button.pe-chg-reset { flex: none; margin: 0; padding: 2px 4px; border: 0; background: none; color: var(--wa-accent); font: inherit; white-space: nowrap; cursor: pointer; }
-  button.pe-chg-reset:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
-  button.pe-chg-reset:focus-visible { outline: none; box-shadow: var(--wa-ring); border-radius: 6px; }
   .ts-dot.own { background: var(--wa-hue-green); }
-  /* The gap under it is a margin: a third line would show through a padding. */
-  .pe-chg-names { margin: 0 0 8px; padding: 0 2px; font-size: 13px; line-height: 1.45; color: var(--wa-muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .pe-tile.aff:not(.sel) { box-shadow: 0 0 0 2px var(--pe-ground), 0 0 0 4px var(--wa-hue-green); }
 `;
