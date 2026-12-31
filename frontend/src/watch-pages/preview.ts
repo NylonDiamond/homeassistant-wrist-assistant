@@ -4238,7 +4238,7 @@ const SENSOR_CLASS_SYMBOLS: Readonly<Record<string, string>> = {
   carbon_monoxide: "exclamationmark.triangle", co: "exclamationmark.triangle", motion: "figure.walk", door: "door.left.hand.open",
   window: "window.horizontal", opening: "rectangle.portrait.and.arrow.right", garage_door: "door.garage.open", occupancy: "person.fill",
   moisture: "drop", voltage: "bolt.badge.clock", current: "waveform.path", frequency: "waveform", signal_strength: "wifi",
-  timestamp: "clock", duration: "timer", speed: "speedometer", distance: "ruler", weight: "scalemass", mass: "scalemass",
+  timestamp: "clock", uptime: "clock", duration: "timer", speed: "speedometer", distance: "ruler", weight: "scalemass", mass: "scalemass",
   pm25: "aqi.medium", pm10: "aqi.medium", pm1: "aqi.medium", volatile_organic_compounds: "leaf", voc: "leaf",
   nitrogen_dioxide: "cloud", no2: "cloud", ozone: "sun.haze", o3: "sun.haze", sulphur_dioxide: "smoke", so2: "smoke",
 };

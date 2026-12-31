@@ -1540,6 +1540,10 @@
         "icon": "clock",
         "hex": null
       },
+      "uptime": {
+        "icon": "clock",
+        "hex": null
+      },
       "voc": {
         "icon": "leaf",
         "hex": null

@@ -277,6 +277,8 @@ describe("a tile's own default look", () => {
     expect(sym("sensor.a", "21", { device_class: "humidity" })).toBe("humidity");
     expect(sym("sensor.a", "8", { device_class: "battery" })).toBe("battery.0");
     expect(sym("sensor.a", "60", { device_class: "battery" })).toBe("battery.75");
+    expect(sym("sensor.a", "2026-12-01T10:00:00+00:00", { device_class: "timestamp" })).toBe("clock");
+    expect(sym("sensor.a", "2026-12-01T10:00:00+00:00", { device_class: "uptime" })).toBe("clock");
     expect(sym("counter.a", "3")).toBe("number.circle");
     expect(sym("sensor.a", "3")).toBe("sensor");
     expect(sym("scene.a", "x")).toBe("play");
