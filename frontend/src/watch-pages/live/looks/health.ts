@@ -8,7 +8,7 @@ import { SUGAR_STYLES, sugarPlain, sugarStills } from "./health-sugar.js";
 
 export const healthLooks: LiveFamily = {
   stills: { ...sugarStills, ...pillStills, ...deskStills },
-  pictures: ["steadyriver", "pillbottles", "deskside"],
-  plain: { glucose: sugarPlain, steadyriver: sugarPlain, medicines: pillsPlain, pillbottles: pillsPlain, standdesk: deskPlain, deskside: deskPlain },
+  pictures: ["pillbottles", "deskside"],
+  plain: { glucose: sugarPlain, medicines: pillsPlain, pillbottles: pillsPlain, standdesk: deskPlain, deskside: deskPlain },
   styles: SUGAR_STYLES + PILL_STYLES + DESK_STYLES,
 };

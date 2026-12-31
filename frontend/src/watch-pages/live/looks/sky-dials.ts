@@ -1,68 +1,13 @@
-// A brass barometer, the day as a ring, and an airfield's wind sock. Boards 17D,
-// 17N and 17O of the mock.
+// The day as a ring, and an airfield's wind sock. Boards 17N and 17O of the mock.
 
 import { type TemplateResult, html, nothing } from "lit";
-import { liveCountKey } from "../../live-answers.js";
 import { clockParts, spanWords } from "../around.js";
 import { type Sun, sunOf } from "../days-dates.js";
 import type { LivePlain } from "../dress/plain.js";
 import { sizeFor } from "../fit.js";
-import { type LiveDraw, type LiveStill, artId, clamp, isGone, numberOf } from "../kit.js";
+import { type LiveDraw, type LiveStill, artId, isGone, numberOf } from "../kit.js";
 import { hourNow, textOf } from "../words.js";
 import { N, type Ramp, behind, count, dayWords, down, knots, lin, mix, picture, rad, ramp, room, said, smooth, tile } from "./sky-kit.js";
-
-// ── a barometer ──────────────────────────────────────────────────────────
-
-/** Air pressure in inches of mercury; undefined for a unit nobody knows. */
-export function inches(value: number, unit: string): number | undefined {
-  const each: Readonly<Record<string, number>> = { inhg: 1, hpa: 0.02953, mbar: 0.02953, mmhg: 0.03937, kpa: 0.2953, cbar: 0.2953, pa: 0.0002953, bar: 29.53, psi: 2.036 };
-  const f = each[unit.trim().toLowerCase()];
-  return f === undefined ? undefined : value * f;
-}
-/** What a mark of the brass hand means, in inches of mercury. A mark counts from
- * 0 to 999: five for each hectopascal over 870, and around again every 200, for
- * the air of a mountain. It is the one nearest to the air of now. */
-export function markedInches(mark: number, air: number): number {
-  const one = mark / 5 + 870;
-  return (one + Math.round((air * 33.8639 - one) / 200) * 200) / 33.8639;
-}
-const pressureWords = (value: number, unit: string): string => value.toFixed({ inhg: 2, psi: 2, kpa: 1, cbar: 1, bar: 3 }[unit.trim().toLowerCase()] ?? 0);
-
-export const barometer: LiveStill = (t) => {
-  const { watch: w, w: W, h: H } = t.box;
-  const weather = t.entity?.entity_id.startsWith("weather.") === true;
-  const value = t.sample ? 29.62 : isGone(t.entity) ? undefined : numberOf(t.entity, weather ? "pressure" : undefined);
-  const unit = t.sample ? "inHg" : textOf(t.entity, weather ? "pressure_unit" : "unit_of_measurement") ?? "hPa";
-  const air = value === undefined ? undefined : inches(value, unit);
-  const u = artId("baro");
-  const [cx, cy, R] = [W / 2, H / 2, Math.min(W, H) / 2 - (w ? 3 : 6)];
-  const f = R * 0.86;
-  const turn = (inch: number) => clamp((inch - 29.75) * 96, -122, 122);
-  const at = (deg: number, r: number) => {
-    const a = ((deg - 90) * Math.PI) / 180;
-    return `${N(cx + r * Math.cos(a))} ${N(cy + r * Math.sin(a))}`;
-  };
-  const ticks = count(51, (i) => {
-    const [deg, long, half] = [-120 + i * 4.8, i % 10 === 0, i % 5 === 0];
-    return `<path d="M${at(deg, f * 0.96)}L${at(deg, f * (long ? 0.84 : half ? 0.87 : 0.905))}" stroke="#2b2113" stroke-width="${long ? 1.7 : half ? 1.1 : 0.6}"/>`;
-  }).join("");
-  // High above the sea a sensor reads low, and nothing here says what is usual:
-  // no word on the dial would be right.
-  const high = !weather && air !== undefined && air < 29.2;
-  const names: readonly (readonly [string, number])[] = high ? [] : w ? [["Rain", -64], ["Fair", 64]] : [["Stormy", -97], ["Rain", -48], ["Change", 0], ["Fair", 45], ["Very dry", 98]];
-  const r = f * (w ? 0.62 : 0.67);
-  const words = names.map(([name, deg], i) => `<path id="${u}p${i}" d="M${at(deg - 40, r)}A${N(r)} ${N(r)} 0 0 1 ${at(deg + 40, r)}" fill="none"/><text text-anchor="middle"${w ? ' style="font-size:11px"' : ""}><textPath href="#${u}p${i}" startOffset="50%">${name}</textPath></text>`).join("");
-  // Where a person set the brass hand (LiveBarometer.swift).
-  const mark = t.sample || t.entity === undefined ? undefined : t.answers.mark(liveCountKey(`barometer-${t.entity.entity_id}`, "never"));
-  const set = t.sample ? 29.84 : mark?.at === undefined || air === undefined ? undefined : markedInches(mark.n, air);
-  const hand = set === undefined ? "" : `<g transform="rotate(${N(turn(set))} ${cx} ${cy})"><path d="M${N(cx - 1.1)} ${N(cy + f * 0.16)}V${N(cy - f * 0.58)}h2.2V${N(cy + f * 0.16)}z" fill="#b4863a"/><circle cx="${cx}" cy="${N(cy - f * 0.4)}" r="${w ? 2.4 : 3.6}" fill="none" stroke="#b4863a" stroke-width="1.8"/></g>`;
-  const needle = `<g transform="rotate(${N(turn(air ?? 29.62))} ${cx} ${cy})"><path d="M${cx} ${N(cy - f * (w ? 0.74 : 0.6))}l${w ? 1.9 : 2.8} ${N(f * (w ? 0.52 : 0.4))}-${w ? 0.8 : 1.1} ${N(f * 0.42)}h-${w ? 2.2 : 3.4}l-${w ? 0.8 : 1.1}-${N(f * 0.42)}z" fill="#18243f"/><path d="M${N(cx - 3.4)} ${N(cy + f * 0.27)}a3.4 3.4 0 0 0 6.8 0L${N(cx + 1.4)} ${cy}h-2.8z" fill="#18243f"/></g>`;
-  const drawn = `<defs>${lin(`${u}z`, [[0, "#fbe7ae"], [0.28, "#c69a4b"], [0.5, "#f3d58d"], [0.75, "#8d6424"], [1, "#dcb768"]], 1, 1)}${lin(`${u}y`, [[0, "#7b5519"], [0.5, "#dcb566"], [1, "#fbe9b7"]], 1, 1)}${rad(`${u}f`, [[0, "#fffdf4"], [0.7, "#f6eeda"], [1, "#dccfae"]], "")}</defs>
-    <ellipse cx="${cx}" cy="${N(cy + R * 0.06)}" rx="${R}" ry="${R}" fill="#0008"/><circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#${u}z)"/><circle cx="${cx}" cy="${cy}" r="${N(R * 0.93)}" fill="url(#${u}y)"/><circle cx="${cx}" cy="${cy}" r="${N(f)}" fill="url(#${u}f)"/><circle cx="${cx}" cy="${cy}" r="${N(f * 0.96)}" fill="none" stroke="#2b2113" stroke-width=".6"/>${ticks}${words}${hand}${needle}
-    <circle cx="${cx}" cy="${cy}" r="${w ? 4 : 6}" fill="url(#${u}z)"/><circle cx="${cx - 1.5}" cy="${cy - 1.5}" r="1.6" fill="#fff9"/><path d="M${N(cx - f * 0.86)} ${N(cy - f * 0.2)}A${N(f * 0.9)} ${N(f * 0.9)} 0 0 1 ${N(cx + f * 0.45)} ${N(cy - f * 0.76)}Q${N(cx - f * 0.4)} ${N(cy - f * 0.66)} ${N(cx - f * 0.86)} ${N(cy - f * 0.2)}z" fill="#fff" opacity=".14"/>`;
-  const wood = behind("repeating-linear-gradient(91deg,#0000 0 7px,#0000001f 8px 9px,#0000 11px 17px),repeating-linear-gradient(89.5deg,#fff0 0 13px,#ffffff08 14px 15px),linear-gradient(#5b3a26,#33200f)");
-  return tile(t, air === undefined, html`${wood}${picture(t.box, drawn)}`, html`<div class="rd" style=${`top:${N(cy + f * (w ? 0.42 : 0.4))}px`}><div class="nm">${value === undefined ? "" : pressureWords(value, unit)}</div>${t.sample && !w ? html`<div class="sub">Falling</div>` : nothing}</div>`);
-};
 
 // ── the day as a ring ────────────────────────────────────────────────────
 
@@ -202,5 +147,4 @@ export const windsock: LiveStill = (t) => {
 };
 
 export const DIAL_STYLES = `
-.k-barometer text{font:600 12px "New York",ui-serif,Georgia,serif;fill:#2b2113}.k-barometer .rd{position:absolute;left:0;right:0;text-align:center;color:#2b2113}.k-barometer .rd .sub{color:#2b2113b8}
 .k-sunclock .rg{position:absolute;border-radius:50%}.k-sunclock .ct{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;text-align:center}.k-sunclock .ct>*{overflow:visible}`;

@@ -20,6 +20,8 @@ PAGE_AREAS = [
     {"id": "gym", "name": "Gym", "floor_id": "ground"},
     {"id": "kids", "name": "Kids Room", "floor_id": "up"},
 ]
+# This home pays another price each hour.
+HOURLY = ("sensor.price",)
 PAGE_ENERGY = {
     **ENERGY,
     "energy_sources": [

@@ -1,4 +1,4 @@
-// The stills of cameras (the strip, its buttons, earlier today), and with them
+// The stills of cameras (the strip, its buttons), and with them
 // people (`people.ts`) and doors (`doors.ts`). The mock's drawings are in
 // 30-camera-people-doors.js.
 
@@ -8,9 +8,7 @@ import { DOOR_STYLES, opening, still } from "./doors.js";
 import { type LiveFamily, type LiveStill, isGone } from "./kit.js";
 import { PEOPLE_STYLES, map, person } from "./people.js";
 import { CAMERA_PICTURES } from "./pictures.js";
-import { ageWords, clockWords, cssUrl, minutesSince, pictureOf, plainName, sinceWords } from "./words.js";
-
-type Shot = keyof typeof CAMERA_PICTURES;
+import { ageWords, cssUrl, pictureOf, plainName, sinceWords } from "./words.js";
 
 /** When a sensor last had something to say: an event's own time, else when it
  * changed. */
@@ -98,38 +96,8 @@ const camact: LiveStill = (t) => {
   return { cls: `clear${gone ? " gone" : ""}`, body: html`<div class="r">${buttons}</div>` };
 };
 
-const KINDS: readonly (readonly [RegExp, string, string])[] = [
-  [/visitor|doorbell|ring|bell|button/, "Visitor", "bell.fill"], [/person|human|people/, "Person", "person.fill"], [/vehicle|\bcar\b/, "Vehicle", "car.fill"],
-  [/package|parcel/, "Package", "shippingbox.fill"], [/animal|\bpet\b|\bdog\b|\bcat\b/, "Animal", "pawprint.fill"],
-];
-export interface Seen { at: number; words: string; icon: string }
-/** What a camera's sensors saw, the newest first, each kind once: only the last
- * time of each is in the home's states. */
-export function seenBy(sensors: readonly LiveEntity[]): Seen[] {
-  const by = new Map<string, Seen>();
-  for (const one of sensors) {
-    const at = heardAt(one);
-    if (isGone(one) || !Number.isFinite(at)) continue;
-    const words = plainName(one);
-    const kind = KINDS.find(([about]) => about.test(words)) ?? (one.attributes?.device_class === "doorbell" ? KINDS[0]! : [/./, "Motion", "figure.walk"] as const);
-    if (at > (by.get(kind[1])?.at ?? 0)) by.set(kind[1], { at, words: kind[1], icon: kind[2] });
-  }
-  return [...by.values()].sort((a, b) => b.at - a.at);
-}
-
-const SAMPLE_LOG: readonly (readonly [number, number, string, Shot])[] = [[21, 37, "Someone at the door", "door"], [17, 48, "Alex came home", "door"], [16, 18, "Package left", "door"]];
-
-const camlog: LiveStill = (t) => {
-  const w = t.box.watch;
-  const row = (lead: TemplateResult, words: string, time: string) => html`<div class="ln">${lead}${w ? html`<div class="col"><div class="nm">${words}</div><div class="sub">${time}</div></div>` : html`<div class="nm">${words}</div><div class="sub">${time}</div>`}</div>`;
-  if (t.sample) return { body: html`<div class="pad">${SAMPLE_LOG.map(([h, m, words, shot]) => row(html`<div class="pc" style=${`background-image:${cssUrl(CAMERA_PICTURES[shot])}`}></div>`, words, clockWords(new Date(2026, 0, 5, h, m))))}</div>` };
-  const seen = seenBy(t.role("events")).slice(0, 3);
-  if (seen.length === 0) return { cls: isGone(t.entity) ? "gone" : "", body: html`<div class="pad"><div class="ln"><div class="pc sy">${t.symbol(t.icon, w ? 16 : 19)}</div><div class="col"><div class="nm">Nobody yet</div><div class="sub">${isGone(t.entity) ? "Offline" : "Who comes by shows here"}</div></div></div></div>` };
-  return { body: html`<div class="pad">${seen.map((one) => row(html`<div class="pc sy">${t.symbol(one.icon, w ? 16 : 19)}</div>`, one.words, minutesSince({ entity_id: "", last_changed: new Date(one.at).toISOString() })! < 1 ? "Now" : sinceWords({ entity_id: "", last_changed: new Date(one.at).toISOString() })!))}</div>` };
-};
-
 export const cameraFamily: LiveFamily = {
-  stills: { camera, camact, camlog, person, map, opening, still },
+  stills: { camera, camact, person, map, opening, still },
   styles: `
 .pc,.k-camera .im{background:#12151b center/cover no-repeat}.k-camera{background:#0c0e12!important}.k-camera .stp,.k-camera .fr{position:absolute;inset:0}.k-camera .stp{transform:translateX(calc(var(--i)*-1*(100% + 6px)))}
 .k-camera .fr{overflow:hidden;left:calc(var(--k)*(100% + 6px));right:auto;width:100%}.k-camera .im{position:absolute;inset:0 -7%;width:auto;height:auto;transform:translateX(calc((var(--i) - var(--k))*6%));background-position:50% 58%}
@@ -146,7 +114,7 @@ export const cameraFamily: LiveFamily = {
 .k-camera .bts{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:8px}.wx .k-camera .bts{left:8px;right:8px;bottom:8px;gap:6px}.k-camera .bts .btn{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;background:#2a2d35d9;font-size:14px}.k-camera .btn.wh{background:#fff!important;color:#111}.k-camera .bts .btn.lamp{color:#ffd08a}.k-camera .bts .btn.open{background:#ff9f0a;color:#fff}.k-camera.ring:not(.low) .shd2{background:linear-gradient(transparent 30%,#000000d0)}
 .k-camera .one{position:absolute;right:8px;top:50%;margin-top:-20px}.wx .k-camera .one{margin-top:-17px;right:6px}
 .k-camact .r{position:absolute;inset:0;display:flex;justify-content:space-around}.k-camact .r>div{width:72px;display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:4px}.wx .k-camact .r>div{width:48px;gap:3px;padding-top:2px}.k-camact b{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#ffffff24}.wx .k-camact b{width:38px;height:38px;background:#33333a}.solid .k-camact b{background-color:#3a3a40}.k-camact .lamp b{background:#ffb35c!important;color:#fff}.k-camact .open b{background:#ff9f0a!important}.k-camact .sub{color:#ffffffd0;overflow:visible}
-.k-camlog .ln{display:flex;align-items:center;gap:12px;flex:1;min-height:0}.wx .k-camlog .ln{gap:8px}.k-camlog .pc{width:60px;height:38px;border-radius:8px;flex:none}.wx .k-camlog .pc{width:44px;height:32px;border-radius:7px}.k-camlog .pc.sy{display:grid;place-items:center;background:#ffffff1c;color:#c3d2f5;width:38px;border-radius:19px}.wx .k-camlog .pc.sy{width:32px;border-radius:16px}.k-camlog .pad{padding:9px 14px 9px 10px}.wx .k-camlog .pad{padding:7px 9px 7px 8px}.k-camlog .sub{margin-left:auto}.wx .k-camlog .sub,.k-camlog .col .sub{margin:0}
+
 ${PEOPLE_STYLES}
 ${DOOR_STYLES}`,
 };

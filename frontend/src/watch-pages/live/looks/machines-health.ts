@@ -1,9 +1,9 @@
-// The stills of the pill box and of a night as a dive.
+// The still of the pill box, and how a sensor says how deep the sleep is.
 
 import { html, nothing } from "lit";
 import { liveDateText } from "../../live-answers.js";
 import { firstFit, line } from "../fit.js";
-import { type LiveDraw, type LiveStill, art, artId, called, markKey, changedAt, clockWords, f, goneCls, isGone, lh, rnd, scene, sensorOf, stars, times } from "./machines-kit.js";
+import { type LiveDraw, type LiveStill, art, called, markKey, changedAt, clockWords, goneCls, isGone, sensorOf, times } from "./machines-kit.js";
 
 // ── the pill box: today's lid is up when they were taken ─────────────────
 
@@ -60,61 +60,16 @@ const weeklids: LiveStill = (t) => {
   };
 };
 
-// ── a night as a dive: the deeper the sleep, the deeper the whale ────────
+// ── how deep the sleep is ────────────────────────────────────────────────
 
-/** How deep each stage is: awake, light, dreaming, deep. */
-const DEPTHS = [0.02, 0.36, 0.6, 0.94] as const;
-type Stage = 0 | 1 | 2 | 3;
-/** A plain night: which nights a person had is in the history. */
-const NIGHT: readonly (readonly [at: number, stage: Stage])[] = [[0, 0], [0.03, 1], [0.09, 3], [0.17, 3], [0.2, 1], [0.25, 2], [0.29, 1], [0.33, 3], [0.4, 3], [0.44, 1], [0.48, 2], [0.53, 2], [0.55, 0], [0.57, 1], [0.63, 2], [0.67, 1], [0.72, 2], [0.79, 2], [0.83, 1], [0.88, 2], [0.94, 1], [1, 0]];
-function depth(x: number): number {
-  const i = NIGHT.findIndex(([at]) => at >= x);
-  if (i < 1) return DEPTHS[0];
-  const [a, p] = NIGHT[i - 1]!;
-  const [c, q] = NIGHT[i]!;
-  const at = (x - a) / (c - a);
-  return DEPTHS[p] + (DEPTHS[q] - DEPTHS[p]) * at * at * (3 - 2 * at);
-}
 /** Whether a sensor says a stage of sleep, in the words of the trackers. */
 export const isStage = (state: string): boolean => /(^|[^a-z])(deep|rem|dream(ing)?|light|core|asleep|sleeping|awake|wake|up)([^a-z]|$)/i.test(state.replace(/([a-z])([A-Z])/g, "$1 $2"));
 
-const nightdive: LiveStill = (t: LiveDraw) => {
-  const b = t.box;
-  const w = b.watch;
-  const { w: W, h: H } = b;
-  const state = t.entity?.state;
-  const none = t.sample ? undefined : state === "unavailable" ? "Offline" : isGone(t.entity) ? "No sleep yet" : isStage(state!) ? undefined : "No stages here";
-  const id = artId("sl");
-  const y0 = w ? 42 : 54;
-  const y1 = H - (w ? 12 : 15);
-  const x0 = w ? 8 : 14;
-  const px = (x: number) => x0 + (W - 2 * x0) * x;
-  const py = (x: number) => y0 + (y1 - y0) * depth(x);
-  const track = times(111, (i) => `${i === 0 ? "M" : "L"}${f(px(i / 110))} ${f(py(i / 110))}`).join("");
-  const wave = (y: number, a: number) => `M-10 ${f(y)}${times(Math.ceil((W + 80) / 30), (i) => `q15 ${i % 2 === 0 ? -a : a} 30 0`).join("")}V${f(H)}H-10z`;
-  const bands = ([1, 2, 3] as const).map((i, j) => `<path d="${wave(y0 + ((y1 - y0) * (DEPTHS[i] + DEPTHS[(i - 1) as Stage])) / 2, w ? 2 : 3)}" fill="${["#2566b0", "#1b3f86", "#101f52"][j]}" opacity=".75"/>`).join("");
-  // In a low sea it swims before the words of the deep.
-  const at = none !== undefined ? 0.5 : H < (w ? 100 : 130) ? 0.45 : 0.72;
-  const turn = none !== undefined ? 0 : ((Math.atan2(py(at + 0.012) - py(at - 0.012), px(0.024) - px(0)) * 180) / Math.PI) * 0.55;
-  const whale = `<g transform="translate(${f(px(at))} ${f(none !== undefined ? y0 + (w ? 5 : 8) : py(at))}) rotate(${f(turn)}) scale(${w ? 0.62 : 0.92})"><path d="M-22 0q-7-2-11-8 6 0 10 3 1-6 6-8 1 6-1 11Q-8-10 8-9 21-8 23 0 22 9 8 9-10 9-22 0z" fill="#dff0ff"/><path d="M23 1Q21 9 8 9-4 9-12 5 8 7 23 1z" fill="#8fb9e6"/><path d="M3 5q-1 9-8 11 0-6 2-11z" fill="#b9d8f5"/><circle cx="15" cy="-1.500" r="1.500" fill="#17305c"/></g>`;
-  const drawn = `<defs>${lh(`${id}s`, [0, "#0b1233"], [0.62, "#1f2c64"], [0.86, "#8a5a86"], [1, "#f0a070"])}${lh(`${id}t`, [0, "#1a4a8c"], [0.7, "#2f7cc4"], [1, "#6fb4dc"])}</defs><rect width="${f(W)}" height="${f(H)}" fill="url(#${id}s)"/>${stars(w ? 8 : 20, (i) => W * (w ? 0.5 : 0.42) + rnd(i + 11) * W * 0.36, (i) => 4 + rnd(i + 61) * (y0 - 12), 0.75)}<path d="${wave(y0, w ? 2 : 3)}" fill="url(#${id}t)"/>${bands}${none !== undefined ? "" : `<path d="${track}" fill="none" stroke="#fff" stroke-width="${w ? 1.7 : 2.2}" stroke-linejoin="round" stroke-linecap="round" opacity=".9" stroke-dasharray="${w ? "1 4" : ".1 5.5"}"/>`}${whale}`;
-  const inner = W - (w ? 20 : 30);
-  const name = called(t, "Sleep", ["stage", "stages", "phase", "state"]);
-  // How long is worked out from the history: the panel says no number it does not know.
-  const head = t.sample ? html`<div class="val ink sp">7<small> h </small>52<small> min</small></div>` : html`<div class="sp">${line("nm ink", name, inner - (w || none !== undefined ? 0 : 76), w ? 13 : 14.5)}</div>`;
-  const foot = none !== undefined ? html`<div class="end sub ink" style="color:#ffffffd0">${none}</div>` : t.sample ? html`<div class="end sub ink" style="text-align:right;color:#ffffffd0">Deep ${w ? "" : "sleep "}1 h 42 min</div>` : nothing;
-  return {
-    cls: goneCls(none === "Offline"), vars: "--c:#7fb8ff",
-    body: html`${scene(b, drawn)}<div class="pad" style=${w ? "" : "padding:12px 15px"}><div class="row" style="align-items:baseline">${head}${none !== undefined || w ? nothing : html`<div class="nm ink" style="flex:none">Last night</div>`}</div>${foot}</div>`,
-  };
-};
-
-export const healthStills = { weeklids, nightdive };
+export const healthStills = { weeklids };
 
 export const HEALTH_STYLES = `
 .k-weeklids .bx3{position:absolute;left:10px;right:10px;display:flex;gap:4px;padding:5px;border-radius:14px;background:linear-gradient(#4b8fd6,#2a62a3);box-shadow:inset 0 1px 0 #ffffff66,0 6px 12px #0006}.wx .k-weeklids .bx3{left:6px;right:6px;gap:3px;padding:4px;border-radius:11px}
 .k-weeklids .c3{flex:1;position:relative;border-radius:9px;background:linear-gradient(#143a66,#1f5490);box-shadow:inset 0 3px 6px #0008;perspective:260px}.wx .k-weeklids .c3{border-radius:7px}.k-weeklids .c3.t{flex:1.55;box-shadow:inset 0 3px 6px #0008,0 0 0 2.5px #fff}.k-weeklids .pi{position:absolute;inset:0;width:100%;height:100%}
 .k-weeklids .li3{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(150deg,#ffffff70,#ffffff2b 45%,#ffffff45);box-shadow:inset 0 0 0 1px #ffffff70;display:grid;place-items:start center;padding-top:5px;transform-origin:50% 0;font-size:14.5px;font-weight:600;color:#fff;text-shadow:0 1px 2px #0009}.wx .k-weeklids .li3{font-size:12px;padding-top:2px}.k-weeklids .c3.x .li3{bottom:auto;height:min(100%,42px);transform:rotateX(108deg);opacity:.5}.wx .k-weeklids .c3.x .li3{opacity:0}
 .k-weeklids em{position:absolute;left:0;right:0;top:5px;text-align:center;font-style:normal;font-size:12.5px;font-weight:600;color:#ffffffb0}.wx .k-weeklids em{font-size:11px;top:2px}.k-weeklids .ck3{position:absolute;inset:14px 0 0;display:grid;place-items:center;color:#8ff0b8}
-.root .k-nightdive{background:#0a1430}
 `;

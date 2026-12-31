@@ -205,7 +205,7 @@ LOOKS_STORAGE_VERSION = 1
 # Written on the first one set.
 TILE_MARKS_STORAGE_KEY = "wrist_assistant.tile_marks"
 TILE_MARKS_STORAGE_VERSION = 1
-# The family book (family_book.py): chores, dinners, the baby's log and
+# The family book (family_book.py): chores, the baby's log and
 # medicines. Private, so nothing but its own ops reads it. Written on the first
 # change.
 FAMILY_BOOK_STORAGE_KEY = "wrist_assistant.family_book"
@@ -892,14 +892,10 @@ ENERGY_SETTINGS_CAPABILITY = "energy_settings"
 # entity holds. The apps count on a tile only when they see this.
 TILE_MARKS_CAPABILITY = "tile_marks"
 # The family book (family_book.py, app repo docs/new_subjects_plan_2026-12.md):
-# the signed ops of chores, dinners, the baby and medicines, and `family_book`
+# the signed ops of chores, the baby and medicines, and `family_book`
 # on the delta reply, a number that goes up with each change. The apps offer
 # these tiles only when they see this.
 FAMILY_BOOK_CAPABILITY = "family_book"
-# The photo frame (frame_pictures.py, the same plan): the signed
-# `frame_folders`, `frame_list` and `frame_picture` ops, pictures of Home
-# Assistant's own media folders.
-FRAME_PICTURES_CAPABILITY = "frame_pictures"
 # Saying words in rooms (announce.py, the same plan): the signed `announce` op.
 ANNOUNCE_CAPABILITY = "announce"
 # When a sensor last said anything, also the same again (reported.py, the same

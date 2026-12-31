@@ -1,9 +1,7 @@
 // The pictures the stills of the new looks of people are made of, taken over from
 // the mock (tiles/people.js of docs/more-looks-mocks-2026-12 in the app repo):
-// two faces, boats, shoes, what hangs on a hook, a house at night, a cat, the
+// a face, shoes, what hangs on a hook, a cat's room, the
 // postcards, and prints. Only numbers and our own colors go in, no names.
-
-import { clamp } from "../kit.js";
 
 /** A number of a drawing, with one digit after the point. */
 export const R = (n: number): string => n.toFixed(1);
@@ -14,25 +12,8 @@ export const chance = (a: number, b = 0): number => {
 };
 export const times = (count: number, make: (i: number) => string): string => Array.from({ length: count }, (_, i) => make(i)).join("");
 
-const parts = (color: string): number[] => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
-/** `f` of the way from one color to another. */
-export const mix = (from: string, to: string, f: number): string => {
-  const [a, b] = [parts(from), parts(to)];
-  return `rgb(${a.map((v, i) => Math.round(v + (b[i]! - v) * clamp(f, 0, 1))).join()})`;
-};
-
 /** Faces for the example, 100 by 100. */
 export const LEO = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='#6fae8c'/><circle cx='22' cy='80' r='48' fill='#7dbb99'/><path d='M14 106c2-18 17-26 36-26s34 8 36 26z' fill='#e9edf0'/><path d='M43 64h14v17c0 6-14 6-14 0z' fill='#d79c79'/><path d='M43 70c5 4 9 4 14 0v4c-5 4-9 4-14 0z' fill='#000' opacity='.13'/><ellipse cx='27.500' cy='51' rx='4.500' ry='6' fill='#eab694'/><ellipse cx='72.500' cy='51' rx='4.500' ry='6' fill='#eab694'/><path d='M28 44c0-15 9-23 22-23s22 8 22 23v7c0 14-10 23-22 23s-22-9-22-23z' fill='#f2c4a4'/><path d='M26.500 47C22 26 34 13 51 13c17 0 27 13 22.500 34-2-3-3-8-5-11-4 1-8 0-11-3-2 3-6 4-9 2-3 3-8 4-13 2-4 2-6 6-9 10z' fill='#c98b45'/><path d='M46 14c2-5 7-7 11-6-3 2-4 4-4 7z' fill='#c98b45'/><circle cx='41' cy='50.500' r='2.500' fill='#33231a'/><circle cx='59' cy='50.500' r='2.500' fill='#33231a'/><path d='M44 61c4 4 8 4 12 0' stroke='#b4553f' stroke-width='2.400' fill='none' stroke-linecap='round'/><circle cx='34.500' cy='58' r='4.500' fill='#ec8f77' opacity='.4'/><circle cx='65.500' cy='58' r='4.500' fill='#ec8f77' opacity='.4'/></svg>";
-export const DOG = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='#4f7f63'/><circle cx='72' cy='24' r='46' fill='#5b8d70'/><path d='M18 106c2-22 14-32 32-32s30 10 32 32z' fill='#f3ece0'/><path d='M34 82c8 8 24 8 32 0l2 7c-9 8-27 8-36 0z' fill='#e2574a'/><circle cx='50' cy='93' r='4.500' fill='#f0c75c'/><path d='M28 42c0-16 9-24 22-24s22 8 22 24c0 8-2 12-4 18-3 12-9 20-18 20s-15-8-18-20c-2-6-4-10-4-18z' fill='#b9743c'/><path d='M50 18c-6 9-7 19-6 28-6 6-9 14-6 22 2 8 6 12 12 12s10-4 12-12c3-8 0-16-6-22 1-9 0-19-6-28z' fill='#fbf5ea'/><path d='M31 24c-11 0-19 12-19 28 0 10 5 15 9 13 8-4 9-20 13-31z' fill='#7a4622'/><path d='M69 24c11 0 19 12 19 28 0 10-5 15-9 13-8-4-9-20-13-31z' fill='#7a4622'/><circle cx='39.500' cy='46' r='3.400' fill='#22150f'/><circle cx='60.500' cy='46' r='3.400' fill='#22150f'/><circle cx='40.700' cy='44.800' r='1' fill='#fff'/><circle cx='61.700' cy='44.800' r='1' fill='#fff'/><path d='M43 57c0-3 3-4 7-4s7 1 7 4-4 7-7 7-7-4-7-7z' fill='#22150f'/><path d='M50 64v4m-7 1c3 4 5 2 7-1 2 3 4 5 7 1' stroke='#22150f' stroke-width='2' fill='none' stroke-linecap='round'/><path d='M46 70c1 8 7 8 8 0-2 2-3 1-4-1-1 2-2 3-4 1z' fill='#ef7f86'/></svg>";
-
-/** A boat in its owner's color: sails down at the pier, up at anchor, full on
- * the way. */
-export const boat = (c: string, up: boolean, mv: boolean): string => `<svg width="56" height="54" viewBox="0 0 56 54" style="overflow:visible;display:block">${mv?`<g stroke="#fff" stroke-width="1.600" stroke-linecap="round" fill="none"><path d="M48 46.500q5 2.500 10 .3M50 50.500q8 2.500 16-.2" opacity=".75"/><path d="M2 48q-3 1.500-6 1" opacity=".6"/></g>`:''}<path d="M10 50h32l-6 9H18z" fill="${c}" opacity=".16"/><g${mv?' transform="rotate(4.5 27 45)"':""}>${up?`<path d="M27.500 5${mv?'C41 13 46 25 45 35':'C35 14 41 25 43 35'}H27.500z" fill="${c}"/><path d="M27.500 14q8 2 ${mv?14:11} 6M27.500 24q9 1.500 ${mv?17.5:14} 4" stroke="#000" stroke-opacity=".16" stroke-width="1" fill="none"/><path d="M24.500 9C${mv?'16 18 11 27 8 35':'20 19 15 28 11 35'}H24.500z" fill="color-mix(in srgb,${c} 55%,#fff)"/>`:`<path d="M28 33.500q8-3.500 16 .5" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round"/><path d="M32 31.800v3.600M37 31.700v3.800" stroke="#fff" stroke-opacity=".75" stroke-width="1.200"/><path d="M25 5l-11 3.500 11 3.500z" fill="${c}"/>`}<path d="M26 3.500V39" stroke="#e9dcc3" stroke-width="2" stroke-linecap="round"/><path d="M27 36h18" stroke="#e9dcc3" stroke-width="1.700" stroke-linecap="round"/><path d="M4 38.500H50q-1 8-6 11H16Q8 47 4 38.500z" fill="#f7f3ea"/><path d="M5.600 41.800H49.500q-.5 2-1.300 3.600H8.200q-1.600-1.700-2.600-3.600z" fill="${c}"/><path d="M16 49.500h28q3-1.800 4.600-5H9.200q2.800 3.500 6.800 5z" fill="#000" opacity=".16"/></g></svg>`;
-
-/** The house at the end of the road; `u` is the shine of its lamp, undefined for a
- * house with no lamp. */
-export const nightHouse = (lit: boolean, u: string | undefined): string => `<path d="M-30 0V-26L0 -47L30 -26V0z" fill="#2c3145"/><path d="M30 0h22v-22L38 -36H14L30 -26z" fill="#232739"/><path d="M-36 -23L0 -51L36 -23L33 -19L0 -45L-33 -19z" fill="#141725"/><path d="M8 -47h18l28 23-3 3-26-19z" fill="#10131f"/><path d="M18 -44v-12h7v17z" fill="#1b1f2e"/><path d="M-22 -23h14v13h-14zM36 -20h10v10h-10z" fill="#ffcd74"/><path d="M-15 -23v13M-22 -16.500h14M41 -20v10" stroke="#2c3145" stroke-width="1.300"/><path d="M-5 -36a5 5 0 0 1 10 0v5H-5z" fill="#ffcd74" opacity=".9"/><path d="M4 0v-20h13V0z" fill="${lit?'#a6543a':'#4a2c28'}"/><circle cx="14" cy="-9.500" r=".9" fill="#ffe3a4"/>${lit?`<circle cx="21.500" cy="-16.500" r="17" fill="url(#${u})"/><path d="M21.500 -15L10 5H33z" fill="#ffd98f" opacity=".22"/>`:''}${u===undefined?"":`<circle cx="21.500" cy="-17" r="2.100" fill="${lit?'#fff6dc':'#3a3f52'}"/>`}`;
-export const pine = (x: number, y: number, k: number, c = "#0d1522"): string => `<path d="M${R(x)} ${R(y-30*k)}l${7*k} ${12*k}h${-3.500*k}l${6*k} ${9*k}h${-8*k}v${5*k}h${-3*k}v${-5*k}h${-8*k}l${6*k} ${-9*k}h${-3.500*k}z" fill="${c}"/>`;
 
 /** Four pairs, the left shoe of each: sneakers, brown shoes, heels, runners. */
 export const SHOES: readonly string[] = [
@@ -54,7 +35,6 @@ const town = (u: string): string => `<rect width="360" height="180" fill="url(#$
 /** A place as a card, 360 by 180; `u` is the id of its sky. */
 export const scenery = (scene: Scene, u: string): string => (scene === "school" ? school(u) : scene === "town" ? town(u) : hills(u, scene === "cottage"));
 
-export const pawprint = (x: number, y: number, r: number, o: number, k = 1): string => `<g transform="translate(${R(x)} ${R(y)}) rotate(${R(r)}) scale(${k})" opacity="${R(o)}"><path d="M0 -.6c2 0 3.700 1.900 3.700 3.800 0 1.500-1.300 2-2.200 1.700-1-.3-2-.3-3 0-.9.300-2.200-.2-2.200-1.700C-3.700 1.300-2 -.6 0 -.6z"/><ellipse cx="-3.900" cy="-1.300" rx="1.150" ry="1.700" transform="rotate(-24 -3.900 -1.300)"/><ellipse cx="-1.500" cy="-3.400" rx="1.200" ry="1.800"/><ellipse cx="1.500" cy="-3.400" rx="1.200" ry="1.800"/><ellipse cx="3.900" cy="-1.300" rx="1.150" ry="1.700" transform="rotate(24 3.900 -1.300)"/></g>`;
 export const footprint = (x: number, y: number, r: number, o: number, g: number, k: number): string => `<g transform="translate(${R(x)} ${R(y)}) rotate(${R(r)}) scale(${g*k} ${k})" opacity="${R(o)}"><path d="M-.5 -5.500c3.500-.3 5 2 4.600 5C3.700 2.500 2.600 4 2.900 7c.3 3-1 5-3.100 5s-3.200-2-3-5C-3 3.500-5 .5-4.800-2-4.600-4.400-3-5.300-.5-5.500z"/><circle cx="-3.700" cy="-8" r="1.900"/><circle cx="-.6" cy="-9" r="1.400"/><circle cx="1.900" cy="-8.600" r="1.200"/><circle cx="3.900" cy="-7.400" r="1.050"/></g>`;
 
 export type Hung = "keys" | "umb" | "pack" | "helm";

@@ -1,113 +1,18 @@
 // The stills of the family's looks that go back through today, and of the thin
-// line: a clock, boats, shoes on a mat, a subway map, a line. A still shows now.
+// line: shoes on a mat, a subway map, a line. A still shows now.
 // The mock's drawings are in tiles/people.js (board 14).
 
-import { html, nothing, svg } from "lit";
-import { type LiveDraw, type LiveStill, artId, clamp, rail } from "../kit.js";
+import { html, nothing } from "lit";
+import { type LiveStill, artId, rail } from "../kit.js";
 import { firstFit, wordsWidth } from "../fit.js";
-import { R, SHOES, SOLE, boat, chance, mix, times } from "./people-art.js";
+import { R, SHOES, SOLE, chance, times } from "./people-art.js";
 import {
-  GRAY, type Member, askFor, clockOf, countOf, face, friendly, isHome, nameWords, picture, placeSign, placeWords, readFamily, shortPlace, signAt, skyNow, tint, wordOf, words,
+  GRAY, type Member, askFor, clockOf, countOf, face, friendly, isHome, nameWords, picture, placeWords, readFamily, signAt, tint, wordOf, words,
 } from "./people-kit.js";
 
 const NONE = "Pick who shows";
 /** The line of today at the foot, at now. Nobody known has no past. */
 const today = (all: readonly Member[]) => (all.some((one) => one.at !== "unknown") ? rail(1) : nothing);
-
-// ── family clock ─────────────────────────────────────────────────────────
-
-interface Sector { key: string; name: string; icon: string; angle: number }
-
-/** Home on top, then the way, the places down the right side, Out at the bottom,
- * and the other places down the left side. */
-export function sectorsOf(places: readonly { name: string; icon: string }[], hasWay: boolean, narrow: boolean): Sector[] {
-  const way = hasWay ? 1 : 0;
-  const shown = places.slice(0, 4 - way);
-  const right = Math.min(shown.length, Math.max(0, Math.floor((shown.length + 2 + way) / 2) - 1 - way));
-  const spot = (one: { name: string; icon: string }) => ({ key: `at ${one.name.toLowerCase()}`, name: one.name, icon: one.icon });
-  const ring = [
-    { key: "home", name: "Home", icon: "house.fill" }, ...(hasWay ? [{ key: "way", name: narrow ? "Moving" : "On the way", icon: "car.fill" }] : []),
-    ...shown.slice(0, right).map(spot), { key: "out", name: "Out", icon: "location.fill" }, ...shown.slice(right).reverse().map(spot),
-  ];
-  return ring.map((one, i) => ({ ...one, angle: (360 / ring.length) * i }));
-}
-
-/** Where the hands stand so that no face hides another. */
-export function handAngles(middles: readonly number[], apart: number): number[] {
-  const group = middles.map((middle) => middles.flatMap((one, i) => (one === middle ? [i] : [])));
-  const most = group.map((one) => (one.length > 2 ? 54 : 27));
-  const at = middles.map((middle, i) => middle + (group[i]!.indexOf(i) - (group[i]!.length - 1) / 2) * 36);
-  const push = (i: number, by: number) => { at[i] = clamp(at[i]! + by, middles[i]! - most[i]!, middles[i]! + most[i]!); };
-  for (let n = 0; n < 40; n++) for (let a = 0; a < at.length; a++) for (let b = 0; b < at.length; b++) {
-    if (a === b) continue;
-    let between = ((at[b]! - at[a]! + 540) % 360) - 180;
-    if (between === 0) between = b > a ? 0.1 : -0.1;
-    if (Math.abs(between) >= apart) continue;
-    const by = ((apart - Math.abs(between)) / 4) * Math.sign(between);
-    push(b, by);
-    push(a, -by);
-  }
-  return at;
-}
-
-function clockPlaces(t: LiveDraw): { name: string; icon: string }[] {
-  if (t.sample) return [["Work", "briefcase"], ["School", "school"], ["Grandma", "heart"]].map(([name, icon]) => ({ name: name!, icon: placeSign("place", name, icon) }));
-  const picked = t.picked("places");
-  const zones = t.role("places").filter((zone) => zone.entity_id !== "zone.home" && (picked || zone.attributes?.passive !== true));
-  return (picked ? zones : zones.sort((a, b) => friendly(a).localeCompare(friendly(b)))).map((zone) => ({ name: friendly(zone), icon: placeSign("place", friendly(zone), zone.attributes?.icon) }));
-}
-
-const famclock: LiveStill = (t) => {
-  const b = t.box;
-  const w = b.watch;
-  const { all, knowsWay } = readFamily(t);
-  const people = all.slice(0, w ? 4 : 6);
-  const Q = Math.min(b.w - (w ? 8 : 14), b.h - (w ? 18 : 27)) / 2;
-  const [cx, cy] = [b.w / 2, Q + (w ? 4 : 8)];
-  const few = people.length > 4 ? 0.86 : 1;
-  const sm = Q < 60;
-  const rt = Q - (sm ? 11 : w ? 14 : 18);
-  const z = (sm ? 20 : w ? 25 : Math.min(35, Q * 0.33)) * few;
-  const tip = rt - (sm ? 9 : w ? 9 : 12);
-  const rf = tip - z / 2 - (sm ? 3 : w ? 4 : 11 * few);
-  const ring = sectorsOf(clockPlaces(t), knowsWay, w);
-  const out = ring.find((one) => one.key === "out")!;
-  const at = people.map((one) => (one.at === "unknown" ? out : ring.find((sector) => sector.key === (one.at === "place" ? `at ${one.place.toLowerCase()}` : one.at)) ?? out));
-  // Nobody knows where the unknown ones are: no word is bright for them.
-  const busy = new Set(at.filter((_, i) => people[i]!.at !== "unknown"));
-  const angles = handAngles(at.map((one) => one.angle), (2 * Math.asin(clamp((z + (w ? 3 : 5)) / 2 / rf, 0, 1)) * 180) / Math.PI);
-  const id = artId("fam");
-  const spot = (angle: number, r: number): readonly [number, number] => [cx + r * Math.sin((angle * Math.PI) / 180), cy - r * Math.cos((angle * Math.PI) / 180)];
-  const xy = (angle: number, r: number) => spot(angle, r).map(R).join(" ");
-  const half = 180 / ring.length;
-  const room = ((rt * (2 * half) * Math.PI) / 180) * 0.86;
-  const marks = ring.map((one) => one.angle + half);
-  const ticks = times(60, (i) => {
-    if (marks.some((mark) => Math.abs(((i * 6 - mark + 540) % 360) - 180) < 3.1)) return "";
-    return `<path d="M${xy(i * 6, tip - 1)}L${xy(i * 6, tip - 4)}" stroke="#c9a35f" stroke-opacity=".45" stroke-width="1"/>`;
-  }) + marks.map((mark) => `<path d="M0 -3.200L2.200 0L0 3.200L-2.200 0z" transform="translate(${xy(mark, rt)}) rotate(${R(mark)})" fill="#c9a35f"/>`).join("");
-  const dial = picture(b, `<defs><linearGradient id="${id}b" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fbe6b4"/><stop offset=".35" stop-color="#b98c48"/><stop offset=".6" stop-color="#7c5a2a"/><stop offset="1" stop-color="#e9c988"/></linearGradient><radialGradient id="${id}d" cx=".42" cy=".34" r=".8"><stop stop-color="#2b3b63"/><stop offset=".6" stop-color="#152038"/><stop offset="1" stop-color="#0b1122"/></radialGradient></defs><circle cx="${cx}" cy="${cy + 3}" r="${Q}" fill="#000" opacity=".35"/><circle cx="${cx}" cy="${cy}" r="${Q}" fill="url(#${id}b)"/><circle cx="${cx}" cy="${cy}" r="${Q - (w ? 3 : 4.5)}" fill="#0a0f1d"/><circle cx="${cx}" cy="${cy}" r="${Q - (w ? 3.6 : 5.5)}" fill="url(#${id}d)"/><circle cx="${cx}" cy="${cy}" r="${tip + 2}" fill="none" stroke="#c9a35f" stroke-opacity=".5" stroke-width="1"/>${ticks}`);
-  const most = w ? 11.5 : 14;
-  const letters = ring.map((one, i) => {
-    const here = busy.has(one);
-    if (sm) return nothing;
-    const said = wordsWidth(one.name, most * 0.86) <= room ? one.name : shortPlace(one.name);
-    const size = Math.max(7, Math.min(most, room / wordsWidth(said, 1)));
-    const flip = one.angle > 90 && one.angle < 270;
-    const r = rt + (flip ? 0.36 : -0.36) * size;
-    const d = flip ? `M${xy(one.angle + half * 1.2, r)}A${R(r)} ${R(r)} 0 0 0 ${xy(one.angle - half * 1.2, r)}` : `M${xy(one.angle - half * 1.2, r)}A${R(r)} ${R(r)} 0 0 1 ${xy(one.angle + half * 1.2, r)}`;
-    return svg`<path id=${`${id}${i}`} d=${d} fill="none"/><text font-size=${size.toFixed(1)} text-anchor="middle" fill=${here ? "#ffe9b8" : "#c9b27f"} fill-opacity=${here ? 1 : 0.62} letter-spacing=".02em"><textPath href=${`#${id}${i}`} startOffset="50%">${said}</textPath></text>`;
-  });
-  const signs = sm ? ring.map((one) => signAt(t, one.icon, ...spot(one.angle, rt), 12, busy.has(one) ? "#ffe9b8" : "#c9b27f80")) : nothing;
-  const wide = sm ? 2.2 : w ? 3 : 4;
-  const back = sm ? 6 : 12;
-  const hands = people.map((one, i) => `<g transform="translate(${R(cx)} ${R(cy)}) rotate(${R(angles[i]!)})"><path d="M${-wide * 0.55} ${back}L${-wide} ${R(-rf)}Q${-wide * 0.6} ${R(-tip + 8)} 0 ${R(-tip + 1)}Q${wide * 0.6} ${R(-tip + 8)} ${wide} ${R(-rf)}L${wide * 0.55} ${back}z" fill="${tint(one)}"/><path d="M0 ${back}V${R(-tip + 4)}" stroke="#fff" stroke-opacity=".35" stroke-width="1"/></g>`).join("");
-  const hub = `<circle cx="${cx}" cy="${cy}" r="${sm ? 4 : w ? 6 : 9}" fill="url(#${id}b)"/><circle cx="${cx}" cy="${cy}" r="${sm ? 1.5 : w ? 2.5 : 3.5}" fill="#6b4c22"/>`;
-  return { cls: "pe3", body: html`${dial}<svg class="art" viewBox=${`0 0 ${R(b.w)} ${R(b.h)}`}>${letters}</svg>${signs}${picture(b, hands)}${people.map((one, i) => {
-    const [x, y] = spot(angles[i]!, rf);
-    return face(t, one, z, `position:absolute;left:${R(x - z / 2)}px;top:${R(y - z / 2)}px;box-shadow:0 0 0 2px ${tint(one)},0 3px 7px #000a`);
-  })}${picture(b, hub)}${people.length === 0 ? askFor(t, NONE) : today(people)}` };
-};
 
 // ── boats ────────────────────────────────────────────────────────────────
 
@@ -122,38 +27,6 @@ export function spread(all: readonly Member[], from: number, to: number, gap: nu
   for (let i = row.length - 1; i >= 0; i--) row[i]!.x = Math.min(row[i]!.x, i === row.length - 1 ? to : row[i + 1]!.x - gap);
   return row.sort((a, b) => a.i - b.i).map((one) => one.x);
 }
-
-const harbor: LiveStill = (t) => {
-  const b = t.box;
-  const w = b.watch;
-  const { all } = readFamily(t);
-  const people = all.slice(0, 4);
-  const { top, low, dark: dk } = skyNow(t);
-  const [k, H] = [w ? 0.76 : 1.06, b.h];
-  const [x0, x1, gap] = [w ? 35 : 112, b.w - (w ? 25 : 38), w ? 46 : 62];
-  const [hz, wl] = [H * (w ? 0.35 : 0.36), H * (w ? 0.53 : 0.535)];
-  const xs = spread(people, x0, x1, gap);
-  const inside = people.flatMap((one, i) => (isHome(one) ? [xs[i]!] : []));
-  const lit = inside.length > 0;
-  const [pe, ps, g, mx] = [lit ? Math.max(...inside) + (w ? 15 : 23) : x0 - (w ? 22 : 30), w ? 26 : 46, w ? 0.6 : 1, b.w * 0.56];
-  const id = artId("sea");
-  const stars = times(w ? 12 : 26, (i) => `<circle cx="${R(chance(i, 1) * b.w)}" cy="${R(chance(i, 2) * hz * 0.9)}" r="${R(0.5 + chance(i, 3) * 0.6)}" fill="#fff" opacity="${R(dk * (0.35 + 0.6 * chance(i, 4)))}"/>`);
-  const glints = times(w ? 9 : 17, (i) => {
-    const y = hz + 5 + chance(i, 6) * (wl - hz + (w ? 1 : 4));
-    return `<path d="M${R(chance(i, 8) * b.w)} ${R(y)}h${R((w ? 6 : 9) + chance(i, 7) * (w ? 10 : 18) * (y / H))}"/>`;
-  });
-  const sea = `<defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".2"/><stop offset=".25" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></linearGradient></defs>${stars}<circle cx="${R(mx)}" cy="${R(hz * 0.45)}" r="${w ? 5 : 8}" fill="#fdf2cf" opacity="${R(dk)}"/><path d="M${R(b.w * 0.6)} ${R(hz + 1)}Q${R(b.w * 0.74)} ${R(hz - (w ? 6 : 11))} ${R(b.w * 0.86)} ${R(hz - (w ? 3 : 5))}T${R(b.w)} ${R(hz - (w ? 5 : 8))}V${R(hz + 1)}z" fill="${mix("#6f9bb5", "#1a2350", dk)}"/><rect y="${R(hz)}" width="${R(b.w)}" height="${R(H - hz)}" fill="${mix("#2f7ba6", "#1a2f63", dk)}"/><rect y="${R(hz)}" width="${R(b.w)}" height="${R(H - hz)}" fill="url(#${id})"/><g stroke="#fff" stroke-opacity=".2" stroke-width="1.200" stroke-linecap="round">${glints}</g><g stroke="#fdf2cf" stroke-opacity="${R(0.5 * dk)}" stroke-width="1.500" stroke-linecap="round">${[2, 6, 11].map((y, i) => `<path d="M${R(mx - (7 - i * 1.5) * g)} ${R(hz + y * g + 2)}h${R((14 - i * 3) * g)}"/>`).join("")}</g>
-    <g transform="translate(0 ${R(hz)}) scale(${g})"><path d="M-4 40V-9Q28-20 54-3Q74 6 78 20Q70 34 40 40z" fill="${mix("#6fa565", "#20383a", dk)}"/><path d="M-4 40V26Q40 32 78 20Q72 36 40 42z" fill="${mix("#d8c391", "#4a4a5a", dk)}"/><g transform="translate(35 5)"><path d="M-17 0V-17H17V0z" fill="${mix("#f6efe0", "#8c90b0", dk)}"/><path d="M-22-15L-12-29H12L22-15z" fill="${mix("#c25a42", "#6d3b46", dk)}"/><path d="M7-28v-6h5v7z" fill="${mix("#a3452f", "#5a2f3b", dk)}"/><path d="M-12-12h8v7h-8zM5-12h8v7H5z" fill="${lit ? "#ffd27d" : "#2c3860"}"/><path d="M-2.500 0v-11h5V0z" fill="#3d5f7c"/></g></g>
-    <svg x="${ps}" y="${R(wl - (w ? 3 : 4))}" width="${R(Math.max(0, pe - ps))}" height="${w ? 12 : 18}">${times(16, (i) => `<path d="M${(w ? 5 : 8) + i * (w ? 15 : 23)} 0v${w ? 11 : 17}" stroke="${mix("#6f4a2c", "#3a2a2c", dk)}" stroke-width="${w ? 2 : 3}"/>`)}<rect width="${R(b.w)}" height="${w ? 4 : 6}" fill="${mix("#c4925c", "#80604a", dk)}"/><rect width="${R(b.w)}" height="1.200" fill="#fff" opacity=".3"/></svg>
-    ${people.map((one, i) => {
-      const f = (one.kid ? 0.8 : 1) * k;
-      const y = wl + (isHome(one) ? (w ? 4 : 7) : w ? 6 : 10);
-      // Its keel stays on the water, however large it is.
-      return `<g transform="translate(${R(xs[i]! - 28 * f)} ${R(y - 54 * f)}) scale(${f.toFixed(3)})">${boat(tint(one), !isHome(one), one.at === "way")}</g>`;
-    }).join("")}`;
-  const wide = gap - 4;
-  return { cls: "pe3", body: html`<div class="abs" style=${`inset:0;background:linear-gradient(${top},${low} ${R(hz)}px)`}></div>${picture(b, sea)}${people.map((one, i) => html`<div class="abs" style=${`left:${R(xs[i]! - gap / 2)}px;width:${gap}px;bottom:${w ? 14 : 20}px;text-align:center`}>${nameWords("nm ink o", one.name, wide, w ? 12 : 14.5)}${w && isHome(one) ? html`<div class="sub" style="font-size:11px">&nbsp;</div>` : placeWords("sub ink o", wordOf(one, true, w), wide, w ? 11 : 12.5, "color:#ffffffe0")}</div>`)}${people.length === 0 ? askFor(t, NONE) : today(people)}` };
-};
 
 // ── thin line ────────────────────────────────────────────────────────────
 
@@ -330,9 +203,9 @@ const citylines: LiveStill = (t) => {
   })}${n === 0 ? askFor(t, NONE) : today(people)}` };
 };
 
-export const FAMILY_STILLS = { famclock, harbor, homeline, doormat, citylines };
+export const FAMILY_STILLS = { homeline, doormat, citylines };
 export const FAMILY_STYLES = `
-.k-harbor .o,.k-citylines .o{overflow:visible}
+.k-citylines .o{overflow:visible}
 .k-homeline .ln{position:absolute;height:2px;border-radius:1px}.k-homeline .rt{position:absolute;text-align:right;top:50%;transform:translateY(-50%)}.k-homeline .rt>*{overflow:visible}
 .k-doormat{background:#23262c!important}.k-doormat .lb{text-align:center;color:#26190a;font-weight:700;line-height:1.2;white-space:nowrap}
 .k-citylines{background:linear-gradient(160deg,#1b1e25,#121419)!important}

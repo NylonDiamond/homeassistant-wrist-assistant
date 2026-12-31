@@ -1,6 +1,5 @@
-// What pollen sensors, tide sensors and weather warnings say, and the moon and
-// the seasons by the date. No drawing here. The app reads them the same way
-// (LivePollen, LiveTide, LiveWeatherWarnings and LiveSkyDates).
+// What pollen sensors and tide sensors say, and the moon by the date. No drawing
+// here. The app reads them the same way (LivePollen, LiveTide and LiveSkyDates).
 
 import { type LiveEntity, liveHasWord } from "../../live-tiles.js";
 import { clamp, isGone, numberOf } from "../kit.js";
@@ -112,57 +111,6 @@ export function postOf({ turns, metric }: Tide): { from: number; step: number } 
   return { from: start(step), step };
 }
 
-// ── weather warnings ─────────────────────────────────────────────────────
-
-/** 1 yellow, 2 orange, 3 red. */
-export interface Warning { title: string; level: 1 | 2 | 3; start: Date | undefined; end: Date | undefined }
-const levelWord = (raw: unknown): 1 | 2 | 3 | undefined => (typeof raw !== "string" ? undefined : ({ minor: 1, moderate: 1, yellow: 1, severe: 2, orange: 2, extreme: 3, red: 3 } as const)[raw.toLowerCase().trim() as "minor"]);
-const grade = (v: number | undefined): 1 | 2 | 3 | undefined => (v === undefined ? undefined : v >= 3 ? 3 : v >= 2 ? 2 : 1);
-const sentence = (text: string): string => capital(text.replace(/_/g, " ").trim().toLowerCase());
-const CALM = new Set(["off", "none", "no", "ok", "green", "clear", "normal", "safe", "false", "no warnings", "no warning", "no alerts", "no alert"]);
-
-/** The warnings of one sensor; undefined when it does not answer, which is not
- * the same as none. */
-export function warningsOf(entity: LiveEntity): Warning[] | undefined {
-  if (isGone(entity)) return undefined;
-  const own = entity.attributes ?? {};
-  // Environment Canada's sensor of the warnings that are over.
-  if (hasWord(entity, ["endings"])) return [];
-  const name = textOf(entity, "friendly_name") ?? "Weather warning";
-  const list = [own.Alerts, own.alerts].flatMap((one) => (Array.isArray(one) ? one : [])).filter((one): one is Record<string, unknown> => typeof one === "object" && one !== null);
-  if (list.length > 0) return list.map((row) => {
-    const text = (key: string) => { const raw = row[key] ?? row[key.toLowerCase()]; return typeof raw === "string" && raw.trim() !== "" && raw !== "None" ? raw : undefined; };
-    return { title: sentence(text("Event") ?? text("Headline") ?? name), level: levelWord(text("Severity")) ?? 1, start: dateIn(text("Onset")) ?? dateIn(text("Effective")), end: dateIn(text("Ends")) ?? dateIn(text("Expires")) };
-  });
-  const many = numberOf(entity, "warning_count");
-  if (many !== undefined) return Array.from({ length: clamp(Math.round(many), 0, 20) }, (_, i) => `warning_${i + 1}`).flatMap((key) => {
-    const title = textOf(entity, `${key}_name`) ?? textOf(entity, `${key}_headline`);
-    return title === undefined ? [] : [{ title: sentence(title), level: grade(numberOf(entity, `${key}_level`)) ?? 1, start: dateIn(own[`${key}_start`]), end: dateIn(own[`${key}_end`]) }];
-  });
-  const v = numberOf(entity);
-  if (v !== undefined ? v <= 0 : CALM.has((entity.state ?? "").toLowerCase().replace(/_/g, " "))) return [];
-  const canada = Array.from({ length: 20 }, (_, i) => i + 1).flatMap((i) => {
-    const title = textOf(entity, `alert_${i}`);
-    return title === undefined ? [] : [{ title: sentence(title), level: 1 as const, start: dateIn(own[`alert_time_${i}`]), end: undefined }];
-  });
-  if (canada.length > 0) return canada;
-  // MeteoAlarm counts green as 1, and a level sensor's state is the level.
-  const aware = /^\s*(\d)/.exec(textOf(entity, "awareness_level") ?? "")?.[1];
-  const isLevel = hasWord(entity, ["level"]);
-  const word = v === undefined && entity.state !== "on" && levelWord(entity.state) === undefined && !isLevel ? entity.state : undefined;
-  return [{
-    title: sentence(textOf(entity, "event") ?? textOf(entity, "headline") ?? word ?? name), level: grade(aware === undefined ? undefined : Number(aware) - 1) ?? levelWord(own.severity) ?? levelWord(entity.state) ?? (isLevel ? grade(v) : undefined) ?? 1,
-    start: dateIn(own.onset) ?? dateIn(own.effective), end: dateIn(own.expires) ?? dateIn(own.ends),
-  }];
-}
-
-/** Those that are not over: the worst first, then the earliest, each once. */
-export function warningsNow(all: readonly Warning[], now: Date): Warning[] {
-  const seen = new Set<string>();
-  return all.filter((one) => one.end === undefined || one.end > now).sort((a, b) => b.level - a.level || (a.start ?? now).getTime() - (b.start ?? now).getTime())
-    .filter((one) => { const key = `${one.title}|${one.start?.getTime()}|${one.end?.getTime()}|${one.level}`; return !seen.has(key) && seen.add(key) !== undefined; });
-}
-
 // ── the moon ─────────────────────────────────────────────────────────────
 
 /** Where the moon and the sun really are (Meeus, short form): 0 is new, 90 the
@@ -209,26 +157,4 @@ export function moonName(at: number): string {
 export function fullWords(now: Date): string {
   const days = daysBetween(now, new Date(moonNext(180, now.getTime() - DAY / 2)));
   return days <= 0 ? "Full tonight" : days === 1 ? "Full in 1 day" : `Full in ${days} days`;
-}
-
-// ── the seasons ──────────────────────────────────────────────────────────
-
-const SEASONS = ["Spring", "Summer", "Fall", "Winter"] as const;
-/** The first day of each in the north. */
-const STARTS_ON = [[2, 20], [5, 21], [8, 22], [11, 21]] as const;
-
-/** The word of a day: "Late fall" in the last 30 days of a season. */
-export function seasonOf(now: Date, south: boolean): string {
-  const today = midnight(now);
-  const starts = [-1, 0, 1].flatMap((year) => STARTS_ON.map(([month, day], i) => ({ i, at: new Date(now.getFullYear() + year, month, day) })));
-  const next = starts.findIndex((one) => one.at > today);
-  const word = SEASONS[(starts[next - 1]!.i + (south ? 2 : 0)) % 4]!;
-  return daysBetween(today, starts[next]!.at) <= 30 ? `Late ${word.toLowerCase()}` : word;
-}
-/** The Season sensor's own word. */
-export const seasonWord = (state: string | undefined): string | undefined => (state === "autumn" ? "Fall" : SEASONS.find((one) => one.toLowerCase() === state));
-/** The month from 0 (Jan 1) to 12, half a year on in the south. */
-export function monthOf(now: Date, south: boolean): number {
-  const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  return (now.getMonth() + (now.getDate() - 1 + now.getHours() / 24) / days + (south ? 6 : 0)) % 12;
 }

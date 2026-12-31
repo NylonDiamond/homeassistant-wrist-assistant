@@ -1,5 +1,5 @@
 // The stills of the family book (board 54): each is drawn at every size, and
-// what a day, a child, a dinner and a baby's log mean is the same as in the app.
+// what a day, a child and a baby's log mean is the same as in the app.
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { LIVE_HOME, LIVE_STATES } from "../dev/live-home.js";
@@ -7,10 +7,9 @@ import { NO_ANSWERS } from "../src/watch-pages/live-answers.js";
 import { renderLive } from "../src/watch-pages/live-settings.js";
 import { LIVE_FACES, liveFace } from "../src/watch-pages/live-tiles.js";
 import type { LiveDraw } from "../src/watch-pages/live/kit.js";
-import { babyToday, middleOf } from "../src/watch-pages/live/looks/family-baby.js";
-import { type BookRow, babyOf, choresOf, clockIn, dayAfter, dinnersOf, drunkOf, foodOf, longSpan, onPaper, runningOf, sampleBaby, sampleChores, sampleMeals, spanOf, weekdayOf } from "../src/watch-pages/live/looks/family-book.js";
+import { babyToday,  } from "../src/watch-pages/live/looks/family-baby.js";
+import { type BookRow, babyOf, choresOf, clockIn, dayAfter, drunkOf, longSpan, onPaper, runningOf, sampleBaby, sampleChores, spanOf, weekdayOf } from "../src/watch-pages/live/looks/family-book.js";
 import { starRows } from "../src/watch-pages/live/looks/family-chores.js";
-import { chalkFit, chalkLetters, chalkWidth, chalkWrap } from "../src/watch-pages/live/looks/family-dinner.js";
 import { familyLooks } from "../src/watch-pages/live/looks/family.js";
 import { loadLooks } from "../src/watch-pages/live/looks/index.js";
 import { type LiveStillInput, liveDraw } from "../src/watch-pages/live/still.js";
@@ -42,7 +41,7 @@ const says = (t: LiveDraw): string => words(drawn(t));
 const NOW = new Date(2026, 11, 23, 21, 41);
 const TODAY = "2026-12-23";
 const FACES = LIVE_FACES.filter((face) => face.board === 54);
-const full = (): Pages => ({ chores: sampleChores(NOW), meals: sampleMeals(NOW), baby: sampleBaby(NOW) });
+const full = (): Pages => ({ chores: sampleChores(NOW), baby: sampleBaby(NOW) });
 const chores = (more: BookRow): BookRow => ({ ...sampleChores(NOW), ...more });
 beforeAll(() => loadLooks(54));
 beforeEach(() => { vi.useFakeTimers({ now: NOW, toFake: ["Date"] }); });
@@ -64,10 +63,8 @@ describe("the family", () => {
   });
 
   it("says why there is nothing, and nothing while it is on its way", () => {
-    // The board says it in strokes.
-    const old = { chores: null, meals: null, baby: null }, strokes = (pages: Pages) => drawn(draw("chalkmenu", pages)).match(/rotate\(/g)!.length;
-    expect(strokes(old)).toBeGreaterThan(strokes({}));
-    for (const face of FACES.filter((one) => one.id !== "chalkmenu")) {
+    const old = { chores: null, baby: null };
+    for (const face of FACES) {
       expect(says(draw(face.id, old)), face.id).toContain("Needs an update");
       expect(says(draw(face.id, {})), face.id).not.toMatch(/Needs an update|Nothing|No jobs|Not yet/);
     }
@@ -168,50 +165,6 @@ describe("the star chart", () => {
   });
 });
 
-describe("the dinners", () => {
-  it("lie on the plate they are, and under a cover in doubt", () => {
-    const says: Record<string, string> = { "Salmon and rice": "fish", "Fish soup": "bowl", Fischsuppe: "bowl", "Supper at Joe's": "cloche", "Fish tacos": "taco", "Käsenudeln": "pasta", "Crème de courgettes": "cloche", "Codeine": "cloche", "Tomato soup": "bowl", "Burgers": "burger", "Арбуз": "cloche", "Борщ": "bowl" };
-    for (const [dish, food] of Object.entries(says)) expect(foodOf(dish), dish).toBe(food);
-  });
-
-  it("are seven from the home's today on, from the book or the calendar picked", () => {
-    const t = draw("mealweek", full(), { calendar: "calendar.family" });
-    expect(dinnersOf(t).week.map((day) => day.text)).toEqual(["Salmon and rice", "Tacos", "", "Pizza", "At Grandma's", "Tomato soup", ""]);
-    expect(t.asked[0]).toEqual(["meals", { days: 7, entity_id: "calendar.family" }]);
-    expect(draw("mealweek", full()).asked).toEqual([]);
-    expect(says(t)).toMatch(/Tonight Salmon and rice Lemons are in the garage Tomorrow Tacos/);
-  });
-
-  it("offer what is written often on a small tile with nothing tonight", () => {
-    const none: Pages = { meals: { ...sampleMeals(NOW), meals: {} } };
-    expect(says(draw("mealweek", none, { size: [6, 9] }))).toMatch(/What is for dinner\? .*Tacos/);
-    expect(says(draw("mealweek", none))).toContain("Nothing yet Tap to write it down");
-  });
-});
-
-describe("chalk", () => {
-  it("knows accents, and leaves another alphabet to the school hand as a whole", () => {
-    expect(chalkLetters("Crème brûlée")).toHaveLength(12);
-    expect(chalkLetters("Bœuf")).toHaveLength(5);
-    expect(chalkLetters("Борщ")).toBeUndefined();
-    expect(chalkLetters("Tacos Борщ")).toBeUndefined();
-    expect(drawn(draw("chalkmenu", { meals: { today: TODAY, meals: { [TODAY]: { text: "Борщ" } }, often: [] } }))).toContain(">Борщ</text>");
-  });
-
-  it("breaks at spaces, and in a word only when that alone is too wide", () => {
-    expect(chalkWrap("Salmon and rice", chalkWidth("Salmon and") + 1)).toEqual(["Salmon and", "rice"]);
-    const long = chalkFit("Kartoffelpuffer mit Apfelmus und noch viel mehr", 120, 40, 2, 3.7);
-    expect(long.scale).toBeGreaterThanOrEqual(0.8);
-    for (const line of long.lines) expect(chalkWidth(line) * long.scale).toBeLessThanOrEqual(121);
-  });
-
-  it("keeps the days below only where they have room, and where they are wanted", () => {
-    const rows = (set?: Record<string, unknown>, size?: readonly [number, number]) => (drawn(draw("chalkmenu", full(), { ...(set === undefined ? {} : { set }), ...(size === undefined ? {} : { size }) })).match(/#ffd978/g) ?? []).length;
-    expect(rows()).toBeGreaterThan(rows({ days: "hide" }));
-    expect(rows(undefined, [6, 6])).toBe(rows({ days: "hide" }));
-  });
-});
-
 describe("the baby", () => {
   const minute = (m: number) => Math.round(NOW.getTime() / 1000) - m * 60;
   const page = (log: BookRow[], babies = [{ id: "noah", name: "Noah" }]): Pages => ({ baby: { babies, log } });
@@ -244,15 +197,5 @@ describe("the baby", () => {
     expect(drunkOf([line(4, "oz"), line(5, "oz")])).toEqual({ amount: 9, unit: "oz" });
     expect(drunkOf([line(4, "oz"), line(120, "ml")])).toBeUndefined();
     expect(drunkOf([])).toBeUndefined();
-  });
-
-  it("says in the middle of the ring what was asked for", () => {
-    const own = babyOf(draw("babyday", full()));
-    expect(middleOf(own, "bottle")).toEqual({ span: [["2", "h"], [" 21", "m"]], words: ["since the last", "bottle"] });
-    expect(middleOf(own, "diaper").words[1]).toBe("diaper");
-    expect(middleOf(own, "sleep")).toEqual({ span: [["1:12:00", ""]], words: ["asleep"] });
-    expect(middleOf(babyOf(draw("babyday", page([]))), "bottle").words).toEqual(["Nothing yet", "Log the first"]);
-    expect(middleOf(babyOf(draw("babyday", page([{ kind: "wet", at: minute(3) }]))), "bottle").words).toEqual(["No bottle yet"]);
-    expect(middleOf(babyOf(draw("babyday", page([{ kind: "breast", at: minute(63) }]))), "bottle").words).toEqual(["since the last", "feeding"]);
   });
 });

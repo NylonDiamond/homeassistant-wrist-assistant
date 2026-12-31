@@ -1,15 +1,14 @@
-// The stills of a canary for the air, the smoke detector on the ceiling, and a
-// puddle for a leak. The mock's drawings are "sa3bird", "sa3smoke" and "sa3pud"
-// in tiles/safety.js.
+// The stills of the smoke detector on the ceiling and a puddle for a leak. The
+// mock's drawings are "sa3smoke" and "sa3pud" in tiles/safety.js.
 
 import { html, nothing } from "lit";
 import type { LiveEntity } from "../../live-tiles.js";
-import { bareName, spanWords } from "../around.js";
+import { spanWords } from "../around.js";
 import { type LiveDraw, type LiveStill, clamp, isGone, numberOf } from "../kit.js";
-import { digits, minutesSince } from "../words.js";
+import { minutesSince } from "../words.js";
 import { NO_ANSWER, SILENT, called, chevrons, cls, drawing, f1, foot, isOn, lg, middle, pen, rg, small, two } from "./safety-kit.js";
 
-// ── a canary for the air ─────────────────────────────────────────────────
+// ── carbon monoxide ──────────────────────────────────────────────────────
 
 const PPM: Readonly<Record<string, number>> = { ppm: 1, ppb: 1000, "mg/m³": 1.15, "mg/m3": 1.15, "µg/m³": 1150, "μg/m³": 1150, "ug/m3": 1150 };
 /** Carbon monoxide in ppm, whatever a sensor counts it in. */
@@ -17,42 +16,6 @@ export function ppmOf(entity: LiveEntity | undefined): number | undefined {
   const value = isGone(entity) ? undefined : numberOf(entity);
   return value === undefined ? undefined : value / (PPM[String(entity?.attributes?.unit_of_measurement ?? "ppm").trim()] ?? 1);
 }
-
-export const canary: LiveStill = (t) => {
-  const b = t.box;
-  const w = b.watch;
-  const g = pen();
-  const own = t.entity;
-  const says = own?.entity_id.startsWith("sensor.") === true ? undefined : own;
-  const ppm = t.sample ? 0 : ppmOf(says === undefined ? own : t.role("level")[0]);
-  const gone = !t.sample && isGone(own);
-  const limit = Number(t.option("high")) || 30;
-  const bad = !gone && (isOn(says) || (ppm !== undefined && ppm > limit));
-  // Under the limit and over 9 ppm it is neither: the bird sits still.
-  const some = !gone && !bad && ppm !== undefined && ppm > 9;
-  const gas = own?.attributes?.device_class === "gas";
-  const [w0, h0] = [b.w, b.h];
-  const k = (h0 - (w ? 36 : 52)) / 132;
-  const cx = w0 / 2;
-  const wires = [-0.92, -0.62, -0.31, 0, 0.31, 0.62, 0.92].map((u) => `<path d="M${f1(u * 44)} 116V52C${f1(u * 44)} 30 ${f1(u * 26)} 14 0 10" fill="none"/>`).join("");
-  const bird = bad
-    ? `<path d="M-4 74C-12 60 -14 42 -8 26C-3 30 0 35 2 40C5 38 8 39 9 42C12 52 10 64 6 72Z" fill="#e0a51c" stroke="#b97c10" stroke-width=".8"/><path d="M-20 82C-29 84 -37 90 -41 97C-31 99 -19 95 -11 89Z" fill="#d99a18"/><path d="M-24 80C-22 68 -8 62 4 62C6 52 14 46 23 48C32 50 35 58 32 66C28 76 24 84 14 89C2 95 -14 94 -21 88C-24 86 -25 83 -24 80Z" fill="url(#${g("b")})"/><path d="M6 78C-6 74 -20 62 -27 44C-22 44 -17 46 -13 49C-13 45 -10 42 -6 43C2 50 12 62 15 72C14 77 10 79 6 78Z" fill="#ffe27a" stroke="#c98a10" stroke-width="1"/><path d="M-13 49C-8 56 -2 62 4 66M-20 52C-14 60 -6 67 2 71" fill="none" stroke="#c98a10" stroke-width="1" stroke-linecap="round"/><path d="M31 55L42 52L33 60ZM33 60L41 65L31 63Z" fill="#ff9b3c"/><circle cx="25" cy="56" r="2.700" fill="#20150a"/><circle cx="26" cy="55" r=".9" fill="#fff"/>`
-    : `<path d="M-14 84C-22 92 -28 103 -30 112C-23 109 -13 101 -6 93Z" fill="#d99a18"/><path d="M-20 78C-20 62 -8 54 3 53C3 42 11 35 20 36C29 37 33 45 31 53C30 60 30 68 26 76C20 89 4 96 -8 92C-16 90 -20 85 -20 78Z" fill="url(#${g("b")})"/><path d="M-19 80C-16 66 -4 62 6 66C10 78 2 88 -12 91C-17 89 -19 85 -19 80Z" fill="#e6ad22"/><path d="M-15 84C-8 84 0 80 5 73M-12 88C-6 88 -1 85 3 80" fill="none" stroke="#a87410" stroke-width="1.200" stroke-linecap="round"/><path d="M29 44L39 47L30 51Z" fill="#ff9b3c"/><circle cx="23.500" cy="44" r="2.300" fill="#20150a"/><circle cx="24.300" cy="43.200" r=".8" fill="#fff"/><path d="M4 92V99M11 89V99" stroke="#e08a3a" stroke-width="2" stroke-linecap="round"/>`;
-  const picture = drawing(b, `<defs>${rg(g("b"), [[0, "#fff0a0"], [0.5, "#ffd23f"], [1, "#eea91b"]], 'cx=".6" cy=".25" r=".9"')}${lg(g("w"), [[0, "#fff0c4"], [0.5, "#d7a956"], [1, "#a87a34"]])}${rg(g("s"), [[0, "#fff", bad ? 0.3 : 0.26], [1, "#fff", 0]])}</defs><circle cx="${f1(cx)}" cy="${f1((w ? 4 : 8) + 62 * k)}" r="${f1(86 * k)}" fill="url(#${g("s")})"/><g transform="translate(${f1(cx)} ${w ? 3 : 7}) scale(${k.toFixed(3)})">
-<path d="M0 -2V10" stroke="#e8c47c" stroke-width="2.400"/><circle cx="0" cy="5" r="4.500" fill="none" stroke="#e8c47c" stroke-width="2.200"/><g stroke="#8a6a35" stroke-opacity=".75" stroke-width="1.200"><path d="M-30 116V54C-30 34 -18 18 0 10M30 116V54C30 34 18 18 0 10M12 116V52C12 34 8 18 0 10M-12 116V52C-12 34 -8 18 0 10" fill="none"/></g>
-<path d="M-38 100H38" stroke="#9b6a3c" stroke-width="4.500" stroke-linecap="round"/>${bird}<g stroke="url(#${g("w")})" stroke-width="${w ? 1.9 : 1.7}">${wires}</g><path d="M-41 70H41" stroke="#e8c47c" stroke-width="1.500"/><path d="M-46 116H46Q50 116 50 120V126Q50 130 46 130H-46Q-50 130 -50 126V120Q-50 116 -46 116z" fill="url(#${g("w")})"/></g>`);
-  // It sings only while the air is safe.
-  const notes = bad || some || gone ? nothing : [[29, 6, 13, 0.9], [40, -2, 10, 0.5]].map(([x, y, z, o]) => html`<div class="nt" style=${`left:${f1(cx + x! * k)}px;top:${f1((w ? 3 : 7) + y! * k)}px;opacity:${o}`}>${t.symbol("music.note", Math.max(6, Math.round(z! * k)))}</div>`);
-  const wide = w0 > 130;
-  const shown = ppm === undefined ? undefined : digits(ppm, ppm < 10 && ppm % 1 !== 0 ? 1 : 0);
-  // What a gas sensor found is no number of carbon monoxide.
-  const byGas = gas && isOn(says);
-  const [name, sub]: [string | string[], string[]] = gone ? ["Not sure", [...SILENT]]
-    : bad ? [w ? "Go out" : "Go outside", shown === undefined || byGas ? [gas ? "Gas" : "Carbon monoxide", gas ? "Gas" : "CO"] : [`Carbon monoxide ${shown}`, `CO ${shown} ppm`, `${shown} ppm`]]
-      : some ? [[`CO ${shown} ppm`, `${shown} ppm`], ["Not dangerous yet, air the room", "Air the room", "Open up"]]
-        : [w ? "Good air" : wide ? "The air is safe" : "Air is safe", shown === undefined ? [gas ? "No gas found" : "No CO found", gas ? "No gas" : "No CO"] : [...(wide ? [`Carbon monoxide ${shown}`] : []), `CO ${shown} ppm`, `${shown} ppm`]];
-  return { cls: cls(gone, bad && "bad"), body: html`${picture}${notes}<div class="foot" style="opacity:.8"></div>${middle(t, name, sub)}` };
-};
 
 // ── the detector on the ceiling ──────────────────────────────────────────
 
@@ -146,10 +109,6 @@ ${wet ? `<g transform="translate(${f1(cx)} ${f1(cy)}) scale(${q.toFixed(3)}) tra
   return { cls: cls(gone), body: html`${picture}<div class="foot" style=${`height:${w ? 46 : 70}px`}></div>${button}${foot(t, name, say, shut && !gone)}` };
 };
 
-/** Another sensor's name in a sentence: "Kitchen Smoke Alarm" is "kitchen". */
-export const detectorName = (t: LiveDraw, one: LiveEntity): string => small(bareName(t.nameOf(one), /\b(smoke|heat|gas|carbon monoxide|co|water|leak|moisture|detector|sensor|alarm)\b/gi));
-
 export const SAFETY_AIR_STYLES = `
-.k-canary{background:linear-gradient(#2c5a55,#173330)!important}.k-canary.bad{background:linear-gradient(#e8503f,#8e1220)!important}.k-canary .nt{position:absolute}
 .k-smokelamp{background:linear-gradient(170deg,#565b66,#30343c 70%,#25282f)!important}.k-smokelamp.on{background:linear-gradient(170deg,#f0523f,#a5121f)!important}
 .k-puddle{background:#23262d!important}.k-puddle .btn{background:#10151ce0;box-shadow:inset 0 0 0 1px #ffffff40;color:#fff}.k-puddle .sfb{position:absolute;z-index:3}.k-puddle .sfg{position:absolute;inset:0;background:linear-gradient(90deg,transparent 28%,#2b303a 48%)}`;

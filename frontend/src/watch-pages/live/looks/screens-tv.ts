@@ -1,13 +1,13 @@
 // The stills of a TV as a cinema front, a tube TV and a film leader (13A to
-// 13C), and of a sleep circle, a full house and a sound bar (13I, 13K, 13M).
+// 13C), and of a sound bar (13M).
 
 import { type SVGTemplateResult, html, nothing, svg } from "lit";
-import { firstFit, line, wholeWords } from "../fit.js";
+import { line, wholeWords } from "../fit.js";
 import { type LiveDraw, type LiveStill, artId, clamp, isGone, numberOf } from "../kit.js";
 import { marksOf } from "../switch-parts.js";
 import { textOf } from "../words.js";
 import {
-  LIVE_SAMPLE, type Channel, type ChannelNow, type Tv, can, channelNow, channelsIn, drawing, endWords, f1, foot, isSmall, isTv, leftOf, lg, mins, pictureAt, raw, rg, rnd, said, shareOf, sizeIn, tvIn, tvSample,
+  LIVE_SAMPLE, type Channel, type ChannelNow, type Tv, can, channelNow, channelsIn, drawing, endWords, f1, isSmall, leftOf, lg, pictureAt, raw, rg, rnd, shareOf, sizeIn, tvIn, tvSample,
 } from "./screens-kit.js";
 
 const stateCls = (s: Tv): string => (s.gone ? "gone" : "");
@@ -215,94 +215,6 @@ export const filmleader: LiveStill = (t) => {
   };
 };
 
-// ── the sleep circle ─────────────────────────────────────────────────────
-
-/** The spot of each drawn scene the circle closes on. */
-const SPOTS = [[205, 96], [231, 84], [181, 120], [190, 78], [158, 92], [194, 84]] as const;
-
-export const sleepcircle: LiveStill = (t) => {
-  const b = t.box;
-  const { watch: w, w: W, h: H } = b;
-  const s = tvIn(t, tvSample({ scene: 1 }));
-  const sm = isSmall(b);
-  const lab = sm ? 0 : w ? 20 : 30;
-  const option = t.option("minutes");
-  // The timer itself runs in Home Assistant, and a still does not hear of it:
-  // it shows what a tap starts, and says so.
-  const m = typeof option === "number" ? option : 45;
-  const ax = W / 2;
-  const ay = sm ? H / 2 : (H - lab) / 2 + 2;
-  const most = Math.min(W / 2, ay) + (sm ? 2 : 6);
-  const r = !s.on ? 0 : 7 + (most - 7) * (m / 120) ** .72;
-  const id = artId("ir");
-  const C = ["#07080f", "#0f1226", "#181d3e", "#242b5c", "#333d80"];
-  const fx = SPOTS[s.scene ?? 0]!;
-  const k = Math.max((W / 2 + 2) / Math.min(fx[0], 320 - fx[0]), ay / fx[1], (H - ay + 2) / (180 - fx[1]));
-  const tall = 2 * Math.max(ay, H - ay);
-  // A picture of the home closes on its middle, cropped to what the circle shows.
-  const shown = s.scene === undefined ? pictureAt(t, s, ax - Math.max(W, most * 2) / 2, ay - tall / 2, Math.max(W, most * 2), tall, r * 1.05) : pictureAt(t, s, ax - fx[0] * k, ay - fx[1] * k, 320 * k, 180 * k);
-  const time = mins(m);
-  const name = isTv(t.entity) || t.sample ? "TV" : t.name;
-  const state = s.gone ? "Offline" : "Off";
-  const px = W - (w ? 18 : 28);
-  const words = sm ? html`<div class="nm ink" style="position:absolute;left:4px;right:4px;bottom:8px;text-align:center">${s.on ? time : state}</div>`
-    : html`<div class="pad" style=${`padding:${w ? "8px 9px" : "11px 14px"}`}>${w
-      ? line("end sub ink", s.on ? firstFit(px + 8, 10.5, t.sample ? `Off in ${time}` : `Tap for ${time}`, time) : state, px + 8, 11.5, "margin-left:-4px;margin-right:-4px;color:#fff;text-align:center")
-      : html`<div class="end row" style="justify-content:space-between">${line("nm ink", !s.on ? t.name : t.sample ? `${name} off in` : "A tap starts", px - 62, 14.5)}<div class="nm ink" style="flex:none">${s.on ? time : state}</div></div>`}</div>`;
-  return {
-    cls: `${s.on ? "on" : ""}${s.gone ? " gone" : ""}`, vars: "--c:#7a8cff",
-    body: html`${drawing(b, raw(`<defs><mask id="${id}" maskUnits="userSpaceOnUse" x="-9" y="-9" width="${f1(W + 18)}" height="${f1(H + 18)}"><rect x="-9" y="-9" width="${f1(W + 18)}" height="${f1(H + 18)}" fill="#fff"/><circle cx="${f1(ax)}" cy="${f1(ay)}" r="${f1(r)}" fill="#000"/></mask></defs>`), s.on ? shown : "",
-      raw(`<g mask="url(#${id})"><rect x="-9" y="-9" width="${f1(W + 18)}" height="${f1(H + 18)}" fill="${C[0]}"/>${[4, 3, 2, 1].map((i) => `<circle cx="${f1(ax)}" cy="${f1(ay)}" r="${f1(r + i * (sm ? 6 : w ? 7 : 11))}" fill="${C[5 - i]}"/>`).join("")}</g><circle cx="${f1(ax)}" cy="${f1(ay)}" r="${f1(Math.max(2, r))}" fill="${s.on ? "none" : "#05060c"}" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/>`))}${foot(sm ? 36 : w ? 44 : 66, sm ? "#05060cd0 60%" : "#05060cd8 62%")}${words}`,
-  };
-};
-
-// ── a full house: the louder, the more seats are taken ───────────────────
-
-export const cinemaseats: LiveStill = (t) => {
-  const b = t.box;
-  const { watch: w, w: W, h: H } = b;
-  const s = tvIn(t, LIVE_SAMPLE);
-  const sm = isSmall(b);
-  const id = artId("st");
-  const lit = s.on && !s.muted;
-  const v = lit ? s.volume ?? 0 : 0;
-  const R = sm || w ? 4 : 5;
-  const N = W > (w ? 150 : 250) ? (w ? 12 : 15) : sm ? 6 : 8;
-  const n = v > 0 ? Math.max(1, Math.round((v / 100) * R * N)) : 0;
-  const sy = sm || w ? 7 : 11;
-  const high = sm ? 23 : w ? 28 : 47;
-  const across1 = sm ? W * .68 : Math.min(W * .62, w ? 110 : 150);
-  const top = sy + high + (sm || w ? 6 : 9);
-  const bot = H + (sm || w ? 3 : 4);
-  const mid = W / 2;
-  // The rows behind are smaller. On a high tile they stand no further apart
-  // than their own height, so no hole is seen between them.
-  const size = Array.from({ length: R }, (_, r) => (W * (.99 - (.3 * r) / (R - 1))) / N);
-  const gap = Math.min(1.15, (bot - top - size[R - 1]! * .98) / size.slice(1).reduce((sum, one) => sum + one, 0));
-  let y = bot;
-  let k = 0;
-  const rows: string[] = [];
-  for (let r = 0; r < R; r++) {
-    const sw = size[r]!;
-    if (r > 0) y -= gap * sw;
-    let row = "";
-    for (let i = 0; i < N; i++) {
-      const on = k++ < n;
-      row += `<g transform="translate(${f1(mid - (sw * N) / 2 + i * sw + sw * .06)} ${f1(y - sw * .98)}) scale(${((sw * .88) / 20).toFixed(3)})"><path d="M3 22V6Q3 0 10 0t7 6v16z" fill="url(#${id}${on ? "a" : "b"})"/><path d="M4.500 6Q5 1.600 10 1.500t5.500 4.500" fill="none" stroke="#fff" stroke-width="1" opacity="${on ? .4 : .12}"/><path d="M0 12.500q0-2.500 2-2.500t2 2.500V22H0zM16 12.500q0-2.500 2-2.500t2 2.500V22h-4z" fill="${on ? "#6d1118" : "#26262c"}"/></g>`;
-    }
-    rows.unshift(row);
-  }
-  const ink = lit ? "#1b1613" : "#f3eee4";
-  const value = s.gone ? "Offline" : !s.on ? "Off" : s.muted ? "Muted" : s.volume === undefined ? "On" : `${v}%`;
-  const room = across1 - (sm ? 10 : 16);
-  return {
-    cls: stateCls(s), vars: "--c:#bf2a2c",
-    body: drawing(b, raw(`<defs>${lg(`${id}a`, [0, "#ee5148"], [.5, "#bf2a2c"], [1, "#74131a"])}${lg(`${id}b`, [0, "#4b4b54"], [1, "#26262c"])}${rg(`${id}g`, 'cx=".5" cy="0" r="1"', [0, "#fff1d0", s.on ? .4 : .1], [1, "#fff1d0", 0])}${lg(`${id}s`, [0, "#fffaf0"], [1, "#e6dcc4"])}</defs><rect width="${f1(W)}" height="${f1(H * .8)}" fill="url(#${id}g)"/><path d="M${f1(mid - across1 / 2)} ${sy}H${f1(mid + across1 / 2)}L${f1(mid + across1 / 2 - 4)} ${sy + high}H${f1(mid - across1 / 2 + 4)}z" fill="${lit ? `url(#${id}s)` : "#5d5a56"}"/>`),
-      said(value, mid, sy + high * .5 + (sm ? 6.5 : w ? 7.5 : 3), room, sm ? (lit ? 18 : 14) : w ? 21 : 26, ink),
-      sm || w ? "" : said(t.name, mid, sy + high - 6, room, 12, ink, { opacity: .75, least: 9 }), raw(rows.join(""))),
-  };
-};
-
 // ── the sound bar ────────────────────────────────────────────────────────
 
 /** Letters of 5 by 7 dots, a row each two digits. */
@@ -402,8 +314,6 @@ export const TV_STYLES = `
 .k-tubetv{background:radial-gradient(90% 70% at 50% 36%,#4a4338,#26231f 75%)!important}
 .k-filmleader.on{background:radial-gradient(85% 75% at 50% 44%,#e4dfd2,#c3bbaa 62%,#8f8778)!important}.k-filmleader:not(.on){background:radial-gradient(85% 75% at 50% 44%,#5b5850,#37352f 70%,#24221e)!important}
 .k-filmleader .nm,.k-filmleader .sub{color:#e9e3d6}.k-filmleader.on .nm,.k-filmleader.on .sub{color:#1d1a15}
-.k-sleepcircle{background:#07080f!important}
-.k-cinemaseats{background:linear-gradient(#17131a,#241318)!important}
 .k-projector{background:linear-gradient(#1f222b,#13151b 70%,#1b1a1c 70.5%,#111013)!important}
 .k-soundbar{background:radial-gradient(circle,#0007 .8px,transparent 1.1px) 0 0/4px 4px,linear-gradient(#4a4c53,#2c2e33 22%,#1c1d21 78%,#101114)!important;box-shadow:0 6px 14px #0008,inset 0 1px 0 #ffffff50,inset 0 0 0 1px #ffffff14!important}
 .k-soundbar .pad.r{flex-direction:row;align-items:center;gap:10px}.wx .k-soundbar .pad.r{gap:7px}

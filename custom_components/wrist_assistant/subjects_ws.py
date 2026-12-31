@@ -2,10 +2,9 @@
 
 The panel asks what a phone asks with the signed ops of the same name, over the
 WebSocket it already holds and as the signed-in user: every op of the family
-book (``family_book.OPS``) and the photo frame's ``frame_folders``, ``frame_list``
-and ``frame_picture``, each as ``wrist_assistant/<op>`` with the same keys. One key
-has another name here, since every WebSocket message has an ``id`` of its own:
-the ``id`` of ``baby_change``, ``baby_remove`` and ``frame_picture`` is ``entry``.
+book (``family_book.OPS``), each as ``wrist_assistant/<op>`` with the same keys. One
+key has another name here, since every WebSocket message has an ``id`` of its own:
+the ``id`` of ``baby_change`` and ``baby_remove`` is ``entry``.
 
 ``family_book_subscribe`` is the panel's alone: it says the book's number at once
 and after each change, as a phone reads it in its delta, so an open panel shows
@@ -30,7 +29,6 @@ from homeassistant.core import HomeAssistant, callback
 
 from .const import DOMAIN
 from .family_book import BookError, async_run
-from .frame_pictures import FrameError, frame_pictures
 
 
 @callback
@@ -42,8 +40,6 @@ def async_register_subjects_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_reward_take)
     websocket_api.async_register_command(hass, ws_reward_undo)
     websocket_api.async_register_command(hass, ws_chores_edit)
-    websocket_api.async_register_command(hass, ws_meals_get)
-    websocket_api.async_register_command(hass, ws_meal_set)
     websocket_api.async_register_command(hass, ws_baby_get)
     websocket_api.async_register_command(hass, ws_baby_add)
     websocket_api.async_register_command(hass, ws_baby_change)
@@ -52,9 +48,6 @@ def async_register_subjects_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_medicines_get)
     websocket_api.async_register_command(hass, ws_medicine_take)
     websocket_api.async_register_command(hass, ws_medicines_edit)
-    websocket_api.async_register_command(hass, ws_frame_folders)
-    websocket_api.async_register_command(hass, ws_frame_list)
-    websocket_api.async_register_command(hass, ws_frame_picture)
 
 
 def _asked(msg: dict[str, Any]) -> dict[str, Any]:
@@ -88,15 +81,6 @@ def ws_family_book_subscribe(hass: HomeAssistant, connection: ActiveConnection, 
     connection.subscriptions[msg["id"]] = book.async_add_listener(say)
     connection.send_result(msg["id"])
     say()
-
-
-async def _frame(connection: ActiveConnection, msg: dict[str, Any], asked: Any) -> None:
-    try:
-        reply = await asked
-    except FrameError as err:
-        connection.send_error(msg["id"], err.code, err.message)
-        return
-    connection.send_result(msg["id"], reply)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "wrist_assistant/chores_get", vol.Extra: object})
@@ -139,20 +123,6 @@ async def ws_reward_undo(hass: HomeAssistant, connection: ActiveConnection, msg:
 async def ws_chores_edit(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
     """Make, change or remove one: ``{kid | job | reward, remove?}``. A parent only."""
     await _book(hass, connection, msg, "chores_edit")
-
-
-@websocket_api.websocket_command({vol.Required("type"): "wrist_assistant/meals_get", vol.Extra: object})
-@websocket_api.async_response
-async def ws_meals_get(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
-    """The dinners of some days: ``{from?, days?, entity_id?}``."""
-    await _book(hass, connection, msg, "meals_get")
-
-
-@websocket_api.websocket_command({vol.Required("type"): "wrist_assistant/meal_set", vol.Extra: object})
-@websocket_api.async_response
-async def ws_meal_set(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
-    """Write a dinner down: ``{day, text, note?, icon?}``."""
-    await _book(hass, connection, msg, "meal_set")
 
 
 @websocket_api.websocket_command({vol.Required("type"): "wrist_assistant/baby_get", vol.Extra: object})
@@ -209,24 +179,3 @@ async def ws_medicine_take(hass: HomeAssistant, connection: ActiveConnection, ms
 async def ws_medicines_edit(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
     """Make, change or remove one: ``{who | medicine, remove?}``."""
     await _book(hass, connection, msg, "medicines_edit")
-
-
-@websocket_api.websocket_command({vol.Required("type"): "wrist_assistant/frame_folders", vol.Extra: object})
-@websocket_api.async_response
-async def ws_frame_folders(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
-    """The media folders with pictures: ``{}``."""
-    await _frame(connection, msg, frame_pictures(hass).async_folders(connection.user.id))
-
-
-@websocket_api.websocket_command({vol.Required("type"): "wrist_assistant/frame_list", vol.Extra: object})
-@websocket_api.async_response
-async def ws_frame_list(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
-    """The pictures of one: ``{source}``."""
-    await _frame(connection, msg, frame_pictures(hass).async_list(msg.get("source"), connection.user.id))
-
-
-@websocket_api.websocket_command({vol.Required("type"): "wrist_assistant/frame_picture", vol.Extra: object})
-@websocket_api.async_response
-async def ws_frame_picture(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
-    """One picture: ``{entry, width}``."""
-    await _frame(connection, msg, frame_pictures(hass).async_picture(msg.get("entry"), msg.get("width"), connection.user.id))

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { LiveEntity } from "../src/watch-pages/live-tiles.js";
 import { agendaOf, alongDay, planWhen, plansOf, ticksThatFit } from "../src/watch-pages/live/agenda.js";
-import { motionWords, rings, seenBy } from "../src/watch-pages/live/camera.js";
+import { motionWords, rings,  } from "../src/watch-pages/live/camera.js";
 import { dayOf, readingWords, roomHeats, scaleOf, stepAt } from "../src/watch-pages/live/chart.js";
 import { amountOf, chipsThatFit, choiceWords, heatOf, heatWords, rulerMarks } from "../src/watch-pages/live/climate.js";
 import { calmWords, dayRail, looseOf, openingOf } from "../src/watch-pages/live/doors.js";
@@ -145,11 +145,6 @@ describe("a camera", () => {
     expect(rings(one("event.bell", ago(0.5)), NOW)).toBe(true);
     expect(rings(one("event.bell", ago(5)), NOW)).toBe(false);
     expect(rings(undefined, NOW)).toBe(false);
-  });
-
-  it("lists each kind once, the newest first", () => {
-    const seen = seenBy([one("binary_sensor.door_person", "off", {}, 90), one("binary_sensor.yard_person", "off", {}, 20), one("binary_sensor.door_package", "off", {}, 5), one("binary_sensor.door_motion", "unavailable", {}, 1)]);
-    expect(seen.map((row) => row.words)).toEqual(["Package", "Person"]);
   });
 });
 

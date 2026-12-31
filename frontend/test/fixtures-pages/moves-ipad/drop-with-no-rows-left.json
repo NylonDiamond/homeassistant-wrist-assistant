@@ -14,7 +14,7 @@
     {"id":"lock.front","kind":"lock","control":"live","live":"lock","col":24,"row":6,"colSpan":4,"rowSpan":4},
     {"id":"lock.back","kind":"lock","control":"live","live":"lock","col":28,"row":6,"colSpan":4,"rowSpan":4},
     {"id":"cover.garage","kind":"cover","control":"live","live":"garagedoor","col":32,"row":6,"colSpan":4,"rowSpan":4},
-    {"id":"camlog.pad","kind":"camlog","control":"live","live":"camlog","col":24,"row":10,"colSpan":12,"rowSpan":5},
+    {"id":"videowall.pad","kind":"videowall","control":"live","live":"videowall","col":24,"row":10,"colSpan":12,"rowSpan":5},
     {"id":"window.kitchen","kind":"window","control":"live","live":"opening","col":24,"row":15,"colSpan":4,"rowSpan":6},
     {"id":"window.bedroom","kind":"window","control":"live","live":"opening","col":28,"row":15,"colSpan":4,"rowSpan":6},
     {"id":"door.patio","kind":"door","control":"live","live":"opening","col":32,"row":15,"colSpan":4,"rowSpan":6}
@@ -32,7 +32,7 @@
       "lock.front": {"col":24,"row":6,"colSpan":4,"rowSpan":4},
       "lock.back": {"col":28,"row":6,"colSpan":4,"rowSpan":4},
       "cover.garage": {"col":32,"row":6,"colSpan":4,"rowSpan":4},
-      "camlog.pad": {"col":24,"row":10,"colSpan":12,"rowSpan":5},
+      "videowall.pad": {"col":24,"row":10,"colSpan":12,"rowSpan":5},
       "window.kitchen": {"col":24,"row":15,"colSpan":4,"rowSpan":6},
       "window.bedroom": {"col":28,"row":15,"colSpan":4,"rowSpan":6},
       "door.patio": {"col":32,"row":15,"colSpan":4,"rowSpan":6}

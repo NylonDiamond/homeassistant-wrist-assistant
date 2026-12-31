@@ -14,7 +14,7 @@ export const gearLooks: LiveFamily = {
   stills,
   // Those that are a thing or a scene. The other three are facts, and a style
   // draws them in its own way (`isPicture` in the app).
-  pictures: ["litterglobe", "mothlamp", "inkbottles"],
+  pictures: ["litterglobe"],
   plain: { litterbox: litterPlain, adblock: adsPlain, inklevels: inkPlain },
   styles: `
 ${k} .art{position:absolute;left:0;top:0;width:calc(100% + 1px);height:calc(100% + 1px);display:block}

@@ -21,6 +21,7 @@ import { html, nothing, svg, type TemplateResult } from "lit";
 import type { HassEntityState } from "../../ha-api.js";
 import type { IconProvider } from "../../renderer.js";
 import { type WatchPageTile, tileEntityId, tileGeometry, tileKind, tileShowsLabel, tileTarget } from "../model.js";
+import { LIVE_CONTROL } from "../live-tiles.js";
 import { watchTileMaxIconSize } from "../tile-settings-model.js";
 import { findWatchCatalogEntry, watchLibraryTarget, type WatchCatalog } from "../catalog.js";
 import { isWatchTvRemote } from "../special-model.js";
@@ -1748,8 +1749,9 @@ const wordsFont = (weight: number, size: number, s: number) => `font:${weight} $
 function controlLayer(f: OneLookTileFaceInput, model: OneLookPreviewModel): TemplateResult | undefined {
   const { tile, input, s } = f;
   const control = watchTileControl(tile);
-  // A slider is drawn as the button is, over its level.
-  if (control === "button" || control === "slider" || control === "speaker") return undefined;
+  // A slider is drawn as the button is, over its level. So is a live tile whose
+  // face is not known here, or that is too small for it.
+  if (control === "button" || control === "slider" || control === "speaker" || control === LIVE_CONTROL) return undefined;
   const spans = tileGeometry(tile);
   if (!watchTileControlFits(control, spans.colSpan, spans.rowSpan)) return undefined;
   const entityId = tileEntityId(tile);

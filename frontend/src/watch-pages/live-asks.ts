@@ -1,7 +1,6 @@
 // What a live tile's option can be picked from when Home Assistant has to be
 // asked: what a player can start (`media_picks`), what a script asks for
-// (`script_fields_get`), who is in the family book and which folders hold
-// pictures. Asked once for the whole panel and kept a while, and
+// (`script_fields_get`) and who is in the family book. Asked once for the whole panel and kept a while, and
 // only while such an option is open. An integration without an ask fails it, and
 // the option then has the player's own list. Without any drawing.
 
@@ -17,8 +16,6 @@ export interface LivePick {
   name: string;
   /** "radio", "app", as `media_picks` says it. */
   kind?: string;
-  /** How many pictures a folder has. */
-  count?: number;
 }
 
 /** Where the list comes from. `asking`: nothing has come yet. */
@@ -39,7 +36,6 @@ const text = (value: unknown): string => (typeof value === "string" ? value.trim
 function picksOf(type: string, answer: Record<string, unknown>): LivePick[] {
   // A pick is stored by its name, which a person reads and which stays when
   // the player's own ids change. A script's field goes by its key.
-  if (type === FOLDERS) return rows(answer.folders).map((one) => ({ value: text(one.id), name: text(one.name) || "Pictures", ...(typeof one.count === "number" ? { count: one.count } : {}) })).filter((one) => one.value !== "");
   const book = Object.values(BOOK).find((one) => one.type === type);
   const found: LivePick[] = book !== undefined ? rows(answer[book.list]).map((one) => ({ value: text(one.id), name: text(one.name) || text(one.id) }))
     : type === SCRIPT
@@ -50,7 +46,6 @@ function picksOf(type: string, answer: Record<string, unknown>): LivePick[] {
 
 const PLAYER = "wrist_assistant/media_picks";
 const SCRIPT = "wrist_assistant/script_fields_get";
-const FOLDERS = "wrist_assistant/frame_folders";
 /** The page of the family book each list is on. */
 const BOOK: Readonly<Record<LiveBookKey, { type: string; list: string; more?: Record<string, unknown> }>> = {
   kid: { type: "wrist_assistant/chores_get", list: "kids" },
@@ -103,14 +98,6 @@ export function livePicksFor(host: { hass: HassLike; requestUpdate(): void }, fa
   // Films are one of the look's own lists: only what it starts by name here.
   const picks = option.key === "apps" ? answer.picks.filter((pick) => pick.kind === "app" || pick.kind === "input" || pick.kind === "channel") : answer.picks;
   return { picks: picks.length > 0 || type === SCRIPT ? picks : own, asking: false };
-}
-
-/** The folders of pictures an option of kind `folder` is picked from.
- * Undefined picks: Home Assistant does not say. */
-export function liveFolderPicks(host: { hass: HassLike; requestUpdate(): void }, now = Date.now()): { picks: readonly LivePick[] | undefined; asking: boolean } {
-  if (typeof host.hass.connection?.sendMessagePromise !== "function") return { picks: undefined, asking: false };
-  const answer = ask(host.hass.connection, FOLDERS, {}, () => host.requestUpdate(), now);
-  return { picks: answer.picks, asking: answer.asking && answer.picks === undefined };
 }
 
 /** Who an option of kind `book` is picked from, as the family book has them.

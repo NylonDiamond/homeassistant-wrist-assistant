@@ -21,7 +21,6 @@ export const HEALTH_ROWS: readonly Row[] = [
 
 export const HEALTH_ENTITIES: Readonly<Record<string, readonly string[]>> = {
   glucose: ["sensor.blood_sugar", "sensor.mia_glucose", "sensor.sam_glucose", "sensor.alex_glucose", "sensor.old_glucose"],
-  steadyriver: ["sensor.blood_sugar", "sensor.mia_glucose", "sensor.sam_glucose", "sensor.alex_glucose", "sensor.old_glucose"],
   standdesk: ["number.up_desk", "number.low_desk", "cover.lift_desk", "number.old_desk"],
   deskside: ["number.up_desk", "number.low_desk", "cover.lift_desk", "number.old_desk"],
 };

@@ -140,6 +140,8 @@ describe("another device", () => {
     expect(read({ on: true, up: DEVICE, side: "none", upOn: on })).toEqual([true, DEVICE, "none"]);
     // The same twice is fine: they are two devices.
     expect(read({ on: true, up: DEVICE, side: DEVICE, upOn: on, sideOn: { entityId: "cover.shade", sets: "open" } })).toEqual([true, DEVICE, DEVICE]);
+    // The colors have no design of their own, and slide all the same.
+    expect(read({ on: true, up: DEVICE, side: "none", upOn: { entityId: "light.full", sets: "color" } })).toEqual([true, DEVICE, "none"]);
     for (const odd of [undefined, {}, { entityId: "light.full" }, { entityId: "light.full", sets: "volume" }, { entityId: "cover.garage", sets: "open" }]) {
       expect(read({ on: true, up: DEVICE, side: "none", upOn: odd }), JSON.stringify(odd)).toEqual([false, "none", "none"]);
     }

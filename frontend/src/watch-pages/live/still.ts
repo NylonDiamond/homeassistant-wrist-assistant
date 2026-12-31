@@ -10,7 +10,7 @@ import type { IconProvider } from "../../renderer.js";
 import { type LiveAsk, askLiveAnswers, liveAnswersOf, onLiveAnswers } from "../live-answers.js";
 import { type LiveEnergyNeed, askLiveEnergy, askLiveEnergyPast, liveEnergyPast, liveEnergyPrefs, liveEnergySettings, onLiveEnergy } from "../live-energy.js";
 import { keptLightColor } from "../light-color.js";
-import { liveAreaOf, liveHomeBatteryHolds, liveRoleEntities, liveTileArea } from "../live-home.js";
+import { liveAreaOf, liveRoleEntities, liveTileArea } from "../live-home.js";
 import { type LiveDevice, type LiveEntity, type LiveFace, isLiveEntityId, liveOption, liveOptionAccepts, liveOptionValue, liveRole, liveSizeFits, readLive } from "../live-tiles.js";
 import { type WatchPageTile, tileEntityId, tileLabel } from "../model.js";
 import { sentence } from "./art.js";
@@ -70,7 +70,7 @@ export interface LiveWants {
 export const liveWants = (): LiveWants => ({ asks: new Map(), past: [] });
 
 /** Looks that say something with nothing of the home behind them: the time. */
-const ALONE: ReadonlySet<string> = new Set(["flipclock", "wordclock", "roundclock", "greeting", "bigclock"]);
+const ALONE: ReadonlySet<string> = new Set(["flipclock", "roundclock", "bigclock"]);
 
 /** What the drawer reads. What it asks for beside the states goes to `wants`. */
 export function liveDraw(input: LiveStillInput, wants?: LiveWants): LiveDraw {
@@ -129,7 +129,7 @@ export function liveDraw(input: LiveStillInput, wants?: LiveWants): LiveDraw {
     // example where the kind has no devices at all.
     sample: states === undefined || (none && !says && !(face.id === "guestwifi" && input.kindOnly !== true)) || (input.kindOnly === true && own && face.with.length === 0),
     card: input.kindOnly === true,
-    energy: says ? { settings, holds: face.id === "nightcandle" && settings && !own ? liveHomeBatteryHolds(hass, entityId, role("battery").map((one) => one.entity_id), settings) : undefined, past: (need) => { wants?.past.push(need); return liveEnergyPast(connection, need); }, now: new Date() } : undefined,
+    energy: says ? { settings, past: (need) => { wants?.past.push(need); return liveEnergyPast(connection, need); }, now: new Date() } : undefined,
     answers: { ...answers, ages: () => { if (wants !== undefined) wants.ages = true; } },
     deviceOf: (one) => deviceName(input.home, one.entity_id),
     nameOf: (one) => shortName(String(one.attributes?.friendly_name ?? "").trim() || sentence((one.entity_id.split(".")[1] ?? one.entity_id).replace(/_/g, " ")), room),

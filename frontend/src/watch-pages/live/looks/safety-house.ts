@@ -1,16 +1,14 @@
-// The stills of the whole house: the warning lights, the bell of each room, and
-// the day as a calm line. The mock's drawings are "sa3warn", "sa3bells" and
-// "sa3calm" in tiles/safety.js.
+// The stills of the whole house: the warning lights and the bell of each room.
+// The mock's drawings are "sa3warn" and "sa3bells" in tiles/safety.js.
 
 import { type TemplateResult, html, nothing } from "lit";
 import type { LiveEntity } from "../../live-tiles.js";
 import { changedAt, clockWords, wordsOf } from "../art.js";
 import type { LivePlain } from "../dress/plain.js";
-import { firstFit, sizeFor, wholeWords, wordsWidth } from "../fit.js";
+import { firstFit, sizeFor, wholeWords } from "../fit.js";
 import { type LiveDraw, type LiveStill, isGone, numberOf } from "../kit.js";
-import { hourNow } from "../words.js";
-import { detectorName, ppmOf } from "./safety-air.js";
-import { NO_ANSWER, cls, drawing, f1, lg, moves, pen, rg, small, two } from "./safety-kit.js";
+import { ppmOf } from "./safety-air.js";
+import { NO_ANSWER, cls, drawing, f1, lg, moves, pen, rg, two } from "./safety-kit.js";
 
 // ── the warning lights ───────────────────────────────────────────────────
 
@@ -146,131 +144,7 @@ export const bellboard: LiveStill = (t) => {
   return { cls: cls(false), body: html`${picture}${plates}` };
 };
 
-// ── the day as a calm line ───────────────────────────────────────────────
-
-/** The mock's day: the hour, and how high the line jumps. */
-const DAY: readonly (readonly [number, number])[] = [[6.4, 0.35], [6.9, 0.5], [7.6, 1], [8.05, 0.9], [12.3, 0.6], [15.2, 1], [17.8, 0.9], [18.4, 0.8], [19.3, 0.45], [20.87, 1]];
-const OPEN: ReadonlySet<string> = new Set(["on", "open", "opening", "closing"]);
-
-export interface Calm {
-  tone: "good" | "open" | "bad" | "mute";
-  title: string;
-  /** Fewer words where the whole would be small, and the line that goes with them. */
-  short?: readonly [title: string, line: string];
-  /** What it says in a line of its own, the fullest first. */
-  lines: string[];
-  /** Each jump: the hour of the day and its height. */
-  jumps: readonly (readonly [number, number])[];
-  hour: number;
-}
-
-export function calmOf(t: LiveDraw, now = new Date()): Calm {
-  const nothingSince = (at: string) => [`Nothing opened since ${at}`, `Since ${at}`];
-  if (t.sample) return { tone: "good", title: "All quiet", lines: nothingSince(clockWords(new Date(2026, 0, 5, 20, 52))), jumps: DAY, hour: 21.68 };
-  const doors = t.role("doors");
-  const windows = t.role("windows");
-  const motion = t.role("motion");
-  const watch = [...t.role("smoke"), ...t.role("leaks")];
-  const midnight = new Date(now).setHours(0, 0, 0, 0);
-  const at = (one: LiveEntity) => changedAt(one)?.getTime() ?? NaN;
-  // The still has the last time of each thing, and not the whole day.
-  const jump = (list: readonly LiveEntity[], high: (one: LiveEntity) => number) => list.filter((one) => !isGone(one) && at(one) >= midnight && at(one) <= now.getTime()).map((one) => [hourNow(new Date(at(one))), high(one)] as const);
-  const garage = (one: LiveEntity) => one.entity_id.startsWith("cover.") || /^(garage|garage_door|gate)$/.test(String(one.attributes?.device_class ?? ""));
-  const jumps = [...jump(doors, (one) => (garage(one) ? 0.9 : 1)), ...jump(windows, () => 0.8), ...jump(motion, () => 0.4)];
-  const base = { jumps, hour: hourNow(now) };
-  const danger = watch.find((one) => one.state === "on");
-  if (danger !== undefined) {
-    const kind = String(danger.attributes?.device_class ?? "");
-    const what = kind === "moisture" ? "Water" : kind === "smoke" ? "Smoke" : kind === "heat" ? "Heat" : "Gas";
-    const room = t.roomOf(danger) ?? detectorName(t, danger);
-    const since = changedAt(danger);
-    return { ...base, tone: "bad", title: `${what} in the ${small(room)}`, short: [`${what}!`, `In the ${small(room)}${what === "Water" ? "" : ", get out"}`], lines: what === "Water" ? (since === undefined ? [] : [`Since ${clockWords(since)}`]) : ["Everybody out, now"] };
-  }
-  const lost = watch.filter(isGone);
-  if (lost.length > 0) {
-    const room = small(t.roomOf(lost[0]!) ?? detectorName(t, lost[0]!));
-    return { ...base, tone: "mute", title: "Not sure", lines: lost.length > 1 ? [`${lost.length} detectors do not answer`, `${lost.length} do not answer`] : [`The ${room} detector does not answer`, "One does not answer", "No answer"] };
-  }
-  const openings = [...doors, ...windows];
-  // It never calls a house quiet that nothing told it of.
-  const heard = [...openings, ...motion, ...watch];
-  if (heard.length > 0 && heard.every(isGone)) return { ...base, tone: "mute", title: "Not sure", lines: [heard.length === 1 ? NO_ANSWER : `${heard.length} do not answer`] };
-  const open = openings.filter((one) => OPEN.has(one.state ?? ""));
-  const quiet = openings.filter(isGone).length;
-  const silent = quiet > 0 ? [`${quiet} ${quiet === 1 ? "does" : "do"} not answer`] : [];
-  if (open.length > 0) {
-    const newest = Math.max(...open.map(at).filter(Number.isFinite));
-    return { ...base, tone: "open", title: open.length === 1 ? `${t.nameOf(open[0]!)} is open` : `${open.length} are open`, lines: silent.length > 0 ? silent : Number.isFinite(newest) && newest >= midnight ? [`Since ${clockWords(new Date(newest))}`] : [] };
-  }
-  const latest = Math.max(...openings.filter((one) => !isGone(one)).map(at).filter(Number.isFinite));
-  // With no door or window it never says that nothing opened.
-  const lines = silent.length > 0 ? silent : openings.length === 0 ? [] : Number.isFinite(latest) && latest >= midnight ? nothingSince(clockWords(new Date(latest))) : ["Nothing opened today"];
-  return { ...base, tone: "good", title: "All quiet", lines };
-}
-const LINE = { good: "#8ff0c0", open: "#8ff0c0", bad: "#ffd9d2", mute: "#c3c8d1" } as const;
-
-export const allquiet: LiveStill = (t) => {
-  const b = t.box;
-  const w = b.watch;
-  const g = pen();
-  const s = calmOf(t);
-  const [w0, h0, low] = [b.w, b.h, b.low];
-  const px = w0 - (w ? 20 : 28);
-  const title = [s.title, ...(s.short === undefined ? [] : [s.short[0]])];
-  const said = low ? firstFit(px - (w0 > 240 ? 60 : 0), w ? 13 : 14.5, ...title) : s.title;
-  const base = low ? h0 * 0.62 : h0 - (w ? 12 : 16);
-  const flat = w && !low && h0 < 84;
-  const amp = low ? h0 * 0.42 : flat ? 9 : w ? 16 : 20;
-  const rx = w0 - (w ? 16 : 24);
-  const x0 = low ? Math.max(w ? 84 : 92, wordsWidth(said, w ? 13 : 14.5) + (w ? 20 : 28)) : 0;
-  const at = (h: number) => x0 + (h / Math.max(0.5, s.hour)) * (rx - x0);
-  const q = low ? 1.3 : w ? 2 : 3;
-  const pulse = (u: number, a: number) => (u < -3 || u > 2.4 ? 0 : u < -1 ? -(u + 3) * (u + 1) * 0.14 * a : u < 0 ? a * (u + 1) : u < 1 ? a * (1 - u * 1.24) : -0.24 * a * (1 - (u - 1) / 1.4));
-  // In danger it beats fast at its end.
-  const jumps = s.tone === "bad" ? [...s.jumps.filter(([h]) => h < s.hour * (low ? 0.55 : 0.88)), ...[2, 3, 4, 5, 6].map((i) => [s.hour - i * (low ? 1.7 : 0.62) * (s.hour / 21.68), 1] as const)] : s.jumps;
-  let d = "";
-  if (rx - x0 > 24) {
-    let rests = false;
-    for (let x = x0; x <= rx; x += 0.5) {
-      let up = 0;
-      let down = 0;
-      for (const [h, a] of jumps) {
-        const v = pulse((x - at(h)) / q, a);
-        if (v > 0) up = Math.max(up, v);
-        else down = Math.min(down, v);
-      }
-      const y = f1(base - amp * (up > 0.02 ? up : down));
-      // A flat stretch is one line.
-      const next = x + 0.5 > rx || jumps.some(([h, a]) => pulse((x + 0.5 - at(h)) / q, a) !== 0);
-      const rested = rests;
-      rests = up === 0 && down === 0;
-      if (!rests || !rested || next) d += `${d === "" ? "M" : "L"}${f1(x)} ${y}`;
-    }
-  }
-  const c = LINE[s.tone];
-  const picture = d === "" ? nothing : drawing(b, `<defs>${lg(g("l"), [[0, c, 0.18], [0.5, c, 0.55], [1, c, 1]], `gradientUnits="userSpaceOnUse" x1="${f1(x0)}" y1="0" x2="${f1(rx)}" y2="0"`)}</defs><path d="${d}" fill="none" stroke="url(#${g("l")})" stroke-width="${w ? 1.8 : 2.4}" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${f1(rx)}" cy="${f1(base)}" r="${w ? 7 : 11}" fill="${s.tone === "open" ? "#ffb340" : c}" opacity=".45"/><circle cx="${f1(rx)}" cy="${f1(base)}" r="${w ? 3.4 : 4.8}" fill="${s.tone === "open" ? "#ffb340" : "#fff"}"/>`);
-  const look = s.tone === "bad" ? "bad" : s.tone === "mute" ? "mute" : "";
-  if (low) return { cls: `sf ${look}`.trim(), body: html`${picture}<div class="pad r">${two(w, said, "", px)}</div>` };
-  const big = s.tone !== "bad" && s.tone !== "open" && w0 >= (w ? 150 : 300);
-  const most = big ? (flat ? 26 : w ? 33 : 44) : w ? 20 : 25;
-  const full = s.short === undefined || firstFit(px, w ? 14 : 17, ...title) === s.title;
-  const shown = full ? wholeWords(s.title, px, w ? 12 : 14) : s.short![0];
-  const lines = full ? (w ? s.lines.slice(-1) : s.lines) : [s.short![1]];
-  const under = lines.length === 0 ? "" : firstFit(px, 11, ...lines);
-  return {
-    cls: `sf ${look}`.trim(),
-    body: html`${picture}<div class="pad" style=${w ? "padding-top:7px" : ""}><div class=${big ? "big" : "val"} style=${`line-height:1.08;font-size:${sizeFor(shown, px, most, 11)}px`}>${shown}</div>${under === "" ? nothing : html`<div class="sub" style=${`margin-top:${w ? 1 : 3}px;color:#ffffffd0;font-size:${sizeFor(under, px, w ? 11.5 : 12.5)}px`}>${under}</div>`}</div>`,
-  };
-};
-export function allquietPlain(t: LiveDraw): LivePlain {
-  const s = calmOf(t);
-  // The look's own name would say All quiet under an alarm.
-  const name = t.own ?? (s.tone === "good" ? t.name : "House");
-  return { kind: { is: "words" }, icon: t.icon, name, value: s.title, unit: "", line: s.lines[0] ?? "", tone: s.tone === "mute" ? "rest" : s.tone, buttons: [], isGone: false };
-}
-
 export const SAFETY_HOUSE_STYLES = `
 .k-cockpit{background:linear-gradient(160deg,#3b3e46,#1e2025)!important}.k-cockpit .gd{position:absolute;display:grid;gap:3px;padding:3px;background:#0a0b0d;border-radius:14px;box-shadow:inset 0 2px 6px #000,0 1px 0 #ffffff24}.wx .k-cockpit .gd{border-radius:11px;gap:2px}.k-cockpit .gd>div{border-radius:6px;display:grid;place-items:center;align-content:center;gap:4px;min-width:0;background:linear-gradient(#24262c,#191a1f);color:#ffffff85;font-size:13px;font-weight:600;white-space:nowrap;box-shadow:inset 0 1px 0 #ffffff14}.wx .k-cockpit .gd>div{font-size:12px;gap:2px}.k-cockpit .gd>div:first-child{border-top-left-radius:11px}
 .k-cockpit .gd>.r{background:radial-gradient(120% 130% at 50% 40%,#dc3029,#c4131f 70%);color:#fff;box-shadow:0 0 14px #ff3b30a0,inset 0 1px 0 #ffffff80}.k-cockpit .gd>.a{background:radial-gradient(120% 130% at 50% 40%,#ffd98a,#f39a12 72%);color:#2b1700;box-shadow:0 0 14px #ffa01f80,inset 0 1px 0 #ffffffa0}.k-cockpit .gd>.no{background:repeating-linear-gradient(135deg,#2c2f36 0 5px,#1b1c21 5px 10px);color:#ffffffb0}.k-cockpit .gd>.ts{color:#fff;background:linear-gradient(#565b66,#393c44)}
-.k-bellboard{background:linear-gradient(#2a3040,#161a24)!important}.k-bellboard .c{position:absolute;top:0;bottom:0;text-align:center}.k-bellboard .pl{position:absolute;left:3px;right:3px;border-radius:5px;background:linear-gradient(#fbf7ea,#ddd5c0);color:#2a2620;display:grid;place-items:center;box-shadow:0 1px 3px #0009,inset 0 0 0 1px #0000001f}.k-bellboard .pl.d{background:linear-gradient(#b9b3a4,#9c9687)}.k-bellboard .sub{position:absolute;left:0;right:0}
-.k-allquiet{background:linear-gradient(160deg,#23423c,#142724)!important}.k-allquiet.bad{background:linear-gradient(160deg,#ee4c3c,#96101d)!important}.k-allquiet.mute{background:linear-gradient(160deg,#4a4d55,#25272c)!important}.k-allquiet.mute .art{opacity:.45;filter:saturate(0)}.k-allquiet .big{letter-spacing:-.045em;font-weight:500}.k-allquiet .pad.r>.nm{text-shadow:none}`;
+.k-bellboard{background:linear-gradient(#2a3040,#161a24)!important}.k-bellboard .c{position:absolute;top:0;bottom:0;text-align:center}.k-bellboard .pl{position:absolute;left:3px;right:3px;border-radius:5px;background:linear-gradient(#fbf7ea,#ddd5c0);color:#2a2620;display:grid;place-items:center;box-shadow:0 1px 3px #0009,inset 0 0 0 1px #0000001f}.k-bellboard .pl.d{background:linear-gradient(#b9b3a4,#9c9687)}.k-bellboard .sub{position:absolute;left:0;right:0}`;

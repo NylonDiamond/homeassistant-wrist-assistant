@@ -7,7 +7,7 @@ import { type TemplateResult, css, html, nothing } from "lit";
 import type { EntityRef } from "../model.js";
 import { checkField, entityField, numberField, segField, textField } from "../editors.js";
 import { uiIcon } from "../ui-icons.js";
-import { liveBookPicks, liveFolderPicks, livePicksFor } from "./live-asks.js";
+import { liveBookPicks, livePicksFor } from "./live-asks.js";
 import { liveEnergyPrefs } from "./live-energy.js";
 import { FOLLOWS_LIGHT_KEY, becomesFollowing } from "./light-color.js";
 import { liveEnergyEntities, liveEntityOf, liveFoundRoles, liveRoleEntities } from "./live-home.js";
@@ -71,9 +71,6 @@ export const LIVE_WORDS = {
   // A baby's tile has room for one.
   firstBaby: "The first one",
   noBook: "The family book cannot be read just now.",
-  noFolder: "No folder",
-  noFolders: "The folders cannot be read just now.",
-  emptyFolders: "No folder of Home Assistant's media has pictures yet. JPG, PNG, WebP and GIF can be shown.",
 } as const;
 
 /** Why there is nothing to tick, by the kind of thing. */
@@ -94,10 +91,7 @@ const LIVE_BOOK_WORDS: Readonly<Record<LiveBookKey, { none: string; gone: string
 const LIVE_LISTS: Readonly<Record<string, string>> = {
   chores: "Children, jobs and rewards are set in the iPhone app: hold this tile there.",
   starchart: "Children, jobs and rewards are set in the iPhone app: hold this tile there.",
-  mealweek: "Dinners are written in the iPhone app: tap a day on this tile there.",
-  chalkmenu: "Dinners are written in the iPhone app: tap a day on this tile there.",
   babylog: "Babies and the log are edited in the iPhone app: hold this tile there.",
-  babyday: "Babies and the log are edited in the iPhone app: hold this tile there.",
 };
 
 /** How many found devices of a role stand by name; the rest are a number. */
@@ -267,17 +261,6 @@ function renderOption(host: TileSettingsHost, face: LiveFace, option: LiveOption
         options: [{ value: "", label: key === "baby" ? LIVE_WORDS.firstBaby : LIVE_WORDS.everybody }, ...(known ? [] : [{ value: held, label: now, disabled: true }]), ...(picks ?? []).map((one) => ({ value: one.value, label: one.name }))],
         selected: held,
       }, (v) => set(v === "" ? null : v))}${says === undefined ? nothing : html`<div class="hint ts-under" role="status">${says}</div>`}`;
-    }
-    case "folder": {
-      const { picks, asking } = liveFolderPicks(host);
-      const held = typeof value === "string" ? value : "";
-      const known = held === "" || picks?.some((one) => one.value === held) === true;
-      const says = asking ? undefined : picks === undefined ? LIVE_WORDS.noFolders : picks.length === 0 ? LIVE_WORDS.emptyFolders : undefined;
-      return html`${menuField(option.label, {
-        options: [{ value: "", label: LIVE_WORDS.noFolder }, ...(known ? [] : [{ value: held, label: picks === undefined ? (asking ? LIVE_WORDS.asking : "The one picked before") : "A folder that is gone", disabled: true }]),
-          ...(picks ?? []).map((one) => ({ value: one.value, label: one.count === undefined ? one.name : `${one.name} (${one.count})` }))],
-        selected: held,
-      }, (v) => set(v === "" ? null : v))}${says === undefined ? why : html`<div class="hint ts-under" role="status">${says}</div>`}`;
     }
     case "page": {
       const pages = watchLinkTargetPages(watchLinkDocument(host), host.pageId, "pageLink");

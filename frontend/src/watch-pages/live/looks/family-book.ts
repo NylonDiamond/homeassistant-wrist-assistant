@@ -1,5 +1,5 @@
-// The family book as the stills read it: the children and their jobs, the
-// dinners, the baby's log. The same rules as in the app (LiveBook.swift): a day
+// The family book as the stills read it: the children and their jobs, and the
+// baby's log. The same rules as in the app (LiveBook.swift): a day
 // is the home's own, nobody picked is everybody, and somebody who is not in the
 // book any more is nobody, never everybody.
 
@@ -127,53 +127,6 @@ export function choresOf(t: LiveDraw): Chores {
   if (child === undefined) return none("gone", isParent);
   // A card of the kind shows one child: it has the most to see.
   return { today, isParent, isAll: kid === "" && children.length > 1 && !t.sample, isPicked: kid !== "" || t.sample, children, child, jobs, mark };
-}
-
-// ── the dinners ──────────────────────────────────────────────────────────
-
-export const FOODS = ["fish", "taco", "pizza", "bowl", "pasta", "burger", "cloche"] as const;
-export type Food = (typeof FOODS)[number];
-export interface Dinner { place: number; day: string; text: string; note: string; food: Food | undefined; isFromCalendar: boolean }
-export interface Dinners { missing?: Missing | undefined; week: readonly Dinner[]; often: readonly string[] }
-
-/** The words of a dish: inside a word, a word of its own, a word's end. The
- * dish goes before what is in it, so a fish soup is a soup. The same lists as
- * the app's (LiveFood). */
-const DISHES: readonly (readonly [Food, inside: readonly string[], whole: readonly string[], ends: readonly string[]])[] = [
-  ["taco", ["burrito", "quesadilla"], ["taco", "tacos"], []],
-  ["pizza", ["pizza", "пицц", "πιτσα"], ["pizze"], []],
-  ["burger", ["burger", "бургер"], [], []],
-  ["pasta", ["spaghetti", "espagueti", "spagetti", "tagliatelle", "linguin", "fettuccin", "bolognes", "carbonara", "спагетти", "макарон"], ["pasta", "pastas", "noodles", "nudeln", "pates", "паста", "makaron"], ["nudeln"]],
-  ["bowl", ["borscht", "borsch", "goulash", "gulasch", "minestron", "eintopf", "борщ"], ["soup", "soups", "stew", "curry", "chili", "ramen", "chowder", "gumbo", "pho", "suppe", "sopa", "soupe", "zuppa", "soep", "suppen", "soppa", "zupa", "суп", "caldo", "rice", "reis", "arroz", "riz", "riso", "risotto"], ["suppe", "soppa", "soep"]],
-  ["fish", ["salmon", "lachs", "saumon", "лосос"], ["fish", "tuna", "cod", "trout", "shrimp", "shrimps", "sushi", "fisch", "fischstabchen", "forelle", "thunfisch", "poisson", "pescado", "pesce", "peixe", "vis", "fisk", "lax", "laks", "ryba", "рыба"], ["fisch"]],
-];
-const SOUPS: ReadonlySet<string> = new Set(["soup", "stew", "curry", "chowder", "soupe", "sopa", "zuppa", "soep"]);
-
-/** What lies on the plate. In doubt the silver cover: never a food nobody
- * wrote. */
-export function foodOf(words: string): Food {
-  const plain = words.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  const tokens = plain.split(/[^\p{L}]+/u).filter((one) => one !== "");
-  const says = ([, inside, whole, ends]: (typeof DISHES)[number]): boolean => inside.some((one) => plain.includes(one)) || tokens.some((token) => whole.includes(token) || ends.some((one) => token.endsWith(one)));
-  const found = DISHES.filter(says).map(([food]) => food);
-  // Rice beside a fish is its side.
-  if (found.includes("bowl") && found.includes("fish") && !tokens.some((token) => SOUPS.has(token) || token.endsWith("suppe") || token.endsWith("soppa"))) return "fish";
-  return found[0] ?? "cloche";
-}
-export const dinnerDay = (one: Dinner, isWide: boolean): string => (one.place === 0 ? "Tonight" : one.place === 1 && isWide ? "Tomorrow" : dayName(one.day, isWide));
-
-export function dinnersOf(t: LiveDraw): Dinners {
-  const calendar = t.role("calendar")[0]?.entity_id;
-  const page = pageOf(t, sampleMeals, () => t.answers.book("meals", { days: 7, ...(calendar === undefined ? {} : { entity_id: calendar }) }));
-  const now = momentOf(t);
-  const today = typeof page === "string" ? clockIn(now).day : todayOf(page, now);
-  const meals = typeof page !== "string" && isRow(page.meals) ? page.meals : {};
-  const week = Array.from({ length: 7 }, (_, place): Dinner => {
-    const day = dayAfter(today, place), meal = isRow(meals[day]) ? (meals[day] as BookRow) : undefined, said = text(meal, "text") ?? "", icon = text(meal, "icon");
-    return { place, day, text: said, note: text(meal, "note") ?? "", food: said === "" ? undefined : FOODS.find((one) => one === icon) ?? foodOf(said), isFromCalendar: text(meal, "from") === "calendar" };
-  });
-  if (typeof page === "string") return { missing: page, week, often: [] };
-  return { week, often: Array.isArray(page.often) ? page.often.filter((one): one is string => typeof one === "string") : [] };
 }
 
 // ── the baby ─────────────────────────────────────────────────────────────
@@ -348,13 +301,6 @@ export function sampleChores(now: Date): BookRow {
     today, is_parent: true, jobs, done, rewards: [],
     kids: [{ id: "mia", name: "Mia", color: "#9A7BFF", points: 85, streak: 6 }, { id: "leo", name: "Leo", color: "#2FB99A", points: 42, streak: 12 }, { id: "ava", name: "Ava", color: "#F5824E", points: 18, streak: 1 }],
   };
-}
-
-/** Seven days from today, two of them with nothing. */
-export function sampleMeals(now: Date): BookRow {
-  const today = clockIn(now).day;
-  const week: readonly (BookRow | undefined)[] = [{ text: "Salmon and rice", note: "Lemons are in the garage" }, { text: "Tacos" }, undefined, { text: "Pizza" }, { text: "At Grandma's", from: "calendar" }, { text: "Tomato soup" }, undefined];
-  return { today, meals: Object.fromEntries(week.flatMap((meal, i) => (meal === undefined ? [] : [[dayAfter(today, i), meal]]))), often: ["Tacos", "Pizza", "Spaghetti", "Tomato soup", "Salmon and rice", "Chicken curry"] };
 }
 
 /** A night and a day of a baby, as if it were 9:41 PM. */

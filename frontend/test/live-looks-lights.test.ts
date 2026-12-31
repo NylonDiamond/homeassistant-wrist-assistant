@@ -6,9 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { LIVE_HOME, LIVE_STATES } from "../dev/live-home.js";
 import { type LiveEntity, LIVE_FACES, liveFace } from "../src/watch-pages/live-tiles.js";
 import { loadLooks } from "../src/watch-pages/live/looks/index.js";
-import { hueName, readLamp, roomIn, sample } from "../src/watch-pages/live/looks/lights-kit.js";
-import { streetOf } from "../src/watch-pages/live/looks/lights-many.js";
-import { sentenceOf } from "../src/watch-pages/live/looks/lights-more.js";
+import { roomIn,  } from "../src/watch-pages/live/looks/lights-kit.js";
 import { hasLetters, signOf } from "../src/watch-pages/live/looks/lights-neon.js";
 import { lightsLooks } from "../src/watch-pages/live/looks/lights.js";
 import { type LiveStillInput, liveDraw, livePicture } from "../src/watch-pages/live/still.js";
@@ -70,14 +68,14 @@ describe("the family", () => {
 });
 
 describe("one lamp", () => {
-  const SOLO = ["pullcord", "brickfire", "waxcandle", "moonlamp", "nightowl", "litnumber", "colorwheel", "lighthouse", "neonname", "irisblades"];
+  const SOLO = ["pullcord", "brickfire", "moonlamp", "nightowl", "litnumber", "neonname"];
   it("says Off, On and Offline, and is quiet when it does not answer", () => {
     for (const face of SOLO) {
       expect(words(drawn(face, [one("light.a", "off", { friendly_name: "Desk", ...WHITE })], false)), face).toContain("|Off|");
       const gone = input(face, [one("light.a", "unavailable", { friendly_name: "Desk" })], false);
       expect([livePicture(gone).cls, words(text(livePicture(gone).body))], face).toEqual([expect.stringContaining("gone"), expect.stringContaining("Offline")]);
     }
-    for (const face of ["pullcord", "brickfire", "lighthouse", "neonname"]) {
+    for (const face of ["pullcord", "brickfire", "neonname"]) {
       const plain = drawn(face, [one("light.a", "on", { friendly_name: "Desk", supported_color_modes: ["onoff"] })], false);
       expect(words(plain), face).toContain("|On|");
       expect(plain, face).not.toContain('class="rail"');
@@ -94,42 +92,6 @@ describe("one lamp", () => {
   it("has the line of colors only for a light with colors", () => {
     expect(drawn("nightowl", [one("light.a", "on", WHITE)], false)).not.toContain("rail");
     expect(drawn("nightowl", [one("light.a", "on", COLOR)], false)).toContain("--x:58.8%");
-  });
-
-  it("names its color, and White when it is white", () => {
-    expect(words(drawn("colorwheel", [one("light.a", "on", COLOR)], false))).toContain("|Blue|");
-    expect(words(drawn("colorwheel", [one("light.a", "on", { ...COLOR, color_mode: "color_temp" })], false)).match(/\|White(?=\|)/g)).toHaveLength(2);
-    expect([0, 20, 60, 120, 190, 230, 270, 320, 350].map(hueName)).toEqual(["Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple", "Pink", "Red"]);
-  });
-
-  it("burns at its full height as a candle, for the home does not say how long", () => {
-    const on = words(drawn("waxcandle", [one("light.a", "on", WHITE)], false));
-    expect(on).toContain("|On|");
-    expect(on).not.toContain("min");
-  });
-});
-
-describe("the sentence", () => {
-  const say = (attributes: Record<string, unknown>, state = "on", low?: number, high?: number) => sentenceOf(readLamp(one("light.a", state, attributes), "Desk"), low, high).map((p) => `${p.dots ? "*" : ""}${p.text}${p.end ?? ""}`).join(" ");
-  it("ends where the lamp ends", () => {
-    expect(say(WHITE)).toBe("is *half bright and *warm.");
-    expect(say({ ...WHITE, brightness: 8 })).toBe("is *dim and *warm.");
-    expect(say({ brightness: 255, supported_color_modes: ["brightness"] })).toBe("is *fully on.");
-    expect(say({ supported_color_modes: ["onoff"] })).toBe("is *on.");
-    expect(say(COLOR)).toBe("is *fully on and *blue.");
-    expect(say({ ...COLOR, supported_color_modes: ["hs"] })).toBe("is *fully on and blue.");
-    expect(say(WHITE, "off")).toBe("is *off.");
-    expect(say({}, "unavailable")).toBe("is *offline.");
-    // A lamp that is never as warm as a candle.
-    expect(say({ ...WHITE, color_temp_kelvin: 2200 }, "on", 3000, 6500)).toBe("is *half bright and *soft.");
-  });
-
-  it("gives up words of a long name, never those a tap changes", () => {
-    const long = words(drawn("lampsentence", [one("light.a", "on", { ...WHITE, friendly_name: "Upstairs Guest Bathroom Mirror Light" })], false, [12, 4, 198, 61], "watch"));
-    expect(long).toContain("|Light|");
-    expect(long).not.toContain("|Upstairs|");
-    expect(long).toContain("|half bright|");
-    expect(long).toContain("|warm|");
   });
 });
 
@@ -153,34 +115,16 @@ describe("the neon name", () => {
 describe("several lamps", () => {
   const lamps = [one("light.a", "on", WHITE), one("light.b", "off", WHITE), one("light.c", "unavailable", {})];
   it("do not count one that does not answer, and mark it", () => {
-    for (const [face, says] of [["townhouses", "|1 light on|"], ["lampdots", "|1 on|"], ["chandelier", "|1 of 2|"], ["stainedglass", "|1 on|"]] as const) {
-      const markup = drawn(face, lamps, true);
-      expect(words(markup), face).toContain(says);
-      expect(markup.match(/\[exclamationmark\.triangle\.fill\]/g), face).toHaveLength(1);
-      expect(words(drawn(face, [lamps[2]!], true)), face).toContain("|Offline|");
-    }
+    const markup = drawn("lampdots", lamps, true);
+    expect(words(markup)).toContain("|1 on|");
+    expect(markup.match(/\[exclamationmark\.triangle\.fill\]/g)).toHaveLength(1);
+    expect(words(drawn("lampdots", [lamps[2]!], true))).toContain("|Offline|");
   });
 
   it("are the lamps of a group, none of them twice", () => {
     const group = one("light.all", "on", { ...WHITE, entity_id: ["light.a", "light.b"] });
     const all = [group, lamps[0]!, lamps[1]!];
     expect(words(drawn("lampdots", all, true))).toContain("|1 on|");
-    // A tile of the group itself: its bulbs.
-    expect(words(drawn("chandelier", all, false))).toContain("|1 of 2|");
-  });
-
-  it("stand in houses by their room, those of no room last", () => {
-    const street = words(drawn("townhouses", [one("light.x", "on", WHITE), one("light.k", "on", WHITE)], true, undefined, undefined, { "light.k": "Kitchen" }));
-    expect(street).toContain("|2 lights on|");
-    expect(street.indexOf("Kitchen")).toBeLessThan(street.indexOf("Other"));
-  });
-
-  it("keep the houses with the most lights, in their order", () => {
-    const house = (name: string, count: number, other = false) => ({ name, other, front: 0, lamps: Array.from({ length: count }, () => sample("L", 50, 2700)) });
-    const all = [house("A", 1), house("B", 3), house("C", 1), house("D", 2), house("E", 1), house("F", 4), house("Other", 9, true)];
-    expect(streetOf(all, false).map((one) => one.name)).toEqual(["A", "B", "C", "D", "F"]);
-    expect(streetOf(all, true).map((one) => [one.name, one.front])).toEqual([["B", 1], ["D", 3], ["F", 4]]);
-    expect(streetOf([all[0]!, all[6]!], false).map((one) => one.name)).toEqual(["A", "Other"]);
   });
 
   it("shorten a room at a whole word", () => {

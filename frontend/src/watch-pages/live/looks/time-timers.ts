@@ -1,11 +1,10 @@
-// The stills of an egg timer and of a candle that burns down with a timer. The
-// mock's drawings are "ti3egg" and "ti3candle".
+// The still of an egg timer. The mock's drawing is "ti3egg".
 
 import { html, nothing } from "lit";
 import { wordsWidth } from "../fit.js";
 import { type LiveDraw, type LiveStill, artId, clamp, isGone } from "../kit.js";
 import { type Clock, clockOf } from "../timer.js";
-import { F, drawing, nameIn, subIn } from "./time-kit.js";
+import { F, drawing, nameIn } from "./time-kit.js";
 
 const { sin, cos, sqrt, PI } = Math;
 
@@ -83,54 +82,4 @@ export const eggtimer: LiveStill = (t) => {
   };
 };
 
-// ── a candle that burns down ─────────────────────────────────────────────
-
-export interface Candle { lit: boolean; gone: boolean; height: number; rings: number[]; title: string; sub: string; short: string }
-const leftWords = (seconds: number): string => (seconds < 60 ? `${Math.max(0, Math.ceil(seconds))} s` : `${Math.round(seconds / 60)} min`);
-
-/** The whole height is an hour, or the timer's length where that is longer,
- * with a ring for every ten minutes still to burn (thirty over two hours). */
-export function candleOf(s: Run): Candle {
-  const full = Math.max(3600, s.length, s.left);
-  const step = full > 7200 ? 1800 : 600;
-  const done = s.mode === "done" || s.gone;
-  const rings: number[] = [];
-  // Not one at the very top: that is where it burns.
-  for (let at = step; !done && at < s.left - 59; at += step) rings.push(at / full);
-  const time = leftWords(s.left);
-  const [title, sub] = s.gone ? [s.name, "Offline"] : s.mode === "run" ? [`${time} left`, s.name] : s.mode === "pause" ? ["Blown out", `${time} to go`] : s.mode === "done" ? ["Burned down", s.name] : ["Off", s.left < 1 ? s.name : time];
-  return { lit: !s.gone && s.mode === "run", gone: s.gone, height: s.gone ? 0.5 : done ? 0 : clamp(s.left / full, 0, 1), rings, title, sub, short: s.gone ? "Offline" : s.mode === "run" ? time : s.mode === "idle" ? "Off" : "Out" };
-}
-const candleIn = (t: LiveDraw): Candle => candleOf(runOf(t, "Bedtime", 2520, 3600));
-
-export const candletimer: LiveStill = (t) => {
-  const b = t.box;
-  const [w, W, H] = [b.watch, b.w, b.h];
-  const s = candleIn(t);
-  const u = w ? 0.62 : 1;
-  const cx = W / 2;
-  const cw = w ? 25 : 40;
-  const by = H - (w ? 37 : 68);
-  const full = by - (w ? 30 : 52);
-  const h = Math.max(5, full * s.height);
-  const top = by - h;
-  const id = artId("candle");
-  const [l, r] = [cx - cw / 2, cx + cw / 2];
-  const rings = s.rings.map((at) => `<path d="M${F(l)} ${F(by - full * at)}q${cw / 2} ${5 * u} ${cw} 0" fill="none" stroke="#a5432a" stroke-width="${2.2 * u}" opacity=".8"/>`).join("");
-  const body = `M${F(l)} ${F(top)}V${F(by)}q${cw / 2} ${9 * u} ${cw} 0V${F(top)}z`;
-  const drip = h > 26 * u ? `<path d="M${F(r - 9 * u)} ${F(top)}h${9 * u}v${F(Math.min(24 * u, h * 0.5))}q${-2.5 * u} ${7 * u} ${-5 * u} 0V${F(top + 8 * u)}q${-u} ${-3 * u} ${-4 * u} ${-4 * u}z" fill="${s.lit ? "#ffe7b8" : "#dfd3bf"}"/>` : "";
-  const flame = s.lit ? `<path d="M${F(cx + 1)} ${F(top - 4 * u)}c${-13 * u} 0 ${-11 * u} ${-14 * u} ${-5 * u} ${-21 * u}q${4 * u} ${-5 * u} ${5 * u} ${-13 * u}q${2 * u} ${8 * u} ${6 * u} ${13 * u}c${6 * u} ${8 * u} ${6 * u} ${21 * u} ${-6 * u} ${21 * u}z" fill="url(#${id}f)"/><path d="M${F(cx + 1)} ${F(top - 5 * u)}c${-6 * u} 0 ${-5 * u} ${-8 * u} 0 ${-15 * u}c${5 * u} ${7 * u} ${6 * u} ${15 * u} 0 ${15 * u}z" fill="#fff6d8"/>` : "";
-  const art = `<defs><radialGradient id="${id}g"><stop stop-color="#ffb14a" stop-opacity=".62"/><stop offset=".4" stop-color="#ff8f2e" stop-opacity=".2"/><stop offset="1" stop-color="#ff7a1c" stop-opacity="0"/></radialGradient><linearGradient id="${id}w" x2="0" y2="1"><stop stop-color="${s.lit ? "#ffe0a4" : "#d8cbb6"}"/><stop offset="${F(Math.min(0.9, (34 * u) / h))}" stop-color="${s.lit ? "#f3d2a0" : "#cfc2ad"}"/><stop offset="1" stop-color="#bca98d"/></linearGradient><linearGradient id="${id}s"><stop stop-color="#000" stop-opacity=".34"/><stop offset=".3" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient><linearGradient id="${id}f" x2="0" y2="1"><stop stop-color="#ffdf7a"/><stop offset=".55" stop-color="#ffb02e"/><stop offset="1" stop-color="#ff7a1c"/></linearGradient><linearGradient id="${id}b"><stop stop-color="#6b4f22"/><stop offset=".35" stop-color="#f0cf86"/><stop offset="1" stop-color="#5d431a"/></linearGradient></defs>
-  ${s.lit ? `<circle cx="${F(cx)}" cy="${F(top - 18 * u)}" r="${F(Math.max(W, H * 0.7) * 0.95)}" fill="url(#${id}g)"/>` : ""}
-  <ellipse cx="${F(cx)}" cy="${F(by + 6 * u)}" rx="${40 * u}" ry="${9 * u}" fill="url(#${id}b)"/><ellipse cx="${F(cx)}" cy="${F(by + 3.5 * u)}" rx="${36 * u}" ry="${7 * u}" fill="#7d5c28"/><circle cx="${F(cx + 42 * u)}" cy="${F(by + 2 * u)}" r="${7 * u}" fill="none" stroke="url(#${id}b)" stroke-width="${3.4 * u}"/>
-  <path d="${body}" fill="url(#${id}w)"/>${rings}<path d="${body}" fill="url(#${id}s)"/>
-  ${drip}<ellipse cx="${F(cx)}" cy="${F(top)}" rx="${cw / 2}" ry="${5 * u}" fill="${s.lit ? "#ffeec4" : "#e3d8c5"}"/><ellipse cx="${F(cx)}" cy="${F(top + 0.6)}" rx="${cw * 0.32}" ry="${2.8 * u}" fill="${s.lit ? "#ffcf78" : "#c9bca6"}"/>
-  <path d="M${F(cx)} ${F(top)}q${0.5 * u} ${-5 * u} ${1.5 * u} ${-8 * u}" stroke="#2b1c14" stroke-width="${2.2 * u}" stroke-linecap="round" fill="none"/>${flame}`;
-  const px = W - (w ? 16 : 20);
-  return { cls: s.lit ? "on" : s.gone ? "gone" : "", body: html`${drawing(b, art)}<div class="pad" style=${`text-align:center;padding-left:${w ? 8 : 10}px;padding-right:${w ? 8 : 10}px`}><div class="end">${w ? nameIn(b, s.short, px, "", "nm ink") : html`${nameIn(b, s.title, px, "", "nm ink")}${subIn(b, s.sub, px)}`}</div></div>` };
-};
-
 // ── in a whole style ─────────────────────────────────────────────────────
-
-export const TIMER_LOOK_STYLES = `
-.root .k-candletimer{background:linear-gradient(#1c1613,#0f0c0b)}`;

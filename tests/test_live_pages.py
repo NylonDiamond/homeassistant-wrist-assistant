@@ -22,7 +22,7 @@ from typing import Any
 import pytest
 import test_home_map_page_add as base
 from live_home_more_rows import MORE_AREAS, full_home
-from live_home_pages_rows import PAGE_AREAS, PAGE_ENERGY, pages_home
+from live_home_pages_rows import HOURLY, PAGE_AREAS, PAGE_ENERGY, pages_home
 from live_home_rows import AREAS, DIM, ENERGY, FLOORS, mock_home, thing
 from live_home_subject_rows import BOOK, SUBJECT_AREAS, subjects_home
 
@@ -68,15 +68,15 @@ def _ids():
     return make
 
 
-def _home(lib, rows=None, states=None, areas=AREAS, floors=FLOORS, energy=ENERGY, without=(), book=None):
+def _home(lib, rows=None, states=None, areas=AREAS, floors=FLOORS, energy=ENERGY, without=(), book=None, hourly=()):
     if rows is None:
         rows, states = mock_home(without)
-    return lib.home.Home(rows, states, areas, floors, energy, book)
+    return lib.home.Home(rows, states, areas, floors, energy, book, hourly)
 
 
-def _of(lib, *things, areas=(), energy=None, book=None):
+def _of(lib, *things, areas=(), energy=None, book=None, hourly=()):
     rows, states = [row for row, _ in things], {row["id"]: state for row, state in things}
-    return _home(lib, rows, states, list(areas), [], energy, book=book)
+    return _home(lib, rows, states, list(areas), [], energy, book=book, hourly=hourly)
 
 
 def _page(lib, home, name, kind, **more):
@@ -864,9 +864,9 @@ def test_the_fixture_is_what_this_code_makes(lib) -> None:
     rows, states = full_home()
     more = _home(lib, rows, states, MORE_AREAS)
     rows, states = pages_home()
-    third = _home(lib, rows, states, PAGE_AREAS, energy=PAGE_ENERGY, book=BOOK)
+    third = _home(lib, rows, states, PAGE_AREAS, energy=PAGE_ENERGY, book=BOOK, hourly=HOURLY)
     rows, states = subjects_home()
-    last = _home(lib, rows, states, SUBJECT_AREAS, energy=PAGE_ENERGY, book=BOOK)
+    last = _home(lib, rows, states, SUBJECT_AREAS, energy=PAGE_ENERGY, book=BOOK, hourly=HOURLY)
     homes = {**dict.fromkeys(lib.tiles.PAGES, last), **dict.fromkeys(lib.looks.LOOK_LAYOUTS, third), **dict.fromkeys(lib.more.MORE_LAYOUTS, more), **dict.fromkeys(_NAMES, home)}
     make = _ids()
     given: dict[str, Any] = {

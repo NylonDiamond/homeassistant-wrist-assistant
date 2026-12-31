@@ -69,7 +69,7 @@ describe("the devices of the later looks", () => {
   });
 
   it("ask which car for every look of a car, and offer none in a home without one", () => {
-    expect(["car", "walnutdash", "reachring", "doorhooks", "chargepump"].map((id) => liveAsksCar(liveFace(id)!))).toEqual([true, true, true, false, false]);
+    expect(["car", "walnutdash", "reachring", "doorhooks", "plug"].map((id) => liveAsksCar(liveFace(id)!))).toEqual([true, true, true, false, false]);
     const battery = { ...e("sensor.phone_battery", "60", { device_class: "battery", unit_of_measurement: "%" }), device: "phone" };
     for (const id of ["car", "walnutdash", "reachring"]) expect(liveFaceOffered(home([battery]), liveFace(id)!), id).toBe(false);
   });

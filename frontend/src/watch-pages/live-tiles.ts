@@ -17,7 +17,7 @@ export type LiveDevice = "iphone" | "watch";
 /** Columns by rows. */
 export type LiveSize = readonly [number, number];
 /** Where a role is looked for when the person picked nothing. */
-export type LiveFind = "members" | "device" | "area" | "home" | "energy" | "ask";
+export type LiveFind = "device" | "area" | "home" | "energy" | "ask";
 
 /** One kind of entity a face is for, or `none`: a tile with a `live.` id. */
 export interface LiveFit {
@@ -40,8 +40,6 @@ export interface LiveFit {
   lists?: Record<string, string[]>;
   /** Its number is in one of these units. */
   units?: string[];
-  /** A group that says what is in it. */
-  group?: true;
   first?: true;
 }
 
@@ -89,7 +87,7 @@ export interface LiveChoice {
   heat?: number;
 }
 
-export type LiveOptionKind = "choice" | "several" | "switch" | "number" | "marks" | "area" | "page" | "entities" | "sources" | "steps" | "text" | "date" | "book" | "folder";
+export type LiveOptionKind = "choice" | "several" | "switch" | "number" | "marks" | "area" | "page" | "entities" | "sources" | "steps" | "text" | "date" | "book";
 export type LiveValue = string | number | boolean | string[];
 
 /** The lists of the family book an option of kind `book` picks from. */
@@ -131,10 +129,12 @@ export interface LiveSlideSet {
   id: string;
   label: string;
   domains: string[];
-  /** The face whose slide sets it, and which of its two; without them only a
-   * plain tile has it. */
+  /** The face whose slide sets it, and which of its two; with neither this nor
+   * `circle` only a plain tile has it. */
   face?: string;
   way?: "x" | "y";
+  /** A slide of no face: round the circle of 24 colors. */
+  circle?: "colors";
   set?: Record<string, string>;
   /** Other names the faces have for it. */
   same?: string[];
@@ -167,8 +167,6 @@ export interface LiveFace {
   color: string;
   colors?: Record<string, string>;
   feel: LiveFeel;
-  /** Month and day, then month and day: offered only between them. */
-  season?: [number, number, number, number];
   partOf?: string;
   fits: LiveFit[];
   with: LiveRole[];
@@ -321,7 +319,6 @@ function fitHolds(fit: LiveFit, entity: LiveEntity, roles: ReadonlySet<string>):
   if (fit.attributes && !fit.attributes.every((key) => entity.attributes !== undefined && key in entity.attributes)) return false;
   if (fit.lists && !Object.entries(fit.lists).every(([key, values]) => attributeList(entity, key).some((one) => values.includes(one)))) return false;
   if (fit.units && !fit.units.includes(entity.attributes?.unit_of_measurement as string)) return false;
-  if (fit.group && attributeList(entity, "entity_id").length === 0) return false;
   return !fit.roles || fit.roles.every((role) => roles.has(role));
 }
 
@@ -365,28 +362,7 @@ export function liveStart(entity: LiveEntity, found: readonly string[] = [], off
   return { face: face !== undefined && liveFaceFits(face, entity, found) ? face : liveModernFace(first, entity, off) };
 }
 
-/** Month and day as one number, in the home's own time zone. */
-function dayOf(now: Date, timeZone: string | undefined): number {
-  try {
-    const parts = new Intl.DateTimeFormat("en-US", { month: "numeric", day: "numeric", ...(timeZone === undefined ? {} : { timeZone }) }).formatToParts(now);
-    const of = (type: string) => Number(parts.find((part) => part.type === type)?.value);
-    return of("month") * 100 + of("day");
-  } catch {
-    // A zone this browser does not know.
-    return (now.getMonth() + 1) * 100 + now.getDate();
-  }
-}
-
-/** Whether the face is offered today. One that is on a tile stays all year. */
-export function liveInSeason(face: LiveFace, timeZone?: string, now = new Date()): boolean {
-  if (face.season === undefined) return true;
-  const [fromMonth, fromDay, toMonth, toDay] = face.season;
-  const day = dayOf(now, timeZone), from = fromMonth * 100 + fromDay, to = toMonth * 100 + toDay;
-  // Over New Year the last day stands before the first.
-  return from <= to ? day >= from && day <= to : day >= from || day <= to;
-}
-
-/** Every face for the entity, its first one in front, whatever the season. */
+/** Every face for the entity, its first one in front. */
 export function liveFacesFor(entity: LiveEntity, found: Iterable<string> = []): LiveFace[] {
   const roles = new Set(found);
   const first = liveFirstFace(entity, roles);
@@ -559,12 +535,6 @@ const CLASSED: ReadonlySet<string> = new Set(["sensor", "binary_sensor", "cover"
 export function liveRoleFound(role: LiveRole, places: Partial<Record<LiveFind, readonly LiveEntity[]>>, own?: LiveEntity): string[] {
   for (const place of role.find) {
     if (place === "ask") continue;
-    // A group names what is in it: no word and no class is asked of these.
-    if (place === "members") {
-      const members = own === undefined ? [] : attributeList(own, "entity_id").filter((id) => role.domains.includes(tileKind(id)));
-      if (members.length > 0) return role.many ? members : members.slice(0, 1);
-      continue;
-    }
     const fits = (places[place] ?? [])
       .filter((entity) => !liveIsApart(role, own, entity))
       .map((entity) => ({ id: entity.entity_id, score: roleScore(role, entity), far: strays(role, own, entity), kind: role.many ? 0 : role.domains.indexOf(tileKind(entity.entity_id)), name: nameText(entity) }))
@@ -614,7 +584,6 @@ export function liveOptionAccepts(option: LiveOption, value: unknown): LiveValue
     // An id the book has no more stays: the tile then shows nobody. Read as
     // none it would show everybody.
     case "book":
-    case "folder":
       return typeof value === "string" && value !== "" ? value : undefined;
     case "text":
       return typeof value === "string" ? value.trim().slice(0, option.max) : undefined;
@@ -773,19 +742,18 @@ export function liveWithoutPages(tile: WatchPageTile, gone: (pageId: string) => 
  * the look it had before. */
 const SECRET_KEYS: ReadonlySet<string> = new Set(LIVE_FACES.flatMap((face) => face.set.filter((option) => option.secret).map((option) => option.key)));
 
-/** What only this home knows: who of the family book, and a folder of its
- * pictures. */
-const HOME_KEYS: readonly string[] = [...LIVE_BOOK_KEYS, "folder"];
+/** What only this home knows: who of the family book. */
+const HOME_KEYS: readonly string[] = LIVE_BOOK_KEYS;
 
-/** The tile without a password typed on it, without who of the family book it
- * is about and without its folder of pictures, for a page that leaves the home: shared, exported or sent to the
+/** The tile without a password typed on it and without who of the family book it
+ * is about, for a page that leaves the home: shared, exported or sent to the
  * gallery. The very tile when it has none. The
  * integration does the same (`live_tiles.strip_secrets`). */
 export function liveWithoutSecrets(tile: WatchPageTile): WatchPageTile {
   let out = tile;
   const live = readLive(tile);
   // Another face may have words under such a key ("Who it calls").
-  const words = new Set((live.face === undefined ? undefined : liveFace(live.face))?.set.filter((option) => option.kind !== "book" && option.kind !== "folder").map((option) => option.key));
+  const words = new Set((live.face === undefined ? undefined : liveFace(live.face))?.set.filter((option) => option.kind !== "book").map((option) => option.key));
   const isPrivate = (key: string) => SECRET_KEYS.has(key) || (HOME_KEYS.includes(key) && !words.has(key));
   for (const key of Object.keys(live.set)) if (isPrivate(key)) out = changePart(out, "set", key, undefined);
   return out;

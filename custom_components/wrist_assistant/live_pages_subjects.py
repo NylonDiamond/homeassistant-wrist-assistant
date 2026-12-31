@@ -112,7 +112,7 @@ def _reads(row: Row) -> bool:
 
 
 def _glucose(home: Home) -> Row | None:
-    return _first(row for row in home.of("sensor") if face_fits("steadyriver", row))
+    return _first(row for row in home.of("sensor") if face_fits("glucose", row))
 
 
 def _scale(home: Home) -> Row | None:
@@ -125,7 +125,7 @@ def _scale(home: Home) -> Row | None:
 
 
 def _blocker(home: Home) -> Row | None:
-    return _first(row for row in home.of("switch") if face_fits("mothlamp", row) and not opens(row))
+    return _first(row for row in home.of("switch") if face_fits("adblock", row) and not opens(row))
 
 
 def _seat(home: Home, wanted: Callable[[str], Any]) -> str | None:
@@ -232,13 +232,12 @@ def _health(m: Maker, _pick: Any) -> list[Band]:
     home = m.home
     if home.book is None:
         return []
-    out = _rows(m, _of(m, _glucose(home), "steadyriver", phone=((12, 8), (12, 6)), watch=((12, 10), (12, 7)), label="Blood Sugar", in_room=False))
+    out = _rows(m, _of(m, _glucose(home), "glucose", phone=((12, 8), (12, 6)), watch=((12, 10), (12, 7)), label="Blood Sugar", in_room=False))
     medicines = _rows(m, _whole(m, m.free("medicines", "Medicines"), (12, 7) if m.phone else (12, 8)))
     if not out and _held(home, "medicines"):
         # What to take next is what the page is about then.
         out, medicines = medicines, []
-    asleep, look = _last_night(m)
-    night = _of(m, asleep, look,
+    night = _of(m, _last_night(m), "sleepnight",
                 phone=((12, 4),) if out else ((12, 7),), watch=((12, 5),) if out else ((12, 8),), label="Last Night", in_room=False)
     out += _rows(m, night) + medicines
     scale = _of(m, _scale(home), "stepscale", phone=((6, 4),), watch=((6, 5), (12, 3)), label="Weight", in_room=False)
@@ -292,24 +291,24 @@ def _lab(m: Maker, _pick: Any) -> list[Band]:
     rack = _of(m, _first(meters), "glowtubes", phone=((6, 4), (12, 2)), watch=((12, 3),), label="Rack Power", in_room=False)
     internet = _finds(m, "internet", "Internet", "down", "up", "online")
     printer = _printer(m) if m.phone else None
-    moth = _of(m, blocker, "mothlamp", phone=((6, 4), (12, 5)), watch=((6, 5), (12, 6)), in_room=False)
+    ads = _of(m, blocker, "adblock", phone=((6, 4), (12, 5)), watch=((6, 5), (12, 6)), in_room=False)
     if servers is None:
         # The ad blocker is the first thing then.
-        moth = _of(m, blocker, "mothlamp", phone=((12, 5),), watch=((12, 6),), in_room=False)
-        out += _rows(m, moth)
-        moth = None
+        ads = _of(m, blocker, "adblock", phone=((12, 5),), watch=((12, 6),), in_room=False)
+        out += _rows(m, ads)
+        ads = None
     net = _whole(m, internet, (6, 5) if m.phone else (6, 6))
     if m.phone:
-        out += _rows(m, net, _whole(m, printer, (6, 5))) + _rows(m, moth, rack)
+        out += _rows(m, net, _whole(m, printer, (6, 5))) + _rows(m, ads, rack)
     else:
-        out += _rows(m, net, moth) + _rows(m, rack)
+        out += _rows(m, net, ads) + _rows(m, rack)
     out += wide(_finds(m, "updates", "Updates", "updates"), _low(m))
     if m.phone:
         out += wide(_finds(m, "batteries", "Batteries", "batteries"), 4)
-    ink = _first(row for row in home.of("sensor") if face_fits("inkbottles", row))
+    ink = _first(row for row in home.of("sensor") if face_fits("inklevels", row))
     name = str(ink.get("device_name") or "") if ink is not None else ""
     return out + _rows(
-        m, _of(m, ink, "inkbottles", phone=((12, 5),), watch=((12, 6),), label=name if 0 < len(name) <= 24 else "Printer Ink"),
+        m, _of(m, ink, "inklevels", phone=((12, 5),), watch=((12, 6),), label=name if 0 < len(name) <= 24 else "Printer Ink"),
     )
 
 

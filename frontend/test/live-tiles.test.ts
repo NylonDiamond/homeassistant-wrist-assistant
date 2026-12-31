@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import raw from "../src/watch-pages/live-tiles.json";
 import {
   LIVE_FACES, LIVE_FEELS, LIVE_ID_PREFIX, LIVE_PAGES, type LiveEntity, type LiveFace, type LiveHome, type LiveOption, isLiveEntityId,
-  liveChoiceFor, liveFace, liveFaceFits, liveFacesFor, liveFacesWithoutEntity, liveFirstFace, liveHasWord, liveInSeason, liveIsLook, liveMark,
+  liveChoiceFor, liveFace, liveFaceFits, liveFacesFor, liveFacesWithoutEntity, liveFirstFace, liveHasWord, liveIsLook, liveMark,
   liveOption, liveOptionAccepts, liveOptionShows, liveOptionValue, livePage, livePageMissing, liveRole, liveRoleFound, liveRoleOffers,
   liveSizeFits, liveTileFace, liveTileFaces, readLive, setLiveFace, setLiveOption, setLiveRole,
 } from "../src/watch-pages/live-tiles.js";
@@ -14,42 +14,34 @@ import type { WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model
 
 const FACES = ["light", "lamp", "dimmer", "roundlight", "lightlevels", "lightcolors", "roomlights", "lock", "garagedoor", "bolt", "letin", "alldoors", "room",
   "scenes", "climate", "climode", "heatpull", "heatsteps", "heatpresets", "heatrooms", "heatday", "shade", "shadebuttons", "shadeslider", "shadestops",
-  "curtain", "awning", "shaderow", "fan", "fanspeeds", "fanlight", "number", "select", "humid", "heater", "valve", "vacuum", "camera", "camact", "camlog",
+  "curtain", "awning", "shaderow", "fan", "fanspeeds", "fanlight", "number", "select", "humid", "heater", "valve", "vacuum", "camera", "camact",
   "weather", "sensor", "temps", "calendar", "energy", "usebar", "daychart", "plug", "rocker", "toggle", "push", "onfor", "sliderun", "automation", "fourkeys",
-  "appliance", "printer", "packages", "petfeeder", "pool", "plants", "guestwifi", "internet", "batteries", "updates", "nursery", "tv", "record", "knob",
+  "appliance", "printer", "packages", "petfeeder", "pool", "plants", "guestwifi", "internet", "batteries", "updates", "tv", "record", "knob",
   "speakers", "tvrockers", "inputs", "keys", "apps", "person", "map", "opening", "still", "alarm", "house", "routine", "timer", "wakeup", "count", "daysuntil",
   "trashday", "sunpath", "todo", "car", "cabin", "head"];
 /** The later looks, by board. */
 const LOOKS: Readonly<Record<number, string>> = {
-  41: "townhouses pullcord brickfire waxcandle moonlamp nightowl lampdots chandelier litnumber stainedglass colorwheel " +
-    "lighthouse lampsentence neonname irisblades shelfstrip",
-  42: "streetdoor drawbridge housefront keypins zipper doorhanger fridgeajar vaultbars sunpatch flowershutters lightcrack " +
-    "sleepyhouse catflap waxseal moonshade doorplan",
-  43: "radiator galileo warmwords cozycat fogwindow acribbons paintcard heatroller glasskettle colorchip knitblanket twoneedles " +
-    "paperfan heatclothes hazeview bedhalves teststrip",
-  44: "tunerdial cassette vumeter wirebirds woofer coverframe fortissimo dinnerbell rabbit bigtitle jukebox setlist patchcables " +
-    "musicbox recordcrate sleepsounds",
-  45: "marquee tubetv filmleader slimremote reelpick velvetnight channelpad colorcard soundbar projector cinemaseats gamepad " +
-    "sleepcircle bronzekeys filmticket screenhearts",
-  46: "famclock luggage harbor almosthome homeline doormat citylines roadsign littlehouse initials inorout postcard catbasket " +
-    "doorhooks dinnertable dogwalk dayribbons phoneshelf footsteps",
-  47: "steelsafe keyswitch guarddog laserbeams underglass beacon helpcord canary smokelamp peephole snapprints videowall puddle " +
-    "cockpit bellboard allquiet",
-  48: "suntree spinningmeter cheaphills glowjar nightcandle sunorange watermain bathtub inkchart daybill chargepump yesno " +
-    "monthquilt tapelimit oddoneout serverrack",
-  49: "skysentence umbrella peakweek barometer alpinehouse dressedbear woolyear dandelion tideboat moonphase snowglobe " +
-    "frontpage pixelsky sunclock windsock yeartree",
-  50: "flipclock wordclock eggtimer roundclock greeting worldclock familylines candletimer horizondays stationboard receiptlist " +
-    "fridgedoor birthdaycake handtally adventstreet",
-  51: "cutglass latticepie magnetdoor dishsign stepscale washline sandrake robotmood walnutdash flipkey reachring frostglass " +
-    "thirstbeds aquaglass hencoop weeklids nightdive",
-  52: "brassplate wordrings eclipse knifeswitch cardhand glowtubes spiritlevel marblejar litsign litwords hundreddots telegraph " +
-    "datestamp scenedice woodruler arcadestick",
-  53: "gamescore stadiumboard photoframe photofull announce intercom",
-  54: "chores starchart mealweek chalkmenu babylog babyday",
-  55: "glucose steadyriver standdesk deskside medicines pillbottles",
+  41: "pullcord brickfire moonlamp nightowl lampdots litnumber neonname shelfstrip",
+  42: "streetdoor drawbridge housefront keypins fridgeajar sunpatch flowershutters lightcrack catflap moonshade " +
+    "doorplan",
+  43: "radiator warmwords fogwindow acribbons heatroller glasskettle colorchip knitblanket hazeview bedhalves teststrip",
+  44: "tunerdial cassette vumeter woofer dinnerbell rabbit bigtitle sleepsounds",
+  45: "marquee tubetv filmleader slimremote reelpick velvetnight channelpad colorcard soundbar projector bronzekeys",
+  46: "homeline doormat citylines roadsign littlehouse initials inorout postcard catbasket doorhooks dayribbons " +
+    "phoneshelf footsteps",
+  47: "keyswitch underglass beacon helpcord smokelamp videowall puddle cockpit bellboard",
+  48: "cheaphills watermain bathtub inkchart daybill monthquilt oddoneout serverrack",
+  49: "umbrella peakweek dressedbear dandelion tideboat moonphase pixelsky sunclock windsock",
+  50: "flipclock eggtimer roundclock worldclock familylines horizondays stationboard receiptlist birthdaycake handtally",
+  51: "latticepie magnetdoor dishsign stepscale sandrake robotmood walnutdash flipkey reachring thirstbeds aquaglass " +
+    "hencoop weeklids",
+  52: "brassplate wordrings eclipse knifeswitch cardhand glowtubes spiritlevel marblejar litsign litwords hundreddots " +
+    "telegraph datestamp scenedice woodruler arcadestick",
+  53: "gamescore stadiumboard announce intercom",
+  54: "chores starchart babylog",
+  55: "glucose standdesk deskside medicines pillbottles",
   56: "grill steakcut tank realtank sauna saunaglass",
-  57: "litterbox litterglobe adblock mothlamp inklevels inkbottles",
+  57: "litterbox litterglobe adblock inklevels",
   60: "heatlevel printjob solarday serverload",
   59: "poolnow plantbeds trashnext finditem windnow",
   58: "airnow whitenoise bigclock fill weight sleepnight",
@@ -81,7 +73,7 @@ function words(): [string, string][] {
 
 describe("the table", () => {
   it("has every face and page once", () => {
-    expect(LIVE_FACES).toHaveLength(332);
+    expect(LIVE_FACES).toHaveLength(253);
     expect(LIVE_FACES.filter((f) => !liveIsLook(f)).map((f) => f.id).sort()).toEqual([...FACES].sort());
     for (const [board, ids] of Object.entries(LOOKS)) expect(LIVE_FACES.filter((f) => f.board === Number(board)).map((f) => f.id), board).toEqual(ids.split(" "));
     // The later pages stand after the first ones, on boards of their own.
@@ -127,10 +119,9 @@ describe("the table", () => {
       }
       for (const o of f.set) {
         if (o.kind === "book") expect(["kid", "baby", "who"], `${f.id} ${o.key}`).toContain(o.key);
-        if (o.kind === "folder") expect([o.key, o.default], f.id).toEqual(["folder", null]);
         if (o.kind === "choice" || o.kind === "several") expect(new Set(o.choices?.map((c) => c.value)).size, `${f.id} ${o.key}`).toBe(o.choices!.length);
         // Without one, what it does by itself is said beside it.
-        if (o.default === null) expect(o.auto === true || o.kind === "area" || o.kind === "page" || o.kind === "book" || o.kind === "folder" || o.kind === "date" || o.why?.startsWith("Empty: ") === true, `${f.id} ${o.key}`).toBe(true);
+        if (o.default === null) expect(o.auto === true || o.kind === "area" || o.kind === "page" || o.kind === "book" || o.kind === "date" || o.why?.startsWith("Empty: ") === true, `${f.id} ${o.key}`).toBe(true);
         else expect(liveOptionAccepts(o, o.default), `${f.id} ${o.key}`).toEqual(o.default);
         for (const [key, value] of Object.entries(o.when ?? {})) expect(liveOptionAccepts(option(f.id, key), value)).toBe(value);
         for (const step of o.choices?.flatMap((c) => c.steps ?? []) ?? []) expect(liveRole(f, step.role), `${f.id} ${step.key}`).toBeDefined();
@@ -178,7 +169,7 @@ describe("which face an entity has", () => {
     [entity("valve.a", "water"), "valve"], [entity("switch.a", "outlet"), "plug"], [entity("binary_sensor.a", "moisture"), "opening"], [entity("sensor.a", "carbon_dioxide"), "sensor"],
     [entity("media_player.a", "tv"), "tv"], [entity("lawn_mower.a"), "vacuum"], [entity("house.leaving"), "house"], [entity("todo.a"), "todo"],
     [entity("switch.a"), "toggle"], [entity("scene.a"), "push"], [entity("button.a", "restart"), "sliderun"], [entity("cover.a", "curtain"), "curtain"],
-    [entity("binary_sensor.a", "smoke"), "smokelamp"], [entity("binary_sensor.a", "gas"), "canary"], [entity("siren.a"), "beacon"], [entity("sensor.a", "weight"), "stepscale"], [entity("sensor.moon_phase", "enum"), "moonphase"],
+    [entity("binary_sensor.a", "smoke"), "smokelamp"], [entity("binary_sensor.a", "gas"), "airnow"], [entity("siren.a"), "beacon"], [entity("sensor.a", "weight"), "stepscale"], [entity("sensor.moon_phase", "enum"), "moonphase"],
     [entity("input_datetime.a", undefined, { has_time: true, has_date: false }), "wakeup"], [entity("input_datetime.a", undefined, { has_time: false, has_date: true }), "daysuntil"],
   ])("%o starts as %s", (own, id) => expect(liveFirstFace(own)?.id).toBe(id));
 
@@ -188,15 +179,15 @@ describe("which face an entity has", () => {
   it("makes a switch with a power meter a plug", () => {
     expect(liveFirstFace(entity("switch.a"), ["power"])?.id).toBe("plug");
     expect(liveFacesFor(entity("switch.a"), ["power"]).map((f) => f.id)).toEqual(["plug", "valve", "rocker", "toggle", "onfor", "appliance", "cabin",
-      "washline", "frostglass", "brassplate", "eclipse", "knifeswitch", "litsign"]);
+      "brassplate", "eclipse", "knifeswitch", "litsign"]);
   });
 
   it("offers a TV its other faces, and its volume only when it can be set", () => {
     expect(liveFacesFor(entity("media_player.a", "tv", { supported_features: 2052 })).map((f) => f.id)).toEqual(["tv", "number", "record", "knob", "tvrockers", "inputs", "keys", "apps",
-      "wirebirds", "coverframe", "fortissimo", "bigtitle", "marquee", "tubetv", "filmleader", "slimremote", "reelpick", "channelpad", "soundbar", "cinemaseats", "screenhearts", "hundreddots", "woodruler"]);
+      "bigtitle", "marquee", "tubetv", "filmleader", "slimremote", "reelpick", "channelpad", "soundbar", "hundreddots", "woodruler"]);
     const still = liveFacesFor(entity("media_player.a", "tv")).map((f) => f.id);
     expect(still).toEqual(expect.arrayContaining(["tv", "record", "tvrockers", "keys", "marquee"]));
-    for (const id of ["knob", "number", "fortissimo", "soundbar"]) expect(still, id).not.toContain(id);
+    for (const id of ["knob", "number", "soundbar"]) expect(still, id).not.toContain(id);
   });
 
   it("offers a plain number only when it is one", () => {
@@ -212,24 +203,9 @@ describe("which face an entity has", () => {
     expect(fits({ lists: { hvac_modes: ["cool"] } }, entity("climate.a"))).toBe(false);
     expect(fits({ units: ["kWh"] }, entity("sensor.a", undefined, { unit_of_measurement: "kWh" }))).toBe(true);
     expect(fits({ units: ["kWh"] }, entity("sensor.a", undefined, { unit_of_measurement: "W" }))).toBe(false);
-    expect(fits({ group: true }, entity("light.a", undefined, { entity_id: ["light.b"] }))).toBe(true);
-    expect(fits({ group: true }, entity("light.a"))).toBe(false);
     // An attribute counts when it is there, also with nothing in it.
     expect(fits({ attributes: ["team_abbr", "date"] }, entity("sensor.a", undefined, { team_abbr: "HAR", date: null }))).toBe(true);
     expect(fits({ attributes: ["team_abbr", "date"] }, entity("sensor.a", undefined, { date: "2026-12-16" }))).toBe(false);
-  });
-
-  it("offers one of a season only in it, by the home's own day", () => {
-    const street = face("adventstreet");
-    expect(street.season).toEqual([11, 20, 12, 24]);
-    const at = (iso: string, zone = "UTC") => liveInSeason(street, zone, new Date(iso));
-    expect([at("2026-11-19T12:00:00Z"), at("2026-11-20T00:00:00Z"), at("2026-12-24T23:59:00Z"), at("2026-12-25T00:00:00Z")]).toEqual([false, true, true, false]);
-    // It is the 25th in Auckland while Denver still has the 24th.
-    expect([at("2026-12-24T12:00:00Z", "Pacific/Auckland"), at("2026-12-25T05:00:00Z", "America/Denver")]).toEqual([false, true]);
-    // Over New Year.
-    const winter = { ...street, season: [12, 20, 1, 6] as [number, number, number, number] };
-    expect(["2026-12-19", "2026-12-31", "2027-01-06", "2027-01-07"].map((day) => liveInSeason(winter, "UTC", new Date(`${day}T12:00:00Z`)))).toEqual([false, true, true, false]);
-    expect(liveInSeason(face("light"), "UTC")).toBe(true);
   });
 
   it("asks for what a tile may be drawn as only where its id says so", () => {
@@ -363,14 +339,6 @@ describe("roles found by themselves", () => {
 
   it("never warms or cools a car with the house", () => {
     expect(liveRoleFound(liveRole(face("routine"), "heat")!, { home: [entity("climate.a_car_cabin"), entity("climate.hall")] })).toEqual(["climate.hall"]);
-  });
-
-  it("fills a role with what the tile's own group holds", () => {
-    const role = { ...liveRole(face("room"), "lights")!, find: ["members" as const, "area" as const] };
-    const group = entity("light.group", undefined, { entity_id: ["light.b", "switch.c", "light.a"] });
-    expect(liveRoleFound(role, { area: [entity("light.z")] }, group)).toEqual(["light.b", "light.a"]);
-    expect(liveRoleFound({ ...role, many: false }, {}, group)).toEqual(["light.b"]);
-    expect(liveRoleFound(role, { area: [entity("light.z")] }, entity("light.plain"))).toEqual(["light.z"]);
   });
 
   it("never finds what the person has to pick, and gives many for a role of many", () => {

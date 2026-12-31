@@ -212,7 +212,7 @@ describe("the Design tab", () => {
     const lights = (count: number, cols: number, rows: number) => Array.from({ length: count }, (_, i) => ({ id: `L${i}`, entityId: "light.sofa", gridCol: (i * cols) % 12, gridRow: Math.floor((i * cols) / 12) * rows, colSpan: cols, rowSpan: rows }));
     for (const items of [lights(4, 3, 3), lights(3, 4, 3), lights(4, 6, 2), lights(8, 3, 3)]) {
       const page = doc(...items), before = (page.pages as WatchPage[])[0]!;
-      for (const key of ["lamp", "toggle", "pullcord", "chandelier", "litnumber", "neonname", "eclipse"]) {
+      for (const key of ["lamp", "toggle", "pullcord", "lampdots", "litnumber", "neonname", "eclipse"]) {
         const one = liveLook(liveFace(key)!), sizes = items.flatMap((t) => tileLookSize(one, "iphone", t as unknown as WatchPageTile) ?? []);
         const { document } = withSettingMoves(before, page, "P", (p) => ({ ...movePageOf(p, "iphone", 12, {}), one: false }), { sizes, instead: tileLookSizesInstead(one, "iphone", items as unknown as WatchPageTile[]) }, {});
         const made = (document!.pages as WatchPage[])[0]!.items as WatchPageTile[];

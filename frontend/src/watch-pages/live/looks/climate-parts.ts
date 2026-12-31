@@ -22,7 +22,7 @@ export type Stop = readonly [at: number, color: string, opacity?: number];
 const stops = (all: readonly Stop[]) => all.map(([at, color, opacity]) => `<stop offset="${at}" stop-color="${color}"${opacity === undefined ? "" : ` stop-opacity="${opacity}"`}/>`).join("");
 /** From top to bottom, or from left to right for `down` false. */
 export const lin = (id: string, all: readonly Stop[], down = true): string => `<linearGradient id="${id}" ${down ? 'x2="0" y2="1"' : ""}>${stops(all)}</linearGradient>`;
-export const rad = (id: string, all: readonly Stop[], more = ""): string => `<radialGradient id="${id}" ${more}>${stops(all)}</radialGradient>`;
+export const rad = (id: string, all: readonly Stop[]): string => `<radialGradient id="${id}">${stops(all)}</radialGradient>`;
 
 // ── colors ───────────────────────────────────────────────────────────────
 
@@ -57,7 +57,8 @@ export const contrast = (one: string, two: string): number => {
 };
 /** White or the dark ink, whichever stands out more; black where neither comes
  * to 4.5 to 1. */
-export function inkOn(ground: string, dark = "#241c12"): string {
+export function inkOn(ground: string): string {
+  const dark = "#241c12";
   const white = contrast("#ffffff", ground);
   const ink = contrast(dark, ground);
   if (Math.max(white, ink) >= 4.5) return white >= ink ? "#ffffff" : dark;
@@ -149,13 +150,6 @@ export function roomName(t: LiveDraw): string {
   if (t.own !== undefined) return t.name;
   const bare = t.name.replace(/\s+(thermostat|climate|temperature|humidity)$/i, "").trim();
   return bare === "" ? t.name : bare;
-}
-
-/** A number of the table's `set`; undefined for one nobody set. */
-export function setNumber(t: LiveDraw, key: string): number | undefined {
-  const value = t.option(key);
-  const n = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
-  return Number.isFinite(n) ? n : undefined;
 }
 
 // ── words ────────────────────────────────────────────────────────────────

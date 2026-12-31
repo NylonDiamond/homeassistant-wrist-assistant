@@ -16,7 +16,6 @@ import { shadeOf } from "../room.js";
 import { minutesSince } from "../words.js";
 
 export const OPEN = "#ffb340";
-export const SHUT = "#4ed27a";
 export const BAD = "#ff7a6b";
 export const SOFT = "#ffffffd0";
 export const NO_ANSWER = "No answer";
@@ -71,8 +70,8 @@ export const drawing = (b: Pick<LiveBox, "w" | "h">, defs: string, ...drawn: rea
 export const word = (x: number, y: number, words: string, size: number, fill: string, anchor = "start"): SVGTemplateResult =>
   svg`<text x=${f(x)} y=${f(y)} font-size=${size} font-weight="600" fill=${fill} text-anchor=${anchor}>${words}</text>`;
 /** A symbol in a drawing, by its middle. */
-export const glyph = (t: LiveDraw, name: string, x: number, y: number, size: number, color: string, opacity = 1): SVGTemplateResult =>
-  svg`<g transform=${`translate(${f(x - size / 2)} ${f(y - size / 2)})`} style=${`color:${color}`} opacity=${opacity}>${t.symbol(name, size)}</g>`;
+export const glyph = (t: LiveDraw, name: string, x: number, y: number, size: number, color: string): SVGTemplateResult =>
+  svg`<g transform=${`translate(${f(x - size / 2)} ${f(y - size / 2)})`} style=${`color:${color}`}>${t.symbol(name, size)}</g>`;
 
 // ── the words at the foot ────────────────────────────────────────────────
 
@@ -163,8 +162,6 @@ export interface Shade {
   v: number;
   slides: boolean;
   words: string;
-  /** Closed, or wide open. */
-  end: boolean;
 }
 
 export const placeWords = (v: number): string => (v < 2 ? "Closed" : v > 98 ? "Open" : `${Math.round(v)}% open`);
@@ -173,13 +170,13 @@ export const placeWords = (v: number): string => (v < 2 ? "Closed" : v > 98 ? "O
  * drawn as open. */
 export function readShade(entity: LiveEntity | undefined): Shade {
   const s = shadeOf(entity);
-  if (s.gone) return { gone: true, v: 50, slides: false, words: entity?.state === "unknown" ? "Position unknown" : NO_ANSWER, end: false };
+  if (s.gone) return { gone: true, v: 50, slides: false, words: entity?.state === "unknown" ? "Position unknown" : NO_ANSWER };
   const place = numberOf(entity, "current_position");
-  if (place === undefined && s.slides && entity?.state === "open") return { gone: true, v: 50, slides: false, words: "Position unknown", end: false };
+  if (place === undefined && s.slides && entity?.state === "open") return { gone: true, v: 50, slides: false, words: "Position unknown" };
   const moves = place === undefined && (entity?.state === "opening" || entity?.state === "closing");
-  return { gone: false, v: s.v, slides: s.slides, words: moves ? s.words : placeWords(s.v), end: !moves && (s.v < 2 || s.v > 98) };
+  return { gone: false, v: s.v, slides: s.slides, words: moves ? s.words : placeWords(s.v) };
 }
-export const shadeIn = (t: LiveDraw, sample: number): Shade => (t.sample ? { gone: false, v: sample, slides: true, words: placeWords(sample), end: false } : readShade(t.entity));
+export const shadeIn = (t: LiveDraw, sample: number): Shade => (t.sample ? { gone: false, v: sample, slides: true, words: placeWords(sample) } : readShade(t.entity));
 
 // ── a sensor on a door ───────────────────────────────────────────────────
 

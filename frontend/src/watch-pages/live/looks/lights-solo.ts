@@ -1,9 +1,9 @@
-// One lamp as a thing: a desk lamp with a chain, a fireplace, a candle, the moon
-// and an owl. Boards 9B to 9F of the mock.
+// One lamp as a thing: a desk lamp with a chain, a fireplace, the moon and an
+// owl. Boards 9B, 9C, 9E and 9F of the mock.
 
 import { html, nothing } from "lit";
-import { type LiveDraw, type LiveStill, artId, clamp, rail } from "../kit.js";
-import { HUE_TRACK, R, amt, beside, colorOf, colored, foot, inOneLine, lampCls, lampIn, largeValue, lum, middle, mix, picture, sample, stars, valueOf } from "./lights-kit.js";
+import { type LiveStill, artId, clamp, rail } from "../kit.js";
+import { HUE_TRACK, R, amt, beside, colorOf, colored, foot, lampCls, lampIn, largeValue, lum, middle, mix, picture, sample, stars, valueOf } from "./lights-kit.js";
 
 // ── a desk lamp with a chain ─────────────────────────────────────────────
 
@@ -106,47 +106,6 @@ export const brickfire: LiveStill = (t) => {
 <rect x="${R(m-ow*.62)}" y="${by}" width="${R(ow*1.24)}" height="${w?9:14}" fill="url(#${id}f)" opacity="${R(o*.8)}"/>`)}${foot(t, t.name, valueOf(s))}` };
 };
 
-// ── a candle as high as the time that is left ────────────────────────────
-
-/** A full candle, in minutes. */
-const FULL = 90;
-const DINNER = sample("Dinner", 60, 2300);
-
-/** What is left of it. The home has no word of the tile's own timer, so a candle
- * that is on burns at its full height and says On. */
-const burnOf = (t: LiveDraw, on: boolean): number => {
-  const first = t.option("minutes");
-  return t.sample ? 53 : on ? FULL : clamp(typeof first === "number" ? first : 60, 0, FULL);
-};
-
-export const waxcandle: LiveStill = (t) => {
-  const s = lampIn(t, DINNER);
-  const { watch: w, w: W, h: H } = t.box;
-  const c = s.on ? mix(colorOf(s), "#ff9a3a", 0.3) : "#ffffff";
-  const [id, m, mins] = [artId("wax"), R(W / 2), burnOf(t, s.on)];
-  const by = H - (w ? 57 : 82);
-  const top = w ? 23 : 36;
-  const z = w ? 0.72 : 1;
-  const cw = (w ? 40 : 46) * z;
-  const ch = Math.max(8, ((by - top) * mins) / FULL);
-  const ty = by - ch;
-  const [x1, x2] = [m - cw / 2, m + cw / 2];
-  let marks = "";
-  for (let q = 15; q < mins - 4; q += 15) marks += `<path d="M${R(x2 - (q % 30 ? 6 : 11) * z - 3)} ${R(by - ((by - top) * q) / FULL)}H${R(x2 - 3)}" stroke="#7a5a35" stroke-opacity=".6" stroke-width="1.3" stroke-linecap="round"/>`;
-  return { cls: lampCls(s), body: html`${picture(t.box, `<defs><radialGradient id="${id}g" cx="${m}" cy="${R(ty-14*z)}" r="${R(W*.8)}" gradientUnits="userSpaceOnUse"><stop stop-color="${c}" stop-opacity=".62"/><stop offset=".45" stop-color="${c}" stop-opacity=".16"/>
-<stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient><linearGradient id="${id}w" x1="0" y1="${R(ty)}" x2="0" y2="${R(by)}" gradientUnits="userSpaceOnUse"><stop stop-color="${s.on?'#ffdca0':'#b9b1a4'}"/>
-<stop offset="${R(Math.min(.8,26/ch))}" stop-color="${s.on?'#f2c48c':'#a59d91'}"/><stop offset="1" stop-color="${s.on?'#b98f68':'#8b847a'}"/></linearGradient><linearGradient id="${id}e"><stop stop-color="#000" stop-opacity=".32"/>
-<stop offset=".3" stop-color="#fff" stop-opacity=".16"/><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".36"/></linearGradient><linearGradient id="${id}f" x2="0" y2="1">
-<stop stop-color="#ffb347"/><stop offset=".45" stop-color="#ffd884"/><stop offset=".8" stop-color="#fff6d8"/><stop offset="1" stop-color="#8fb4ff" stop-opacity=".8"/></linearGradient><linearGradient id="${id}m"><stop stop-color="#5a3f1c"/>
-<stop offset=".4" stop-color="#e2be78"/><stop offset="1" stop-color="#5a3f1c"/></linearGradient></defs>
-<rect width="${W}" height="${H}" fill="url(#${id}g)" opacity="${s.on ? 1 : 0}"/><ellipse cx="${m}" cy="${R(by+3*z)}" rx="${R(39*z)}" ry="${R(7*z)}" fill="#0007"/>
-<path d="M${R(m-37*z)} ${R(by-1*z)}C${R(m-34*z)} ${R(by+8*z)} ${R(m+34*z)} ${R(by+8*z)} ${R(m+37*z)} ${R(by-1*z)}Z" fill="url(#${id}m)"/><ellipse cx="${m}" cy="${R(by-1*z)}" rx="${R(37*z)}" ry="${R(4.5*z)}" fill="#c49a54"/>
-<path d="M${R(x1)} ${R(ty)}V${R(by-1)}A${R(cw/2)} ${R(4*z)} 0 0 0 ${R(x2)} ${R(by-1)}V${R(ty)}Z" fill="url(#${id}w)"/>
-<path d="M${R(x1)} ${R(ty)}V${R(by-1)}A${R(cw/2)} ${R(4*z)} 0 0 0 ${R(x2)} ${R(by-1)}V${R(ty)}Z" fill="url(#${id}e)"/>${marks}<path d="M${R(x1+4*z)} ${R(ty)}c0 ${R(Math.min(ch*.6,15*z))} ${R(6*z)} ${R(Math.min(ch*.6,15*z))} ${R(6*z)} 0z" fill="${s.on?'#ffe0ac':'#bdb5a8'}"/>
-<ellipse cx="${m}" cy="${R(ty)}" rx="${R(cw/2)}" ry="${R(4.5*z)}" fill="${s.on?'#ffe9c0':'#c6beb1'}"/><ellipse cx="${m}" cy="${R(ty+.6)}" rx="${R(cw/2-5*z)}" ry="${R(2.6*z)}" fill="${s.on?'#ffcf80':'#aaa296'}"/>
-<path d="M${m} ${R(ty)}q${R(-1*z)} ${R(-4*z)} ${R(.6*z)} ${R(-8*z)}" stroke="#2a1d14" stroke-width="${R(2*z)}" stroke-linecap="round" fill="none"/>${s.on?`<path d="M${m} ${R(ty-3*z)}C${R(m-9*z)} ${R(ty-4*z)} ${R(m-8.5*z)} ${R(ty-16*z)} ${m} ${R(ty-32*z)}C${R(m+8.5*z)} ${R(ty-16*z)} ${R(m+9*z)} ${R(ty-4*z)} ${m} ${R(ty-3*z)}Z" fill="url(#${id}f)"/>`:''}`)}${middle(t, s.gone ? largeValue(s) : !s.on ? "Off" : t.sample ? html`${mins}<small> min</small>` : "On")}` };
-};
-
 // ── the moon, as full as the lamp is bright ──────────────────────────────
 
 const SEAS: readonly (readonly [number, number, number, number, number])[] = [[-0.3, -0.36, 0.3, 0.22, -20], [0.12, -0.4, 0.2, 0.17, 10], [0.36, -0.12, 0.2, 0.24, 0], [-0.42, 0.06, 0.26, 0.32, 12], [-0.1, 0.14, 0.16, 0.12, 0], [0.28, 0.3, 0.13, 0.1, 20], [-0.2, 0.5, 0.12, 0.08, 0]];
@@ -208,6 +167,5 @@ export const nightowl: LiveStill = (t) => {
 export const SOLO_STYLES = `
 .root .k-pullcord{background:linear-gradient(#22242a,#131418)}
 .root .k-brickfire{background:#15100e}
-.root .k-waxcandle{background:linear-gradient(#211d20,#121114)}
 .root .k-moonlamp{background:linear-gradient(#141a35,#0b0d18)}
 .root .k-nightowl{background:linear-gradient(#1f2030,#111119)}`;

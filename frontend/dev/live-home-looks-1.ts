@@ -110,7 +110,6 @@ export const LOOKS_1_ROWS: readonly Row[] = [
 
 /** Where the mocks show one look with several things. */
 export const LOOKS_1_ENTITIES: Readonly<Record<string, readonly string[]>> = {
-  irisblades: ["light.sink", "light.stove", "light.table"],
   neonname: ["light.cinema_strip", "light.bar_strip"],
   colorchip: ["climate.living_room", "climate.kitchen", "climate.hall", "climate.bathroom"],
 };

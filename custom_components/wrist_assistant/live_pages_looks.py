@@ -66,7 +66,15 @@ _PART_OF_A_NIGHT = (
     "deep", "rem", "light", "core", "awake", "wake", "dreaming", "latency", "time to", "fall asleep", "goal", "target", "need", "debt", "average", "avg",
     "in bed", "nap", "timer",
 )
+_STAGES = ("sleep stage", "sleep stages", "sleep phase", "sleep state")
 _BABIES = ("baby", "nursery", "crib", "cot")
+
+# What a weather service calls its warnings, and what beside them is none.
+_WARNS = (
+    "weather alert", "weather alerts", "nws alerts", "weather warning", "weather warnings", "meteoalarm", "warning level",
+    "storm warning",
+)
+_NO_WARNING = ("last updated", "battery", "advance")
 
 # Words that say what a room or a thing is for.
 _BATH = ("bath", "shower", "toilet", "powder", "wc", "ensuite", "washroom")
@@ -248,6 +256,26 @@ def _timer(home: Home, *words: str) -> Row | None:
     return _first(_by_name(home.timers(), words))
 
 
+def _cheap(m: Maker, rolls: str, phone: tuple[tuple[int, int], ...], watch: tuple[tuple[int, int], ...]) -> _Thing | None:
+    """The price of the next hours as hills, and the machine that waits for the
+    low ones, in a home whose power has a price by the hour. It is the price
+    the tile finds by itself: with one price all day it has nothing to show. A
+    page with it is one of ``ready_page.HOURLY_PAGE_IDS``."""
+    if not any(row["id"] in m.home.hourly for row in m.home.found("cheaphills", "price")):
+        return None
+    return _free(m, "cheaphills", lambda: m.free("cheaphills", "Cheap Power", options={"type": rolls}), phone, watch)
+
+
+def _warnings(home: Home) -> list[Row]:
+    """What the weather service warns of."""
+    rows = [
+        row
+        for row in _by_name(home.of("binary_sensor", "sensor"), _WARNS)
+        if not has_word(name_text(row), _NO_WARNING) and row.get("entity_category") is None and not row.get("hidden") and not row.get("disabled")
+    ]
+    return sorted(rows, key=lambda row: (name_text(row).casefold(), row["id"]))
+
+
 def _switched(home: Home, words: Collection[str]) -> list[Row]:
     """Switches and helpers named so, none that has to do with a door."""
     return [row for row in _by_name(home.of("switch", "input_boolean"), words) if not opens(row)]
@@ -322,22 +350,24 @@ def _colored(tile: Tile, color: str | None) -> Tile:
     return tile if color is None else {**tile, "color": color}
 
 
-def _last_night(m: Maker, room: str | None = None) -> tuple[Row | None, str]:
-    """What tells how somebody slept, and the look for it: a tracker that says
-    the stages, or, where the Modern look is drawn, one that says only for how
-    long. ``room`` leaves out what stands in another one."""
+def _last_night(m: Maker, room: str | None = None) -> Row | None:
+    """What tells how somebody slept, where the look for it is drawn: a tracker
+    that says the stages, else one that says only for how long. ``room`` leaves
+    out what stands in another one."""
     found = [
         row for row in m.home.of("sensor")
         if (room is None or row["area_id"] in (room, None)) and not has_word(f"{name_text(row)} {row.get('device_name') or ''}", _BABIES)
     ]
-    stages = _first(row for row in found if face_fits("nightdive", row))
-    if stages is not None or not m.subjects:
-        return stages, "nightdive"
+    if not m.subjects:
+        return None
+    stages = _first(row for row in found if has_word(name_text(row), _STAGES))
+    if stages is not None:
+        return stages
     hours = [
         row for row in found
         if face_fits("sleepnight", row) and row["attributes"].get("unit_of_measurement") in _HOURS and not has_word(name_text(row), _PART_OF_A_NIGHT)
     ]
-    return _first(hours), "sleepnight"
+    return _first(hours)
 
 
 def _bedroom(m: Maker, pick: str | None) -> list[Band]:
@@ -383,8 +413,7 @@ def _bedroom(m: Maker, pick: str | None) -> list[Band]:
         sides = [_bed_side(m, row, side) for row, side in zip(halves, ("Bed, Left", "Bed, Right"), strict=True)]
         out += _rows(m, *sides)
     if m.phone:
-        night, look = _last_night(m, room)
-        out += _rows(m, _of(m, night, look, phone=((12, 4),), label="Last Night", in_room=False))
+        out += _rows(m, _of(m, _last_night(m, room), "sleepnight", phone=((12, 4),), label="Last Night", in_room=False))
         out += _rows(m, _good_night(m))
     return out + _more_lights(m, room, {row["id"] for row in beside})
 
@@ -427,7 +456,7 @@ def _living(m: Maker, pick: str | None) -> list[Band]:
     else:
         out = []
     out += _lamps_dots(m, room)
-    out += _rows(m, _of(m, _music(m, room), "coverframe", "player", phone=((12, 3),), watch=((12, 4),)))
+    out += _rows(m, _of(m, _music(m, room), "bigtitle", phone=((12, 3),), watch=((12, 4),)))
     fires = _by_name([*home.of("switch", "input_boolean", area=room), *home.lights(room)], _FIRE)
     shade = _first(home.shades(room, classes=frozenset({"blind", "curtain", "shade", "shutter"})))
     warm = _first(home.of("climate", area=room)) or _first(home.climates())
@@ -450,16 +479,13 @@ def _laundry(m: Maker, pick: str | None) -> list[Band]:
     first, *more = [m.appliance(one) for one in here[:3]]
     out = _rows(m, _whole(m, first, *(((12, 8), (12, 4)) if m.phone else ((12, 9), (12, 6)))))
     out += [band for tile in more for band in wide(tile, 4 if m.phone else 6)]
-    price = home.found("yesno", "price")
-    sunny = "solar" in home.sources and home.found("yesno", "grid")
-    ask = "Run the dryer?" if any(one["type"] == "dryer" for one in here) else "Run the washer?"
-    options = {"ask": ask, **({} if price else {"means": "sun"})}
+    rolls = "dryer" if any(one["type"] == "dryer" for one in here) else "washer"
     leaks = [*home.of("binary_sensor", classes={"moisture"}, area=room)] if room is not None else []
     leaks += [row for row in _by_name(home.leaks(), _LAUNDRY) if row not in leaks]
     iron = _first(_switched(home, ("iron", "ironing", "steam iron")))
-    good = _free(m, "yesno", lambda: m.free("yesno", "Good Time?", options=options), ((6, 5),), ((6, 6),)) if price or sunny else None
+    cheap = _cheap(m, rolls, ((6, 5), (12, 5)), ((12, 6),))
     hot = _of(m, iron, "onfor", phone=((6, 5), (12, 3)), watch=((6, 6), (12, 4)), in_room=False)
-    out += _rows(m, good, hot)
+    out += _rows(m, cheap, hot)
     # The water main is not here: a tap beside the washer would shut it.
     out += _rows(m, _of(m, _first(leaks), "puddle", phone=((12, 2),), watch=((12, 3),), in_room=False))
     lights = home.lights(room) if room is not None else []
@@ -512,9 +538,9 @@ def _garage(m: Maker, pick: str | None) -> list[Band]:
     out += spread(m.lights(lights[: 4 if m.phone else 2]), {1: low, 2: 3 if m.phone else 5})
     out += wide(_dash(m), 6 if m.phone else 7)
     # Is the air all right? In a word on green, and red when it is time to go
-    # outside. The older look needs more room.
-    for row in gas[: 2 if m.phone else 1]:
-        out += _rows(m, _of(m, row, "canary", phone=((12, 2), (12, 5)), watch=((12, 3), (12, 6))))
+    # outside.
+    for row in gas[: 2 if m.phone else 1] if m.subjects else ():
+        out += _rows(m, _of(m, row, "airnow", phone=((12, 2),), watch=((12, 3),)))
     if m.phone:
         printer = _printer(m)
         cold = home.freezer()
@@ -614,7 +640,7 @@ def _movie(m: Maker, pick: str | None) -> list[Band]:
     ways = list({row["id"]: row for row in ways}.values())[: 2 if m.phone else 1]
     arrows = m.entity("keys", tv, "TV Arrows", with_remote) if home.has_keys(tv) else None
     lamps = home.lamps(room) if room is not None else []
-    sound = _rows(m, _of(m, tv, "cinemaseats", phone=((12, 2),), watch=((12, 3),), label="Volume")) if _can(tv, 4) else []
+    sound = _rows(m, _of(m, tv, "number", phone=((12, 2),), watch=((12, 3),), label="Volume")) if _can(tv, 4) else []
     if arrows is not None and m.phone and lamps:
         near = m.lights(sorted(lamps[:2], key=lambda row: row["name"].casefold()))
         out.append([(6, [(arrows, 6)]), *((6 // len(near), [(tile, 6)]) for tile in near)])
@@ -649,25 +675,13 @@ def _movie_button(m: Maker, tv: Row) -> Tile | None:
 
 
 def _dinner(m: Maker, _pick: Any) -> list[Band]:
-    """What there is tonight, who will be there, and the kitchen's machines."""
+    """Who will be there, and the kitchen's machines."""
     home, low = m.home, _low(m)
     if len(home.people()) < 2:
         return []
     rooms = [*home.rooms_of("dining"), *home.rooms_of("kitchen")]
     room = next((one for one in rooms if home.lights(one)), None)
-    # The week's dinners are kept in the family book, or in a calendar of the
-    # home. A helper that only says today's is a button, which does not even show
-    # what it holds, so it is there only in a home without the book.
-    menu = _first(home.found("fridgedoor", "dinner"))
-    out: list[Band] = []
-    said = menu is not None and domain_of(menu["id"]) != "calendar"
-    if said and (home.book is None or not m.subjects):
-        out = wide(m.button(menu, "Tonight"), low)
-    elif m.subjects and (menu is not None or home.book is not None):
-        roles = {"calendar": menu["id"]} if menu is not None and not said else None
-        out = _rows(m, _free(m, "mealweek", lambda: m.free("mealweek", "Dinner", roles, held=("calendar",)), ((12, 8),), ((12, 12),)))
-    out += _rows(m, _free(m, "homeline", lambda: m.free("homeline", "Dinner With"), ((12, 2),) if out else ((12, 3), (12, 2)),
-                          ((12, 3),) if out else ((12, 4), (12, 3))))
+    out = _rows(m, _free(m, "homeline", lambda: m.free("homeline", "Dinner With"), ((12, 3), (12, 2)), ((12, 4), (12, 3))))
     oven = _first(home.appliances("oven"))
     dish = _first(home.appliances("dish"))
     # Not the timer for the teeth or for the homework.
@@ -735,7 +749,7 @@ def _game(m: Maker, _pick: Any) -> list[Band]:
 
     most = 3 if len(names) == 3 else 2
     out += [band for at in range(0, len(names), most) for band in _rows(m, *(score(name) for name in names[at : at + most]))]
-    out += _rows(m, _of(m, remote, "gamepad", phone=((12, 5),), watch=((12, 8),), in_room=False))
+    out += _rows(m, _of(m, remote, "keys", phone=((12, 5),), watch=((12, 8),), in_room=False))
     scenes = [row["id"] for row in _safe_scenes(home, room)][:MAX_CARDS]
     if len(scenes) >= 2:
         out += wide(
@@ -835,7 +849,7 @@ def _holidays(m: Maker, _pick: Any) -> list[Band]:
                in_room=False)
     water = _first(row for row in _by_name(home.of("sensor"), ("tree", "christmas tree", "tree water")) if face_fits("hundreddots", row))
     dots = _of(m, water, "hundreddots", phone=((6, 4), (12, 2)), watch=((6, 5),), label="Tree Water", in_room=False)
-    out += _rows(m, _of(m, speaker or any_player, "musicbox", phone=((12, 3),), watch=((12, 4),), label="Carols"))
+    out += _rows(m, _of(m, speaker or any_player, "bigtitle", phone=((12, 3),), watch=((12, 4),), label="Carols"))
     out += _rows(m, dots, box) + _rows(m, fire)
     if scenes:
         # Those of the feast, else the living room's, whose names are short there.
@@ -860,10 +874,8 @@ def _nightstand(m: Maker, pick: str | None) -> list[Band]:
     # The time to be woken at can be moved on its own tile.
     wake = _of(m, _alarm_time(home, room), "wakeup", phone=((6, 4),), watch=((6, 6), (6, 5)),
                in_room=False)
-    guarded = any(home.found("allquiet", role) for role in ("doors", "windows", "motion", "smoke", "leaks"))
-    quiet = None
-    if guarded and m.phone:
-        quiet = _free(m, "allquiet", lambda: m.free("allquiet", "The House"), ((6, 4), (12, 2)))
+    # Whether the house is shut, before one gets up to look.
+    shut = _whole(m, m.still() if m.phone else None, (12, 4))
     lights = sorted(
         home.lights(room), key=lambda row: not has_word(name_text(row), ("bed", "bedside", "nightstand", "night", "lamp", "candle"))
     )
@@ -874,7 +886,7 @@ def _nightstand(m: Maker, pick: str | None) -> list[Band]:
               options={"times": ["5 min=5", "10 min=10", "20 min=20", "1 hour=60"]})
     music = _of(m, _music(m, room), "player")
     if m.phone:
-        return out + _rows(m, wake, quiet) + _rows(m, lamp, warm) + _rows(m, way) + _rows(m, music)
+        return out + _rows(m, wake) + _rows(m, shut) + _rows(m, lamp, warm) + _rows(m, way) + _rows(m, music)
     return out + _rows(m, wake, lamp, warm) + _rows(m, way) + _rows(m, music)
 
 
@@ -951,7 +963,7 @@ def _trip(m: Maker, _pick: Any) -> list[Band]:
         out = wide(m.free("stationboard", "Next Up"), 6 if m.phone else 7)
     weather = m.weather()
     car = next((one for one in home.cars if one["cabin"] is not None and not one["fuel"]), None)
-    cabin = _of(m, car["cabin"] if car else None, "frostglass", phone=((6, 4), (12, 2)), watch=((12, 6), (6, 6)), label="Car", in_room=False)
+    cabin = _of(m, car["cabin"] if car else None, "cabin", phone=((6, 4), (12, 2)), watch=((12, 6), (6, 6)), label="Car", in_room=False)
     sky = _whole(m, weather, *(((6, 4), (12, 3)) if m.phone else ((12, 3),)))
     out += _rows(m, sky, cabin) if m.phone else _rows(m, cabin) + _rows(m, sky)
     doors = home.gates("garage") or home.locks()[:1]
@@ -968,7 +980,7 @@ def _storm(m: Maker, _pick: Any) -> list[Band]:
         return []
     out = _rows(m, _whole(m, weather, *(((12, 9), (12, 8)) if m.phone else ((12, 8), (12, 6)))))
     # A warning in its own words, as Home Assistant has it.
-    alerts = home.found("frontpage", "alerts")[: 2 if m.phone else 1]
+    alerts = _warnings(home)[: 2 if m.phone else 1]
     out += [band for row in alerts for band in wide(m.button(row), low)]
     battery = home.home_battery
     out += _rows(
@@ -982,22 +994,18 @@ def _storm(m: Maker, _pick: Any) -> list[Band]:
 
 def _sunpower(m: Maker, _pick: Any) -> list[Band]:
     """The sun of today and the battery in one picture, then the day and
-    whether it is a good time to use power."""
+    when power is cheap."""
     home = m.home
     if "solar" not in home.sources:
         return []
     battery = home.home_battery
     roles = {"battery": battery["id"]} if battery is not None else None
-    out = _rows(m, _free(m, "suntree", lambda: m.free("suntree", "Sun Today", roles), ((12, 8), (12, 7)), ((12, 8), (12, 6))))
+    out = _rows(m, _free(m, "solarday", lambda: m.free("solarday", "Sun Today", roles), ((12, 8),), ((12, 8),))) if m.subjects else []
     today = _free(m, "daychart", lambda: m.free("daychart", "Used today"), ((6, 5),), ((12, 5),))
-    ask = {"ask": "Run the washer?", **({} if home.found("yesno", "price") else {"means": "sun"})}
-    good = None
-    if home.found("yesno", "price") or home.found("yesno", "grid"):
-        good = _free(m, "yesno", lambda: m.free("yesno", "Good Time?", options=ask), ((6, 5),), ((12, 3),))
-    out += _rows(m, today, good)
+    out += _rows(m, today, _cheap(m, "washer", ((6, 5), (12, 5)), ((12, 6),)))
     if m.phone:
         if not m.subjects:
-            # The older look of the sun has no battery in it.
+            # The sun's own tile has the battery in it.
             out += _rows(m, _of(m, battery, "sensor", phone=((12, 2), (6, 4)), label="Home Battery", in_room=False))
         own = [row for row in _by_name(home.of("automation"), _SUNNY) if not opens(row)]
         own = [row for row in own if not has_word(name_text(row), ("sunset", "sunrise", "sunday"))]

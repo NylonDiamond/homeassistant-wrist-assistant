@@ -74,7 +74,7 @@
       { "id": "lock.front", "col": 24, "row": 6, "colSpan": 4, "rowSpan": 4 },
       { "id": "lock.back", "col": 28, "row": 6, "colSpan": 4, "rowSpan": 4 },
       { "id": "cover.garage", "col": 32, "row": 6, "colSpan": 4, "rowSpan": 4 },
-      { "id": "camlog.pad", "col": 24, "row": 10, "colSpan": 12, "rowSpan": 5 },
+      { "id": "videowall.pad", "col": 24, "row": 10, "colSpan": 12, "rowSpan": 5 },
       { "id": "window.kitchen", "col": 24, "row": 15, "colSpan": 4, "rowSpan": 6 },
       { "id": "window.bedroom", "col": 28, "row": 15, "colSpan": 4, "rowSpan": 6 },
       { "id": "door.patio", "col": 32, "row": 15, "colSpan": 4, "rowSpan": 6 }
@@ -89,7 +89,7 @@
       { "id": "lock.front", "col": 0, "row": 27, "colSpan": 4, "rowSpan": 4 },
       { "id": "lock.back", "col": 4, "row": 27, "colSpan": 4, "rowSpan": 4 },
       { "id": "cover.garage", "col": 8, "row": 27, "colSpan": 4, "rowSpan": 4 },
-      { "id": "camlog.pad", "col": 12, "row": 21, "colSpan": 12, "rowSpan": 5 },
+      { "id": "videowall.pad", "col": 12, "row": 21, "colSpan": 12, "rowSpan": 5 },
       { "id": "window.kitchen", "col": 12, "row": 26, "colSpan": 4, "rowSpan": 6 },
       { "id": "window.bedroom", "col": 16, "row": 26, "colSpan": 4, "rowSpan": 6 },
       { "id": "door.patio", "col": 20, "row": 26, "colSpan": 4, "rowSpan": 6 }
@@ -104,7 +104,7 @@
       { "id": "lock.front", "col": 0, "row": 30, "colSpan": 4, "rowSpan": 4 },
       { "id": "lock.back", "col": 4, "row": 30, "colSpan": 4, "rowSpan": 4 },
       { "id": "cover.garage", "col": 8, "row": 30, "colSpan": 4, "rowSpan": 4 },
-      { "id": "camlog.pad", "col": 0, "row": 34, "colSpan": 12, "rowSpan": 5 },
+      { "id": "videowall.pad", "col": 0, "row": 34, "colSpan": 12, "rowSpan": 5 },
       { "id": "window.kitchen", "col": 0, "row": 39, "colSpan": 4, "rowSpan": 6 },
       { "id": "window.bedroom", "col": 4, "row": 39, "colSpan": 4, "rowSpan": 6 },
       { "id": "door.patio", "col": 8, "row": 39, "colSpan": 4, "rowSpan": 6 }

@@ -1,10 +1,9 @@
-// The stills of the bathroom scale, the clothes line, the zen garden and the
-// robot with a face.
+// The stills of the bathroom scale, the zen garden and the robot with a face.
 
 import { html, nothing } from "lit";
 import { line, wordsWidth } from "../fit.js";
 import { listOf, textOf } from "../words.js";
-import { type LiveBox, type LiveDraw, type LiveStill, artId, called, markKey, clamp, clockWords, f, goneCls, heard, isGone, lg, lh, machineOf, minutesOf, numberOf, rg, rnd, scene, sensorOf, spell, stars, times, two } from "./machines-kit.js";
+import { type LiveBox, type LiveDraw, type LiveStill, artId, called, clamp, f, goneCls, heard, isGone, lg, lh, minutesOf, numberOf, rg, rnd, scene, spell, times, two } from "./machines-kit.js";
 
 // ── the scale ────────────────────────────────────────────────────────────
 
@@ -37,72 +36,6 @@ const stepscale: LiveStill = (t) => {
   return {
     cls: goneCls(!t.sample && weight === undefined), vars: "--c:#ff5148",
     body: html`<div class="wn" style=${`height:${H}px`}>${scene({ w: W, h: H }, `<defs>${lh(id, [0, "#111318"], [0.2, "#111318", 0], [0.8, "#111318", 0], [1, "#111318"])}</defs>${marks}<rect width="${W}" height="${H}" fill="url(#${id})"/><path d="M${f(W / 2)} ${w ? 15 : 18}V3" stroke="#ff5148" stroke-width="2.200"/><path d="M${f(W / 2 - 5)} 0h10l-5 7z" fill="#ff5148"/>`)}</div><div class="tx" style=${`bottom:${w ? 5 : 9}px`}>${line("nm", said, room, w ? 13 : 14.5)}${change === "" ? nothing : line("sub", change, room - wordsWidth(said, w ? 13 : 14.5) - 6, w ? 11.5 : 12.5)}</div>`,
-  };
-};
-
-// ── the clothes line: the wash hangs itself out, piece by piece ──────────
-
-const SHIRT = "M-15 1L-6 -1Q0 5 6 -1L15 1L23 14L16 19L13 15V42H-13V15L-16 19L-23 14z";
-const TOWEL = "M-15 0H15V46H-15z";
-/** Its color, how wide it hangs, its shape and its folds. */
-const CLOTHES: readonly (readonly [color: string, wide: number, shape: string, folds: string])[] = [
-  ["#e9e2d2", 44, SHIRT, "M-6 14v26M5 20v20"],
-  ["#c9603f", 30, TOWEL, "M-15 34h30M-15 38h30M-8 2v28M4 2v28"],
-  ["#3f5c8f", 28, "M-13 0H13L15 50H3.500L0 16L-3.500 50H-15z", "M-13 5h26M0 5v10M-8 14v32M8 14v32"],
-  ["#d9a441", 30, "M-12 0h9v20q0 4 5 7 4 3 1 6-4 3-8 0-7-5-7-12zM6 0h9v20q0 4 5 7 4 3 1 6-4 3-8 0-7-5-7-12z", "M-12 5h9M6 5h9M-12 8h9M6 8h9"],
-  ["#8fae9b", 36, "M-8 -1L-6 -1Q0 9 6 -1L8 -1L9 16L20 46Q0 53 -20 46L-9 16z", "M-9 16h18M-6 20l-6 26M0 20v29M6 20l6 26"],
-  ["#efe9df", 44, "M-17 0H17V34H-17z", "M-17 28h34M-9 2v24M7 2v24"],
-  ["#5b4a7a", 44, SHIRT, "M-6 14v26M5 20v20"],
-  ["#e8b9a0", 30, TOWEL, "M-15 6h30M-15 40h30M-7 8v30M6 8v30"],
-];
-
-interface Wash { mode: "run" | "done" | "off"; hung: number; line: string; big: string; gone: boolean }
-export function washOf(t: LiveDraw, now = Date.now()): Wash {
-  const w = t.box.watch;
-  const n = w ? 5 : 8;
-  // A piece hangs a little before its share is full, so the last one is up at the end.
-  const hung = (share: number | undefined) => Math.min(n, Math.floor((share ?? 0.5) * n + 0.35));
-  const run = (word: string, left: number | undefined, share: number | undefined): Wash => {
-    const end = left === undefined ? undefined : `${word}, done at ${clockWords(t.sample ? new Date(2026, 0, 1, 22, 5) : new Date(now + left * 60_000))}`;
-    const line = w ? (left === undefined ? word : `${spell(left)} left`) : word === "Paused" ? word : end ?? (share === undefined ? word : `${word}, ${Math.round(share * 100)}%`);
-    return { mode: "run", hung: hung(share), line, big: w || left === undefined ? "" : spell(left), gone: false };
-  };
-  if (t.sample) return run("Rinsing", 24, 0.613);
-  const machine = machineOf(t, sensorOf(t, "sensor", "binary_sensor", "switch"), now);
-  if (machine.gone) return { mode: "off", hung: 0, line: "Offline", big: "", gone: true };
-  if (machine.mode === "run" || machine.mode === "paused") return run(machine.word, machine.left, machine.share);
-  const empty = { mode: "off", hung: 0, line: "Empty", big: "", gone: false } as const;
-  // Somebody took it down after the end of the wash.
-  const mark = machine.mode === "done" ? t.answers.mark(markKey(t, "emptied")) : undefined;
-  if (mark?.at !== undefined && mark.n > 0 && mark.at >= (machine.since?.getTime() ?? 0) - 60_000) return empty;
-  return machine.mode === "done" ? { mode: "done", hung: n, line: w ? "Done. Tap when empty" : "Done. Tap when you emptied it", big: "", gone: false } : { mode: "off", hung: 0, line: "Empty", big: "", gone: false };
-}
-
-const washline: LiveStill = (t) => {
-  const s = washOf(t);
-  const b = t.box;
-  const w = b.watch;
-  const [W, H] = [b.w, b.h];
-  const k = w ? 0.76 : H > 140 ? 1.09 : 0.95;
-  const n = w ? 5 : 8;
-  const id = artId("li");
-  const y0 = w ? 15 : 19;
-  const rope = (x: number) => y0 + 4 * (w ? 7 : 11) * (x / W) * (1 - x / W);
-  const clothes = CLOTHES.slice(0, n).map(([color, wide, shape, folds], i) => {
-    const x = f((W * (i + 0.62)) / (n + 0.24));
-    const h = wide * k * 0.33;
-    const on = i < s.hung;
-    const piece = on ? `<g transform="rotate(${s.mode === "run" ? f(rnd(i + 5) * 5 - 2.5) : 0}) scale(${k})"><path d="${shape}" fill="${color}"/><path d="${shape}" fill="url(#${id}s)"/><path d="${folds}" fill="none" stroke="#000" stroke-opacity=".16" stroke-width="1.400"/></g>` : "";
-    return `<g transform="translate(${x} ${f(rope(x))})">${piece}<path d="M${f(-h)} -5v9M${f(h)} -5v9" stroke="#e7c691" stroke-width="${w ? 2.4 : 3.2}" stroke-linecap="round" opacity="${on ? 1 : 0.5}"/></g>`;
-  }).join("");
-  let line2 = "";
-  for (let x = 0; x <= W + 8; x += 12) line2 += `${x === 0 ? "M" : "L"}${x} ${f(rope(Math.min(x, W)))}`;
-  const sky = `<path d="M0 ${f(H * 0.78)}Q${f(W * 0.2)} ${f(H * 0.62)} ${f(W * 0.45)} ${f(H * 0.76)}T${f(W)} ${f(H * 0.7)}V${f(H)}H0z" fill="#4a4a70" opacity=".55"/>`;
-  const dark = w ? 46 : 60;
-  const room = W - (w ? 20 : 28) - (s.big === "" ? 0 : s.big.length * 11 + 6);
-  return {
-    cls: goneCls(s.gone), vars: "--c:#4aa8ff",
-    body: html`${scene(b, `<defs>${lh(`${id}s`, [0, "#fff", 0.16], [0.45, "#fff", 0], [1, "#000", 0.26])}${lg(`${id}f`, [0, "#1a2233", 0], [0.55, "#131a2a", 0.92], [1, "#0e1422"])}</defs>${stars(w ? 12 : 26, (i) => rnd(i + 31) * W, (i) => rnd(i + 77) * H * 0.5, 0.6)}${sky}<path d="${line2}" fill="none" stroke="#f3ead8" stroke-width="${w ? 1.3 : 1.7}"/>${clothes}<rect y="${f(H - dark)}" width="${f(W)}" height="${dark}" fill="url(#${id}f)"/>`)}<div class="pad"><div class="end row" style="align-items:flex-end"><div class="col sp">${two(b, called(t, t.option("type") === "dryer" ? "Dryer" : "Washer"), s.line, room)}</div>${s.big === "" ? nothing : html`<div class="val ink">${s.big.split(" ").map((one, i) => (i % 2 === 0 ? one : html`<small> ${one} </small>`))}</div>`}</div></div>`,
   };
 };
 
@@ -247,11 +180,10 @@ const robotmood: LiveStill = (t) => {
   return { cls, vars: `--c:${c}`, body: html`${scene(b, drawn)}<div class="pad" style=${w ? "padding:7px 6px" : ""}><div class="end" style="text-align:center">${two(b, word, sub, b.w - (w ? 12 : 28))}</div></div>` };
 };
 
-export const homeStills = { stepscale, washline, sandrake, robotmood };
+export const homeStills = { stepscale, sandrake, robotmood };
 
 export const HOME_STYLES = `
 .root .k-stepscale{background:linear-gradient(#f4f2ec,#cfccc4)}.k-stepscale .wn{position:absolute;left:9px;right:9px;top:9px;border-radius:13px;overflow:hidden;background:linear-gradient(90deg,#111318,#2b2e36 50%,#111318);box-shadow:inset 0 3px 8px #000c,0 1px 0 #fff,0 0 0 1px #0000002e}.wx .k-stepscale .wn{left:6px;right:6px;top:6px;border-radius:10px}
 .k-stepscale .wn .art text{font-family:inherit;font-weight:600;fill:#fff;text-anchor:middle}.k-stepscale .tx{position:absolute;left:14px;right:14px;display:flex;align-items:baseline;justify-content:space-between;color:#1d1f24}.wx .k-stepscale .tx{left:9px;right:9px}.root .k-stepscale .tx .sub{color:#4c4f57}
-.root .k-washline{background:linear-gradient(#16224a,#3c4a80 46%,#b0727a 74%,#e0a075)}.root .k-washline.na{background:linear-gradient(#1d2027,#4a4d55)}
 .root .k-sandrake{background:linear-gradient(160deg,#3b3431,#211d1c 55%,#171413)}.k-sandrake .tr3{position:absolute;overflow:hidden;background:linear-gradient(#cdc2ab,#aa9d84);box-shadow:0 0 0 1px #0009,0 1px 0 1px #ffffff2b}.k-sandrake .tr3:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 5px 8px -2px #000a,inset 3px 0 5px -2px #0007,inset -2px 0 4px -2px #0004}
 `;

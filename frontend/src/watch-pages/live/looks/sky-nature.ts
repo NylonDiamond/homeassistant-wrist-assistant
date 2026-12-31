@@ -1,11 +1,11 @@
-// Pollen as a dandelion, a boat on the tide, the moon of tonight and a tree
-// through the year. Boards 17H, 17I, 17J and 17P of the mock.
+// Pollen as a dandelion, a boat on the tide and the moon of tonight. Boards 17H,
+// 17I and 17J of the mock.
 
 import { html, nothing } from "lit";
 import { type LiveDraw, type LiveStill, artId, clamp, isGone, rail } from "../kit.js";
 import { clockWords, digits, textOf } from "../words.js";
-import { type Pollen, byAmount, fullWords, monthOf, moonAt, moonName, pollenOf, postOf, seasonOf, seasonWord, tideNow, tideOf } from "./sky-facts.js";
-import { N, type Ramp, count, dark, dayTime, dayWords, down, foot, isSouth, lerp, lin, mix, picture, rad, ramp, random, said, slope, starry, tile } from "./sky-kit.js";
+import { type Pollen, byAmount, fullWords, moonAt, moonName, pollenOf, postOf, tideNow, tideOf } from "./sky-facts.js";
+import { N, count, dark, dayTime, down, foot, isSouth, lerp, lin, picture, rad, random, said, starry, tile } from "./sky-kit.js";
 
 // ── pollen ───────────────────────────────────────────────────────────────
 
@@ -158,66 +158,6 @@ export const moonphase: LiveStill = (t) => {
   if (!wide) return { body: html`${art}${foot(t.box, name, w ? "" : next, rail(0))}` };
   const px = cx - r - (w ? 14 : 24);
   return { body: html`${art}<div class="pad" style=${w ? "" : "padding:16px 18px"}>${said("nm ink", "Moon tonight", px, w ? 13 : 14.5)}<div class="end" style=${`padding-bottom:${w ? 6 : 12}px`}><div class="big">${Math.round(lit * 100)}<small>%</small></div>${said("nm", name, px, w ? 13 : 14.5, `margin-top:${w ? 2 : 5}px`)}${w ? nothing : said("sub", next, px, 12.5)}</div></div><div class="rail" style=${`--x:0%;right:${N(2 * r + (w ? 22 : 46))}px${w ? "" : ";left:18px;bottom:14px"}`}><i></i></div>` };
-};
-
-// ── a tree through the year ──────────────────────────────────────────────
-
-const LEAF = [[0, 0], [2.9, 0], [3.6, 0.55], [4.6, 1], [9.3, 1], [10.2, 0.62], [10.9, 0.12], [11.4, 0], [12, 0]] as const;
-const LEAF_COLOR: Ramp = [[3, "#f4b8cc"], [3.9, "#f7c6d6"], [4.4, "#a9cf62"], [5.5, "#5faa48"], [8, "#3f8d42"], [8.9, "#8fa53a"], [9.6, "#e8a62e"], [10.2, "#dd6a2a"], [10.9, "#a8442a"]];
-const SKY: Ramp = [[0, "#6f86ad"], [2, "#8aa7c9"], [4, "#7fb9e2"], [7, "#4f9fe0"], [9.5, "#8f9fc0"], [11, "#6a7fa8"], [12, "#6f86ad"]];
-const GROUND: Ramp = [[0, "#eef4fc"], [2, "#e6eef8"], [2.8, "#a9b77f"], [4, "#7fae54"], [7, "#5f9a45"], [9, "#a0934a"], [10.6, "#8f6d3c"], [11.3, "#a08f74"], [11.6, "#9c8f7c"], [11.75, "#eef4fc"], [12, "#eef4fc"]];
-
-type Branch = readonly [x: number, y: number, mx: number, my: number, x2: number, y2: number, thick: number];
-/** The branches of the one tree, and where its leaves hang. */
-const tree = (() => {
-  let grown: { branches: Branch[]; leaves: number[][] } | undefined;
-  return () => (grown ??= (() => {
-    const q = random(2024);
-    const branches: Branch[] = [];
-    const leaves: number[][] = [];
-    const grow = (x: number, y: number, a: number, long: number, thick: number, deep: number) => {
-      const [x2, y2] = [x + Math.sin(a) * long, y - Math.cos(a) * long];
-      const k = (q() - 0.5) * long * 0.25;
-      branches.push([x, y, (x + x2) / 2 + k, (y + y2) / 2, x2, y2, thick]);
-      if (deep > 3) for (let i = 0; i < (deep > 5 ? 3 : 2); i++) leaves.push([x2 + (q() - 0.5) * 13, y2 + (q() - 0.5) * 12, q(), q(), q()]);
-      if (deep > 5) return;
-      const n = deep < 1 ? 3 : q() < 0.3 ? 3 : 2;
-      for (let i = 0; i < n; i++) grow(x2, y2, a * 0.92 + (i - (n - 1) / 2) * (deep < 1 ? 0.82 : 0.62) + (q() - 0.5) * 0.36, long * (0.7 + q() * 0.16), thick * 0.64, deep + 1);
-    };
-    grow(0, 0, 0.03, 31, 9, 0);
-    return { branches, leaves };
-  })());
-})();
-
-export const yeartree: LiveStill = (t) => {
-  const { watch: w, w: W, h: H } = t.box;
-  const now = t.sample ? new Date(2026, 11, 16) : new Date();
-  const south = !t.sample && isSouth(t);
-  // 11.5 is the mock's own Dec 16, before the snow.
-  const m = t.sample ? 11.5 : monthOf(now, south);
-  const word = seasonWord(t.entity?.state) ?? seasonOf(now, south);
-  const u = artId("tree");
-  const gy = H - (w ? 48 : 66);
-  const k = Math.min((gy - (w ? 5 : 12)) / 113, W / (w ? 158 : 162));
-  const cx = W * (W > H * 1.5 ? 0.7 : 0.5) - 2 * k;
-  const [leafy, color, sky, ground] = [slope(LEAF, m), ramp(LEAF_COLOR, clamp(m, 3, 10.9)), ramp(SKY, m), ramp(GROUND, m)];
-  const snow = m < 2.4 || m > 11.68;
-  const blossom = m > 3 && m < 4.4;
-  const { branches, leaves } = tree();
-  // The fallen leaves reach both sides of the tile.
-  const spread = Math.max(1.35, W / k / 140);
-  let [hang, lie] = ["", ""];
-  leaves.forEach(([x, y, a, z, e], i) => {
-    const r = (blossom ? 3 : 3.7) * (0.75 + z! * 0.6) * (m > 3.3 ? 1 : 0.8);
-    if (a! < leafy) hang += `<ellipse cx="${N(x!)}" cy="${N(y!)}" rx="${N(r)}" ry="${N(r * 0.72)}" transform="rotate(${N(e! * 180)} ${N(x!)} ${N(y!)})" fill="${mix(mix(color, "#ffffff", e! * 0.24), "#10240c", clamp((y! + 75) / 90, 0, 0.32))}"/>`;
-    else if (m > 9.3 && m < 11.6 && i % (m > 11 ? 5 : 2) === 0) lie += `<ellipse cx="${N(x! * spread)}" cy="${N(1 + z! * 7)}" rx="${N(r)}" ry="${N(r * 0.45)}" fill="${ramp(LEAF_COLOR, 9.4 + e! * 1.4)}"/>`;
-  });
-  const wood = branches.map(([x, y, a, c, x2, y2, thick]) => `<path d="M${N(x)} ${N(y)}Q${N(a)} ${N(c)} ${N(x2)} ${N(y2)}" stroke-width="${N(Math.max(thick, 0.7))}"/>`).join("");
-  const white = !snow ? "" : branches.filter(([x, y, , , x2, y2, thick]) => thick > 1.1 && Math.abs(x2 - x) > Math.abs(y2 - y) * 0.35).map(([x, y, a, c, x2, y2, thick]) => `<path d="M${N(x)} ${N(y - thick * 0.45)}Q${N(a)} ${N(c - thick * 0.45)} ${N(x2)} ${N(y2 - thick * 0.45)}" stroke-width="${N(Math.max(thick * 0.5, 0.9))}"/>`).join("");
-  const sun = N(H * lerp(0.3, 0.13, Math.sin(clamp((m - 0.5) / 12, 0, 1) * Math.PI)));
-  const drawn = `<defs>${rad(`${u}s`, [[0, "#fff6d6", 0.75], [1, "#fff6d6", 0]])}${lin(`${u}g`, snow ? [[0, ground], [0.2, mix(ground, "#41597a", 0.6)], [1, "#26344a"]] : [[0, ground], [1, mix(ground, "#14202a", 0.62)]])}</defs><circle cx="${N(W * 0.16)}" cy="${sun}" r="${N(W * 0.28)}" fill="url(#${u}s)"/><circle cx="${N(W * 0.16)}" cy="${sun}" r="${w ? 5 : 8}" fill="#fff8e2" opacity=".9"/><path d="M0 ${N(gy - 10 * k)}Q${N(W * 0.3)} ${N(gy - 24 * k)} ${N(W * 0.62)} ${N(gy - 10 * k)}T${W} ${N(gy - 14 * k)}V${H}H0z" fill="${mix(ground, sky, 0.55)}"/><path d="M0 ${N(gy)}Q${N(W * 0.45)} ${N(gy - 9 * k)} ${W} ${N(gy + 2)}V${H}H0z" fill="url(#${u}g)"/>
-    <g transform="translate(${N(cx)} ${N(gy + 1)}) scale(${N(k)})"><ellipse cx="6" cy="1" rx="34" ry="4" fill="#0a1420" opacity=".22"/>${lie}<g fill="none" stroke="#4a372b" stroke-linecap="round">${wood}</g><path d="M-11 2.5Q-4-1-3.2-17h6.2Q4-1 12 2.5Q0 5-11 2.5z" fill="#4a372b"/><g fill="none" stroke="#fff" stroke-linecap="round">${white}</g>${hang}</g>`;
-  return { body: html`${down(mix(sky, "#101a3a", 0.35), mix(sky, "#ffffff", 0.25))}${picture(t.box, drawn)}${dark}${foot(t.box, t.sample ? "Late fall" : word, dayWords(now), rail(0))}` };
 };
 
 export const NATURE_STYLES = `

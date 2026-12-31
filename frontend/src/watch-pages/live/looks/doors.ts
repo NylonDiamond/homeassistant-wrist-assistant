@@ -4,14 +4,13 @@
 // the whole house are in the files beside it. The mock's drawings are in
 // tiles/doors.js of docs/more-looks-mocks-2026-12 in the app repo.
 
-import { html, nothing, svg } from "lit";
-import { unsafeSVG } from "lit/directives/unsafe-svg.js";
+import { html, nothing } from "lit";
 import { sizeFor } from "../fit.js";
 import { type LiveFamily, type LiveStill, artId } from "../kit.js";
-import { DOORS_HOUSE_STYLES, doorplan, housefront, vaultbars, waxseal } from "./doors-house.js";
-import { BAD, type Bolt, DOORS_STYLES, OPEN, type Point, SHUT, boltColor, boltOf, called, ci, dk, drawing, el, f, glyph, goneCls, gr, hinge, hint, ln, low, lt, mix, named, paintOf, pan, po, rad, rc, rg, sd, sizes, stands, word, words } from "./doors-kit.js";
+import { DOORS_HOUSE_STYLES, doorplan, housefront } from "./doors-house.js";
+import { type Bolt, DOORS_STYLES, OPEN, type Point, boltColor, boltOf, called, ci, drawing, el, f, goneCls, gr, hinge, hint, ln, low, lt, mix, named, paintOf, pan, po, rad, rc, rg, sd, sizes, stands, word } from "./doors-kit.js";
 import { DOORS_SENSOR_STYLES, catflap, fridgeajar, lightcrack } from "./doors-sensors.js";
-import { flowershutters, moonshade, sleepyhouse, sunpatch, zipper } from "./doors-shades.js";
+import { flowershutters, moonshade, sunpatch } from "./doors-shades.js";
 
 /** The watch has the name alone, unless this has to be read. */
 const lineOf = (s: Bolt, watch: boolean): string => (watch && !s.ajar && !s.gone && !s.jammed ? "" : s.words);
@@ -202,68 +201,9 @@ const keypins: LiveStill = (t) => {
   return { cls: goneCls(s.gone, "dr3"), body: html`${drawing(b, defs, d)}<div class="pad" style=${w ? `padding:${flat ? 6 : 9}px 10px` : ""}><div style=${`width:${f(px)}px`}>${named("nm", called(t.name, px, n1), px, n1)}${stands("sub", s.words, px, n2, boltColor(s))}</div></div>${sign ? html`<div style=${`position:absolute;left:${f(face - 42)}px;top:17px`}>${hint(t, "right", 16)}</div>` : nothing}` };
 };
 
-// ── the card on the knob ─────────────────────────────────────────────────
-
-/** A card's words on two lines at most, broken where the longer one is
- * shortest; the first such break, as the app has it. */
-export function cardLines(said: string): string[] {
-  const parts = said.trim().split(/\s+/);
-  if (parts.length < 2) return parts;
-  const ways = parts.slice(1).map((_, i) => [parts.slice(0, i + 1).join(" "), parts.slice(i + 1).join(" ")]);
-  const long = (one: readonly string[]) => Math.max(...one.map((part) => part.length));
-  return ways.reduce((best, one) => (long(one) < long(best) ? one : best));
-}
-
-const doorhanger: LiveStill = (t) => {
-  const b = t.box;
-  const w = b.watch;
-  const s = boltOf(t);
-  // The words of the family come under the name only when the card cannot say it.
-  const said = s.ajar || s.gone || s.jammed ? s.words : "";
-  const i = artId("hg");
-  const z = w ? 0.68 : 1;
-  const cx = b.w / 2;
-  const ky = w ? 21 : 30;
-  const back = !s.gone && !s.jammed && s.k >= 0.5;
-  const flat = s.gone ? 1 : s.jammed ? 0.62 : s.busy ? 0.5 : 1;
-  const strip = (w ? 24 : 34) + (said === "" ? 0 : w ? 13 : 15);
-  const cw = 80 * z;
-  const ct = ky - 19 * z;
-  const chh = b.h - ct - strip - (w ? 2 : 4);
-  const col = s.gone ? "#5a5e68" : back ? "#f4c65a" : "#26365f";
-  const ink = back ? "#4a3208" : "#fff";
-  let d = rc(0, 0, b.w, b.h, `url(#${i}w)`);
-  for (let q = 0; q < 7; q++) d += `<path d="M${f((b.w * (q + 0.4)) / 7)} 0C${f((b.w * (q + 0.9)) / 7)} ${f(b.h * 0.3)} ${f((b.w * (q - 0.2)) / 7)} ${f(b.h * 0.6)} ${f((b.w * (q + 0.6)) / 7)} ${f(b.h)}" stroke="#2a160a" stroke-opacity=".28" fill="none"/>`;
-  d += ci(cx, ky, 17 * z, "#2b170b");
-  // The card with its hole, once for its shadow.
-  const card = `M${f(cx - cw / 2 + 9 * z)} ${f(ct)}h${f(cw - 18 * z)}a${f(9 * z)} ${f(9 * z)} 0 0 1 ${f(9 * z)} ${f(9 * z)}v${f(chh - 18 * z)}a${f(9 * z)} ${f(9 * z)} 0 0 1 ${f(-9 * z)} ${f(9 * z)}h${f(-cw + 18 * z)}a${f(9 * z)} ${f(9 * z)} 0 0 1 ${f(-9 * z)} ${f(-9 * z)}v${f(-chh + 18 * z)}a${f(9 * z)} ${f(9 * z)} 0 0 1 ${f(9 * z)} ${f(-9 * z)}zM${f(cx - 14.5 * z)} ${f(ky)}a${f(14.5 * z)} ${f(14.5 * z)} 0 1 0 ${f(29 * z)} 0a${f(14.5 * z)} ${f(14.5 * z)} 0 1 0 ${f(-29 * z)} 0z`;
-  const inside = chh - (ky - ct) - 25 * z;
-  const box = `<path fill-rule="evenodd" d="${card}" fill="#00000055" transform="translate(${f(2 + (flat < 1 ? 3 : 0))} 4)"/><path fill-rule="evenodd" d="${card}" fill="${dk(col, (1 - flat) * 0.45)}"/><rect x="${f(cx - cw / 2 + 4 * z)}" y="${f(ky + 21 * z)}" width="${f(cw - 8 * z)}" height="${f(inside)}" rx="${f(6 * z)}" fill="none" stroke="${ink}" stroke-opacity=".3"/>`;
-  const my = ky + 21 * z + inside / 2;
-  // What it says, on two lines and smaller before it is cut.
-  const own = (key: string, plain: string) => (typeof t.option(key) === "string" && String(t.option(key)).trim() !== "" ? String(t.option(key)) : plain);
-  const lines = s.gone || s.jammed ? cardLines(s.words) : back ? cardLines(own("open", "Come in")) : cardLines(own("closed", "Do not disturb"));
-  const icon = s.gone || s.jammed || inside < (w ? 52 : 66) ? undefined : back ? "cup.and.saucer.fill" : "moon.zzz.fill";
-  const most = w ? 12.5 : 16;
-  const size = Math.min(...lines.map((one) => sizeFor(one, cw - 14 * z, most, 5)));
-  const step = Math.min(19 * z + (w ? 2 : 0), size * 1.25);
-  const first = (icon === undefined ? my : my + 20.5 * z) - ((lines.length - 1) * step) / 2 + size * 0.35;
-  const text = lines.map((one, j) => word(cx, first + j * step, one, size, s.jammed ? BAD : ink, "middle"));
-  const over = ci(cx, ky, 11.5 * z, `url(#${i}k)`) + ci(cx - 3.5 * z, ky - 4 * z, 3.2 * z, "#fff", 'opacity=".75"') + rc(0, b.h - strip, b.w, strip, "#00000040");
-  const defs = gr(`${i}w`, [[0, "#7d4d2b"], [1, "#4c2b16"]], 'x2="1" y2=".6"') + rg(`${i}k`, [[0, "#fff3cf"], [0.55, "#d8ae5c"], [1, "#8a6426"]], 'cx=".38" cy=".34"');
-  const px = b.w - (w ? 16 : 24) - (w ? 16 : 18);
-  return {
-    cls: goneCls(s.gone, "dr3"),
-    body: html`${drawing(b, defs, d, svg`<g transform=${`translate(${f(cx)} 0) scale(${flat} 1) translate(${f(-cx)} 0)`}>${unsafeSVG(box)}${icon === undefined ? nothing : glyph(t, icon, cx + (back ? z : 0), my - 19 * z, 24 * z, back ? ink : "#ffd98a")}${text}</g>`, over)}
-      <div class="pad" style=${`padding:${w ? "0 8px 5px" : "0 12px 9px"}`}><div class="end row" style="justify-content:space-between;gap:4px"><div class="col sp">${words(w, called(t.name, px, sizes(w)[0]), said, px, boltColor(s))}</div><div style=${`color:${s.gone ? "#ffffff70" : s.jammed ? BAD : s.open || s.ajar ? OPEN : SHUT}`}>${t.symbol(s.gone ? "questionmark" : s.open ? "lock.open.fill" : "lock.fill", w ? 12 : 14)}</div></div></div>
-      ${s.slides && !s.jammed ? html`<div class="dr3t" style=${`left:${f(cx + cw / 2)}px;width:${f(Math.min(b.w / 2 - cw / 2, 26))}px;top:${f(my - 8)}px`}>${t.symbol("chevron.compact.right", w ? 13 : 16)}</div>` : nothing}`,
-  };
-};
-
 export const doorsLooks: LiveFamily = {
-  stills: { streetdoor, drawbridge, housefront, keypins, zipper, doorhanger, fridgeajar, vaultbars, sunpatch, flowershutters, lightcrack, sleepyhouse, catflap, waxseal, moonshade, doorplan },
+  stills: { streetdoor, drawbridge, housefront, keypins, fridgeajar, sunpatch, flowershutters, lightcrack, catflap, moonshade, doorplan },
   // The app keeps these as pictures in a style too.
   pictures: ["housefront", "doorplan"],
-  styles: `${DOORS_STYLES}
-.k-doorhanger .dr3t{position:absolute;display:grid;place-items:center;color:#fff}.k-doorhanger .dr3t svg{filter:drop-shadow(0 1px 2px #0008)}${DOORS_SENSOR_STYLES}${DOORS_HOUSE_STYLES}`,
+  styles: `${DOORS_STYLES}${DOORS_SENSOR_STYLES}${DOORS_HOUSE_STYLES}`,
 };

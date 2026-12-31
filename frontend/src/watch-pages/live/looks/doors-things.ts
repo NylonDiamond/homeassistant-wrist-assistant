@@ -1,13 +1,12 @@
 // The windows, doors, locks and garages of a home, each once, how they stand,
 // and the words for all of them. The app has the same rules and the same words
-// (LiveHouseLook.swift and LiveWaxSeal.swift). See doors.ts.
+// (LiveHouseLook.swift). See doors.ts.
 
 import type { LiveEntity } from "../../live-tiles.js";
-import { changedAt, sentence } from "../art.js";
+import { sentence } from "../art.js";
 import { type LiveDraw, isGone } from "../kit.js";
 import { doorOf } from "../lock.js";
 import { shadeOf } from "../room.js";
-import { clockWords } from "../words.js";
 
 /** Only `shut` is sure to be fine. */
 export type Stand = "shut" | "open" | "unlocked" | "jammed" | "unknown";
@@ -20,10 +19,6 @@ export interface Thing {
   /** Percent a shade is open; undefined when nobody knows. */
   v?: number | undefined;
   entity?: LiveEntity | undefined;
-  /** The sensor on the same door: the two count once. */
-  sensor?: LiveEntity | undefined;
-  /** On its way to shut or locked. */
-  closing?: boolean;
 }
 export interface House {
   /** Windows first, in the order of the role, then locks, garages and doors. */
@@ -86,7 +81,7 @@ export function houseOf(t: LiveDraw): House {
     const s = doorOf(one.state, kind === "lock" ? "lock" : "garage", false);
     const closing = one.state === "locking" || one.state === "closing";
     const stand: Stand = sensor?.state === "on" ? "open" : s.gone ? "unknown" : s.words === "Jammed" ? "jammed" : s.open || closing ? (kind === "lock" ? "unlocked" : "open") : sensor !== undefined && isGone(sensor) ? "unknown" : "shut";
-    add({ kind, stand, entity: one, sensor, closing });
+    add({ kind, stand, entity: one });
   };
   for (const one of t.role("locks")) if (one.entity_id.startsWith("lock.") && fresh(one)) addDoor(one, "lock");
   for (const one of doors) if (one.entity_id.startsWith("cover.") && fresh(one)) addDoor(one, kindOf(one) === "garage" ? "garage" : "door");
@@ -109,8 +104,6 @@ export function frontOf(things: readonly Thing[]): Thing | undefined {
 const counted = (house: House): Thing[] => house.things.filter((one) => one.kind !== "shade");
 export const those = (house: House, stand: Stand): Thing[] => counted(house).filter((one) => one.stand === stand);
 export const isWhole = (house: House): boolean => counted(house).length > 0 && counted(house).every((one) => one.stand === "shut");
-/** What is not as it should be, the open ones first. */
-export const brokenOf = (house: House): Thing[] => [...those(house, "open"), ...those(house, "unlocked"), ...those(house, "jammed"), ...those(house, "unknown")];
 const hasLock = (house: House): boolean => house.things.some((one) => one.kind === "lock");
 
 /** From the longest words to the shortest. "All shut and locked" only when every
@@ -149,33 +142,4 @@ export function lineOf(house: House, room: number): string | undefined {
     if (found.length > 0) return found.length === 1 ? `${found[0]!.name} ${one}` : `${namesIn(found.map((each) => each.short), room)} ${many}`;
   }
   return undefined;
-}
-
-// ── the words on the seal ────────────────────────────────────────────────
-
-/** From the longest to the shortest. */
-export function sealWords(house: House, now = new Date()): string[] {
-  const all = counted(house);
-  if (all.length === 0) return ["No doors here", "No doors"];
-  const locks = hasLock(house);
-  if (isWhole(house)) {
-    // With a lock left out nobody says that all is locked.
-    const word = locks && !house.others ? "Sealed" : "Shut";
-    // The last of them to be shut or locked.
-    const at = Math.max(...all.flatMap((one) => [one.entity, one.sensor]).map((one) => changedAt(one)?.getTime() ?? -Infinity));
-    const when = new Date(at);
-    const days = Number.isFinite(at) ? Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86_400_000) : 99;
-    if (days > 6) return [word];
-    if (days <= 0) return [`${word} at ${clockWords(when)}`, word];
-    const day = days === 1 ? "yesterday" : when.toLocaleDateString(undefined, { weekday: "long" });
-    return [`${word} ${day} at ${clockWords(when)}`, `${word} ${day}`, word];
-  }
-  const ones = brokenOf(house);
-  if (ones.every((one) => one.closing === true)) return [ones.some((one) => one.kind === "lock") ? "Locking" : "Closing"];
-  const count = ones.length;
-  const first = ones[0]!;
-  if (count === 1) return [first.stand === "open" ? `${first.short} is open` : first.stand === "jammed" ? `${first.short} jammed` : first.stand === "unlocked" ? `${first.short} unlocked` : first.entity?.state === "unknown" ? `${first.short} not known` : `${first.short}: no answer`];
-  if (ones.every((one) => one.stand === "open")) return [`${count} doors open`, `${count} open`];
-  if (ones.every((one) => one.stand === "unknown")) return [`${count} doors not known`, `${count} not known`];
-  return locks ? [`${count} doors not locked`, `${count} not locked`] : [`${count} doors not shut`, `${count} not shut`];
 }

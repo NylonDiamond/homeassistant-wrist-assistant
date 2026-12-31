@@ -1,167 +1,10 @@
-// The stills of the coffee, the pie, the fridge and the dishwasher's sign.
+// The stills of the pie, the fridge and the dishwasher's sign.
 
 import { html, nothing } from "lit";
-import type { LiveEntity } from "../../live-tiles.js";
-import { humanize } from "../../model.js";
-import { line, sizeFor, wordsWidth } from "../fit.js";
-import { hourWords, listOf, minutesSince } from "../words.js";
+import { line, sizeFor } from "../fit.js";
+import { hourWords, minutesSince } from "../words.js";
 import { clockOf, rowsOf } from "../timer.js";
-import { type LiveDraw, type LiveStill, type Machine, art, artId, called, markKey, changedAt, clamp, cut, degrees, f, goneCls, heard, isGone, isOn, lg, lh, machineOf, mix, moment, numberOf, rg, scene, sensorOf, spell, steam, times, two, twoBeside } from "./machines-kit.js";
-
-// ── coffee: every drink cut open, so you see what is in it ───────────────
-
-type Glass = "espresso" | "cortado" | "cappuccino" | "latte" | "black";
-type Layer = readonly [of: "e" | "c" | "m" | "w" | "f", part: number];
-const GLASS: Readonly<Record<Glass, readonly [high: number, wide: number, layers: readonly Layer[]]>> = {
-  espresso: [42, 38, [["e", 0.84], ["c", 0.16]]],
-  black: [42, 38, [["e", 0.84], ["c", 0.16]]],
-  cortado: [54, 42, [["e", 0.46], ["m", 0.42], ["f", 0.12]]],
-  cappuccino: [56, 56, [["e", 0.32], ["m", 0.32], ["f", 0.36]]],
-  latte: [80, 42, [["w", 0.36], ["e", 0.2], ["m", 0.2], ["f", 0.24]]],
-};
-export interface Drink { id: string; name: string; glass: Glass }
-
-/** Which glass it is drawn as. One with a name nobody knows is black. */
-export function glassOf(name: string): Glass {
-  const has = (words: RegExp) => words.test(name.toLowerCase());
-  return has(/cappuccino/) ? "cappuccino" : has(/latte|flat white/) ? "latte" : has(/cortado|macchiato/) ? "cortado" : has(/espresso|ristretto|lungo/) ? "espresso" : "black";
-}
-/** "Flat white" of "...program_beverage_flat_white". */
-const optionName = (option: string): string => humanize((option.split(".").at(-1) ?? option).replace(/^.*beverage_/i, ""));
-/** "Latte" of "Make Latte" and of "Coffee Machine Latte". */
-function buttonName(full: string): string {
-  let name = cut(full, ["button", "script", "start"]);
-  for (let short; (short = name.replace(/^(make a|make|start|brew|coffee machine|coffee maker) (?=.)/i, "")) !== name;) name = short;
-  return name.charAt(0).toUpperCase() + name.slice(1);
-}
-const NOTHING = /^(off|none|unknown|standby|idle|unavailable|)$/i;
-const MAKERS = ["script", "button", "input_button", "switch"];
-
-/** Those on the tile: the ones it can draw first, in the machine's order. On
- * the watch the last one is in the middle, unless it is one of the outer two. */
-export function drinksShown(all: readonly Drink[], last: string | undefined, watch: boolean): Drink[] {
-  const order = [...all.filter((one) => one.glass !== "black"), ...all.filter((one) => one.glass === "black")];
-  const out = order.slice(0, watch ? 3 : 4);
-  const used = order.find((one) => one.id === last);
-  if (watch && out.length === 3 && used !== undefined && !out.includes(used)) out[1] = used;
-  return out;
-}
-
-/** Of five beans, by the place in the machine's own list. */
-export function beansOf(entity: LiveEntity | undefined): number | undefined {
-  if (isGone(entity)) return undefined;
-  const options = listOf(entity, "options");
-  const [value, low, high] = [numberOf(entity), numberOf(entity, "min"), numberOf(entity, "max")];
-  const step = numberOf(entity, "step") ?? 1;
-  const [place, steps] = options.length > 1 ? [options.indexOf(entity!.state!), options.length - 1] : value !== undefined && low !== undefined && high !== undefined && low < high && step > 0 ? [(value - low) / step, (high - low) / step] : [-1, 0];
-  return place < 0 ? undefined : clamp(Math.round(((place + 1) / (steps + 1)) * 5), 1, 5);
-}
-
-const FULL: readonly Drink[] = (["Espresso", "Cortado", "Cappuccino", "Latte"] as const).map((name) => ({ id: name, name, glass: glassOf(name) }));
-
-interface Coffee { all: readonly Drink[]; now: string | undefined; last: string | undefined; share: number | undefined; mode: "rest" | "make" | "ready" | "on"; beans: number | undefined; gone: boolean }
-function coffeeOf(t: LiveDraw): Coffee {
-  if (t.sample) return { all: t.box.watch ? FULL.filter((one) => one.name !== "Cortado") : FULL, now: "Cappuccino", last: "Cappuccino", share: 0.64, mode: "make", beans: 3, gone: false };
-  const program = t.entity?.entity_id.startsWith("select.") === true ? t.entity : heard(t, "program");
-  const own = sensorOf(t, ...MAKERS);
-  const machine: Machine = machineOf(t, sensorOf(t, "sensor", "binary_sensor"));
-  const buttons = [...(own === undefined ? [] : [own]), ...t.role("drinks").filter((one) => one.entity_id !== own?.entity_id)].filter((one) => one.state !== "unavailable");
-  const all: Drink[] = program !== undefined
-    ? listOf(program, "options").filter((one) => !NOTHING.test(one)).map((id) => ({ id, name: optionName(id), glass: glassOf(optionName(id)) }))
-    : buttons.map((one) => ({ id: one.entity_id, name: buttonName(t.nameOf(one)), glass: glassOf(buttonName(t.nameOf(one))) }));
-  const beans = beansOf(heard(t, "strength"));
-  const busy = machine.mode === "run" || machine.mode === "paused";
-  const ready = machine.mode === "done" && machine.since !== undefined && Date.now() - machine.since.getTime() < 600_000;
-  const lit = program === undefined ? buttons.find((one) => /^(script|switch)\./.test(one.entity_id) && one.state === "on") : undefined;
-  const last = lit?.entity_id ?? (program !== undefined && all.some((one) => one.id === program.state) ? program.state : undefined);
-  const base = { all, last, beans, share: machine.share, gone: all.length === 0 && (machine.gone || (t.entity !== undefined && isGone(t.entity) && !/^(button|input_button)\./.test(t.entity.entity_id))) };
-  if (lit !== undefined && !machine.told) return { ...base, now: last, mode: lit.entity_id.startsWith("switch.") ? "on" : "make" };
-  // Which one it makes only its list or a switch says.
-  // A switch that is left on is on, whatever the machine does.
-  const held = lit?.entity_id.startsWith("switch.") === true;
-  return { ...base, now: busy || ready || held ? last : undefined, mode: busy ? "make" : ready ? "ready" : held ? "on" : "rest" };
-}
-
-/** A glass on the shelf with its drink, `fill` of it full: its defs, its svg and
- * where the drink ends. */
-function glass(cx: number, by: number, kind: Glass, fill: number, strong: number, k: number, id: string): { y: number; top: number; defs: string; svg: string } {
-  const [high, wide, layers] = GLASS[kind];
-  const a = (wide * k) / 2, c = a * 0.76, t = by - high * k, bt = by - 4.5 * k, ry = 3.4 * k;
-  const inner = `M${f(cx - a + 2 * k)} ${f(t)}L${f(cx - c + 2 * k)} ${f(bt - 4 * k)}Q${f(cx - c + 2.4 * k)} ${f(bt)} ${f(cx - c + 7 * k)} ${f(bt)}H${f(cx + c - 7 * k)}Q${f(cx + c - 2.4 * k)} ${f(bt)} ${f(cx + c - 2 * k)} ${f(bt - 4 * k)}L${f(cx + a - 2 * k)} ${f(t)}z`;
-  const hw = (y: number) => c - 2 * k + ((a - c) * (bt - y)) / (bt - t);
-  const full = (bt - t) * 0.86;
-  const colors = coffeeColors(strong);
-  const more = 1 + (strong - 3) * 0.1;
-  const size = ([of, v]: Layer) => v * (of === "e" ? more : 1);
-  const sum = layers.reduce((q, one) => q + size(one), 0);
-  let y = bt, left = full * fill, drawn = "", top = "";
-  layers.forEach((one, i) => {
-    const h = Math.min(left, (full * size(one)) / sum);
-    if (h <= 0.1) return;
-    const [of] = one;
-    const y1 = y - h;
-    drawn += `<path d="M${f(cx - a)} ${f(y1)}H${f(cx + a)}V${f(y)}A${f(hw(y))} ${i === 0 ? 0 : f(ry)} 0 0 1 ${f(cx - a)} ${f(y)}z" fill="url(#${id}${of})"/>`;
-    if (i > 0) drawn += `<path d="M${f(cx - hw(y))} ${f(y)}A${f(hw(y))} ${f(ry)} 0 0 0 ${f(cx + hw(y))} ${f(y)}v${2.5 * k}A${f(hw(y))} ${f(ry)} 0 0 1 ${f(cx - hw(y))} ${f(y + 2.5 * k)}z" fill="${colors[of][1]}" opacity=".45"/>`;
-    y = y1;
-    left -= h;
-    top = colors[of][0];
-  });
-  const clip = artId("cu");
-  return {
-    y, top: t, defs: `<clipPath id="${clip}"><path d="${inner}"/></clipPath>`,
-    svg: `<ellipse cx="${f(cx)}" cy="${by + 1}" rx="${f(c + 7 * k)}" ry="${3 * k}" fill="#000" opacity=".5"/><path d="M${f(cx - a)} ${f(t)}L${f(cx - c)} ${f(by - 6 * k)}Q${f(cx - c + 0.4)} ${f(by)} ${f(cx - c + 7 * k)} ${f(by)}H${f(cx + c - 7 * k)}Q${f(cx + c - 0.4)} ${f(by)} ${f(cx + c)} ${f(by - 6 * k)}L${f(cx + a)} ${f(t)}z" fill="#ffffff26" stroke="#ffffff66" stroke-width="${k}"/><g clip-path="url(#${clip})">${drawn}${top === "" ? "" : `<ellipse cx="${f(cx)}" cy="${f(y)}" rx="${f(hw(y))}" ry="${f(ry)}" fill="${mix(top, "#ffffff", 0.22)}"/>`}</g><ellipse cx="${f(cx)}" cy="${f(t)}" rx="${f(a)}" ry="${f(ry)}" fill="none" stroke="#ffffff8c" stroke-width="${k}"/><path d="M${f(cx - a + 5.5 * k)} ${f(t + 7 * k)}L${f(cx - c + 5 * k)} ${f(bt - 7 * k)}" stroke="#fff" stroke-width="${2.6 * k}" stroke-linecap="round" opacity=".55"/><path d="M${f(cx + a - 5 * k)} ${f(t + 9 * k)}L${f(cx + c - 4.5 * k)} ${f(bt - 12 * k)}" stroke="#fff" stroke-width="${1.2 * k}" stroke-linecap="round" opacity=".4"/>`,
-  };
-}
-/** Stronger is darker. */
-const coffeeColors = (strong: number): Readonly<Record<Layer[0], readonly [string, string]>> => ({
-  e: [mix("#5b3018", "#1d0c05", strong / 5), mix("#3a1c0d", "#120603", strong / 5)], c: ["#c98a4c", "#a86a34"], m: [mix("#d2a878", "#a9764a", strong / 5), mix("#b98d5e", "#8a5b36", strong / 5)], w: ["#f1e4d0", "#dcc8ac"], f: ["#fffaf0", "#efe2cd"],
-});
-const bean = (on: boolean, z: number): string => `<svg width="${z}" height="${f(z * 1.15)}" viewBox="0 0 20 23" aria-hidden="true"><path d="M10 1C16 1 19 6 19 11.500S16 22 10 22 1 17 1 11.500 4 1 10 1z" fill="${on ? "#c98a55" : "#ffffff26"}"/><path d="M12 2q-6 6-2 10t-1 9" fill="none" stroke="#1b110b" stroke-width="2.200" stroke-linecap="round" opacity="${on ? 1 : 0.6}"/></svg>`;
-
-/** What a machine or its sensor is called after the name. */
-const KINDS = ["status", "state", "operation state", "program"];
-
-const cutglass: LiveStill = (t) => {
-  const s = coffeeOf(t);
-  const b = t.box;
-  const w = b.watch;
-  const id = artId("co");
-  const empty = s.all.length === 0;
-  const shown = drinksShown(empty ? FULL : s.all, s.last, w);
-  const pad = w ? 8 : 12;
-  const by = b.h - (w ? 27 : 36);
-  const k = clamp((by - (w ? 21 : 30)) / 87, 0.45, w ? 0.8 : 1.3);
-  // On the watch each has the width of its name.
-  const need = shown.map((one) => wordsWidth(one.name, 11.5) + 10);
-  const parts = w ? need.map((q) => q / need.reduce((x, y) => x + y, 0)) : shown.map(() => 1 / shown.length);
-  const wide = parts.map((q) => q * (b.w - 2 * pad));
-  const from = wide.map((_, i) => pad + wide.slice(0, i).reduce((a, v) => a + v, 0));
-  const strong = s.beans ?? 3;
-  let defs = Object.entries(coffeeColors(strong)).map(([n, [a, z]]) => lg(id + n, [0, a], [1, z])).join("") + lg(`${id}t`, [0, "#d9d4cd"], [1, "#77716a"]);
-  const drawn = shown.map((one, i) => {
-    const on = one.id === s.now;
-    const cx = from[i]! + wide[i]! / 2;
-    const share = on && s.mode === "make" ? s.share ?? 0.5 : 1;
-    const g = glass(f(cx), by, one.glass, empty ? 0 : share, strong, k, id);
-    defs += g.defs;
-    const pours = on && s.mode === "make" && share < 1;
-    const stream = pours ? `<path d="M${f(cx - 3 * k)} ${f(g.top - 15 * k)}V${f(g.y)}M${f(cx + 3 * k)} ${f(g.top - 15 * k)}V${f(g.y)}" stroke="${one.glass === "latte" && share < 0.36 ? "#f1e4d0" : "#7a4a28"}" stroke-width="${f(2.2 * k)}" stroke-linecap="round"/>` : "";
-    return `<g opacity="${empty || (s.now !== undefined && !on) ? 0.5 : 1}">${stream}${g.svg}${on && s.mode === "ready" ? steam(cx, g.top - 4 * k, 16 * k, k) : ""}</g>`;
-  }).join("");
-  const labels = empty ? nothing : shown.map((one, i) => {
-    const on = one.id === s.now;
-    const said = !on || s.mode === "ready" ? one.name : s.mode === "on" ? "On" : s.share === undefined ? "Making it" : `${Math.round(s.share * 100)}%`;
-    return html`<div class="lb" style=${`left:${f(from[i]!)}px;width:${f(wide[i]!)}px;opacity:${s.now !== undefined && !on ? 0.65 : 1}`}>${line(on ? "nm" : "sub", said, wide[i]! - 4, on ? (w ? 13 : 14.5) : w ? 11.5 : 12.5, on ? "" : "color:#ffffffc8")}</div>`;
-  });
-  const making = shown.find((one) => one.id === s.now);
-  const title = s.mode === "ready" ? "Ready" : making !== undefined && s.mode === "make" ? making.name : s.mode === "make" ? "Making it" : called(t, "Coffee", [...KINDS, ...s.all.map((one) => one.name.toLowerCase())]);
-  const inner = b.w - (w ? 20 : 28);
-  const beans = w || s.beans === undefined ? nothing : html`<div class="be">${art(times(5, (i) => bean(i < s.beans!, 11)).join(""))}</div>`;
-  return {
-    cls: goneCls(s.gone), vars: "--c:#c98a55",
-    body: html`${scene(b, `<defs>${defs}</defs><rect x="${pad}" y="${by}" width="${f(b.w - 2 * pad)}" height="${w ? 3 : 4}" rx="2" fill="url(#${id}t)" opacity=".55"/>${drawn}`)}${labels}${empty ? html`<div class="lb" style=${`left:${pad}px;right:${pad}px`}>${line("sub", s.gone ? "Offline" : "No drinks", inner, w ? 11.5 : 12.5, "color:#ffffffc8")}</div>` : nothing}<div class="pad"><div class="row">${line("nm", title, inner - (beans === nothing ? 0 : 77), w ? 13 : 14.5)}${beans}</div></div>`,
-  };
-};
+import { type LiveDraw, type LiveStill, art, artId, called, markKey, changedAt, clamp, degrees, f, goneCls, heard, isGone, isOn, lg, lh, machineOf, moment, numberOf, rg, scene, sensorOf, spell, steam, times, two, twoBeside } from "./machines-kit.js";
 
 // ── pie: the baked part of the crust is the time that has passed ─────────
 
@@ -316,10 +159,9 @@ const dishsign: LiveStill = (t) => {
   };
 };
 
-export const kitchenStills = { cutglass, latticepie, magnetdoor, dishsign };
+export const kitchenStills = { latticepie, magnetdoor, dishsign };
 
 export const KITCHEN_STYLES = `
-.root .k-cutglass{background:linear-gradient(155deg,#4a3527,#1d1511)}.k-cutglass .be{display:flex;gap:3px;flex:none}.k-cutglass .be svg{display:block}.k-cutglass .lb{position:absolute;bottom:12px;text-align:center}.wx .k-cutglass .lb{bottom:8px}
 .root .k-latticepie{background:linear-gradient(#2a1a14,#120d0c)}.k-latticepie .gl{position:absolute;inset:0;background:radial-gradient(85% 60% at 50% 42%,#ff8a3a,#a63d14 48%,transparent 82%);opacity:.34}.k-latticepie.lamp .gl{opacity:.8}.k-latticepie.off .gl{opacity:0}
 .k-latticepie .rk{position:absolute;left:0;right:0;top:0;background:repeating-linear-gradient(90deg,#0000 0 13px,#ffe0c01c 13px 14.5px)}.k-latticepie .ds{position:absolute;left:50%;border-radius:50%;background:radial-gradient(circle at 36% 28%,#8f949c,#3a3d44 60%,#22242a);box-shadow:0 8px 16px #000a,inset 0 0 0 1.5px #ffffff45}.k-latticepie .ds>div{position:absolute;inset:4%}.k-latticepie .ds svg{display:block}
 .root .k-magnetdoor{background:#0e1412}.k-magnetdoor .mg{font-family:inherit;font-weight:700;stroke-linejoin:round;paint-order:stroke}.k-magnetdoor .dr{position:absolute;left:0;right:0;transform-origin:100% 50%;background:linear-gradient(100deg,#a9cdbf,#86b0a1 45%,#658f81);box-shadow:inset 0 2px 1px #ffffff80,inset 0 -3px 5px #1c3a3155}.k-magnetdoor .dr .art{overflow:visible}.k-magnetdoor.op .lo{transform:perspective(420px) rotateY(66deg)}

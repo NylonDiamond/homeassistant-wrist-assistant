@@ -25,7 +25,7 @@ from typing import Any
 
 from .live_home import Home, Row, opens
 from .live_page_maker import Band, Maker, Tile, pair, spread, wide
-from .live_rows import rows_of, thing, whole
+from .live_rows import big_room, rows_of, thing, whole
 from .live_tiles import (
     device_class,
     domain_of,
@@ -435,20 +435,19 @@ def _nursery(m: Maker, pick: str | None) -> list[Band]:
     room = pick or next(iter(rooms), None)
     if room is None:
         return []
-    # A monitor nobody put in a room is this one's when it is named for it.
-    roles: dict[str, str] = {}
-    placed = {role: home.found("nursery", role, room) for role in ("sound", "camera", "asleep", "motion")}
-    if room == rooms[0]:
-        loose = [row for row in home.rows if row["area_id"] is None and has_word(home.text(row), _BABY)]
-        for role in ("sound", "camera", "asleep"):
-            ids = [] if placed[role] else role_found("nursery", role, {"area": loose})
-            if ids:
-                roles[role] = ids[0]
-    baby = None
-    if any(placed.values()) or roles:
-        baby = m.free(
-            "nursery", home.area_names[room], roles, {"area": room}, held=tuple(roles), places=home.places(area=room)
-        )
+
+    def here(rows: Sequence[Row]) -> list[Row]:
+        """Those of the room. A monitor nobody put in a room is this one's when
+        it is named for it."""
+        placed = [row for row in rows if row["area_id"] == room]
+        if placed or room != next(iter(rooms), None):
+            return placed
+        return [row for row in rows if row["area_id"] is None and has_word(home.text(row), _BABY)]
+
+    sees = m.camera(here(home.cameras()))
+    # How loud it is there.
+    loud = next((row for row in here(home.of("sensor", classes={"sound_pressure"})) if is_numeric(row)), None)
+    hears = [m.entity("sensor", loud, in_room=True)] if loud is not None else []
     lights = sorted(
         home.lights(room),
         key=lambda row: (not has_word(name_text(row), ("night light", "nightlight", "night")), not face_fits("lightcolors", row)),
@@ -472,11 +471,15 @@ def _nursery(m: Maker, pick: str | None) -> list[Band]:
     bottles = _count(m, "Bottles", "drop", 8)
     shades = [m.entity(_shade_look(row, "shadebuttons"), row, in_room=True) for row in home.shades(room)[:3]]
     warm = next((row for row in home.temperatures() if row["area_id"] == room and domain_of(row["id"]) == "sensor"), None)
-    out = wide(baby, 6) + _wide_light(m, lights[0] if lights else None, in_room=True)
+    warm_tile = [m.entity("sensor", warm, in_room=True)] if warm is not None and m.phone else []
+    # How loud and how warm it is there, side by side.
+    air = [*hears, *warm_tile] if hears else []
+    out = rows_of(m, big_room(m, room)) + wide(sees, 5 if m.phone else 6)
+    out += spread(air, {1: 2 if m.phone else 3, 2: 4})
+    out += _wide_light(m, lights[0] if lights else None, in_room=True)
     if m.phone:
         out += pair(pad, bottles, 5, 4, 4)
-        warm_tile = [m.entity("sensor", warm, in_room=True)] if warm is not None else []
-        out += spread([*shades[:1], *warm_tile, *shades[1:]], {1: 2, 2: 4})
+        out += spread([*shades[:1], *(() if air else warm_tile), *shades[1:]], {1: 2, 2: 4})
         return out + spread(m.lights(lights[1:5]), {1: 2, 2: 3})
     return out + pair(pad, bottles, 6, 6, 6) + spread(shades[:2], {1: low})
 

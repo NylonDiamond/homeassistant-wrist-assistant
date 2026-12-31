@@ -51,6 +51,9 @@ export function tapWords(entityId: string, tap: string): string | undefined {
 }
 
 const setsOf = (entityId: string): readonly LiveSlideSet[] => LIVE_SLIDES.sets.filter((one) => one.domains.includes(tileKind(entityId)));
+/** Whether a tile in a live design can have it too: some design slides it, or it
+ * goes round the circle of colors. */
+const onLive = (set: LiveSlideSet): boolean => set.face !== undefined || set.circle !== undefined;
 /** What a face calls its slide, as the table names the same thing. */
 const setNamed = (entityId: string, label: string): LiveSlideSet | undefined => setsOf(entityId).find((one) => one.label === label || one.same?.includes(label) === true);
 
@@ -84,7 +87,7 @@ export const slideSets = (hass: HassLike, entityId: string): SlideWay[] => setsO
 
 /** What a slide on another tile can set on this device, the first one first. */
 export const slideSetsAfar = (hass: HassLike, entityId: string): SlideWay[] =>
-  isDoor(hass, entityId) ? [] : setsOf(entityId).filter((one) => one.face !== undefined && able(hass, entityId, one)).map(({ id, label }) => ({ id, label }));
+  isDoor(hass, entityId) ? [] : setsOf(entityId).filter((one) => onLive(one) && able(hass, entityId, one)).map(({ id, label }) => ({ id, label }));
 
 /** Whether a plain tile of this device slides, with its level drawn. */
 export function canSlide(hass: HassLike, entityId: string): boolean {
@@ -177,7 +180,7 @@ export function slideSetup(hass: HassLike, tile: WatchPageTile, look: Pick<TileL
   const control = live ? LIVE_CONTROL : watchTileControl(tile);
   if (!live && control !== "slider" && control !== WATCH_TILE_CONTROL_ABSENT && control !== "player") return undefined;
   // One with no design of its own stands only on a plain tile.
-  const able = slideSets(hass, entityId).filter((one) => !live || setsOf(entityId).find((set) => set.id === one.id)!.face !== undefined);
+  const able = slideSets(hass, entityId).filter((one) => !live || setsOf(entityId).some((set) => set.id === one.id && onLive(set)));
   const own = live ? [does.up, does.side].filter((one): one is SlideWay => one !== undefined) : [];
   const options = [...able, ...own.filter((one) => !able.some((other) => other.id === one.id))];
   const none = SLIDE_NONE.id;
@@ -195,7 +198,7 @@ export function slideSetup(hass: HassLike, tile: WatchPageTile, look: Pick<TileL
   const read = (id: string | undefined, or: string, on: SlideDevice | undefined): string => {
     if (id === undefined) return or;
     if (id === none) return id;
-    if (id === SLIDE_DEVICE) return on !== undefined && !isDoor(hass, on.entityId) && setsOf(on.entityId).some((set) => set.id === on.sets && set.face !== undefined) ? id : none;
+    if (id === SLIDE_DEVICE) return on !== undefined && !isDoor(hass, on.entityId) && setsOf(on.entityId).some((set) => set.id === on.sets && onLive(set)) ? id : none;
     const known = id === LIVE_SLIDES.own.up ? does.up?.id : id === LIVE_SLIDES.own.side ? (live ? does.side?.id : undefined) : id;
     if (known !== undefined && options.some((one) => one.id === known)) return known;
     // A thing of the table this device cannot do sets nothing; a word this

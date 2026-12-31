@@ -1,13 +1,13 @@
-// The stills of an evening: the slot machine that picks (13E), the curtain of
-// movie night (13F), a ticket to tear (13O) and the hearts of screen time (13P).
+// The stills of an evening: the slot machine that picks (13E) and the curtain of
+// movie night (13F).
 
 import { type TemplateResult, html, nothing, svg } from "lit";
 import { liveCountKey } from "../../live-answers.js";
 import type { LiveEntity } from "../../live-tiles.js";
-import { firstFit, line, wholeWords, wordsWidth } from "../fit.js";
-import { type LiveDraw, type LiveStill, artId, clamp, isGone, numberOf } from "../kit.js";
-import { andWords, listOf, minutesOf, textOf } from "../words.js";
-import { type Piece, appColors, can, drawing, endWords, f1, filmAt, filmsOf, isPlug, lg, mins, raw, rnd, symbolAt } from "./screens-kit.js";
+import { firstFit, line, wordsWidth } from "../fit.js";
+import { type LiveDraw, type LiveStill, artId, isGone } from "../kit.js";
+import { andWords, listOf, textOf } from "../words.js";
+import { type Piece, appColors, can, drawing, f1, filmAt, filmsOf, isPlug, lg, mins, raw, symbolAt } from "./screens-kit.js";
 
 // ── the slot machine ─────────────────────────────────────────────────────
 
@@ -119,104 +119,10 @@ export const velvetnight: LiveStill = (t) => {
   };
 };
 
-// ── a ticket ─────────────────────────────────────────────────────────────
-
-/** Bold serif capitals and letters are a little wider than the tiles' own. */
-const SERIF = 1.06;
-
-export const filmticket: LiveStill = (t) => {
-  const b = t.box;
-  const { watch: w, w: W, h: H } = b;
-  const gone = !t.sample && isGone(t.entity);
-  const stub = w ? 48 : 92;
-  const x = W - stub;
-  const n = w ? 6 : 9;
-  const r = w ? 11 : 15;
-  const m = w ? 11 : 18;
-  const [ink, red, paper] = ["#3a1512", "#b52b22", "#fbf0d4"];
-  const id = artId("tk");
-  const film = filmAt(1);
-  const list = t.option("list");
-  const room = x - 2 * m - (w ? 5 : 10);
-  const big = w ? 19 : 29;
-  const known = filmsOf(t, ["Continue Watching", "Up Next", "On Deck", "Watchlist", "Watch list"]);
-  const title = t.sample ? film.name : gone ? "Offline" : known === undefined ? "Your next film" : known.names[0] ?? "The list is empty";
-  const words = wholeWords(title, room / SERIF / .6, big);
-  const size = Math.min(big, (room / Math.max(1, wordsWidth(words, 100) * SERIF)) * 100);
-  const under = gone ? "" : t.sample ? (w ? mins(film.length) : `${mins(film.length)}, ends ${endWords(t, film.length)}`) : known?.list ?? (typeof list === "string" && list.trim() !== "" ? list.trim() : "From your list");
-  const underSize = w ? 11.5 : 13;
-  const below = wholeWords(under, room, underSize * .85);
-  const main = `M${r} 0H${f1(x - n)}A${n} ${n} 0 0 0 ${f1(x)} ${n}V${f1(H - n)}A${n} ${n} 0 0 0 ${f1(x - n)} ${f1(H)}H${r}A${r} ${r} 0 0 1 0 ${f1(H - r)}V${r}A${r} ${r} 0 0 1 ${r} 0z`;
-  const end = `M${f1(x + n)} 0H${f1(W - r)}A${r} ${r} 0 0 1 ${f1(W)} ${r}V${f1(H - r)}A${r} ${r} 0 0 1 ${f1(W - r)} ${f1(H)}H${f1(x + n)}A${n} ${n} 0 0 0 ${f1(x)} ${f1(H - n)}V${n}A${n} ${n} 0 0 0 ${f1(x + n)} 0z`;
-  let bars = "";
-  let bx = x + (w ? 11 : 18);
-  for (let i = 0; bx < W - (w ? 9 : 16); i++) {
-    const wide = (w ? 1 : 1.3) + rnd(i * 7 + 3) * (w ? 1.8 : 3);
-    bars += `<rect x="${f1(bx)}" y="${f1(H - (w ? 27 : 44))}" width="${f1(wide)}" height="${w ? 18 : 28}" fill="${ink}"/>`;
-    bx += wide + (w ? 1 : 1.4) + rnd(i * 3 + 1) * (w ? 1.6 : 2.4);
-  }
-  return {
-    cls: `clear${gone ? " gone" : ""}`, vars: "--c:#c23a34",
-    body: drawing(b, raw(`<defs><linearGradient id="${id}p" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${paper}"/><stop offset=".6" stop-color="#f0dcb0"/><stop offset="1" stop-color="#e2c78f"/></linearGradient></defs><path d="${main}" fill="url(#${id}p)"/><rect x="${w ? 5 : 8}" y="${w ? 5 : 8}" width="${f1(x - (w ? 12 : 19))}" height="${f1(H - (w ? 10 : 16))}" rx="${w ? 7 : 9}" fill="none" stroke="${red}" stroke-width="${w ? 1 : 1.4}" opacity=".75"/><text x="${m}" y="${w ? 24 : 34}" font-size="${w ? 11 : 12.5}" font-weight="700" letter-spacing=".4" fill="${red}">Up next</text>`),
-      svg`<text class="se" x=${m - 1} y=${f1(H * (w ? .62 : .6))} font-size=${f1(size)} font-weight="700" fill=${ink}>${words}</text><text x=${m} y=${f1(H - (w ? 14 : 23))} font-size=${f1(Math.min(underSize, (room / Math.max(1, wordsWidth(below, 100))) * 100))} font-weight="600" fill=${ink} opacity=".8">${below}</text>`,
-      raw(`<path d="M${f1(x)} ${n + 3}V${f1(H - n - 2)}" stroke="#9a7a45" stroke-width="1.8" stroke-dasharray=".1 5" stroke-linecap="round"/><path d="${end}" fill="url(#${id}p)"/><path d="${end}" fill="${red}" opacity=".9"/>${w ? "" : `<text x="${f1(x + stub / 2)}" y="33" text-anchor="middle" font-size="15" font-weight="700" fill="${paper}">Tear</text><text x="${f1(x + stub / 2)}" y="50" text-anchor="middle" font-size="12.5" font-weight="600" fill="${paper}">to play</text>`}<rect x="${f1(x + (w ? 8 : 14))}" y="${f1(H - (w ? 30 : 48))}" width="${stub - (w ? 14 : 26)}" height="${w ? 24 : 36}" rx="3" fill="${paper}"/>${bars}`),
-      w ? symbolAt(t, "play.fill", x + stub / 2 - 8, 12, 17, paper) : ""),
-  };
-};
-
-// ── screen time ──────────────────────────────────────────────────────────
-
-/** A heart of 7 by 7: 1 red, 2 light, 3 dark. */
-const HEART = ["0110110", "1221111", "1211111", "1111113", "0111130", "0011300", "0001000"] as const;
-const heart = (x: number, p: number, full: number): string => HEART.map((row, j) => [...row].map((c, i) => (c === "0" ? "" : `<rect x="${f1(x + i * p)}" y="${f1(j * p)}" width="${f1(p + .2)}" height="${f1(p + .2)}" fill="${i < full * 7 - .01 ? (c === "2" ? "#ffd0cb" : c === "3" ? "#a8182a" : "#f03a47") : "#3b3f58"}"/>`)).join("")).join("");
-
-/** The minutes of one heart: never more than eight of them. */
-export const perHeart = (whole: number): number => (whole <= 120 ? 15 : Math.max(30, Math.ceil(whole / 8 / 15) * 15));
-
-export const screenhearts: LiveStill = (t) => {
-  const b = t.box;
-  const w = b.watch;
-  const counter = t.role("used")[0];
-  const limit = t.role("limit")[0];
-  const used = isGone(counter) ? undefined : minutesOf(counter);
-  const every = t.option("of");
-  const child = t.option("name");
-  const who = typeof child === "string" && child.trim() !== "" ? child.trim() : undefined;
-  // Fifteen more minutes for today are kept by the integration.
-  const given = t.sample || limit !== undefined || t.entity === undefined ? undefined : t.answers.mark(liveCountKey(`screen ${who ?? t.entity.entity_id.split(".")[1] ?? ""}`, "day"));
-  const day = given?.at !== undefined ? given.n : typeof every === "number" ? every : 120;
-  const whole = t.sample ? 120 : Math.max(0, limit !== undefined && !isGone(limit) ? numberOf(limit) ?? day : day);
-  // How long the thing itself was on is in its history, which a still does not
-  // ask for: it shows a whole day, and how long that is.
-  const left = t.sample ? 75 : used === undefined ? undefined : clamp(whole - used, 0, whole);
-  const each = perHeart(whole);
-  const count = Math.max(1, Math.ceil(whole / each));
-  const name = t.sample ? "Mia" : t.own ?? who ?? t.name;
-  const tight = b.w - (w ? 22 : 30 + 57 + 12);
-  const gap = w ? 3.2 : 7;
-  const p = Math.min(w ? 2.55 : 3.6, (tight + gap) / count / 7 - gap / 7);
-  const wide = count * (7 * p + gap) - gap;
-  const up = left !== undefined && left < 1;
-  const low = left !== undefined && !up && left <= 15;
-  const off = !t.sample && !isOn(t.entity) && t.entity !== undefined;
-  const words = counter !== undefined && used === undefined && !t.sample ? "Not known now" : left === undefined ? `${mins(whole)} a day` : up ? (off && !w ? `Time is up, ${t.nameOf(t.entity!)} is off` : "Time is up") : `${mins(left)} left${w ? "" : " today"}`;
-  const tint = low ? "color:#ffb0b6" : "";
-  const hearts = html`<svg width=${f1(wide)} height=${f1(7 * p)} shape-rendering="crispEdges" style="display:block;flex:none" aria-hidden="true">${raw(Array.from({ length: count }, (_, i) => heart(i * (7 * p + gap), p, clamp(((left ?? whole) - i * each) / each, 0, 1))).join(""))}</svg>`;
-  const more = html`<div class="pl">+15</div>`;
-  if (w) {
-    const px = b.w - 22 - 50 - 7;
-    return { vars: "--c:#f03a47", body: html`<div class="pad" style="padding:9px 11px"><div class="row"><div class="col sp">${line("nm", name, px, 13)}${line("sub", words, px, 11.5, tint)}</div>${more}</div><div class="end">${hearts}</div></div>` };
-  }
-  const full = Math.min(wordsWidth(name, 14.5), tight * .45);
-  return { vars: "--c:#f03a47", body: html`<div class="pad" style="padding:13px 14px 14px 16px"><div class="row" style="height:100%"><div class="col sp" style="height:100%;justify-content:space-between"><div style="display:flex;gap:7px;align-items:baseline">${line("nm", name, tight * .45, 14.5, "flex:none")}${line("sub", words, tight - full - 7, 12.5, tint)}</div>${hearts}</div>${more}</div></div>` };
-};
-
 export const SHOW_STYLES = `
 .k-reelpick{background:linear-gradient(90deg,#0c3f40,#1f7f7a 10%,#17686a 45%,#125456 80%,#093033)!important;box-shadow:inset 0 1.5px 0 #ffffff50,inset 0 0 0 1px #ffffff20!important}.k-reelpick .sg0{position:absolute;border-radius:11px;background:linear-gradient(#fff6da,#ffd98a);display:grid;place-items:center;box-shadow:0 0 0 2.5px #d9b36a,0 0 18px #ffcf6a55}.k-reelpick .sg0 .nm{color:#5a2408}
 .k-reelpick .wn{position:absolute;border-radius:14px;background:linear-gradient(#e9e4d6,#8e8878);padding:5px;box-shadow:0 2px 0 #ffffff40,0 -1px 0 #0006}.k-reelpick .wi{position:absolute;inset:5px;border-radius:10px;background:#15110c;overflow:hidden;display:flex}.k-reelpick .rl{flex:1;overflow:hidden;background:linear-gradient(90deg,#d5cfbf,#fbf7ec 30%,#fbf7ec 70%,#d5cfbf);position:relative}.k-reelpick .rl>div{position:absolute;left:50%;top:0}.k-reelpick .wi:after{content:"";position:absolute;inset:0;background:linear-gradient(#000c,transparent 30%,transparent 70%,#000c)}.k-reelpick .pl{position:absolute;z-index:2;width:0;height:0;border:6px solid transparent}
 .k-reelpick .sl{position:absolute;width:12px;border-radius:6px;background:#06201f;box-shadow:inset 0 2px 4px #000c,0 1px 0 #ffffff30}.k-reelpick .rd{position:absolute;width:6px;background:linear-gradient(90deg,#8d9292,#f3f6f6 40%,#7b8080);border-radius:3px}.k-reelpick .bl{position:absolute;border-radius:50%;background:radial-gradient(circle at 34% 28%,#ffb7a8,#e0402f 38%,#8d160e 95%);box-shadow:0 4px 7px #0009}
 .k-reelpick .tr{position:absolute;border-radius:14px;background:#06201fb0;box-shadow:inset 0 2px 5px #000a,0 1px 0 #ffffff26;display:flex;align-items:center;gap:8px}.k-reelpick .btn{background:#fff;color:#0c3f40}
 .k-velvetnight{background:#0b0709!important}.k-velvetnight .vc{position:absolute;top:0;bottom:0;width:51%;background:linear-gradient(#0006,transparent 24%,transparent 62%,#000a),repeating-linear-gradient(90deg,#4d0a10 0,#b8232b calc(var(--p)*.34),#d93a3c calc(var(--p)*.46),#8b151d calc(var(--p)*.72),#4d0a10 var(--p));box-shadow:0 0 18px #000c}.k-velvetnight .vc.o{width:16%}.k-velvetnight .vc.l{left:0;border-radius:0 0 14px 0}.k-velvetnight .vc.r{right:0;border-radius:0 0 0 14px;transform:scaleX(-1)}
-.k-velvetnight .ti{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(58% 60% at 50% 56%,#1e0406d9,#1e040680 55%,transparent)}.k-velvetnight .t{font-weight:600;letter-spacing:-.025em;line-height:1.2;white-space:nowrap;color:#ffe9c2;text-shadow:0 2px 6px #000a}.k-velvetnight .ti .sub{color:#ffe0b8d0;margin-top:3px}
-.k-filmticket .art{overflow:visible;filter:drop-shadow(0 6px 9px #0008)}.k-filmticket .se{font-family:"New York",Georgia,"Noto Serif",serif}
-.k-screenhearts{background:linear-gradient(#262a45,#181b30)!important;box-shadow:inset 0 0 0 1px #ffffff1c,inset 0 1px 0 #ffffff30!important}.k-screenhearts .pl{display:flex;align-items:center;border-radius:14px;background:#fff;color:#181b30;height:40px;padding:0 14px;font-weight:700;font-size:14px;flex:none}.wx .k-screenhearts .pl{height:34px;padding:0 11px;border-radius:11px;font-size:13px}`;
+.k-velvetnight .ti{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(58% 60% at 50% 56%,#1e0406d9,#1e040680 55%,transparent)}.k-velvetnight .t{font-weight:600;letter-spacing:-.025em;line-height:1.2;white-space:nowrap;color:#ffe9c2;text-shadow:0 2px 6px #000a}.k-velvetnight .ti .sub{color:#ffe0b8d0;margin-top:3px}`;

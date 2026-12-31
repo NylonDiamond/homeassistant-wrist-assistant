@@ -8,11 +8,10 @@ import { LOOKS_4_ENTITIES, LOOKS_4_ROWS } from "../dev/live-home-looks-4.js";
 import { type LiveEntity, LIVE_FACES, liveFace } from "../src/watch-pages/live-tiles.js";
 import { loadLooks } from "../src/watch-pages/live/looks/index.js";
 import { departsAt, onFlaps, stopName } from "../src/watch-pages/live/looks/time-boards.js";
-import { WORD_FIELD, litWords, wallClock } from "../src/watch-pages/live/looks/time-clocks.js";
-import { STREET, adventOn, birthdayOn, cakeWords, whoseIn } from "../src/watch-pages/live/looks/time-days.js";
+import { wallClock } from "../src/watch-pages/live/looks/time-clocks.js";
+import { birthdayOn, cakeWords, whoseIn } from "../src/watch-pages/live/looks/time-days.js";
 import { momentIn } from "../src/watch-pages/live/looks/time-kit.js";
-import { type Facts, lineOf, magnetRows, plainWords, sentenceOf } from "../src/watch-pages/live/looks/time-notes.js";
-import { candleOf, digitsOf, eggWords } from "../src/watch-pages/live/looks/time-timers.js";
+import { digitsOf, eggWords } from "../src/watch-pages/live/looks/time-timers.js";
 import { timeLooks } from "../src/watch-pages/live/looks/time.js";
 import { type LiveStillInput, liveDraw, livePicture } from "../src/watch-pages/live/still.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
@@ -50,7 +49,7 @@ afterEach(() => { vi.useRealTimers(); });
 
 describe("the family", () => {
   it("has a drawing for each look of the board, and no other", () => {
-    expect(FACES).toHaveLength(15);
+    expect(FACES).toHaveLength(10);
     expect(Object.keys(timeLooks.stills).sort()).toEqual(FACES.map((face) => face.id).sort());
   });
 
@@ -67,7 +66,7 @@ describe("the family", () => {
   });
 
   it("gives a style that draws them itself plain facts", () => {
-    expect(Object.keys(timeLooks.plain ?? {}).sort()).toEqual(["familylines", "greeting"]);
+    expect(Object.keys(timeLooks.plain ?? {}).sort()).toEqual(["familylines"]);
     for (const [id, plain] of Object.entries(timeLooks.plain ?? {})) for (const states of [HOME, undefined]) {
       const face = liveFace(id)!;
       const said = plain(liveDraw({ tile: { ...face.example, id: "T" } as unknown as WatchPageTile, face, device: "iphone", width: 361, height: 186, states: states as never, home: LIVE_HOME }))!;
@@ -78,7 +77,7 @@ describe("the family", () => {
   });
 
   it("is quiet when its thing does not answer", () => {
-    const things: Record<string, string> = { flipclock: "input_datetime.a", eggtimer: "timer.a", familylines: "calendar.a", candletimer: "timer.a", horizondays: "input_datetime.a", stationboard: "sensor.a", receiptlist: "todo.a", fridgedoor: "input_select.a", birthdaycake: "input_datetime.a", handtally: "counter.a" };
+    const things: Record<string, string> = { flipclock: "input_datetime.a", eggtimer: "timer.a", familylines: "calendar.a", horizondays: "input_datetime.a", stationboard: "sensor.a", receiptlist: "todo.a", birthdaycake: "input_datetime.a", handtally: "counter.a" };
     for (const [face, own] of Object.entries(things)) for (const device of ["iphone", "watch"] as const) {
       const size = liveFace(face)!.size[device].first;
       const picture = livePicture(input(face, [one(own, "unavailable", { friendly_name: "Old Thing" })], { own, device, size: [...size, size[0] * (device === "watch" ? 16.8 : 30.9), size[1] * (device === "watch" ? 16.3 : 32.6)] }));
@@ -94,15 +93,6 @@ describe("the family", () => {
 });
 
 describe("clocks", () => {
-  it("light the words of the minute", () => {
-    const say = (h: number, m: number) => [...litWords(h * 60 + m)].sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([row, from, letters]) => WORD_FIELD[row]!.slice(from, from + letters)).join(" ");
-    expect(say(21, 41)).toBe("IT IS ABOUT TWENTY TO TEN TONIGHT");
-    expect(say(12, 0)).toBe("IT IS TWELVE TODAY");
-    expect(say(7, 30)).toBe("IT IS HALF PAST SEVEN TODAY");
-    expect(say(0, 35)).toBe("IT IS TWENTYFIVE TO ONE TONIGHT");
-    expect(say(5, 58)).toBe("IT IS ABOUT SIX TODAY");
-  });
-
   it("know the time of a place, and nothing for a wrong one", () => {
     const at = new Date(Date.UTC(2026, 11, 23, 12, 0));
     expect([wallClock(at, "Asia/Tokyo")?.getHours(), wallClock(at, "Asia/Kolkata")?.getMinutes(), wallClock(at, "No/Where")]).toEqual([21, 30, undefined]);
@@ -127,14 +117,6 @@ describe("timers", () => {
     expect(eggWords({ ...run, mode: "pause" }).line).toBe("Paused");
     expect(eggWords({ ...run, mode: "idle", left: 0 })).toEqual({ line: "Off", time: "", short: "Off" });
     expect(eggWords({ ...run, gone: true }).short).toBe("Offline");
-  });
-
-  it("burn a candle of an hour with a ring for every ten minutes", () => {
-    const candle = candleOf({ mode: "run", left: 2520, length: 3600, gone: false, name: "Bedtime" });
-    expect([candle.title, candle.sub, candle.height, candle.rings.length]).toEqual(["42 min left", "Bedtime", 0.7, 4]);
-    expect(candleOf({ ...run, mode: "done", left: 0 }).height).toBe(0);
-    // Twelve minutes are not a whole candle.
-    expect(candleOf(run).height).toBeCloseTo(0.2, 1);
   });
 });
 
@@ -172,12 +154,6 @@ describe("days", () => {
     expect(cake("2017-12-23").match(/#00000030/g)).toHaveLength(9);
     expect(cake("1986-12-23")).toContain(">40</text>");
     expect(words(drawn("birthdaycake", [one("light.x", "on")], {}))).not.toContain("undefined");
-  });
-
-  it("have every window of December once", () => {
-    expect(STREET.flatMap((house) => house.windows).sort((a, b) => a - b)).toEqual(Array.from({ length: 24 }, (_, i) => i + 1));
-    expect(adventOn(NOW)).toEqual({ day: 23, open: 22, title: "Window 23 is waiting", line: "Tap to open" });
-    expect([adventOn(new Date(2026, 11, 25)).title, adventOn(new Date(2026, 10, 30)).title]).toEqual(["Merry Christmas", "Starts December 1"]);
   });
 });
 
@@ -221,35 +197,6 @@ describe("lists and words", () => {
     expect(list("3", "Chores")).toContain("|3 left|");
     expect(list("0")).toContain("Nothing to buy");
     expect(list("9")).toMatch(/\|\d more\|/);
-  });
-
-  it("break a dinner at a space, and a long one is on paper", () => {
-    expect([magnetRows("Tacos"), magnetRows("Mac and cheese"), magnetRows("Fish soup")]).toEqual([["TACOS"], ["MAC AND", "CHEESE"], ["FISH", "SOUP"]]);
-    const door = (state: string) => drawn("fridgedoor", [one("input_select.dinner", state, { friendly_name: "Dinner", options: [state] })], { own: "input_select.dinner", size: [6, 10, 176, 316] });
-    expect(door("Tacos").match(/--q:/g)).toHaveLength(5);
-    expect(door("Slow roasted butternut squash")).not.toContain("--q:");
-    expect(words(door("Slow roasted butternut squash"))).toContain("Slow");
-    expect(words(door("unknown"))).toContain("What is for dinner?");
-  });
-
-  const facts: Facts = { hour: 21, reader: "Alex", readerHome: true, degrees: "28\u00b0", sky: "snowing", people: [{ name: "Sam", home: true }, { name: "Mia", home: true }], lamps: 5, lit: 3, lost: 0, doors: [{ word: "garage", is: "open", at: "open", lock: false, shuts: true }] };
-  it("greet with what the home knows, and leave out the rest", () => {
-    expect(plainWords(sentenceOf(facts, true))).toBe("Good evening, Alex. It is 28\u00b0 and snowing. Everybody is home, 3 lights are still on and the garage is open.");
-    expect(plainWords(lineOf(facts))).toBe("3 lights on, garage open, everybody home");
-    // The one who reads is not counted where it is not known that they are home.
-    const who = (home: boolean, more: Partial<Facts>) => plainWords(sentenceOf({ ...facts, people: facts.people.map((one) => ({ ...one, home })), ...more }, true));
-    expect([who(true, { readerHome: false }), who(true, { readerHome: undefined })].every((words) => words.includes("Everybody else is home"))).toBe(true);
-    expect([who(false, {}), who(false, { readerHome: false }), who(false, { reader: undefined, readerHome: undefined })].map((words) => /Nobody else/.test(words))).toEqual([true, false, false]);
-    const door = { word: "front door", is: "unlocked", at: "open", lock: true, shuts: true } as const;
-    const doors = (...all: Facts["doors"]) => plainWords(sentenceOf({ ...facts, doors: all }, true));
-    expect(doors(door, door)).toContain("2 doors are unlocked");
-    expect(doors(door, facts.doors[0]!)).toContain("2 doors are open or unlocked");
-    expect(doors(facts.doors[0]!, facts.doors[0]!)).toContain("2 doors are open.");
-    const bare: Facts = { ...facts, hour: 8, reader: undefined, degrees: undefined, sky: "", people: [], lamps: 0, lit: 0, doors: [] };
-    expect([plainWords(sentenceOf(bare, true)), plainWords(lineOf(bare))]).toEqual(["Good morning.", "Good morning"]);
-    // One that does not answer may be on: it is never called off.
-    expect(plainWords(lineOf({ ...facts, lit: 0, lost: 1, doors: [], people: [] }))).not.toContain("off");
-    expect(plainWords(sentenceOf({ ...facts, lit: 0, doors: [{ ...facts.doors[0]!, is: "closed", at: "shut" }] }, false))).toContain("All is well.");
   });
 
   it("show the number of a counter on its wheels, and none for its own count", () => {

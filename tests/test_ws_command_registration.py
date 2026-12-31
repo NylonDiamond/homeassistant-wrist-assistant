@@ -236,8 +236,6 @@ _OPEN = {
         "ws_reward_take",
         "ws_reward_undo",
         "ws_chores_edit",
-        "ws_meals_get",
-        "ws_meal_set",
         "ws_baby_get",
         "ws_baby_add",
         "ws_baby_change",
@@ -246,9 +244,6 @@ _OPEN = {
         "ws_medicines_get",
         "ws_medicine_take",
         "ws_medicines_edit",
-        "ws_frame_folders",
-        "ws_frame_list",
-        "ws_frame_picture",
     },
 }
 

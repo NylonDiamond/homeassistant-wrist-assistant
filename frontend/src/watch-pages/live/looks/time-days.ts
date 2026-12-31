@@ -1,13 +1,12 @@
-// The stills of a number of days, a birthday cake and a street with 24 windows.
-// The mock's drawings are "ti3big", "ti3cake" and "ti3adv".
+// The stills of a number of days and a birthday cake. The mock's drawings are
+// "ti3big" and "ti3cake".
 
-import { type TemplateResult, html } from "lit";
-import { liveCountKey, liveDoneKey } from "../../live-answers.js";
+import { html } from "lit";
+import { liveDoneKey } from "../../live-answers.js";
 import type { LiveEntity } from "../../live-tiles.js";
 import { liveHasWord } from "../../live-tiles.js";
 import { daysTo, dayIn, untilOf } from "../days-dates.js";
 import { type LiveDraw, type LiveStill, artId, isGone } from "../kit.js";
-import { art } from "../words.js";
 import { F, comingFor, dayWords, daysApart, drawing, fitted, givenName, midnightOf, momentOf, nameIn, subIn, thingName, withOwn } from "./time-kit.js";
 
 const { sin, sqrt, max, min, PI } = Math;
@@ -210,68 +209,5 @@ export const birthdaycake: LiveStill = (t) => {
   return { cls: gone ? "gone" : "", body: html`${drawing(b, markup)}<div class="pad" style=${w ? "padding:9px 8px;text-align:center" : "padding:14px 13px"}><div class="end">${nameIn(b, words[0]!, px)}${words[1] === "" ? "" : subIn(b, words[1]!, px)}</div></div>` };
 };
 
-// ── a street with 24 windows ─────────────────────────────────────────────
-
-const BEHIND = ["snowflake", "star.fill", "", "bell.fill", "cat.fill", "gift.fill", "mug.fill", "bird.fill", "heart.fill", "teddybear.fill", "music.note", "moon.stars.fill", "birthday.cake.fill", "cup.and.saucer.fill", "house.fill", "popcorn.fill", "carrot.fill", "film.fill", "party.popper.fill", "lightbulb.fill", "fireplace.fill", "book.fill", "flame.fill", "sparkles"] as const;
-const FIR = '<svg width="19" height="19" viewBox="0 0 20 20"><path d="M10 1l4.500 6h-2.300l3.800 5h-2.600l3.600 4.500H3L6.600 12H4l3.800-5H5.500zM8.800 16.500h2.400V19H8.800z" fill="currentColor"/></svg>';
-interface House { x: number; cols: number; rows: number; from: string; to: string; roof: "gable" | "steps" | "flat"; windows: readonly number[] }
-export const STREET: readonly House[] = [
-  { x: 0, cols: 2, rows: 3, from: "#7a3b34", to: "#5b2a26", roof: "gable", windows: [5, 17, 11, 2, 20, 8] },
-  { x: 2, cols: 2, rows: 4, from: "#3f5570", to: "#2c3d53", roof: "steps", windows: [14, 3, 23, 9, 6, 18, 12, 21] },
-  { x: 4, cols: 2, rows: 3, from: "#7c6a43", to: "#5b4d2f", roof: "gable", windows: [1, 16, 19, 10, 7, 13] },
-  { x: 6, cols: 2, rows: 2, from: "#4d6650", to: "#374a3a", roof: "flat", windows: [22, 4, 24, 15] },
-];
-
-/** The street on a day, with the last window that was opened. Until that is
- * known every one before today's is, and today's waits. */
-export function adventOn(now: Date, opened?: number): { day: number | undefined; open: number; title: string; line: string } {
-  const [month, date] = [now.getMonth(), now.getDate()];
-  if (month !== 11) return { day: undefined, open: 0, title: "Starts December 1", line: "" };
-  if (date > 24) return { day: undefined, open: 24, title: "Merry Christmas", line: "" };
-  const open = Math.min(date, Math.max(0, opened ?? date - 1)), left = 24 - date;
-  return { day: date, open, title: `Window ${date} is ${open < date ? "waiting" : "open"}`, line: open < date ? "Tap to open" : left === 0 ? "Merry Christmas" : left === 1 ? "One more to open" : `${left} more to open` };
-}
-
-export const adventstreet: LiveStill = (t) => {
-  const b = t.box;
-  const w = b.watch;
-  const now = momentOf(t);
-  const s = adventOn(now, t.sample ? undefined : t.answers.mark(liveCountKey(`advent ${now.getFullYear()} ${String(t.option("name") ?? "")}`, "never"))?.n);
-  const id = artId("advent");
-  // The watch has one house with the six windows that today is in.
-  const first = Math.floor(((s.day ?? max(1, s.open)) - 1) / 6) * 6 + 1;
-  const houses: readonly House[] = w ? [{ ...STREET[0]!, cols: 3, rows: 2, windows: [0, 1, 2, 3, 4, 5].map((i) => first + i) }] : STREET;
-  const [cw, rh, ww, wh] = w ? [38, 37, 30, 28] : [40, 41, 30, 30];
-  const ground = b.h - (w ? 16 : 24);
-  const gap = w ? 0 : 3.5;
-  const x0 = w ? (b.w - cw * 3 - 16) / 2 : (b.w - 347) / 2;
-  let walls = "";
-  const windows: TemplateResult[] = [];
-  houses.forEach((h, k) => {
-    const wide = h.cols * cw + (w ? 16 : 3.5);
-    const x = x0 + h.x * cw + k * (3.5 + gap);
-    const high = h.rows * rh + (w ? 10 : 17);
-    const top = ground - high;
-    const roof = h.roof === "gable" ? `M${F(x - 3)} ${F(top + 1)}L${F(x + wide / 2)} ${F(top - (w ? 28 : 34))}L${F(x + wide + 3)} ${F(top + 1)}` : h.roof === "steps" ? `M${F(x)} ${F(top + 1)}v-10h11v-10h11v-10h${F(wide - 44)}v10h11v10h11v10` : `M${F(x - 3)} ${F(top + 1)}L${F(x + 13)} ${F(top - 26)}H${F(x + wide - 13)}L${F(x + wide + 3)} ${F(top + 1)}`;
-    const chimney = h.roof === "steps" ? "" : `<path d="M${F(x + wide * 0.7)} ${F(top - 34)}h11v30h-11z" fill="${h.to}"/><path d="M${F(x + wide * 0.7 - 1.5)} ${F(top - 37)}h14v5h-14z" fill="#eef3fb"/>`;
-    walls += `<linearGradient id="${id}${k}" x2="0" y2="1"><stop stop-color="${h.from}"/><stop offset="1" stop-color="${h.to}"/></linearGradient>${chimney}<path d="M${F(x)} ${F(top)}h${F(wide)}v${F(high + 2)}h${F(-wide)}z" fill="url(#${id}${k})"/><path d="${roof}z" fill="${h.roof === "steps" ? h.from : "#2a2430"}"/><path d="${roof}" fill="none" stroke="#eef3fb" stroke-width="${w ? 5 : 5.5}" stroke-linejoin="round" stroke-linecap="round"/>`;
-    h.windows.forEach((n, i) => {
-      const cx = x + (w ? 8 : 1.7) + (i % h.cols) * cw + cw / 2;
-      const cy = top + (w ? 9 : 10) + Math.floor(i / h.cols) * rh + wh / 2;
-      const open = n <= s.open;
-      windows.push(html`<div class=${`wd${open ? " o" : ""}${n === s.day ? " now" : ""}`} style=${`--s:color-mix(in srgb,${h.from} 70%,#fff);left:${F(cx - ww / 2)}px;top:${F(cy - wh / 2)}px;width:${ww}px;height:${wh}px`}>${open ? (n === 3 ? art(FIR) : t.symbol(BEHIND[n - 1]!, w ? 16 : 17)) : html`<i class="s l"></i><i class="s r"></i><b>${n}</b>`}</div>`);
-    });
-  });
-  const flakes = [[0.022, 0.1], [0.19, 0.4], [0.3, 0.04], [0.42, 0.2], [0.52, 0.38], [0.63, 0.1], [0.74, 0.28], [0.85, 0.06], [0.93, 0.36], [0.24, 0.55], [0.68, 0.5], [0.97, 0.6]] as const;
-  // They keep off the words at the upper left.
-  const snow = [0, 1, 2].map((q) => flakes.map(([u, v], i) => (!w && u < 0.46 && (v + q) * 120 < 52 ? "" : `<circle cx="${F(b.w * u)}" cy="${F((v + q) * 120)}" r="${i % 3 ? 1.2 : 1.9}" fill="#fff" opacity="${i % 2 ? 0.5 : 0.8}"/>`)).join("")).join("");
-  const firs = !w ? "" : ([[17, 1], [b.w - 17, 0.86]] as const).map(([x, k]) => `<g transform="translate(${F(x)} ${F(ground + 4)}) scale(${k})"><path d="M-2.500 0v-9h5v9z" fill="#3b2a26"/><path d="M0 -50L9 -35H5.500L12 -22H7.500L14 -8H-14L-7.500 -22H-12L-5.500 -35H-9z" fill="#1f4a40"/><path d="M0 -50L9 -35Q4 -39 0 -36T-9 -35zM5.500 -35L12 -22Q8 -26 3 -24L-1 -30zM7.500 -22L14 -8Q9 -13 3 -10L-2 -17z" fill="#eaf0fa"/></g>`).join("");
-  const markup = `<defs><linearGradient id="${id}s" x2="0" y2="1"><stop stop-color="#0e1638"/><stop offset="1" stop-color="#40518f"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#${id}s)"/>${w ? "" : `<path d="M${F(b.w - 46)} 42a17 17 0 1 0 20 22a14.500 14.500 0 0 1 -20 -22z" fill="#eef1fb"/>`}${snow}${walls}${firs}<path d="M0 ${F(ground)}q${F(b.w * 0.25)} -7 ${F(b.w * 0.5)} -1t${F(b.w * 0.5)} -1V${F(b.h)}H0z" fill="#eaf0fa"/>`;
-  return { body: html`${drawing(b, markup)}${windows}${w ? "" : html`<div class="pad" style="padding:13px 16px">${nameIn(b, s.title, 190, "", "nm ink")}${s.line === "" ? "" : subIn(b, s.line, 190, "color:#ffffffc8", "sub ink")}</div>`}` };
-};
-
 export const DAY_STYLES = `
-.root .k-horizondays{background:linear-gradient(150deg,#2a2028,#151218)}.k-horizondays text{font-feature-settings:normal}.k-horizondays .none{color:#ffffff59}.k-horizondays .now{color:#ffb063}
-.k-adventstreet .wd{position:absolute;border-radius:5px 5px 2px 2px;background:#10131f;box-shadow:0 2px 0 #ffffffd8,inset 0 0 0 1.5px #00000050;overflow:hidden;display:grid;place-items:center;color:#5b2f0c}.k-adventstreet .wd.o{background:linear-gradient(#ffe7a0,#ffb84a)}
-.k-adventstreet .wd .s{position:absolute;top:0;bottom:0;width:50%;background:repeating-linear-gradient(#ffffff26 0 2px,#ffffff0c 2px 5px),var(--s)}.k-adventstreet .wd .l{left:0;border-right:.5px solid #0007}.k-adventstreet .wd .r{right:0;border-left:.5px solid #0007}
-.k-adventstreet .wd b{position:relative;font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 2px #000a}.k-adventstreet .wd.now{box-shadow:0 0 0 2.5px #ffd27a,0 0 16px 3px #ffb84a80}`;
+.root .k-horizondays{background:linear-gradient(150deg,#2a2028,#151218)}.k-horizondays text{font-feature-settings:normal}.k-horizondays .none{color:#ffffff59}.k-horizondays .now{color:#ffb063}`;

@@ -1,6 +1,5 @@
-// The stills of four clocks: flap cards, a clock in words, five round faces, and
-// the same moment in other places. The mock's drawings are "ti3flip", "ti3word",
-// "ti3face" and "ti3world".
+// The stills of three clocks: flap cards, five round faces, and the same moment
+// in other places. The mock's drawings are "ti3flip", "ti3face" and "ti3world".
 
 import { type TemplateResult, html, nothing } from "lit";
 import { type LiveStill, type Rgb, artId, isGone } from "../kit.js";
@@ -41,34 +40,6 @@ export const flipclock: LiveStill = (t) => {
   };
   const left = clock === undefined ? tag(gone ? "Offline" : "No time set", "") : bare ? nothing : tag(clock.half, "");
   return { cls: gone ? "gone" : "", body: html`<div class=${`fl${small ? " z" : ""}`} style=${`inset:${gap}px;gap:${gap}px`}>${flap(clock?.hour ?? "", w, h, fs, left)}${flap(clock?.minute ?? "", w, h, fs, tag(own, "n"))}</div>` };
-};
-
-// ── a clock in words ─────────────────────────────────────────────────────
-
-export const WORD_FIELD = ["ITKISEABOUT", "QUARTERHALF", "TWENTYFIVEX", "TENRTOPASTK", "ONETWOTHREE", "FOURFIVESIX", "SEVENEIGHTS", "ELEVENNINEB", "TWELVETENSA", "TONIGHTODAY"] as const;
-/** Row, first letter, how many. */
-type Place = readonly [row: number, from: number, letters: number];
-const HOURS: readonly Place[] = [[8, 0, 6], [4, 0, 3], [4, 3, 3], [4, 6, 5], [5, 0, 4], [5, 4, 4], [5, 8, 3], [6, 0, 5], [6, 5, 5], [7, 6, 4], [8, 6, 3], [7, 0, 6]];
-
-/** The words that are lit at a minute of the day: to the nearest five minutes,
- * and ABOUT where it is not one of them. */
-export function litWords(m: number): Place[] {
-  const e = m % 60;
-  const r = (Math.round(e / 5) * 5) % 60;
-  const lit: Place[] = [[0, 0, 2], [0, 3, 2], HOURS[(Math.floor(m / 60) + (e > 32 ? 1 : 0)) % 12]!, m >= 1080 || m < 300 ? [9, 0, 7] : [9, 6, 5]];
-  if (e % 5 !== 0) lit.push([0, 6, 5]);
-  const k = r > 30 ? 60 - r : r;
-  if (k > 0) lit.push(k === 15 ? [1, 0, 7] : k === 30 ? [1, 7, 4] : k === 10 ? [3, 0, 3] : k === 5 ? [2, 6, 4] : [2, 0, k === 25 ? 10 : 6], r > 30 ? [3, 4, 2] : [3, 6, 4]);
-  return lit;
-}
-
-export const wordclock: LiveStill = (t) => {
-  const b = t.box;
-  const side = b.watch ? 10 : 13;
-  const top = b.watch ? 8 : 12;
-  const lit = litWords(minutesIn(momentOf(t)));
-  const size = Math.min(((b.w - side * 2) / 11) * 0.995, ((b.h - top * 2) / 10) * 0.88);
-  return { body: html`<div class="g" style=${`inset:${top}px ${side}px;font-size:${F(size)}px`}>${WORD_FIELD.map((row, y) => [...row].map((letter, x) => html`<b class=${lit.some(([at, from, n]) => y === at && x >= from && x < from + n) ? "o" : ""}>${letter}</b>`))}</div>` };
 };
 
 // ── round faces ──────────────────────────────────────────────────────────
@@ -192,7 +163,6 @@ export const worldclock: LiveStill = (t) => {
   return { body: html`${drawing(b, `${columns}<linearGradient id="${id}t" x2="0" y2="1"><stop stop-color="#0a1230" stop-opacity=".34"/><stop offset="1" stop-color="#0a1230" stop-opacity="0"/></linearGradient><rect width="${F(b.w)}" height="${w ? 70 : 92}" fill="url(#${id}t)"/>`)}${words}` };
 };
 
-
 export const CLOCK_STYLES = `
 .root .k-flipclock{background:linear-gradient(#2a2623,#141210)}.k-flipclock .fl{position:absolute;display:flex}
 .k-flipclock .fc{position:relative;border-radius:16px;box-shadow:0 7px 14px #000a,0 1px 0 #ffffff2e;color:#f5f0e6;font-weight:700;letter-spacing:-.045em;text-align:center;flex:none}.k-flipclock .fc>div{position:absolute;left:0;right:0;height:50%;overflow:hidden}
@@ -201,7 +171,5 @@ export const CLOCK_STYLES = `
 .k-flipclock .fc>b:before,.k-flipclock .fc>b:after{content:"";position:absolute;top:-6px;width:5px;height:15px;border-radius:2px;background:linear-gradient(90deg,#8d867c,#e6dfd2,#7d766c)}.k-flipclock .fc>b:before{left:-2px}.k-flipclock .fc>b:after{right:-2px}
 .k-flipclock em{position:absolute;bottom:6px;font-style:normal;letter-spacing:0;font-weight:600;color:#ffb35c;white-space:nowrap}.k-flipclock em.n{color:#f5f0e6b8}
 .k-flipclock .z .fc>b:before,.k-flipclock .z .fc>b:after{display:none}.k-flipclock .z .fc,.wx .k-flipclock .fc{border-radius:11px}.k-flipclock .z .t,.wx .k-flipclock .t{border-radius:11px 11px 0 0}.k-flipclock .z .u,.wx .k-flipclock .u{border-radius:0 0 11px 11px}.k-flipclock .z .fc>b{height:2px;margin-top:-1px}.wx .k-flipclock em,.k-flipclock .z em{bottom:4px}
-.root .k-wordclock{background:linear-gradient(150deg,#1d2723,#0d1311)}.k-wordclock .g{position:absolute;display:grid;grid-template-columns:repeat(11,1fr);grid-template-rows:repeat(10,minmax(0,1fr));font-weight:600;line-height:1}
-.k-wordclock .g b{display:grid;place-items:center;font-weight:600;color:#ffffff24;margin:.8px}.k-wordclock .g .o{color:#fff3d6;text-shadow:0 0 9px #ffcf7a90}
 .k-roundclock .art{overflow:visible;filter:drop-shadow(0 5px 9px #0008)}
 .k-worldclock .cc{position:absolute;top:0;bottom:0;padding:12px 0 0 12px}.wx .k-worldclock .cc{padding:8px 0 0 8px}.k-worldclock .cc+.cc{border-left:1px solid #ffffff2b}.k-worldclock .val{margin:3px 0 2px}.k-worldclock .sub{color:#ffffffdd}`;

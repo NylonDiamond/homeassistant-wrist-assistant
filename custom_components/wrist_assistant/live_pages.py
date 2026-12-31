@@ -411,7 +411,7 @@ def _energy(m: Maker, _pick: Any) -> list[Band]:
     top = m.free("usebar", "Using the most") if metered else None
     today = m.free("daychart", "Used today")
     solar = "solar" in home.sources
-    sun = free(m, "suntree", lambda: m.free("suntree", "Sun Today"), ((6, 5),), ((6, 6),)) if solar and m.subjects else None
+    sun = free(m, "solarday", lambda: m.free("solarday", "Sun Today"), ((6, 5),), ((6, 6),)) if solar and m.subjects else None
     if not m.phone:
         return out + wide(top, 7) + wide(today, 5)
     heaters = home.of("water_heater")

@@ -4,11 +4,10 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { LIVE_HOME, LIVE_STATES } from "../dev/live-home.js";
 import { LIVE_FACES, type LiveEntity, type LiveFace, liveFace } from "../src/watch-pages/live-tiles.js";
-import { cardLines, doorsLooks } from "../src/watch-pages/live/looks/doors.js";
+import { doorsLooks } from "../src/watch-pages/live/looks/doors.js";
 import { placeWords, readShade } from "../src/watch-pages/live/looks/doors-kit.js";
 import { flapWay } from "../src/watch-pages/live/looks/doors-sensors.js";
-import { eyesOf, moodOf } from "../src/watch-pages/live/looks/doors-shades.js";
-import { type House, brokenOf, frontOf, houseOf, isWhole, lineOf, namesIn, sampleThing, sealWords, shortNames, titleOf } from "../src/watch-pages/live/looks/doors-things.js";
+import { type House, frontOf, houseOf, isWhole, lineOf, namesIn, sampleThing, shortNames, titleOf } from "../src/watch-pages/live/looks/doors-things.js";
 import { loadAllLooks } from "../src/watch-pages/live/looks/index.js";
 import { type LiveStillInput, liveDraw, livePicture } from "../src/watch-pages/live/still.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
@@ -56,7 +55,7 @@ beforeAll(loadAllLooks);
 describe("the stills of the doors", () => {
   it("are one for each face of the board", () => {
     expect(Object.keys(doorsLooks.stills).sort()).toEqual(FACES.map((face) => face.id).sort());
-    expect(FACES).toHaveLength(16);
+    expect(FACES).toHaveLength(11);
   });
 
   it("draw at every size with a home, with an empty one and with none", () => {
@@ -116,23 +115,6 @@ describe("the words", () => {
     const id = String(crack.example.entityId);
     const gone = { ...MAIN, [id]: { ...MAIN[id]!, state: "unavailable" } } as never;
     expect(said(check(input(crack, "watch", 4, 5, { states: gone }), "crack"))).toContain("No answer");
-    const zip = liveFace("zipper")!;
-    const lost = { ...MAIN, "cover.porch_screen": one("cover.porch_screen", "open", { friendly_name: "Porch Screen", supported_features: 15 }) } as never;
-    expect(said(check(input(zip, "watch", 6, 6, { states: lost }), "zip"))).toContain("Not known");
-  });
-
-  it("break the hanger's words where the lines are most alike", () => {
-    expect(cardLines("Do not disturb")).toEqual(["Do not", "disturb"]);
-    expect(cardLines("Come in")).toEqual(["Come", "in"]);
-    expect(cardLines("Busy")).toEqual(["Busy"]);
-  });
-
-  it("say how awake the sleepy house is, and share the shades between its eyes", () => {
-    expect([0, 20, 50, 80, 100].map(moodOf)).toEqual(["Fast asleep", "Dozing off", "Half awake", "Awake", "Wide awake"]);
-    const shades = ["a", "b", "c"].map((name) => one(`cover.${name}`, "open"));
-    const [left, right] = eyesOf(shades);
-    expect(new Set([...left, ...right].map((each) => each.entity_id)).size).toBe(3);
-    expect(eyesOf(shades.slice(0, 1)).every((own) => own.length === 1)).toBe(true);
   });
 
   it("know the ways of a cat flap", () => {
@@ -162,25 +144,11 @@ describe("all doors and windows of a home", () => {
     const quiet = read([[{ ...front, state: "unavailable" }, "hall"], [window, "kitchen"]]);
     expect(titleOf(quiet)[0]).toBe("All shut, 1 not known");
     expect(isWhole(quiet)).toBe(false);
-    expect(sealWords(quiet)[0]).toMatch(/no answer$/);
   });
 
   const house = (...things: House["things"]): House => ({ things, others: false });
-  it("say what is wrong on the seal", () => {
-    expect(sealWords(house())[0]).toBe("No doors here");
-    expect(sealWords(house(sampleThing("lock", "Shed", "unlocked")))[0]).toBe("Shed unlocked");
-    expect(sealWords(house(sampleThing("lock", "Shed", "unlocked"), sampleThing("door", "Patio Door", "open")))[0]).toBe("2 doors not locked");
-    expect(sealWords(house({ ...sampleThing("lock", "Shed", "unlocked"), closing: true }))).toEqual(["Locking"]);
-    const now = new Date(2026, 11, 25, 22, 0);
-    const at = (date: Date) => ({ ...sampleThing("lock", "Shed"), entity: { ...front, last_changed: date.toISOString() } as LiveEntity });
-    expect(sealWords(house(at(new Date(2026, 11, 25, 21, 12))), now)[0]).toMatch(/^Sealed at .*9:12|^Sealed at 21:12/);
-    expect(sealWords(house(at(new Date(2026, 11, 24, 21, 12))), now)[1]).toBe("Sealed yesterday");
-    expect(sealWords(house(at(new Date(2026, 10, 1))), now)).toEqual(["Sealed"]);
-  });
-
   it("put the open ones first, and a shade is no way in", () => {
     const all = house(sampleThing("lock", "A", "unlocked"), sampleThing("window", "B", "open"), sampleThing("shade", "C", "unknown", 50));
-    expect(brokenOf(all).map((thing) => thing.name)).toEqual(["B", "A"]);
     expect(titleOf(all)).toEqual(["1 open, 1 unlocked", "1 open, 1 unlocked", "1 open"]);
   });
 

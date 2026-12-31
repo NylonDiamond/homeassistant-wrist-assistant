@@ -624,11 +624,16 @@ def test_the_panels_change_has_no_name_and_who_may_go_back(env) -> None:
 def test_a_page_home_assistant_lays_out(env, monkeypatch, owner: str | None, kind: str) -> None:
     asked = []
 
+    async def hourly(_hass, page_kind):
+        return {f"sensor.{page_kind}"}
+
     def build(_hass, *args, **more):
+        assert more["hourly"] == {"sensor.room"}
         asked.append((args[0], more["area_id"], more["device_kind"]))
         return {"id": args[1], "name": more["name"], "items": [_tile(T1, "light.a")]}
 
     monkeypatch.setattr(env.ops, "build_ready_page", build)
+    monkeypatch.setattr(env.ops, "async_hourly", hourly)
     where = {} if owner is None else {"owner_watch_id": owner}
     ask = {"page_id": NEW, "name": "Kitchen", "ready": {"kind": "room", "area_id": "kitchen"}, **where}
     assert _ok(env, "page_create", **ask)["already"] is False

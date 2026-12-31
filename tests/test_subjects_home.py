@@ -1,6 +1,5 @@
-"""The family book, the photo frame and saying words in rooms in a real Home
-Assistant: one of its own starts in a folder of the test, with speakers, a voice,
-a satellite, a calendar and a media folder.
+"""The family book and saying words in rooms in a real Home Assistant: one of its
+own starts in a folder of the test, with speakers and a voice.
 
 Home Assistant is no part of the test requirements, so these are skipped
 without it. To run them:
@@ -12,9 +11,7 @@ without it. To run them:
 from __future__ import annotations
 
 import asyncio
-import base64
 import importlib
-import io
 import json
 import logging
 import socket
@@ -31,15 +28,12 @@ try:
 except metadata.PackageNotFoundError:
     pytest.skip("Home Assistant is not installed here", allow_module_level=True)
 
-from PIL import Image
-
 _DIR = Path(__file__).resolve().parents[1] / "custom_components" / "wrist_assistant"
 _PKG = "wa_subjects_home"
 _package = types.ModuleType(_PKG)
 _package.__path__ = [str(_DIR)]
 sys.modules[_PKG] = _package
 fb = importlib.import_module(f"{_PKG}.family_book")
-fp = importlib.import_module(f"{_PKG}.frame_pictures")
 an = importlib.import_module(f"{_PKG}.announce")
 
 PLAYER = '''
@@ -71,31 +65,6 @@ async def async_setup_platform(hass, config, add, discovery_info=None):
     for name in ("kitchen", "den"):
         PLAYERS[name] = Player(name)
     add(PLAYERS.values())
-'''
-
-CALENDAR = '''
-from datetime import timedelta
-from homeassistant.components.calendar import CalendarEntity, CalendarEvent
-from homeassistant.util import dt as dt_util
-
-
-class Dinners(CalendarEntity):
-    _attr_name = "dinners"
-
-    @property
-    def event(self):
-        return None
-
-    async def async_get_events(self, hass, start, end):
-        today = dt_util.start_of_local_day()
-        return [
-            CalendarEvent(start=today + timedelta(hours=18), end=today + timedelta(hours=19), summary="Curry"),
-            CalendarEvent(start=today.date() + timedelta(days=1), end=today.date() + timedelta(days=2), summary="Pizza"),
-        ]
-
-
-async def async_setup_platform(hass, config, add, discovery_info=None):
-    add([Dinners()])
 '''
 
 SWITCH = '''
@@ -143,16 +112,11 @@ homeassistant:
   time_zone: America/Denver
   auth_providers:
     - type: homeassistant
-  media_dirs:
-    local: {media}
 http:
   server_host: 127.0.0.1
   server_port: {port}
 websocket_api:
-media_source:
 media_player:
-  - platform: subjecttest
-calendar:
   - platform: subjecttest
 switch:
   - platform: subjecttest
@@ -172,17 +136,13 @@ def home(tmp_path_factory):
     from homeassistant import bootstrap, runner
 
     folder = tmp_path_factory.mktemp("home")
-    media = folder / "media"
-    (media / "trips").mkdir(parents=True)
-    Image.new("RGB", (1600, 1200), (200, 30, 30)).save(media / "trips" / "a.jpg")
     platform = folder / "custom_components" / "subjecttest"
     platform.mkdir(parents=True)
     (platform / "__init__.py").write_text("")
     (platform / "manifest.json").write_text('{"domain": "subjecttest", "name": "Subject test", "version": "1.0.0"}')
     (platform / "media_player.py").write_text(PLAYER)
-    (platform / "calendar.py").write_text(CALENDAR)
     (platform / "switch.py").write_text(SWITCH)
-    (folder / "configuration.yaml").write_text(CONFIG.format(media=media, port=_port()))
+    (folder / "configuration.yaml").write_text(CONFIG.format(port=_port()))
     repo = str(Path(__file__).resolve().parents[1])
     path, sys.path[:] = list(sys.path), [str(folder), *(one for one in sys.path if one not in ("", repo))]
     sys.modules.pop("custom_components", None)
@@ -309,33 +269,11 @@ def test_an_open_panel_hears_that_the_book_changed(home, signed, panel) -> None:
 def test_nothing_that_is_refused_is_written_to_the_log(panel, caplog) -> None:
     caplog.set_level(logging.INFO)
     for op, payload in (
-        ("chores_edit", {"kid": {"name": "Secretly" * 9}}), ("meal_set", {"day": "Secretly", "text": "Secretly"}),
+        ("chores_edit", {"kid": {"name": "Secretly" * 9}}), ("chore_done", {"job": "Secretly", "day": "Secretly", "on": True}),
         ("medicines_edit", {"medicine": "Secretly"}), ("baby_add", {"kind": "Secretly", "baby": {"Secretly": 1}}),
-        ("frame_picture", {"entry": "Secretly", "width": "Secretly"}), ("frame_list", {"source": ["Secretly"]}),
     ):
         assert panel(op, **payload) in ("invalid", "not_found")
     assert "Secretly" not in caplog.text
-
-
-def test_a_calendar_fills_the_dinners(signed) -> None:
-    status, reply = signed("meals_get", entity_id="calendar.dinners", days=3)
-    assert status == 200 and list(reply["meals"].values()) == [{"text": one, "from": "calendar"} for one in ("Curry", "Pizza")]
-    assert signed("meals_get", entity_id="calendar.nothere")[1]["meals"] == {}
-
-
-def test_a_frame_of_the_media_folder(signed, panel) -> None:
-    [folder] = signed("frame_folders", by="kid")[1]["folders"]
-    assert folder == {"id": "media-source://media_source/local/trips", "name": "trips", "count": 1}
-    [picture] = signed("frame_list", by="kid", source=folder["id"])[1]["pictures"]
-    status, reply = signed("frame_picture", by="kid", id=picture["id"], width=4000)
-    # This device is no iPhone.
-    assert status == 200 and Image.open(io.BytesIO(base64.b64decode(reply["jpeg"]))).size == (420, 315)
-    assert signed("frame_picture", id=picture["id"], width=400) == (
-        409, {"ok": False, "error": "not_found", "message": "ask for the list first"})
-    [own] = panel("frame_list", source=folder["id"])["pictures"]
-    drawn = panel("frame_picture", entry=own["id"], width=4000)
-    assert Image.open(io.BytesIO(base64.b64decode(drawn["jpeg"]))).size == (1200, 900)
-    assert signed("frame_list", source="media-source://media_source/local/../..")[1]["error"] == "not_found"
 
 
 def test_a_book_the_disk_does_not_give_is_left_alone(home) -> None:

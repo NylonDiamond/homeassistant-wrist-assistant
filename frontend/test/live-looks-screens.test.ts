@@ -5,12 +5,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { LIVE_HOME, LIVE_STATES } from "../dev/live-home.js";
 import { type LiveEntity, LIVE_FACES, liveFace } from "../src/watch-pages/live-tiles.js";
 import { loadLooks } from "../src/watch-pages/live/looks/index.js";
-import { channelNow, mins } from "../src/watch-pages/live/looks/screens-kit.js";
+import { channelNow,  } from "../src/watch-pages/live/looks/screens-kit.js";
 import { cardKey, ranAt } from "../src/watch-pages/live/looks/screens-keys.js";
-import { perHeart } from "../src/watch-pages/live/looks/screens-show.js";
 import { boardWords, soundMode } from "../src/watch-pages/live/looks/screens-tv.js";
 import { screensLooks } from "../src/watch-pages/live/looks/screens.js";
-import { liveDraw, livePicture } from "../src/watch-pages/live/still.js";
+import { livePicture } from "../src/watch-pages/live/still.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
 
 /** A template as text, its values and its raw drawings in place. */
@@ -71,7 +70,7 @@ describe("every look of screens", () => {
 
   it("puts a name of the home in as words, never as markup", () => {
     const bad = "<b>Hi</b>";
-    const all = drawn("cinemaseats", "media_player.a", [6, 5], {}, [tv("playing", { friendly_name: bad, media_title: bad, volume_level: 0.5 })]);
+    const all = drawn("soundbar", "media_player.a", [12, 2], {}, [tv("playing", { friendly_name: bad, media_title: bad, volume_level: 0.5 })]);
     expect(all.all).toContain(bad);
     // `raw` takes the drawer's own markup only: nothing of the home is in it.
     const directives = (value: unknown): string => (Array.isArray(value) ? value.map(directives).join("") : typeof value !== "object" || value === null ? "" : "_$litDirective$" in value ? text(value) : ((value as { values?: unknown[] }).values ?? []).map(directives).join(""));
@@ -122,23 +121,12 @@ describe("a TV", () => {
   });
 
   it("is off, muted and at nothing in three ways", () => {
-    const seats = (state: string, attributes = {}) => drawn("cinemaseats", "media_player.a", [6, 5], {}, [tv(state, attributes)]).said;
-    expect(seats("off")).toBe("Off Thing");
-    expect(seats("on", { volume_level: 0.4, is_volume_muted: true })).toBe("Muted Thing");
-    expect(seats("on", { volume_level: 0 })).toBe("0% Thing");
-    expect(seats("on")).toBe("On Thing");
     const bar = (state: string, attributes = {}) => drawn("soundbar", "media_player.a", [12, 2], {}, [tv(state, attributes)]);
     expect(bar("off").said).toContain("Tap to turn on");
     expect(bar("on", { volume_level: 0.4, is_volume_muted: true }).said).toContain("Tap to hear it again");
     expect(bar("on").all).not.toContain('class="ds"');
     expect(soundMode("MOVIE")).toBe("Movie sound");
     expect(soundMode("DTS")).toBe("DTS sound");
-  });
-
-  it("goes off after what a tap starts, for no timer is known", () => {
-    const said = drawn("sleepcircle", "media_player.a", [6, 6], { set: { minutes: 60 } }, [tv("on")]).said;
-    expect(said).toContain("A tap starts 1 hr");
-    expect(drawn("sleepcircle", "media_player.a", [6, 6], {}, [tv("off")]).said).toContain("Off");
   });
 });
 
@@ -166,13 +154,6 @@ describe("the keys", () => {
     expect(card.all).not.toContain('"ky o"');
   });
 
-  it("of a pad are letters only where the box has them", () => {
-    expect(drawn("gamepad", "media_player.xbox", [12, 6]).said).toContain("Battery 70%");
-    expect(drawn("gamepad", "media_player.xbox", [12, 6]).all).toContain(">Y</text>");
-    expect(drawn("gamepad", "media_player.a", [12, 6], {}, [tv("off")]).all).not.toContain(">Y</text>");
-    expect(drawn("gamepad", "media_player.a", [12, 6], {}, [tv("off")]).said).toContain("Off, tap to turn on");
-  });
-
   it("on the wall light at the one that ran last", () => {
     expect(ranAt(entity("scene.a", "2026-12-20T19:00:00Z"))).toBe(Date.parse("2026-12-20T19:00:00Z"));
     expect(ranAt(entity("scene.a", "unknown"))).toBeUndefined();
@@ -190,22 +171,9 @@ describe("an evening", () => {
   });
 
   it("knows no film before the player was asked, and says which list", () => {
-    const ticket = drawn("filmticket", "media_player.a", [12, 4], { set: { list: "Favorites" } }, [tv("idle", { supported_features: 131584 })]).said;
-    expect(ticket).toContain("Favorites");
-    expect(ticket).not.toContain("Harbor");
     const pick = (attributes: Record<string, unknown>, set = {}) => drawn("reelpick", "media_player.a", [8, 9], { set }, [tv("on", attributes)]).said;
     expect(pick({ supported_features: 131584 })).toContain("From your list");
     expect(pick({ supported_features: 2048, source_list: ["Glow", "HDMI 1"], source: "Glow" })).toContain("Glow One of your apps");
     expect(pick({ supported_features: 2048 })).toContain("The list is empty");
-  });
-
-  it("counts the hearts that are left, never more than eight", () => {
-    const said = (used: string, set: Record<string, unknown> = {}) => drawn("screenhearts", "media_player.a", [12, 3], { with: { used: "sensor.used" }, set: { name: "Mia", ...set } }, [tv("on"), entity("sensor.used", used, { unit_of_measurement: "min" })]).said;
-    expect(said("45")).toBe("Mia 1 hr 15 min left today +15");
-    expect(said("300")).toBe("Mia Time is up +15");
-    expect(said("unknown")).toContain("Not known now");
-    expect(drawn("screenhearts", "media_player.a", [12, 3], { set: { name: "Mia" } }, [tv("on")]).said).toBe("Mia 2 hr a day +15");
-    for (const whole of [30, 120, 135, 180, 240]) expect(Math.ceil(whole / perHeart(whole))).toBeLessThanOrEqual(8);
-    expect([mins(42), mins(60), mins(75)]).toEqual(["42 min", "1 hr", "1 hr 15 min"]);
   });
 });

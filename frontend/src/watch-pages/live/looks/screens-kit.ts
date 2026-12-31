@@ -5,7 +5,7 @@
 import { type SVGTemplateResult, type TemplateResult, html, svg } from "lit";
 import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 import type { LiveEntity } from "../../live-tiles.js";
-import { sizeFor, wholeWords, wordsWidth } from "../fit.js";
+import { wordsWidth } from "../fit.js";
 import { type LiveBox, type LiveDraw, artId, isGone, numberOf } from "../kit.js";
 import { APPS, scene } from "../media-art.js";
 import { screenOf } from "../tv.js";
@@ -35,19 +35,9 @@ export type Piece = SVGTemplateResult | TemplateResult | "";
 export const drawing = (b: LiveBox, ...pieces: unknown[]): TemplateResult =>
   html`<svg class="art" viewBox=${`0 0 ${f1(b.w)} ${f1(b.h)}`} aria-hidden="true">${pieces}</svg>`;
 
-/** Words from the home in a drawing: smaller where they must be, then with
- * fewer words, never cut. */
-export function said(words: string, x: number, y: number, px: number, size: number, fill: string, o: { anchor?: "start" | "middle" | "end"; weight?: number; least?: number; opacity?: number } = {}): SVGTemplateResult {
-  const short = wholeWords(words, px, o.least ?? 10);
-  return svg`<text x=${f1(x)} y=${f1(y)} text-anchor=${o.anchor ?? "middle"} font-size=${sizeFor(short, px, size, 6)} font-weight=${o.weight ?? 600} fill=${fill} opacity=${o.opacity ?? 1}>${short}</text>`;
-}
-
 /** A symbol in a drawing, its corner at a place. */
 export const symbolAt = (t: LiveDraw, name: string, x: number, y: number, size: number, color: string): SVGTemplateResult =>
   svg`<g transform=${`translate(${f1(x)} ${f1(y)})`} style=${`color:${color}`}>${t.symbol(name, size)}</g>`;
-
-/** The foot's darkness, under words over a picture. */
-export const foot = (high: number, dark: string): TemplateResult => html`<div class="foot" style=${`height:${high}px;background:linear-gradient(transparent,${dark})`}></div>`;
 
 /** Too small for words beside the drawing: 3 by 3. */
 export const isSmall = (b: LiveBox): boolean => b.w < (b.watch ? 80 : 110) && b.h < (b.watch ? 84 : 112);
@@ -134,17 +124,17 @@ export const isPlug = (name: string): boolean => name === "" || /^(hdmi|av|tv|li
 /** What a screen shows, cropped to fill: the mock's scene, the player's own
  * picture, else the colors of the app with its first letter, bright and `sign`
  * points high where only the middle is seen. */
-export function pictureAt(t: LiveDraw, s: Tv, x: number, y: number, w: number, h: number, sign?: number): Piece {
+export function pictureAt(t: LiveDraw, s: Tv, x: number, y: number, w: number, h: number): Piece {
   if (s.scene !== undefined) {
     const id = artId("scn");
     return raw(scene(s.scene).replace('<svg class="scene"', `<svg x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}"`).replace(/\btv([a-f]\d)\b/g, `${id}$1`));
   }
   const id = artId("app");
   const [top, bottom] = appColors(s.app);
-  const side = sign ?? Math.min(h * 0.62, w * 0.42);
+  const side = Math.min(h * 0.62, w * 0.42);
   const [mx, my] = [x + w / 2, y + h / 2];
   const ground = raw(`<defs>${lg(id, [0, top], [1, bottom])}${rg(`${id}l`, 'cx=".72" cy=".1" r=".75"', [0, "#fff", 0.24], [1, "#fff", 0])}</defs><rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id})"/><rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="#000" opacity=".2"/><rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}l)"/>`);
-  const color = sign !== undefined ? "#ffffffd0" : "#ffffff52";
+  const color = "#ffffff52";
   const speaker = t.entity?.attributes?.device_class === "speaker";
   const mark = speaker || isPlug(s.app)
     ? symbolAt(t, speaker ? "hifispeaker.fill" : "tv.fill", mx - side / 2, my - side / 2, side, color)
@@ -162,7 +152,6 @@ export function bare(name: string): string {
   const short = name.replace(KIND, " ").replace(/\s+/g, " ").trim();
   return short === "" ? name : short;
 }
-export const isTv = (entity: LiveEntity | undefined): boolean => entity?.attributes?.device_class === "tv" || /\b(tv|television)\b/i.test(textOf(entity, "friendly_name") ?? "");
 
 /** The channels a person wrote down: "News=2". Only whole numbers are one. */
 export interface Channel { name: string; number: number }

@@ -121,6 +121,7 @@ from .pad_pages import persons_devices
 from .panel_access import device_may_take_item, owners_of_others
 from .ready_page import (
     ReadyPageError,
+    async_hourly,
     build_ready_page,
     device_draws_live,
     device_draws_looks,
@@ -157,8 +158,10 @@ class _Call:
     """One signed ask of an iPhone: whose pages it is about, and what the
     person whose iPhone it is may change."""
 
-    def __init__(self, ctx: Any, admin: bool) -> None:
+    def __init__(self, ctx: Any, admin: bool, asked: Any = None) -> None:
         self.ctx = ctx
+        # What ``_op``'s ``first`` answered.
+        self.asked = asked
         self.phone: str = ctx.watch_id
         self.store = getattr(ctx.domain_data, "watch_config_store", None)
         self.secrets = ctx.domain_data.widget_secret_store
@@ -225,9 +228,15 @@ class _Call:
         return {**reply, "pages_revision": self.store.pages_revision(self.phone)}
 
 
-def _op(run: Callable[[_Call], dict[str, Any]], *, looks: bool = False) -> Callable[[Any], Awaitable[Any]]:
+def _op(
+    run: Callable[[_Call], dict[str, Any]],
+    *,
+    looks: bool = False,
+    first: Callable[[Any], Awaitable[Any]] | None = None,
+) -> Callable[[Any], Awaitable[Any]]:
     """The handler of one op: who asks, then ``run``, then the signed reply.
-    ``run`` never waits, so what it reads and writes is one change."""
+    ``run`` never waits, so what it reads and writes is one change; what has to
+    be waited for is asked ``first``."""
 
     async def handler(ctx: Any) -> Any:
         try:
@@ -238,7 +247,8 @@ def _op(run: Callable[[_Call], dict[str, Any]], *, looks: bool = False) -> Calla
             if not is_iphone_entry(secrets.get(ctx.watch_id)):
                 raise _Refused("not_an_iphone", "Only a phone edits pages from its app.")
             user = await ctx.hass.auth.async_get_user(ctx.user_id) if ctx.user_id else None
-            reply = run(_Call(ctx, bool(user is not None and user.is_active and user.is_admin)))
+            asked = await first(ctx) if first is not None else None
+            reply = run(_Call(ctx, bool(user is not None and user.is_active and user.is_admin), asked))
         except _Refused as err:
             return _refusal(ctx, err.code, err.reason, **err.more)
         except (WatchConfigStoreError, LooksStoreError) as err:
@@ -393,6 +403,11 @@ def _page_version_restore(call: _Call) -> dict[str, Any]:
     )
 
 
+async def _page_prices(ctx: Any) -> Any:
+    ready = ctx.payload.get("ready")
+    return await async_hourly(ctx.hass, ready.get("kind")) if isinstance(ready, dict) else ()
+
+
 def _page_create(call: _Call) -> dict[str, Any]:
     """A new page, last on the device: empty, with the content of ``page``, or
     one Home Assistant lays out for it (``ready``)."""
@@ -420,6 +435,7 @@ def _page_create(call: _Call) -> dict[str, Any]:
             newer=device_draws_live(entry, kind),
             looks=device_draws_looks(entry, kind),
             subjects=device_draws_subjects(entry, kind),
+            hourly=call.asked,
         )
         if call.preview:
             return {"page": page}
@@ -580,7 +596,7 @@ op_page_edit = _op(_page_edit)
 op_page_versions = _op(_page_versions)
 op_page_version = _op(_page_version)
 op_page_version_restore = _op(_page_version_restore)
-op_page_create = _op(_page_create)
+op_page_create = _op(_page_create, first=_page_prices)
 op_page_copy = _op(_page_copy)
 op_page_remove = _op(_page_remove)
 op_pages_arrange = _op(_pages_arrange)

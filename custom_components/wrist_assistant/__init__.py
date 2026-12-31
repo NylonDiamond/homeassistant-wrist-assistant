@@ -62,7 +62,6 @@ from .const import (
     HOUSE_SWEEP_CAPABILITY,
     ENERGY_SETTINGS_CAPABILITY,
     FAMILY_BOOK_CAPABILITY,
-    FRAME_PICTURES_CAPABILITY,
     ANNOUNCE_CAPABILITY,
     REPORTED_CAPABILITY,
     HOUSE_LOCKUP_CAPABILITY,
@@ -1531,7 +1530,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     tile_marks = TileMarks(hass)
     await tile_marks.async_load()
     coordinator.register_capability(TILE_MARKS_CAPABILITY)
-    # The family book (family_book.py): chores, dinners, the baby and
+    # The family book (family_book.py): chores, the baby and
     # medicines. Its number rides every delta reply with a body as
     # `family_book`, and a change wakes every parked poll.
     family_book = FamilyBook(hass)
@@ -1539,10 +1538,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     coordinator.attach_family_book(family_book)
     entry.async_on_unload(family_book.async_add_listener(coordinator.family_book_changed))
     coordinator.register_capability(FAMILY_BOOK_CAPABILITY)
-    # The photo frame (frame_pictures.py) and saying words in rooms
-    # (announce.py): both work when a device asks. A speaker that is louder for
+    # Saying words in rooms (announce.py) works when a device asks. A speaker that is louder for
     # its words gets its volume back at the latest now.
-    coordinator.register_capability(FRAME_PICTURES_CAPABILITY)
     coordinator.register_capability(ANNOUNCE_CAPABILITY)
     # When a sensor last said the same again (reported.py).
     coordinator.register_capability(REPORTED_CAPABILITY)

@@ -2,7 +2,6 @@
 // (`src/watch-pages/live-answers.ts`, `live-energy.ts`), for the harnesses and
 // for tests. Nothing is kept: the same question has the same answer.
 
-import { playAnswer } from "./live-home-play.js";
 import type { HassLike } from "../src/ha-api.js";
 import { familyAnswer } from "./live-home-family.js";
 import { LIVE_STATES } from "./live-home.js";
@@ -100,7 +99,7 @@ export function answerLive(message: Row): unknown {
       device_consumption: [{ stat_consumption: "sensor.car_charger_session", name: "Car" }],
     };
     case "recorder/statistics_during_period": return statistics(message);
-    default: return familyAnswer(message) ?? playAnswer(message);
+    default: return familyAnswer(message);
   }
 }
 
@@ -108,7 +107,6 @@ export function answerLive(message: Row): unknown {
 function mark(key: string): Row {
   if (/eggs$/.test(key)) return { n: 4, on: true, at: seconds(30), times: [] };
   if (/evening-pills|pills-\d/.test(key)) return { n: 1, on: true, at: seconds(600), times: [] };
-  if (key.includes("barometer")) return { n: 700, on: true, at: seconds(600), times: [] };
   if (key.startsWith("count:")) return { n: 3, on: true, at: seconds(200), times: [seconds(200), seconds(1500), seconds(3000)] };
   return { n: 0, on: false, at: null, times: [] };
 }

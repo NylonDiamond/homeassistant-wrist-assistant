@@ -69,13 +69,13 @@ describe("the answers of a home", () => {
       subscribeMessage: async (listener: typeof say) => { subscribed++; say = listener; listener!({ rev }); return async () => undefined; },
     } as never;
     onLiveAnswers(connection, () => told++);
-    const now = Date.now(), ask = askBook("meals", { days: 7 });
-    const page = () => liveAnswersOf(connection, () => undefined).book("meals", { days: 7 });
+    const now = Date.now(), ask = askBook("baby", { days: 7 });
+    const page = () => liveAnswersOf(connection, () => undefined).book("baby", { days: 7 });
     expect(page()).toBeUndefined();
     askLiveAnswers(connection, [ask, askBook("chores")], now);
     await settled(); await settled();
-    expect(sent.map((one) => one.type)).toEqual(["wrist_assistant/meals_get", "wrist_assistant/chores_get"]);
-    expect(sent[0]).toEqual({ type: "wrist_assistant/meals_get", days: 7 });
+    expect(sent.map((one) => one.type)).toEqual(["wrist_assistant/baby_get", "wrist_assistant/chores_get"]);
+    expect(sent[0]).toEqual({ type: "wrist_assistant/baby_get", days: 7 });
     askLiveAnswers(connection, [ask], now + 1000);
     expect(sent).toHaveLength(2);
     // The same number again is no news.
@@ -242,7 +242,7 @@ describe("a still that asks", () => {
         vi.advanceTimersByTime(600_000);
         return times - 1;
       };
-      expect(["glucose", "steadyriver", "grill", "steakcut"].map((face) => drawnAgain(face, 5))).toEqual([5, 5, 5, 5]);
+      expect(["glucose", "grill", "steakcut"].map((face) => drawnAgain(face, 5))).toEqual([5, 5, 5]);
       expect(drawnAgain("tank", 5)).toBe(0);
     } finally {
       vi.unstubAllGlobals();
@@ -268,7 +268,7 @@ describe("a still that asks", () => {
 });
 
 describe("the table", () => {
-  it("has 332 faces and 48 pages", () => {
-    expect([LIVE_FACES.length, LIVE_PAGES.length]).toEqual([332, 48]);
+  it("has 253 faces and 48 pages", () => {
+    expect([LIVE_FACES.length, LIVE_PAGES.length]).toEqual([253, 48]);
   });
 });

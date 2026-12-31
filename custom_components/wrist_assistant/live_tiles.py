@@ -54,8 +54,6 @@ _SECRETS: frozenset[str] = frozenset(
 # The options that name somebody of the family book (kind ``book``): a child, a
 # baby, a person with medicines. Another face may have words under such a key.
 _BOOK_KEYS: frozenset[str] = frozenset({"kid", "baby", "who"})
-# What only this home knows: those, and a folder of its pictures (kind ``folder``).
-_HOME_KEYS: frozenset[str] = _BOOK_KEYS | {"folder"}
 PAGES: dict[str, dict[str, Any]] = {page["id"]: page for page in TABLE["pages"]}
 OUTSIDE_WORDS: tuple[str, ...] = tuple(TABLE["outsideWords"])
 # The faces of the second round of looks (boards 41 and on), and the key of a
@@ -76,8 +74,8 @@ PLAIN_START: dict[str, Any] = {"size": STARTS["plain"]}
 SUBJECT_FACES: frozenset[str] = frozenset(
     face["id"] for face in TABLE["faces"] if (face["board"] or 0) >= 53
 )
-# The two for an ad blocker, whose pause must never last (timed_actions.py).
-AD_BLOCKER_FACES = ("adblock", "mothlamp")
+# The one for an ad blocker, whose pause must never last (timed_actions.py).
+AD_BLOCKER_FACES = ("adblock",)
 # Those of a switch that only a hold and a slide over the whole tile may turn on.
 SLIDE_TO_START_FACES: frozenset[str] = frozenset({"sauna", "saunaglass"})
 DRESS_KEY = "dress"
@@ -289,8 +287,6 @@ def _fit_holds(fit: Mapping[str, Any], row: Mapping[str, Any], found: Collection
         return False
     if "units" in fit and _attributes(row).get("unit_of_measurement") not in fit["units"]:
         return False
-    if fit.get("group") and not _strings(row, "entity_id"):
-        return False
     return all(role in found for role in fit.get("roles", ()))
 
 
@@ -459,15 +455,10 @@ def role_found(
     (:func:`energy_found`)."""
     spec = _role(face, role)
     for place in spec["find"]:
-        if place in ("members", "energy"):
-            # A group and the Energy settings name theirs themselves: no word
-            # or class is asked of these.
-            if place == "members":
-                named = [] if own is None else [
-                    one for one in _strings(own, "entity_id") if domain_of(one) in spec["domains"]
-                ]
-            else:
-                named = [] if energy is None else list(energy(role))
+        if place == "energy":
+            # The Energy settings name theirs themselves: no word or class is
+            # asked of these.
+            named = [] if energy is None else list(energy(role))
             if named:
                 return named if spec["many"] else named[:1]
             continue
@@ -696,8 +687,8 @@ def strip_secrets(tile: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(options, Mapping):
         return dict(tile)
     face = FACES.get(str(held.get("face")))  # type: ignore[union-attr]
-    words = {option["key"] for option in face["set"] if option["kind"] not in ("book", "folder")} if face else set()
-    private = _SECRETS | (_HOME_KEYS - words)
+    words = {option["key"] for option in face["set"] if option["kind"] != "book"} if face else set()
+    private = _SECRETS | (_BOOK_KEYS - words)
     if private.isdisjoint(options):
         return dict(tile)
     live = {**held, "set": {key: value for key, value in options.items() if key not in private}}  # type: ignore[dict-item]

@@ -83,9 +83,9 @@ describe("another entity of the same kind", () => {
   });
 
   it("drops what a look had picked from the old player's own lists, and keeps the rest", () => {
-    const box = (set: Record<string, unknown>) => swap({ entityId: "media_player.a", tileControl: "live", live: { face: "musicbox", set } }, { entityId: "media_player.b" }, { entityId: "media_player.a" }).live;
-    expect(box({ picks: ["Lullaby"], minutes: 45 })).toEqual({ face: "musicbox", set: { minutes: 45 } });
-    expect(box({ picks: ["Lullaby"] })).toEqual({ face: "musicbox" });
+    const box = (set: Record<string, unknown>) => swap({ entityId: "media_player.a", tileControl: "live", live: { face: "tunerdial", set } }, { entityId: "media_player.b" }, { entityId: "media_player.a" }).live;
+    expect(box({ picks: ["Lullaby"], minutes: 45 })).toEqual({ face: "tunerdial", set: { minutes: 45 } });
+    expect(box({ picks: ["Lullaby"] })).toEqual({ face: "tunerdial" });
   });
 
   it("gives a calendar's first place to the new calendar", () => {

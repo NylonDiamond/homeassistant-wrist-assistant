@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { LIVE_HOME, LIVE_STATES } from "../dev/live-home.js";
 import { type LiveDevice, type LiveEntity, LIVE_FACES, liveFace } from "../src/watch-pages/live-tiles.js";
 import { loadLooks } from "../src/watch-pages/live/looks/index.js";
-import { handAngles, sectorsOf, spread } from "../src/watch-pages/live/looks/people-family.js";
+import { spread } from "../src/watch-pages/live/looks/people-family.js";
 import { countOf, minuteWords, tagIcon } from "../src/watch-pages/live/looks/people-kit.js";
 import { placeColors } from "../src/watch-pages/live/looks/people-more.js";
 import { peopleLooks } from "../src/watch-pages/live/looks/people.js";
@@ -46,7 +46,7 @@ const COMING: States = { ...FAMILY, ...one("sensor.ben_direction_of_travel", "to
 
 describe("every look of people", () => {
   it("has a still", () => {
-    expect(faces).toHaveLength(19);
+    expect(faces).toHaveLength(13);
     expect(Object.keys(peopleLooks.stills).sort()).toEqual(faces.map((face) => face.id).sort());
   });
 
@@ -64,7 +64,7 @@ describe("every look of people", () => {
 
   it("asks who shows where the home has places but nobody", () => {
     // With nothing found at all the frame shows the good sample, marked Example.
-    for (const id of ["famclock", "citylines"]) expect(words(drawn(id, one("zone.home", "0", "Home"))), id).toContain("|Pick who shows|");
+    expect(words(drawn("citylines", one("zone.home", "0", "Home")))).toContain("|Pick who shows|");
   });
 
   it("gives two drawings on a page ids of their own", () => {
@@ -96,8 +96,6 @@ describe("where somebody is", () => {
   it("is counted, and the soonest is named", () => {
     expect(words(drawn("littlehouse", FAMILY))).toMatch(/\|1 home\|2 out\|/);
     expect(words(drawn("homeline", COMING))).toMatch(/\|1 home\|Ben, 20 min\|/);
-    expect(words(drawn("dinnertable", COMING))).toContain("|2 for dinner|");
-    expect(words(drawn("dinnertable", { ...one("person.ben", "not_home", "Ben") }))).toContain("|Nobody for dinner|");
     expect(countOf([]).everyone).toBe(false);
   });
 
@@ -109,21 +107,6 @@ describe("where somebody is", () => {
 
   it("is told in hours past an hour", () => {
     expect([0.2, 20, 60, 135].map(minuteWords)).toEqual(["1 min", "20 min", "1 h", "2 h 15 min"]);
-  });
-});
-
-describe("the family clock", () => {
-  it("has Home on top and Out at the bottom, and the way only where a sensor knows it", () => {
-    const places = [{ name: "Work", icon: "" }, { name: "School", icon: "" }];
-    expect(sectorsOf(places, false, false).map((s) => [s.key, s.angle])).toEqual([["home", 0], ["at work", 90], ["out", 180], ["at school", 270]]);
-    expect(sectorsOf(places, true, false).map((s) => s.name)).toContain("On the way");
-    expect(sectorsOf(places, true, true).map((s) => s.name)).not.toContain("On the way");
-  });
-
-  it("keeps hands at the same place apart", () => {
-    const at = handAngles([0, 0, 0], 30).sort((a, b) => a - b);
-    expect(at[1]! - at[0]!).toBeGreaterThan(28);
-    expect(at[2]! - at[1]!).toBeGreaterThan(28);
   });
 });
 
@@ -156,13 +139,6 @@ describe("things", () => {
 
   it("have a sign of their name", () => {
     expect(["House Keys", "Bike", "Monkey"].map((name) => tagIcon(name))).toEqual(["key.fill", "bicycle", "tag.fill"]);
-  });
-
-  it("say no time where nobody knows", () => {
-    const tag = (state: string) => words(drawn("luggage", one("device_tracker.bag", state, "Bag"), { entityId: "device_tracker.bag" }));
-    expect(tag("Airport")).toMatch(/Airport.*Since/);
-    expect(tag("unavailable")).toContain("Unknown");
-    expect(tag("unavailable")).not.toContain("Since");
   });
 
   it("have a dash for minutes that no sensor gives", () => {

@@ -159,8 +159,7 @@
 },
 "dinner": {
  "iphone": [
-  "button 12x2",
-  "homeline 12x2",
+  "homeline 12x3",
   "timer 12x4",
   "appliance 12x4",
   "appliance 12x4",
@@ -170,8 +169,7 @@
   "toggle 12x2"
  ],
  "watch": [
-  "button 12x3",
-  "homeline 12x3",
+  "homeline 12x4",
   "timer 12x6",
   "appliance 6x5, appliance 6x5",
   "lampdots 12x3",
@@ -428,14 +426,15 @@
  "iphone": [
   "appliance 12x8",
   "appliance 12x4",
-  "yesno 6x5, onfor 6x5",
+  "cheaphills 6x5, onfor 6x5",
   "opening 12x2",
   "light 12x2"
  ],
  "watch": [
   "appliance 12x9",
   "appliance 12x6",
-  "yesno 6x6, onfor 6x6",
+  "cheaphills 12x6",
+  "onfor 12x4",
   "opening 12x3",
   "light 12x3"
  ]
@@ -533,7 +532,8 @@
 "nightstand": {
  "iphone": [
   "bigclock 12x7",
-  "wakeup 6x4, allquiet 6x4",
+  "wakeup 12x4",
+  "still 12x4",
   "light 6x5, climate 6x5",
   "onfor 12x3",
   "player 12x2"
@@ -565,13 +565,17 @@
 },
 "nursery": {
  "iphone": [
-  "nursery 12x6",
+  "room 12x8",
+  "camera 12x5",
+  "sensor 6x4, sensor 6x4",
   "lightcolors 12x4",
   "fourkeys 6x5, count 6x5",
-  "shade 6x4, sensor 6x4"
+  "shade 12x2"
  ],
  "watch": [
-  "nursery 12x6",
+  "room 12x9",
+  "camera 12x6",
+  "sensor 12x3",
   "lightcolors 12x5",
   "fourkeys 6x6, count 6x6",
   "shade 12x3"
@@ -727,13 +731,13 @@
 "sunpower": {
  "iphone": [
   "solarday 12x8",
-  "daychart 6x5, yesno 6x5",
+  "daychart 6x5, cheaphills 6x5",
   "automation 12x2"
  ],
  "watch": [
   "solarday 12x8",
   "daychart 12x5",
-  "yesno 12x3"
+  "cheaphills 12x6"
  ]
 },
 "trip": {

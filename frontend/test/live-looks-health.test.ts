@@ -91,10 +91,10 @@ function everySize(id: string): (Setup & { where: string })[] {
 describe("what must always be said", () => {
   it("is on a tile of every size: Low and High, no reading, and no answer", () => {
     const mg = { unit_of_measurement: "mg/dL", friendly_name: "Konstantin-Maximilian" };
-    for (const face of ["glucose", "steadyriver"]) for (const { where, ...how } of everySize(face)) {
-      expect(said(face, one("sensor.s", "52", mg), how), where).toContain("Low");
-      expect(said(face, one("sensor.s", "251", mg), how), where).toContain("High");
-      expect(said(face, one("sensor.s", "unavailable", mg), how), where).toContain("No reading");
+    for (const { where, ...how } of everySize("glucose")) {
+      expect(said("glucose", one("sensor.s", "52", mg), how), where).toContain("Low");
+      expect(said("glucose", one("sensor.s", "251", mg), how), where).toContain("High");
+      expect(said("glucose", one("sensor.s", "unavailable", mg), how), where).toContain("No reading");
     }
     for (const face of ["standdesk", "deskside"]) for (const { where, ...how } of everySize(face)) expect(said(face, one("number.d", "unavailable", { unit_of_measurement: "in", min: 25, max: 51, friendly_name: "Desk" }), how), where).toMatch(/Not answering|No answer/);
   });
@@ -103,7 +103,7 @@ describe("what must always be said", () => {
 // ── blood sugar ──────────────────────────────────────────────────────────
 
 const sugar = (state: string, attributes: Record<string, unknown> = {}, minutes = 2) => one("sensor.sugar", state, { unit_of_measurement: "mg/dL", friendly_name: "Mia", ...attributes }, minutes);
-const LOOKS = ["glucose", "steadyriver"] as const;
+const LOOKS = ["glucose"] as const;
 
 describe("blood sugar", () => {
   it("is for a sensor of blood sugar and for no other", () => {

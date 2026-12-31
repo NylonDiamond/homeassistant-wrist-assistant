@@ -1,12 +1,12 @@
-// The stills of the looks of an air conditioner, a fan, a water heater, a
-// humidifier and a purifier: the ribbons, the folding fan, the kettle, the
-// fogged window and the far view. The mock's drawings are in tiles/climate.js.
+// The stills of the looks of an air conditioner, a water heater, a humidifier
+// and a purifier: the ribbons, the kettle, the fogged window and the far view.
+// The mock's drawings are in tiles/climate.js.
 
 import { html, nothing } from "lit";
 import { type LiveEntity, liveHasWord } from "../../live-tiles.js";
 import { tileKind } from "../../model.js";
 import { choiceWords } from "../climate.js";
-import { type LiveDraw, type LiveStill, artId, clamp, isGone, numberOf, valueWords } from "../kit.js";
+import { type LiveDraw, type LiveStill, artId, clamp, isGone, numberOf } from "../kit.js";
 import { widthOf } from "../switch-parts.js";
 import { digits, listOf, plainName, textOf } from "../words.js";
 import { F, INK, NA, lin, mix, nm, nowOf, picture, rad, rect, roomName, row, sub, targetWords, val, valSize, valueWidth, warmOf } from "./climate-parts.js";
@@ -95,54 +95,13 @@ const acribbons: LiveStill = (t) => {
 // ── folding fan: opens as far as it blows ────────────────────────────────
 
 /** A fan's speed in percent; none while it runs as in a preset. */
-export function fanOf(entity: LiveEntity | undefined): { gone: boolean; on: boolean; v: number | undefined; steps: boolean; words: string } {
+export function fanOf(entity: LiveEntity | undefined): { on: boolean; v: number | undefined; words: string } {
   const on = entity?.state === "on";
   const steps = ((numberOf(entity, "supported_features") ?? 1) & 1) !== 0;
   const v = numberOf(entity, "percentage");
   const preset = textOf(entity, "preset_mode");
-  return { gone: isGone(entity), on, steps, v: on && steps && v !== undefined && v > 0 ? Math.round(v) : undefined, words: !on ? "Off" : preset === undefined ? "On" : choiceWords(preset) };
+  return { on, v: on && steps && v !== undefined && v > 0 ? Math.round(v) : undefined, words: !on ? "Off" : preset === undefined ? "On" : choiceWords(preset) };
 }
-
-const paperfan: LiveStill = (t) => {
-  const b = t.box;
-  const w = b.watch;
-  const s = t.sample ? { gone: false, on: true, steps: true, v: 70, words: "" } : fanOf(t.entity);
-  const q = s.gone || !s.on ? 0 : s.v !== undefined ? s.v / 100 : s.steps ? 0.45 : 1;
-  const u = artId("clfan");
-  const px = b.w / 2;
-  const py = b.h - (w ? 26 : 41);
-  const R1 = Math.min(b.w / 2 - (w ? 6 : 9), py - (w ? 7 : 12));
-  const r0 = R1 * 0.4;
-  const n = w ? 13 : 17;
-  const tot = ((9 + q * 153) * Math.PI) / 180;
-  // Folded, it leans a little to the side.
-  const lean = (1 - Math.min(1, q * 6)) * 0.5;
-  const P = (r: number, a: number) => `${F(px + Math.sin(a) * r)} ${F(py - Math.cos(a) * r)}`;
-  const A = (i: number) => -tot / 2 + (tot * i) / n + lean;
-  let [ribs, bright, dark, edge, waves] = ["", "", "", "", ""];
-  for (let i = 0; i < n; i++) {
-    const [a, m, z] = [A(i), A(i + 0.5), A(i + 1)];
-    bright += `M${P(r0, a)}L${P(R1, a)}L${P(R1 * 0.975, m)}L${P(r0 * 0.98, m)}z`;
-    dark += `M${P(r0 * 0.98, m)}L${P(R1 * 0.975, m)}L${P(R1, z)}L${P(r0, z)}z`;
-    edge += `${i === 0 ? "M" : "L"}${P(R1, a)}L${P(R1 * 0.975, m)}`;
-    waves += `M${P(R1 * 0.83, a)}Q${P(R1 * 0.93, m)} ${P(R1 * 0.83, z)}M${P(R1 * 0.74, a)}Q${P(R1 * 0.84, m)} ${P(R1 * 0.74, z)}`;
-    ribs += `M${P(R1 * 0.05, a)}L${P(r0 + 3, a)}`;
-  }
-  ribs += `M${P(R1 * 0.05, A(n))}L${P(r0 + 3, A(n))}`;
-  edge += `L${P(R1, A(n))}`;
-  const room = b.w - (w ? 20 : 28);
-  const tall = b.h > b.w * 0.9;
-  const words = s.gone ? "No answer" : s.v === undefined ? s.words : "";
-  const wide = tall ? room : room * 0.5;
-  const value = s.v !== undefined ? html`<div class="val ink">${valueWords(String(s.v), "%")}</div>` : s.gone ? sub(b, wide, ["No answer", "Offline"], { cls: "sub ink", style: INK }) : val(words, wide, valSize(b), "", "val ink");
-  const taken = s.v !== undefined ? valueWidth(`${s.v}%`, valSize(b)) : Math.min(wide, valueWidth(words, s.gone ? (w ? 11.5 : 12.5) : valSize(b)));
-  return {
-    cls: s.gone ? NA : "",
-    body: html`${picture(b, `<defs><radialGradient id="${u}l" gradientUnits="userSpaceOnUse" cx="${F(px)}" cy="${F(py)}" r="${F(R1)}"><stop offset=".4" stop-color="#0e3b4c"/><stop offset=".66" stop-color="#1d7f9c"/><stop offset=".9" stop-color="#58c3d8"/><stop offset="1" stop-color="#8fe0e6"/></radialGradient></defs><path d="${ribs}" stroke="#d8b777" stroke-width="${w ? 1.7 : 2.6}" stroke-linecap="round" fill="none"/><path d="${bright}${dark}" fill="url(#${u}l)"/><path d="${waves}" fill="none" stroke="#f1d79a" stroke-opacity="${F(Math.min(0.8, q * 3))}" stroke-width="${w ? 0.8 : 1.1}"/><path d="${dark}" fill="#021018" fill-opacity=".3"/><path d="${edge}" fill="none" stroke="#f1d79a" stroke-width="${w ? 1.2 : 1.8}" stroke-linejoin="round"/><path d="M${P(R1 * 0.02, A(0))}L${P(R1, A(0))}M${P(R1 * 0.02, A(n))}L${P(R1, A(n))}" stroke="#e9cc8d" stroke-width="${w ? 2.2 : 3.4}" stroke-linecap="round"/><circle cx="${F(px)}" cy="${F(py)}" r="${w ? 2.8 : 4.2}" fill="#fff3d2" stroke="#8d6a30"/>`)}${tall
-      ? html`<div class="pad"><div style="display:flex;justify-content:flex-end">${value}</div><div class="end">${nm(b, t.name, room, "text-align:center", "nm ink")}</div></div>`
-      : html`<div class="pad"><div class="end row" style="align-items:flex-end;justify-content:space-between">${nm(b, t.name, room - taken - 8, "", "nm ink")}${value}</div></div>`}`,
-  };
-};
 
 // ── kettle: the heat climbs through the water ────────────────────────────
 
@@ -318,7 +277,7 @@ const hazeview: LiveStill = (t) => {
   const w = b.watch;
   const isFan = t.sample || tileKind(t.entity?.entity_id ?? "") === "fan";
   const air = t.sample ? { kind: "PM2.5" as const, value: 7, dust: 7 } : airOf(isFan ? t.role("air")[0] : t.entity);
-  const fan = t.sample ? { gone: false, on: true, v: 40, steps: true, words: "On" } : fanOf(t.entity);
+  const fan = t.sample ? { on: true, v: 40, words: "On" } : fanOf(t.entity);
   const gone = !t.sample && isGone(t.entity);
   const u = artId("clfar");
   // Half hazy and gray blue: nobody measures the air.
@@ -351,12 +310,11 @@ const hazeview: LiveStill = (t) => {
   };
 };
 
-export const airStills = { acribbons, paperfan, glasskettle, fogwindow, hazeview };
+export const airStills = { acribbons, glasskettle, fogwindow, hazeview };
 
 export const airStyles = `
 .root .k-acribbons{background:linear-gradient(#41444c,#2a2c32)}.k-acribbons .un{position:absolute;top:2px;display:flex;justify-content:space-between;align-items:center;height:26px;font-size:13px;font-weight:600;white-space:nowrap}.k-acribbons .un b{font-size:14px;font-weight:700}.wx .k-acribbons .un{top:0;height:17px;font-size:11px}.wx .k-acribbons .un b{font-size:11px}
 .k-acribbons .ft{position:absolute;left:0;right:0;bottom:0;height:64px;background:linear-gradient(transparent,#1b1c2199)}.wx .k-acribbons .ft{height:44px}
-.root .k-paperfan{background:radial-gradient(90% 90% at 50% 90%,#2c4651,#1f262c 75%)}
 .root .k-fogwindow{background:#0f1626}
 .root .k-hazeview{background:#14222c}
 `;

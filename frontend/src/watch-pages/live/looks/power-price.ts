@@ -1,16 +1,13 @@
-// What power costs: the price as hills with a washer on them, yes or no, the
-// receipt of the day and the month on a tape measure. Boards 16C, 16J, 16L and
-// 16N of the mock.
+// What power costs: the price as hills with a washer on them, and the receipt of
+// the day. Boards 16C and 16L of the mock.
 
 import { html, nothing } from "lit";
 import type { LiveEntity } from "../../live-tiles.js";
 import { minutesOf, wordsOf } from "../art.js";
 import type { LivePlain } from "../dress/plain.js";
 import { type LiveDraw, type LiveStill, clamp, isGone, numberOf } from "../kit.js";
-import { digits, hourWords, sinceWords } from "../words.js";
-import { wordsWidth } from "../fit.js";
-import { NO_READING, type Prices, amountOf, cents, cheapestStart, cls, esc, f, frameOf, hourOf, inside, isLow, isMoney, lg, lowRow, names, meanPrice, money, numberOption, pastDays, pastOf, powerOf, pricesOf, said, slotsOf, startHour, sumOf, svg, textOption, todayOf } from "./power-kit.js";
-import { USED } from "./power-sun.js";
+import { hourWords } from "../words.js";
+import { cents, cheapestStart, cls, f, frameOf, hourOf, inside, isLow, isMoney, lg, lowRow, names, meanPrice, money, numberOption, pastOf, pricesOf, said, slotsOf, startHour, sumOf, svg, todayOf } from "./power-kit.js";
 
 // ── the hills ────────────────────────────────────────────────────────────
 
@@ -128,63 +125,10 @@ export const cheaphills: LiveStill = (t) => {
       : p.known ? html`<div class=${`chip${best ? " on" : ""}`} style="--c:#2b8f58">${best ? t.symbol("checkmark", 12) : nothing}Cheapest</div>` : nothing}</div></div>` };
 };
 
-// ── yes or no ────────────────────────────────────────────────────────────
-
-interface Answer { ask: string[]; yes: boolean | undefined; why: string[] }
-/** At what hour it is a good deal cheaper, or nothing. */
-export function betterHour(p: Prices, runs: number): { from: number; saves: number } | undefined {
-  const [now, from] = [meanPrice(p.list, 0, runs), cheapestStart(p.list, runs)];
-  const saves = now <= 0 ? 0 : 1 - meanPrice(p.list, from, runs) / now;
-  return saves >= 0.25 ? { from, saves } : undefined;
-}
-/** "Run the dryer?", and "Dryer?" where there is less room. */
-const brief = (ask: string): string[] => { const rest = ask.replace(/^\s*(run|start|use|charge|turn on) (the )?/i, ""); return rest === ask ? [ask] : [ask, rest.charAt(0).toUpperCase() + rest.slice(1)]; };
-export function answerOf(t: LiveDraw): Answer {
-  if (t.sample) return { ask: ["Run the dryer?", "Dryer?"], yes: false, why: ["At 1 AM it costs half", "Wait for 1 AM"] };
-  const own = [textOption(t, "yes"), textOption(t, "no")] as const;
-  const words = (yes: boolean, ...why: string[]) => ({ yes, why: own[yes ? 0 : 1] === "" ? why : [own[yes ? 0 : 1]] });
-  const typed = textOption(t, "ask");
-  const unknown = (ask: string[], why: string) => ({ ask: ask, yes: undefined, why: [why] });
-  if (t.entity !== undefined) {
-    const name = t.name.replace(/\?$/, "");
-    const ask = brief(typed === "" ? `${name}?` : typed);
-    if (isGone(t.entity)) return unknown(ask, NO_READING);
-    const since = sinceWords(t.entity);
-    return { ask, ...words(t.entity.state === "on", since === undefined ? "" : `Since ${since}`) };
-  }
-  const starts = nameOf(t, "start");
-  const means = t.option("means");
-  const short = starts.charAt(0).toUpperCase() + starts.slice(1);
-  const ask = typed !== "" ? brief(typed) : t.own !== undefined ? brief(t.own) : starts !== "" ? [`Run the ${starts.toLowerCase()}?`, `${short}?`] : means === "sun" ? ["Is there sun to spare?", "Sun to spare?"] : means === "battery" ? ["Is the battery full enough?", "Battery full?"] : ["Is power cheap?", "Cheap now?"];
-  if (means === "sun") {
-    const grid = powerOf(t, "grid");
-    if (grid === undefined) return unknown(ask, "No reading");
-    return { ask, ...(-grid >= (numberOption(t, "spare") ?? 1) ? words(true, `${(-grid).toFixed(1)} kW to spare`) : words(false, "Not enough sun")) };
-  }
-  if (means === "battery") {
-    const level = isGone(t.role("level")[0]) ? undefined : numberOf(t.role("level")[0]);
-    if (level === undefined) return unknown(ask, "No reading");
-    return { ask, ...(level >= (numberOption(t, "over") ?? 50) ? words(true, "The battery has enough", "On battery") : words(false, `Only ${Math.round(level)}% in the battery`, `Only ${Math.round(level)}%`)) };
-  }
-  const p = pricesOf(t);
-  // One price and no hours to compare it with is no answer.
-  if (p === undefined || !p.known) return unknown(ask, "No prices yet");
-  const better = betterHour(p, numberOption(t, "hours") ?? 2);
-  if (better === undefined) return { ask, ...words(true, p.list.length < 4 ? "No cheaper hour is known" : "Power is cheap now", "Cheap now") };
-  const hour = hourWords(startHour(hourOf(t), better.from));
-  return { ask, ...words(false, better.saves >= 0.45 && better.saves <= 0.55 ? `At ${hour} it costs half` : `At ${hour} it costs ${Math.round(better.saves * 100)}% less`, `Wait for ${hour}`) };
-}
-
-export const yesno: LiveStill = (t) => {
-  const s = answerOf(t);
-  const word = s.yes === undefined ? "Not known" : s.yes ? "Yes" : "No";
-  if (isLow(t)) return lowRow(t, "questionmark", s.ask[0]!, word, s.yes === undefined);
-  const b = frameOf(t);
-  const large = b.watch ? (b.H < 84 ? 32 : 38) : t.box.rows < 5 || t.box.cols < 5 || b.W < 150 ? 50 : 80;
-  return { cls: cls(b, false, s.yes === true ? "yy" : ""), body: html`<div class="pad" style=${b.w ? "padding:8px 10px" : ""}>${said("nm", s.ask, inside(b), b)}<div class="an end" style=${`font-size:${large}px;margin-left:${large === 80 ? -4 : -2}px;line-height:${b.watch && b.H >= 84 ? 1 : 0.92}`}>${s.yes === undefined ? html`<span class="ds"></span>` : word}</div>${said("sub", s.yes === undefined && !b.w ? [`Not known. ${s.why[0]}`, s.why[0]!] : s.why, inside(b), b, `margin-top:${b.w ? 0 : 4}px`)}</div>` };
-};
-
 // ── the receipt ──────────────────────────────────────────────────────────
+
+/** What the house of the good example used in each hour. */
+export const USED = [0.3, 0.3, 0.3, 0.3, 0.3, 0.4, 0.7, 1.5, 1.2, 0.6, 0.5, 0.5, 0.7, 0.6, 0.5, 0.5, 0.8, 1.6, 2.6, 2.2, 1.7, 1.4, 1.4, 1.4];
 
 /** One day on the paper. `lines` holds what each device cost, or used where no
  * price is known; `hours` what the house used in each. */
@@ -251,100 +195,18 @@ ${Array.from({ length: 7 }, (_, k) => `<circle cx="${f(W / 2 + (3 - k) * (w ? 8 
       ${few ? nothing : html`${list.map(([name, v]) => html`<p><span>${short(name, value(v))}</span><span>${value(v)}</span></p>`)}<div class="d"></div>`}<p class="t"><span>${w ? "" : "Total"}</span><span style=${`font-size:${large}px`}>${total}</span></p>${bars === "" || barsHigh < 9 ? nothing : html`<div style=${`margin-top:${w ? 5 : 7}px;position:relative;height:${f(barsHigh)}px;overflow:hidden`}>${svg({ ...b, W: px, H: barsHigh }, bars)}</div>`}`}</div>` };
 };
 
-// ── the tape measure ─────────────────────────────────────────────────────
-
-interface Tape { off: boolean; name: string; short: string; v: number; goal: number | undefined; last?: boolean; day: number; days: number; unit: string }
-/** Which day of the month it is, and of how many, where it starts on `first`. */
-export function monthPlace(now: Date, first: number): { day: number; days: number } {
-  const start = new Date(now.getFullYear(), now.getMonth() - (now.getDate() < first ? 1 : 0), first);
-  const end = new Date(start.getFullYear(), start.getMonth() + 1, first);
-  const days = (a: Date, z: Date) => Math.round((z.getTime() - a.getTime()) / 86_400_000);
-  return { day: days(start, new Date(now.getFullYear(), now.getMonth(), now.getDate())) + 1, days: days(start, end) };
-}
-function tapeOf(t: LiveDraw): Tape {
-  if (t.sample) return { off: false, name: t.own ?? "Power bill", short: "Power bill", v: 84, goal: 120, day: 23, days: 31, unit: "USD" };
-  const all = t.entity === undefined ? t.role("cost") : [t.entity];
-  const known = all.filter((one) => !isGone(one)).map((one) => numberOf(one)).filter((one) => one !== undefined);
-  const limit = t.role("limit")[0];
-  const from = numberOption(t, "from") ?? 1, now = new Date();
-  const place = monthPlace(now, from);
-  // This month by its days, and the one before it where no limit is set.
-  const days = pastDays(t, all.map((one) => one.entity_id), 62);
-  const month = sumOf(days?.slice(-place.day).filter((v) => v !== undefined));
-  const before = monthPlace(new Date(now.getFullYear(), now.getMonth(), now.getDate() - place.day), from).days;
-  const last = days?.slice(0, -place.day).slice(-before).filter((v) => v !== undefined) ?? [];
-  const own = (isGone(limit) ? undefined : numberOf(limit)) ?? numberOption(t, "max");
-  const goal = own ?? (last.length >= before - 2 ? sumOf(last) : undefined);
-  return { off: known.length === 0, name: t.own ?? (t.entity === undefined ? "Power bill" : t.name), short: t.name, v: month ?? known.reduce((a, v) => a + v, 0), goal, last: own === undefined && goal !== undefined, ...place, unit: String(all[0]?.attributes?.unit_of_measurement ?? "").trim() };
-}
-const amount = (s: Tape, v: number): string => (Math.abs(v) < 9.95 && !isMoney(s.unit) ? `${amountOf(v)}${s.unit === "" ? "" : ` ${s.unit}`}` : money(Math.round(v), s.unit, true));
-/** Where today should be, and what the difference is called. */
-export function planOf(s: Pick<Tape, "v" | "goal" | "day" | "days">): { pace: number; over: boolean; on: boolean } | undefined {
-  if (s.goal === undefined || s.goal <= 0) return undefined;
-  const pace = (s.goal * s.day) / s.days;
-  return { pace, over: s.v > pace * 1.02, on: Math.abs(s.v - pace) <= pace * 0.02 };
-}
-const planWords = (s: Tape): string => { const p = planOf(s); return p === undefined ? "So far" : p.on ? (s.last ? "As last month" : "On plan") : `${amount(s, Math.abs(p.pace - s.v))} ${s.last ? `${p.over ? "more" : "less"} than last month` : `${p.over ? "over" : "under"} plan`}`; };
-
-export const tapelimit: LiveStill = (t) => {
-  const s = tapeOf(t);
-  if (isLow(t)) return lowRow(t, "flag.fill", [s.name, s.short], s.off ? NO_READING : amount(s, s.v), s.off);
-  const b = frameOf(t);
-  const { W, H, w, id } = b;
-  const r = W - (w ? 12 : 20);
-  const most = Math.max(s.goal ?? s.v * 1.35, s.v, 1) * 1.04;
-  const sc = r / most;
-  const th = w ? 22 : 36;
-  const ty = H - th - (w ? 21 : 32);
-  const plan = s.off ? undefined : planOf(s);
-  const ten = 10 ** Math.floor(Math.log10(most) - 2);
-  const major = [1, 2, 4, 5, 10, 20, 40, 50, 100, 200, 400, 500, 1000].map((k) => k * ten).find((k) => k * sc >= (w ? 36 : 46)) ?? most;
-  const parts = w ? 4 : 8;
-  const hx = s.off ? 14 : s.v * sc;
-  let marks = "";
-  for (let i = 1; (i * major) / parts <= most; i++) {
-    const v = (i * major) / parts;
-    const x = v * sc;
-    if (s.off || x > hx) break;
-    const whole = i % parts === 0;
-    marks += `<path d="M${f(x)} ${f(ty)}v${f(th * (whole ? 0.95 : i % (parts / 2) === 0 ? 0.42 : 0.26))}" stroke="#1d1a10" stroke-width="${whole ? 1.6 : 1.1}"/>${whole ? `<text x="${f(x - 4)}" y="${f(ty + th - (w ? 5 : 8))}" text-anchor="end" font-size="${w ? 12 : 15}" font-weight="700" fill="#1d1a10">${v >= 10_000 ? `${digits(v / 1000)}k` : digits(v)}</text>` : ""}`;
-  }
-  const gx = (s.goal ?? 0) * sc;
-  const px = (plan?.pace ?? 0) * sc;
-  const y = f(ty + th + (w ? 15 : 18));
-  const word = (x: number, words: string, anchor: string, color: string) => `<text x="${f(x)}" y="${y}" text-anchor="${anchor}" font-size="${w ? 11 : 12}" font-weight="600" fill="${color}">${esc(words)}</text>`;
-  const goal = s.goal === undefined ? "" : isMoney(s.unit) ? money(s.goal, s.unit, true) : Math.round(s.goal).toLocaleString();
-  // The day stands left of its mark, or right of it early in the month.
-  const early = px < (w ? 46 : 54);
-  const value = s.off ? "" : amount(s, s.v);
-  const right = wordsWidth(value, b.watch ? 13 : 14.5);
-  const line = html`<span style=${plan?.over === true ? "color:#ffb45c" : ""}>${planWords(s)}</span>`;
-  return { cls: cls(b, s.off), body: html`${svg(b, `<defs>${lg(id + "y", [[0, "#d9a800"], [0.18, "#ffdb3d"], [0.6, "#ffcb1f"], [1, "#c28f00"]])}${lg(id + "m", [[0, "#e8ebf0"], [1, "#7d838e"]])}</defs>${plan === undefined || gx <= hx ? "" : `<path d="M${f(hx)} ${f(ty + th / 2)}H${f(gx)}" stroke="#ffffff38" stroke-width="2" stroke-dasharray="2 5"/>`}
-<rect x="-20" y="${f(ty + 3)}" width="${f(hx + 20)}" height="${th}" fill="#000" opacity=".35"/><rect x="-20" y="${f(ty)}" width="${f(hx + 20)}" height="${th}" fill="url(#${id}y)"/>${marks}<rect x="${f(hx - 3)}" y="${f(ty - 1)}" width="${w ? 4 : 6}" height="${th + (w ? 3 : 4)}" rx="1" fill="url(#${id}m)"/>
-${plan === undefined ? "" : `<path d="M${f(gx)} ${f(ty - (w ? 3 : 4))}V${f(ty + th + (w ? 3 : 4))}" stroke="#ff6b57" stroke-width="${w ? 2 : 2.5}" stroke-linecap="round"/>${px + (early ? (w ? 46 : 54) : w ? 7 : 9) < Math.min(gx, W - (w ? 24 : 28)) - wordsWidth(goal, w ? 11 : 12) / 2 ? word(Math.min(gx, W - (w ? 24 : 28)), goal, "middle", "#ff9384") : ""}<path d="M${f(px)} ${f(ty + th + (w ? 5 : 7))}l${w ? 4 : 5.5} ${w ? 6 : 8}h${w ? -8 : -11}z" fill="#fff"/>${word(px + (early ? 1 : -1) * (w ? 7 : 9), `Day ${s.day}`, early ? "start" : "end", "#ffffffc8")}`}`)}
-    <div class="pad" style=${`padding:${w ? "7px 10px" : "12px 14px"}`}><div class="row" style="align-items:baseline;gap:6px">${said("nm", [s.name, s.short], inside(b) - (W < 130 ? 0 : right + 6), b, "flex:1")}${W < 130 ? nothing : html`<div class="nm" style="flex:none">${value}</div>`}</div><div class="sub">${s.off ? NO_READING : W < 130 ? value : line}</div></div>` };
-};
-
 // ── for a whole style ────────────────────────────────────────────────────
 
 const words = (t: LiveDraw, more: Partial<LivePlain>): LivePlain => ({ kind: { is: "words" }, icon: t.icon, name: t.name, value: "", unit: "", line: "", tone: "rest", buttons: [], isGone: false, ...more });
 export const PRICE_PLAIN: Readonly<Record<string, (t: LiveDraw) => LivePlain>> = {
-  yesno: (t) => { const s = answerOf(t); return words(t, { name: s.ask[0]!, value: s.yes === undefined ? "?" : s.yes ? "Yes" : "No", line: s.why[0] ?? "", tone: s.yes === true ? "good" : "rest", isGone: s.yes === undefined }); },
   cheaphills: (t) => {
     const { thing, p, from, clock, costs, isPlan } = startOf(t);
     if (p === undefined) return words(t, { icon: thing.icon, name: thing.name, value: t.box.watch ? "No prices" : "No prices yet", line: "They come once a day", isGone: true });
     return words(t, { icon: thing.icon, name: isPlan || !p.known ? thing.name : "Cheapest", value: !p.known ? costs(0) : from < 0.25 ? "Now" : clock, line: !p.known ? "Now" : from < 0.25 ? costs(from) : `${costs(from)}, now ${costs(0)}`, tone: isPlan ? "good" : "rest" });
   },
-  tapelimit: (t) => {
-    const s = tapeOf(t);
-    if (s.off) return words(t, { name: s.name, value: "?", line: NO_READING, isGone: true });
-    return words(t, { kind: { is: "level", share: s.goal === undefined || s.goal <= 0 ? undefined : clamp(s.v / s.goal, 0, 1) }, name: s.name, value: amount(s, s.v), line: planWords(s), tone: planOf(s)?.over === true ? "warm" : "on" });
-  },
 };
 
 export const PRICE_STYLES = `
-.k-yesno .an{font-weight:700;letter-spacing:-.055em;white-space:nowrap}.root .k-yesno.yy{background:linear-gradient(160deg,#3ecb7d,#15824a)}.k-yesno.yy .sub{color:#fffffff0}
-.k-yesno .ds{display:inline-block;width:.62em;height:.13em;border-radius:.07em;background:#ffffff70;vertical-align:.28em;margin-left:.04em}
 .root .k-daybill{background:linear-gradient(#2b2d33,#1a1b1f)}.k-daybill .pp{position:absolute;color:#26241f;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:9px 12px 0}
 .k-daybill .pp p{margin:0;display:flex;justify-content:space-between;font-size:12px;line-height:17px;font-weight:500;white-space:nowrap;letter-spacing:-.02em}.k-daybill .pp .d{height:1px;margin:5px 0;background:repeating-linear-gradient(90deg,#26241f99 0 4px,transparent 4px 7px)}
 .k-daybill .pp .h{font-size:14px;line-height:18px;font-weight:700}.k-daybill .pp .t{font-size:21px;line-height:26px;font-weight:700;letter-spacing:-.04em;align-items:baseline}.k-daybill .pp .t span:first-child{font-size:14px;letter-spacing:-.02em}

@@ -20,8 +20,9 @@ Where they come from, the first that knows any:
    ``energyzero.get_energy_prices`` and easyEnergy's.
 
 A sensor nobody knows more of than its state is refused as ``no_prices``.
-Everything above :func:`async_prices` is pure and tested without Home
-Assistant.
+:func:`async_has_hours` says whether a price changes through the day at all, for
+a page that is to have a tile of it. Everything above :func:`async_prices` is
+pure and tested without Home Assistant.
 """
 
 from __future__ import annotations
@@ -70,6 +71,19 @@ _MARKET = ZoneInfo("Europe/Oslo")
 _KEEP_S = 3600
 _KEEP_NONE_S = 600
 _ACTION_TIMEOUT_S = 10
+# The integrations whose prices always change through the day, and the action
+# that tells them where the sensor has no list. Octopus has flat tariffs too.
+_HOURLY: dict[str, str | None] = {
+    "nordpool": "get_prices_for_date",
+    "tibber": "get_prices",
+    "energyzero": "get_energy_prices",
+    "easyenergy": "get_energy_usage_prices",
+    **dict.fromkeys(
+        ("amberelectric", "energidataservice", "entsoe", "epex_spot", "frank_energie", "pvpc_hourly_pricing", "zonneplan_one")
+    ),
+}
+# How long the making of a page waits for them.
+_HOURS_TIMEOUT_S = 5
 _CACHE_KEY = f"{DOMAIN}.price_actions"
 
 type Prices = dict[int, float]
@@ -225,6 +239,15 @@ def from_today(prices: Prices, day: date, tz: tzinfo) -> list[list[float | int]]
     return [[at, round(price, 6)] for at, price in kept[:MAX_PRICES]]
 
 
+def changes(rows: Iterable[Iterable[float]]) -> bool:
+    """Whether there is a cheaper hour to wait for: two prices of one day that
+    are not the same. A price for each day is none."""
+    pairs = [tuple(row) for row in rows]
+    return any(
+        later[0] - at[0] <= 43200 and later[1] != at[1] for at, later in zip(pairs, pairs[1:], strict=False)
+    )
+
+
 def per_kwh(unit: Any) -> float | None:
     """What a price of a megawatt hour is in this unit, None for another."""
     text = unit.strip().lower() if isinstance(unit, str) else ""
@@ -277,6 +300,33 @@ async def async_prices(hass: Any, entity_id: Any, user_id: str | None) -> dict[s
     if not rows:
         raise PricesError("no_prices", "this sensor has no list of prices")
     return {"entity_id": entity_id, "unit": unit, "prices": rows}
+
+
+async def async_has_hours(hass: Any, entity_id: str) -> bool:
+    """Whether this price changes through the day, as :func:`async_prices`
+    reads it. One whose prices are only missing now (just after a start, its
+    service not reached) counts when its integration always has them."""
+    try:
+        async with asyncio.timeout(_HOURS_TIMEOUT_S):
+            return changes((await async_prices(hass, entity_id, None))["prices"])
+    except (PricesError, TimeoutError):
+        return _only_missing(hass, entity_id)
+
+
+def _only_missing(hass: Any, entity_id: str) -> bool:
+    from homeassistant.helpers import entity_registry as er
+
+    entry, state = er.async_get(hass).async_get(entity_id), hass.states.get(entity_id)
+    if entry is None or entry.platform not in _HOURLY:
+        return False
+    unit = state.attributes.get("unit_of_measurement") if state is not None else None
+    # Gas is sold by some of them too.
+    if per_kwh(unit or entry.unit_of_measurement) is None:
+        return False
+    if state is None or state.state in ("unavailable", "unknown"):
+        return True
+    action = _HOURLY[entry.platform]
+    return action is not None and hass.services.has_service(entry.platform, action)
 
 
 def _unit(attrs: Mapping[str, Any]) -> str | None:

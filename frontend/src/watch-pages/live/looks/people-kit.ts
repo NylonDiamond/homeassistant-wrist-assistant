@@ -1,5 +1,5 @@
 // What the stills of the new looks of people share: who shows, where each is now
-// and how far from home, their faces and colors, the words, and the sky. The app
+// and how far from home, their faces and colors, and the words. The app
 // has the same rules (`LivePeopleLook.swift`).
 
 import { type TemplateResult, html, nothing } from "lit";
@@ -8,9 +8,8 @@ import type { LivePlain, LivePlainRow } from "../dress/plain.js";
 import { firstFit, sizeFor } from "../fit.js";
 import { type LiveBox, type LiveDraw, clamp, isGone, numberOf } from "../kit.js";
 import { facePicture, svgAddress } from "../pictures.js";
-import { sunHours } from "../sky.js";
-import { art, clockWords, cssUrl, hourNow, listOf, minutesOf, pictureOf, plainName, sinceWords } from "../words.js";
-import { LEO, R, mix } from "./people-art.js";
+import { art, clockWords, cssUrl, listOf, minutesOf, pictureOf, plainName, sinceWords } from "../words.js";
+import { LEO, R } from "./people-art.js";
 
 // ── one of them ──────────────────────────────────────────────────────────
 
@@ -26,9 +25,6 @@ export interface Member {
   place: string;
   /** Minutes to home, only while they are on the way. */
   minutes: number | undefined;
-  /** What a sensor says of their way, whichever way they go. */
-  drive: number | undefined;
-  metres: number | undefined;
   /** 0 at home, 1 as far out as is drawn. */
   share: number;
   since: Date | undefined;
@@ -109,7 +105,7 @@ function ownSensors(t: LiveDraw): (id: string, name: string) => LiveEntity[] {
   };
 }
 
-interface Way { drive: number | undefined; metres: number | undefined; coming: boolean; knows: boolean }
+interface Way { drive: number | undefined; metres: number | undefined; coming: boolean }
 
 /** What the home's sensors say of somebody's way: the picked ones, else those
  * named for them, as the tile Person finds them. */
@@ -128,7 +124,7 @@ function wayOf(t: LiveDraw, entity: LiveEntity, mine: LiveEntity[], picked: { et
   return {
     drive: minutes === undefined ? undefined : Math.max(1, Math.round(minutes)),
     metres: metresOf(distance) ?? straight(entity, t.state("zone.home")),
-    coming: heading?.state === "towards", knows: heading !== undefined && heading.entity_id !== distance?.entity_id,
+    coming: heading?.state === "towards",
   };
 }
 
@@ -153,13 +149,12 @@ const TAGS: readonly (readonly [string, readonly string[]])[] = [
   ["cat.fill", ["cat", "kitty", "kitten"]], ["dog.fill", ["dog", "puppy"]], ["iphone.gen3", ["phone", "iphone", "pixel", "galaxy"]],
 ];
 /** The sign of a tracked thing, by its name. */
-export const tagIcon = (name: string, other = "tag.fill"): string => TAGS.find(([, words]) => liveHasWord(name, words))?.[0] ?? other;
+export const tagIcon = (name: string): string => TAGS.find(([, words]) => liveHasWord(name, words))?.[0] ?? "tag.fill";
 
 /** The sign of a place, by its name and the icon it has in the home. */
-export function placeSign(at: At, name = "", icon?: unknown): string {
+export function placeSign(at: At, name = ""): string {
   if (at !== "place") return at === "home" ? "house.fill" : at === "way" ? "car.fill" : at === "out" ? "location.fill" : "questionmark";
-  const words = `${name} ${String(icon ?? "").replace(/^mdi:/, "").replace(/-/g, " ")}`;
-  const has = (...list: string[]) => liveHasWord(words, list);
+  const has = (...list: string[]) => liveHasWord(name, list);
   if (has("piano")) return "pianokeys";
   if (has("studio", "atelier", "palette")) return "paintpalette.fill";
   if (has("grandma", "grandpa", "grandparents", "mom", "dad", "family", "heart")) return "heart.fill";
@@ -178,9 +173,9 @@ const today = (hour: number): Date => new Date(new Date().setHours(Math.floor(ho
 /** The mock's family at 9:41 in the evening. */
 function sampleFamily(): Member[] {
   const one = (id: "alex" | "sam" | "mia" | "leo", i: number, at: At, share: number, since: number, more: Partial<Member> = {}): Member => ({
-    id: `person.${id}`, name: id.charAt(0).toUpperCase() + id.slice(1), color: PALETTE[i]!, at, place: "", minutes: undefined, drive: undefined, metres: undefined, share, since: today(since), kid: false, face: FACES[id], icon: undefined, ...more,
+    id: `person.${id}`, name: id.charAt(0).toUpperCase() + id.slice(1), color: PALETTE[i]!, at, place: "", minutes: undefined, share, since: today(since), kid: false, face: FACES[id], icon: undefined, ...more,
   });
-  return [one("alex", 0, "home", 0, 17.8), one("sam", 1, "way", 0.78, 21.35, { minutes: 20, drive: 20, metres: 13_518, along: 0.49 }), one("mia", 2, "place", 0.615, 18.4, { place: "Grandma" }), one("leo", 3, "home", 0, 16.6, { kid: true })];
+  return [one("alex", 0, "home", 0, 17.8), one("sam", 1, "way", 0.78, 21.35, { minutes: 20, along: 0.49 }), one("mia", 2, "place", 0.615, 18.4, { place: "Grandma" }), one("leo", 3, "home", 0, 16.6, { kid: true })];
 }
 
 export const isSomebody = (entity: LiveEntity): boolean => /^(person|device_tracker)\./.test(entity.entity_id);
@@ -188,8 +183,6 @@ export const isSomebody = (entity: LiveEntity): boolean => /^(person|device_trac
 export interface Family {
   /** Everybody the tile is about, also those it has no room for. */
   all: Member[];
-  /** Something of the home can say who is on the way. */
-  knowsWay: boolean;
   sample: boolean;
 }
 
@@ -201,7 +194,7 @@ export function familyEntities(t: LiveDraw): LiveEntity[] {
 }
 
 export function readFamily(t: LiveDraw): Family {
-  if (t.sample) return { all: sampleFamily(), knowsWay: true, sample: true };
+  if (t.sample) return { all: sampleFamily(), sample: true };
   const who = familyEntities(t);
   const home = homePeople(t).map((one) => one.entity_id);
   const nameOf = (entity: LiveEntity) => (who.length === 1 && entity === t.entity ? t.name : friendly(entity));
@@ -210,7 +203,6 @@ export function readFamily(t: LiveDraw): Family {
   const sensors = ownSensors(t);
   const taken = new Set(who.map((one) => home.indexOf(one.entity_id)));
   const zoneHome = t.state("zone.home");
-  let knowsWay = false;
   const all = who.map((entity, i): Member => {
     let color = home.indexOf(entity.entity_id);
     for (let next = i; color < 0; next++) if (!taken.has(next)) { color = next; taken.add(next); }
@@ -219,16 +211,15 @@ export function readFamily(t: LiveDraw): Family {
     const icon = entity.entity_id.startsWith("person.") ? undefined : isSomebody(entity) ? tagIcon(base.name) : "list.bullet";
     const at = new Date(entity.last_changed ?? "");
     const since = isGone(entity) || !Number.isFinite(at.getTime()) ? undefined : at;
-    const known = { ...base, icon, since, place: "", minutes: undefined, drive: undefined, metres: undefined };
+    const known = { ...base, icon, since, place: "", minutes: undefined };
     if (isGone(entity) || state === "") return { ...known, at: "unknown", share: 1 };
     const way = wayOf(t, entity, sensors(entity.entity_id, friendly(entity)), { eta: etas === undefined ? undefined : etas.get(entity.entity_id) });
-    knowsWay ||= way.knows;
-    if (state === "home") return { ...known, at: "home", metres: 0, share: 0 };
+    if (state === "home") return { ...known, at: "home", share: 0 };
     const spot: At = way.coming ? "way" : state === "not_home" ? "out" : "place";
     const metres = way.metres ?? (spot === "place" ? straight(zoneNamed(t, state), zoneHome) : undefined);
-    return { ...known, at: spot, place: spot === "place" ? state : "", metres, share: shareOf(metres), drive: way.drive, minutes: spot === "way" ? way.drive : undefined };
+    return { ...known, at: spot, place: spot === "place" ? state : "", share: shareOf(metres), minutes: spot === "way" ? way.drive : undefined };
   });
-  return { all, knowsWay, sample: false };
+  return { all, sample: false };
 }
 
 // ── how many are home ────────────────────────────────────────────────────
@@ -309,31 +300,7 @@ export const signAt = (t: LiveDraw, name: string, x: number, y: number, size: nu
 export const askFor = (t: LiveDraw, text: string, color = "#fff"): TemplateResult =>
   html`<div class="ask"><div class="nm" style=${`color:${color};font-size:${sizeFor(text, t.box.w - 16, t.box.watch ? 13 : 14.5)}px`}>${text}</div></div>`;
 
-// ── the sky by the hour ──────────────────────────────────────────────────
-
-const HOURS: readonly (readonly [number, string, string])[] = [
-  [0, "#0b1030", "#1f2a5c"], [6, "#2b3470", "#a8748c"], [7.5, "#5a86c8", "#f0b88a"], [9.5, "#4c98dc", "#a9d4ee"], [15.5, "#4f92d4", "#bcd6e6"], [17, "#545f9e", "#f09a64"],
-  [18.6, "#1d2659", "#7a5684"], [20, "#0d1338", "#2b3570"], [24, "#0b1030", "#1f2a5c"],
-];
-export interface Sky { top: string; low: string; dark: number }
-
-/** The sky at an hour of the mock's day, whose sun rises at 7 and sets at 6. */
-function skyOf(hour: number): Sky {
-  let i = 0;
-  while (i < HOURS.length - 2 && hour > HOURS[i + 1]![0]) i++;
-  const [a, b] = [HOURS[i]!, HOURS[i + 1]!];
-  const f = (hour - a[0]) / (b[0] - a[0]);
-  return { top: mix(a[1], b[1], f), low: mix(a[2], b[2], f), dark: clamp(hour > 12 ? (hour - 17.6) / 1.6 : 7 - hour, 0, 1) };
-}
-
-export function skyNow(t: LiveDraw): Sky {
-  if (t.sample) return skyOf(21.68);
-  const hour = hourNow();
-  const sun = t.state("sun.sun");
-  // Without the sun it is dark from 6 in the evening to 6 in the morning.
-  const { sr, ss } = sun === undefined ? { sr: 6, ss: 17 } : sunHours(sun);
-  return skyOf(hour < sr ? (hour / sr) * 6.8 : hour > ss ? 18 + ((hour - ss) / (24 - ss)) * 6 : 6.8 + ((hour - sr) / (ss - sr)) * 11.2);
-}
+// ── who is there ─────────────────────────────────────────────────────────
 
 /** Who a zone says is there, else those whose state is its name. */
 export function whoIsAt(t: LiveDraw, zone: LiveEntity): LiveEntity[] {

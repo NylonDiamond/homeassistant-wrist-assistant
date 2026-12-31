@@ -1,15 +1,13 @@
 // The stills of the family's other looks: a little house, a poster of letters,
-// the board from the office wall, a dinner table, everybody's day in ribbons, and
-// the road home of one person. The mock's drawings are in tiles/people.js
-// (board 14).
+// the board from the office wall, and everybody's day in ribbons. The mock's
+// drawings are in tiles/people.js (board 14).
 
 import { type TemplateResult, html, nothing } from "lit";
-import type { LiveEntity } from "../../live-tiles.js";
-import { type LiveStill, artId, clamp, isGone, numberOf } from "../kit.js";
+import { type LiveStill, artId, clamp } from "../kit.js";
 import { wordsWidth } from "../fit.js";
-import { digits, hourNow, hourWords, listOf } from "../words.js";
-import { R, chance, nightHouse, pine, times } from "./people-art.js";
-import { type At, type Member, askFor, clockOf, countOf, face, isHome, minuteWords, nameWords, picture, placeSign, placeWords, readFamily, shortPlace, signAt, tint, wordOf, words } from "./people-kit.js";
+import { hourNow, hourWords, listOf } from "../words.js";
+import { R } from "./people-art.js";
+import { type At, type Member, askFor, countOf, face, isHome, nameWords, picture, placeSign, placeWords, readFamily, shortPlace, tint, wordOf, words } from "./people-kit.js";
 
 const NONE = "Pick who shows";
 
@@ -88,42 +86,6 @@ const inorout: LiveStill = (t) => {
   })}${people.length === 0 ? askFor(t, NONE) : nothing}` };
 };
 
-// ── dinner table ─────────────────────────────────────────────────────────
-
-const dinnertable: LiveStill = (t) => {
-  const b = t.box;
-  const w = b.watch;
-  const { all } = readFamily(t);
-  const people = all.slice(0, 6);
-  const ft = w ? (b.h > 130 ? 27 : 20) : 32;
-  const Q = (Math.min(b.w, b.h - ft) - (w ? 14 : 26)) / 2;
-  const [cx, cy] = [b.w / 2, (b.h - ft) / 2 + (w ? 2 : 4)];
-  const many = people.length > 4;
-  const [pr, r] = [Q * (many ? 0.29 : 0.36), Q * (many ? 0.67 : 0.62)];
-  const seat = (i: number) => (many ? (360 / people.length) * i : i * 90);
-  const spot = (i: number): readonly [number, number] => [cx + r * Math.sin((seat(i) * Math.PI) / 180), cy - r * Math.cos((seat(i) * Math.PI) / 180)];
-  const eats = (one: Member) => isHome(one) || one.at === "way";
-  const eat = all.filter(eats).length;
-  const id = artId("tab");
-  const chairs = people.map((one, i) => `<g transform="translate(${R(cx)} ${R(cy)}) rotate(${R(seat(i))}) translate(0 ${R(-Q - (isHome(one) ? (w ? 1.5 : 4) : w ? -3 : -5))})"><rect x="${R(-Q * 0.3)}" y="${R(-Q * 0.11)}" width="${R(Q * 0.6)}" height="${R(Q * 0.3)}" rx="${R(Q * 0.1)}" fill="#6d4a30"/><rect x="${R(-Q * 0.3)}" y="${R(-Q * 0.11)}" width="${R(Q * 0.6)}" height="${R(Q * 0.09)}" rx="${R(Q * 0.045)}" fill="#a37450"/></g>`).join("");
-  const grain = [-0.8, -0.5, -0.2, 0.12, 0.42, 0.74].map((k, i) => `<path d="M${R(cx - Q)} ${R(cy + k * Q)}q${R(Q * 0.6)} ${i % 2 ? 5 : -5} ${R(Q)} 0t${R(Q)} 0" stroke="#5c3418" stroke-opacity=".3" fill="none" stroke-width="1.200"/>`).join("");
-  const plates = people.map((one, i) => {
-    const [x, y] = spot(i).map(R);
-    return eats(one) ? `<circle cx="${R(spot(i)[0] + 1)}" cy="${R(spot(i)[1] + 2)}" r="${R(pr)}" fill="#000" opacity=".3"/><circle cx="${x}" cy="${y}" r="${R(pr)}" fill="#f5f2ec"/><circle cx="${x}" cy="${y}" r="${R(pr * 0.8)}" fill="#fff" stroke="#d8d2c6" stroke-width=".8"/>` : `<circle cx="${x}" cy="${y}" r="${R(pr * 0.86)}" fill="#5c3418" fill-opacity=".28" stroke="#ffe2bd" stroke-opacity=".5" stroke-width="1.300" stroke-dasharray="3 3.500"/>`;
-  }).join("");
-  const z = pr * 1.5;
-  const bell = Q * 0.44;
-  return { cls: "pe3", body: html`${picture(b, `<defs><radialGradient id="${id}w" cx=".4" cy=".32" r=".85"><stop stop-color="#d79c62"/><stop offset=".6" stop-color="#b0713d"/><stop offset="1" stop-color="#7d4b26"/></radialGradient><clipPath id="${id}k"><circle cx="${R(cx)}" cy="${R(cy)}" r="${R(Q)}"/></clipPath></defs>${chairs}<circle cx="${R(cx)}" cy="${R(cy + 4)}" r="${R(Q)}" fill="#000" opacity=".38"/><circle cx="${R(cx)}" cy="${R(cy)}" r="${R(Q)}" fill="url(#${id}w)"/><g clip-path="url(#${id}k)">${grain}</g><circle cx="${R(cx)}" cy="${R(cy)}" r="${R(Q - 1)}" fill="none" stroke="#ffd9a8" stroke-opacity=".35" stroke-width="1.500"/>${plates}`)}${people.map((one, i) => {
-    const [x, y] = spot(i);
-    const box = `left:${R(x - z / 2)}px;top:${R(y - z / 2)}px;`;
-    if (one.at !== "way") return face(t, one, z, `position:absolute;${box}opacity:${isHome(one) ? 1 : 0.5}`);
-    if (one.minutes === undefined) return signAt(t, "car.fill", x, y, z * 0.55, "#1e2a3c");
-    const long = one.minutes >= 60;
-    const size = Math.min(w ? 12 : 16, z * (long ? 0.36 : 0.5));
-    return html`<div class="abs mi" style=${`${box}width:${R(z)}px;height:${R(z)}px;font-size:${R(size)}px`}><div>${long ? html`${Math.floor(one.minutes / 60)} h${one.minutes % 60 === 0 ? "" : html`<br>${one.minutes % 60}`}` : one.minutes}${w || long || z < 30 ? nothing : html`<small>min</small>`}</div></div>`;
-  })}<div class="bl" style=${`width:${R(bell)}px;height:${R(bell)}px;left:${R(cx - bell / 2)}px;top:${R(cy - bell / 2)}px;${people.length > 0 && !people.some(isHome) ? "opacity:.5" : ""}`}>${t.symbol("bell.fill", Q * 0.23)}</div><div class="abs tx" style=${`bottom:${w ? 6 : 11}px`}>${words("nm", b.w - 10, w ? 13 : 14.5, "", ...(people.length === 0 ? [NONE] : eat === 0 ? ["Nobody for dinner", "Nobody"] : [`${eat} for dinner`]))}</div>` };
-};
-
 // ── where the day went ───────────────────────────────────────────────────
 
 const RIBBONS: Readonly<Record<"home" | "work" | "school" | "out", string>> = { home: "#4fc38b", work: "#5b9cf5", school: "#eeb14c", out: "#8d95a5" };
@@ -191,75 +153,11 @@ const dayribbons: LiveStill = (t) => {
   })}${hours.map((hour) => html`<div class="hr0" style=${`left:${R(X(hour))}px;bottom:${w ? 5 : 9}px`}>${hour === 12 ? "Noon" : w && hour !== 8 ? hourWords(hour).replace(/\s*[AP]M$/i, "") : hourWords(hour)}</div>`)}${rows.length === 0 ? askFor(t, NONE) : html`<div class="cur" style=${`left:${R(X(now))}px;top:${w ? 7 : 11}px;bottom:${w ? 20 : 29}px`}></div>`}` };
 };
 
-// ── almost home ──────────────────────────────────────────────────────────
-
-/** Whether this browser's own place measures roads in miles. */
-const inMiles = (): boolean => /-(US|GB|LR|MM)\b/i.test(typeof navigator === "undefined" ? "en-US" : navigator.language || "en-US");
-const farOf = (metres: number, sensor: LiveEntity | undefined): { value: string; unit: string } => {
-  const unit = String(sensor?.attributes?.unit_of_measurement ?? "");
-  const miles = unit === "mi" || (unit !== "km" && unit !== "m" && inMiles());
-  const far = metres / (miles ? 1609.344 : 1000);
-  return { value: digits(far, far < 100 ? 1 : 0), unit: miles ? "mi" : "km" };
-};
-
-const almosthome: LiveStill = (t) => {
-  const b = t.box;
-  const w = b.watch;
-  const found = readFamily(t).all;
-  const who = t.sample ? { ...found[1]!, name: t.name === t.face.name ? "Sam" : t.name } : found[0];
-  const sensor = t.role("distance")[0];
-  const own = isGone(t.role("eta")[0]) ? undefined : numberOf(t.role("eta")[0]);
-  const lamp = t.role("porch")[0];
-  const [hasLamp, lit] = t.sample ? [true, false] : [lamp !== undefined && !isGone(lamp), lamp?.state === "on"];
-  const at = who?.at ?? "unknown";
-  const inside = at === "home";
-  const drive = at === "unknown" || inside ? undefined : who!.drive ?? (own === undefined ? undefined : Math.max(1, Math.round(own)));
-  const metres = at === "unknown" || inside ? undefined : who!.metres;
-  const far = metres === undefined ? undefined : farOf(metres, sensor);
-  // The road is as long as the minutes; with miles only, two for each mile.
-  const eta = inside ? 0 : drive ?? (metres === undefined ? 45 : (metres / 1609.344) * 2);
-  const near = eta < 8;
-  const [W, H] = [b.w, b.h];
-  const hz = H * 0.5;
-  const wide = b.wide;
-  const cx = W * (wide ? 0.68 : near ? 0.56 : 0.6);
-  const k = Math.min(1.7, 7.4 / (eta + 3.2) + 0.13) * (w ? 0.56 : 1) * Math.min(1, H / 150);
-  const base = hz + k * (near ? 15 : 7);
-  const top = base + 1;
-  const id = artId("road");
-  const mid = (f: number) => cx + 10.5 * k + (W * 0.5 - cx - 10.5 * k) * f + Math.sin(f * 3.1) * W * 0.16 * (1 - f * 0.35);
-  const span = (f: number) => 12 * k + (Math.min(W * 0.82, H * 1.1) - 12 * k) * f ** 1.5;
-  const Y = (f: number) => top + (H - top) * f;
-  const side = (g: number) => Array.from({ length: 15 }, (_, i) => `${R(mid(i / 14) + (g * span(i / 14)) / 2)} ${R(Y(i / 14))}`);
-  const dashes = [0.09, 0.17, 0.28, 0.43, 0.63, 0.88].map((f) => {
-    const f2 = f + 0.03 + f * 0.1;
-    const h = 0.5 + f * 3.4;
-    return `<path d="M${R(mid(f) - h * 0.7)} ${R(Y(f))}L${R(mid(f) + h * 0.7)} ${R(Y(f))}L${R(mid(f2) + h)} ${R(Y(f2))}L${R(mid(f2) - h)} ${R(Y(f2))}z" fill="#f2e2b0" opacity=".8"/>`;
-  }).join("");
-  const trees = ([[-0.02, 0.02, 0.9], [0.1, 0, 0.62], [0.2, -0.01, 0.45], [0.3, 0, 0.38], [0.93, 0.01, 0.6], [1.02, 0.03, 1]] as const).map(([x, y, z]) => pine(W * x, hz + H * y + 8 * z, z * (w ? 0.75 : 1.25))).join("");
-  const rim = (g: number) => `<path d="M${side(g).join("L")}" fill="none" stroke="#e8ecf4" stroke-opacity=".28" stroke-width="1.200"/>`;
-  const art = `<defs><linearGradient id="${id}s" x2="0" y2="1"><stop stop-color="#0c1233"/><stop offset=".55" stop-color="#2a3166"/><stop offset="1" stop-color="#735073"/></linearGradient><radialGradient id="${id}g"><stop stop-color="#ffc870" stop-opacity="${lit ? 0.85 : 0.42}"/><stop offset="1" stop-color="#ffb04a" stop-opacity="0"/></radialGradient><radialGradient id="${id}p"><stop stop-color="#ffe3a0" stop-opacity=".95"/><stop offset=".35" stop-color="#ffc865" stop-opacity=".5"/><stop offset="1" stop-color="#ffb04a" stop-opacity="0"/></radialGradient><linearGradient id="${id}r" x2="0" y2="1"><stop stop-color="#2b2f40"/><stop offset="1" stop-color="#4c5164"/></linearGradient></defs><rect width="${R(W)}" height="${R(hz + 6)}" fill="url(#${id}s)"/>${times(18, (i) => `<circle cx="${R(chance(i, 5) * W)}" cy="${R(chance(i, 6) * hz * 0.75)}" r="${R(0.5 + chance(i, 7) * 0.6)}" fill="#fff" opacity="${R(0.3 + 0.5 * chance(i, 8))}"/>`)}<path d="M0 ${R(hz + 4)}V${R(hz - 10)}Q${R(W * 0.18)} ${R(hz - 26)} ${R(W * 0.4)} ${R(hz - 9)}T${R(W * 0.78)} ${R(hz - 15)}T${R(W)} ${R(hz - 10)}V${R(hz + 4)}z" fill="#1d2145"/><rect y="${R(hz)}" width="${R(W)}" height="${R(H - hz)}" fill="#101a1c"/><path d="M0 ${R(hz)}Q${R(W * 0.5)} ${R(hz - 5)} ${R(W)} ${R(hz)}V${R(H)}H0z" fill="#142223"/><circle cx="${R(cx + 8 * k)}" cy="${R(base - 14 * k)}" r="${R(52 * k + 10)}" fill="url(#${id}g)"/>${trees}<path d="M${side(-1).join("L")}L${side(1).reverse().join("L")}z" fill="url(#${id}r)"/>${rim(-1)}${rim(1)}${dashes}<g transform="translate(${R(cx)} ${R(base)}) scale(${k.toFixed(3)})">${nightHouse(lit, hasLamp ? `${id}p` : undefined)}</g>`;
-  const number = (value: string | number, unit: string) => html`${value}<small> ${unit}</small>`;
-  const px = W - (w ? 20 : 28);
-  const word = who === undefined ? NONE : wordOf(who, false, false);
-  const cls = w ? "val" : "big";
-  // The big one: the minutes, else the miles, else only the word.
-  const big = drive !== undefined ? html`<div class=${`${cls} ink`} style=${drive >= 60 ? `font-size:${w ? 17 : 28}px` : ""}>${drive < 60 ? number(drive, "min") : minuteWords(drive)}</div>`
-    : far !== undefined ? html`<div class=${`${cls} ink`}>${number(far.value, far.unit)}</div>` : words(`${cls} ink o`, px, w ? 20 : 34, "", word, shortPlace(word));
-  const where = at === "way" ? "On the way" : word;
-  const sub = who === undefined || at === "unknown" ? "" : inside ? (who.since === undefined ? "" : `Since ${clockOf(who.since)}`)
-    : drive !== undefined && far !== undefined ? `${far.value} ${far.unit}${w ? "" : " away"}` : drive !== undefined || far !== undefined ? where : "";
-  const left = px - (hasLamp ? (w ? 36 : 44) : 0);
-  return { cls: "pe3", body: html`${picture(b, art)}<div class="foot"></div><div class="pad">${big}<div class="end">${who === undefined ? nothing : nameWords("nm ink", who.name, left, w ? 13 : 14.5)}${sub === "" ? nothing : placeWords("sub ink", sub, left, w ? 11.5 : 12.5, "color:#ffffffd0")}</div></div>${hasLamp ? html`<div class=${`btn${lit ? " o" : ""}`}>${t.symbol("lightbulb.fill", w ? 15 : 18)}</div>` : nothing}` };
-};
-
-export const MORE_STILLS = { littlehouse, initials, inorout, dinnertable, dayribbons, almosthome };
+export const MORE_STILLS = { littlehouse, initials, inorout, dayribbons };
 export const MORE_STYLES = `
 .pe3 .tx{left:0;right:0;text-align:center}.pe3 .tx>*{overflow:visible}
 .k-littlehouse .wi{position:absolute;overflow:hidden;background:linear-gradient(135deg,#1c2544,#2c3a66 48%,#1c2544 52%);box-shadow:0 0 0 var(--b) #fffaf0,0 calc(var(--b)*2) 0 0 #d9cfbc}.k-littlehouse .wi.o{background:radial-gradient(circle at 50% 20%,#ffe9b0,#ffc45c)}.k-littlehouse .pf.sq{border-radius:0}
 .k-initials{background:#0f1115!important}.k-initials .q{position:absolute;overflow:hidden}.k-initials .q b{position:absolute;font-weight:700;line-height:.74;letter-spacing:-.05em;padding-right:.1em}.k-initials .u{position:absolute;font-weight:600;white-space:nowrap}
 .k-inorout{background:linear-gradient(160deg,#f6f1e4,#e2dac7)!important}.k-inorout .hd{position:absolute;width:48px;text-align:center;font-weight:700;color:#4b4538}.k-inorout .rw{position:absolute;left:0;right:0}.k-inorout .rw+.rw:before{content:"";position:absolute;top:0;height:1px;background:#4b453826;left:var(--m);right:var(--m)}.k-inorout .nn{position:absolute;top:50%;transform:translateY(-50%);color:#1c1a16;font-weight:700;letter-spacing:-.01em;white-space:nowrap;line-height:1.15}.k-inorout .nn .u{font-weight:600;color:#5f584a;letter-spacing:0}.k-inorout .hl{position:absolute;border-radius:50%;background:#cfc6b1;box-shadow:inset 0 1.5px 2.5px #0006,0 1px 0 #fff}.k-inorout .mg{position:absolute;border-radius:50%;background:radial-gradient(circle at 34% 26%,color-mix(in srgb,var(--p) 45%,#fff),var(--p) 42%,color-mix(in srgb,var(--p) 66%,#000));box-shadow:0 2.5px 4px #0007,inset 0 -1px 1px #0003}
-.k-dinnertable{background:linear-gradient(150deg,#3a2f2a,#1f1a19)!important}.k-dinnertable .bl{position:absolute;z-index:3;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 36% 30%,#fff2c6,#e5b553 45%,#94671f);color:#3f2a08;box-shadow:0 3px 9px #0009,inset 0 1px 0 #fff9}.k-dinnertable .mi{display:grid;place-items:center;text-align:center;color:#1e2a3c;font-weight:700;line-height:1}.k-dinnertable .mi small{display:block;font-size:.75em;font-weight:600;margin-top:1px}
 .k-dayribbons .rb{position:absolute;border-radius:7px;overflow:hidden;font-size:12px;font-weight:600;color:#101318;display:flex;align-items:center;justify-content:center;white-space:nowrap}.wx .k-dayribbons .rb{border-radius:5px;font-size:11px}.k-dayribbons .hr0{position:absolute;font-size:12px;font-weight:500;color:#ffffff9c;transform:translateX(-50%);white-space:nowrap}.wx .k-dayribbons .hr0{font-size:11px}.k-dayribbons .cur{position:absolute;width:2px;margin-left:-1px;border-radius:1px;background:#fff}.k-dayribbons .cur:before{content:"";position:absolute;left:-4px;top:-5px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #000a}
-.k-almosthome .btn{position:absolute;right:11px;bottom:11px}.wx .k-almosthome .btn{right:7px;bottom:7px}.k-almosthome .btn.o{background:#ffc55c;color:#3a2405}.k-almosthome .o{overflow:visible}
 `;

@@ -126,15 +126,19 @@ def test_the_ready_made_pages_of_an_ipad(pad, monkeypatch) -> None:
 
     ready.async_ready_choices = choices
     ready.build_ready_page = lambda _hass, kind, page_id, _new, **more: {
-        "id": page_id, "name": kind, "items": [], "kind": more["device_kind"]
+        "id": page_id, "name": kind, "items": [], "kind": more["device_kind"], "hourly": more["hourly"],
     }
+
+    async def hourly(_hass, kind):
+        return {f"sensor.{kind}"}
+
+    ready.async_hourly = hourly
     ready.SCREEN_ROWS = {"watch": 13, "iphone": 22}
 
-    def ask(**msg):
+    def ask(run=pad.ws.ws_ready_page_choices, **msg):
         connection = types.SimpleNamespace(errors=[], results={})
         connection.send_error = lambda _id, code, message: connection.errors.append(code)
         connection.send_result = lambda _id, result: connection.results.update(result)
-        run = pad.ws.ws_ready_page_choices
         asyncio.run(getattr(run, "__wrapped__", run)(pad.hass, connection, {"id": 1, **msg}))
         return connection
 
@@ -143,5 +147,5 @@ def test_the_ready_made_pages_of_an_ipad(pad, monkeypatch) -> None:
     ready.SCREEN_ROWS["ipad"] = 21
     assert ask(device_kind="ipad").errors == [] and asked == ["iphone", "iphone", "ipad"]
 
-    page = _ok(pad, pad.ws.ws_ready_page_build, kind="home", page_id=WALL, device_kind="ipad")["page"]
-    assert page["kind"] == "ipad"
+    page = ask(pad.ws.ws_ready_page_build, kind="home", page_id=WALL, device_kind="ipad").results["page"]
+    assert page["kind"] == "ipad" and page["hourly"] == {"sensor.home"}

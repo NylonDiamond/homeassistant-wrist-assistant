@@ -6,12 +6,12 @@
 
 import type { LiveFamily } from "../kit.js";
 import { sharedStyles } from "./screens-kit.js";
-import { KEYS_STYLES, bronzekeys, channelpad, colorcard, gamepad, slimremote } from "./screens-keys.js";
-import { SHOW_STYLES, filmticket, reelpick, screenhearts, velvetnight } from "./screens-show.js";
-import { TV_STYLES, cinemaseats, filmleader, marquee, projector, sleepcircle, soundbar, tubetv } from "./screens-tv.js";
+import { KEYS_STYLES, bronzekeys, channelpad, colorcard, slimremote } from "./screens-keys.js";
+import { SHOW_STYLES, reelpick, velvetnight } from "./screens-show.js";
+import { TV_STYLES, filmleader, marquee, projector, soundbar, tubetv } from "./screens-tv.js";
 
 const stills = {
-  marquee, tubetv, filmleader, slimremote, reelpick, velvetnight, channelpad, colorcard, soundbar, projector, cinemaseats, gamepad, sleepcircle, bronzekeys, filmticket, screenhearts,
+  marquee, tubetv, filmleader, slimremote, reelpick, velvetnight, channelpad, colorcard, soundbar, projector, bronzekeys,
 };
 
 export const screensLooks: LiveFamily = {

@@ -6,7 +6,6 @@
 import { type TemplateResult, html, nothing } from "lit";
 import { liveCountKey } from "../../live-answers.js";
 import type { LiveEntity } from "../../live-tiles.js";
-import { humanize } from "../../model.js";
 import { heard, kilowatts, lg } from "../art.js";
 import { line } from "../fit.js";
 import { type LiveBox, type LiveDraw, clamp, isGone, numberOf } from "../kit.js";
@@ -43,7 +42,6 @@ const SOFT = "color:#ffffffd0";
 export const two = (b: LiveBox, name: string, sub: string, px: number, style = SOFT): TemplateResult =>
   html`${name === "" ? nothing : line("nm ink", name, px, b.watch ? 13 : 14.5)}${sub === "" ? nothing : line("sub ink", sub, px, b.watch ? 11.5 : 12.5, style)}`;
 
-const upper = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 /** A name over the whole width, and under it the words with something short at
  * the right: the name keeps its room. */
 export const twoBeside = (b: LiveBox, name: string, sub: string, right: TemplateResult | typeof nothing, wide: number, px: number, style = SOFT): TemplateResult =>
@@ -99,19 +97,12 @@ const DONE = has("done finished finish complete completed end ended");
 const PAUSED = has("pause paused");
 const OFF = has("off idle standby ready none inactive stop stopped not initial unknown nothing no 0 false");
 const WAITS = has("delay delayed scheduled waiting reserved");
-/** A step in the words of a person, by the words of the makers. */
-const STEPS: Readonly<Record<string, string>> = {
-  Running: "run running on active started start inuse progress operating", Washing: "wash washing main mainwash", Prewash: "prewash prewashing", Soaking: "soak soaking", Rinsing: "rinse rinsing", Spinning: "spin spinning",
-  Draining: "drain draining", Drying: "dry drying tumble", "Cooling down": "cool cooling cooldown", Heating: "heat heating preheat preheating", Baking: "bake baking", Cooking: "cook cooking", Roasting: "roast roasting",
-  Broiling: "broil broiling", Grilling: "grill", Steaming: "steam steaming", Weighing: "sensing weighing weightsensing", "Wrinkle care": "wrinkle", Refreshing: "refreshing", Filling: "filling",
-};
-const STEP = new Map(Object.entries(STEPS).flatMap(([said, words]) => words.split(" ").map((word) => [word, said] as const)));
+/** A step of its program, in the words of the makers. */
+const RUNS = has("run running on active started start inuse progress operating wash washing main mainwash prewash prewashing soak soaking rinse rinsing spin spinning drain draining dry drying tumble cool cooling cooldown heat heating preheat preheating bake baking cook cooking roast roasting broil broiling grill steam steaming sensing weighing weightsensing wrinkle refreshing filling");
 
 export interface Machine {
   gone: boolean;
   mode: "off" | "run" | "paused" | "done";
-  /** "Rinsing", "Paused", "Done", "Off", or the maker's own word. */
-  word: string;
   /** Minutes until it is done. */
   left: number | undefined;
   /** How far it is, 0 to 1. Undefined when nothing says. */
@@ -122,14 +113,12 @@ export interface Machine {
   told: boolean;
 }
 
-function modeOf(state: string): { mode: Machine["mode"] | undefined; word: string } {
+function modeOf(state: string): Machine["mode"] | undefined {
   const words = state.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((one) => one !== "");
-  if (words.length === 0 || words.some(OFF)) return { mode: "off", word: "Off" };
-  if (words.some(DONE)) return { mode: "done", word: "Done" };
-  if (words.some(PAUSED)) return { mode: "paused", word: "Paused" };
-  const steps = words.some(WAITS) ? [] : words.flatMap((one) => STEP.get(one) ?? []);
-  const step = steps.find((one) => one !== "Running") ?? steps[0];
-  return step === undefined ? { mode: undefined, word: upper(humanize(words.join(" "))) } : { mode: "run", word: step };
+  if (words.length === 0 || words.some(OFF)) return "off";
+  if (words.some(DONE)) return "done";
+  if (words.some(PAUSED)) return "paused";
+  return !words.some(WAITS) && words.some(RUNS) ? "run" : undefined;
 }
 
 /** What the sensors of a machine say now. `own` is the tile's own entity where
@@ -144,11 +133,11 @@ export function machineOf(t: Pick<LiveDraw, "role">, own: LiveEntity | undefined
   const done = numberOf(role("done"));
   const watts = kilowatts(role("power"));
   const plug = watts !== undefined ? watts > 0.01 : own?.entity_id.startsWith("switch.") === true ? undefined : left !== undefined && left > 0 ? true : undefined;
-  const machine: Machine = { gone: isGone(own) && all.length > 0 && all.every(isGone), mode: "off", word: "Off", left: undefined, share: undefined, since: changedAt(said), told: said !== undefined || watts !== undefined };
-  const is = said === undefined ? { mode: plug === true ? ("run" as const) : ("off" as const), word: plug === true ? "Running" : "Off" } : modeOf(said.state!);
+  const machine: Machine = { gone: isGone(own) && all.length > 0 && all.every(isGone), mode: "off", left: undefined, share: undefined, since: changedAt(said), told: said !== undefined || watts !== undefined };
+  const is = said === undefined ? (plug === true ? "run" : "off") : modeOf(said.state!);
   // A word nobody knows, with time left and some of it done: it runs.
-  const mode = is.mode ?? (left !== undefined && left > 0 && (done ?? 0) > 0 ? "run" : "off");
-  Object.assign(machine, { mode, word: is.word });
+  const mode = is ?? (left !== undefined && left > 0 && (done ?? 0) > 0 ? "run" : "off");
+  machine.mode = mode;
   if (mode !== "run" && mode !== "paused") return machine;
   machine.left = left !== undefined && left > 0 ? left : undefined;
   if (done !== undefined && (done > 0 || left !== undefined)) machine.share = clamp(done / 100, 0, 1);

@@ -10,7 +10,7 @@ import re
 
 import pytest
 from live_home_looks_rows import LOOK_AREAS, LOOK_ENERGY, looks_home
-from live_home_pages_rows import PAGE_AREAS, PAGE_ENERGY, PLAYS, pages_home
+from live_home_pages_rows import HOURLY, PAGE_AREAS, PAGE_ENERGY, PLAYS, pages_home
 from live_home_rows import DIM, FLOORS, thing
 from test_live_pages import (  # noqa: F401
     _PAGES_FILE,
@@ -42,9 +42,9 @@ _ASKS = {
 }
 
 
-def _full(lib, without: tuple[str, ...] = ()):  # noqa: F811
+def _full(lib, without: tuple[str, ...] = (), hourly=HOURLY):  # noqa: F811
     rows, states = pages_home(without)
-    return _home(lib, rows, states, PAGE_AREAS, FLOORS, PAGE_ENERGY)
+    return _home(lib, rows, states, PAGE_AREAS, FLOORS, PAGE_ENERGY, hourly=hourly)
 
 
 @pytest.mark.parametrize("name", _NAMES)
@@ -261,6 +261,46 @@ def test_the_sun_needs_panels_and_the_price_a_price(lib) -> None:  # noqa: F811
     assert _full(lib).home_battery["id"] == "sensor.powerwall"
 
 
+def test_the_prices_of_the_next_hours_need_a_price_by_the_hour(lib) -> None:  # noqa: F811
+    """With one price all day the tile would say for ever that there are none
+    yet. The tiles beside it take its place."""
+    seen = {
+        "laundry": {
+            "iphone": (["cheaphills 6x5, onfor 6x5"], ["onfor 12x3"]), "watch": (["cheaphills 12x6"], []),
+            "ipad": (["cheaphills"], []),
+        },
+        "sunpower": {
+            "iphone": (["daychart 6x5, cheaphills 6x5"], ["daychart 12x5"]), "watch": (["cheaphills 12x6"], []),
+            "ipad": (["cheaphills"], []),
+        },
+    }
+    priced = _full(lib)
+    # One price, and none at all: the page is the same.
+    plain = [_full(lib, hourly=()), _full(lib, ("sensor.price",), hourly=())]
+    assert plain[0].found("cheaphills", "price") and not plain[1].found("cheaphills", "price")
+    # A price by the hour that is not the one this home pays.
+    plain.append(_full(lib, hourly=("sensor.other",)))
+    for name, kinds in seen.items():
+        for kind, (only, instead) in kinds.items():
+            page = _page(lib, priced, name, kind)
+            rows = _rows(lib, priced, page)
+            assert sum(_face(lib, priced, tile) == "cheaphills" for tile in page["items"]) == 1
+            for home in plain:
+                bare = _page(lib, home, name, kind)
+                left = _rows(lib, home, bare)
+                assert _faults(lib, home, bare, kind) == [] and "cheaphills" not in str(left)
+                if kind != "ipad":
+                    assert left == [one for row in rows for one in (instead if row in only else [row])]
+
+
+def test_only_these_pages_ask_for_the_prices(lib) -> None:  # noqa: F811
+    home = _full(lib)
+    every = {*lib.tiles.PAGES, *lib.pad.PAD_LAYOUTS}
+    found = {name for name in every for kind in (*KINDS, "ipad") if (kind == "ipad" or name in lib.tiles.PAGES)
+             and "cheaphills" in str(_page(lib, home, name, kind)["items"])}
+    assert found == set(lib.ready.HOURLY_PAGE_IDS)
+
+
 def test_the_home_battery_is_found_by_any_of_its_meters(lib) -> None:  # noqa: F811
     # No word of its name says it is the house's: only the meter on its device does.
     level = thing("sensor.acme", "Acme", None, "50", {"unit_of_measurement": "%"}, device_class="battery", device_id="d_acme")
@@ -337,7 +377,7 @@ def test_the_garage_warns_of_carbon_monoxide(lib) -> None:  # noqa: F811
     def looks(row) -> list[str]:
         home = _of(lib, row, thing("light.a", "Lamp", "garage", attributes=dict(DIM)), areas=areas)
         pages = [_page(lib, home, "garage", kind) for kind in ("iphone", "watch")]
-        return [face for face in ("airnow", "canary", "sensor") for page in pages for _ in _tiles(lib, home, page, face)]
+        return [face for face in ("airnow", "sensor") for page in pages for _ in _tiles(lib, home, page, face)]
 
     def level(unit: str):
         return thing("sensor.co", "CO", "garage", "85", {"unit_of_measurement": unit}, device_class="carbon_monoxide")
@@ -347,8 +387,7 @@ def test_the_garage_warns_of_carbon_monoxide(lib) -> None:  # noqa: F811
     assert looks(thing("binary_sensor.co", "CO", "garage", "on", device_class="carbon_monoxide")) == ["airnow"] * 2
     ppm, ppb = (_of(lib, level(unit), areas=areas).by_id["sensor.co"] for unit in ("ppm", "ppb"))
     assert [lib.tiles.auto_choice("sensor", "type", row) for row in (ppm, ppb)] == ["co", "other"]
-    assert lib.tiles.first_face(ppm) == "canary" and lib.tiles.modern_face("canary", ppm) == "airnow"
-    assert lib.tiles.modern_face("canary", ppm, subjects=False) == "canary"
+    assert lib.tiles.first_face(ppm) == "airnow" and lib.tiles.first_face(ppm, subjects=False) is None
 
 
 def test_each_child_has_a_jar_and_each_player_a_count(lib) -> None:  # noqa: F811
@@ -396,7 +435,7 @@ def test_a_home_in_celsius(lib) -> None:  # noqa: F811
     rows, states = pages_home()
     celsius = json.loads(json.dumps(states).replace("\\u00b0F", "\\u00b0C"))
     assert celsius != states
-    home = _home(lib, rows, celsius, PAGE_AREAS, FLOORS, PAGE_ENERGY)
+    home = _home(lib, rows, celsius, PAGE_AREAS, FLOORS, PAGE_ENERGY, hourly=HOURLY)
     pages = _check_every_page(lib, home)
     assert pages == _check_every_page(lib, _full(lib))
     assert not re.search(r'"(low|high|frost)"', json.dumps(list(pages.values())))
@@ -420,7 +459,7 @@ def test_a_small_home(lib) -> None:  # noqa: F811
         "game": ["fill 6x5, fill 6x5", "light 12x2", "lock 12x2"],
         "workout": ["fill 6x5, fill 6x5", "light 12x2"],
         "holidays": ["horizondays 12x6"],
-        "nightstand": ["bigclock 12x7", "light 12x2"],
+        "nightstand": ["bigclock 12x7", "still 12x4", "light 12x2"],
         "big": ["bigclock 12x7", "light 12x3", "tv 12x5", "lock 12x3"],
         "kids": ["dressedbear 12x6", "marblejar 6x6, nightowl 6x6"],
         "storm": ["weather 12x9", "windnow 12x2", "still 12x4"],
@@ -512,14 +551,10 @@ def test_no_page_starts_a_scene_that_opens_something(lib) -> None:  # noqa: F811
             assert garage not in json.dumps(_page(lib, home, name, kind)), (name, kind)
 
 
-def test_dinner_shows_the_book_and_only_a_timer_for_cooking(lib) -> None:  # noqa: F811
+def test_dinner_is_who_comes_and_only_a_timer_for_cooking(lib) -> None:  # noqa: F811
     home = _full(lib)
-    rows, states = pages_home()
-    booked = _home(lib, rows, states, PAGE_AREAS, FLOORS, PAGE_ENERGY, book={"kids": [], "babies": [], "medicines": []})
-    # A helper with tonight's dinner is a button that does not say it.
-    assert _rows(lib, home, _page(lib, home, "dinner", "iphone"))[0] == "button 12x2"
-    page = _page(lib, booked, "dinner", "iphone")
-    assert _rows(lib, booked, page)[0] == "mealweek 12x8"
+    page = _page(lib, home, "dinner", "iphone")
+    assert _rows(lib, home, page)[0] == "homeline 12x3"
     timers = [tile["entityId"] for tile in page["items"] if tile["entityId"].startswith("timer.")]
     assert timers and "timer.teeth" not in timers
 

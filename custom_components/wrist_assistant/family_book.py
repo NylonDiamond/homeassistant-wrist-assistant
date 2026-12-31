@@ -1,4 +1,4 @@
-"""The family book: chores, dinners, the baby's day and medicines.
+"""The family book: chores, the baby's day and medicines.
 
 Most homes have no entity for these, so the integration keeps them (app repo
 ``docs/new_subjects_plan_2026-12.md``, "The family book"). One file for the
@@ -16,7 +16,7 @@ All times are unix seconds. All days are ``YYYY-MM-DD`` in Home Assistant's own
 time zone, counted as dates, so a day of 23 or 25 hours is one day. A week
 starts on Monday, and a weekday is 0 (Monday) to 6 (Sunday).
 
-Who may: everybody paired reads and ticks, and changes dinners, the baby's log
+Who may: everybody paired reads and ticks, and changes the baby's log
 and medicines. Chores, rewards and what a parent looks at only a parent changes:
 an administrator of Home Assistant (:class:`Who`). A refusal is a
 :class:`BookError` with ``invalid``, ``not_found``, ``not_permitted``, ``full`` or
@@ -47,7 +47,7 @@ import secrets
 import unicodedata
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from itertools import combinations
 from typing import Any
 
@@ -78,7 +78,6 @@ MAX_EXTRAS = 400
 
 MAX_NAME = 40
 MAX_TEXT = 120
-MAX_NOTE = 400
 MAX_POINTS = 1000
 MAX_COST = 100_000
 
@@ -88,14 +87,6 @@ UNDO_S = 600
 # How long the id of an ask is remembered: the same one again is the same press.
 ASKED_S = 600
 MAX_REQUEST = 64
-# A dinner: how far back one is kept (for the ones written most), how far ahead
-# one may stand, and how much one ask may name.
-MEAL_BACK_DAYS = 400
-MEAL_AHEAD_DAYS = 366
-MAX_MEAL_DAYS = 31
-OFTEN = 12
-# A calendar's event that starts from this hour on is a dinner.
-DINNER_HOUR = 15
 BABY_DAYS = 90
 BABY_HOURS = 48
 MAX_BABY_HOURS = 14 * 24
@@ -112,7 +103,6 @@ _WITH_END = frozenset({"sleep", "breast", "pump"})
 UNITS = ("ml", "oz", "mg", "g", "drops")
 SIDES = ("left", "right")
 WHENS = ("morning", "afternoon", "evening")
-DINNERS = ("fish", "taco", "pizza", "bowl", "pasta", "burger", "cloche")
 FORMS = ("tablet", "capsule", "softgel")
 
 _COLOR = re.compile(r"#?([0-9a-fA-F]{6})")
@@ -300,7 +290,7 @@ def _merged(held: Mapping[str, Any], sent: Mapping[str, Any], fields: Mapping[st
 
 
 class FamilyBook:
-    """The home's chores, dinners, babies and medicines."""
+    """The home's chores, babies and medicines."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         self._hass = hass
@@ -330,7 +320,9 @@ class FamilyBook:
         self._had: dict[str, dict[str, list[str]]] = {}
         # The last day that is written down in ``_had``.
         self._rolled: str | None = None
-        self._meals: dict[str, dict[str, Any]] = {}
+        # What this book does not know but a file may hold: dinners, which a
+        # version before a release kept here. Saved again as it was read.
+        self._others: dict[str, Any] = {}
         self._babies: dict[str, dict[str, Any]] = {}
         # Each with its ``id`` and its ``baby``, the one that began last last.
         self._log: list[dict[str, Any]] = []
@@ -408,7 +400,7 @@ class FamilyBook:
                     continue
                 held[thing_id] = thing
         self._load_chores(data)
-        self._load_meals(data)
+        self._others = {key: data[key] for key in ("meals",) if key in data}
         self._load_log(data)
         self._load_taken(data)
         for medicine_id, medicine in self._medicines.items():
@@ -466,14 +458,6 @@ class FamilyBook:
                     kid: [one for one in jobs if isinstance(one, str)] for kid, jobs in kids.items() if isinstance(jobs, list)
                 }
 
-    def _load_meals(self, data: Mapping[str, Any]) -> None:
-        for day, raw in _rows(data.get("meals")):
-            try:
-                if _is_day(day):
-                    self._meals[day] = _meal(raw)
-            except BookError:
-                continue
-
     def _load_log(self, data: Mapping[str, Any]) -> None:
         log = data.get("log")
         for raw in log if isinstance(log, list) else ():
@@ -512,9 +496,9 @@ class FamilyBook:
     def _serialize(self) -> dict[str, Any]:
         return {
             "rev": self.rev, "kids": self._kids, "jobs": self._jobs, "rewards": self._rewards, "done": self._done,
-            "had": self._had, "rolled": self._rolled, "meals": self._meals, "babies": self._babies, "log": self._log,
+            "had": self._had, "rolled": self._rolled, "babies": self._babies, "log": self._log,
             "people": self._people, "medicines": self._medicines, "taken": self._taken, "extra": self._extra,
-            "asked": self._asked,
+            "asked": self._asked, **self._others,
         }
 
     def _schedule_save(self) -> None:
@@ -592,8 +576,7 @@ class FamilyBook:
         if self._rolled is None or self._rolled < last:
             self._rolled = last
         self._fold((today - timedelta(days=DONE_DAYS)).isoformat())
-        for held, days in ((self._meals, MEAL_BACK_DAYS), (self._taken, TAKEN_DAYS)):
-            _drop_before(held, (today - timedelta(days=days)).isoformat())
+        _drop_before(self._taken, (today - timedelta(days=TAKEN_DAYS)).isoformat())
         now = self._now()
         oldest = now - BABY_DAYS * 86400
         if self._log and self._log[0]["at"] < oldest:
@@ -862,57 +845,6 @@ class FamilyBook:
             made = "".join(secrets.choice(_LETTERS) for _ in range(8))
             if not any(made in held for held in (self._kids, self._jobs, self._rewards, self._babies, self._people, self._medicines)):
                 return made
-
-    # ── dinners ───────────────────────────────────────────────────────
-
-    def meal_days(self, payload: Mapping[str, Any]) -> tuple[date, int]:
-        """The first day an ask names, and how many."""
-        start = self._today() if payload.get("from") is None else _day(payload["from"], "from")
-        days = 7 if payload.get("days") is None else _whole(payload["days"], "days", 1, MAX_MEAL_DAYS)
-        if abs((start - self._today()).days) > MEAL_BACK_DAYS:
-            raise BookError("invalid", "from is too far away")
-        return start, days
-
-    def meals_get(self, payload: Mapping[str, Any], planned: Mapping[str, str] | None = None) -> dict[str, Any]:
-        """``planned``: a calendar's dinners by day, for the days the book has
-        nothing for."""
-        self._roll()
-        start, count = self.meal_days(payload)
-        meals: dict[str, dict[str, Any]] = {}
-        for at in range(count):
-            day = (start + timedelta(days=at)).isoformat()
-            if day in self._meals:
-                meals[day] = {**self._meals[day], "from": "book"}
-            elif planned and planned.get(day):
-                meals[day] = {"text": planned[day], "from": "calendar"}
-        return {**self._clock(), "meals": meals, "often": self._often()}
-
-    def _often(self) -> list[str]:
-        """The dinners written most, each as it was written last."""
-        found: dict[str, tuple[int, str, str]] = {}
-        for day in sorted(self._meals):
-            text = self._meals[day]["text"]
-            key = text.casefold()
-            found[key] = (found[key][0] + 1 if key in found else 1, day, text)
-        return [text for _, _, text in sorted(found.values(), reverse=True)[:OFTEN]]
-
-    def meal_set(self, payload: Mapping[str, Any]) -> dict[str, Any]:
-        self._roll()
-        today, day = self._today(), _day(payload.get("day"))
-        if not today - timedelta(days=MAX_MEAL_DAYS) <= day <= today + timedelta(days=MEAL_AHEAD_DAYS):
-            raise BookError("invalid", "that day is too far away")
-        key, text = day.isoformat(), payload.get("text")
-        if text is None or (isinstance(text, str) and not _line(text)):
-            meal = None
-        else:
-            meal = _meal(payload)
-        if self._meals.get(key) != meal:
-            if meal is None:
-                del self._meals[key]
-            else:
-                self._meals[key] = meal
-            self._changed()
-        return {"rev": self.rev, "day": key, "meal": None if meal is None else {**meal, "from": "book"}}
 
     # ── the baby ──────────────────────────────────────────────────────
 
@@ -1205,17 +1137,6 @@ def _held(held: Mapping[str, dict[str, Any]], sent: Mapping[str, Any]) -> tuple[
     return thing_id, held[thing_id]
 
 
-def _meal(raw: Mapping[str, Any]) -> dict[str, Any]:
-    meal = {"text": _text(raw.get("text"), "text", MAX_TEXT)}
-    if isinstance(raw.get("note"), str) and not _line(raw["note"]):
-        raw = {**raw, "note": None}
-    if raw.get("note") is not None:
-        meal["note"] = _text(raw["note"], "note", MAX_NOTE)
-    if raw.get("icon") is not None:
-        meal["icon"] = _one_of(raw["icon"], "icon", DINNERS)
-    return meal
-
-
 def _rows(raw: Any) -> list[tuple[str, dict[str, Any]]]:
     """The objects of a stored object, by their key."""
     return [(key, one) for key, one in raw.items() if isinstance(key, str) and isinstance(one, dict)] if isinstance(raw, dict) else []
@@ -1292,75 +1213,7 @@ def _drop_before(held: dict[str, Any], first: str) -> None:
         del held[day]
 
 
-# ── a calendar of dinners ─────────────────────────────────────────────
-
-
-def dinners(events: Iterable[Mapping[str, Any]], first: date, days: int) -> dict[str, str]:
-    """A calendar's dinner of each day, by its events as ``calendar.get_events``
-    answers them: the first that starts from :data:`DINNER_HOUR` on, else the
-    first of the whole day. A breakfast is no dinner."""
-    timed: dict[str, tuple[datetime, str]] = {}
-    whole: dict[str, str] = {}
-    for event in events:
-        start, summary = event.get("start"), event.get("summary")
-        text = _line(summary)[:MAX_TEXT].strip() if isinstance(summary, str) else ""
-        if not text or not isinstance(start, str):
-            continue
-        if _is_day(start):
-            day, end = _day(start), event.get("end")
-            until = _day(end) if _is_day(end) else _next(day)
-            # Each day of one that goes over several.
-            for at in range(max(0, (first - day).days), min((until - day).days, (first - day).days + days)):
-                whole.setdefault((day + timedelta(days=at)).isoformat(), text)
-            continue
-        moment = dt_util.parse_datetime(start)
-        if moment is None:
-            continue
-        moment = dt_util.as_local(moment)
-        key = moment.date().isoformat()
-        if moment.hour >= DINNER_HOUR and (key not in timed or moment < timed[key][0]):
-            timed[key] = (moment, text)
-    return {**whole, **{day: text for day, (_, text) in timed.items()}}
-
-
-async def async_planned(hass: HomeAssistant, entity_id: Any, first: date, days: int, user_id: str | None) -> dict[str, str]:
-    """A calendar's dinners, as the user may read them."""
-    from homeassistant.auth.permissions.const import POLICY_READ
-    from homeassistant.core import Context
-
-    if not isinstance(entity_id, str) or not re.fullmatch(r"calendar\.[a-z0-9_]+", entity_id):
-        raise BookError("invalid", "entity_id must be a calendar")
-    if user_id is not None:
-        user = await hass.auth.async_get_user(user_id)
-        if user is None or not user.is_active or not user.permissions.check_entity(entity_id, POLICY_READ):
-            raise BookError("not_permitted", "this user may not read that calendar")
-    if hass.states.get(entity_id) is None:
-        return {}
-    start = dt_util.start_of_local_day(first)
-    end = dt_util.start_of_local_day(first + timedelta(days=days))
-    try:
-        async with asyncio.timeout(10):
-            reply = await hass.services.async_call(
-                "calendar", "get_events",
-                {"entity_id": entity_id, "start_date_time": start.isoformat(), "end_date_time": end.isoformat()},
-                blocking=True, return_response=True, context=Context(user_id=user_id),
-            )
-    except Exception as err:  # noqa: BLE001 (the book's own dinners still show)
-        _LOGGER.debug("A calendar of dinners could not be read: %s", type(err).__name__)
-        return {}
-    own = reply.get(entity_id) if isinstance(reply, dict) else None
-    events = own.get("events") if isinstance(own, dict) else None
-    return dinners([one for one in events if isinstance(one, dict)] if isinstance(events, list) else [], first, days)
-
-
 # ── the ops, by name ──────────────────────────────────────────────────
-
-
-async def _async_meals(book: FamilyBook, payload: Mapping[str, Any], user_id: str | None, hass: HomeAssistant) -> dict[str, Any]:
-    planned = None
-    if payload.get("entity_id") is not None:
-        planned = await async_planned(hass, payload["entity_id"], *book.meal_days(payload), user_id)
-    return book.meals_get(payload, planned)
 
 
 _OPS: dict[str, Callable[[FamilyBook, Mapping[str, Any], Who], dict[str, Any]]] = {
@@ -1370,7 +1223,6 @@ _OPS: dict[str, Callable[[FamilyBook, Mapping[str, Any], Who], dict[str, Any]]] 
     "reward_take": lambda book, payload, who: book.reward_take(payload, who),
     "reward_undo": lambda book, payload, who: book.reward_undo(payload, who),
     "chores_edit": lambda book, payload, who: book.chores_edit(payload, who),
-    "meal_set": lambda book, payload, _: book.meal_set(payload),
     "baby_get": lambda book, payload, _: book.baby_get(payload),
     "baby_add": lambda book, payload, who: book.baby_add(payload, who),
     "baby_change": lambda book, payload, _: book.baby_change(payload),
@@ -1381,7 +1233,7 @@ _OPS: dict[str, Callable[[FamilyBook, Mapping[str, Any], Who], dict[str, Any]]] 
     "medicines_edit": lambda book, payload, _: book.medicines_edit(payload),
 }
 # Every op of the book, for the signed ops and the panel's WebSocket.
-OPS: tuple[str, ...] = (*_OPS, "meals_get")
+OPS: tuple[str, ...] = tuple(_OPS)
 
 
 async def async_run(
@@ -1392,6 +1244,4 @@ async def async_run(
         raise BookError("unavailable", "integration not ready")
     if not book.is_read and not await book.async_read_again(wait=READ_AGAIN_AT_ASK_S):
         raise BookError("unavailable", "the family book could not be read; nothing in it is lost")
-    if op == "meals_get":
-        return await _async_meals(book, payload, user_id, hass)
     return _OPS[op](book, payload, await async_who(hass, user_id))

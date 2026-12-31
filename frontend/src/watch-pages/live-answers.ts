@@ -31,7 +31,7 @@ export interface LiveItem { id: string; name: string; done: boolean; due: string
 /** A count or a done mark; `at` in milliseconds, undefined for one never set. */
 export interface LiveMarkNow { n: number; on: boolean; at: number | undefined; times: readonly number[] }
 export interface LiveField { key: string; name: string; default: unknown; choices: readonly { value: unknown; name: string }[] }
-export interface LivePickRow { id: string; name: string; kind: string; list: string | undefined }
+export interface LivePickRow { name: string; kind: string; list: string | undefined }
 export interface LivePickAnswer { picks: readonly LivePickRow[]; now: string | undefined; started: number | undefined }
 export interface LivePriceRows { unit: string; rows: readonly { at: number; price: number }[] }
 /** Today and a usual day in the meter's own unit; `days` 0: too new to say. */
@@ -57,10 +57,6 @@ export interface LiveAnswers {
    * integration has no book. A page is read again when the book changes, and
    * the old one stays until the new one is here. */
   book: (page: LiveBookPage, more?: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>> | null | undefined;
-  /** The pictures of a folder of Home Assistant's media, the newest first. */
-  frames: (folder: string) => readonly LiveFrameRow[] | undefined;
-  /** One of them as an address, and when it was taken where it says so. */
-  framePicture: (id: string) => { url: string; taken: Date | undefined } | undefined;
   /** When a sensor last said what it says now, in milliseconds. The home tells
    * of a change and not of the same number said again, so once the change is
    * some minutes old it is asked for. Where nobody can say it, the change. */
@@ -68,8 +64,7 @@ export interface LiveAnswers {
   /** The drawing says how old something is: it is drawn again by the minute. */
   ages: () => void;
 }
-export interface LiveFrameRow { id: string; name: string }
-export type LiveBookPage = "chores" | "meals" | "baby" | "medicines";
+export type LiveBookPage = "chores" | "baby" | "medicines";
 
 // ── the keys of the integration's counts ─────────────────────────────────
 
@@ -107,10 +102,6 @@ export const askForecast = (weather: string, kind: "daily" | "hourly"): LiveAsk 
 
 export const askBook = (page: LiveBookPage, more: Readonly<Record<string, unknown>> = {}): LiveAsk =>
   ({ key: `book ${page} ${JSON.stringify(more)}`, message: { ...more, type: `${WA}/${page}_get` }, good: MINUTE, isBook: true });
-export const askFrames = (folder: string): LiveAsk => ({ key: `${WA}/frame_list ${folder}`, message: { type: `${WA}/frame_list`, source: folder }, good: 10 * MINUTE });
-/** Its id on the socket is `entry`: `id` is the message's own. */
-export const askFramePicture = (id: string): LiveAsk => ({ key: `${WA}/frame_picture ${id}`, message: { type: `${WA}/frame_picture`, entry: id, width: FRAME_WIDTH }, good: 24 * 60 * MINUTE });
-const FRAME_WIDTH = 600;
 /** A little under the minute after which a still that says an age is drawn
  * again (`WaLiveStill`), so that it asks each time. */
 export const askSaid = (entityId: string): LiveAsk => ({ key: `said ${entityId}`, message: {}, good: 55_000, said: entityId });
@@ -272,7 +263,7 @@ export function liveAnswersOf(connection: Connection | undefined, asked: (ask: L
     fields: (script) => when(read(askFields(script)), (answer) => rowsOf(of(answer, "fields")).map((row) => ({ key: text(row.key), name: text(row.name) || text(row.key), default: row.default, choices: rowsOf(row.choices).map((choice) => ({ value: choice.value, name: text(choice.name) || String(choice.value) })) }))),
     picks: (player) => when(read(askPicks(player)), (answer) => {
       const started = number(of(answer, "started"));
-      return { picks: rowsOf(of(answer, "picks")).map((row) => ({ id: text(row.id), name: text(row.name), kind: text(row.kind), list: text(row.list) || undefined })), now: text(of(answer, "now")) || undefined, started: started === undefined ? undefined : started * 1000 };
+      return { picks: rowsOf(of(answer, "picks")).map((row) => ({ name: text(row.name), kind: text(row.kind), list: text(row.list) || undefined })), now: text(of(answer, "now")) || undefined, started: started === undefined ? undefined : started * 1000 };
     }),
     prices: (sensor) => when(read(askPrices(sensor)), (answer) => {
       const list = of(answer, "prices");
@@ -285,11 +276,6 @@ export function liveAnswersOf(connection: Connection | undefined, asked: (ask: L
       if (answer === undefined) return isMissing(connection, ask) ? null : undefined;
       return typeof answer === "object" && answer !== null ? (answer as Row) : undefined;
     },
-    frames: (folder) => when(read(askFrames(folder)), (answer) => rowsOf(of(answer, "pictures")).flatMap((row) => (text(row.id) === "" ? [] : [{ id: text(row.id), name: text(row.name) }]))),
-    framePicture: (id) => when<{ url: string; taken: Date | undefined } | undefined>(read(askFramePicture(id)), (answer) => {
-      const [jpeg, at] = [text(of(answer, "jpeg")), number(of(answer, "at"))];
-      return jpeg === "" ? undefined : { url: `data:image/jpeg;base64,${jpeg}`, taken: at === undefined ? undefined : new Date(at * 1000) };
-    }),
     said: (entity) => {
       const changed = changedOf(entity);
       if (entity === undefined || changed === undefined) return undefined;

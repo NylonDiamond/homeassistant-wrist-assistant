@@ -1,18 +1,17 @@
 // The stills of the looks of the sky (board 17 of the mocks): each is drawn at
 // every size, with a home, with an empty one and with none, what the home lacks
-// is drawn as the table says, and pollen, tides, warnings, the moon and the
-// seasons are read as the app reads them.
+// is drawn as the table says, and pollen, tides and the moon are read as the
+// app reads them.
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { LIVE_HOME, LIVE_STATES } from "../dev/live-home.js";
 import { type LiveEntity, LIVE_FACES, liveFace } from "../src/watch-pages/live-tiles.js";
 import { loadLooks } from "../src/watch-pages/live/looks/index.js";
 import { outfitOf } from "../src/watch-pages/live/looks/sky-bear.js";
-import { hangs, inches, wayOf } from "../src/watch-pages/live/looks/sky-dials.js";
-import { fullWords, moonAt, moonName, monthOf, pollenOf, postOf, seasonOf, tideNow, tideOf, warningsNow, warningsOf } from "../src/watch-pages/live/looks/sky-facts.js";
+import { hangs, wayOf } from "../src/watch-pages/live/looks/sky-dials.js";
+import { fullWords, moonAt, moonName, pollenOf, postOf, tideNow, tideOf,  } from "../src/watch-pages/live/looks/sky-facts.js";
 import { kindOf, knots } from "../src/watch-pages/live/looks/sky-kit.js";
-import { headline, isWintry, timesOf } from "../src/watch-pages/live/looks/sky-paper.js";
-import { plainWeek, plainYear } from "../src/watch-pages/live/looks/sky-year.js";
+import { plainWeek,  } from "../src/watch-pages/live/looks/sky-year.js";
 import { skyLooks } from "../src/watch-pages/live/looks/sky.js";
 import { type LiveStillInput, liveDraw, livePicture } from "../src/watch-pages/live/still.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
@@ -49,18 +48,9 @@ beforeAll(() => loadLooks(49));
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 11, 16, 12)); });
 afterEach(() => vi.useRealTimers());
 
-describe("a year in wool", () => {
-  const threads = (more: Record<string, unknown>, kindOnly: boolean) =>
-    new Set(text(livePicture({ ...input("woolyear", [one("sensor.out", "50", { device_class: "temperature", unit_of_measurement: "°F", ...more })], "sensor.out"), kindOnly }).body).match(/stroke="#[0-9a-f]{6}"/g)).size;
-  it("has its colors on a card of the kind, also of a sensor with no past", () => {
-    expect(threads({}, true)).toBe(threads({ state_class: "measurement" }, false));
-    expect(threads({}, false)).toBeLessThan(threads({}, true));
-  });
-});
-
 describe("the family", () => {
   it("has a drawing for each look of the board, and no other", () => {
-    expect(FACES).toHaveLength(16);
+    expect(FACES).toHaveLength(9);
     expect(Object.keys(skyLooks.stills).sort()).toEqual(FACES.map((face) => face.id).sort());
   });
 
@@ -88,7 +78,7 @@ describe("the family", () => {
   });
 
   it("gives a style that draws them itself plain facts", () => {
-    expect(Object.keys(skyLooks.plain ?? {})).toEqual(["skysentence", "sunclock"]);
+    expect(Object.keys(skyLooks.plain ?? {})).toEqual(["sunclock"]);
     for (const [id, plain] of Object.entries(skyLooks.plain ?? {})) for (const states of [LIVE_STATES, undefined]) {
       const face = liveFace(id)!;
       const facts = plain(liveDraw({ tile: { ...face.example, id: "T" } as unknown as WatchPageTile, face, device: "iphone", width: 361, height: 218, states, home: LIVE_HOME }))!;
@@ -101,11 +91,11 @@ describe("the family", () => {
 
 describe("the weather", () => {
   it("is gray and says No data when it does not answer", () => {
-    for (const id of ["skysentence", "umbrella", "peakweek", "barometer", "alpinehouse", "dressedbear", "snowglobe", "pixelsky", "windsock"]) {
+    for (const id of ["umbrella", "peakweek", "dressedbear", "pixelsky", "windsock"]) {
       for (const watch of [false, true]) {
         const picture = livePicture(input(id, [weather("unavailable")], "weather.home", { watch }));
         expect(picture.cls ?? "", id).toContain("gone");
-        if (id !== "pixelsky" && id !== "barometer") expect(words(text(picture.body)), id).toContain("No data");
+        if (id !== "pixelsky") expect(words(text(picture.body)), id).toContain("No data");
       }
     }
   });
@@ -115,12 +105,6 @@ describe("the weather", () => {
     expect(said("umbrella", [weather("sunny")], "weather.home")).toContain("|Dry today|Leave it at home|");
     expect(text(livePicture(input("umbrella", [weather("rainy")], "weather.home")).body)).not.toContain("rail");
     expect(said("umbrella", [weather("snowy")], "weather.home")).toContain("|Snow today|");
-  });
-
-  it("says the day in one sentence, and what to do about it", () => {
-    expect(said("skysentence", [weather("snowy", { temperature: 28 })], "weather.home")).toContain("Take the warm coat.");
-    expect(said("skysentence", [weather("pouring")], "weather.home")).toMatch(/\|Rain\|\s*today\. Take the umbrella\./);
-    expect(said("skysentence", [weather("cloudy")], "weather.home")).toContain("Cloudy today.");
   });
 
   it("dresses the bear by the air", () => {
@@ -140,22 +124,10 @@ describe("the weather", () => {
     const week = plainWeek(kindOf("rainy"), 44, false, 12);
     expect(week).toHaveLength(7);
     expect(week.every((day) => day.high > day.low)).toBe(true);
-    const wool = plainYear(28, false);
-    // The newest week comes first.
-    expect(wool[0]).toBeCloseTo(28, 0);
-    expect(Math.max(...wool)).toBeGreaterThan(50);
   });
 });
 
 describe("the dials", () => {
-  it("reads air pressure in every unit", () => {
-    expect(inches(29.62, "inHg")).toBeCloseTo(29.62);
-    expect(inches(1013.25, "hPa")).toBeCloseTo(29.92, 1);
-    expect(inches(101.325, "kPa")).toBeCloseTo(29.92, 1);
-    expect(inches(760, "mmHg")).toBeCloseTo(29.92, 1);
-    expect(inches(3, "bananas")).toBeUndefined();
-  });
-
   it("reads wind in every unit, and where it comes from", () => {
     expect(knots(18.52, "km/h")).toBeCloseTo(10);
     expect(knots(10, "kn")).toBe(10);
@@ -209,41 +181,7 @@ describe("the tide", () => {
   });
 });
 
-describe("the front page", () => {
-  const now = new Date(2026, 11, 16, 12);
-  const storm = one("sensor.nws_alerts", "1", { friendly_name: "NWS Alerts", Alerts: [{ Event: "Winter Storm Warning", Severity: "Severe", Onset: "2026-12-17T18:00:00", Ends: "2026-12-18T06:00:00" }] });
-  it("reads the warnings of the integrations people have", () => {
-    expect(warningsOf(storm)).toMatchObject([{ title: "Winter storm warning", level: 2 }]);
-    expect(warningsOf(one("sensor.dwd_warning_level", "3", { friendly_name: "Harbor warning level", warning_count: 1, warning_1_name: "STURMBÖEN", warning_1_level: 3 }))).toMatchObject([{ title: "Sturmböen", level: 3 }]);
-    expect(warningsOf(one("binary_sensor.meteoalarm", "on", { friendly_name: "Meteoalarm", event: "Yellow wind warning", awareness_level: "2; yellow; Moderate" }))).toMatchObject([{ level: 1 }]);
-    expect(warningsOf(one("sensor.warnings", "1", { friendly_name: "Warnings", alert_1: "Blizzard warning", alert_time_1: "2026-12-16T10:00:00" }))).toMatchObject([{ title: "Blizzard warning" }]);
-    expect(warningsOf(one("binary_sensor.meteoalarm", "off"))).toEqual([]);
-    expect(warningsOf(one("binary_sensor.meteoalarm", "unavailable"))).toBeUndefined();
-  });
-  it("puts the worst first and leaves out what is over", () => {
-    const level = (title: string, l: 1 | 2 | 3, end?: Date) => ({ title, level: l, start: undefined, end });
-    expect(warningsNow([level("Fog", 1), level("Flood", 3), level("Old", 3, new Date(2026, 11, 15)), level("Fog", 1)], now).map((w) => w.title)).toEqual(["Flood", "Fog"]);
-    expect(timesOf(warningsOf(storm)![0]!)[0]).toMatch(/^Thu 6\s?PM to Fri 6\s?AM$/);
-  });
-  it("never says All calm for a sensor that does not answer", () => {
-    expect(said("frontpage", [{ ...storm, state: "0", attributes: { friendly_name: "NWS Alerts" } }], "sensor.nws_alerts")).toContain("|All|calm|No warnings|");
-    const gone = said("frontpage", [{ ...storm, state: "unavailable", attributes: { friendly_name: "NWS Alerts" } }], "sensor.nws_alerts");
-    expect(gone).toContain("No data");
-    expect(gone).not.toMatch(/All\|?\s*calm/);
-  });
-  it("fits any headline, and cuts none in the middle of a word", () => {
-    for (const title of ["Fog", "Winter storm warning", "Red flag warning for low humidity and strong wind in the whole valley", "Schneeverwehungen"]) {
-      const { lines, size } = headline(title, 147, 69, 35, 2);
-      expect(lines.length).toBeLessThanOrEqual(2);
-      expect(size).toBeGreaterThan(6);
-      const all = title.split(" ");
-      for (const word of lines.join(" ").replace("…", "").split(" ")) expect(all).toContain(word);
-    }
-    expect([isWintry("Winter storm warning"), isWintry("Heat advisory"), isWintry("Sturmböen")]).toEqual([true, false, true]);
-  });
-});
-
-describe("the moon and the seasons", () => {
+describe("the moon", () => {
   it("knows the moon of a night", () => {
     // Full on Dec 24 2026 at 01:28 UTC, new on Dec 9 at 00:52 UTC.
     const [full, dark] = [Date.UTC(2026, 11, 24, 1, 28), Date.UTC(2026, 11, 9, 0, 52)];
@@ -253,15 +191,10 @@ describe("the moon and the seasons", () => {
     expect(fullWords(new Date(full))).toBe("Full tonight");
     expect(fullWords(new Date(full - 7 * 86_400_000))).toBe("Full in 7 days");
   });
-  it("turns the moon and the year in the south", () => {
+
+  it("turns the moon in the south", () => {
     const south = one("zone.home", "0", { latitude: -33.9 });
     expect(text(livePicture(input("moonphase", [south])).body)).toContain("rotate(180)");
     expect(text(livePicture(input("moonphase", [{ ...south, attributes: { latitude: 42 } }])).body)).not.toContain('rotate(180)">');
-    expect(said("yeartree", [south])).toContain("|Late spring|");
-    expect(monthOf(new Date(2026, 0, 1), true)).toBeCloseTo(6);
-  });
-  it("names the season by the date", () => {
-    expect([seasonOf(new Date(2026, 11, 16), false), seasonOf(new Date(2026, 11, 25), false), seasonOf(new Date(2026, 3, 18), false), seasonOf(new Date(2026, 9, 2), false)]).toEqual(["Late fall", "Winter", "Spring", "Fall"]);
-    expect(said("yeartree", [one("sensor.season", "autumn")], "sensor.season")).toContain("|Fall|Dec 16|");
   });
 });

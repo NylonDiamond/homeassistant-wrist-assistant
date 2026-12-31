@@ -1,5 +1,5 @@
 // The stills of the Wi-Fi for guests, the internet and the batteries; updates
-// and the nursery are in `upkeep-nursery.ts`. The mocks' drawings are in
+// are in `upkeep-updates.ts`. The mocks' drawings are in
 // 3-music-time-home.js of the second round ("wifiqr", "net", "batt").
 
 import { html, nothing } from "lit";
@@ -7,7 +7,7 @@ import type { LiveEntity } from "../live-tiles.js";
 import { answering, bareName } from "./around.js";
 import { line, sizeFor, wordsWidth } from "./fit.js";
 import { type LiveDraw, type LiveFamily, type LiveStill, clamp, isGone, numberOf } from "./kit.js";
-import { NURSERY_STYLES, nursery, updates } from "./upkeep-nursery.js";
+import { updates } from "./upkeep-updates.js";
 import { art, digits, plainName, sinceWords } from "./words.js";
 
 // ── Wi-Fi for guests ─────────────────────────────────────────────────────
@@ -169,10 +169,9 @@ const batteries: LiveStill = (t) => {
 };
 
 export const upkeepFamily: LiveFamily = {
-  stills: { guestwifi, internet, batteries, updates, nursery },
+  stills: { guestwifi, internet, batteries, updates },
   styles: `
 .k-guestwifi .qr{background:#fff;border-radius:16px;margin:0 auto;padding:9px;flex:none}.wx .k-guestwifi .qr{border-radius:11px;padding:6px}.k-guestwifi .qr.no{display:grid;place-items:center;background:#ffffff14;color:#ffffffb0}
 .k-internet .sp1{display:flex;gap:4px;align-items:center}.k-internet .bars{display:flex;align-items:flex-end;gap:2.5px;flex:1;margin:9px 0;min-height:0}.k-internet .bars i{flex:1;border-radius:2px;background:#4b9bff;opacity:.75}.k-internet .bars .o{background:#fff;opacity:1}
-.k-batteries .rw{display:flex;align-items:center;gap:10px;flex:1;min-height:0}.k-batteries .bb{width:34px;height:15px;border-radius:5px;box-shadow:inset 0 0 0 1.5px #ffffff70;position:relative;flex:none}.k-batteries .bb:after{content:"";position:absolute;right:-3.5px;top:5px;width:2px;height:5px;border-radius:1px;background:#ffffff70}.k-batteries .bb i{position:absolute;left:3px;top:3px;bottom:3px;border-radius:2px;min-width:3px}
-${NURSERY_STYLES}`,
+.k-batteries .rw{display:flex;align-items:center;gap:10px;flex:1;min-height:0}.k-batteries .bb{width:34px;height:15px;border-radius:5px;box-shadow:inset 0 0 0 1.5px #ffffff70;position:relative;flex:none}.k-batteries .bb:after{content:"";position:absolute;right:-3.5px;top:5px;width:2px;height:5px;border-radius:1px;background:#ffffff70}.k-batteries .bb i{position:absolute;left:3px;top:3px;bottom:3px;border-radius:2px;min-width:3px}`,
 };

@@ -146,7 +146,7 @@ def test_a_new_home_has_an_empty_book_and_no_file(home) -> None:
         "waiting": [], "is_parent": True,
     }
     assert home.ask("chores_get", by="kid")["is_parent"] is home.ask("chores_get", by=None)["is_parent"] is False
-    assert home.ask("meals_get")["meals"] == {} and home.ask("baby_get")["babies"] == []
+    assert home.ask("baby_get")["babies"] == []
     assert home.ask("medicines_get")["people"] == [] and KEY not in _FakeStore.files
 
 
@@ -353,7 +353,6 @@ def test_only_a_parent_changes_chores(home) -> None:
         assert home.refusal("chores_edit", by=by, kid={"name": "Leo"}) == "not_permitted"
         assert home.refusal("chores_edit", by=by, kid={"id": kid}, remove=True) == "not_permitted"
     # Everybody changes the rest.
-    home.ask("meal_set", by="kid", day="2026-12-25", text="Soup")
     home.ask("baby_edit", by="kid", baby={"name": "Mia"})
     home.ask("medicines_edit", by="kid", who={"name": "Ann"})
 
@@ -425,48 +424,6 @@ def test_a_device_sends_a_thing_back_as_it_got_it(home) -> None:
         assert {**again, "id": None} == {**reply, "id": None}
     # Null takes a part away that can go.
     assert "when" not in home.ask("chores_edit", job={"id": job, "when": None})["jobs"][0]
-
-
-# ── dinners ───────────────────────────────────────────────────────────────
-
-
-def test_dinners_are_written_and_the_ones_written_most_come_first(home) -> None:
-    assert home.ask("meal_set", day="2026-12-26", text=" Fish  pie ", note="With peas", icon="fish") == {
-        "rev": home.book.rev, "day": "2026-12-26", "meal": {"text": "Fish pie", "note": "With peas", "icon": "fish", "from": "book"},
-    }
-    home.ask("meal_set", day="2026-12-27", text="Pizza", icon="pizza")
-    home.ask("meal_set", day="2026-12-20", text="fish pie")
-    home.ask("meal_set", day="2027-01-05", text="Tacos")
-    reply = home.ask("meals_get")
-    assert list(reply["meals"]) == ["2026-12-26", "2026-12-27"] and reply["often"] == ["Fish pie", "Tacos", "Pizza"]
-    assert list(home.ask("meals_get", **{"from": "2027-01-01", "days": 31})["meals"]) == ["2027-01-05"]
-    rev = home.book.rev
-    assert home.ask("meal_set", day="2026-12-27", text="Pizza", icon="pizza")["rev"] == rev
-    assert home.ask("meal_set", day="2026-12-27", text="")["meal"] is None
-    assert list(home.ask("meals_get")["meals"]) == ["2026-12-26"]
-    for odd in ({"days": 0}, {"days": 32}, {"from": "today"}, {"from": "1999-01-01"}, {"from": "9999-12-31"}):
-        assert home.refusal("meals_get", **odd) == "invalid"
-    for odd in ({"text": "A" * 121}, {"text": 5}, {"text": "A", "icon": "sushi"}, {"text": "A", "note": 5}, {"text": "A", "day": "2028-12-25"}):
-        assert home.refusal("meal_set", **{"day": "2026-12-26", **odd}) == "invalid"
-
-
-def test_a_calendar_fills_the_days_the_book_has_not(fb, home) -> None:
-    events = [
-        {"start": "2026-12-26T08:00:00-07:00", "end": "2026-12-26T09:00:00-07:00", "summary": "Pancakes"},
-        # 18:30 at home.
-        {"start": "2026-12-27T01:30:00+00:00", "end": "2026-12-27T02:00:00+00:00", "summary": "Curry"},
-        {"start": "2026-12-26T20:00:00-07:00", "summary": "Cake"},
-        {"start": "2026-12-26", "end": "2026-12-28", "summary": "Leftovers"},
-        {"start": "2026-12-29", "end": "2026-12-30", "summary": "Pizza"},
-        {"start": None, "summary": "Odd"}, {"start": "2026-12-28", "summary": " "}, {"start": "soon", "summary": 5},
-    ]
-    first = _Clock.now.date()
-    planned = fb.dinners(events, first, 7)
-    assert planned == {"2026-12-26": "Curry", "2026-12-27": "Leftovers", "2026-12-29": "Pizza"}
-    assert fb.dinners(events, first, 1) | {"2026-12-26": "Curry"} == {"2026-12-26": "Curry"}
-    home.ask("meal_set", day="2026-12-29", text="Soup")
-    meals = home.book.meals_get({}, planned)["meals"]
-    assert meals["2026-12-29"] == {"text": "Soup", "from": "book"} and meals["2026-12-26"] == {"text": "Curry", "from": "calendar"}
 
 
 # ── the baby ──────────────────────────────────────────────────────────────
@@ -699,7 +656,6 @@ def _full(home) -> None:
     job = _job(home, kid, check=True)
     home.ask("chore_done", by="kid", job=job, on=True)
     home.ask("chores_edit", reward={"name": "Zoo", "cost": 5})
-    home.ask("meal_set", day="2026-12-26", text="Curry", note="Mild")
     home.ask("baby_edit", baby={"name": "Mia"})
     home.ask("baby_add", kind="bottle", amount=90, unit="ml")
     pill = _pill(home, left=9)
@@ -708,10 +664,22 @@ def _full(home) -> None:
 
 def test_a_restart_reads_it_all_back(home) -> None:
     _full(home)
-    asked = ("chores_get", "meals_get", "baby_get", "medicines_get")
+    asked = ("chores_get", "baby_get", "medicines_get")
     before = [home.ask(op) for op in asked]
     home.load()
     assert [home.ask(op) for op in asked] == before
+
+
+def test_dinners_an_earlier_version_kept_stay_in_the_file(home) -> None:
+    """Nothing shows them any more, and nothing may lose them either."""
+    _full(home)
+    assert "meals" not in _FakeStore.files[KEY]
+    for kept in ({"2026-12-26": {"text": "Curry", "note": "Mild"}, "2020-01-01": {"text": "Old"}}, ["odd"], None):
+        _FakeStore.files[KEY]["meals"] = kept
+        home.load()
+        _kid(home, "Leo")
+        assert _FakeStore.files[KEY]["meals"] == kept
+        assert _FakeStore.files[KEY]["kids"]
 
 
 def _spoiled(value, at: list[int]):
@@ -730,7 +698,7 @@ def _spoiled(value, at: list[int]):
 def test_a_damaged_file_never_stops_it(home) -> None:
     _full(home)
     good = json.loads(json.dumps(_FakeStore.files[KEY]))
-    asked = ("chores_get", "meals_get", "baby_get", "medicines_get")
+    asked = ("chores_get", "baby_get", "medicines_get")
     tried = 0
     for bad in (*_spoiled(good, []), None):
         _FakeStore.files[KEY] = bad
@@ -748,7 +716,7 @@ def test_a_file_that_cannot_be_read_is_never_saved_over(fb, home) -> None:
     _FakeStore.unreadable = {KEY}
     home.load()
     home.book.async_add_listener(lambda: heard.append(home.book.rev))
-    for op, sent in (("chores_get", {}), ("meals_get", {}), ("chores_edit", {"kid": {"name": "Leo"}}), ("baby_add", {"kind": "wet"})):
+    for op, sent in (("chores_get", {}), ("chores_edit", {"kid": {"name": "Leo"}}), ("baby_add", {"kind": "wet"})):
         with pytest.raises(fb.BookError) as refused:
             home.ask(op, **sent)
         assert refused.value.code == "unavailable"
@@ -823,26 +791,12 @@ def test_nothing_private_is_written_to_the_log(home, caplog) -> None:
     _FakeStore.files[KEY]["kids"] = {"bad": {"name": "Emma"}}
     home.load()
 
-    async def fails(*_a, **_k):
-        raise RuntimeError("Curry at Emma's")
-
-    home.hass.states = types.SimpleNamespace(get=lambda _: object())
-    home.hass.services = types.SimpleNamespace(async_call=fails)
-    sys.modules["homeassistant.core"].Context = lambda **_: None
-    for name, held in (("homeassistant.auth", {}), ("homeassistant.auth.permissions", {}), ("homeassistant.auth.permissions.const", {"POLICY_READ": "read"})):
-        module = types.ModuleType(name)
-        module.__dict__.update(held)
-        sys.modules[name] = module
-    sys.modules["homeassistant.util.dt"].start_of_local_day = lambda day: datetime(day.year, day.month, day.day, tzinfo=HOME)
-    assert list(home.ask("meals_get", by=None, entity_id="calendar.food")["meals"]) == ["2026-12-26"]
-    assert "could not be read: RuntimeError" in caplog.text
-    assert home.refusal("meals_get", entity_id="light.a") == "invalid"
-    for word in ("Emma", "Curry", "Iron", "Mia", "Ann"):
+    for word in ("Emma", "Iron", "Mia", "Ann"):
         assert word not in caplog.text
 
 
 def test_the_rest_of_the_integration_only_knows_its_number() -> None:
-    ops = {"chores_get", "chore_done", "chore_check", "reward_take", "reward_undo", "chores_edit", "meals_get", "meal_set",
+    ops = {"chores_get", "chore_done", "chore_check", "reward_take", "reward_undo", "chores_edit",
            "baby_get", "baby_add", "baby_change", "baby_remove", "baby_edit", "medicines_get", "medicine_take", "medicines_edit"}
     views, setup, sockets = ((_DIR / name).read_text() for name in ("wa_v2_views.py", "__init__.py", "subjects_ws.py"))
     for op in ops:
@@ -869,4 +823,4 @@ def test_a_home_without_the_book_says_so(fb, home) -> None:
     home.book = None
     with pytest.raises(fb.BookError) as refused:
         asyncio.run(fb.async_run(home.hass, None, "chores_get", {}, "mum"))
-    assert refused.value.code == "unavailable" and len(fb.OPS) == 16
+    assert refused.value.code == "unavailable" and len(fb.OPS) == 14

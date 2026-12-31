@@ -5,16 +5,16 @@
 
 import type { LiveFamily } from "../kit.js";
 import { sharedStyles } from "./lights-kit.js";
-import { MANY_PLAIN, MANY_STYLES, chandelier, lampdots, shelfstrip, stainedglass, townhouses } from "./lights-many.js";
-import { MORE_PLAIN, MORE_STYLES, colorwheel, irisblades, lampsentence, lighthouse, litnumber, neonname } from "./lights-more.js";
-import { SOLO_STYLES, brickfire, moonlamp, nightowl, pullcord, waxcandle } from "./lights-solo.js";
+import { MANY_PLAIN, MANY_STYLES, lampdots, shelfstrip } from "./lights-many.js";
+import { MORE_STYLES, litnumber, neonname } from "./lights-more.js";
+import { SOLO_STYLES, brickfire, moonlamp, nightowl, pullcord } from "./lights-solo.js";
 
 const stills = {
-  townhouses, pullcord, brickfire, waxcandle, moonlamp, nightowl, lampdots, chandelier, litnumber, stainedglass, colorwheel, lighthouse, lampsentence, neonname, irisblades, shelfstrip,
+  pullcord, brickfire, moonlamp, nightowl, lampdots, litnumber, neonname, shelfstrip,
 };
 
 export const lightsLooks: LiveFamily = {
   stills,
   styles: `${sharedStyles(Object.keys(stills))}${SOLO_STYLES}${MORE_STYLES}${MANY_STYLES}`,
-  plain: { ...MORE_PLAIN, ...MANY_PLAIN },
+  plain: MANY_PLAIN,
 };

@@ -1,10 +1,8 @@
-// The week as mountains and a year as a knitted scarf. Boards 17C and 17G of the
-// mock.
+// The week as mountains. Board 17C of the mock.
 
 import { html } from "lit";
-import { type LiveDraw, type LiveStill, artId, isGone, numberOf } from "../kit.js";
-import { textOf } from "../words.js";
-import { type Kind, N, type Ramp, aheadOf, airOf, count, down, hourAt, isSouth, kindOf, lerp, lin, mix, picture, rad, ramp, random, room, said, spellOf, tile } from "./sky-kit.js";
+import { type LiveDraw, type LiveStill, artId } from "../kit.js";
+import { type Kind, N, aheadOf, airOf, count, down, hourAt, kindOf, lerp, lin, picture, rad, random, room, said, spellOf, tile } from "./sky-kit.js";
 
 // ── the week ─────────────────────────────────────────────────────────────
 
@@ -97,62 +95,6 @@ export const peakweek: LiveStill = (t) => {
   const word = t.sample ? "Snow from 6 PM" : today !== undefined ? `${today.kind.falls} ${today.from > 0 ? `from ${hourAt(today.start)}` : today.until === undefined ? "all day" : `until ${hourAt(today.until)}`}` : a.word === "" ? "Dry" : a.word;
   const day = t.sample ? "Thursday" : new Date().toLocaleDateString(undefined, { weekday: "long" });
   return tile(t, gone, html`${down("#1d2958", "#5a5c98 45%", "#e0a08a 82%")}${picture(t.box, drawn)}`, html`<div class="pad" style=${w ? "" : "padding-top:12px"}>${said("nm ink", w ? word : `${day}, ${word.charAt(0).toLowerCase()}${word.slice(1)}`, room(t.box), w ? 13 : 14.5)}</div>`);
-};
-
-// ── a year in wool ───────────────────────────────────────────────────────
-
-/** The color of a week by its mean in °F. */
-const WOOL: Ramp = [[5, "#6a5aa8"], [20, "#3f63ae"], [32, "#4d9bc4"], [42, "#7cc3b8"], [52, "#cfdca4"], [62, "#f2d272"], [70, "#eda047"], [78, "#dd6540"], [90, "#a92f3d"]];
-const GRAY = "#8d8984";
-const SAMPLE_YEAR = (() => {
-  const r = random(88);
-  return count(52, (i) => (i === 0 ? (r(), 28) : Math.round(52 - 27 * Math.cos(((52 - i + 48) / 52) * 2 * Math.PI) + (r() - 0.5) * 15)));
-})();
-
-/** The past is not asked for here: a plain year that ends with the number of
- * now, in °F, the newest week first. */
-export function plainYear(warm: number, south: boolean, now = new Date()): number[] {
-  const r = random(88);
-  // The coldest week is about the third one of January.
-  const at = (now.getTime() - Date.UTC(now.getUTCFullYear(), 0, 18 + (south ? 182 : 0))) / 604_800_000;
-  const season = (back: number) => -Math.cos(((at - back) / 52.18) * 2 * Math.PI);
-  return count(52, (i) => {
-    const spread = i === 0 ? 0 : (r() - 0.5) * 12;
-    return Math.max(5, Math.min(88, warm + 21 * (season(i) - season(0)) + spread));
-  });
-}
-
-export const woolyear: LiveStill = (t) => {
-  const { watch: w, w: W, h: H } = t.box;
-  const deg = t.sample ? 28 : numberOf(t.entity);
-  const gone = !t.sample && (isGone(t.entity) || deg === undefined);
-  // Home Assistant keeps the weeks only of a sensor with a state class.
-  const kept = t.sample || t.card === true || textOf(t.entity, "state_class") !== undefined;
-  const warm = textOf(t.entity, "unit_of_measurement") === "°C" ? (deg ?? 0) * 1.8 + 32 : deg ?? 50;
-  const year = t.sample || gone ? SAMPLE_YEAR : plainYear(warm, isSouth(t));
-  const u = artId("wool");
-  const n = w ? 26 : 52;
-  const colors = count(n, (i) => (kept ? ramp(WOOL, w ? (t.sample ? year[i * 2]! : (year[i * 2]! + year[i * 2 + 1]!) / 2) : year[i]!) : GRAY));
-  const sw = Math.min(W * 0.62, w ? 64 : 112);
-  const [x0, y0, y1] = [(W - sw) / 2, w ? 18 : 29, H - (w ? 51 : 66)];
-  const rh = (y1 - y0) / n;
-  const st = Math.round(sw / (w ? 5.4 : 5.9));
-  const z = sw / st;
-  let [under, knit] = ["", ""];
-  for (let k = n - 1; k >= 0; k--) {
-    const y = y0 + k * rh + rh * 0.4;
-    const leg = (from: number, to: number) => count(st, (j) => `M${N(x0 + j * z + z * from)} ${N(y - rh * 0.95)}L${N(x0 + j * z + z * to)} ${N(y + rh * 0.95)}`).join("");
-    under += `<path d="M${N(x0)} ${N(y - rh * 0.5)}h${N(sw)}v${N(rh * 2)}h-${N(sw)}z" fill="${mix(colors[k]!, "#15101c", 0.5)}"/>`;
-    knit += `<path d="${leg(0.13, 0.44)}" stroke="${mix(colors[k]!, "#ffffff", 0.1)}"/><path d="${leg(0.87, 0.56)}" stroke="${mix(colors[k]!, "#000000", 0.1)}"/>`;
-  }
-  const last = colors.at(-1)!;
-  const fringe = count(st, (j) => `<path d="M${N(x0 + (j + 0.5) * z)} ${N(y1)}q${j % 2 !== 0 ? 1.5 : -1.5} ${w ? 4 : 6} 0 ${w ? 8 : 13}" stroke="${j % 2 !== 0 ? last : mix(last, "#000000", 0.18)}" stroke-width="${w ? 1.6 : 2.4}" fill="none" stroke-linecap="round"/>`).join("");
-  const loops = count(st, (j) => `<path d="M${N(x0 + j * z + z * 0.2)} ${y0 + 1}V${y0 - (w ? 5 : 8)}q0-${w ? 2 : 3} ${N(z * 0.3)}-${w ? 2 : 3}t${N(z * 0.3)} ${w ? 2 : 3}V${y0 + 1}"/>`).join("");
-  const [out, hang] = [w ? 7 : 12, y0 - (w ? 5 : 8)];
-  const drawn = `<defs>${lin(`${u}n`, [[0, "#f0d2a0"], [1, "#a9793f"]])}${lin(`${u}s`, [[0, "#000", 0.35], [0.12, "#000", 0], [0.3, "#fff", 0.08], [0.55, "#000", 0], [0.8, "#000", 0.1], [1, "#000", 0.42]], 1, 0)}</defs>${[1, 2.5, 4].map((e) => `<rect x="${N(x0 + e * 0.6)}" y="${y0}" width="${N(sw + e * 0.6)}" height="${N(y1 - y0 + e)}" rx="2" fill="#000" opacity=".2"/>`).join("")}${fringe}${under}<g stroke-width="${N(z * 0.33)}" stroke-linecap="round" fill="none">${knit}</g><rect x="${N(x0)}" y="${N(y0 - 1)}" width="${N(sw)}" height="${N(y1 - y0 + 2)}" fill="url(#${u}s)"/>
-    <g transform="rotate(-3 ${N(W / 2)} ${hang})"><rect x="${N(x0 - out)}" y="${N(y0 - (w ? 6.5 : 10.5))}" width="${N(sw + out * 2)}" height="${w ? 3 : 5}" rx="2.5" fill="url(#${u}n)"/><circle cx="${N(x0 + sw + out)}" cy="${hang}" r="${w ? 3 : 5}" fill="#b3392f"/></g><g stroke="${colors[0]!}" stroke-width="${w ? 1.5 : 2.2}" fill="none">${loops}</g>`;
-  const words = html`<div class="pad" style=${`padding-left:0;padding-right:0;${w ? "" : "padding-bottom:12px"}`}><div class="end" style="text-align:center"><div class="nm">${deg === undefined ? "" : `${Math.round(deg)}°`}</div>${said("sub", !kept ? "No history" : w ? "Now" : "This week", W - 8, w ? 11.5 : 12.5)}</div></div>`;
-  return tile(t, gone, html`${down("#3a3532", "#211e1d")}${picture(t.box, drawn)}`, words);
 };
 
 export const YEAR_STYLES = `

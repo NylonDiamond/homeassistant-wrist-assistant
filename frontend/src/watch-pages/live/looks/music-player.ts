@@ -1,16 +1,10 @@
-// Six looks of one player, by its song and its volume: a cassette, birds on the
-// wire, a speaker cone, the cover on the wall, the musician's letters, and the
-// title alone.
+// Three looks of one player, by its song and its volume: a cassette, a speaker
+// cone, and the title alone.
 
 import { html, nothing } from "lit";
-import { type LiveDraw, type LiveStill, artId, clamp, rail } from "../kit.js";
-import type { LivePlain } from "../dress/plain.js";
-import { soundOf } from "../sound.js";
-import { RAD, type Track, called, nameIn, coverOf, drawnCover, f1, fits, ground, leftWords, picture, sampleTrack, sizeFor, trackCls, trackIn, words, wordsWidth } from "./music-kit.js";
+import { type LiveStill, artId, clamp } from "../kit.js";
+import { RAD, called, nameIn, f1, fits, ground, leftWords, picture, sampleTrack, sizeFor, trackCls, trackIn, words, wordsWidth } from "./music-kit.js";
 import { wholeWords } from "../fit.js";
-import { wholeName } from "../shades.js";
-
-const percent = (s: Track): string => (s.volume === undefined ? "" : s.volume === 0 ? "Muted" : `${s.volume}%`);
 
 // ── a cassette ───────────────────────────────────────────────────────────
 
@@ -63,47 +57,6 @@ export const cassette: LiveStill = (t) => {
   };
 };
 
-// ── birds on the wire ────────────────────────────────────────────────────
-
-const MELODY = [3, 2, 1, 2, 0, 1, 3, 2, 1, 0];
-const BIRD = "M0 12.500L6.500 8.200C7.300 3.300 11 .2 15 .7C17.300 1 18.600 2.400 18.800 4.100L22 5.300L18.700 6.400C18.400 11 14.600 14 9.800 13.900L6.800 13.200L.8 14.500Z";
-const NAP = "M0 13L6 8.500C7 4.200 10 2.200 13.500 2.600C17.500 3 19.400 6 18.800 9C18.200 12.400 14.600 14.200 9.800 13.900L6.800 13.300L.8 15Z";
-/** One bird for every ten percent. */
-export const birdsAt = (volume: number | undefined): number => (volume === undefined || volume <= 0 ? 0 : clamp(Math.round(volume / 10), 1, 10));
-
-export const wirebirds: LiveStill = (t) => {
-  const s = trackIn(t, sampleTrack(1, 70, 60));
-  const { watch: w, w: B, h: H } = t.box;
-  const n = birdsAt(s.volume);
-  // The lines under it need their room on a low tile.
-  const y0 = H * (H < 100 && !w ? 0.14 : 0.17);
-  const gap = H * (H < (w ? 80 : 130) ? 0.07 : 0.082);
-  const sag = H * (H < 130 && !w ? 0.05 : 0.075);
-  const ink = s.playing ? "#1c1830" : "#0c0f22";
-  const sc = (w ? 0.78 : 1.12) * (B < (w ? 120 : 200) ? 0.8 : 1);
-  const wires = [0, 1, 2, 3, 4].map((i) => `<path d="M0 ${f1(y0 + i * gap)}Q${f1(B / 2)} ${f1(y0 + i * gap + 2 * sag)} ${f1(B)} ${f1(y0 + i * gap)}" fill="none" stroke="${ink}" stroke-width="${w ? 1 : 1.3}" opacity=".85"/>`).join("");
-  const birds = MELODY.slice(0, n).map((m, i) => {
-    const x = 0.1 + 0.088 * i;
-    const y = y0 + m * gap + 4 * sag * x * (1 - x) - 14.2 * sc;
-    const turned = i % 3 === 1;
-    return `<g transform="translate(${f1(x * B - 11 * sc)} ${f1(y)})"><path d="${s.playing ? BIRD : NAP}" fill="${ink}" transform="scale(${turned ? -sc : sc},${sc})${turned ? " translate(-22,0)" : ""}"/><path d="M${10.5 * sc} ${13 * sc}v${2.5 * sc}M${12.8 * sc} ${13 * sc}v${2.5 * sc}" stroke="${ink}" stroke-width="1"/></g>`;
-  }).join("");
-  const name = called(t, "Patio");
-  const side = w ? 10 : 14;
-  const right = s.something ? s.word || percent(s) : "";
-  const full = w ? 13 : 14.5;
-  const beside = B - 2 * side - (right === "" ? 0 : wordsWidth(right, full) + 8);
-  const title = s.title !== "" ? s.title : name;
-  // Who sings has the room only on a wide iPhone tile.
-  const under = !s.something ? s.word : w || t.box.cols < 9 ? "" : s.title === "" ? "" : s.artist === "" ? name : fits(beside, 12.5, `${s.artist}, ${name}`, s.artist);
-  const line = s.volume === undefined ? nothing : rail(s.volume / 100);
-  return {
-    cls: trackCls(s),
-    body: html`<div class="dm"></div>${picture(t.box, `<path d="M0 ${f1(H * 0.64)}Q${f1(B * 0.2)} ${f1(H * 0.56)} ${f1(B * 0.45)} ${f1(H * 0.66)}T${f1(B)} ${f1(H * 0.6)}V${f1(H)}H0z" fill="${s.playing ? "#8c5470" : "#2b2f58"}"/><path d="M0 ${f1(H * 0.69)}Q${f1(B * 0.3)} ${f1(H * 0.62)} ${f1(B * 0.6)} ${f1(H * 0.7)}T${f1(B)} ${f1(H * 0.74)}V${f1(H)}H0z" fill="${ink}"/>${wires}${birds}`)}
-      <div class="pad" style=${`padding-bottom:${line === nothing ? (w ? 8 : 12) : w ? 14 : 20}px`}><div class="end row" style="align-items:flex-end"><div class="col sp">${words(t, "nm ink", title, beside)}${under === "" ? nothing : words(t, "sub ink wt", under, beside)}</div>${right === "" ? nothing : html`<div class="nm ink" style="flex:none">${right}</div>`}</div></div>${line}`,
-  };
-};
-
 // ── a speaker cone ───────────────────────────────────────────────────────
 
 export const woofer: LiveStill = (t) => {
@@ -139,68 +92,6 @@ export const woofer: LiveStill = (t) => {
       <div class="pad" style=${`padding:0 ${w ? 6 : 12}px ${w ? 5 : 10}px;text-align:center`}><div class="end">${words(t, "nm", name, px)}${w ? nothing : words(t, "sub", under, px)}</div></div>`,
   };
 };
-
-// ── the cover on the wall ────────────────────────────────────────────────
-
-export const coverframe: LiveStill = (t) => {
-  const s = trackIn(t, sampleTrack(1, 55, 120));
-  const { watch: w, w: B, h: H } = t.box;
-  const id = artId("wall");
-  const top = w ? 14 : 22;
-  const z = Math.min(Math.round((H - top - (w ? 23 : 51)) / 2) * 2, B - (w ? 16 : 24));
-  const q = w ? 4 : 6;
-  const m = w ? 6 : 10;
-  const light = s.playing ? 0.45 + ((s.volume ?? 55) / 100) * 0.55 : 0;
-  const lw = B * (w ? 0.3 : 0.26);
-  const inside = z - 2 * (q + m);
-  const name = called(t, "Bedroom");
-  const px = B - (w ? 12 : 24);
-  const first = s.title !== "" ? s.title : w && s.word !== "" ? (s.word === "Nothing playing" ? "Nothing on" : s.word) : name;
-  const under = s.word !== "" ? s.word : s.volume === 0 ? "Muted" : s.title === "" ? "Playing" : s.artist || name;
-  return {
-    cls: trackCls(s),
-    body: html`<div class="lt" style=${`opacity:${light.toFixed(2)}`}></div>
-      <div class="fr" style=${`top:${top}px;width:${z}px;height:${z}px`}><div class="mt" style=${`inset:${q}px`}></div><div class="pc" style=${`inset:${q + m}px`}>${s.cover !== undefined ? drawnCover(s.cover) : s.something ? coverOf(t, s.picture, inside) : nothing}</div><div class="nt" style=${`opacity:${s.playing || !s.something ? 0 : 0.5}`}></div>${s.playing ? html`<div class="gw"></div>` : nothing}</div>
-      ${picture(t.box, `<defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="#f4dca0"/><stop offset="1" stop-color="#8a6428"/></linearGradient></defs><path d="M${f1(B / 2)} 0v${w ? 4 : 7}" stroke="#a77b3c" stroke-width="3"/><rect x="${f1(B / 2 - lw / 2)}" y="${w ? 3 : 6}" width="${f1(lw)}" height="${w ? 5 : 8}" rx="${w ? 2.5 : 4}" fill="url(#${id})"/><rect x="${f1(B / 2 - lw / 2 + 3)}" y="${w ? 7 : 12.5}" width="${f1(lw - 6)}" height="2" rx="1" fill="${s.playing ? "#fff8e0" : "#4a3a1c"}"/>`)}
-      <div class="pad" style=${`padding:0 ${w ? 6 : 12}px ${w ? 5 : 10}px;text-align:center`}><div class="end">${words(t, "nm ink", first, px)}${w ? nothing : words(t, "sub ink wt", under, px)}</div></div>`,
-  };
-};
-
-// ── soft to loud ─────────────────────────────────────────────────────────
-
-const MARKS = [[1, "pp", "Very soft", 0], [17, "p", "Soft", 0.02], [34, "mp", "Quite soft", -0.03], [50, "mf", "Medium", -0.13], [67, "f", "Loud", -0.03], [84, "ff", "Very loud", -0.05]] as const;
-export const markAt = (volume: number): (typeof MARKS)[number] => MARKS.reduce<(typeof MARKS)[number]>((held, one) => (volume >= one[0] ? one : held), MARKS[0]);
-
-export const fortissimo: LiveStill = (t) => {
-  const s = trackIn(t, sampleTrack(0, 62, 40));
-  const { watch: w, w: B, h: H } = t.box;
-  const m = w ? 10 : 13;
-  const hw = B - 2 * m;
-  const hh = w ? 6 : 8;
-  const volume = s.volume ?? 0;
-  const [, letters, meant, shift] = markAt(volume);
-  // Larger only where the tile is large.
-  const size = w ? (H > 85 ? 40 : 33) : H > 170 ? 72 : 58;
-  const name = nameIn(t, "Office", hw);
-  const under = s.word !== "" ? s.word : s.volume === undefined ? "Playing" : volume === 0 ? "Muted" : meant;
-  return {
-    cls: s.gone ? "gone" : s.playing ? "on" : "",
-    body: html`<div class="pad" style=${`padding:${w ? 1 : 3}px ${m}px ${w ? 6 : 11}px`}><div class="gy" style=${`font-size:${size}px;padding-bottom:${w ? 6 : 9}px;transform:translateX(${volume > 0 ? shift : -0.04}em)`}>${s.playing && s.volume === undefined ? "" : volume > 0 ? letters : "0"}</div>
-      <svg class="wg" width=${f1(hw)} height=${hh * 2 + 3} style=${`margin:0 0 ${w ? 3 : 8}px`} aria-hidden="true"><path d=${`M0 ${hh + 1}L${f1((hw * volume) / 100)} ${f1(hh + 1 - (hh * volume) / 100)}V${f1(hh + 1 + (hh * volume) / 100)}z`} fill=${s.playing ? "#c8402c" : "#1b181550"}></path><path d=${`M${f1(hw)} 1L0 ${hh + 1}L${f1(hw)} ${hh * 2 + 1}`} fill="none" stroke="#1b1815" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"></path></svg>
-      ${words(t, "nm", w && s.gone ? s.word : name, hw)}${w ? nothing : words(t, "sub", under, hw)}</div>`,
-  };
-};
-
-/** Of this one a style shows only how loud it is. */
-export function loudnessPlain(t: LiveDraw): LivePlain {
-  const s = trackIn(t, sampleTrack(0, 62, 40));
-  const muted = !t.sample && soundOf(t.entity).muted;
-  return {
-    kind: { is: "level", share: s.volume === undefined ? undefined : s.volume / 100 }, icon: t.icon, name: t.sample ? "Office" : wholeName(t),
-    value: s.gone ? "?" : s.volume === undefined ? s.word || "Playing" : muted || s.volume === 0 ? "Muted" : String(s.volume), unit: s.volume !== undefined && s.volume > 0 ? "%" : "",
-    line: s.word !== "" ? (s.volume === undefined && !s.gone ? "" : s.word) : s.volume !== undefined && s.volume > 0 ? markAt(s.volume)[2] : "", tone: s.playing && s.volume !== 0 ? "on" : "rest", buttons: [], isGone: s.gone,
-  };
-}
 
 // ── only the title ───────────────────────────────────────────────────────
 
@@ -251,18 +142,9 @@ export const PLAYER_STYLES = `
 ${ground("cassette", "linear-gradient(160deg,#565b66,#2b2e36 55%,#1f2127)")}
 .k-cassette .tx{position:absolute;color:#23201c;display:flex;align-items:center;gap:6px}.wx .k-cassette .tx{gap:2px}.wx .k-cassette .tx .nm{letter-spacing:-.035em}
 .k-cassette .tx .sub{color:#23201cc4}.k-cassette .why{position:absolute;text-align:center;font-weight:600;line-height:12px;color:#ffffffd0;white-space:nowrap}
-${ground("wirebirds", "linear-gradient(#27345f,#6d5f8f 34%,#d98a83 62%,#ffc98a 82%)")}
-.k-wirebirds .dm{position:absolute;inset:0;background:linear-gradient(#1b2650,#3f4377 55%,#6a5f8c);opacity:.94}.k-wirebirds.on .dm{opacity:0}
+
 ${ground("woofer", "linear-gradient(150deg,#3b3d44,#1d1e22 60%,#151619)")}
 .k-woofer .no{position:absolute;left:0;right:0;transform:translateY(-50%);text-align:center;line-height:1;font-weight:600;letter-spacing:-.025em;text-shadow:0 1px 3px #0007}
-${ground("coverframe", "linear-gradient(#39483f,#24302a)")}
-.k-coverframe .lt{position:absolute;inset:0;background:radial-gradient(62% 78% at 50% 6%,#ffe9b9,#ffcf7e90 38%,transparent 78%)}
-.k-coverframe .fr{position:absolute;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#e9c987,#a77b3c 40%,#d8b26b 60%,#7d5826);box-shadow:0 10px 18px #0009,0 2px 3px #0008}
-.k-coverframe .mt{position:absolute;background:#f3ecdf;box-shadow:inset 0 2px 5px #0007}.k-coverframe .pc{position:absolute;overflow:hidden;background:#d9d0bf;box-shadow:0 0 0 1px #00000030}.k-coverframe .cvr{transform:scale(1.03)}
-.k-coverframe .nt{position:absolute;inset:0;background:#0c1210}.k-coverframe .gw{position:absolute;inset:0;background:linear-gradient(#fff3cf55,transparent 45%)}
-${ground("fortissimo", "linear-gradient(#f8f2e4,#e8deca)")}
-.k-fortissimo .nm{color:#221e19}.k-fortissimo .sub{color:#221e19b0}.k-fortissimo .wg{display:block;overflow:visible;flex:none}
-.k-fortissimo .gy{font-family:"New York","Bodoni 72",Didot,Georgia,"Noto Serif",serif;font-style:italic;font-weight:700;color:#1b1815;line-height:1;text-align:center;letter-spacing:-.05em;flex:1;display:grid;place-items:center;min-height:0}.k-fortissimo:not(.on) .gy{opacity:.3}
 .k-bigtitle .ti{font-weight:700;letter-spacing:-.045em;line-height:1;white-space:nowrap;color:transparent;-webkit-background-clip:text;background-clip:text;background-image:linear-gradient(90deg,var(--a),var(--b) var(--p),#ffffff57 calc(var(--p) + .5%));padding-bottom:.08em;margin:auto 0 0 -.04em;align-self:flex-start}
 .k-bigtitle:not(.on) .ti{filter:grayscale(1) brightness(.85)}.k-bigtitle:not(.on) .eq i{background:#ffffff80;transform:scaleY(.25)}
 .k-bigtitle .ln1{position:absolute;inset:0;display:flex;align-items:center;gap:8px;padding:0 6px}.k-bigtitle .eq{display:flex;align-items:flex-end;gap:2px;height:13px;flex:none}

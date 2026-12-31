@@ -7,11 +7,10 @@ import { LIVE_HOME, LIVE_STATES } from "../dev/live-home.js";
 import { LOOKS_4_ENTITIES, LOOKS_4_ROWS } from "../dev/live-home-looks-4.js";
 import { type LiveEntity, LIVE_FACES, liveFace } from "../src/watch-pages/live-tiles.js";
 import { loadLooks } from "../src/watch-pages/live/looks/index.js";
-import { dashOf, frostOf, placesShown, wayTo } from "../src/watch-pages/live/looks/machines-car.js";
+import { dashOf, placesShown, wayTo } from "../src/watch-pages/live/looks/machines-car.js";
 import { bedWords, coopOf, flowerOf, soilsOf, tankOf } from "../src/watch-pages/live/looks/machines-garden.js";
 import { isStage, pillsOf } from "../src/watch-pages/live/looks/machines-health.js";
-import { moodWords, rakeWords, washOf } from "../src/watch-pages/live/looks/machines-home.js";
-import { beansOf, drinksShown, glassOf } from "../src/watch-pages/live/looks/machines-kitchen.js";
+import { moodWords, rakeWords,  } from "../src/watch-pages/live/looks/machines-home.js";
 import { machineOf, moment, spell } from "../src/watch-pages/live/looks/machines-kit.js";
 import { machinesLooks } from "../src/watch-pages/live/looks/machines.js";
 import { type LiveStillInput, liveDraw, livePicture } from "../src/watch-pages/live/still.js";
@@ -32,7 +31,6 @@ const one = (entity_id: string, state: string, attributes: Record<string, unknow
 const icons = { render: (name: string) => `[${name}]` } as unknown as NonNullable<LiveStillInput["icons"]>;
 type Size = readonly [number, number, number, number];
 const WIDE: Size = [12, 5, 361, 153];
-const SMALL: Size = [6, 7, 97, 110];
 
 interface Setup { with?: Record<string, readonly LiveEntity[]>; set?: Record<string, unknown>; size?: Size; device?: "iphone" | "watch"; label?: string }
 /** What a face draws of its own entity and those of its roles. */
@@ -55,7 +53,7 @@ beforeAll(() => loadLooks(51));
 describe("the family", () => {
   it("has a drawing for each look of the board, and no other, and each is a picture", () => {
     const ids = FACES.map((face) => face.id).sort();
-    expect(ids).toHaveLength(17);
+    expect(ids).toHaveLength(13);
     expect(Object.keys(machinesLooks.stills).sort()).toEqual(ids);
     expect([...machinesLooks.pictures!].sort()).toEqual(ids);
   });
@@ -95,7 +93,7 @@ describe("the family", () => {
   });
 
   it("is quiet and says Offline when it does not answer", () => {
-    const gone: readonly [string, string][] = [["cutglass", "sensor.a"], ["latticepie", "sensor.a"], ["dishsign", "sensor.a"], ["stepscale", "sensor.a"], ["washline", "sensor.a"], ["sandrake", "vacuum.a"], ["robotmood", "vacuum.a"], ["flipkey", "lock.a"], ["frostglass", "climate.a"], ["thirstbeds", "valve.a"], ["aquaglass", "light.a"], ["hencoop", "cover.a"], ["weeklids", "input_boolean.a"], ["nightdive", "sensor.a"]];
+    const gone: readonly [string, string][] = [["latticepie", "sensor.a"], ["dishsign", "sensor.a"], ["stepscale", "sensor.a"], ["sandrake", "vacuum.a"], ["robotmood", "vacuum.a"], ["flipkey", "lock.a"], ["thirstbeds", "valve.a"], ["aquaglass", "light.a"], ["hencoop", "cover.a"], ["weeklids", "input_boolean.a"]];
     for (const [face, id] of gone) {
       const picture = livePicture(input(face, one(id, "unavailable", { friendly_name: "Thing" })));
       expect(picture.cls, face).toContain("gone");
@@ -105,9 +103,9 @@ describe("the family", () => {
 });
 
 describe("a machine", () => {
-  const of = (state: string, roles: Record<string, readonly LiveEntity[]> = {}, minutes = 5) => { const own = one("sensor.m", state, {}, minutes); return machineOf(draw("washline", own, { with: roles }), own, NOW); };
+  const of = (state: string, roles: Record<string, readonly LiveEntity[]> = {}, minutes = 5) => { const own = one("sensor.m", state, {}, minutes); return machineOf(draw("dishsign", own, { with: roles }), own, NOW); };
   it("reads the words of the makers", () => {
-    expect([of("run").word, of("mainWash").word, of("Rinse").word, of("not_running").mode, of("Finished").mode, of("pause").mode, of("delayed start").mode, of("off").mode]).toEqual(["Running", "Washing", "Rinsing", "off", "done", "paused", "off", "off"]);
+    expect([of("run").mode, of("mainWash").mode, of("Rinse").mode, of("not_running").mode, of("Finished").mode, of("pause").mode, of("delayed start").mode, of("off").mode]).toEqual(["run", "run", "run", "off", "done", "paused", "off", "off"]);
   });
   it("knows how far it is by a percent, else by the time since it began", () => {
     expect(of("rinse", { done: [one("sensor.d", "63")] }).share).toBe(0.63);
@@ -121,29 +119,6 @@ describe("a machine", () => {
     expect(moment(new Date(2026, 11, 23, 20, 50), now)).toMatch(/^at 8:50/);
     expect(moment(new Date(2026, 11, 21, 20, 50), now)).toMatch(/^Monday, /);
     expect(moment(new Date(2026, 11, 3, 20, 50), now)).toMatch(/^on /);
-  });
-  it("hangs out the wash by how far it is, and all of it at the end", () => {
-    const wash = (state: string, roles: Record<string, readonly LiveEntity[]> = {}, device: "iphone" | "watch" = "iphone") => washOf(draw("washline", one("sensor.w", state), { with: roles, device }), NOW);
-    expect(wash("off")).toMatchObject({ hung: 0, line: "Empty" });
-    expect(wash("done")).toMatchObject({ hung: 8, line: "Done. Tap when you emptied it" });
-    expect(wash("done", {}, "watch")).toMatchObject({ hung: 5, line: "Done. Tap when empty" });
-    expect(wash("rinse", { done: [one("sensor.d", "63")] })).toMatchObject({ hung: 5, line: "Rinsing, 63%", big: "" });
-    expect(wash("rinse", { left: [one("sensor.l", "24", { device_class: "duration", unit_of_measurement: "min" })] })).toMatchObject({ big: "24 min", line: expect.stringMatching(/^Rinsing, done at /) });
-  });
-});
-
-describe("the kitchen", () => {
-  it("draws the glass of a drink, and shows the last one in the middle of a watch", () => {
-    expect(glassOf("Latte Macchiato")).toBe(glassOf("Latte"));
-    const all = ["Espresso", "Cortado", "Cappuccino", "Latte"].map((name) => ({ id: name, name, glass: glassOf(name) }));
-    expect(drinksShown(all, undefined, false)).toHaveLength(4);
-    expect(drinksShown(all, "Latte", true).map((drink) => drink.id)).toEqual(["Espresso", "Latte", "Cappuccino"]);
-    expect(drinksShown(all, "Espresso", true).map((drink) => drink.id)).toEqual(["Espresso", "Cortado", "Cappuccino"]);
-  });
-  it("reads five beans from a list or a number", () => {
-    expect(beansOf(one("select.b", "Strong", { options: ["Mild", "Normal", "Strong", "Extra Strong"] }))).toBe(4);
-    expect(beansOf(one("number.b", "3", { min: 1, max: 5, step: 1 }))).toBe(3);
-    expect(beansOf(one("select.b", "unavailable", {}))).toBeUndefined();
   });
 });
 
@@ -199,16 +174,6 @@ describe("the car", () => {
     const level = [one("sensor.b", "71", { device_class: "battery", unit_of_measurement: "%" })];
     expect(said("reachring", undefined, { with: { level, range: [one("sensor.r", "211", { unit_of_measurement: "mi" })] } })).toContain("Add places in Home Assistant");
     expect(said("reachring", undefined, { with: { level } })).toContain("|?|");
-  });
-  it("has frost only when it freezes, and says how warm it gets", () => {
-    const climate = (state: string, attributes: Record<string, unknown>) => one("climate.car", state, { hvac_modes: ["off", "heat_cool"], ...attributes });
-    const cold = one("sensor.out", "24", { device_class: "temperature", unit_of_measurement: "°F" });
-    const mild = one("sensor.out", "60", { device_class: "temperature", unit_of_measurement: "°F" });
-    const frost = (entity: LiveEntity, outside: LiveEntity) => frostOf(draw("frostglass", entity, { with: { outside: [outside] } }), NOW);
-    expect(frost(climate("off", { current_temperature: 24, temperature: 70 }), cold)).toMatchObject({ frosty: true, line: "24° outside, frost on the glass" });
-    expect(frost(climate("off", { current_temperature: 60, temperature: 70 }), mild)).toMatchObject({ frosty: false, line: "60° outside" });
-    expect(frost(climate("heat_cool", { current_temperature: 43, temperature: 70 }), cold)).toMatchObject({ phase: "warming", word: "Warming up", line: "To 70°", melted: 0.5 });
-    expect(frost(climate("heat_cool", { current_temperature: 70, temperature: 70 }), cold)).toMatchObject({ phase: "clear", melted: 1 });
   });
   it("swings the key out only when it is open", () => {
     expect(said("flipkey", one("lock.c", "locked", { friendly_name: "Kona Lock" }))).toContain("|Locked|");
@@ -274,9 +239,5 @@ describe("health", () => {
   });
   it("knows the words of a sleep tracker", () => {
     expect(["deep", "REM", "light", "awake", "AsleepCore", "on_leave", "7.5"].map(isStage)).toEqual([true, true, true, true, true, false, false]);
-    expect(said("nightdive", one("sensor.s", "7.5"))).toContain("No stages here");
-    expect(said("nightdive", one("sensor.s", "unknown"))).toContain("No sleep yet");
-    // The panel does not read the night, so it says no number of it.
-    expect(said("nightdive", one("sensor.s", "deep"))).not.toMatch(/\d+ (h|min)/);
   });
 });

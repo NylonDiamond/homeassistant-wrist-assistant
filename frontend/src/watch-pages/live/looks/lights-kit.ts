@@ -35,9 +35,6 @@ export function mix(from: string | Rgb, to: string | Rgb, f: number): string {
   return rgbCss([0, 1, 2].map((i) => a[i]! + (b[i]! - a[i]!) * clamp(f, 0, 1)));
 }
 
-/** The name of a color by its place on the wheel. */
-export const hueName = (hue: number): string => (hue < 15 || hue > 345 ? "Red" : hue < 45 ? "Orange" : hue < 70 ? "Yellow" : hue < 160 ? "Green" : hue < 200 ? "Aqua" : hue < 255 ? "Blue" : hue < 295 ? "Purple" : "Pink");
-
 /** The line of colors a finger walks along. */
 export const HUE_TRACK = `linear-gradient(90deg,${[0, 40, 60, 120, 180, 220, 280, 320, 340].map((h) => `hsl(${h} 90% 68%)`).join(",")})`;
 
@@ -49,10 +46,8 @@ export interface Lamp {
   /** It has a brightness. One without is at 100 while it is on. */
   dims: boolean;
   v: number;
-  /** It has warmth, or colors, to set. */
-  warm: boolean;
+  /** It has colors to set. */
   colors: boolean;
-  kelvin: number;
   rgb: Rgb;
   /** Where its color is on the wheel; undefined while it shines white. */
   hue: number | undefined;
@@ -65,14 +60,14 @@ const COLORS = ["hs", "rgb", "rgbw", "rgbww", "xy"];
 export function readLamp(entity: LiveEntity | undefined, name: string): Lamp {
   const one = lampOf(entity);
   const colors = listOf(entity, "supported_color_modes").some((mode) => COLORS.includes(mode));
-  return { on: one.on, gone: one.gone, dims: one.slides, v: one.v, warm: one.warm, colors, kelvin: one.kelvin, rgb: one.color, hue: one.on ? hueOf(entity) : undefined, name, icon: lampIcon(entity) ?? "lightbulb.fill" };
+  return { on: one.on, gone: one.gone, dims: one.slides, v: one.v, colors, rgb: one.color, hue: one.on ? hueOf(entity) : undefined, name, icon: lampIcon(entity) ?? "lightbulb.fill" };
 }
 
 /** A lamp of the mock's house: white by its warmth, or a color. */
 export const sample = (name: string, v: number, kelvin: number, more: Partial<Lamp> = {}): Lamp =>
-  ({ on: true, gone: false, dims: true, v, warm: true, colors: false, kelvin, rgb: kelvinRgb(kelvin), hue: undefined, name, icon: "lightbulb.fill", ...more });
-export const colored = (name: string, v: number, hue: number, saturation: number, light: number, more: Partial<Lamp> = {}): Lamp =>
-  sample(name, v, 2700, { warm: false, colors: true, hue, rgb: hslRgb(hue, saturation, light), ...more });
+  ({ on: true, gone: false, dims: true, v, colors: false, rgb: kelvinRgb(kelvin), hue: undefined, name, icon: "lightbulb.fill", ...more });
+export const colored = (name: string, v: number, hue: number, saturation: number, light: number): Lamp =>
+  sample(name, v, 2700, { colors: true, hue, rgb: hslRgb(hue, saturation, light) });
 
 /** The lamp of the tile, or the mock's good example. */
 export const lampIn = (t: LiveDraw, example: Lamp): Lamp => (t.sample ? { ...example, name: t.name } : readLamp(t.entity, t.name));
@@ -83,13 +78,6 @@ export const lum = (s: Lamp): number => (s.on ? 0.35 + 0.65 * amt(s) : 0);
 export const colorOf = (s: Lamp): string => rgbCss(s.rgb);
 export const valueOf = (s: Lamp): string => (s.gone ? "Offline" : !s.on ? "Off" : s.dims ? `${s.v}%` : "On");
 export const lampCls = (s: Lamp): string => (s.on ? "on" : s.gone ? "gone" : "");
-
-/** What a style that draws these looks itself shows of a lamp. */
-export const lampPlain = (t: LiveDraw, s: Lamp, more: Partial<LivePlain> = {}): LivePlain => ({
-  kind: { is: "level", share: s.gone || !s.dims ? undefined : amt(s) }, icon: t.icon === t.face.icon ? s.icon : t.icon, name: t.name,
-  value: s.gone ? "?" : s.on && s.dims ? String(s.v) : valueOf(s), unit: s.on && s.dims ? "%" : "", line: s.gone ? "Offline" : "",
-  tone: s.on ? "on" : "rest", light: s.on ? s.rgb : undefined, buttons: [], isGone: s.gone, ...more,
-});
 
 // ── several lamps ────────────────────────────────────────────────────────
 
@@ -188,10 +176,6 @@ export function middle(t: LiveDraw, value: unknown): TemplateResult {
 }
 export const largeValue = (s: Lamp): TemplateResult => (s.on && s.dims ? html`${s.v}<small>%</small>` : s.gone ? html`<span style="font-size:.72em">Offline</span>` : html`${valueOf(s)}`);
 
-/** The drawing at the left and the words beside it: a low tile, and a wide one
- * that would leave a drawing in its middle too small. */
-export const inOneLine = (b: LiveBox): boolean => b.low || b.w > b.h * 2.5;
-
 /** The name and the value beside a drawing `from` points wide, on a low tile. */
 export function beside(t: LiveDraw, s: Lamp, from: number): TemplateResult {
   const w = t.box.watch;
@@ -217,5 +201,5 @@ const STARS: readonly (readonly [number, number, number])[] = [
   [0.74, 0.08, 0.9], [0.83, 0.21, 1.1], [0.91, 0.11, 0.8], [0.96, 0.33, 0.9], [0.36, 0.38, 0.7], [0.11, 0.44, 0.8], [0.87, 0.42, 0.7],
 ];
 /** `words` keeps them off a line of words in the corner. */
-export const stars = (w: number, h: number, opacity: number, count = 15, words = false): string =>
-  `<g fill="#fff" opacity="${opacity}">${STARS.slice(0, count).filter(([x, y]) => !words || x > 0.42 || y > 0.35).map(([x, y, r]) => `<circle cx="${R(x * w)}" cy="${R(y * h)}" r="${R(r * 0.8)}"/>`).join("")}</g>`;
+export const stars = (w: number, h: number, opacity: number, count: number): string =>
+  `<g fill="#fff" opacity="${opacity}">${STARS.slice(0, count).map(([x, y, r]) => `<circle cx="${R(x * w)}" cy="${R(y * h)}" r="${R(r * 0.8)}"/>`).join("")}</g>`;

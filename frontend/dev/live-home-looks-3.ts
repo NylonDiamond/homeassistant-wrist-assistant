@@ -81,15 +81,12 @@ const OLD: readonly Row[] = [
   ["sensor.old_moon", "unavailable", "Old Moon Phase", { device_class: "enum" }, "yard"],
   ["sensor.old_alerts", "unavailable", "Old Weather Alerts", {}, "yard"],
   ["sensor.old_wind", "unavailable", "Old Wind Meter", WIND, "yard"],
-  ["sensor.old_season", "unavailable", "Old Season", { device_class: "enum" }, "yard"],
 ];
 
 export const LOOKS_3_ROWS: readonly Row[] = [
   // safety
   ["alarm_control_panel.house", "armed_away", "House Alarm", ARMS, "hall"],
-  ["alarm_control_panel.studio", "armed_night", "Studio Alarm", ARMS, "office"],
   ["alarm_control_panel.cabin", "armed_night", "Cabin Alarm", ARMS, "yard"],
-  ["alarm_control_panel.workshop", "disarmed", "Workshop Alarm", ARMS, "garage"],
   ["binary_sensor.front_door", "off", "Front Door", { device_class: "door" }, "hall"],
   ["binary_sensor.back_door", "off", "Back Door", { device_class: "door" }, "laundry"],
   // outside: the big door of the garage stands open
@@ -138,7 +135,6 @@ export const LOOKS_3_ROWS: readonly Row[] = [
   ["sensor.water_meter", "93762", "Water", counts("water", "gal"), "basement", "water"],
   ["sensor.gas_meter", "54002", "Gas", counts("gas", "ft³"), "basement"],
   ["sensor.internet_data_used", "912", "Internet Data Used", counts("data_size", "GB"), "office"],
-  ["input_number.internet_limit", "1200", "Internet Limit", { min: 200, max: 2000, step: 50, unit_of_measurement: "GB", icon: "mdi:flag" }, "office"],
   ["sensor.power_bill", "84", "Power Bill", MONEY, "basement"],
   ["input_number.power_bill_limit", "120", "Power Bill Limit", { min: 40, max: 240, step: 5, unit_of_measurement: "USD", icon: "mdi:flag" }, "basement"],
   ["switch.car_charger", "on", "Car Charger", { icon: "mdi:ev-station" }, "garage", "charger"],
@@ -155,7 +151,6 @@ export const LOOKS_3_ROWS: readonly Row[] = [
   ["weather.harbor", "pouring", "Harbor", { temperature: 41, apparent_temperature: 33, temperature_unit: "°F", humidity: 93, pressure: 29.62, pressure_unit: "inHg", wind_speed: 24, wind_gust_speed: 38, wind_bearing: "NW", wind_speed_unit: "mph", cloud_coverage: 100, precipitation_unit: "in", supported_features: 3 }, "yard"],
   ["weather.mountain", "snowy", "Mountain", { temperature: 24, temperature_unit: "°F", humidity: 88, wind_speed: 5, wind_bearing: 40, wind_speed_unit: "mph", precipitation_unit: "in", supported_features: 4 }, "yard"],
   ["sensor.outside_temperature", "63", "Outside Temperature", TEMP, "yard", "station"],
-  ["sensor.outside_pressure", "29.62", "Outside Pressure", { ...IN, device_class: "atmospheric_pressure", unit_of_measurement: "inHg" }, "yard", "station"],
   ["sensor.outside_wind_speed", "11", "Outside Wind Speed", WIND, "yard", "station"],
   ["sensor.outside_wind_gusts", "19", "Outside Wind Gusts", WIND, "yard", "station"],
   ["sensor.outside_wind_direction", "315", "Outside Wind Direction", { state_class: "measurement_angle", device_class: "wind_direction", unit_of_measurement: "°" }, "yard", "station"],
@@ -166,14 +161,6 @@ export const LOOKS_3_ROWS: readonly Row[] = [
   // its state says the next turn, its attributes the two after it
   ["sensor.noaa_tides", "High tide at 1:12 AM", "Harbor Tides", { low_tide_time: clock(at(1, 7, 25)), low_tide_height: 0.8, high_tide_time: clock(at(1, 13, 37)), high_tide_height: 7.6, icon: "mdi:waves" }, "yard"],
   ["sensor.moon_phase", "waxing_gibbous", "Moon Phase", { device_class: "enum", options: ["new_moon", "waxing_crescent", "first_quarter", "waxing_gibbous", "full_moon", "waning_gibbous", "last_quarter", "waning_crescent"] }, "yard"],
-  ["sensor.season", "winter", "Season", { device_class: "enum", options: ["spring", "summer", "autumn", "winter"] }, "yard"],
-  ["sensor.nws_alerts", "1", "Weather Alerts", { ...IN, unit_of_measurement: "Alerts", icon: "mdi:alert", Alerts: [{
-    Event: "Winter Storm Warning", Severity: "Severe", Certainty: "Likely", Status: "Actual", Type: "Alert",
-    Sent: ago(340), Onset: at(1, 18).toISOString(), Ends: at(2, 6).toISOString(), Expires: at(2, 6).toISOString(),
-    AreasAffected: "Harbor County", Headline: "Winter Storm Warning from 6 PM until 6 AM",
-    Description: "Up to 8 inches of snow and wind up to 40 mph. Roads will be slippery.", Instruction: "Stay home if you can." }] }, "yard"],
-  // a good day: no warning
-  ["sensor.harbor_warning_level", "0", "Harbor Warning Level", { ...IN, region_name: "Harbor", warning_count: 0, icon: "mdi:close-octagon-outline" }, "yard"],
   ...OLD,
 ];
 
@@ -182,11 +169,7 @@ export const LOOKS_3_HIDDEN = Object.fromEntries(OLD.map(([id, , , , area]) => [
 
 /** Where the mocks show one look with several things. */
 export const LOOKS_3_ENTITIES: Readonly<Record<string, readonly string[]>> = {
-  steelsafe: ["alarm_control_panel.house", "alarm_control_panel.studio"],
   keyswitch: ["alarm_control_panel.cabin", "alarm_control_panel.house"],
-  guarddog: ["alarm_control_panel.studio", "alarm_control_panel.workshop"],
-  laserbeams: ["alarm_control_panel.house", "alarm_control_panel.workshop"],
   umbrella: ["weather.harbor", "weather.home"],
-  snowglobe: ["weather.mountain", "weather.home"],
   windsock: ["sensor.outside_wind_speed", "weather.harbor"],
 };

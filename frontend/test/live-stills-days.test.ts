@@ -11,7 +11,7 @@ import { liveDraw } from "../src/watch-pages/live/still.js";
 import { leavesOf, plantsOf, poolWords } from "../src/watch-pages/live/things-water.js";
 import { bowlOf, mealsOf, parcelsIn, printOf } from "../src/watch-pages/live/things.js";
 import { batteriesOf, megabits, speedWords } from "../src/watch-pages/live/upkeep.js";
-import { namesThatFit, nurseryOf } from "../src/watch-pages/live/upkeep-nursery.js";
+import { namesThatFit,  } from "../src/watch-pages/live/upkeep-updates.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
 import { newWatchLiveTile } from "../src/watch-pages/tile-new.js";
 
@@ -235,22 +235,6 @@ describe("upkeep", () => {
     expect(other).not.toContain(">Update<");
     expect(other).toContain("Lock 1.5");
     expect(namesThatFit(["Home Assistant", "Front Door Lock", "Thermostat"], 200, 12.5)).toBe("Home Assistant and 2 more");
-  });
-
-  it("says asleep only where something knows it", () => {
-    const at = NOW.getTime();
-    expect(nurseryOf(one("binary_sensor.baby_asleep", "on", {}, 80), undefined, undefined, 60, at)).toMatchObject({ words: "Asleep", minutes: 80 });
-    expect(nurseryOf(undefined, one("binary_sensor.cry", "off", {}, 90), one("binary_sensor.m", "off", {}, 80), 60, at)).toMatchObject({ words: "Quiet", minutes: 80, loud: false });
-    expect(nurseryOf(undefined, one("sensor.db", "72", {}, 1), undefined, 60, at)).toMatchObject({ words: "Loud now", baby: "up", loud: true });
-    // Who is in the crib is drawn only where something says it.
-    expect(nurseryOf(undefined, one("binary_sensor.cry", "off", {}, 1), undefined, 60, at).baby).toBeUndefined();
-    expect(nurseryOf(one("binary_sensor.baby_asleep", "off", {}, 5), undefined, undefined, 60, at)).toMatchObject({ words: "Awake", baby: "up" });
-    expect(nurseryOf(one("binary_sensor.baby_asleep", "on", {}, 5), one("binary_sensor.cry", "on", {}, 1), undefined, 60, at).words).toBe("Crying now");
-    expect(nurseryOf(undefined, one("sensor.db", "35", {}, 1), undefined, 60, at)).toMatchObject({ words: "Quiet", minutes: undefined });
-    expect(nurseryOf(undefined, undefined, undefined, 60, at).words).toBe("");
-    const camera = drawn("nursery", { with: { camera: ["camera.a"] } }, [named("camera.a", "idle", "Nursery", { entity_picture: "/api/a" })]);
-    expect(camera).toContain("/api/a");
-    expect(camera).not.toMatch(/Asleep|Quiet|<circle cx="118"/);
   });
 
   it("leaves a name whole that is only the word it would lose", () => {

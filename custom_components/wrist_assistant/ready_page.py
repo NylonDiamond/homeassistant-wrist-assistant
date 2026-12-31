@@ -544,12 +544,31 @@ def _energy_settings(hass: Any) -> Any:
     return as_before(getattr(getattr(hass, "data", {}).get("energy_manager"), "data", None))
 
 
-def live_home(hass: Any, rows: list[dict[str, Any]], states: dict[str, dict[str, Any]]) -> Any:
+def live_home(
+    hass: Any, rows: list[dict[str, Any]], states: dict[str, dict[str, Any]], hourly: Collection[str] = ()
+) -> Any:
     """The home as the pages of live tiles read it (``live_home.Home``)."""
     from .home_areas import home_areas, home_floors
     from .live_home import Home
 
-    return Home(rows, states, home_areas(hass), home_floors(hass), _energy_settings(hass), _book_ids(hass))
+    return Home(rows, states, home_areas(hass), home_floors(hass), _energy_settings(hass), _book_ids(hass), hourly)
+
+
+# The pages with a tile of what power costs in the next hours.
+HOURLY_PAGE_IDS = ("laundry", "sunpower")
+
+
+async def async_hourly(hass: Any, kind: Any) -> frozenset[str]:
+    """What :func:`build_ready_page` has to know before it makes a page of
+    ``kind`` and may not wait for: the price of the home's power, when it
+    changes through the day (``prices.async_has_hours``). Empty for a page with
+    no tile of it."""
+    if kind not in HOURLY_PAGE_IDS:
+        return frozenset()
+    from .prices import async_has_hours
+
+    found = [row["id"] for row in live_home(hass, *_home(hass)).found("cheaphills", "price")]
+    return frozenset([one for one in found if await async_has_hours(hass, one)])
 
 
 def _book_ids(hass: Any) -> dict[str, list[str]] | None:
@@ -683,6 +702,7 @@ def build_ready_page(
     newer: bool = False,
     looks: bool = False,
     subjects: bool = False,
+    hourly: Collection[str] = (),
 ) -> dict[str, Any]:
     """The page itself, for one kind of device (``device_kind``: ``watch``,
     ``iphone`` or ``ipad``, which has a few pages more). ``kind`` ``room`` needs ``area_id``, and takes
@@ -701,7 +721,8 @@ def build_ready_page(
     :func:`device_draws_live` with nothing said. ``looks`` says the same of
     ``live_pages.LOOKS_PAGE_IDS`` (:func:`device_draws_looks`), and
     ``subjects`` of ``live_pages.SUBJECTS_PAGE_IDS``
-    (:func:`device_draws_subjects`)."""
+    (:func:`device_draws_subjects`). ``hourly`` is what :func:`async_hourly`
+    answered for this ``kind``."""
     if not isinstance(device_kind, str) or device_kind not in SCREEN_ROWS:
         raise ReadyPageError("invalid", "device_kind must be watch, iphone or ipad")
     from .home_areas import home_areas
@@ -713,7 +734,7 @@ def build_ready_page(
     ):
         raise ReadyPageError("invalid", "entity_ids must be a list of entity ids")
     if device_kind == "ipad":
-        return _build_pad_page(hass, kind, page_id, new_id, name, area_id, entity_ids, live, newer, looks, subjects)
+        return _build_pad_page(hass, kind, page_id, new_id, name, area_id, entity_ids, live, newer, looks, subjects, hourly)
     rows, states = _home(hass)
     if kind == "room":
         area = next((a for a in home_areas(hass) if a["id"] == area_id), None)
@@ -774,7 +795,7 @@ def build_ready_page(
     ):
         raise ReadyPageError("app_too_old", "This page needs a newer HouseLit")
     page = live_page(
-        live_home(hass, rows, states),
+        live_home(hass, rows, states, hourly),
         kind,
         page_id,
         new_id,
@@ -800,6 +821,7 @@ def _build_pad_page(
     newer: bool,
     looks: bool,
     subjects: bool,
+    hourly: Collection[str],
 ) -> dict[str, Any]:
     """:func:`build_ready_page` for an iPad: a layout of its own, or the
     iPhone's page made to fill. No iPad page is made for an app that draws no
@@ -812,11 +834,11 @@ def _build_pad_page(
         return filled(
             build_ready_page(
                 hass, kind, page_id, new_id, name=name, area_id=area_id, entity_ids=entity_ids,
-                live=live, newer=newer, looks=looks, subjects=subjects,
+                live=live, newer=newer, looks=looks, subjects=subjects, hourly=hourly,
             )
         )
     page = pad_page(
-        live_home(hass, *_home(hass)),
+        live_home(hass, *_home(hass), hourly),
         kind,
         page_id,
         new_id,

@@ -65,8 +65,6 @@ export interface LiveEnergyView {
    * here is what the tile asks for: it needs no list of its own. */
   past: (need: LiveEnergyNeed) => ReadonlyMap<string, LiveSlots> | undefined;
   now: Date;
-  /** kWh the tile's own battery holds, where the settings say it. */
-  holds?: number | undefined;
 }
 
 /** What a drawer is given. */

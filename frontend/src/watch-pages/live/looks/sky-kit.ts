@@ -48,12 +48,6 @@ export function ramp(steps: Ramp, x: number): string {
   const [a, b] = [steps[i]!, steps[i + 1]!];
   return mix(a[1], b[1], (x - a[0]) / (b[0] - a[0]));
 }
-/** The same for numbers. */
-export function slope(steps: readonly (readonly [number, number])[], x: number): number {
-  const i = place(steps, x);
-  const [a, b] = [steps[i]!, steps[i + 1]!];
-  return lerp(a[1], b[1], clamp((x - a[0]) / (b[0] - a[0]), 0, 1));
-}
 
 type Stop = readonly [at: number, color: string, opacity?: number];
 const stopsOf = (stops: readonly Stop[]) => stops.map(([at, color, opacity]) => `<stop offset="${at}" stop-color="${color}"${opacity === undefined ? "" : ` stop-opacity="${opacity}"`}/>`).join("");
@@ -135,8 +129,6 @@ export interface Air {
   celsius: boolean;
   hour: number;
   up: boolean;
-  /** Miles an hour. */
-  wind: number;
 }
 
 /** A weather that says nothing at all. A word nobody knows beside its degrees is
@@ -150,8 +142,7 @@ export function airOf(t: LiveDraw, now = new Date()): Air {
   const celsius = (own === undefined ? textOf(t.entity, "temperature_unit") : textOf(own, "unit_of_measurement")) === "°C";
   const is = kindOf(t.entity?.state);
   const { hour, up } = dayTime(t, now);
-  const wind = knots(numberOf(t.entity, "wind_speed") ?? 0, textOf(t.entity, "wind_speed_unit")) * 1.151;
-  return { gone, kind: is, word: wordOf(is, up), deg, warm: deg === undefined ? undefined : celsius ? deg * 1.8 + 32 : deg, celsius, hour, up, wind };
+  return { gone, kind: is, word: wordOf(is, up), deg, warm: deg === undefined ? undefined : celsius ? deg * 1.8 + 32 : deg, celsius, hour, up };
 }
 const wordOf = (kind: Kind, up: boolean): string => (kind.clear ? (up ? "Sunny" : "Clear") : kind.word);
 
@@ -206,9 +197,6 @@ export function spellOf(t: LiveDraw, now = new Date()): Spell | null | undefined
 }
 /** "6 PM". */
 export const hourAt = (at: Date): string => hourWords(at.getHours() + at.getMinutes() / 60);
-
-/** "today" until five, then "tonight". */
-export const todayWord = (hour: number): string => (hour < 17 ? "today" : "tonight");
 
 /** The middle of each step of Beaufort. */
 const BEAUFORT = [0, 2, 5, 8.5, 13.5, 19, 24.5, 30.5, 37, 44, 51.5, 59.5, 66];

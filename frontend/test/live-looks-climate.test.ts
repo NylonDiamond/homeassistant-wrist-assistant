@@ -7,7 +7,7 @@ import { LIVE_FACES, type LiveEntity, liveFace } from "../src/watch-pages/live-t
 import { loadLooks } from "../src/watch-pages/live/looks/index.js";
 import { airOf, blowOf } from "../src/watch-pages/live/looks/climate-air.js";
 import { contrast, inkOn, spread, warmColor, warmStops } from "../src/watch-pages/live/looks/climate-parts.js";
-import { airRow, feltWords, sideOf } from "../src/watch-pages/live/looks/climate-scenes.js";
+import { airRow, sideOf } from "../src/watch-pages/live/looks/climate-scenes.js";
 import { climateLooks } from "../src/watch-pages/live/looks/climate.js";
 import { liveDraw, liveIsExample, livePicture } from "../src/watch-pages/live/still.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
@@ -40,7 +40,7 @@ const F = { min_temp: 45, max_temp: 95, target_temp_step: 1, supported_features:
 const C = { min_temp: 7, max_temp: 35, target_temp_step: 0.5, supported_features: 1, hvac_modes: ["off", "heat"] };
 const heat = (now: number, to: number, more: Record<string, unknown> = {}) => entity("climate.t", "heat", { ...F, current_temperature: now, temperature: to, hvac_action: to > now ? "heating" : "idle", ...more });
 const GONE = entity("climate.t", "unavailable", { friendly_name: "Office" });
-const HEATS = ["radiator", "galileo", "warmwords", "cozycat", "acribbons", "paintcard", "heatroller", "colorchip", "knitblanket", "twoneedles", "heatclothes"];
+const HEATS = ["radiator", "warmwords", "acribbons", "heatroller", "colorchip", "knitblanket"];
 
 beforeAll(() => loadLooks(43));
 
@@ -82,9 +82,9 @@ describe("every one of them", () => {
       expect(words, id).toMatch(/No answer|Offline/);
       expect(all, id).not.toContain("clud");
       if (id !== "colorchip" && id !== "warmwords") expect(cls, id).toBe("clna");
-      if (!["galileo", "heatroller", "knitblanket", "twoneedles"].includes(id)) expect(words, id).not.toMatch(/\d/);
+      if (!["heatroller", "knitblanket"].includes(id)) expect(words, id).not.toMatch(/\d/);
     }
-    for (const [id, one] of [["paperfan", "fan.t"], ["hazeview", "fan.t"], ["glasskettle", "water_heater.t"], ["fogwindow", "humidifier.t"]] as const) {
+    for (const [id, one] of [["hazeview", "fan.t"], ["glasskettle", "water_heater.t"], ["fogwindow", "humidifier.t"]] as const) {
       const { words, cls } = says(id, entity(one, "unavailable"));
       expect([words, cls], id).toEqual([expect.stringMatching(/No answer|Offline/), "clna"]);
       expect(words, id).not.toMatch(/\d/);
@@ -114,17 +114,6 @@ describe("a thermostat", () => {
     expect([lit(cools), ember(cools)]).toEqual([0, 0]);
   });
 
-  it("puts its balls around the target, and around the room with no ring while it is off", () => {
-    const balls = (one: LiveEntity, watch = false) => [...says("galileo", one, {}, [], watch).all.matchAll(/font-weight="700"[^>]*>([\d.]+)</g)].map((m) => Number(m[1]));
-    expect(balls(heat(67, 70))).toEqual([66, 68, 70, 72, 74]);
-    expect(balls(heat(67, 70), true)).toEqual([68, 70, 72, 74]);
-    expect(balls(heat(19, 21, C))).toEqual([19, 20, 21, 22, 23]);
-    const off = entity("climate.t", "off", { ...F, current_temperature: 61 });
-    expect(balls(off)).toEqual([57, 59, 61, 63, 65]);
-    expect(says("galileo", off).all).not.toContain('r="15.1"');
-    expect(says("galileo", heat(67, 70)).all).toContain('r="15.1"');
-  });
-
   it("tells it in words, by how far the room is from the target", () => {
     const word = (one: LiveEntity) => says("warmwords", one).words.split(".")[0];
     expect([60, 64, 69, 73, 76].map((now) => word(heat(now, 70, { hvac_action: "idle" })))).toEqual(["Cold", "Cold", "Warm enough", "A bit warm", "Too warm"]);
@@ -138,30 +127,11 @@ describe("a thermostat", () => {
     expect(says("warmwords", entity("climate.t", "heat", { ...F, temperature: 60 }), {}, [], true).words).toContain("Thing set to 60°");
   });
 
-  it("opens the nearest paint card with the real target on it", () => {
-    const open = (one: LiveEntity) => /class=o[^>]*>/.exec(says("paintcard", one).all)?.[0];
-    expect(says("paintcard", heat(66, 67)).words).toMatch(/67° ?Linen/);
-    expect(says("paintcard", heat(66, 80)).words).toMatch(/80° ?Paprika/);
-    expect(says("paintcard", heat(19, 21, C)).words).toMatch(/21° ?Honey/);
-    expect(open(entity("climate.t", "off", { ...F, current_temperature: 66 }))).toBeUndefined();
-    // One it cannot reach is left out.
-    expect((says("paintcard", heat(66, 68, { max_temp: 72 })).all.match(/<i /g) ?? []).length).toBe(6);
-  });
-
   it("rolls by its own steps and ends where it ends", () => {
     const wheel = (one: LiveEntity) => [...says("heatroller", one).all.matchAll(/letter-spacing="-.8"[^>]*>([\d.]+)</g)].map((m) => Number(m[1]));
     expect(wheel(heat(68, 72))).toEqual([69, 70, 71, 72, 73, 74, 75]);
     expect(wheel(heat(19, 21, C))).toEqual([19.5, 20, 20.5, 21, 21.5, 22, 22.5]);
     expect(wheel(heat(68, 95))).toEqual([92, 93, 94, 95]);
-  });
-
-  it("wears what the person set, else what suits a home in °C", () => {
-    const wears = (one: LiveEntity, set?: string[]) => says("heatclothes", one, set === undefined ? {} : { set: { clothes: set } }).words;
-    expect(wears(heat(64, 66))).toMatch(/Sweater weather$/);
-    expect(wears(heat(64, 64))).toMatch(/Coat weather$/);
-    expect(wears(heat(18, 21, C))).toMatch(/Shirt weather$/);
-    expect(wears(heat(64, 66), ["Robe=60", "Hoodie=67"])).toMatch(/Hoodie weather$/);
-    expect(wears(entity("climate.t", "off", { ...F, current_temperature: 64 }))).toBe("Thing Off, 64°");
   });
 });
 
@@ -177,15 +147,6 @@ describe("a room's own warmth", () => {
       const ground = warmColor(v, warmStops(false));
       expect(contrast(inkOn(ground), ground), String(v)).toBeGreaterThan(4.5);
     }
-  });
-
-  it("makes the cat curl up, sit or stretch, and a sensor's cat has no slide", () => {
-    const cat = (now: number, set = {}) => says("cozycat", entity("sensor.t", String(now), { device_class: "temperature", unit_of_measurement: "°F" }), { set });
-    expect([cat(65).words, cat(68).words, cat(71).words]).toEqual(["65° Thing Curled up, it is cold", "68° Thing Cozy, just right", "71° Thing All stretched out"]);
-    expect(cat(65, { low: 60 }).words).toContain("Cozy, just right");
-    expect(cat(65).all).not.toContain("clud");
-    expect(says("cozycat", heat(64, 65)).all).toContain("clud");
-    expect(says("cozycat", heat(64, 65)).words).toContain("Cold, heating to 65°");
   });
 
   it("shows a chip's arrow only while it heats or cools", () => {
@@ -204,14 +165,6 @@ describe("a room's own warmth", () => {
 });
 
 describe("air", () => {
-  it("feels as its warmth and its humidity say together", () => {
-    expect([[60, 30], [60, 65], [60, 50], [80, 60], [80, 40], [70, 30], [70, 65], [70, 48]].map(([t, h]) => feltWords(t, h, 67, 74)))
-      .toEqual(["Cold and dry", "Cold and damp", "A bit cold", "Muggy", "Too warm", "Too dry", "Too humid", "Comfortable"]);
-    expect([feltWords(60, undefined, 67, 74), feltWords(undefined, 70, 67, 74)]).toEqual(["A bit cold", "Too humid"]);
-    const dry = says("twoneedles", heat(70, 70), {}, [], true);
-    expect(dry.words).toMatch(/70°/);
-  });
-
   it("blows the ribbons by the place of the speed in the list", () => {
     const fan = (fan_mode: string | undefined, fan_modes = ["auto", "quiet", "low", "high"]) => blowOf(entity("climate.t", "cool", { fan_mode, fan_modes }));
     expect([fan("quiet").hard, fan("high").hard, fan("auto").hard, fan("on", ["auto", "on"]).hard]).toEqual([0.34, 1, 0.62, 1]);
@@ -233,12 +186,6 @@ describe("air", () => {
     walk(livePicture(given("acribbons", one.entity_id, [12, 6], {}, [one])).body);
     expect(markup.length).toBeGreaterThan(0);
     expect(markup.join("")).not.toMatch(/<b>x|<i>/);
-  });
-
-  it("opens the fan as far as it blows, or half way in a preset", () => {
-    expect(says("paperfan", entity("fan.t", "on", { percentage: 66, supported_features: 1 })).words).toBe("66 % Thing");
-    expect(says("paperfan", entity("fan.t", "on", { percentage: null, preset_mode: "night_wind", supported_features: 9 })).words).toBe("Night wind Thing");
-    expect(says("paperfan", entity("fan.t", "off", { percentage: 0, supported_features: 1 })).words).toBe("Off Thing");
   });
 
   it("says what the water heater does, and draws no number nobody tells", () => {

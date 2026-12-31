@@ -1,17 +1,17 @@
 // The stills with keys to press: the slim remote (13D), the number keys (13G),
-// the color card (13H), the game pad (13L) and the wall keys (13N).
+// the color card (13H) and the wall keys (13N).
 
-import { type TemplateResult, html, nothing, svg } from "lit";
+import { type TemplateResult, html, nothing } from "lit";
 import { liveCountKey } from "../../live-answers.js";
 import type { LiveEntity } from "../../live-tiles.js";
 import { line } from "../fit.js";
-import { type LiveDraw, type LiveStill, artId, clamp, isGone, numberOf } from "../kit.js";
+import { type LiveDraw, type LiveStill, clamp, isGone } from "../kit.js";
 import { hueOf } from "../lights.js";
 import { lampOf } from "../room.js";
 import { partName } from "../switch-parts.js";
-import { listOf, plainName, textOf } from "../words.js";
+import { listOf, textOf } from "../words.js";
 import { channelIn } from "./screens-tv.js";
-import { LIVE_SAMPLE, type Tv, bare, can, drawing, f1, lg, raw, rg, tvOf, tvSample } from "./screens-kit.js";
+import { LIVE_SAMPLE, type Tv, bare, can, f1, raw, tvOf, tvSample } from "./screens-kit.js";
 
 // ── what a remote and a pad share ────────────────────────────────────────
 
@@ -189,57 +189,6 @@ export const colorcard: LiveStill = (t) => {
   };
 };
 
-// ── the game pad ─────────────────────────────────────────────────────────
-
-const BODY = "M74 12C100 8 118 15 136 17H225C243 15 261 8 287 12 326 18 342 62 353 114 362 160 348 184 323 182 296 180 286 143 258 140 225 137 136 137 103 140 75 143 65 180 38 182 13 184-1 160 8 114 19 62 35 18 74 12z";
-const LETTERS = [["Y", 0], ["B", 90], ["A", 180], ["X", 270]] as const;
-
-interface PadWords { letters: boolean; game: string; word: string }
-function padWords(t: LiveDraw, pad: Pad): PadWords {
-  const w = t.box.watch;
-  if (t.sample) return { letters: true, game: "Orbit Nine", word: w ? "On" : "Battery 70%" };
-  const battery = t.role("battery")[0];
-  const charge = isGone(battery) ? undefined : numberOf(battery);
-  const game = pad.on && pad.tv !== undefined && pad.tv.title !== "" ? pad.tv.title : t.name;
-  const app = pad.tv?.app ?? "";
-  const word = pad.gone ? "Offline" : !pad.on ? (w ? "Off" : "Off, tap to turn on") : w ? "On" : charge !== undefined ? `Battery ${Math.round(charge)}%` : app !== "" && app !== game ? app : "On";
-  return { letters: [pad.remote, pad.player].some((one) => /\bxbox\b/.test(plainName(one))), game, word };
-}
-
-export const gamepad: LiveStill = (t) => {
-  const b = t.box;
-  const { watch: w, w: W, h: H } = b;
-  const pad = padOf(t, tvSample({ scene: 5 }));
-  const s = padWords(t, pad);
-  const id = artId("gp");
-  const on = pad.on;
-  const [kx, ky] = [W / 361, H / 186];
-  const D = w ? 32 : 48;
-  const dx = w ? 50 : 83;
-  const dy = (w ? 46 : 74) * (w ? H / 110 : ky);
-  const ex = W - dx;
-  const a = D * .33;
-  const [br, bo, hr] = w ? [12.5, 21, 14] : [17.5, 30, 19];
-  const hx = W / 2;
-  const hy = (w ? 35 : 50) * (w ? H / 110 : ky);
-  const arms = DIRS.map(([, deg]) => `<g transform="translate(${dx} ${f1(dy)})"><path d="M${f1(-a)} ${f1(-a * .9)}V${f1(-D + 4)}Q${f1(-a)} ${-D} ${f1(-a + 4)} ${-D}H${f1(a - 4)}Q${f1(a)} ${-D} ${f1(a)} ${f1(-D + 4)}V${f1(-a * .9)}L0 0z" fill="url(#${id}k)" stroke="#fff" stroke-opacity=".22" transform="rotate(${deg})"/><path d="M${f1(-a * .42)} ${f1(-D * .62)}L0 ${f1(-D * .76)}L${f1(a * .42)} ${f1(-D * .62)}z" fill="#fff" opacity=".7" transform="rotate(${deg})"/></g>`).join("");
-  const places = LETTERS.map(([letter, deg]) => ({ letter, x: ex + Math.sin((deg * Math.PI) / 180) * bo, y: dy - Math.cos((deg * Math.PI) / 180) * bo, color: letter === "A" ? "#7fdcff" : "#eef0f5" }));
-  // A box without letters has the four as what they do.
-  const signs: Readonly<Record<string, string>> = { A: "checkmark", B: "arrow.uturn.backward", X: pad.play, Y: "line.3.horizontal" };
-  const sign = w ? 13 : 17;
-  const side = dx + D - 2;
-  const px = W - 2 * side - 2;
-  return {
-    cls: `clear${on ? " on" : ""}${pad.gone ? " gone" : ""}`, vars: "--c:#54c7ff",
-    body: html`${drawing(b, raw(`<defs>${lg(`${id}b`, [0, "#7d838f"], [.3, "#565b66"], [1, "#2a2d34"])}${lg(`${id}k`, [0, "#33363e"], [1, "#15161a"])}${lg(`${id}e`, [0, "#fff", .75], [1, "#fff", .05])}${rg(`${id}h`, "", [0, "#fff"], [.5, "#9fe3ff"], [1, "#2f9be0"])}${rg(`${id}w`, "", [0, "#54c7ff", .7], [1, "#54c7ff", 0])}${lg(`${id}u`, [0, "#24262c"], [1, "#3b3f48"])}<clipPath id="${id}c"><path d="${BODY}" transform="scale(${kx.toFixed(3)} ${ky.toFixed(3)})"/></clipPath></defs>
-<g transform="scale(${kx.toFixed(3)} ${ky.toFixed(3)})"><path d="M62 5h44q9 0 12 13H50q3-13 12-13zM255 5h44q9 0 12 13h-68q3-13 12-13z" fill="#3a3d46" stroke="#fff" stroke-opacity=".25"/><path d="${BODY}" fill="url(#${id}b)"/><path d="M9 114C20 62 36 19 74 13 100 9 118 16 136 18H225C243 16 261 9 287 13 325 19 341 62 352 114" fill="none" stroke="url(#${id}e)" stroke-width="1.6"/><path d="M13 122C4 160 16 178 38 177 60 175 70 141 103 137 82 117 44 108 13 122zM348 122C357 160 345 178 323 177 301 175 291 141 258 137 279 117 317 108 348 122z" fill="#0b0c0f" opacity=".3"/><path d="M8 118C-1 160 13 182 38 181 65 179 75 142 103 139 136 136 225 136 258 139 286 142 296 179 323 181 348 182 362 160 353 118" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="2"/></g>
-<g clip-path="url(#${id}c)">${[dx, ex].map((x) => `<circle cx="${f1(x)}" cy="${f1(dy)}" r="${D + (w ? 4 : 6)}" fill="url(#${id}u)" stroke="#fff" stroke-opacity=".1"/>`).join("")}</g>${arms}<circle cx="${dx}" cy="${f1(dy)}" r="${f1(a * .55)}" fill="#0b0c0e"/>
-${places.map(({ x, y, letter, color }) => `<circle cx="${f1(x)}" cy="${f1(y + 1.6)}" r="${br}" fill="#000" opacity=".5"/><circle cx="${f1(x)}" cy="${f1(y)}" r="${br}" fill="url(#${id}k)" stroke="#fff" stroke-opacity=".18"/>${s.letters ? `<text x="${f1(x)}" y="${f1(y + (w ? 5 : 6.4))}" text-anchor="middle" font-size="${w ? 14 : 18}" font-weight="700" fill="${color}">${letter}</text>` : ""}`).join("")}
-${on ? `<circle cx="${f1(hx)}" cy="${f1(hy)}" r="${f1(hr * 1.9)}" fill="url(#${id}w)"/>` : ""}<circle cx="${f1(hx)}" cy="${f1(hy)}" r="${hr}" fill="${on ? `url(#${id}h)` : "#17181c"}" stroke="#fff" stroke-opacity=".3"/>`),
-      s.letters ? "" : places.map(({ x, y, letter, color }) => svg`<g transform=${`translate(${f1(x - sign / 2)} ${f1(y - sign / 2)})`} style=${`color:${color}`}>${t.symbol(signs[letter]!, sign)}</g>`),
-      svg`<g transform=${`translate(${f1(hx - hr * .5)} ${f1(hy - hr * .5)})`} style=${`color:${on ? "#0b3350" : "#fff"}`}>${t.symbol(on ? "house.fill" : "power", hr)}</g>`)}<div class="cn" style=${`left:${side}px;right:${side}px;top:${f1(hy + (w ? 19 : 40))}px`}>${w ? line("sub ink", s.word, px, 11.5, "color:#fff") : html`${line("nm ink", s.game, px, 14.5)}${line("sub ink", s.word, px, 12.5, "color:#ffffffc8")}`}</div>`,
-  };
-};
 // ── the wall keys ────────────────────────────────────────────────────────
 
 /** When a key ran last: a scene and a button are that time themselves, a script
@@ -280,7 +229,6 @@ export const KEYS_STYLES = `
 .k-channelpad .ky,.k-colorcard .ky{position:absolute;display:grid;place-items:center}.k-channelpad .ky i{border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:600;background:radial-gradient(circle at 40% 24%,#7a7167,#4a433c 45%,#2b2622);box-shadow:0 3px 5px #000c,inset 0 1px 1px #ffffff50}.k-channelpad .ky.p i{background:radial-gradient(circle at 40% 24%,#ff8a6a,#d8412c 45%,#96200f)}.k-channelpad .ky.y i{background:radial-gradient(circle at 40% 24%,#ffe08a,#e8b02f 45%,#a8730f);color:#2a1a02}
 .k-colorcard{background:linear-gradient(155deg,#fbfaf7,#e2e0da 60%,#cfccc4)!important;box-shadow:inset 0 1.5px 0 #fff,inset 0 -2px 2px #0002!important;color:#1d1e22!important}.k-colorcard .nm{color:#1d1e22}.k-colorcard .sub{color:#55565d}
 .k-colorcard .ky i{border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12.5px;color:#fff;background:radial-gradient(circle at 38% 26%,color-mix(in srgb,var(--k) 55%,#fff),var(--k) 48%,color-mix(in srgb,var(--k) 78%,#000));box-shadow:0 2px 3px #0005,0 0 0 1px #0002}.k-colorcard .ky.o i{box-shadow:0 0 0 2px #f0efea,0 0 0 4.3px #1d1e22}.k-colorcard .ir{position:absolute;border-radius:0 0 8px 8px;background:linear-gradient(#571a1a,#1d0606)}
-.k-gamepad .cn{position:absolute;text-align:center}
 .k-bronzekeys{background:repeating-linear-gradient(0deg,#ffffff0d 0 .7px,transparent .7px 2px),linear-gradient(118deg,#8a7350,#d9c7a2 22%,#a68e66 40%,#7d6744 62%,#c3ad84 84%,#8e7853)!important;box-shadow:0 5px 12px #0008,inset 0 1.5px 0 #fff3d8c0,inset 0 -1.5px 0 #3d2f18!important}
 .k-bronzekeys .g{position:absolute;display:grid;grid-auto-rows:1fr;border-radius:12px;overflow:hidden;background:#2c1d09;gap:2px;padding:2px;box-shadow:0 1px 0 #ffe9c080}.k-bronzekeys .ky{position:relative;min-width:0;display:flex;align-items:center;justify-content:center;color:#33210a;text-shadow:0 1px 0 #ffe7bd90;background:repeating-linear-gradient(0deg,#ffffff10 0 .7px,transparent .7px 2px),linear-gradient(112deg,#a8916a,#eadbbb 26%,#bda57c 46%,#94794f 70%,#cdb78e);box-shadow:inset 0 1px 0 #fff2d4a0}.k-bronzekeys .kw{font-size:15.5px;font-weight:600;letter-spacing:.01em;white-space:nowrap}.wx .k-bronzekeys .kw{font-size:13.5px}
 .k-bronzekeys .ky:first-child{border-radius:10px 10px 0 0}.k-bronzekeys .ky:last-child{border-radius:0 0 10px 10px}.k-bronzekeys .ky:only-child{border-radius:10px}.wx .k-bronzekeys .ky{border-radius:9px!important}

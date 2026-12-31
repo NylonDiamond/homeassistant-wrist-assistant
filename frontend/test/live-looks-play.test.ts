@@ -1,4 +1,4 @@
-// The stills of the looks of games, pictures and talking: what each says of a
+// The stills of the looks of games and talking: what each says of a
 // real home, and what it says where the home has less than its drawing.
 
 import { beforeAll, describe, expect, it } from "vitest";
@@ -11,8 +11,6 @@ import { NO_COLOR, clockOf, colorsOf, deep, gameOf, paintOf, until, whiteOn } fr
 import { playLooks } from "../src/watch-pages/live/looks/play.js";
 import { phraseIcon, phrasesOf } from "../src/watch-pages/live/looks/play-talk.js";
 import { liveDraw, livePicture, liveWants } from "../src/watch-pages/live/still.js";
-import { askLiveAnswers } from "../src/watch-pages/live-answers.js";
-import { liveConnection } from "../dev/live-answers.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
 
 /** A template as text, its values and its raw drawings in place. */
@@ -38,7 +36,7 @@ const FACES = LIVE_FACES.filter((face) => face.board === 53).map((face) => face.
 
 beforeAll(() => loadLooks(53));
 
-describe("every look of games, pictures and talking", () => {
+describe("every look of games and talking", () => {
   it("has a drawing, and no other face has one here", () => {
     expect(Object.keys(playLooks.stills).sort()).toEqual([...FACES].sort());
     for (const id of FACES) expect(playLooks.styles, id).toContain(`.k-${id}`);
@@ -158,47 +156,6 @@ describe("a game", () => {
     expect(drawn("gamescore", "sensor.team_tracker_free", [12, 5])).toBe("Herons No game this week");
     expect(drawn("gamescore", "sensor.team_tracker_free", [4, 2])).toBe("Herons No game");
     expect(drawn("gamescore", "sensor.team_tracker_gulls", [12, 5])).toContain("No answer");
-  });
-});
-
-describe("the photo frame and the whole picture", () => {
-  const FAMILY = "media-source://media_source/local/family";
-  /** A tile with an answer for each message the home knows. */
-  const seen = async (face: string, live: object, size: Size, watch = false) => {
-    const input = { ...given(face, "live.photos", size, live, [], watch), home: { ...LIVE_HOME, connection: liveConnection() } };
-    for (let i = 0; i < 4; i++) {
-      const wants = liveWants();
-      playLooks.stills[face]!(liveDraw(input, wants));
-      askLiveAnswers(input.home.connection, [...wants.asks.values()]);
-      await new Promise((done) => setTimeout(done));
-      await new Promise((done) => setTimeout(done));
-    }
-    return text(livePicture(input).body);
-  };
-
-  it("shows a folder's own pictures, with the date the picture says", async () => {
-    const one = await seen("photoframe", { set: { folder: FAMILY } }, [7, 6]);
-    expect(one.match(/data:image\/jpeg/g)).toHaveLength(1);
-    expect(words(one)).toBe("Aug 2019");
-    expect((await seen("photoframe", { set: { folder: FAMILY } }, [12, 6])).match(/data:image\/jpeg/g)).toHaveLength(3);
-    expect(words(await seen("photofull", { set: { folder: FAMILY } }, [8, 5]))).toBe("August 14, 2019");
-    expect(words(await seen("photofull", { set: { folder: FAMILY, date: false } }, [8, 5]))).toBe("");
-  });
-
-  it("says in words why there is no picture, and never draws another in its place", async () => {
-    expect(drawn("photoframe", "live.photos", [7, 6])).toBe("No pictures yet Pick a folder");
-    expect(drawn("photoframe", "live.photos", [4, 4])).toBe("Add pictures");
-    expect(drawn("photofull", "live.photos", [4, 3])).toBe("Add pictures");
-    expect(drawn("photoframe", "image.old_webcam", [7, 6])).toBe("No answer");
-    const empty = await seen("photoframe", { set: { folder: "media-source://media_source/local/heic" } }, [7, 6]);
-    expect(words(empty)).toBe("No pictures in here JPG, PNG and WebP can be shown");
-    for (const live of [{}, { set: { folder: "media-source://media_source/local/heic" } }]) expect(await seen("photofull", live, [8, 5])).not.toContain("data:image");
-  });
-
-  it("shows an image of the home without a date nobody said", () => {
-    const { body } = livePicture(given("photoframe", "image.lake_webcam", [7, 6]));
-    expect(text(body)).toContain("data:image");
-    expect(words(text(body))).toBe("");
   });
 });
 

@@ -66,6 +66,15 @@ def test_the_lists_the_integrations_keep(attrs) -> None:
     assert _known(attrs) == pytest.approx(WHOLE)
 
 
+def test_a_price_that_changes_through_the_day() -> None:
+    hours = [[START + hour * 3600, 0.2] for hour in range(24)]
+    assert not pr.changes([]) and not pr.changes(hours[:1]) and not pr.changes(hours)
+    assert pr.changes([*hours[:17], [START + 17 * 3600, 0.4], *hours[18:]])
+    # A night tariff, and a price for each day.
+    assert pr.changes([[START, 0.1], [START + 7 * 3600, 0.3], [START + 23 * 3600, 0.1]])
+    assert not pr.changes([[START, 0.1], [START + 86400, 0.3]])
+
+
 def test_today_and_tomorrow_in_quarter_hours() -> None:
     attrs = {
         "raw_today": _rows("start", "value", count=96, step=900),

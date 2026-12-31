@@ -1,7 +1,6 @@
 """What a media player can start, for the tiles that start something.
 
-A dial with the person's stations, a jukebox, a crate of records, a ticket for
-the next film, the sounds of the night (app repo
+A dial with the person's stations, a reel of films, the sounds of the night (app repo
 ``docs/many_more_looks_plan_2026-12.md``, "Answers the new looks need"). Three
 signed ops:
 

@@ -128,7 +128,7 @@ def test_every_look_is_in_a_case() -> None:
     assert of_a_thing <= seen, sorted(of_a_thing - seen)
 
 
-def test_a_look_that_needs_a_list_a_unit_or_a_group() -> None:
+def test_a_look_that_needs_a_list_or_a_unit() -> None:
     def climate(*modes: str) -> dict[str, Any]:
         return {"entity_id": "climate.a", "state": "off", "attributes": {"hvac_modes": list(modes)}}
 
@@ -145,10 +145,6 @@ def test_a_look_that_needs_a_list_a_unit_or_a_group() -> None:
     assert lt.face_fits("hundreddots", sensor("%")) and lt.face_fits("hundreddots", sensor("%", "battery"))
     assert not lt.face_fits("hundreddots", sensor("V")) and not lt.face_fits("hundreddots", sensor(None))
     assert not lt.face_fits("hundreddots", sensor("g/m³", "humidity"))
-
-    assert lt.face_fits("chandelier", {"entity_id": "light.a", "attributes": {"entity_id": ["light.b"]}})
-    for members in ([], None, "light.b"):
-        assert not lt.face_fits("chandelier", {"entity_id": "light.a", "attributes": {"entity_id": members}})
 
 
 def test_a_door_is_no_desk_whatever_its_name() -> None:
@@ -196,15 +192,6 @@ def test_every_role_of_a_look_is_found_somewhere() -> None:
     assert missing == set()
 
 
-def test_a_group_names_its_own_lamps() -> None:
-    lamp = {"entity_id": "light.a", "attributes": {"entity_id": ["light.c", "switch.x", "light.b"]}}
-    # In its own order, and only of the role's domains.
-    assert lt.role_found("chandelier", "lights", {}, lamp) == ["light.c", "light.b"]
-    beside = [{"entity_id": "light.a"}, {"entity_id": "light.d"}]
-    assert lt.role_found("chandelier", "lights", {"device": beside}, {"entity_id": "light.a"}) == ["light.d"]
-    assert lt.role_found("chandelier", "lights", {}) == []
-
-
 def test_the_energy_settings_fill_their_roles() -> None:
     settings = {
         "energy_sources": [
@@ -250,9 +237,9 @@ def test_the_energy_settings_fill_their_roles() -> None:
         assert lt.energy_found("grid", odd) == []
     # A role of one takes the first, and a home without Energy goes on looking.
     one = [{"entity_id": "sensor.tariff", "attributes": {"friendly_name": "Electricity Price"}}]
-    assert lt.role_found("yesno", "price", {"home": one}, energy=lambda role: lt.energy_found(role, settings)) == ["sensor.price"]
-    assert lt.role_found("yesno", "price", {"home": one}, energy=lambda _role: []) == ["sensor.tariff"]
-    assert lt.role_found("yesno", "price", {"home": one}) == ["sensor.tariff"]
+    assert lt.role_found("cheaphills", "price", {"home": one}, energy=lambda role: lt.energy_found(role, settings)) == ["sensor.price"]
+    assert lt.role_found("cheaphills", "price", {"home": one}, energy=lambda _role: []) == ["sensor.tariff"]
+    assert lt.role_found("cheaphills", "price", {"home": one}) == ["sensor.tariff"]
 
 
 # ── nothing a tap runs opens the house ─────────────────────────────────────
@@ -268,14 +255,14 @@ _RUN = {"scene", "script", "button", "input_button", "switch", "input_boolean", 
 # a hold and a slide. A new one is added here only once that is so.
 _LOOKED_AT = {
     # opens a sheet, or the thing's own controls with their slide
-    ("room", "has"), ("camera", "lock"), ("camact", "lock"), ("car", "lock"), ("car", "more"), ("peephole", "lock"),
+    ("room", "has"), ("camera", "lock"), ("camact", "lock"), ("car", "lock"), ("car", "more"),
     ("walnutdash", "lock"), ("catflap", "flap"), ("catbasket", "flap"),
     # locks and closes
     ("alldoors", "locks"), ("still", "doors"), ("still", "locks"), ("routine", "locks"), ("routine", "garages"),
-    ("housefront", "doors"), ("housefront", "locks"), ("vaultbars", "locks"), ("waxseal", "locks"), ("waxseal", "doors"),
-    ("doorplan", "doors"), ("doorplan", "locks"), ("greeting", "garages"), ("greeting", "locks"),
+    ("housefront", "doors"), ("housefront", "locks"),
+    ("doorplan", "doors"), ("doorplan", "locks"),
     # says how it is
-    ("allquiet", "doors"), ("head", "of"),
+    ("head", "of"),
     # stops the siren
     ("underglass", "cancel"),
 }
@@ -302,7 +289,7 @@ def test_a_face_of_what_guards_the_house_asks_for_a_hold_and_a_slide() -> None:
     # one, but it never starts as one (``first``). A siren's switch is the
     # person's own choice too.
     may_be_a_shade = {
-        "shade", "shadebuttons", "shadeslider", "shadestops", "curtain", "awning", "zipper", "sunpatch",
+        "shade", "shadebuttons", "shadeslider", "shadestops", "curtain", "awning", "sunpatch",
         "flowershutters", "moonshade", "standdesk", "deskside",
     }
     for face, spec in lt.FACES.items():
@@ -414,7 +401,7 @@ def test_an_app_without_the_new_subjects_gets_none(monkeypatch) -> None:
         return {"entityId": entity_id, "tileControl": "live", **({"live": {"face": face}} if face else {})}
 
     assert lt.needs_subjects(tile("light.a", "brickfire")) and lt.needs_subjects({"items": [tile("light.a"), tile("light.b", "brickfire")]})
-    for other in (tile("light.a"), tile("siren.a"), tile("light.a", "waxcandle"), {**tile("light.a"), "dress": "ink"}, {"items": None}, {}):
+    for other in (tile("light.a"), tile("siren.a"), tile("light.a", "moonlamp"), {**tile("light.a"), "dress": "ink"}, {"items": None}, {}):
         assert not lt.needs_subjects(other), other
 
 
@@ -443,17 +430,13 @@ def test_an_older_app_gets_no_first_face_it_cannot_draw() -> None:
 
 def test_the_looks_are_the_boards_of_the_round() -> None:
     boards = {lt.FACES[face]["board"] for face in lt.LOOK_FACES}
-    assert boards == {*range(41, 61)} and len(lt.LOOK_FACES) == 241
+    assert boards == {*range(41, 61)} and len(lt.LOOK_FACES) == 164
 
 
-def test_every_feel_and_season_reads() -> None:
+def test_every_feel_reads() -> None:
     for face, spec in lt.FACES.items():
         if face in lt.LOOK_FACES or "feel" in spec:
             assert spec["feel"] in {"clear", "real", "fun", "scenic", "numbers"}, face
-        if "season" in spec:
-            first_month, first_day, last_month, last_day = spec["season"]
-            assert all(1 <= month <= 12 for month in (first_month, last_month)), face
-            assert all(1 <= day <= 31 for day in (first_day, last_day)), face
 
 
 # ── a style ────────────────────────────────────────────────────────────────
@@ -573,7 +556,7 @@ def _fills(home: Any, face: str, role: str, entity: str | None = None, **picked:
     return home.fills(face, role, home.places(own) if own else home.tile_places(face, picked), own)
 
 
-@pytest.mark.parametrize("face", ["lock", "bolt", "letin", "streetdoor", "keypins", "doorhanger"])
+@pytest.mark.parametrize("face", ["lock", "bolt", "letin", "streetdoor", "keypins"])
 def test_a_door_sensor_is_this_doors_by_its_name(face: str) -> None:
     home = _of(
         thing("lock.front", "Front Door Lock", "hall", "locked"), thing("lock.plain", "Lock", "hall", "locked"),
@@ -590,7 +573,7 @@ def test_a_door_sensor_is_this_doors_by_its_name(face: str) -> None:
     assert _fills(home, face, "door", "lock.front") == []
 
 
-@pytest.mark.parametrize("face", ["housefront", "vaultbars", "waxseal", "doorplan"])
+@pytest.mark.parametrize("face", ["housefront", "doorplan"])
 def test_every_lock_of_the_house_and_no_more(face: str) -> None:
     home = _of(
         thing("lock.front", "Front Door", "hall", "locked"), thing("lock.car", "Family Car", None, "unlocked"),
@@ -616,17 +599,3 @@ def test_a_flap_is_the_one_of_the_pets_own_device() -> None:
     )
     assert _fills(home, "catflap", "flap", pet="device_tracker.zoe") == ["select.b"]
     assert _fills(home, "catflap", "flap", pet="device_tracker.abe") == ["select.a"]
-
-
-@pytest.mark.parametrize("face", ["glowjar", "nightcandle"])
-def test_the_battery_of_the_house_and_not_what_it_gives_the_house(face: str) -> None:
-    box = {"device_id": "d_box", "device_name": "Powerwall"}
-
-    def meter(entity: str, name: str) -> tuple[dict[str, Any], dict[str, Any]]:
-        return thing(entity, name, None, "300", {"unit_of_measurement": "W"}, device_class="power", **box)
-
-    level = thing("sensor.level", "Charge", None, "80", {"unit_of_measurement": "%"}, device_class="battery", **box)
-    home = _of(level, meter("sensor.home_battery_power", "Home Battery Power"), meter("sensor.home_power", "Home Power"),
-               meter("sensor.solar_battery_power", "Solar to Battery Power"))
-    assert _fills(home, face, "battery", "sensor.level") == ["sensor.home_battery_power"]
-    assert _fills(_of(level, meter("sensor.home_power", "Home Power")), face, "battery", "sensor.level") == []

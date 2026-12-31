@@ -8,7 +8,6 @@ import { type LiveEntity, LIVE_FACES, liveFace } from "../src/watch-pages/live-t
 import type { LiveDraw } from "../src/watch-pages/live/kit.js";
 import { loadLooks } from "../src/watch-pages/live/looks/index.js";
 import { cheapestStart, meanPrice } from "../src/watch-pages/live/looks/power-kit.js";
-import { monthPlace, planOf } from "../src/watch-pages/live/looks/power-price.js";
 import { powerLooks, powerNeed } from "../src/watch-pages/live/looks/power.js";
 import { type LiveStillInput, liveDraw, livePicture } from "../src/watch-pages/live/still.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
@@ -80,7 +79,7 @@ describe("the family", () => {
   });
 
   it("is quiet when its thing does not answer", () => {
-    const gone: [string, LiveEntity][] = [["suntree", one("sensor.a", "unavailable", K)], ["spinningmeter", one("sensor.a", "unavailable", W)], ["glowjar", one("sensor.a", "unknown", P)], ["nightcandle", one("sensor.a", "unavailable", P)], ["watermain", one("valve.a", "unavailable")], ["bathtub", one("sensor.a", "unavailable", { device_class: "water" })], ["inkchart", one("sensor.a", "unavailable", W)], ["chargepump", one("switch.a", "unavailable")], ["tapelimit", one("sensor.a", "unavailable")]];
+    const gone: [string, LiveEntity][] = [["watermain", one("valve.a", "unavailable")], ["bathtub", one("sensor.a", "unavailable", { device_class: "water" })], ["inkchart", one("sensor.a", "unavailable", W)]];
     for (const [face, entity] of gone) {
       const picture = livePicture(input(face, [entity]));
       expect(picture.cls, face).toContain("gone");
@@ -112,7 +111,6 @@ describe("the price of power", () => {
     expect(now).toContain("Washer now");
     expect(now).not.toContain("Cheapest");
     expect(said("cheaphills", [one("sensor.p", "unavailable")], { with: { price: ["sensor.p"] } }, [12, 6, 361, 186])).toContain("|No prices yet|");
-    expect(said("yesno", [one("sensor.p", 0.33)], { with: { price: ["sensor.p"] } })).toContain("|No prices yet|");
   });
 
   it("rolls what is started", () => {
@@ -120,11 +118,6 @@ describe("the price of power", () => {
     expect(with_("switch.dishwasher", "Dishwasher")).toContain("[dishwasher.fill]");
     expect(with_("switch.car", "Car")).toContain("[car.fill]");
     expect(with_("switch.washer", "Washer")).toContain("[washer.fill]");
-  });
-
-  it("answers yes or no by a sensor", () => {
-    expect(said("yesno", [one("binary_sensor.a", "on", { friendly_name: "Laundry out" })])).toContain("|Yes|");
-    expect(said("yesno", [one("binary_sensor.a", "off", { friendly_name: "Laundry out" })])).toContain("|No|");
   });
 });
 
@@ -147,24 +140,6 @@ describe("the receipt", () => {
   });
   it("says so when there is no cost", () => {
     expect(said("daybill", [one("sensor.cost", "unavailable", { unit_of_measurement: "EUR" })])).toContain("|No prices yet|");
-  });
-});
-
-describe("the month", () => {
-  it("starts on the day of the bill", () => {
-    expect(monthPlace(new Date(2026, 11, 25), 1)).toEqual({ day: 25, days: 31 });
-    expect(monthPlace(new Date(2026, 11, 25), 28)).toEqual({ day: 28, days: 30 });
-  });
-  it("is over the plan only past two parts in a hundred", () => {
-    expect(planOf({ v: 84, goal: 120, day: 23, days: 31 })?.over).toBe(false);
-    expect(planOf({ v: 100, goal: 120, day: 23, days: 31 })?.over).toBe(true);
-    expect(planOf({ v: 90, goal: 120, day: 23, days: 31 })?.on).toBe(true);
-    expect(planOf({ v: 90, goal: undefined, day: 23, days: 31 })).toBeUndefined();
-  });
-  it("has no limit and no day without one", () => {
-    const tape = said("tapelimit", [one("sensor.gas", 84, { unit_of_measurement: "EUR", friendly_name: "Gas" })], {}, [12, 4, 361, 120]);
-    expect(tape).toContain("|So far|");
-    expect(tape).not.toContain("Day ");
   });
 });
 

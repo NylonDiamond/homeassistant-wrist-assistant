@@ -15,7 +15,7 @@ const PICTURED: ReadonlySet<unknown> = new Set(["real", "fun", "scenic"]);
 const set = (ids: string): ReadonlySet<string> => new Set(ids.split(" "));
 
 /** Pictures the rule does not say. */
-const PICTURES = set("scenes shaderow camera weather nursery routine cabin lightcrack doorplan teststrip filmleader soundbar roadsign daybill pixelsky reachring glowtubes");
+const PICTURES = set("scenes shaderow camera weather routine cabin lightcrack doorplan teststrip filmleader soundbar roadsign daybill pixelsky reachring glowtubes");
 /** Faces the rule calls pictures that are plain facts. */
 const PLAIN = set("dimmer garagedoor bolt room heatpull shade shadebuttons fan heater rocker push printer plants knob trashday car keypins moonshade cheaphills monthquilt familylines");
 /** Only their own drawing says it. */

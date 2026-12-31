@@ -1,61 +1,18 @@
-// The stills of things, pets and places: a luggage tag, a road sign, postcards, a
-// cat's basket, hooks by the door, a walk, phones on a shelf, footsteps. The mock's
+// The stills of things, pets and places: a road sign, postcards, a cat's basket,
+// hooks by the door, phones on a shelf, footsteps. The mock's
 // drawings are in tiles/people.js (board 14).
 
 import { type TemplateResult, html, nothing } from "lit";
-import { liveCountKey } from "../../live-answers.js";
 import { type LiveEntity, liveHasWord } from "../../live-tiles.js";
 import { type LiveDraw, type LiveStill, artId, clamp, isGone, numberOf } from "../kit.js";
-import { sizeFor, wordsWidth } from "../fit.js";
-import { svgAddress } from "../pictures.js";
-import { art, clockWords, cssUrl, minutesSince, pictureOf, plainName } from "../words.js";
-import { DOG, HUNG, HUNG_GAP, HUNG_SHAPE, type Hung, R, SCENE_SKY, type Scene, catRoom, footprint, pawprint, scenery, times } from "./people-art.js";
-import { type Member, askFor, byName, clockOf, colorOf, face, friendly, homePeople, minuteWords, nameWords, picture, sampleFace, shortPlace, signAt, straight, tagIcon, whoIsAt, words } from "./people-kit.js";
+import { wordsWidth } from "../fit.js";
+import { art, clockWords, minutesSince, pictureOf, plainName } from "../words.js";
+import { HUNG, HUNG_GAP, HUNG_SHAPE, type Hung, R, SCENE_SKY, type Scene, catRoom, footprint, scenery, times } from "./people-art.js";
+import { type Member, askFor, byName, clockOf, colorOf, face, friendly, homePeople, minuteWords, nameWords, picture, sampleFace, shortPlace, signAt, tagIcon, whoIsAt, words } from "./people-kit.js";
 
-const placeOf = (entity: LiveEntity | undefined): string => (isGone(entity) || entity?.state === "" ? "Unknown" : entity!.state === "home" ? "Home" : entity!.state === "not_home" ? "Out" : entity!.state!);
 const changed = (entity: LiveEntity | undefined): Date | undefined => {
   const at = new Date(entity?.last_changed ?? "");
   return Number.isFinite(at.getTime()) ? at : undefined;
-};
-
-// ── luggage tag ──────────────────────────────────────────────────────────
-
-const luggage: LiveStill = (t) => {
-  const b = t.box;
-  const w = b.watch;
-  const gone = !t.sample && isGone(t.entity);
-  const at = t.sample ? "Airport" : placeOf(t.entity);
-  const when = changed(t.entity);
-  const since = t.sample ? "1:20 PM" : gone || when === undefined ? undefined : clockOf(when);
-  const n = Math.round((b.w * (w ? 6 : 7)) / (w ? 97 : 114));
-  const tw = Math.min(b.w - (w ? 20 : 26), w ? 84 : 120);
-  const th = Math.min(b.h * 0.62, tw * 1.65);
-  const [ty, x, k] = [b.h - th - (w ? 10 : 18), (b.w - tw) / 2, tw / 88];
-  const [c, u] = [b.w / 2, artId("tag")];
-  const ribs = times(n, (i) => {
-    const X = ((i + 0.5) * b.w) / n;
-    return `<path d="M${R(X)} ${w ? 26 : 40}V${R(b.h)}" stroke="#0d2a31" stroke-opacity=".55" stroke-width="${w ? 3 : 4.5}"/><path d="M${R(X + (w ? 2.5 : 3.5))} ${w ? 26 : 40}V${R(b.h)}" stroke="#a7dbe4" stroke-opacity=".25" stroke-width="1.200"/>`;
-  });
-  const handle = (h: number, more: string) => `<rect x="${R(b.w * 0.18)}" y="${w ? 7 : 12}" width="${R(b.w * 0.64)}" height="${h}" ${more}/>`;
-  const e = th / k;
-  const leather = gone ? ["#a3a5aa", "#6b6e75"] : ["#c98a55", "#8e5730"];
-  const shape = `M20 0H68L88 22V${R(e - 12)}q0 12-12 12H12q-12 0-12-12V22z`;
-  const paper = tw - 18 * k - (w ? 4 : 8);
-  const lines = (size: number, least: number): { said: string[]; size: number } => {
-    if (wordsWidth(at, size) <= paper) return { said: [at], size };
-    const parts = at.split(/\s+/);
-    // A long place takes two lines, a very long word smaller letters.
-    const halves = parts.slice(1).map((_, i) => [parts.slice(0, i + 1).join(" "), parts.slice(i + 1).join(" ")]).sort((p, q) => Math.max(...p.map((one) => wordsWidth(one, 1))) - Math.max(...q.map((one) => wordsWidth(one, 1))))[0] ?? [at];
-    const fit = Math.min(...halves.map((one) => sizeFor(one, paper, size - 2)));
-    return fit >= least ? { said: halves, size: fit } : { said: [shortPlace(at)], size: sizeFor(shortPlace(at), paper, size - 2) };
-  };
-  const place = lines(w ? 12 : 16, w ? 8 : 9);
-  const room = th - 37 * k;
-  const icon = t.icon === t.face.icon ? tagIcon(t.name, "suitcase.fill") : t.icon;
-  const sign = w ? 17 : 28;
-  const under = w || since === undefined ? 0 : 33;
-  const hasSign = !(w && at.length > 8) && room >= place.said.length * place.size * 1.15 + under + sign + (w ? 3 : 6);
-  return { cls: `pe3${gone ? " na" : ""}`, body: html`${picture(b, `<defs><linearGradient id="${u}g" x2="1" y2="1"><stop stop-color="#3f7f8c"/><stop offset="1" stop-color="#1f4a55"/></linearGradient><linearGradient id="${u}h" x2=".5" y2="1"><stop stop-color="${leather[0]}"/><stop offset="1" stop-color="${leather[1]}"/></linearGradient></defs><rect width="${R(b.w)}" height="${R(b.h)}" fill="url(#${u}g)"/>${ribs}${handle(w ? 11 : 17, `rx="${w ? 5.5 : 8.5}" fill="#12262b"`)}${handle(w ? 4 : 6, 'rx="3" fill="#fff" opacity=".16"')}<path d="M${R(c - 5 * k)} ${w ? 10 : 16}C${R(c - 14 * k)} ${R(ty * 0.6)} ${R(c - 4 * k)} ${R(ty)} ${R(c)} ${R(ty + 13 * k)}C${R(c + 6 * k)} ${R(ty)} ${R(c + 16 * k)} ${R(ty * 0.6)} ${R(c + 6 * k)} ${w ? 10 : 16}" fill="none" stroke="#7a4826" stroke-width="${R(6 * k)}"/><g transform="rotate(3 ${R(c)} ${R(ty - 20)}) translate(${R(x)} ${R(ty)}) scale(${k.toFixed(3)})"><path d="${shape}" fill="#000" opacity=".35" transform="translate(2 4)"/><path d="${shape}" fill="url(#${u}h)"/><path d="M22 4H66L84 23.500V${R(e - 13)}q0 9-9 9H13q-9 0-9-9V23.500z" fill="none" stroke="#f3d3ab" stroke-opacity=".75" stroke-width="1.300" stroke-dasharray="4 3"/><rect x="34" y="9" width="20" height="8" rx="4" fill="#20343a" stroke="#e9c477" stroke-width="2"/></g>`)}<div class="tg0" style=${`left:${R(x)}px;top:${R(ty)}px;width:${R(tw)}px;height:${R(th)}px`}><div class="pp" style=${`left:${R(9 * k)}px;right:${R(9 * k)}px;top:${R(27 * k)}px;bottom:${R(10 * k)}px;border-radius:${w ? 5 : 7}px`}>${hasSign ? html`<div style="color:#1f4a55">${t.symbol(icon, sign)}</div>` : nothing}<div class="pn" style=${`margin-top:${hasSign ? (w ? 2 : 7) : 0}px;font-size:${place.size}px`}>${place.said.map((one) => html`<div>${one}</div>`)}</div>${under === 0 ? nothing : html`<div class="ps">Since<br>${since}</div>`}</div></div>` };
 };
 
 // ── road sign ────────────────────────────────────────────────────────────
@@ -127,8 +84,8 @@ const postcard: LiveStill = (t) => {
   const cards = t.sample ? [] : [...(isZone ? [t.entity!] : []), ...(picked ? others : others.sort(byName)), ...[t.state("zone.home")].filter((one): one is LiveEntity => one !== undefined && t.entity?.entity_id !== "zone.home" && (!picked || t.role("places").some((zone) => zone.entity_id === one.entity_id)))];
   const card = cards[0];
   const gone = card !== undefined && isGone(card);
-  const there: Member[] = t.sample ? [{ id: "person.mia", name: "Mia", color: "#f4c44f", at: "place", place: "Grandma", minutes: undefined, drive: undefined, metres: undefined, share: 0.6, since: new Date(new Date().setHours(18, 24, 0, 0)), kid: false, face: sampleFace("mia"), icon: undefined }]
-    : card === undefined ? [] : whoIsAt(t, card).map((one) => ({ id: one.entity_id, name: friendly(one), color: colorOf(t, one), at: "place" as const, place: "", minutes: undefined, drive: undefined, metres: undefined, share: 0, since: isGone(one) ? undefined : changed(one), kid: false, face: pictureOf(one), icon: undefined }));
+  const there: Member[] = t.sample ? [{ id: "person.mia", name: "Mia", color: "#f4c44f", at: "place", place: "Grandma", minutes: undefined, share: 0.6, since: new Date(new Date().setHours(18, 24, 0, 0)), kid: false, face: sampleFace("mia"), icon: undefined }]
+    : card === undefined ? [] : whoIsAt(t, card).map((one) => ({ id: one.entity_id, name: friendly(one), color: colorOf(t, one), at: "place" as const, place: "", minutes: undefined, share: 0, since: isGone(one) ? undefined : changed(one), kid: false, face: pictureOf(one), icon: undefined }));
   const name = t.sample ? "Grandma" : card === undefined ? "" : isZone && t.own !== undefined ? t.own : friendly(card);
   const scene = t.sample ? "cottage" : card === undefined ? "hills" : sceneOf(card);
   const id = artId("card");
@@ -231,74 +188,6 @@ const doorhooks: LiveStill = (t) => {
   const wall = `<defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="#c78f5a"/><stop offset="1" stop-color="#8f5c33"/></linearGradient></defs>${times(boards, (i) => `<path d="M${R(((i + 0.5) * b.w) / boards)} 0V${R(b.h)}" stroke="#000" stroke-opacity=".22" stroke-width="1.500"/><path d="M${R(((i + 0.5) * b.w) / boards + 1.5)} 0V${R(b.h)}" stroke="#fff" stroke-opacity=".06"/>`)}<rect x="${mg}" y="${ry + 3}" width="${R(b.w - 2 * mg)}" height="${rh}" rx="${w ? 4 : 6}" fill="#000" opacity=".35"/><rect x="${mg}" y="${ry}" width="${R(b.w - 2 * mg)}" height="${rh}" rx="${w ? 4 : 6}" fill="url(#${id})"/><path d="M${mg + 6} ${R(ry + rh * 0.35)}h${R(b.w * 0.4)}M${R(b.w * 0.5)} ${R(ry + rh * 0.65)}h${R(b.w * 0.4)}" stroke="#5e3a1d" stroke-opacity=".5"/>${hung}${times(n, hook)}`;
   const px = cw - 4;
   return { cls: "pe3", body: html`${picture(b, wall)}${things.map((one, i) => html`${one.shape === "tag" && one.here ? signAt(t, one.icon, X(i), top + 49 * k, 24 * k, "#fbeeda") : nothing}<div class="abs tx2" style=${`left:${R(X(i) - cw / 2)}px;width:${R(cw)}px;bottom:${w ? 6 : 10}px`}>${nameWords("nm ink", one.name, px, w ? 13 : 13.5)}${w ? nothing : words("sub ink", px, 12.5, one.here || one.gone ? "" : "color:#ffd08a", one.at, one.at.startsWith("At ") ? `At ${shortPlace(one.at.slice(3))}` : shortPlace(one.at))}</div>`)}${none ? askFor(t, "Pick your things") : nothing}` };
-};
-
-// ── dog walk ─────────────────────────────────────────────────────────────
-
-
-const dogwalk: LiveStill = (t) => {
-  const b = t.box;
-  const w = b.watch;
-  const [W, H] = [b.w, b.h];
-  const [cx, cy, rx, ry] = [W * 0.5, H * (w ? (H < 100 ? 0.31 : 0.36) : 0.385), W * 0.345, H * (w ? (H < 100 ? 0.2 : 0.23) : 0.255)];
-  const typed = t.option("name");
-  const name = typeof typed === "string" && typed.trim() !== "" ? typed.trim() : t.sample && t.name === t.face.name ? "Olive" : t.name;
-  const helper = t.role("walk")[0];
-  // Without a helper the integration keeps when it began and when it ended.
-  const [start, end] = t.sample || helper !== undefined || t.entity === undefined ? [] : [t.answers.mark(liveCountKey(`walk-${name}`, "never")), t.answers.mark(liveCountKey(`walk-${name}-end`, "never"))];
-  const began = start?.at !== undefined && start.n > 0 && start.at > (end !== undefined && end.n > 0 ? end.at ?? 0 : 0) ? start.at : undefined;
-  const on = t.sample || helper?.state === "on" || helper?.state === "active" || began !== undefined;
-  const past = !on || t.sample ? undefined : began !== undefined ? Math.max(0, Math.round((Date.now() - began) / 60_000)) : minutesSince(helper);
-  const gone = !t.sample && isGone(t.entity);
-  const [z, z2] = [w ? 24 : 36, w ? 18 : 26];
-  const pt = (a: number): readonly [number, number] => [cx + (rx + W * 0.05 * Math.sin(2 * a + 0.8)) * Math.cos(a), cy + (ry + H * 0.045 * Math.sin(3 * a + 1)) * Math.sin(a)];
-  let prints = "";
-  let dog: readonly [number, number] = [cx, cy];
-  let home: readonly [number, number] | undefined;
-  if (t.sample) {
-    // The mock's round, half of it done.
-    const step = w ? 9 : 12;
-    const points: [number, number, number, number][] = [];
-    let [a, i] = [2.45, 0];
-    let before = pt(a);
-    const end = 2.45 + Math.PI * 1.02;
-    for (let far = 0; a < end; a += 0.01) {
-      const q = pt(a);
-      far += Math.hypot(q[0] - before[0], q[1] - before[1]);
-      if (far >= step) {
-        const r = Math.atan2(q[1] - before[1], q[0] - before[0]);
-        const g = (i++ % 2 === 0 ? 1 : -1) * (w ? 2.6 : 3.8);
-        points.push([q[0] - Math.sin(r) * g, q[1] + Math.cos(r) * g, (r * 180) / Math.PI + 90, 0.45 + (0.55 * (a - 2.45)) / (end - 2.45)]);
-        far = 0;
-      }
-      before = q;
-    }
-    prints = `<g fill="#fff3d6">${points.map(([x, y, r, o]) => pawprint(x, y, r, o, w ? 0.78 : 1)).join("")}</g>`;
-    dog = pt(end);
-    home = pt(2.45);
-  } else {
-    // Where they walked is not known here: only where they are, and home when it
-    // is near.
-    const zone = t.state("zone.home");
-    const far = straight(t.entity, zone);
-    if (t.entity?.state === "home") home = [cx - z * 0.9, cy + z * 0.35];
-    else if (far !== undefined && far > 30 && far < 2500) {
-      const [la, lo, lb, lp] = [numberOf(t.entity, "latitude")!, numberOf(t.entity, "longitude")!, numberOf(zone, "latitude")!, numberOf(zone, "longitude")!];
-      const [ex, ny] = [(lp - lo) * Math.cos((la * Math.PI) / 180), lb - la];
-      const long = Math.hypot(ex, ny) || 1;
-      const at = (f: number): readonly [number, number] => [cx + (ex / long) * rx * 0.8 * f, cy - (ny / long) * ry * 0.85 * f];
-      home = at(1);
-      dog = at(-1);
-    }
-  }
-  const tree = ([[0.06, 0.12, 8], [0.14, 0.06, 6], [0.9, 0.24, 8], [0.95, 0.34, 6], [0.05, 0.55, 7], [0.93, 0.6, 7], [0.86, 0.03, 6], [0.45, 0.02, 5]] as const).map(([x, y, r]) => `<circle cx="${R(x * W)}" cy="${R(y * H)}" r="${R(r * (w ? 0.65 : 1))}" fill="#2d5540"/><circle cx="${R(x * W - r * 0.25)}" cy="${R(y * H - r * 0.3)}" r="${R(r * (w ? 0.35 : 0.55))}" fill="#3a6b51"/>`).join("");
-  const art0 = `<path d="M0 0H${R(W)}V${R(H)}H0z" fill="#1c2c24"/><path d="M${R(W * 0.3)} -4Q${R(W * 0.22)} ${R(H * 0.3)} -4 ${R(H * 0.36)}M${R(W * 0.3)} 0Q${R(W * 0.4)} ${R(H * 0.2)} ${R(W * 1.03)} ${R(H * 0.1)}M-4 ${R(H * 0.8)}Q${R(W * 0.4)} ${R(H * 0.7)} ${R(W * 0.62)} ${R(H * 0.86)}T${R(W * 1.05)} ${R(H * 0.72)}" stroke="#2f4438" stroke-width="${w ? 4 : 7}" fill="none" stroke-linecap="round"/><path d="M${R(cx - rx * 0.42)} ${R(cy - ry * 0.1)}q${R(rx * 0.1)} ${R(-ry * 0.62)} ${R(rx * 0.5)} ${R(-ry * 0.36)}t${R(rx * 0.42)} ${R(ry * 0.5)}q${R(-rx * 0.1)} ${R(ry * 0.5)} ${R(-rx * 0.5)} ${R(ry * 0.36)}t${R(-rx * 0.42)} ${R(-ry * 0.5)}z" fill="#2c5b74"/><path d="M${R(cx - rx * 0.2)} ${R(cy - ry * 0.06)}h${R(rx * 0.2)}M${R(cx + rx * 0.06)} ${R(cy + ry * 0.1)}h${R(rx * 0.18)}" stroke="#7fb8cf" stroke-opacity=".6" stroke-width="1.300" stroke-linecap="round"/>${tree}${prints}${home === undefined ? "" : `<circle cx="${R(home[0])}" cy="${R(home[1])}" r="${z2 / 2}" fill="#4fc38b"/>`}`;
-  const px = W - (w ? 20 : 28) - (w ? 36 : 44);
-  const long = past !== undefined && past >= 240;
-  const big = t.sample ? "24 min" : on ? (long ? "Still walking?" : past === undefined ? "On a walk" : minuteWords(past)) : gone ? "Unknown" : name;
-  const line = t.sample ? (w ? "1.2 mi" : `${name}, 1.2 mi`) : on ? (w && !long ? "" : name) : gone ? name : "Start a walk";
-  const own = pictureOf(t.entity);
-  return { cls: "pe3", body: html`${picture(b, art0)}${home === undefined ? nothing : signAt(t, "house.fill", home[0], home[1], z2 * 0.58, "#fff")}${gone ? nothing : html`<i class="pf dg" style=${`left:${R(dog[0] - z / 2)}px;top:${R(dog[1] - z / 2)}px;width:${z}px;height:${z}px;background:${cssUrl(own ?? svgAddress(DOG))} center/cover,#5b8d70`}></i>`}<div class="foot"></div><div class="pad"><div class="end">${words("nm ink", px, w ? 13 : 14.5, "", big, big === "Still walking?" ? "Walking?" : /\d/.test(big) ? big : shortPlace(big))}${line === "" ? nothing : words("sub ink", px, w ? 11.5 : 12.5, "color:#ffffffd0", line, line === "Start a walk" ? "Start" : line.split(" ")[0]!.replace(/,$/, ""))}</div></div><div class="btn w">${t.symbol(on ? "stop.fill" : "pawprint.fill", w ? 13 : 17)}</div>` };
 };
 
 // ── phones ───────────────────────────────────────────────────────────────
@@ -431,15 +320,13 @@ const footsteps: LiveStill = (t) => {
 };
 const when = (at: number, now: number): string => (now - at < 64_800_000 ? clockWords(new Date(at)) : clockOf(new Date(at)));
 
-export const THING_STILLS = { luggage, roadsign, postcard, catbasket, doorhooks, dogwalk, phoneshelf, footsteps };
+export const THING_STILLS = { roadsign, postcard, catbasket, doorhooks, phoneshelf, footsteps };
 export const THING_STYLES = `
 .pe3 .tx2{text-align:center}.pe3 .tx2>*{overflow:visible}.pe3 .no{display:inline-block;width:.6em;height:.12em;border-radius:1em;background:currentColor;vertical-align:middle}
-.k-luggage .tg0{position:absolute;transform-origin:50% -20px;transform:rotate(3deg)}.k-luggage.na .art{filter:saturate(.35)}.k-luggage .pp{position:absolute;background:linear-gradient(#fbf7ec,#ece4d2);color:#1d1b18;text-align:center;box-shadow:inset 0 2px 4px #0004;display:flex;flex-direction:column;align-items:center;justify-content:center}.k-luggage .pn{font-weight:600;line-height:1.12;letter-spacing:-.01em;white-space:nowrap}.k-luggage .ps{font-size:12.5px;font-weight:500;color:#5d564a;margin-top:3px;line-height:1.2}
 .k-roadsign{background:linear-gradient(160deg,#0f7d54,#0a5f40)!important}.k-roadsign .in{position:absolute;inset:6px;border:2.5px solid #fff;border-radius:16px;display:flex;flex-direction:column;padding:4px 0}.wx .k-roadsign .in{inset:4px;border-width:2px;border-radius:12px;padding:2px 0}.k-roadsign .r0{flex:1;display:flex;align-items:center;gap:8px;padding:0 14px 0 12px}.wx .k-roadsign .r0{padding:0 9px 0 7px;gap:6px}.k-roadsign .tp{font-size:12.5px;font-weight:600;color:#ffffffe0;padding:2px 13px 0;height:18px;flex:none}.k-roadsign .d{font-weight:600;letter-spacing:-.01em;flex:1;white-space:nowrap}.k-roadsign .m{font-weight:700;letter-spacing:-.03em;white-space:nowrap}.k-roadsign .m.l{background:#14181c;color:#ffb52e;border-radius:7px;padding:2px 7px;margin-right:-7px;box-shadow:inset 0 0 0 1px #0006}.wx .k-roadsign .m.l{padding:1px 5px;margin-right:-5px;border-radius:5px}.k-roadsign .lt{color:#ffd98a;font-size:13px;font-weight:600;white-space:nowrap}
 .k-postcard{background:linear-gradient(140deg,#fbf6ea,#e9e0cd)!important}.k-postcard .rl{position:absolute;overflow:hidden}.k-postcard .rl>.mk{position:absolute;inset:0}.k-postcard .stm{position:absolute;filter:drop-shadow(0 2px 4px #0006)}.k-postcard .ttl{position:absolute;color:#fff;font-weight:700;letter-spacing:-.035em;line-height:1;text-shadow:0 2px 10px #0009,0 1px 2px #0008;white-space:nowrap}.k-postcard .pcs{position:absolute;white-space:nowrap;line-height:1.28;color:#fff;font-weight:600}.k-postcard .dts{display:flex;gap:4px}.k-postcard .dts i{border-radius:3px}
-.k-catbasket{background:#2c2a35!important}.k-catbasket .btn,.k-dogwalk .btn{position:absolute;right:11px;bottom:11px}.wx .k-catbasket .btn,.wx .k-dogwalk .btn{right:7px;bottom:7px}
+.k-catbasket{background:#2c2a35!important}.k-catbasket .btn{position:absolute;right:11px;bottom:11px}.wx .k-catbasket .btn{right:7px;bottom:7px}
 .k-doorhooks{background:linear-gradient(#33524c,#223a36)!important}
-.k-dogwalk{background:#1a2a22!important}.k-dogwalk .dg{position:absolute;box-shadow:0 0 0 2.5px #fff,0 4px 10px #000a}
 .k-phoneshelf .d0{position:absolute;top:0;bottom:0;text-align:center}.k-phoneshelf .bx{position:absolute;background:linear-gradient(140deg,#6b6f79,#2d2f36 40%,#565a64);box-shadow:0 6px 12px #0007}.k-phoneshelf .sc{position:absolute;background:#0b0d12;overflow:hidden}.k-phoneshelf .sc>i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(color-mix(in srgb,var(--p) 96%,#fff),color-mix(in srgb,var(--p) 60%,#000))}.k-phoneshelf .sc>i:before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:#ffffffa0}.k-phoneshelf .sc b{position:absolute;left:0;right:0;font-weight:700;letter-spacing:-.03em;text-shadow:0 1px 3px #0009}.k-phoneshelf .sc b.un{color:#ffffff80;transform:translateY(-50%);font-size:16px;line-height:1}.k-phoneshelf .shf{position:absolute;left:0;right:0;height:7px;background:linear-gradient(#d2a06c,#8a5a34);box-shadow:0 5px 10px #0008}.k-phoneshelf .nn{left:0;right:0}.k-phoneshelf .nm{overflow:visible}
 .k-footsteps .rm{position:absolute;top:0;bottom:0}.k-footsteps .dk0{position:absolute;inset:0;background:#070910}.k-footsteps .lm{position:absolute;inset:0;background:radial-gradient(circle at 50% 34%,#ffe0a688,#ffb75a2a 60%,transparent 82%)}
 `;

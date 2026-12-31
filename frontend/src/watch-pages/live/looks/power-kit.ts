@@ -11,11 +11,9 @@ import type { LiveEnergyNeed, LiveSlots } from "../../live-energy.js";
 import type { LiveEntity } from "../../live-tiles.js";
 import { kilowatts, wordsOf } from "../art.js";
 import { sizeFor, wholeWords, wordsWidth } from "../fit.js";
-import { type LiveDraw, type LivePicture, artId, clamp, isGone, numberOf } from "../kit.js";
+import { type LiveDraw, type LivePicture, artId, isGone, numberOf } from "../kit.js";
 import { art, digits, hourNow } from "../words.js";
 
-export const SUN = "#ffc53d";
-export const BAT = "#3ecf7c";
 export const GRID = "#8d9cff";
 export const AQ = "#3aa8e0";
 export const NO_READING = "No reading";
@@ -31,14 +29,6 @@ export type Stop = readonly [at: number, color: string, opacity?: number];
 export const lg = (id: string, stops: readonly Stop[], way = 'x2="0" y2="1"'): string =>
   `<linearGradient id="${id}" ${way}>${stops.map(([at, c, o]) => `<stop offset="${at}" stop-color="${c}"${o === undefined ? "" : ` stop-opacity="${o}"`}/>`).join("")}</linearGradient>`;
 export const rg = (id: string, stops: readonly Stop[], way = ""): string => lg(id, stops, way).replace(/linearGradient/g, "radialGradient");
-export const mix = (a: string, b: string, t: number): string =>
-  `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("")}`;
-/** The value of a list between two of its places. */
-export function at(list: readonly number[], place: number): number {
-  const i = clamp(Math.floor(place), 0, list.length - 1);
-  const j = Math.min(i + 1, list.length - 1);
-  return list[i]! + (list[j]! - list[i]!) * clamp(place - i, 0, 1);
-}
 /** The same numbers every time, as the mock draws them. */
 export const random = (seed: number): (() => number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -50,10 +40,7 @@ export function frameOf(t: LiveDraw, less = false): Frame {
   return { W: t.box.w, H: t.box.h, w: t.box.watch || small, watch: t.box.watch, small, id: artId("pw") };
 }
 export const svg = (b: Frame, markup: string): TemplateResult => art(`<svg class="art" viewBox="0 0 ${f(b.W)} ${f(b.H)}" aria-hidden="true">${markup}</svg>`);
-export const cls = (b: Frame, gone: boolean, more = ""): string => `${more}${b.small ? " sm" : ""}${gone ? " gone" : ""}`.trim();
-
-/** Words of the home inside of a drawing's markup. */
-export const esc = (words: string): string => words.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const cls = (b: Frame, gone: boolean): string => `${b.small ? " sm" : ""}${gone ? " gone" : ""}`.trim();
 
 // ── words ────────────────────────────────────────────────────────────────
 
@@ -72,9 +59,6 @@ export const inside = (b: Frame): number => b.W - (b.w ? 20 : 28);
 
 export const foot = (b: Frame, name: string | readonly string[], sub: string | readonly string[] = "", style = "", ink = " ink"): TemplateResult =>
   html`<div class="pad" style=${style}><div class="end">${said("nm", name, inside(b), b, "", ink)}${sub === "" ? nothing : said("sub", sub, inside(b), b, "", ink)}</div></div>`;
-/** The same in the middle, as the jar and the orange have it. */
-export const middle = (b: Frame, name: string | readonly string[], sub: string | readonly string[] = "", style = "", ink = " ink"): TemplateResult =>
-  foot(b, name, sub, `text-align:center;${style}`, ink);
 
 /** Smaller than its drawing needs: the table's sizes without the row's own. */
 export function isLow(t: LiveDraw): boolean {
@@ -101,16 +85,6 @@ export function lowRow(t: LiveDraw, icon: string, name: string | readonly string
 export const called = (t: LiveDraw, plain: string): string => t.own ?? plain;
 /** The same where there may be no room for it. */
 export const names = (t: LiveDraw, plain: string): string[] => (t.own === undefined ? [plain] : [t.own, plain]);
-
-// ── rollers with numbers ─────────────────────────────────────────────────
-
-/** Black rollers, the last `red` of them red. Only digits and a point. */
-export function drums(digits: string, x: number, y: number, w: number, h: number, size: number, red = 0): TemplateResult {
-  const all = [...digits.replace(/[^\d.]/g, "0")];
-  const count = all.filter((c) => c !== ".").length;
-  let k = 0;
-  return art(`<div class="pwd" style="left:${f(x)}px;top:${f(y)}px;font-size:${size}px;line-height:${h}px">${all.map((c) => (c === "." ? `<s style="line-height:${size}px">.</s>` : `<i class="${++k > count - red ? "r" : ""}" style="width:${w}px;height:${h}px">${c}</i>`)).join("")}</div>`);
-}
 
 // ── the home ─────────────────────────────────────────────────────────────
 
@@ -152,12 +126,9 @@ const idsOf = (all: readonly LiveEntity[]): string[] => all.map((one) => one.ent
 export function powerNeed(t: LiveDraw): LiveEnergyNeed | undefined {
   const s = t.energy?.settings;
   const own = t.entity === undefined ? undefined : [t.entity.entity_id];
-  const need = (ids: readonly string[], span: LiveEnergyNeed["span"] = "today") => (ids.length === 0 ? undefined : { ids: [...new Set(ids)], span });
+  const need = (ids: readonly string[]): LiveEnergyNeed | undefined => (ids.length === 0 ? undefined : { ids: [...new Set(ids)], span: "today" });
   switch (t.face.id) {
-    case "suntree":
     case "solarday": return need(own ?? (t.picked("solar") ? idsOf(t.role("solar").filter(isEnergy)) : s?.sun ?? []));
-    case "spinningmeter": return need(own !== undefined || t.picked("grid") || !s ? [] : [...s.bought, ...s.sold]);
-    case "sunorange": return need(!s || t.picked("grid") || t.picked("solar") ? [] : [...s.sun, ...s.fromBattery, ...s.toBattery, ...s.bought, ...s.sold], t.option("period") === "week" ? "week" : "today");
     case "bathtub": return need(own ?? idsOf(t.role("water")));
     case "daybill": return need([...(own ?? idsOf(t.role("cost"))), ...idsOf(t.role("lines")), ...idsOf(t.role("meter"))]);
     default: return undefined;
@@ -189,15 +160,15 @@ const SIGNS: Readonly<Record<string, string>> = { "$": "USD", "€": "EUR", "£"
 const SMALL: Readonly<Record<string, string>> = { USD: "¢", CAD: "¢", AUD: "¢", NZD: "¢", EUR: " ct", GBP: "p" };
 /** How an amount of a currency is written, "$4.59"; a unit that is no currency
  * goes after the number. */
-export function money(value: number, unit: string, whole = false): string {
+export function money(value: number, unit: string): string {
   const code = SIGNS[unit] ?? unit.toUpperCase();
   if (/^[A-Z]{3}$/.test(code)) {
     try {
-      const form = new Intl.NumberFormat(undefined, { style: "currency", currency: code, currencyDisplay: "narrowSymbol", ...(whole ? { maximumFractionDigits: 0, minimumFractionDigits: 0 } : {}) });
+      const form = new Intl.NumberFormat(undefined, { style: "currency", currency: code, currencyDisplay: "narrowSymbol" });
       return form.format(value).replace(/\s/g, " ");
     } catch { /* a word of three letters that is no money */ }
   }
-  return `${value.toLocaleString(undefined, { maximumFractionDigits: whole ? 0 : 2 })}${unit === "" ? "" : ` ${unit}`}`;
+  return `${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}${unit === "" ? "" : ` ${unit}`}`;
 }
 export const isMoney = (unit: string): boolean => /^[A-Z]{3}$/.test(SIGNS[unit] ?? unit);
 
@@ -291,10 +262,6 @@ export const numberOption = (t: LiveDraw, key: string): number | undefined => {
   const value = t.option(key);
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 };
-export const textOption = (t: LiveDraw, key: string): string => {
-  const value = t.option(key);
-  return typeof value === "string" ? value.trim() : "";
-};
 
 // ── the look ─────────────────────────────────────────────────────────────
 
@@ -303,8 +270,5 @@ export function sharedStyles(faces: readonly string[]): string {
   return `
 ${k} .art{position:absolute;left:0;top:0;width:calc(100% + .5px);height:calc(100% + .5px);display:block;overflow:hidden}
 ${k} .pad.r{flex-direction:row;align-items:center;gap:10px;padding:0 12px}.wx ${k} .pad.r{gap:7px;padding:0 9px}
-${k}.sm .pad{padding:8px 10px}${k} .sub.ink{color:#ffffffd8}
-${k} .pwd{position:absolute;display:flex;gap:1px;padding:2px;border-radius:4px;background:#050506;box-shadow:inset 0 1px 3px #000,0 1px 0 #ffffff30}
-${k} .pwd i{display:block;position:relative;overflow:hidden;border-radius:2px;background:#17181b;font-style:normal;font-weight:600;color:#f4f1e8;text-align:center}${k} .pwd i.r{background:#b3372b;color:#fff}
-${k} .pwd i:after{content:"";position:absolute;inset:0;background:linear-gradient(#000c,#0000 32%,#ffffff18 50%,#0000 68%,#000c)}${k} .pwd s{text-decoration:none;align-self:flex-end;color:#f4f1e8;font-weight:700}`;
+${k}.sm .pad{padding:8px 10px}${k} .sub.ink{color:#ffffffd8}`;
 }

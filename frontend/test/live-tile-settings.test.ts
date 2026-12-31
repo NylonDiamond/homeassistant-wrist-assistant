@@ -286,35 +286,3 @@ describe("Add a tile", () => {
     expect(everyPlace(fine.uiState, () => renderAddTile(fine))).not.toContain("at-live-off");
   });
 });
-
-describe("an option that is a folder of pictures", () => {
-  const FAMILY = "media-source://media_source/local/family";
-  const shown = async (answer: () => Promise<unknown>, set?: Record<string, unknown>) => {
-    const asked: unknown[] = [];
-    const connection = { sendMessagePromise: (message: unknown) => { asked.push(message); return answer(); } };
-    const { host, tiles } = hostOf([tile("live.A", { live: { face: "photoframe", ...(set === undefined ? {} : { set }) } })], { hass: { ...HASS, connection }, requestUpdate: () => undefined });
-    renderLive(host);
-    await new Promise((done) => setTimeout(done));
-    const field = () => templates(renderLive(host)).filter((t) => flat(t).startsWith('<label class="field"><span>Pictures from')).at(-1);
-    return { text: flat(renderLive(host)), field, tiles, asked, options: [...flat(field()).matchAll(/<option[^>]*>([^<]*)/g)].map((one) => one[1]) };
-  };
-
-  it("offers the folders with how many pictures each has, and keeps the id", async () => {
-    const { options, asked, field, tiles } = await shown(async () => ({ folders: [{ id: FAMILY, name: "family", count: 214 }, { id: "", name: "broken" }, null] }));
-    expect(asked).toEqual([{ type: "wrist_assistant/frame_folders" }]);
-    expect(options).toEqual(["No folder", "family (214)"]);
-    bound(field(), "family", "@change=")({ target: { value: FAMILY } });
-    expect(liveOf(tiles()[0]!).set).toEqual({ folder: FAMILY });
-    bound(field(), "family", "@change=")({ target: { value: "" } });
-    expect(liveOf(tiles()[0]!).set).toBeUndefined();
-  });
-
-  it("says why there is none, and never drops the one that was picked", async () => {
-    expect((await shown(async () => ({ folders: [] }))).text).toContain("No folder of Home Assistant's media has pictures yet.");
-    const broken = await shown(async () => { throw new Error("unknown_command"); }, { folder: FAMILY });
-    expect(broken.text).toContain("The folders cannot be read just now.");
-    expect(broken.options).toEqual(["No folder", "The one picked before"]);
-    expect((await shown(async () => ({ folders: [{ id: "media-source://other", name: "other", count: 1 }] }), { folder: FAMILY })).options).toEqual(["No folder", "A folder that is gone", "other (1)"]);
-    expect(liveOf(broken.tiles()[0]!).set).toEqual({ folder: FAMILY });
-  });
-});

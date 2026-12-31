@@ -5,7 +5,7 @@
 
 import type { HassLike } from "../ha-api.js";
 import { homeMapEntityAreaId } from "../home-map/devices-model.js";
-import { type LiveEnergySettings, liveBatteryHolds, liveEnergyPrefs, liveEnergyRole, liveEnergySettings } from "./live-energy.js";
+import { liveEnergyPrefs, liveEnergyRole, liveEnergySettings } from "./live-energy.js";
 import {
   LIVE_FACES,
   type LiveEntity,
@@ -17,7 +17,6 @@ import {
   liveFace,
   liveFacesWithoutEntity,
   liveHasWord,
-  liveInSeason,
   liveOption,
   liveIsThing,
   liveRoleFound,
@@ -166,8 +165,8 @@ export function liveRoleEntities(hass: HassLike | undefined, tile: WatchPageTile
 
 /** The looks of one lock, and those of every lock of the house. The same in
  * `live_home.py`. */
-const ONE_LOCK: ReadonlySet<string> = new Set(["lock", "bolt", "letin", "streetdoor", "keypins", "doorhanger"]);
-const EVERY_LOCK: ReadonlySet<string> = new Set(["alldoors", "housefront", "vaultbars", "waxseal", "doorplan"]);
+const ONE_LOCK: ReadonlySet<string> = new Set(["lock", "bolt", "letin", "streetdoor", "keypins"]);
+const EVERY_LOCK: ReadonlySet<string> = new Set(["alldoors", "housefront", "doorplan"]);
 
 /** Whether the entity's device says where it is, as a car does. */
 function hasPlace(hass: HassLike | undefined, entityId: string): boolean {
@@ -193,16 +192,6 @@ function ownScenes(ids: string[], area: readonly LiveEntity[] | undefined): stri
 export function liveEnergyEntities(hass: HassLike | undefined, role: string): string[] {
   const prefs = liveEnergyPrefs(hass?.connection);
   return prefs ? liveEnergyRole(role, prefs, (meter) => liveBeside(hass, meter).find((one) => one.attributes?.device_class === "power")?.entity_id) : [];
-}
-
-/** kWh the home's battery holds by the Energy settings, for a tile of its
- * charge; undefined for another battery of the home. `power` is what the tile
- * has for its power in and out. */
-export function liveHomeBatteryHolds(hass: HassLike | undefined, entityId: string, power: readonly string[], settings: LiveEnergySettings): number | undefined {
-  const device = hass?.entities?.[entityId]?.device_id;
-  const meters = [...settings.fromBattery, ...settings.toBattery, ...power.filter((id) => settings.rates.includes(id))];
-  const isIts = settings.level === entityId || (!!device && meters.some((id) => hass?.entities?.[id]?.device_id === device));
-  return isIts ? liveBatteryHolds(settings.sizes, (id) => liveEntityOf(hass, id)) : undefined;
 }
 
 /** The charge of the home's battery, and how much to keep in it: what the
@@ -255,19 +244,12 @@ export function livePickedEntities(tile: WatchPageTile): string[] {
   return [...new Set([...Object.values(live.with).flat(), ...named])].filter((id) => /^[a-z0-9_]+\.[a-z0-9_]+$/i.test(id));
 }
 
-/** Whether the face is offered today, by the home's own day. */
-export function liveInSeasonOf(hass: HassLike | undefined, face: LiveFace, now?: Date): boolean {
-  if (face.season === undefined) return true;
-  const zone = (hass?.config as { time_zone?: unknown } | undefined)?.time_zone;
-  return liveInSeason(face, typeof zone === "string" && zone !== "" ? zone : undefined, now);
-}
-
 // ── the ones with no entity ──────────────────────────────────────────────
 
 const needsRoom = (face: LiveFace): boolean => face.set.some((option) => option.kind === "area" && option.needed === true);
 
 /** Whether Add asks which room a face is for: it has to know it, or finds
- * nothing in the rest of the home (a nursery). The app has the same rule. */
+ * nothing in the rest of the home (a test strip). The app has the same rule. */
 export function liveAsksRoom(face: LiveFace): boolean {
   return needsRoom(face) || (face.set.some((option) => option.kind === "area") && !face.with.some((role) => role.find.includes("home") || role.find.includes("energy")));
 }
@@ -355,7 +337,7 @@ export interface LiveOffers {
   cars: readonly LiveCar[];
 }
 
-const offersOf = new WeakMap<object, { count: number; areas: unknown; off: string; offers: LiveOffers }>();
+const offersOf = new WeakMap<object, { count: number; areas: unknown; offers: LiveOffers }>();
 
 /** The offers, looked up again only when the home's devices or rooms changed,
  * not at every new state. */
@@ -363,15 +345,12 @@ export function liveOffers(hass: HassLike): LiveOffers {
   const count = Object.keys(hass.states).length;
   const key = hass.entities ?? hass.states;
   const held = offersOf.get(key);
-  // A panel left open goes from one season to the next.
-  const out = liveFacesWithoutEntity().filter((face) => !liveInSeasonOf(hass, face));
-  const off = out.map((face) => face.id).join();
-  if (held !== undefined && held.count === count && held.areas === hass.areas && held.off === off) return held.offers;
+  if (held !== undefined && held.count === count && held.areas === hass.areas) return held.offers;
   const offers: LiveOffers = {
-    faces: new Set(liveFacesWithoutEntity().filter((face) => !out.includes(face) && liveFaceOffered(hass, face)).map((face) => face.id)),
+    faces: new Set(liveFacesWithoutEntity().filter((face) => liveFaceOffered(hass, face)).map((face) => face.id)),
     rooms: new Map(liveFacesWithoutEntity().filter(liveAsksRoom).map((face) => [face.id, liveRooms(hass, face)])),
     cars: liveCars(hass),
   };
-  offersOf.set(key, { count, areas: hass.areas, off, offers });
+  offersOf.set(key, { count, areas: hass.areas, offers });
   return offers;
 }

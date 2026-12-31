@@ -303,7 +303,7 @@ describe("the dialogs", () => {
   it("say what a watch with an older app does not draw of a copy", async () => {
     const s = stand(DEVICES.map((d) => (d.kind === "watch" ? { ...d, name: "Old Watch", appVersion: "3.3.0", appBuild: "6" } : d)));
     const live = (face: string) => page([tile("1", "light.sofa", 0, 0, 6, 6, { tileControl: "live", live: { face } })], { dress: "paper" });
-    s.dialogs.openTiles(live("waxcandle"), "iphone", ["1"]);
+    s.dialogs.openTiles(live("pullcord"), "iphone", ["1"]);
     const text = flat(s.dialogs.render());
     expect(text).toMatch(/Old Watch needs? a newer HouseLit for the newer looks\. Those tiles are buttons there\./);
     s.dialogs.openTiles(page([tile("1", "light.sofa", 0, 0)]), "iphone", ["1"]);

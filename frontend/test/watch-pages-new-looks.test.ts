@@ -228,7 +228,7 @@ describe("a search for a look", () => {
 describe("what an option is picked from", () => {
   const option = (key: string) => ({ key, kind: "sources" }) as unknown as LiveOption;
   const player: LiveEntity = { entity_id: "media_player.den", state: "on", attributes: { source_list: ["HDMI 1", "Radio"] } };
-  const later = liveFace("jukebox")!, older = liveFace("inputs")!;
+  const later = liveFace("tunerdial")!, older = liveFace("inputs")!;
   const answers = (answer: (type: string) => unknown) => {
     const asked: string[] = [];
     let drawn = 0;

@@ -39,15 +39,15 @@ from test_live_pages import (  # noqa: F401
 
 _MOCKS = json.loads((_FIXTURES / "mock_places_ipad.json").read_text())
 
-# What the mocks have and their house (``live_home_rows.py``) has not: what the
-# front door saw, and a thermostat in the kitchen.
+# What the mocks have and their house (``live_home_rows.py``) has not: a
+# doorbell at the front door, and a thermostat in the kitchen.
 _ADDED = [
     thing("event.front_door_ring", "Front Door Ring", "hall", "2026-12-24T01:00:00", device_class="doorbell", device_id="d_cam1"),
     thing("climate.kitchen", "Kitchen", "kitchen", "heat", {"supported_features": 1}),
 ]
 _THINGS = {
     **THINGS, "climate.kitchen": "climate.kitchen", "camera.door": "camera.front_door", "camera.drive": "camera.driveway",
-    "camera.living": "camera.living_room", "camlog.pad": "camera.front_door", "house.map": f"home_map.{HOME_MAP['floors'][0]['id']}",
+    "camera.living": "camera.living_room", "lock.shed": "lock.shed", "cover.gate": "cover.gate", "house.map": f"home_map.{HOME_MAP['floors'][0]['id']}",
 }
 
 
@@ -86,8 +86,6 @@ def test_a_camera_has_a_tile_of_its_own_and_plays(lib) -> None:  # noqa: F811
         assert tile["cameraTileLive"] is True and tile["live"]["with"]["cameras"] == [], "one that says nothing shows them all"
     assert "cameraTileStream" not in first, "picked by the tile's size"
     assert [tile["cameraTileStream"] for tile in rest] == ["sub"] * 3
-    # A camera that never says what it saw has no list of it.
-    assert "camlog" not in {_face(lib, home, tile) for tile in _page(lib, _home(lib), "cameras", "ipad")["items"]}
 
 
 def test_every_door_is_there_once_the_front_ones_first(lib) -> None:  # noqa: F811

@@ -1613,8 +1613,8 @@ async def ws_ready_page_choices(
         vol.Optional("live", default=False): bool,
     }
 )
-@callback
-def ws_ready_page_build(
+@websocket_api.async_response
+async def ws_ready_page_build(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """A Room or Music page with every tile in its place, laid out for the
@@ -1628,7 +1628,7 @@ def ws_ready_page_build(
     ``empty`` and ``app_too_old`` (a page of live tiles without ``live``).
     Administrators only.
     """
-    from .ready_page import ReadyPageError, build_ready_page
+    from .ready_page import ReadyPageError, async_hourly, build_ready_page
 
     try:
         page = build_ready_page(
@@ -1646,6 +1646,7 @@ def ws_ready_page_build(
             newer=True,
             looks=True,
             subjects=True,
+            hourly=await async_hourly(hass, msg["kind"]),
         )
     except ReadyPageError as err:
         connection.send_error(msg["id"], err.code, err.message)

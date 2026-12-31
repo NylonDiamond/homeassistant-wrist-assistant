@@ -1091,9 +1091,6 @@
     "colSpan": 12,
     "customLabel": "Co",
     "entityId": "binary_sensor.co",
-    "live": {
-     "face": "airnow"
-    },
     "rowSpan": 6,
     "tileControl": "live"
    }
@@ -1112,9 +1109,6 @@
     "colSpan": 12,
     "customLabel": "Co",
     "entityId": "sensor.co",
-    "live": {
-     "face": "airnow"
-    },
     "rowSpan": 6,
     "tileControl": "live"
    }
@@ -1211,9 +1205,6 @@
     "colSpan": 12,
     "customLabel": "Co",
     "entityId": "binary_sensor.co",
-    "live": {
-     "face": "airnow"
-    },
     "rowSpan": 5,
     "tileControl": "live"
    }
@@ -1232,9 +1223,6 @@
     "colSpan": 12,
     "customLabel": "Co",
     "entityId": "sensor.co",
-    "live": {
-     "face": "airnow"
-    },
     "rowSpan": 5,
     "tileControl": "live"
    }

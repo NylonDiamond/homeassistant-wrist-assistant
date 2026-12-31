@@ -1,16 +1,12 @@
-// The stills of the new looks of the whole house: its front in the evening, its
-// plan from above, a vault with a bar for each lock, and one wax seal. What
-// stands open is read in doors-things.ts. See doors.ts.
+// The stills of the new looks of the whole house: its front in the evening and
+// its plan from above. What stands open is read in doors-things.ts. See doors.ts.
 
 import { type SVGTemplateResult, html, nothing, svg } from "lit";
 import { unsafeSVG } from "lit/directives/unsafe-svg.js";
-import type { LiveEntity } from "../../live-tiles.js";
-import { shortDoors } from "../entries.js";
 import { firstFit, inKey, line, sizeFor, wholeWords, wordsWidth } from "../fit.js";
-import { type LiveDraw, type LiveStill, artId, isGone } from "../kit.js";
-import { doorOf } from "../lock.js";
-import { BAD, OPEN, SHUT, ci, dk, drawing, f, glyph, goneCls, gr, hinge, ln, lt, paintOf, pan, po, rad, rc, rg, sizes, word } from "./doors-kit.js";
-import { type House, type Stand, type Thing, brokenOf, frontOf, houseOf, isWhole, lineOf, sampleThing, sealWords, those, titleOf } from "./doors-things.js";
+import { type LiveStill, artId } from "../kit.js";
+import { OPEN, ci, dk, drawing, f, glyph, gr, hinge, ln, lt, paintOf, pan, po, rad, rc, rg, sizes, word } from "./doors-kit.js";
+import { type House, type Stand, type Thing, frontOf, houseOf, isWhole, lineOf, sampleThing, those, titleOf } from "./doors-things.js";
 
 /** How a place in a picture of the house is drawn. `none`: no sensor is there,
  * or it does not answer, so it is a faint outline and never shut. */
@@ -218,127 +214,7 @@ const doorplan: LiveStill = (t) => {
   return { cls: "dr3", body: html`${drawing(b, gr(`${i}l`, [[0, OPEN, 0.12], [1, OPEN, 0.42]]), g, ...names)}<div class="pad" style=${`padding:${w ? "7px 12px" : "10px 18px"}`}><div class="end row" style="gap:9px;align-items:baseline"><div class="nm" style=${`flex:none;max-width:100%${wordsWidth(title, n) > px ? `;font-size:${sizeFor(title, px, n)}px` : ""}`}>${title}</div>${under === "" ? nothing : line("sub sp", under, room, u, `color:${loud ? OPEN : "#ffffffa8"}`)}</div></div>` };
 };
 
-// ── the vault ────────────────────────────────────────────────────────────
-
-interface Bar { name: string; word: string; k: number; bad: boolean; gone: boolean; open: boolean; cover: boolean }
-const MOST = 4;
-
-function barsOf(t: LiveDraw): { bars: Bar[]; others: boolean } {
-  if (t.sample) return { others: false, bars: ["Front Door", "Back Door", "Shed", "Side"].map((name) => ({ name, word: name === "Shed" ? "Unlocked" : "", k: name === "Shed" ? 1 : 0, bad: false, gone: false, open: name === "Shed", cover: false })) };
-  const own = t.role("locks").filter((one) => /^(lock|cover)\./.test(one.entity_id));
-  const names = shortDoors(own.map(t.nameOf));
-  return {
-    others: t.leftOut("locks"),
-    bars: own.map((one: LiveEntity, i): Bar => {
-      const cover = one.entity_id.startsWith("cover.");
-      const s = doorOf(one.state, cover ? "gate" : "lock", false);
-      const bad = s.words === "Jammed";
-      return { name: own.length > 1 && t.box.watch ? names[i]! : t.nameOf(one), word: isGone(one) ? (one.state === "unknown" ? "Not known" : "No answer") : !s.open && !s.busy && !bad ? "" : s.words, k: s.gone ? 0 : bad || s.busy ? 0.5 : s.open ? 1 : 0, bad, gone: s.gone, open: s.open, cover };
-    }),
-  };
-}
-
-const vaultbars: LiveStill = (t) => {
-  const b = t.box;
-  const w = b.watch;
-  const { bars: all } = barsOf(t);
-  // What is not locked comes first, and the last bar says how many more.
-  const rank = (one: Bar) => (one.open || one.bad ? 0 : one.gone ? 1 : 2);
-  const shown = all.length <= MOST ? all : [...all].sort((x, y) => rank(x) - rank(y)).slice(0, MOST - 1);
-  const rest = all.length > MOST ? [...all].sort((x, y) => rank(x) - rank(y)).slice(MOST - 1) : [];
-  const L: Bar[] = [...shown, ...(rest.length > 0 ? [{ name: `${rest.length} more`, word: rest.some((one) => one.open) ? "Unlocked" : "", k: rest.some((one) => one.open) ? 1 : 0, bad: false, gone: rest.every((one) => one.gone), open: false, cover: false }] : []), ...(all.length === 0 ? [{ name: "No locks here", word: "", k: 0, bad: false, gone: true, open: false, cover: false }] : [])];
-  const open = all.filter((one) => one.open).length;
-  const i = artId("va");
-  const H = b.h;
-  const R = Math.min(w ? 27 : 46, H / 2 - (w ? 16 : 13));
-  const cx = w ? 35 : 61;
-  const cy = w ? H / 2 - 7 : H / 2;
-  const x0 = w ? 82 : 140;
-  const fx = b.w - (w ? 20 : 40);
-  const mv = w ? 17 : 34;
-  const gap = w ? 4 : 7;
-  const p = Math.min((H - 2 * (w ? 9 : 15)) / L.length, (w ? 28 : 34) + gap);
-  const m = (H - p * L.length) / 2;
-  const rh = p - gap;
-  let g = rc(0, 0, b.w, H, `url(#${i}b)`);
-  for (let y = 2; y < H; y += 3) g += ln(0, y, b.w, y, "#ffffff", 0.6, 'opacity=".025"');
-  // The frame the bars go into.
-  g += rc(fx, 0, b.w - fx, H, `url(#${i}f)`) + rc(fx, 0, 1.5, H, "#ffffff40") + rc(x0 - (w ? 10 : 16), 0, w ? 6 : 9, H, "#00000040");
-  const texts: SVGTemplateResult[] = [];
-  L.forEach((one, j) => {
-    const y = m + j * p + gap / 2;
-    const xe = fx + (w ? 10 : 21) - one.k * mv;
-    g += rc(fx - 1, y - 2, w ? 13 : 26, rh + 4, "#0b0c0f", 3);
-    if (one.k > 0) g += rc(fx - mv + (w ? 8 : 16), y, mv + (w ? 2 : 8), rh, one.bad ? "#e5483b" : "#ff9f0a", 2, 'opacity=".95"') + rc(fx - mv + (w ? 8 : 16), y, mv + (w ? 2 : 8), rh, `url(#${i}o)`, 2);
-    g += rc(x0 - 8, y + 3, xe - x0 + 8, rh, "#00000060", 5) + rc(x0 - 8, y, xe - x0 + 8, rh, one.gone ? "#7d828d" : `url(#${i}r)`, w ? 3 : 5) + rc(xe - (w ? 4 : 7), y, w ? 4 : 7, rh, "#ffffff30", w ? 2 : 4);
-    const said = w ? "" : one.word;
-    const small = Math.min(12.5, rh * 0.72);
-    const wide = said === "" ? 0 : wordsWidth(said, small) + 10;
-    if (said !== "") texts.push(word(xe - 13, y + rh / 2 + 4.5, said, small, one.gone ? "#23262d" : one.bad ? "#9c1c12" : "#8a4300", "end"));
-    const px = xe - x0 - (w ? 8 : 21) - wide;
-    const name = wholeWords(one.name, px, w ? 10 : 11);
-    texts.push(word(x0 + (w ? 2 : 8), y + rh / 2 + (w ? 4.3 : 5), name, sizeFor(name, px, Math.min(w ? 12.5 : 14.5, rh * 0.82)), "#1b1e25"));
-  });
-  g += rc(x0 - (w ? 12 : 19), 0, w ? 9 : 13, H, `url(#${i}f)`) + rc(x0 - (w ? 4 : 7), 0, 1, H, "#00000070");
-  // The wheel, which turns with every bar that is out.
-  g += ci(cx, cy + 3, R + 3, "#00000055") + `<g transform="rotate(${open * -38} ${f(cx)} ${f(cy)})">`;
-  const long = R + (w ? 3 : 5);
-  for (let j = 0; j < 5; j++) {
-    const a = rad(j * 72 - 90);
-    const [c, q] = [Math.cos(a), Math.sin(a)];
-    g += ln(cx, cy, cx + c * long, cy + q * long, "#8f96a4", w ? 5 : 8, 'stroke-linecap="round"') + ln(cx - q * 1.5, cy + c * 1.5, cx + c * R - q * 1.5, cy + q * R + c * 1.5, "#e9ecf2", w ? 1.2 : 2) + ci(cx + c * long, cy + q * long, w ? 4 : 6.5, `url(#${i}k)`);
-  }
-  g += ci(cx, cy, R * 0.78, "none", `stroke="url(#${i}w)" stroke-width="${w ? 6 : 9}"`) + ci(cx, cy, R * 0.78 - (w ? 3 : 4.5), "none", 'stroke="#ffffff" stroke-opacity=".35" stroke-width=".8"') + "</g>" + ci(cx, cy, w ? 13 : 20, `url(#${i}k)`) + ci(cx, cy, w ? 10.5 : 16, "#191b21");
-  // Green only when every one of them is known and locked.
-  const lost = all.length === 0 || all.some((one) => one.gone);
-  const jam = all.some((one) => one.bad);
-  const mark = glyph(t, jam && open === 0 ? "exclamationmark" : open > 0 ? "lock.open.fill" : lost ? "questionmark" : "lock.fill", cx, cy, w ? 12 : 18, jam ? BAD : open > 0 || all.some((one) => one.k > 0) ? OPEN : lost ? "#ffffff90" : SHUT);
-  const defs = gr(`${i}b`, [[0, "#444a56"], [1, "#23262d"]], 'x2=".4" y2="1"') + gr(`${i}f`, [[0, "#7b828f"], [0.5, "#5a606c"], [1, "#3b404a"]], 'x2="1" y2=".3"') + gr(`${i}r`, [[0, "#fdfdff"], [0.35, "#c9ced8"], [0.75, "#8b92a0"], [1, "#b4bac6"]]) + gr(`${i}o`, [[0, "#000000", 0.56], [0.4, "#000000", 0], [1, "#000000", 0.38]]) + gr(`${i}w`, [[0, "#f4f6fa"], [0.5, "#9aa1af"], [1, "#5f6572"]], 'x2=".7" y2="1"') + rg(`${i}k`, [[0, "#fbfcfe"], [1, "#868d9b"]], 'cx=".35" cy=".3"');
-  // On the watch one word under the wheel, never "Locked" where one is not known.
-  const locks = all.some((one) => !one.cover);
-  const under = all.length === 0 ? "No locks" : open > 0 ? `${open} open` : jam ? "Jammed" : lost ? "Not known" : all.some((one) => one.k > 0) ? (locks ? "Locking" : "Closing") : locks ? "Locked" : "Closed";
-  return { cls: "dr3", body: html`${drawing(b, defs, g, ...texts, mark)}${w ? html`<div class="pad" style=${`padding:0 0 7px;width:${x0 - 12}px`}><div class="end" style="text-align:center">${line("nm", under, x0 - 16, 13)}</div></div>` : nothing}` };
-};
-
-// ── one seal for every door ──────────────────────────────────────────────
-
-const waxseal: LiveStill = (t) => {
-  const b = t.box;
-  const w = b.watch;
-  const house: House = t.sample ? { things: [], others: false } : houseOf(t);
-  const none = !t.sample && house.things.length === 0;
-  const whole = t.sample || isWhole(house);
-  const i = artId("se");
-  const H = b.h;
-  const cx = b.w / 2;
-  // It ends over the words.
-  const cy = w ? Math.min(H * 0.42, (H - 20) / 2) : H * 0.44;
-  const R = Math.min(w ? 23 : 29, (H - 24) * 0.36);
-  let g = rc(0, 0, b.w, H, `url(#${i}p)`) + `<path d="M0 ${f(H)}L${f(cx - 14)} ${f(cy - 6)}M${f(b.w)} ${f(H)}L${f(cx + 14)} ${f(cy - 6)}" stroke="#a48c68" stroke-opacity=".55" fill="none"/><path d="M0 0H${f(b.w)}L${f(cx + 10)} ${f(cy + 2)}q-10 8 -20 0z" fill="#00000022" transform="translate(0 4)"/><path d="M0 0H${f(b.w)}L${f(cx + 10)} ${f(cy + 2)}q-10 8 -20 0z" fill="url(#${i}f)"/><path d="M0 0L${f(cx - 10)} ${f(cy + 2)}q10 8 20 0L${f(b.w)} 0" stroke="#fffaf0" stroke-opacity=".9" fill="none"/>`;
-  // The wax: a poured edge, a pressed middle, a house in it.
-  let d = "";
-  for (let j = 0; j <= 60; j++) {
-    const a = (j / 60) * 2 * Math.PI;
-    const r = R * (1 + 0.05 * Math.sin(a * 3 + 1) + 0.035 * Math.sin(a * 5 + 2.2) + 0.02 * Math.sin(a * 8));
-    d += `${j > 0 ? "L" : "M"}${f(cx + r * Math.cos(a))} ${f(cy + r * Math.sin(a))}`;
-  }
-  d += "z";
-  const wax = () => svg`${unsafeSVG(`<path d="${d}" fill="#00000050" transform="translate(1.5 3.5)"/><path d="${d}" fill="url(#${i}w)"/><path d="${d}" fill="none" stroke="#ff9c86" stroke-opacity=".45" stroke-width="1"/>${ci(cx, cy, R * 0.72, "#7c1717")}${ci(cx, cy + 1.2, R * 0.72, `url(#${i}q)`)}${ci(cx, cy, R * 0.72, "none", 'stroke="#5c0f10" stroke-opacity=".7" stroke-width="1"')}`)}${glyph(t, "house.fill", cx, cy + 1.3, R * 0.78, "#ff9a86", 0.55)}${glyph(t, "house.fill", cx, cy, R * 0.78, "#6d1213")}${unsafeSVG(`<path d="M${f(cx - R * 0.62)} ${f(cy - R * 0.6)}Q${f(cx - R * 0.1)} ${f(cy - R * 1.05)} ${f(cx + R * 0.42)} ${f(cy - R * 0.76)}" stroke="#ffd3c6" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".75"/>`)}`;
-  const crack = [[0.02, -1.3], [0.03, -0.86], [-0.07, -0.6], [0.05, -0.36], [-0.03, -0.08], [0.09, 0.16], [-0.05, 0.46], [0.04, 0.72], [-0.02, 1.4]].map(([x, y]) => `${f(cx + x! * R)} ${f(cy + y! * R)}`).join("L");
-  const half = (e: number) => `M${crack}L${f(cx + e * R * 2)} ${f(cy + R * 2)}L${f(cx + e * R * 2)} ${f(cy - R * 2)}z`;
-  const seal = none ? [] : whole ? [wax()] : [-1, 1].map((e) => svg`<g transform=${`translate(${f(e * (w ? 4 : 5))} ${e > 0 ? 3 : 0}) rotate(${e * 7} ${f(cx)} ${f(cy + R)})`}><g clip-path=${`url(#${i}${e > 0 ? "b" : "a"})`}>${wax()}</g></g>`);
-  const defs = gr(`${i}p`, [[0, "#efe3cb"], [1, "#d9c6a2"]]) + gr(`${i}f`, [[0, "#e6d6b8"], [1, "#f6ecd8"]]) + gr(`${i}w`, [[0, "#e4533f"], [0.5, "#b22a26"], [1, "#85181a"]], 'x2=".5" y2="1"') + gr(`${i}q`, [[0, "#94201f"], [1, "#c4392f"]]) + `<clipPath id="${i}a"><path d="${half(-1)}"/></clipPath><clipPath id="${i}b"><path d="${half(1)}"/></clipPath>`;
-  const px = b.w - (w ? 22 : 26);
-  const [n] = sizes(w);
-  const said = t.sample ? ["Sealed at 9:12 PM"] : sealWords(house);
-  // A little smaller before it is said in fewer words.
-  const title = said.find((one) => wordsWidth(one, n * 0.9) <= px) ?? said.at(-1)!;
-  const lost = !none && !whole && brokenOf(house).every((one) => one.stand === "unknown");
-  return { cls: goneCls(lost, "dr3"), body: html`${drawing(b, defs, g, ...seal)}<div class="pad" style=${`padding:${w ? "7px 11px" : "10px 13px"}`}><div class="end" style="text-align:center">${line("nm", title, px, n, whole || none ? "" : `color:${lost ? "#2b2b2b" : "#9c3510"}`)}</div></div>` };
-};
-
-export { doorplan, housefront, vaultbars, waxseal };
+export { doorplan, housefront };
 
 export const DOORS_HOUSE_STYLES = `
-.k-doorplan,.wx .k-doorplan,.solid .k-doorplan{background:linear-gradient(160deg,#1d3a56,#12263c)}
-.k-waxseal .nm{color:#3a2a1c}`;
+.k-doorplan,.wx .k-doorplan,.solid .k-doorplan{background:linear-gradient(160deg,#1d3a56,#12263c)}`;

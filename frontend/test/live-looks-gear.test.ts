@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { GEAR_ENTITIES, GEAR_ROWS } from "../dev/live-home-gear.js";
 import { LIVE_HOME, LIVE_STATES } from "../dev/live-home.js";
 import { type LiveEntity, LIVE_FACES, liveFace, liveRoleFound } from "../src/watch-pages/live-tiles.js";
-import { adsOf, adsPercent, adsPlain, mothsOf } from "../src/watch-pages/live/looks/gear-ads.js";
+import { adsOf, adsPercent, adsPlain,  } from "../src/watch-pages/live/looks/gear-ads.js";
 import { inkColor, inkPlain, printerHead, printerLine, printerOf } from "../src/watch-pages/live/looks/gear-ink.js";
 import { litterOf, litterPlain, litterWords } from "../src/watch-pages/live/looks/gear-litter.js";
 import { gearLooks } from "../src/watch-pages/live/looks/gear.js";
@@ -48,7 +48,7 @@ beforeAll(() => loadLooks(57));
 describe("the family", () => {
   it("has a drawing for each look of the board, and no other", () => {
     const ids = FACES.map((face) => face.id).sort();
-    expect(ids).toHaveLength(6);
+    expect(ids).toHaveLength(4);
     expect(Object.keys(gearLooks.stills).sort()).toEqual(ids);
     // Each is a picture, or a fact a style can draw.
     expect([...gearLooks.pictures!, ...Object.keys(gearLooks.plain!)].sort()).toEqual(ids);
@@ -170,10 +170,6 @@ describe("an ad blocker", () => {
 
   it("draws no day it does not know", () => {
     expect(drawn(...blocker("on", full))).not.toContain("url(#ad");
-  });
-
-  it("has more moths the more it stops", () => {
-    expect([mothsOf(0, 14), mothsOf(1, 14), mothsOf(31, 14), mothsOf(100, 14)]).toEqual([2, 3, 13, 14]);
   });
 });
 

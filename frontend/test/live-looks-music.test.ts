@@ -8,7 +8,6 @@ import { loadLooks, loadedLooks } from "../src/watch-pages/live/looks/index.js";
 import { noiseOf, rungAt, windowsOf } from "../src/watch-pages/live/looks/music-home.js";
 import { playingPick, trackOf } from "../src/watch-pages/live/looks/music-kit.js";
 import { tellingWord } from "../src/watch-pages/live/looks/music-picks.js";
-import { birdsAt, markAt } from "../src/watch-pages/live/looks/music-player.js";
 import { livePicture } from "../src/watch-pages/live/still.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
 
@@ -58,7 +57,7 @@ beforeAll(() => loadLooks(44));
 
 describe("every look of music", () => {
   it("has a drawing", () => {
-    expect(FACES).toHaveLength(16);
+    expect(FACES).toHaveLength(8);
     expect(Object.keys(loadedLooks(44)!.stills).sort()).toEqual([...FACES].sort());
   });
 
@@ -112,27 +111,6 @@ describe("a player", () => {
     for (const id of ["cassette", "bigtitle"]) expect(one(id, speaker("playing", SONG)).words, id).not.toContain("left");
     expect(inside(one("bigtitle", speaker("playing", SONG)).html, "ti")).toEqual(["Golden Hour"]);
   });
-
-  it("has a bird for every ten percent, and none for silence", () => {
-    expect([undefined, 0, 1, 14, 62, 100].map(birdsAt)).toEqual([0, 0, 1, 1, 6, 10]);
-    expect(one("wirebirds", speaker("playing", { ...SONG, is_volume_muted: true })).words).toContain("Muted");
-    expect(one("wirebirds", speaker("playing", SONG)).words).toContain("62%");
-    expect(one("wirebirds", speaker("off")).words).toBe("Den Off");
-  });
-
-  it("is written as a musician writes it", () => {
-    expect([1, 17, 34, 50, 67, 84].map((v) => markAt(v)[1])).toEqual(["pp", "p", "mp", "mf", "f", "ff"]);
-    expect(one("fortissimo", speaker("playing", SONG)).words).toMatch(/^mf Den.* Medium$/);
-    expect(one("fortissimo", speaker("paused", SONG)).words).toContain("Paused");
-  });
-
-  it("hangs its cover on the wall, and an empty frame when nothing plays", () => {
-    const cover = one("coverframe", speaker("playing", { ...SONG, entity_picture: "/api/cover.jpg" }));
-    expect(cover.html).toContain('src="/api/cover.jpg"');
-    expect(count(one("coverframe", speaker("playing", SONG)).html, "plain")).toBe(1);
-    const idle = one("coverframe", speaker("idle"));
-    expect([count(idle.html, "cvr"), idle.words]).toEqual([0, "Den Nothing playing"]);
-  });
 });
 
 describe("what a player can start", () => {
@@ -151,45 +129,10 @@ describe("what a player can start", () => {
     expect(playingPick(speaker("playing", SONG), LIST)).toBe(-1);
     expect(playingPick(speaker("off", { source: "City news" }), LIST)).toBe(-1);
     expect(count(one("tunerdial", speaker("playing", { ...SONG, source_list: LIST })).html, "o")).toBe(0);
-    expect(count(one("jukebox", speaker("playing", { ...SONG, source_list: LIST })).html, "o")).toBe(0);
   });
 
   it("is asked for when there is none", () => {
     expect(one("tunerdial", speaker("off")).words).toContain("Pick stations");
-    expect(one("jukebox", speaker("idle")).words).toBe("Pick favorites");
-    expect(one("recordcrate", speaker("idle")).words).toContain("Pick records");
-  });
-
-  it("keeps the one that plays among the watch's three", () => {
-    const { words, html } = one("jukebox", speaker("playing", { source: "Four", source_list: ["One", "Two", "Three", "Four"] }), { device: "watch" });
-    // The letter is the big one in the arch.
-    expect(words).toBe("F Two Three Four");
-    expect(html.split('class="o"')[1]).toContain("Four");
-  });
-
-  it("has fewer strips for fewer favorites, each as high as with four", () => {
-    const { html, words } = one("jukebox", speaker("idle", { source_list: ["One", "Two"] }), { live: {} });
-    expect([count(html, "no"), words]).toEqual([2, "One Two"]);
-  });
-
-  it("says of the crate what a tap does", () => {
-    const den = { rooms: { "media_player.den": "Den" } };
-    expect(one("recordcrate", speaker("playing", { ...SONG, source: "City news", source_list: LIST }), den).words).toContain("Playing in the den");
-    expect(one("recordcrate", speaker("playing", { ...SONG, source_list: LIST }), den).words).toContain("Tap to play");
-  });
-});
-
-describe("the set list", () => {
-  it("has the song, and a line with no name for each that is not known", () => {
-    const { html, words } = one("setlist", speaker("playing", { ...SONG, media_duration: 200, media_position: 3, queue_position: 3, queue_size: 9 }));
-    expect(words).toMatch(/Golden Hour$/);
-    expect([count(html, "bl"), count(html, "p")]).toEqual([4, 2]);
-  });
-
-  it("says so where the player has no list to share, but not of a station", () => {
-    expect(one("setlist", speaker("playing", { ...SONG, media_duration: 200, media_position: 3 })).words).toContain("does not share its list");
-    expect(one("setlist", speaker("playing", SONG)).words).toMatch(/Golden Hour$/);
-    expect(one("setlist", speaker("idle")).words).toContain("Nothing next");
   });
 });
 
@@ -219,31 +162,6 @@ describe("the sound in the house", () => {
     expect(rungAt(is("script.x", "off", { last_triggered: now.toISOString() }), now)).toBeDefined();
     expect(rungAt(is("input_button.x", "2024-01-01T10:00:00+00:00"), now)).toBeUndefined();
     expect(rungAt(is("script.x", "off"), now)).toBeUndefined();
-  });
-});
-
-describe("patch cables", () => {
-  const rooms = (n: number, state = "playing") => {
-    const all = Array.from({ length: n }, (_, i) => speaker(i < 2 ? state : "idle", { ...SONG, friendly_name: `Room ${i + 1}`, volume_level: 0.2 * (i + 1) }, `media_player.r${i}`));
-    return { states: Object.fromEntries(all.map((s) => [s.entity_id, s])) };
-  };
-  const cables = (html: string) => html.split('stroke="#ffcf62"').length - 1;
-
-  it("has a cable to each room that plays, and the mean of how loud", () => {
-    const { html, words } = drawn("patchcables", rooms(4));
-    expect([cables(html), words.includes("Plays in 2 rooms"), words.includes("30%")]).toEqual([2, true, true]);
-  });
-
-  it("says how many more there are than it has room for", () => {
-    expect(drawn("patchcables", rooms(9)).words).toContain("+5");
-    expect(drawn("patchcables", { ...rooms(9), device: "watch" }).words).toContain("+6");
-  });
-
-  it("keeps the cable of a room that is paused, and has none where nothing plays", () => {
-    const paused = drawn("patchcables", rooms(4, "paused"));
-    expect([cables(paused.html), paused.words.includes("Paused in 1 room"), paused.cls]).toEqual([1, true, ""]);
-    const quiet = drawn("patchcables", rooms(4, "idle"));
-    expect([cables(quiet.html), quiet.words.includes("Tap a room to play")]).toEqual([0, true]);
   });
 });
 

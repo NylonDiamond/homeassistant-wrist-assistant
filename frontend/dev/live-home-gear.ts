@@ -45,4 +45,4 @@ export const GEAR_HIDDEN = Object.fromEntries(OLD.map(([id, , , , area, device])
 const ROBOTS = ["vacuum.litter_box", "vacuum.cat_robot", "vacuum.full_litter_box", "vacuum.busy_litter_box", "vacuum.old_litter_box"];
 const BLOCKERS = ["switch.ad_blocker", "switch.open_ad_blocker", "switch.old_ad_blocker"];
 const PRINTERS = ["sensor.printer_cyan_ink", "sensor.office_printer_black_toner", "sensor.old_printer_cyan_ink"];
-export const GEAR_ENTITIES = { litterbox: ROBOTS, litterglobe: ROBOTS, adblock: BLOCKERS, mothlamp: BLOCKERS, inklevels: PRINTERS, inkbottles: PRINTERS };
+export const GEAR_ENTITIES = { litterbox: ROBOTS, litterglobe: ROBOTS, adblock: BLOCKERS, inklevels: PRINTERS };

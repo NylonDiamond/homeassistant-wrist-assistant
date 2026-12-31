@@ -164,12 +164,12 @@ def _name(row: Row) -> str:
 # The looks of one lock. A door sensor of the same room is this door's only when
 # its name says which door it is: the wrong one would say that the house stands
 # open. The panel has the same faces and words (``live-home.ts``).
-_ONE_LOCK = frozenset({"lock", "bolt", "letin", "streetdoor", "keypins", "doorhanger"})
+_ONE_LOCK = frozenset({"lock", "bolt", "letin", "streetdoor", "keypins"})
 _ANY_DOOR = frozenset(
     ("door", "lock", "smart", "deadbolt", "bolt", "the", "sensor", "contact", "opening", "gate", "garage")
 )
 # The looks of every lock of the house: one in no room may be a car's.
-_EVERY_LOCK = frozenset({"alldoors", "housefront", "vaultbars", "waxseal", "doorplan"})
+_EVERY_LOCK = frozenset({"alldoors", "housefront", "doorplan"})
 _WORD = re.compile(r"[^\W_]+")
 
 _TELLS_OF_SOMEBODY = ("phone", "iphone", "pixel", "galaxy", "distance", "travel time", "eta")
@@ -207,7 +207,11 @@ class Home:
         floors: Iterable[Mapping[str, Any]] = (),
         energy: Mapping[str, Any] | None = None,
         book: Mapping[str, Sequence[str]] | None = None,
+        hourly: Collection[str] = (),
     ) -> None:
+        # The prices of power that change through the day
+        # (``prices.async_has_hours``), of those somebody asked about.
+        self.hourly = frozenset(hourly)
         # Who is in the family book (by id alone, ``FamilyBook.ids``); None in a
         # home that keeps none.
         self.book = book

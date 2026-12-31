@@ -5,7 +5,7 @@
 
 import type { HassLike } from "../ha-api.js";
 import { FOLLOWS_LIGHT_KEY, becomesFollowing } from "./light-color.js";
-import { liveEntityOf, liveFoundRoles, liveInSeasonOf } from "./live-home.js";
+import { liveEntityOf, liveFoundRoles } from "./live-home.js";
 import { LIVE_CONTROL, LIVE_FEELS, type LiveDevice, type LiveEntity, type LiveFace, type LiveOff, isLiveEntityId, liveFacesFor, liveIsLook, liveIsSubject, liveModernFace, liveRole, liveSizeFits, liveTileFace, readLive, setLiveFace, setLiveRole } from "./live-tiles.js";
 import { type WatchPageTile, type WatchPagesDocument, tileEntityId, tileKind, watchPageTiles, watchPagesOf } from "./model.js";
 import { sameWatchId } from "./edit.js";
@@ -41,7 +41,7 @@ export function liveLook(face: LiveFace): TileLook {
   return { key: face.id, name: face.name, hint: face.for, control: LIVE_CONTROL, face };
 }
 
-/** Every look of the entity's tile, the ones for another season left out. Both
+/** Every look of the entity's tile. Both
  * lists are empty for one with a single way to be drawn: a tile that is for no
  * single entity, or a kind of its own. Without `later`, only what an app from
  * before the later looks draws, and without `subjects` what one from before the
@@ -50,7 +50,7 @@ export function tileLooksFor(hass: HassLike, entityId: string, later = true, sub
   if (isLiveEntityId(entityId)) return { live: [], plain: [] };
   const entity = liveEntityOf(hass, entityId);
   const faces = liveFacesFor(entity, liveFoundRoles(hass, entityId))
-    .filter((face) => (later || !liveIsLook(face)) && (subjects || !liveIsSubject(face)) && liveInSeasonOf(hass, face));
+    .filter((face) => (later || !liveIsLook(face)) && (subjects || !liveIsSubject(face)));
   // The one a new tile starts as is in front.
   const start = faces[0] && liveModernFace(faces[0], entity);
   const live = byFeel((start !== undefined && faces.includes(start) ? [start, ...faces.filter((face) => face !== start)] : faces).map(liveLook));

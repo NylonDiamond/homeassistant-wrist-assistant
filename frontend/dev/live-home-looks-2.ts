@@ -20,7 +20,7 @@ const trip = (origin: string, destination: string, distance: number) => ({ ...MI
 export const LOOKS_2_AREAS = { hall: { name: "Hall" }, basement: { name: "Basement" }, attic: { name: "Attic" } };
 export const LOOKS_2_DEVICES = {
   bedroom_tv: { name: "Bedroom TV" }, film_box: { name: "Film Box" }, projector: { name: "Projector" }, console: { name: "Game Console" }, monitor: { name: "Baby Monitor" },
-  sounds: { name: "Bedside Sounds" }, wall_keys: { name: "Wall Keys" }, miso: { name: "Pet Miso" }, flap: { name: "Cat Flap" }, suitcase: { name: "Suitcase" }, keys: { name: "Keys" },
+  sounds: { name: "Bedside Sounds" }, wall_keys: { name: "Wall Keys" }, miso: { name: "Pet Miso" }, flap: { name: "Cat Flap" }, keys: { name: "Keys" },
   umbrella: { name: "Umbrella" }, backpack: { name: "Backpack" }, helmet: { name: "Helmet" }, bike: { name: "Bike" }, olive: { name: "Olive" },
   alex_phone: { name: "Alex's Phone" }, sam_phone: { name: "Sam's Phone" }, mia_phone: { name: "Mia's Phone" }, leo_watch: { name: "Leo's Watch" }, tablet: { name: "Kitchen Tablet" },
 };
@@ -28,7 +28,6 @@ export const LOOKS_2_DEVICES = {
 export const LOOKS_2_ROWS: readonly Row[] = [
   // music
   ["media_player.radio", "playing", "Kitchen Radio", { device_class: "speaker", volume_level: 0.36, source: "Harbor radio", source_list: ["City news", "Classics", "Jazz all day", "Harbor radio", "Talk radio", "Kids songs", "Line-in"], media_channel: "Harbor radio", media_title: "Late Night Drive", supported_features: PLAYS + 2048 }, "kitchen"],
-  ["media_player.records", "playing", "Records", { device_class: "speaker", volume_level: 0.34, media_title: "Slow Tide", media_artist: "Marlow Bay", media_album_name: "Slow morning", media_playlist: "Slow morning", shuffle: false, queue_position: 2, queue_size: 5, ...into(61, 222), supported_features: LISTS }, "office"],
   ["media_player.nursery", "playing", "Nursery Speaker", { device_class: "speaker", volume_level: 0.18, media_title: "Lullabies", media_playlist: "Lullabies", supported_features: STARTS + 262144 }, "nursery"],
   ["media_player.patio", "playing", "Patio Speaker", { device_class: "speaker", volume_level: 0.62, media_title: "Golden Hour", media_artist: "The Field Day", ...into(51, 198), supported_features: JOINS, group_members: ["media_player.patio"] }],
   ["select.bedside_sounds", "Ocean waves", "Bedside Sounds", { options: ["Off", "Rain on the roof", "Ocean waves", "Forest at night", "Fireplace"], icon: "mdi:waves" }, "bedroom", "sounds"],
@@ -87,9 +86,6 @@ export const LOOKS_2_ROWS: readonly Row[] = [
   ["binary_sensor.old_collar", "unavailable", "Old Collar", { device_class: "presence" }],
   ["lock.cat_flap", "locked", "Cat Flap", {}, "kitchen", "flap"],
   ["device_tracker.olive", "not_home", "Olive", { source_type: "gps", latitude: 42.2676, longitude: -83.7255 }, undefined, "olive"],
-  ["input_boolean.dog_walk", "on", "Dog Walk", { icon: "mdi:dog-side" }],
-  ["device_tracker.suitcase", "Airport", "Suitcase", { source_type: "gps", latitude: 42.2162, longitude: -83.3554 }, undefined, "suitcase"],
-  ["button.suitcase_play_sound", "unknown", "Suitcase Play Sound", { device_class: "identify" }, undefined, "suitcase"],
   ["device_tracker.keys", "home", "Keys", { source_type: "bluetooth_le" }, undefined, "keys"],
   ["button.keys_ring", "unknown", "Keys Ring", { device_class: "identify" }, undefined, "keys"],
   ["sensor.keys_room", "Hall", "Keys Room", {}, undefined, "keys"],
@@ -118,9 +114,5 @@ export const LOOKS_2_ROWS: readonly Row[] = [
 /** Where the mocks show one look with several things. */
 export const LOOKS_2_ENTITIES: Readonly<Record<string, readonly string[]>> = {
   tunerdial: ["media_player.radio"],
-  setlist: ["media_player.records"],
-  recordcrate: ["media_player.records"],
-  coverframe: ["media_player.living_room", "media_player.bedroom", "media_player.office"],
-  cinemaseats: ["media_player.bedroom_tv", "media_player.living_room_tv"],
   catbasket: ["binary_sensor.miso", "binary_sensor.juno"],
 };

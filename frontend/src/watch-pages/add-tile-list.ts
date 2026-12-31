@@ -32,7 +32,7 @@ import {
   watchLibraryTileLook,
   watchMediaPlayersFromHass,
 } from "./tile-new.js";
-import { liveEntityOf, liveFoundRoles, liveInSeasonOf } from "./live-home.js";
+import { liveEntityOf, liveFoundRoles } from "./live-home.js";
 import { LIVE_FACES, type LiveFace, liveFace, liveFaceFits, liveFacesWithoutEntity, liveIsLook, liveIsSubject } from "./live-tiles.js";
 import { VIRTUAL_TILE_KINDS, tileKindPlural } from "./model.js";
 import { generalCopy } from "../device-platform.js";
@@ -368,7 +368,7 @@ export const WATCH_ADD_GROUP_TITLES: Readonly<Record<WatchAddGroupKey, string>> 
  * apart from the rest of their board. One the table gains later stands with the
  * things. */
 const LIVE_GROUPS: readonly { key: WatchLiveGroupKey; boards: readonly number[]; faces?: readonly string[] }[] = [
-  { key: "rooms", boards: [1, 10, 23], faces: ["nursery", "roompane"] },
+  { key: "rooms", boards: [1, 10, 23], faces: ["roompane"] },
   { key: "lights", boards: [31, 32, 41] },
   { key: "doors", boards: [35, 42] },
   { key: "warm", boards: [9, 34, 43] },
@@ -408,7 +408,7 @@ export function watchAddLooks(
   if (typed.join("").length < 3) return [];
   const faces = LIVE_FACES.filter((face) => {
     const name = face.name.toLowerCase();
-    return typed.every((word) => name.includes(word)) && !face.fits.some((fit) => fit.none) && (o.later || !liveIsLook(face)) && (o.subjects !== false || !liveIsSubject(face)) && liveInSeasonOf(hass, face);
+    return typed.every((word) => name.includes(word)) && !face.fits.some((fit) => fit.none) && (o.later || !liveIsLook(face)) && (o.subjects !== false || !liveIsSubject(face));
   });
   return faces.slice(0, WATCH_ADD_LOOKS).flatMap((face) => {
     const byRole = face.fits.some((fit) => fit.roles !== undefined);

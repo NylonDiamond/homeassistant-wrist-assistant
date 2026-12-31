@@ -9,7 +9,6 @@ import type { LiveEntity } from "../../live-tiles.js";
 import { agendaOf, planWhen, plansOf } from "../agenda.js";
 import { answering } from "../around.js";
 import { minuteWords, sentence } from "../art.js";
-import { seenBy } from "../camera.js";
 import { carOf, chargeWords } from "../car.js";
 import { dayOf, readingWords, roomHeats, scaleOf, stepAt } from "../chart.js";
 import { type Heat, amountOf, choiceWords, heatOf, heatWords } from "../climate.js";
@@ -506,14 +505,6 @@ const FACES: Readonly<Record<string, Facts>> = {
     if (t.sample) return listed(t, [{ id: "0", name: "Home Assistant", value: "2026.12", tone: "warm" }, { id: "1", name: "Router", value: "7.2", tone: "warm" }], { value: "2" });
     return listed(t, all.map((one) => ({ id: one.entity_id, name: t.nameOf(one), value: textOf(one, "latest_version") ?? "", tone: "warm" })), all.length === 0 ? { tone: "good" } : { value: String(all.length) }, "Up to date");
   },
-  nursery: (t) => {
-    const asleep = heard(t.role("asleep"));
-    const sound = heard(t.role("sound"));
-    if (t.sample) return say(t, { kind: WORDS, value: "Asleep", line: "32 dB", tone: "good" });
-    if (asleep === undefined && sound === undefined) return undefined;
-    const v = numberOf(sound);
-    return say(t, { kind: WORDS, value: asleep === undefined ? (v === undefined ? "Quiet" : digits(v, 0)) : asleep.state === "on" ? "Asleep" : "Awake", unit: asleep === undefined && v !== undefined ? unitOf(sound) : "", line: asleep !== undefined && v !== undefined ? `${digits(v, 0)} ${unitOf(sound)}` : "", tone: asleep?.state === "off" ? "warm" : "good" });
-  },
   tv: player, knob: volume, tvrockers: (t, e) => volume(t, tileKind(e?.entity_id ?? "") === "media_player" ? e : heard(t.role("speaker"))),
   speakers: (t) => {
     const all = t.sample ? [{ name: "Kitchen", on: true, gone: false, volume: 42 }, { name: "Living Room", on: true, gone: false, volume: 30 }, { name: "Office", on: false, gone: false, volume: undefined }] : speakersOf(t.role("speakers"), t.roomOf, t.nameOf);
@@ -526,7 +517,6 @@ const FACES: Readonly<Record<string, Facts>> = {
     const now = t.sample ? "Apple TV" : textOf(e, "source");
     return listed(t, all.slice(0, 8).map((name) => ({ id: name, icon: inputIcon(name), name, value: name === now ? "On" : "", tone: name === now ? "on" as const : "rest" as const })), {}, "No inputs");
   },
-  camlog: (t) => (t.sample ? listed(t, [{ id: "0", icon: "figure.walk", name: "Person", value: "9:12 PM", tone: "rest" }, { id: "1", icon: "car.fill", name: "Car", value: "5:46 PM", tone: "rest" }]) : listed(t, seenBy(t.role("events")).slice(0, 8).map((one, i) => ({ id: String(i), icon: one.icon, name: one.words, value: clockWords(new Date(one.at)), tone: "rest" })), {}, "Nothing seen")),
   opening: binary,
   still: (t) => {
     const s = looseOf(t);

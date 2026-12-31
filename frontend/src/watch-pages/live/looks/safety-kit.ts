@@ -100,7 +100,6 @@ export interface Guard {
   /** What is left of that time, 1 to 0. Undefined where it is not known; 0 when
    * it is over and the alarm has not said so yet. */
   share: number | undefined;
-  since: Date | undefined;
   /** What set it off: "Front Door opened", and short, "Front Door". */
   cause: string | undefined;
   what: string | undefined;
@@ -132,7 +131,7 @@ function culprit(t: LiveDraw, rang: Date | undefined): LiveEntity | undefined {
 
 export function guardOf(t: LiveDraw, sample: Pick<Guard, "mode" | "way">, now = Date.now()): Guard {
   const tap = t.option("how") === "tap";
-  if (t.sample) return { mode: sample.mode, way: sample.way, gone: false, left: undefined, all: 30, share: undefined, since: new Date(2026, 0, 5, 20, 10), cause: undefined, what: undefined, can: 7, slides: !tap && sample.mode !== "off" };
+  if (t.sample) return { mode: sample.mode, way: sample.way, gone: false, left: undefined, all: 30, share: undefined, cause: undefined, what: undefined, can: 7, slides: !tap && sample.mode !== "off" };
   const leave = t.option("leave");
   const s = alarmOf(t.entity, typeof leave === "number" && leave > 0 ? leave : undefined, [], now);
   const state = t.entity?.state;
@@ -143,7 +142,7 @@ export function guardOf(t: LiveDraw, sample: Pick<Guard, "mode" | "way">, now = 
   const share = mode === "wait" ? s.share : left === undefined ? undefined : clamp(left / all, 0, 1);
   const why = mode === "ring" ? culprit(t, s.since) : undefined;
   return {
-    mode, gone: s.gone, way: mode === "on" ? s.way : "On", left: left !== undefined && left > 0 ? left : undefined, all, share, since: s.since,
+    mode, gone: s.gone, way: mode === "on" ? s.way : "On", left: left !== undefined && left > 0 ? left : undefined, all, share,
     cause: why === undefined ? undefined : didWords(why, t.nameOf(why)), what: why === undefined ? undefined : t.nameOf(why),
     can: numberOf(t.entity, "supported_features") ?? 7, slides: !tap && !s.gone && (mode === "on" || mode === "come" || mode === "ring"),
   };
@@ -152,13 +151,13 @@ export function guardOf(t: LiveDraw, sample: Pick<Guard, "mode" | "way">, now = 
 export const guardColor = (s: Guard): string => (s.mode === "ring" ? "#ff453a" : s.mode === "wait" || s.mode === "come" ? "#ffb340" : s.mode === "on" ? "#6f97ff" : "#8b909b");
 export const guardCls = (s: Guard): string => cls(s.gone, s.mode === "ring" && "ring", s.mode === "on" && "on");
 /** What the alarm says of itself, the fullest first. */
-export function guardSays(s: Guard, b: LiveBox, since = ""): string[] {
+export function guardSays(s: Guard, b: LiveBox): string[] {
   const w = b.watch;
   if (s.gone) return [...SILENT];
   if (s.mode === "ring") return s.cause === undefined ? ["Alarm!"] : [s.cause, s.what!, "Alarm!"];
   if (s.mode === "wait") return s.left === undefined ? ["Leaving"] : w ? [`${s.left} s to go`] : [`${s.left} s to leave`];
   if (s.mode === "come") return s.left === undefined ? ["Turn it off"] : [`Turn it off, ${s.left} s`, "Turn it off"];
-  if (s.mode === "on") return since !== "" && b.w >= 200 ? [`${s.way} since ${since}`] : [s.way];
+  if (s.mode === "on") return [s.way];
   return w ? ["Off"] : ["Off, tap to turn on", "Off"];
 }
 /** Where there is little room the word alarm is left off the name. */

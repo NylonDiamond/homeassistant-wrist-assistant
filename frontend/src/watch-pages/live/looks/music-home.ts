@@ -1,15 +1,15 @@
 // Looks of the sound in the house: a noise meter, a rabbit that hears it, the
-// dinner bell, the speakers as patch cables, and sounds to sleep to.
+// dinner bell, and sounds to sleep to.
 
 import { html, nothing } from "lit";
 import { liveCountKey } from "../../live-answers.js";
 import type { LiveEntity } from "../../live-tiles.js";
 import { wholeWords } from "../fit.js";
 import { type LiveStill, artId, clamp, isGone, numberOf } from "../kit.js";
-import { shortened, wholeName } from "../shades.js";
-import { soundOf, speakersOf } from "../sound.js";
+import { wholeName } from "../shades.js";
+import { soundOf } from "../sound.js";
 import { art, clockWords, listOf, textOf } from "../words.js";
-import { RAD, nameIn, sizeFor, goneWord, coverOf, drawnCover, f1, fits, ground, partPicture, picksOf, picture, playingPick, sampleTrack, trackOf, words, wordsWidth } from "./music-kit.js";
+import { RAD, nameIn, sizeFor, goneWord, f1, fits, ground, partPicture, picksOf, picture, playingPick, words, wordsWidth } from "./music-kit.js";
 
 /** What a sound sensor's own name says it is, not where. */
 const LEVEL = /\s+(sound( pressure)?|noise|loudness)( level| sensor| meter)?s?$/i;
@@ -135,84 +135,6 @@ export const dinnerbell: LiveStill = (t) => {
   };
 };
 
-// ── patch cables ─────────────────────────────────────────────────────────
-
-interface Jack { name: string; on: boolean; gone: boolean; volume: number | undefined; more?: boolean }
-const JACKS: readonly Jack[] = [["Living", 46, true], ["Kitchen", 30, true], ["Bedroom", 20, false], ["Patio", 62, true]].map(([name, volume, on]) => ({ name: String(name), volume: Number(volume), on: on === true, gone: false }));
-
-/** Who leads: the player whose song and cover the tile shows, and whether it plays. */
-function leaderOf(all: readonly LiveEntity[]): { lead: LiveEntity | undefined; plays: boolean } {
-  const best = (list: LiveEntity[]) => list.find((one) => listOf(one, "group_members").length > 1) ?? list[0];
-  const playing = best(all.filter((one) => soundOf(one).playing));
-  return playing !== undefined ? { lead: playing, plays: true } : { lead: best(all.filter((one) => one.state === "paused")), plays: false };
-}
-
-/** The names of the rooms in their places, all in one size: without "Room",
- * then with fewer words. */
-function placed(names: readonly string[], px: number, watch: boolean): { names: string[]; size: number } {
-  const most = watch ? 12 : 14.5;
-  const said = names.map((name) => shortened(name.replace(/\s+(room|speakers?)$/i, "").trim() || name, px, most));
-  return { names: said, size: Math.min(...said.map((one) => sizeFor(one, px, most))) };
-}
-
-export const patchcables: LiveStill = (t) => {
-  const { watch: w, w: B, h: H } = t.box;
-  const speakers = t.sample ? [] : t.role("speakers");
-  const { lead, plays: leads } = leaderOf(speakers);
-  const plays = t.sample || leads;
-  const song = t.sample ? sampleTrack(3, 46, 88) : trackOf(lead);
-  // A room that waits with the others keeps its cable in.
-  const with_ = new Set(plays || lead === undefined ? [] : [lead.entity_id, ...listOf(lead, "group_members")]);
-  let list: Jack[] = t.sample ? [...JACKS] : speakersOf(speakers, t.roomOf, t.nameOf).map((one, i) => ({ name: one.name, on: one.on || with_.has(speakers[i]!.entity_id), gone: one.gone, volume: one.muted ? 0 : one.volume }));
-  const inn = list.filter((one) => one.on);
-  const known = inn.flatMap((one) => one.volume ?? []);
-  const mean = known.length === 0 ? undefined : Math.round(known.reduce((sum, v) => sum + v, 0) / known.length);
-  const most = w ? 4 : 5;
-  if (list.length > most) {
-    const byName = [...list].sort((a, b) => Number(b.on) - Number(a.on) || a.name.localeCompare(b.name));
-    list = [...byName.slice(0, most - 1), { name: "more", on: false, gone: false, volume: undefined, more: true }];
-    list[most - 1]!.name = `+${byName.length - most + 1}`;
-  }
-  const n = list.length;
-  const id = artId("cord");
-  const m = w ? 4 : 8;
-  const cw = (B - 2 * m) / Math.max(1, n);
-  const z = w ? 32 : 44;
-  const ox = w ? 9 : 14;
-  const oy = w ? 8 : 13;
-  const jy = H - (w ? 35 : 46);
-  const jr = w ? 8.5 : 12;
-  const start = (j: number) => ox + z * (n < 2 ? 0.5 : 0.22 + (0.56 * j) / (n - 1));
-  const place = (j: number) => m + cw * (j + 0.5);
-  const cables = list.map((one, j) => {
-    if (!one.on) return "";
-    const [x, y, x2, y2] = [start(j), oy + z + 1, place(j), jy - (w ? 17 : 25)];
-    const d = `M${f1(x)} ${f1(y)}C${f1(x)} ${f1(y + (w ? 22 : 30) + j * (w ? 1 : 2))} ${f1(x2)} ${f1(y2 - (w ? 30 : 46))} ${f1(x2)} ${f1(y2)}`;
-    return `<path d="${d}" stroke="#0006" stroke-width="${w ? 5 : 7}" transform="translate(1.500 3)"/><path d="${d}" stroke="#b97a17" stroke-width="${w ? 4 : 6}"/><path d="${d}" stroke="#ffcf62" stroke-width="${w ? 1.8 : 2.8}"/>`;
-  }).reverse().join("");
-  const q = w ? 0.7 : 1;
-  const jacks = list.map((one, j) => {
-    if (one.more) return "";
-    const x = place(j);
-    const plug = one.on ? `<rect x="${f1(x - 6 * q)}" y="${f1(jy - 26 * q)}" width="${f1(12 * q)}" height="${f1(27 * q)}" rx="${f1(3 * q)}" fill="#17181b"/><rect x="${f1(x - 6 * q)}" y="${f1(jy - 26 * q)}" width="${f1(3.5 * q)}" height="${f1(27 * q)}" rx="1.500" fill="#ffffff30"/><rect x="${f1(x - 6 * q)}" y="${f1(jy - 10 * q)}" width="${f1(12 * q)}" height="${f1(3 * q)}" fill="#f2b33d"/><path d="M${f1(x - 3 * q)} ${f1(jy - 28 * q)}h${f1(6 * q)}v${f1(3 * q)}h${f1(-6 * q)}z" fill="#17181b"/>` : "";
-    return `<g${one.gone ? ' opacity=".5"' : ""}><circle cx="${f1(x)}" cy="${f1(jy)}" r="${jr + 2}" fill="#0005"/><circle cx="${f1(x)}" cy="${f1(jy)}" r="${jr}" fill="url(#${id})"/><circle cx="${f1(x)}" cy="${f1(jy)}" r="${f1(jr * 0.55)}" fill="#08090a"/>${plug}</g>`;
-  }).join("");
-  const names = placed(list.map((one) => (one.more ? "more" : one.name)), cw - 2, w);
-  const loud = !w && inn.length > 0 && mean !== undefined;
-  const px = B - (ox + z + (w ? 10 : 14)) - (w ? 9 : loud ? 84 : 14);
-  const title = inn.length === 0 || (song.title === "" && lead === undefined) ? (n === 0 ? "No speakers" : t.own ?? "Speakers") : song.title || "Playing";
-  const under = n === 0 ? fits(px, w ? 11.5 : 12.5, "Pick some in this tile's settings", "Pick your speakers") : list.every((one) => one.gone) ? "Offline" : inn.length === 0 ? "Tap a room to play" : `${plays ? "Plays" : "Paused"} in ${inn.length} room${inn.length === 1 ? "" : "s"}`;
-  return {
-    vars: `--c:${t.face.color}`,
-    cls: plays ? "on" : "",
-    body: html`${art(`<svg class="art cb" viewBox="0 0 ${f1(B)} ${f1(H)}" aria-hidden="true"><defs><linearGradient id="${id}" x2=".6" y2="1"><stop stop-color="#e8eaef"/><stop offset=".5" stop-color="#8d919b"/><stop offset="1" stop-color="#5a5d66"/></linearGradient></defs><rect x="${ox - 3}" y="${oy - 3}" width="${z + 6}" height="${z + 8}" rx="${w ? 12 : 14}" fill="#0c0d10" stroke="#ffffff30"/><g fill="none" stroke-linecap="round"${plays ? "" : ' class="q"'}>${cables}</g>${jacks}</svg>`)}
-      <div class="cov" style=${`left:${ox}px;top:${oy}px;width:${z}px;height:${z}px`}>${song.cover !== undefined ? drawnCover(song.cover) : coverOf(t, song.picture, z)}</div>
-      <div class="col" style=${`position:absolute;left:${ox + z + (w ? 10 : 14)}px;width:${f1(px)}px;top:${oy + (w ? 1 : 4)}px`}>${words(t, "nm", title, px)}${words(t, "sub", under, px)}</div>
-      ${loud ? html`<div class="nm" style=${`position:absolute;right:16px;top:${oy + 4}px;display:flex;align-items:center;gap:6px`}><span style="opacity:.65">${t.symbol("speaker.wave.2.fill", 14)}</span>${mean}%</div>` : nothing}
-      ${list.map((one, j) => html`${one.gone ? html`<div class="sy" style=${`left:${f1(place(j) - (w ? 6 : 7.5))}px;top:${f1(jy - (w ? 6 : 8))}px`}>${t.symbol("exclamationmark.triangle.fill", w ? 12 : 15)}</div>` : nothing}<div class=${`hc${one.on ? " o" : one.gone ? " x" : ""}`} style=${`left:${f1(m + cw * j)}px;width:${f1(cw)}px;bottom:${one.more ? (w ? 27 : 36) : w ? 6 : 12}px`}><div class="nm" style=${`font-size:${names.size}px${one.more ? ";color:#fff" : ""}`}>${one.more ? one.name : names.names[j]}</div></div>${one.more ? html`<div class="hc" style=${`left:${f1(m + cw * j)}px;width:${f1(cw)}px;bottom:${w ? 6 : 12}px`}><div class="nm" style=${`font-size:${names.size}px`}>more</div></div>` : nothing}`)}`,
-  };
-};
-
 // ── sounds to sleep to ───────────────────────────────────────────────────
 
 const DROPS = [[8, 12], [30, 4], [52, 18], [70, 8], [18, 34], [41, 30], [62, 40], [78, 29], [5, 56], [27, 52], [50, 60], [69, 66], [14, 78], [36, 74], [58, 84], [76, 90], [22, 94], [45, 97]].map(([x, y], i) => [x!, y!, 8 + ((i * 5) % 7)] as const);
@@ -296,9 +218,6 @@ ${ground("rabbit", "linear-gradient(#2c3a72,#1a2350)")}
 .k-rabbit .wm{position:absolute;inset:0;background:linear-gradient(#e0705a,#a83d4c)}.root .k-rabbit.gone{background:linear-gradient(#454954,#2a2d36)}.k-rabbit.gone .art{filter:grayscale(1) brightness(.8)}
 ${ground("dinnerbell", "radial-gradient(110% 80% at 50% 38%,#5d2f2c,#32191b 75%)")}
 .k-dinnerbell.gone .art{filter:grayscale(.8)}
-${ground("patchcables", "linear-gradient(#33363e,#1c1d22)")}
-.k-patchcables .cov{position:absolute;border-radius:11px;overflow:hidden}.k-patchcables:not(.on) .cov,.k-patchcables .q{filter:saturate(.45) brightness(.62)}
-.k-patchcables .hc{position:absolute;text-align:center}.k-patchcables .hc .nm{color:#ffffff80}.k-patchcables .hc.o .nm{color:#fff}.k-patchcables .sy{position:absolute;color:#ffcf5c}
 .k-sleepsounds .gg{display:flex;flex:1;min-height:0}.k-sleepsounds .gg>div{flex:1 1 0;min-width:0;position:relative;border-radius:16px;overflow:hidden}.wx .k-sleepsounds .gg>div{border-radius:12px}
 .k-sleepsounds .gg>.o{box-shadow:0 0 0 2.5px #fff}.k-sleepsounds .gg>.z .art{opacity:.4;filter:saturate(.5)}.k-sleepsounds .gg>.z .nm{opacity:.75}
 .k-sleepsounds .gg u{position:absolute;inset:0;background:linear-gradient(#10121b38,#10121b96)}.k-sleepsounds .gg .o u{background:linear-gradient(transparent 55%,#000000a0)}

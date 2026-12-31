@@ -8,15 +8,11 @@ import { type LiveEntity, liveFace } from "../src/watch-pages/live-tiles.js";
 import type { LiveDraw } from "../src/watch-pages/live/kit.js";
 import { opensHouse } from "../src/watch-pages/live/looks/any-kit.js";
 import { loadAllLooks } from "../src/watch-pages/live/looks/index.js";
-import { lastDay, pumpOf } from "../src/watch-pages/live/looks/power-battery.js";
 import { amountOf } from "../src/watch-pages/live/looks/power-kit.js";
 import { waterRuns } from "../src/watch-pages/live/looks/power-water.js";
 import { guardOf } from "../src/watch-pages/live/looks/safety-kit.js";
 import { screenDown } from "../src/watch-pages/live/looks/screens-tv.js";
-import { markedInches } from "../src/watch-pages/live/looks/sky-dials.js";
-import { sentenceOf } from "../src/watch-pages/live/looks/sky-weather.js";
-import { airOf } from "../src/watch-pages/live/looks/sky-kit.js";
-import { amountIn, factsOf } from "../src/watch-pages/live/looks/time-notes.js";
+import { amountIn,  } from "../src/watch-pages/live/looks/time-notes.js";
 import { liveStillFor } from "../src/watch-pages/live/registry.js";
 import { type LiveStillInput, liveDraw } from "../src/watch-pages/live/still.js";
 import type { WatchPageTile } from "../src/watch-pages/model.js";
@@ -52,32 +48,10 @@ afterEach(() => vi.useRealTimers());
 describe("the sky", () => {
   const weather = (state: string, more: Record<string, unknown> = {}) => one("weather.home", state, { friendly_name: "Home", temperature: 44, temperature_unit: "°F", ...more });
 
-  it("reads the mark of the brass hand as the one nearest to the air of now", () => {
-    const hpa = (mark: number, air: number) => Math.round(markedInches(mark, air / 33.8639) * 33.8639);
-    // Five for each hectopascal over 870, and around again every 200.
-    expect([hpa(715, 1010), hpa(710, 815), hpa(0, 880), hpa(0, 1068)]).toEqual([1013, 812, 870, 1070]);
-  });
-
-  it("draws the brass hand only where a person set it, also at mark 0", () => {
-    const air = one("sensor.air", 1010, { device_class: "atmospheric_pressure", unit_of_measurement: "hPa" });
-    const face = (mark: { n: number; at: number | undefined }) => drawn("barometer", [air], { answers: { mark: () => ({ ...mark, on: false, times: [] }) } }).replace(/baro-\d+/g, "baro");
-    const never = face({ n: 0, at: undefined });
-    expect(face({ n: 700, at: undefined })).toBe(never);
-    expect(face({ n: 0, at: NOW.getTime() })).not.toBe(never);
-  });
-
-  it("does not call a day dry when nobody told how it is", () => {
-    const start = (state: string, spell?: null, told?: boolean) => sentenceOf(airOf(draw("skysentence", [weather(state)])), NOW, spell, told).first.map((piece) => piece.text).join("");
-    expect(start("something new")).toContain("No forecast");
-    expect(start("something new", null)).toContain("No forecast");
-    expect(start("something new", null, true)).toContain("Dry");
-  });
-
   it("asks today's forecast where the word of now is not known", () => {
     const today = { forecast: (_: string, kind: string) => (kind === "daily" ? [0, 1].map((day) => ({ at: new Date(2026, 11, 16 + day), condition: "rainy", high: 50, low: 40 })) : undefined) } as never;
     expect(said("umbrella", [weather("something new")])).toMatch(/No data/);
-    expect(said("alpinehouse", [weather("something new")])).toMatch(/No data/);
-    for (const id of ["umbrella", "alpinehouse"]) expect(said(id, [weather("something new")], { answers: today }), id).not.toMatch(/No data/);
+    expect(said("umbrella", [weather("something new")], { answers: today })).not.toMatch(/No data/);
   });
 
   it("gives a wind without a unit no unit", () => {
@@ -88,24 +62,10 @@ describe("the sky", () => {
   });
 });
 
-describe("lists and the greeting", () => {
+describe("lists", () => {
   it("keep a time or a length in the words of a line", () => {
     for (const line of ["2 hours nap", "5 pm call", "3 km run", "4 people"]) expect(amountIn(line).count, line).toBe(1);
     expect(amountIn("2 milk")).toEqual({ name: "Milk", count: 2 });
-  });
-
-  it("tell of an open garage in no room, and of a lock only in one", () => {
-    const all = [one("cover.garage", "open", { device_class: "garage", friendly_name: "Garage" }), one("lock.car", "unlocked", { friendly_name: "Car" }), one("lock.front", "locked", { friendly_name: "Front" })];
-    const doors = factsOf(draw("greeting", all, { with: {}, set: { watch: ["doors"] }, rooms: { "lock.front": "hall" } })).doors;
-    expect(doors.map((door) => [door.word, door.at])).toEqual([["garage", "open"], [expect.stringContaining("front"), "shut"]]);
-  });
-});
-
-describe("the doors", () => {
-  it("call the house sealed only when no lock is left out", () => {
-    const locks = [one("lock.a", "locked", { friendly_name: "Front" }), one("lock.b", "locked", { friendly_name: "Shed" })];
-    expect(said("waxseal", locks, { with: {}, rooms: { "lock.a": "hall", "lock.b": "hall" } })).toContain("Sealed");
-    expect(said("waxseal", [...locks, one("binary_sensor.d", "off", { device_class: "door", friendly_name: "Back" })], { with: {}, rooms: { "lock.a": "hall", "binary_sensor.d": "hall" } })).not.toContain("Sealed");
   });
 });
 
@@ -114,14 +74,6 @@ describe("music and screens", () => {
     const player = one("media_player.a", "idle", { source_list: ["Jazz", "Jazz", "Rock"] });
     const option = liveFace("inputs")!.set!.find((o) => o.key === "inputs")!;
     expect(livePicksFor({ hass: { states: {} } as never, requestUpdate: () => undefined }, liveFace("inputs")!, option, player).picks.map((pick) => pick.value)).toEqual(["Jazz", "Rock"]);
-  });
-
-  it("does not promise a tune the player no longer has", () => {
-    const player = one("media_player.a", "idle", { friendly_name: "Nursery", supported_features: 152511, source_list: ["Lullaby"] });
-    const box = (tune: string, picks?: object[]) => said("musicbox", [player], { set: { picks: [tune] }, answers: { picks: () => (picks === undefined ? undefined : { picks, now: undefined, started: undefined }) } as never });
-    expect(box("Gone", [{ id: "p1", name: "Waves", kind: "sound" }])).toContain("Pick what it plays");
-    // While nobody answered, and when it is there, by its name or by its id.
-    for (const words of [box("Gone"), box("Lullaby", []), box("p1", [{ id: "p1", name: "Waves", kind: "sound" }])]) expect(words).not.toContain("Pick what it plays");
   });
 
   it("puts a long channel number in the room of a short one", () => {
@@ -156,12 +108,6 @@ describe("power and water", () => {
     expect(tub(95, "gal", 90)).toContain("5 more than usual");
   });
 
-  it("names a day more than a week away by its date", () => {
-    expect(lastDay(new Date(2026, 11, 19, 9), NOW)).toBe(new Date(2026, 11, 19).toLocaleDateString(undefined, { weekday: "long" }));
-    expect(lastDay(new Date(2026, 11, 22, 23), NOW)).toBe(new Date(2026, 11, 22).toLocaleDateString(undefined, { weekday: "long" }));
-    expect(lastDay(new Date(2026, 11, 23, 0), NOW)).toBe(new Date(2026, 11, 23).toLocaleDateString(undefined, { month: "short", day: "numeric" }));
-  });
-
   it("adds up the house only when every source says its power, but for a roof at night", () => {
     const W = { device_class: "power", unit_of_measurement: "W" };
     const house = (grid: string, solar: string, battery: string) => said("inkchart", [one("sensor.g", grid, W), one("sensor.s", solar, W), one("sensor.b", battery, W)], { with: { grid: ["sensor.g"], solar: ["sensor.s"], battery: ["sensor.b"] }, size: [12, 4] });
@@ -169,22 +115,9 @@ describe("power and water", () => {
     expect(house("1500", "300", "unavailable")).not.toMatch(/1\.8|1\.5/);
     expect(house("unavailable", "300", "200")).not.toMatch(/0\.5|500/);
   });
-
-  it("reads a charger by its power when its word is not known, and no amps as percent", () => {
-    const pump = (status: string, power: number, limit: LiveEntity) => pumpOf(draw("chargepump", [one("sensor.status", status), one("sensor.power", power, { device_class: "power", unit_of_measurement: "kW" }), limit], { with: { charging: ["sensor.status"], power: ["sensor.power"], limit: [limit.entity_id] } }));
-    const percent = one("number.limit", 80, { unit_of_measurement: "%" });
-    expect([pump("boosting", 7, percent).on, pump("boosting", 0.05, percent).on, pump("complete", 7, percent).on]).toEqual([true, false, false]);
-    expect([pump("charging", 7, percent).limit, pump("charging", 7, one("number.limit", 16, { unit_of_measurement: "A" })).limit]).toEqual([80, undefined]);
-  });
 });
 
 describe("safety and what opens", () => {
-  it("says no carbon monoxide number for what a gas sensor found", () => {
-    const of = (cls: string) => said("canary", [one("binary_sensor.g", "on", { device_class: cls, friendly_name: "Kitchen" }), one("sensor.co", 3, { device_class: "carbon_monoxide", unit_of_measurement: "ppm" })], { size: [6, 7] });
-    expect(of("gas")).toContain("Gas");
-    expect(of("gas")).not.toMatch(/Carbon monoxide \d|ppm/);
-  });
-
   it("has no time left once the time to leave is over", () => {
     const alarm = (seconds: number, delay?: number) => guardOf(draw("alarm", [{ ...one("alarm_control_panel.a", "arming", { friendly_name: "Alarm", ...(delay === undefined ? {} : { delay }) }), last_changed: new Date(NOW.getTime() - seconds * 1000).toISOString() } as LiveEntity]), { mode: "off", way: "" }, NOW.getTime());
     expect(alarm(15, 60).share).toBeCloseTo(0.75);
@@ -194,10 +127,5 @@ describe("safety and what opens", () => {
   it("takes a scene that sets a lock or a door for one that opens the house", () => {
     const opens = (...ids: string[]) => { const scene = one("scene.evening", "unknown", { friendly_name: "Evening", entity_id: ids }); return opensHouse(draw("wordrings", [scene, one("cover.blind", "open", { device_class: "blind" }), one("cover.gate", "closed", { device_class: "gate" })]), scene); };
     expect([opens("light.a"), opens("light.a", "cover.blind"), opens("lock.front"), opens("cover.gate"), opens("alarm_control_panel.a")]).toEqual([false, false, true, true, true]);
-  });
-
-  it("shows a drink's switch that was left on", () => {
-    const coffee = (state: string) => drawn("cutglass", [one("switch.machine", "on", { friendly_name: "Coffee" }), one("switch.espresso", state, { friendly_name: "Espresso" })], { with: { drinks: ["switch.espresso"] }, size: [12, 5] });
-    expect(coffee("on")).not.toBe(coffee("off"));
   });
 });

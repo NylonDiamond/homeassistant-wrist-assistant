@@ -100,8 +100,7 @@ const PLAIN_AIR = ["#2a5568", "#16303d", "#9ed8ee"] as const;
 const AIR_WORDS = ["Clean", "Fair", "Hazy", "Bad"] as const;
 
 export interface AirNow { name: string; level: number | undefined; haze: number; number: string; kind: string; word: string; fan: boolean; on: boolean; gone: boolean; note: string }
-/** A carbon monoxide or gas alarm: whether the air is safe, by the canary's
- * rules. */
+/** A carbon monoxide or gas alarm: whether the air is safe. */
 function alarmNow(t: LiveDraw, own: LiveEntity): AirNow {
   const isNumber = tileKind(own.entity_id) === "sensor", gas = textOf(own, "device_class") === "gas", gone = isGone(own), on = !isNumber && own.state === "on", ppm = gone ? undefined : ppmOf(isNumber ? own : t.role("level")[0]), w = t.box.watch;
   const all = { name: given(t) || t.name, haze: 0, number: ppm === undefined || (gas && on) ? "" : digits(ppm, 0), kind: "ppm", fan: false, on: false, gone };

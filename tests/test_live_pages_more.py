@@ -218,13 +218,15 @@ def test_a_page_of_one_room_never_looks_into_another(lib, name: str, kind: str) 
     for area in MORE_AREAS[:-1]:
         page = _page(lib, home, name, kind, pick=area["id"])
         assert _faults(lib, home, page, kind) == []
+        # One that is not offered is the first of those that are.
+        shown = lib.pages.page_asks(home, name)["options"][0]["id"] if area["id"] == "outside" else area["id"]
         text = json.dumps(page["items"])
         for camera in home.cameras():
-            if name == "guests" or camera["area_id"] not in (area["id"], None):
+            if name == "guests" or camera["area_id"] not in (shown, None):
                 assert camera["id"] not in text, (area["id"], camera["id"])
-        # What a nursery tile finds by itself is of its room.
-        for tile in _tiles(lib, home, page, "nursery"):
-            assert tile["live"]["set"] == {"area": lib.pages.page_asks(home, name)["options"][0]["id"] if area["id"] == "outside" else area["id"]}
+        # The room on top of the nursery is the one that was picked.
+        for tile in _tiles(lib, home, page, "room"):
+            assert tile["live"]["set"] == {"area": shown}
         if name == "guests":
             assert not re.search(r'"(lock|alarm_control_panel|camera)\.|cover\.(garage|gate)|house\.', text)
             assert not {_face(lib, home, tile) for tile in page["items"]} & {"lock", "garagedoor", "bolt", "letin", "alldoors", "alarm", "camera", "still"}
@@ -236,9 +238,8 @@ def test_a_monitor_in_no_room_is_the_nurserys(lib) -> None:  # noqa: F811
         thing("camera.kitchen", "Kitchen", "k", "idle"), thing("camera.loose", "Drive", None, "idle"),
     ]
     home = _of(lib, *things, areas=[{"id": "k", "name": "Kitchen"}, {"id": "n", "name": "Nursery"}])
-    tile = _tiles(lib, home, _page(lib, home, "nursery", "watch"), "nursery")[0]
-    assert tile["live"] == {"face": "nursery", "set": {"area": "n"}, "with": {"camera": "camera.baby"}}
-    assert not _tiles(lib, home, _page(lib, home, "nursery", "watch", pick="k"), "nursery")[0]["live"].get("with")
+    seen = lambda pick: [tile["entityId"] for tile in _tiles(lib, home, _page(lib, home, "nursery", "watch", pick=pick), "camera")]
+    assert (seen(None), seen("k")) == (["camera.baby"], ["camera.kitchen"])
 
 
 # ── what may not happen ──────────────────────────────────────────────────

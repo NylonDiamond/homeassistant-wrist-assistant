@@ -127,15 +127,13 @@ describe("a tile with the key", () => {
 });
 
 describe("a design that sets one thing both ways", () => {
-  for (const [id, face] of [["climate.den", "radiator"], ["fan.plain", "paperfan"]] as const) {
-    it(`keeps both: ${face}`, () => {
-      const one = setup(id, { tileControl: "live", live: { face } }), up = one.up;
-      expect(now(one)).toEqual([true, up, "design-side"]);
-      const off = slideFlipped(one);
-      expect(now(setup(id, { tileControl: "live", live: { face }, slide: slideFlipped({ ...one, ...off }) }))).toEqual([true, up, "design-side"]);
-      expect(withSlideWay(one, "up", "none")).toEqual({ on: true, up: "none", side: "design-side" });
-    });
-  }
+  it("keeps both", () => {
+    const live = { face: "radiator" }, one = setup("climate.den", { tileControl: "live", live }), up = one.up;
+    expect(now(one)).toEqual([true, up, "design-side"]);
+    const off = slideFlipped(one);
+    expect(now(setup("climate.den", { tileControl: "live", live, slide: slideFlipped({ ...one, ...off }) }))).toEqual([true, up, "design-side"]);
+    expect(withSlideWay(one, "up", "none")).toEqual({ on: true, up: "none", side: "design-side" });
+  });
 
   it("means nothing on a plain tile", () => {
     expect(now(setup("light.full", { tileControl: "slider", slide: { on: true, up: "brightness", side: "design-side" } }))).toEqual([true, "brightness", "none"]);

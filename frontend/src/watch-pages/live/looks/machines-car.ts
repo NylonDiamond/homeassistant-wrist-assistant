@@ -1,14 +1,12 @@
-// The stills of the car: the old dashboard, the flip key, how far it goes and
-// the windshield.
+// The stills of the car: the old dashboard, the flip key and how far it goes.
 
 import { type SVGTemplateResult, type TemplateResult, html, nothing, svg } from "lit";
 import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 import type { LiveEntity } from "../../live-tiles.js";
-import { cabinOf, carOf, inCelsius } from "../car.js";
+import { carOf, inCelsius } from "../car.js";
 import { firstFit, line, wordsWidth } from "../fit.js";
 import { doorOf } from "../lock.js";
-import { digits, minutesSince } from "../words.js";
-import { type LiveDraw, type LiveStill, art, artId, called, clamp, degrees, f, given, goneCls, heard, isGone, lg, lh, numberOf, pol, rg, rnd, scene, stars, times, two, whole } from "./machines-kit.js";
+import { type LiveDraw, type LiveStill, art, artId, called, clamp, degrees, f, given, goneCls, heard, isGone, lg, lh, numberOf, pol, rg, rnd, scene, two, whole } from "./machines-kit.js";
 
 const CAR = ["state of charge", "battery level", "battery", "range", "level", "climate", "doors", "door lock", "lock", "location"];
 /** The car's own name: "Kona" of "Kona Battery". */
@@ -235,108 +233,10 @@ const reachring: LiveStill = (t) => {
   };
 };
 
-// ── the windshield: the frost melts while the car warms up ───────────────
-
-interface Frost { phase: "off" | "warming" | "clear" | "cooling" | "running" | "gone"; frosty: boolean; melted: number; big: string; isOut: boolean; word: string | undefined; line: string }
-export function frostOf(t: LiveDraw, now = Date.now()): Frost {
-  const w = t.box.watch;
-  if (t.sample) return { phase: "warming", frosty: true, melted: 0.42, big: "43°", isOut: false, word: "Warming up", line: w ? "To 70°" : "To 70°, about 6 min" };
-  const c = cabinOf(t);
-  const entity = t.entity;
-  const weather = heard(t, "outside");
-  const outside = weather?.entity_id.startsWith("weather.") === true ? numberOf(weather, "temperature") : numberOf(weather);
-  const celsius = inCelsius(entity) || [heard(t, "temperature")?.attributes?.unit_of_measurement, weather?.attributes?.unit_of_measurement, weather?.attributes?.temperature_unit].includes("°C");
-  const frosty = outside !== undefined && outside <= (celsius ? 0 : 32);
-  const target = entity?.entity_id.startsWith("climate.") === true ? c.target : undefined;
-  const big = c.now ?? outside;
-  const base = { frosty, big: big === undefined ? "" : degrees(big), isOut: c.now === undefined && outside !== undefined };
-  // How warm it was at the start is not known: the frost goes in ten minutes.
-  const gone10 = clamp((minutesSince(entity, now) ?? 0) / 10, 0, 1);
-  if (c.gone) return { ...base, phase: "gone", melted: 0, word: undefined, line: "Offline" };
-  if (!c.on) {
-    const melted = c.now !== undefined && outside !== undefined && target !== undefined && target > outside ? clamp((c.now - outside) / (target - outside), 0, 1) : 0;
-    const said = outside === undefined ? "Off" : `${degrees(outside)} outside`;
-    return { ...base, phase: "off", melted, word: undefined, line: frosty && melted < 0.95 && !w ? `${said}, frost on the glass` : said };
-  }
-  if (target === undefined) return { ...base, phase: "running", melted: gone10, word: "Running", line: w ? "" : "Tap to stop" };
-  const to = `To ${digits(target)}°`;
-  if (entity?.state === "cool" || (c.now !== undefined && c.now > target + (celsius ? 1 : 2))) return { ...base, phase: "cooling", melted: 1, word: "Cooling down", line: to };
-  if (c.now !== undefined && c.now >= target - 1) return { ...base, phase: "clear", melted: 1, word: "Warm and clear", line: w ? "Ready to go" : "Ready to go, tap to stop" };
-  return { ...base, phase: "warming", melted: gone10, word: "Warming up", line: to };
-}
-
-/** A leaf of frost that grows from the edge of the glass. */
-function fern(x0: number, y0: number, a0: number, long: number, n: number, bend: number): string {
-  let s = "", x = x0, y = y0, a = a0;
-  const step = long / n;
-  for (let i = 0; i < n; i++) {
-    const [x2, y2] = [x + step * Math.cos(a), y + step * Math.sin(a)];
-    s += `M${f(x)} ${f(y)}L${f(x2)} ${f(y2)}`;
-    const q = long * 0.4 * (1 - i / n) ** 0.8;
-    if (i > 0) for (const d of [-1, 1]) {
-      const c = a + d * 1.02;
-      s += `M${f(x)} ${f(y)}L${f(x + q * Math.cos(c))} ${f(y + q * Math.sin(c))}`;
-      if (q > 5) for (const u of [0.35, 0.62]) s += `M${f(x + q * u * Math.cos(c))} ${f(y + q * u * Math.sin(c))}l${f(q * 0.3 * Math.cos(a))} ${f(q * 0.3 * Math.sin(a))}`;
-    }
-    [x, y, a] = [x2, y2, a + bend];
-  }
-  return s;
-}
-const ferns = new Map<string, string>();
-/** All of them, made once for each size. */
-function frostPath(W: number, g: number, w: boolean): string {
-  const key = `${f(W)} ${f(g)} ${w}`;
-  let made = ferns.get(key);
-  if (made === undefined) {
-    const [I, n] = w ? [12, 6] : [22, 9];
-    made = times(w ? 22 : 40, (i) => {
-      const q = ((i >> 2) + 0.5 + (rnd(i + 3) - 0.5) * 0.7) / (w ? 5.5 : 10);
-      const z = g * (0.2 + 0.3 * rnd(i + 17)), v = (rnd(i + 31) - 0.5) * 0.9, u = (rnd(i + 53) - 0.5) * 0.16;
-      const e = i % 4;
-      return e === 0 ? fern(I + (W - 2 * I) * q, 3, 1.57 + v, z, n, u) : e === 1 ? fern(I - 6 + rnd(i) * 8, g * q, -0.1 + v, z * 1.35, n, u) : e === 2 ? fern(W - I + 6 - rnd(i) * 8, g * q, 3.24 + v, z * 1.35, n, u) : fern(I + (W - 2 * I) * q, g + 4, -1.57 + v, z * 0.9, n, u);
-    }).join("");
-    if (ferns.size > 24) ferns.clear();
-    ferns.set(key, made);
-  }
-  return made;
-}
-
-const frostglass: LiveStill = (t) => {
-  const s = frostOf(t);
-  const b = t.box;
-  const w = b.watch;
-  const id = artId("wi");
-  const { w: W, h: H } = b;
-  const g = H - (w ? 52 : 60) + 8;
-  const hx = W * 0.7, hy = g * 0.86, u = w ? Math.min(0.62, g / 82) : Math.min(1.3, Math.max(0.6, g / 101));
-  const hot = s.phase === "warming" || s.phase === "running" || (t.sample && s.phase !== "off");
-  const k = s.melted;
-  const tree = (x: number, y: number, z: number) => `<g transform="translate(${f(x)} ${f(y)}) scale(${z.toFixed(2)})"><path d="M0-52L17-22H9L23 0H-23L-9-22H-17z" fill="#1c2c49"/><path d="M0-52L17-22Q8-27 1-21T-17-22zM-9-22Q0-14 9-22L23 0Q12-6 4 1-10-7-23 0z" fill="#c9d8f0" opacity=".85"/></g>`;
-  const house = `<g transform="translate(${f(hx)} ${f(hy)}) scale(${u.toFixed(2)})"><path d="M-46 0V-34H46V0z" fill="#2b2f45"/><path d="M-54-32L0-66 54-32z" fill="#dbe6f7"/><path d="M-46-33L0-61 46-33z" fill="#38405e"/><path d="M-34-24h18v14h-18z" fill="#ffd47e"/><path d="M-25-24v14M-34-17h18" stroke="#6b4a1f" stroke-width="1.500"/><path d="M-4-26H12V0H-4z" fill="#7a4a2e"/><path d="M22-24h16v14H22z" fill="#ffd47e"/><path d="M30-24v14" stroke="#6b4a1f" stroke-width="1.500"/><circle cx="17" cy="-22" r="20" fill="url(#${id}p)"/><circle cx="17" cy="-22" r="2.200" fill="#fff2cc"/></g>`;
-  const hole = (x: number) => `<ellipse cx="${f(x)}" cy="${f(g + 2)}" rx="${f(k * W * 0.62)}" ry="${f(k * g * 1.75)}" fill="url(#${id}k)"/>`;
-  const glow = (name: string, color: string, more: number, mid = 0) => `<radialGradient id="${id}${name}"><stop offset="${mid}" stop-color="${color}" stop-opacity="${more}"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`;
-  const ice = !s.frosty || k >= 1 ? "" : `<g mask="url(#${id}m)"><rect width="${f(W)}" height="${f(H)}" fill="url(#${id}i)"/><rect width="${f(W)}" height="${f(g + 8)}" fill="url(#${id}j)"/><path d="${frostPath(W, g, w)}" fill="none" stroke="#fff" stroke-width="${w ? 0.6 : 0.75}" stroke-linecap="round" opacity=".8"/></g>`;
-  const [e1, e2, e3, e4] = w ? [9, 12, 26, 7] : [16, 20, 44, 9];
-  const frame = `<path d="M0 0H${f(W)}V${f(H)}H0zM${e1} ${f(g + 10)}Q${e2} 34 ${e3} ${e4}Q${f(W / 2)} ${w ? 2 : 3} ${f(W - e3)} ${e4}Q${f(W - e2)} 34 ${f(W - e1)} ${f(g + 10)}z" fill="#0c0d11" fill-rule="evenodd"/><rect x="${f(W / 2 - (w ? 17 : 27))}" y="${w ? -3 : -4}" width="${w ? 34 : 54}" height="${w ? 13 : 21}" rx="${w ? 5 : 8}" fill="#1c1e24" stroke="#ffffff24"/>`;
-  const vents = [0.27, 0.73].map((q) => `${hot ? `<ellipse cx="${f(W * q)}" cy="${f(g)}" rx="${f(W * 0.15)}" ry="${w ? 9 : 14}" fill="url(#${id}h)"/>` : ""}`).join("");
-  const slots = [0.27, 0.73].map((q) => `<path d="M${f(W * q - (w ? 17 : 30))} ${f(g + (w ? 2 : 3))}q${w ? 17 : 30} -4 ${w ? 34 : 60} 0" stroke="${hot ? "#ffa468" : "#4a4d56"}" stroke-width="2.500" stroke-linecap="round" fill="none"/>`).join("");
-  const drawn = `<defs>${lg(`${id}s`, [0, "#101b3c"], [0.7, "#33477c"], [1, "#5d6d9c"])}${glow("k", "#000", 1, 0.62)}<mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="${f(W)}" height="${f(H)}"><rect width="${f(W)}" height="${f(H)}" fill="#fff"/>${k > 0 ? hole(W * 0.27) + hole(W * 0.73) : ""}</mask>${lg(`${id}d`, [0, "#2f3138"], [0.16, "#191a1f"], [1, "#0b0c0f"])}${lg(`${id}i`, [0, "#e6f1ff", 0.72], [0.5, "#a9c2e6", 0.5], [1, "#dcecff", 0.7])}<radialGradient id="${id}j" cx="50%" cy="46%" r="62%"><stop offset=".35" stop-color="#eef6ff" stop-opacity="0"/><stop offset="1" stop-color="#f3f9ff" stop-opacity=".75"/></radialGradient>${glow("h", "#ff7a35", 0.8)}${glow("p", "#ffe0a0", 0.75)}</defs><rect width="${f(W)}" height="${f(H)}" fill="url(#${id}s)"/>${stars(w ? 14 : 26, (i) => rnd(i + 80) * W, (i) => rnd(i + 140) * g * 0.55, 0.7)}<circle cx="${f(W * 0.36)}" cy="${f(g * 0.27)}" r="${w ? 6 : 9}" fill="#f4f0dc"/>${tree(W * 0.12, hy, u * 1.05)}${tree(W * 0.24, hy + 2, u * 0.75)}${tree(W * 0.92, hy, u * 1.15)}${house}<path d="M0 ${f(hy)}Q${f(W * 0.3)} ${f(hy - 7 * u)} ${f(W * 0.55)} ${f(hy)}T${f(W)} ${f(hy - 2)}V${f(H)}H0z" fill="#a9bbdc"/><path d="M${f(hx - 2 * u)} ${f(hy)}L${f(W * 0.34)} ${f(H)}H${f(W * 0.74)}L${f(hx + 14 * u)} ${f(hy)}z" fill="#7d8fb4"/>${ice}${frame}${vents}<path d="M0 ${f(g + 3)}Q${f(W / 2)} ${f(g - 9)} ${f(W)} ${f(g + 3)}V${f(H)}H0z" fill="url(#${id}d)"/>${slots}`;
-  const side = w ? 14 : 17;
-  const room = W - 2 * side - (s.big === "" ? 0 : Math.max(s.big.length * (w ? 12 : 15), s.isOut ? 44 : 0) + 8);
-  const name = s.word ?? called(t, "Warm up", ["climate", "climate control", "heating", "cabin"]);
-  // The number is the one outside then, and the line does not say it again.
-  const line2 = s.isOut && s.phase === "off" ? (s.frosty && !w ? "Frost on the glass" : "Off") : s.line;
-  return {
-    cls: goneCls(s.phase === "gone", hot ? "on" : ""), vars: "--c:#ff7a35",
-    body: html`${scene(b, drawn)}<div class="pad" style=${w ? "padding:0 14px 6px" : "padding:0 17px 12px"}><div class="end row" style="align-items:flex-end"><div class="col sp">${two(b, name, line2, room)}</div>${s.big === "" ? nothing : html`<div style="text-align:right;flex:none"><div class="val ink">${s.big}</div>${s.isOut ? html`<div class="sub ink">outside</div>` : nothing}</div>`}</div></div>`,
-  };
-};
-
-export const carStills = { walnutdash, flipkey, reachring, frostglass };
+export const carStills = { walnutdash, flipkey, reachring };
 
 export const CAR_LOOK_STYLES = `
 .root .k-walnutdash{background:#59301a}.k-walnutdash .art text{font-family:inherit;font-weight:600;fill:#f6e7c4;text-anchor:middle}.k-walnutdash .lm{position:absolute;display:grid;grid-template-columns:1fr 1fr;gap:9px 12px;justify-items:center}.k-walnutdash .lm.one{grid-template-columns:1fr}.k-walnutdash .lm span{color:#ffffff2e}.k-walnutdash .lm .g{color:#58e08a}.k-walnutdash .lm .y{color:#ffc53d}.k-walnutdash .lm .r{color:#ff7a3d}
 .k-flipkey .bt3{position:absolute;display:grid;place-items:center;border-radius:14px;background:linear-gradient(#3a3d45,#24262c);box-shadow:inset 0 1px 0 #ffffff38,inset 0 -2px 3px #0008,0 1px 2px #000a;color:#ffffffc8}.k-flipkey .bt3.o{color:var(--c)}.k-flipkey .bt3 svg{display:block}
 .root .k-reachring{background:radial-gradient(90% 80% at 55% 52%,#1f3a35,#101a1c 75%)}.k-reachring .art text{font-family:inherit;font-weight:600;font-size:12.5px;paint-order:stroke;stroke:#17332c;stroke-width:4px;stroke-linejoin:round}.wx .k-reachring .art text{font-size:11.5px}.k-reachring .mid{position:absolute;width:24px;height:24px;display:grid;place-items:center;color:#0c1f16}.root .k-reachring .ask{white-space:normal;color:#ffffffd0;overflow:visible}
-.root .k-frostglass{background:#0a0d14}
 `;

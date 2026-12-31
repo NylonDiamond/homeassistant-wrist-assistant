@@ -241,6 +241,7 @@ from .sealed_box import (
 from .ready_page import (
     SCREEN_ROWS,
     ReadyPageError,
+    async_hourly,
     async_ready_choices,
     build_ready_page,
     device_draws_live,
@@ -2132,8 +2133,8 @@ async def _op_energy_get(ctx: _OpContext) -> Response:
     return ctx.signed_json({"ok": True, **await async_energy_settings(ctx.hass, ctx.user_id)})
 
 
-# Prices (prices.py), what is usual (usual.py, usual_day.py), where somebody was (places.py)
-# and calling people (people_call.py). Each refusal is signed {"ok": false,
+# Prices (prices.py), what is usual (usual.py, usual_day.py) and ringing a phone
+# (phone_ring.py). Each refusal is signed {"ok": false,
 # "error", "message"}, never a 404.
 _ANSWER_STATUS = {
     "invalid": 400,
@@ -2196,54 +2197,21 @@ async def _op_reported_get(ctx: _OpContext) -> Response:
     return await _answer(ctx, async_reported(ctx.hass, ctx.payload.get("entity_ids"), ctx.user_id), ReportedError)
 
 
-async def _op_places_get(ctx: _OpContext) -> Response:
-    """Where a person or a tracker was: ``{entity_id, hours}``, at most 48.
-    Reply ``{"ok": true, "places": [[t, latitude, longitude, accuracy |
-    null], ...]}``, oldest first."""
-    from .places import PlacesError, async_places
-
-    p = ctx.payload
-    return await _answer(ctx, async_places(ctx.hass, p.get("entity_id"), p.get("hours"), ctx.user_id), PlacesError)
-
-
-async def _op_people_call(ctx: _OpContext) -> Response:
-    """Send persons a message with a Coming button: ``{entity_ids, message}``.
-    Reply as for ``people_call_get``."""
-    from .people_call import CallError, people_call
-
-    p = ctx.payload
-    return await _answer(
-        ctx,
-        people_call(ctx.hass).async_call(p.get("entity_ids"), p.get("message"), ctx.user_id, ctx.new_context()),
-        CallError,
-    )
-
-
-async def _op_people_call_get(ctx: _OpContext) -> Response:
-    """The last call, for an hour: ``{}``. Reply ``{"ok": true, "at" | null,
-    "message", "sent": [person], "no_phone": [person], "coming": {person:
-    t}}``."""
-    from .people_call import CallError, people_call
-
-    return await _answer(ctx, people_call(ctx.hass).async_get(ctx.user_id), CallError)
-
-
 async def _op_phone_ring(ctx: _OpContext) -> Response:
     """Make a phone ring loud: ``{entity_id}``, a person, a tracker or a
     battery sensor. Reply ``{"ok": true, "sent": bool}``, false when no phone
     with the Home Assistant app is behind it."""
-    from .people_call import CallError, people_call
+    from .phone_ring import RingError, phone_ring
 
     return await _answer(
         ctx,
-        people_call(ctx.hass).async_ring(ctx.payload.get("entity_id"), ctx.user_id, ctx.new_context()),
-        CallError,
+        phone_ring(ctx.hass).async_ring(ctx.payload.get("entity_id"), ctx.user_id, ctx.new_context()),
+        RingError,
     )
 
 
-# The family book (family_book.py), the photo frame (frame_pictures.py) and
-# saying words in rooms (announce.py). Their refusals are signed as those above.
-_ANSWER_STATUS |= {"full": 409, "no_picture": 409, "no_voice": 409, "unavailable": 503}
+# The family book (family_book.py) and saying words in rooms (announce.py). Their refusals are signed as those above.
+_ANSWER_STATUS |= {"full": 409, "no_voice": 409, "unavailable": 503}
 
 
 def _family_op(op: str) -> Callable[[_OpContext], Awaitable[Response]]:
@@ -2258,32 +2226,6 @@ def _family_op(op: str) -> Callable[[_OpContext], Awaitable[Response]]:
         return await _answer(ctx, async_run(ctx.hass, book, op, ctx.payload, ctx.user_id), BookError)
 
     return run
-
-
-async def _op_frame_folders(ctx: _OpContext) -> Response:
-    """The media folders that hold pictures: ``{}``. Reply ``{"ok": true,
-    "folders": [{"id", "name", "count"}]}``."""
-    from .frame_pictures import FrameError, frame_pictures
-
-    return await _answer(ctx, frame_pictures(ctx.hass).async_folders(ctx.user_id), FrameError)
-
-
-async def _op_frame_list(ctx: _OpContext) -> Response:
-    """The pictures of one folder: ``{source}``, an ``id`` of
-    ``frame_folders``. Reply ``{"ok": true, "rev", "pictures": [{"id", "at",
-    "name"}]}``, the newest first, at most 500."""
-    from .frame_pictures import FrameError, frame_pictures
-
-    return await _answer(ctx, frame_pictures(ctx.hass).async_list(ctx.payload.get("source"), ctx.user_id), FrameError)
-
-
-async def _op_frame_picture(ctx: _OpContext) -> Response:
-    """One picture ``frame_list`` gave: ``{id, width}``. Reply ``{"ok": true,
-    "jpeg": base64, "at"?}``, at most 1200 wide, 420 for a watch."""
-    from .frame_pictures import MAX_WATCH_WIDTH, MAX_WIDTH, FrameError, frame_pictures
-
-    p, most = ctx.payload, MAX_WIDTH if _caller_is_iphone(ctx) else MAX_WATCH_WIDTH
-    return await _answer(ctx, frame_pictures(ctx.hass).async_picture(p.get("id"), p.get("width"), ctx.user_id, most), FrameError)
 
 
 async def _op_announce(ctx: _OpContext) -> Response:
@@ -8385,6 +8327,8 @@ async def _op_ready_page_add(ctx: _OpContext) -> Response:
         except (ValueError, AttributeError, TypeError):
             return _ready_page_refusal(ctx, "invalid", "page_id must be a UUID")
     owner = ctx.watch_id
+    # Before the first look at the pages: nothing below waits.
+    hourly = await async_hourly(ctx.hass, ctx.payload.get("kind"))
     try:
         record = pages.get(owner, "pages")
         if record is None:
@@ -8416,6 +8360,7 @@ async def _op_ready_page_add(ctx: _OpContext) -> Response:
             newer=device_draws_live(entry, "iphone"),
             looks=device_draws_looks(entry, "iphone"),
             subjects=device_draws_subjects(entry, "iphone"),
+            hourly=hourly,
         )
         added = pages.library_add_page(
             owner, {"schemaVersion": 1, "pages": [page]}, updated_by=owner, device_kind=page_kind
@@ -9079,16 +9024,13 @@ _OP_HANDLERS: dict[str, Any] = {
     "tile_mark_get": _op_tile_mark_get,
     "tile_mark_set": _op_tile_mark_set,
     "tile_marks_get": _op_tile_marks_get,
-    # The family book (family_book.py), the photo frame (frame_pictures.py) and
-    # words in rooms (announce.py).
+    # The family book (family_book.py) and words in rooms (announce.py).
     "chores_get": _family_op("chores_get"),
     "chore_done": _family_op("chore_done"),
     "chore_check": _family_op("chore_check"),
     "reward_take": _family_op("reward_take"),
     "reward_undo": _family_op("reward_undo"),
     "chores_edit": _family_op("chores_edit"),
-    "meals_get": _family_op("meals_get"),
-    "meal_set": _family_op("meal_set"),
     "baby_get": _family_op("baby_get"),
     "baby_add": _family_op("baby_add"),
     "baby_change": _family_op("baby_change"),
@@ -9097,20 +9039,14 @@ _OP_HANDLERS: dict[str, Any] = {
     "medicines_get": _family_op("medicines_get"),
     "medicine_take": _family_op("medicine_take"),
     "medicines_edit": _family_op("medicines_edit"),
-    "frame_folders": _op_frame_folders,
-    "frame_list": _op_frame_list,
-    "frame_picture": _op_frame_picture,
     "announce": _op_announce,
-    # Prices, what is usual, where somebody was and calling people
-    # (prices.py, usual.py, usual_day.py, places.py, people_call.py), and when a sensor last
+    # Prices, what is usual and ringing a phone
+    # (prices.py, usual.py, usual_day.py, phone_ring.py), and when a sensor last
     # said the same again (reported.py).
     "prices_get": _op_prices_get,
     "usual_get": _op_usual_get,
     "usual_day_get": _op_usual_day_get,
     "reported_get": _op_reported_get,
-    "places_get": _op_places_get,
-    "people_call": _op_people_call,
-    "people_call_get": _op_people_call_get,
     "phone_ring": _op_phone_ring,
     # Comfort (comfort.py).
     "comfort_get": _op_comfort_get,

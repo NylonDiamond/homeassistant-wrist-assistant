@@ -37,9 +37,9 @@ _PKG = "wa_answers_home"
 _package = types.ModuleType(_PKG)
 _package.__path__ = [str(_DIR)]
 sys.modules[_PKG] = _package
-pr, us, ud, pl, pc, un, ta, rp = (
+pr, us, ud, ph, un, ta, rp = (
     importlib.import_module(f"{_PKG}.{name}")
-    for name in ("prices", "usual", "usual_day", "places", "people_call", "unattended", "timed_actions", "reported")
+    for name in ("prices", "usual", "usual_day", "phone_ring", "unattended", "timed_actions", "reported")
 )
 
 CONFIG = """
@@ -175,38 +175,6 @@ def _refused(home, asked, error) -> str:
         home.run(asked)
     assert err.value.message
     return err.value.code
-
-
-# ── where somebody was ────────────────────────────────────────────────
-
-
-def test_where_a_person_was(home) -> None:
-    hass, now = home.hass, time.time()
-    who = "person.walker"
-    # Away the whole time, so only the attributes tell the way.
-    for minute in range(120, 0, -1):
-        hass.states.async_set(
-            who, "not_home", {"latitude": 59.3 + min(minute, 60) * 1e-4, "longitude": 18.0, "gps_accuracy": 9 + minute % 2},
-            timestamp=now - minute * 60,
-        )
-    _written(home)
-    reply = home.run(pl.async_places(hass, who, 24, None))
-    places = reply["places"]
-    assert [row[0] for row in places] == sorted(row[0] for row in places) and len(places) == 61
-    assert places[0] == [int(now - 7200), 59.306, 18.0, 9.0] and places[1][0] == int(now - 3600)
-    assert places[-1] == [int(now - 60), 59.3001, 18.0, 10.0]
-    # Only the last hour, from where they were as it began.
-    last = home.run(pl.async_places(hass, who, 1, None))["places"]
-    assert last[0][0] >= int(now - 3600) and 58 <= len(last) <= 61
-
-
-def test_who_may_ask_where_somebody_was(home) -> None:
-    hass = home.hass
-    assert _refused(home, pl.async_places(hass, "person.ann", 24, home.guest), pl.PlacesError) == "not_permitted"
-    assert _refused(home, pl.async_places(hass, "person.ann", 24, "nobody"), pl.PlacesError) == "not_permitted"
-    assert _refused(home, pl.async_places(hass, "person.nobody", 24, None), pl.PlacesError) == "not_found"
-    assert _refused(home, pl.async_places(hass, "light.a", 24, None), pl.PlacesError) == "invalid"
-    assert home.run(pl.async_places(hass, "person.kid", 24, home.user))["places"] == []
 
 
 # ── a usual day ───────────────────────────────────────────────────────
@@ -389,69 +357,96 @@ def test_a_sensor_with_no_list_has_no_prices(home) -> None:
     assert _refused(home, pr.async_prices(home.hass, "sensor.tariff", home.guest), pr.PricesError) == "not_permitted"
 
 
-# ── calling people ────────────────────────────────────────────────────
+def test_which_prices_change_through_the_day(home) -> None:
+    from homeassistant.util import dt as dt_util
+
+    start = dt_util.start_of_local_day()
+
+    def rows(*prices: float) -> list[dict]:
+        return [{"start": (start + timedelta(hours=n)).isoformat(), "value": price} for n, price in enumerate(prices)]
+
+    for entity_id, state, attrs, has in (
+        ("sensor.by_hour", "0.2", {"raw_today": rows(*(0.1 + n / 100 for n in range(24)))}, True),
+        # One price in every hour, a sensor with one price, a number somebody typed.
+        ("sensor.flat", "0.2", {"raw_today": rows(*[0.2] * 24)}, False),
+        ("sensor.tariff", "0.2", {}, False),
+        ("input_number.tariff", "0.2", {}, False),
+        # Nobody knows whether this one ever had any.
+        ("sensor.gone", "unavailable", {}, False),
+    ):
+        home.hass.states.async_set(entity_id, state, {"unit_of_measurement": "EUR/kWh", **attrs})
+        assert home.run(pr.async_has_hours(home.hass, entity_id)) is has, entity_id
+    assert home.run(pr.async_has_hours(home.hass, "sensor.nothing")) is False
+
+
+def test_prices_that_are_only_missing_now(home) -> None:
+    """Just after a start, or while the service is away: the integration tells
+    that there will be some."""
+
+    def says(platform: str, unit: str, state: str) -> bool:
+        sensor = _price_sensor(home, platform, unit)
+        home.hass.states.async_set(sensor, state, {"unit_of_measurement": unit})
+        return home.run(pr.async_has_hours(home.hass, sensor))
+
+    assert says("entsoe", "EUR/kWh", "0.5") is False, "it is there and has no list"
+    assert says("entsoe", "EUR/kWh", "unavailable") is True
+    assert says("zonneplan_one", "EUR/m³", "unavailable") is False, "that is gas"
+    assert says("octopus_energy", "GBP/kWh", "unavailable") is False, "it has flat tariffs too"
+    assert says("easyenergy", "EUR/kWh", "0.5") is False, "no action to ask"
+    _action(home, "easyenergy", "get_energy_usage_prices", lambda _: {})
+    assert says("easyenergy", "EUR/kWh", "0.5") is True
+
+
+def test_a_page_waits_only_so_long_for_the_prices(home, monkeypatch) -> None:
+    from homeassistant.core import SupportsResponse
+
+    async def slow(_call):
+        await asyncio.sleep(30)
+
+    home.hass.services.async_register("easyenergy", "get_energy_usage_prices", slow, supports_response=SupportsResponse.ONLY)
+    monkeypatch.setitem(home.hass.data, pr._CACHE_KEY, {})
+    monkeypatch.setattr(pr, "_HOURS_TIMEOUT_S", 0.05)
+    sensor, began = _price_sensor(home, "easyenergy", "EUR/kWh"), time.monotonic()
+    assert home.run(pr.async_has_hours(home.hass, sensor)) is True and time.monotonic() - began < 5
+
+
+def test_a_ready_made_page_asks_for_the_price_its_tile_finds(home, monkeypatch) -> None:
+    ready = importlib.import_module(f"{_PKG}.ready_page")
+    price, attrs = "sensor.electricity_price", {"unit_of_measurement": "EUR/kWh"}
+    rows = [{"id": price, "name": "Electricity Price", "area_id": None}]
+    monkeypatch.setattr(ready, "_home", lambda _hass: (rows, {price: {"state": "0.2", "attributes": attrs}}))
+
+    def asks(kind) -> frozenset[str]:
+        return home.run(ready.async_hourly(home.hass, kind))
+
+    home.hass.states.async_set(price, "0.2", attrs)
+    assert asks("laundry") == frozenset()
+    home.hass.states.async_set(price, "0.2", {**attrs, "today": [n / 100 for n in range(24)]})
+    assert asks("laundry") == asks("sunpower") == {price}
+    assert asks("home") == asks(None) == asks(["laundry"]) == frozenset()
+
+
+# ── ringing a phone ────────────────────────────────────────────────────
 
 
 @pytest.fixture
-def calls(home):
+def rings(home):
     home.pushes.clear()
-    home.hass.data.pop(pc._DATA_KEY, None)
-    made = pc.people_call(home.hass)
-    assert pc.people_call(home.hass) is made
-    yield made
-    made._stop()
+    home.hass.data.pop(ph._DATA_KEY, None)
+    made = ph.phone_ring(home.hass)
+    assert ph.phone_ring(home.hass) is made
+    return made
 
 
-PEOPLE = ["person.ann", "person.bob", "person.kid"]
-
-
-def test_a_call_and_who_is_coming(home, calls) -> None:
-    empty = {"at": None, "message": "", "sent": [], "no_phone": [], "coming": {}}
-    assert home.run(calls.async_get(None)) == empty
-    reply = home.run(calls.async_call(PEOPLE, " Dinner is  ready ", home.user, None))
-    assert reply["message"] == "Dinner is ready" and abs(reply["at"] - time.time()) < 20
-    assert (reply["sent"], reply["no_phone"], reply["coming"]) == (["person.ann", "person.bob"], ["person.kid"], {})
-    # Ann's iPhone and iPad and Bob's phone, each person's button its own.
-    assert {push["push_token"] for push in home.pushes} == {"ann", "pad", "bob"}
-    names = {push["push_token"]: push["data"]["actions"][0]["action"] for push in home.pushes}
-    assert names["ann"] == names["pad"] != names["bob"]
-    assert all(push["message"] == "Dinner is ready" for push in home.pushes)
-    home.hass.bus.async_fire(pc.EVENT_ACTION, {"action": names["bob"]})
-    home.hass.bus.async_fire(pc.EVENT_ACTION, {"action": "SOMETHING_ELSE"})
-    home.hass.bus.async_fire(pc.EVENT_ACTION, {})
-    home.run(home.hass.async_block_till_done())
-    after = home.run(calls.async_get(home.user))
-    assert list(after["coming"]) == ["person.bob"] and after["sent"] == reply["sent"]
-    # A guest sees nobody. A new call starts again, and an old button is nobody's.
-    seen = home.run(calls.async_get(home.guest))
-    assert seen == empty
-    home.run(calls.async_call(["person.bob"], "Bedtime", None, None))
-    home.hass.bus.async_fire(pc.EVENT_ACTION, {"action": names["bob"]})
-    home.run(home.hass.async_block_till_done())
-    assert home.run(calls.async_get(None))["coming"] == {}
-    calls._stop()
-    assert home.run(calls.async_get(None)) == empty
-
-
-def test_a_call_that_may_not_be(home, calls) -> None:
-    for ask, code in (
-        ((["person.ann"], "Hi", home.guest), "not_permitted"), ((["person.none"], "Hi", None), "not_found"),
-        ((["light.a"], "Hi", None), "invalid"), (([], "Hi", None), "invalid"), ((None, "Hi", None), "invalid"),
-        ((["person.ann"], " ", None), "invalid"), ((["person.ann"], "x" * 201, None), "invalid"),
-    ):
-        assert _refused(home, calls.async_call(*ask, None), pc.CallError) == code
-    assert home.pushes == [] and home.run(calls.async_get(None))["at"] is None
-
-
-def test_a_phone_rings_loud(home, calls) -> None:
-    assert home.run(calls.async_ring("person.ann", home.user, None)) == {"sent": True}
+def test_a_phone_rings_loud(home, rings) -> None:
+    assert home.run(rings.async_ring("person.ann", home.user, None)) == {"sent": True}
     # Her phone, not her iPad.
     assert [push["push_token"] for push in home.pushes] == ["ann"]
     assert home.pushes[0]["data"]["push"] == {
         "interruption-level": "critical", "sound": {"name": "default", "critical": 1, "volume": 1.0}
     }
     home.pushes.clear()
-    assert home.run(calls.async_ring(home.trackers["bob"], None, None)) == {"sent": True}
+    assert home.run(rings.async_ring(home.trackers["bob"], None, None)) == {"sent": True}
     assert home.pushes[0]["data"]["channel"] == "alarm_stream" and home.pushes[0]["data"]["ttl"] == 0
     home.pushes.clear()
     # The battery sensor the app itself made, and one another integration has
@@ -465,16 +460,16 @@ def test_a_phone_rings_loud(home, calls) -> None:
             original_device_class="battery",
         )
         home.hass.states.async_set(one.entity_id, "15", {"device_class": "battery"})
-        assert home.run(calls.async_ring(one.entity_id, None, None)) == {"sent": True}
+        assert home.run(rings.async_ring(one.entity_id, None, None)) == {"sent": True}
     assert [push["push_token"] for push in home.pushes] == ["bob", "bob"]
 
 
-def test_a_phone_that_cannot_be_reached(home, calls) -> None:
+def test_a_phone_that_cannot_be_reached(home, rings) -> None:
     home.hass.states.async_set("sensor.remote_battery", "15", {"device_class": "battery"})
     for entity in ("sensor.remote_battery", "person.kid"):
-        assert home.run(calls.async_ring(entity, None, None)) == {"sent": False}
-    assert _refused(home, calls.async_ring("person.ann", home.guest, None), pc.CallError) == "not_permitted"
-    assert _refused(home, calls.async_ring("light.a", None, None), pc.CallError) == "invalid"
+        assert home.run(rings.async_ring(entity, None, None)) == {"sent": False}
+    assert _refused(home, rings.async_ring("person.ann", home.guest, None), ph.RingError) == "not_permitted"
+    assert _refused(home, rings.async_ring("light.a", None, None), ph.RingError) == "invalid"
     assert home.pushes == []
 
 
@@ -549,23 +544,18 @@ def test_each_op_answers_and_refuses_signed(home) -> None:
             domain_data=SimpleNamespace(timed_actions=timers), signed_json=lambda body, status=200: (status, body),
         )))
 
-    status, body = ask("places_get", entity_id="person.walker", hours=24)
-    assert status == 200 and body["ok"] is True and len(body["places"]) == 61
-    assert ask("places_get", entity_id="person.walker", hours=100)[0] == 400
+    home.hass.states.async_set("person.walker", "not_home")
     assert ask("usual_get", entity_id="sensor.power_used")[1]["days"] == 10
     assert ask("usual_day_get", entity_id="person.walker")[1] == {"ok": True, "entity_id": "person.walker", "days": 0, "slots": [None] * 48}
     assert ask("prices_get", entity_id="sensor.nordpool_nordpool_current")[1]["unit"] == "SEK/kWh"
     assert set(ask("reported_get", entity_ids=["person.kid", "sensor.nothing"])[1]["reported"]) == {"person.kid"}
     assert ask("reported_get", entity_id="person.kid") == (400, {"ok": False, "error": "invalid", "message": "entity_ids is a list of entities"})
-    assert ask("people_call", entity_ids=["person.kid"], message="Hi")[1]["no_phone"] == ["person.kid"]
-    assert ask("people_call_get", entity_id=".op")[1]["message"] == "Hi"
     assert ask("phone_ring", entity_id="person.kid") == (200, {"ok": True, "sent": False})
     # Refused is never a 404, which would read as an op that is not there.
     for op, payload in (
-        ("places_get", {"entity_id": "person.nobody", "hours": 1}), ("usual_get", {"entity_id": "sensor.nothing"}),
+        ("usual_get", {"entity_id": "sensor.nothing"}),
         ("usual_day_get", {"entity_id": "sensor.nothing"}),
         ("prices_get", {"entity_id": "sensor.tariff"}), ("phone_ring", {"entity_id": "person.nobody"}),
-        ("people_call", {"entity_ids": ["person.nobody"], "message": "Hi"}),
     ):
         status, body = ask(op, **payload)
         assert status == 409 and body["ok"] is False and body["error"] and body["message"]
@@ -574,4 +564,3 @@ def test_each_op_answers_and_refuses_signed(home) -> None:
     assert ask("timed_action_start", entity_id="media_player.den", minutes=30, end="off", softer=True)[0] == 200
     assert timers._timers["media_player.den"].softer is True
     timers.async_shutdown()
-    pc.people_call(home.hass)._stop()

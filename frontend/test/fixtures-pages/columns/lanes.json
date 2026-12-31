@@ -77,15 +77,15 @@
       { "id": "lock.front", "col": 24, "row": 6, "colSpan": 4, "rowSpan": 4 },
       { "id": "lock.back", "col": 28, "row": 6, "colSpan": 4, "rowSpan": 4 },
       { "id": "cover.garage", "col": 32, "row": 6, "colSpan": 4, "rowSpan": 4 },
-      { "id": "camlog.pad", "col": 24, "row": 10, "colSpan": 12, "rowSpan": 5 },
+      { "id": "videowall.pad", "col": 24, "row": 10, "colSpan": 12, "rowSpan": 5 },
       { "id": "window.kitchen", "col": 24, "row": 15, "colSpan": 4, "rowSpan": 6 },
       { "id": "window.bedroom", "col": 28, "row": 15, "colSpan": 4, "rowSpan": 6 },
       { "id": "door.patio", "col": 32, "row": 15, "colSpan": 4, "rowSpan": 6 }
     ],
     "parts": [
-      { "col": 0, "width": 36, "row": 0, "height": 21, "tiles": ["camera.door", "camera.drive", "camera.yard", "camera.living", "still.security", "alarm.home", "lock.front", "lock.back", "cover.garage", "camlog.pad", "window.kitchen", "window.bedroom", "door.patio"], "parent": null, "used": 21, "cut": "columns" },
+      { "col": 0, "width": 36, "row": 0, "height": 21, "tiles": ["camera.door", "camera.drive", "camera.yard", "camera.living", "still.security", "alarm.home", "lock.front", "lock.back", "cover.garage", "videowall.pad", "window.kitchen", "window.bedroom", "door.patio"], "parent": null, "used": 21, "cut": "columns" },
       { "col": 0, "width": 24, "row": 0, "height": 21, "tiles": ["camera.door", "camera.drive", "camera.yard", "camera.living"], "parent": 0, "used": 21, "cut": null },
-      { "col": 24, "width": 12, "row": 0, "height": 21, "tiles": ["still.security", "alarm.home", "lock.front", "lock.back", "cover.garage", "camlog.pad", "window.kitchen", "window.bedroom", "door.patio"], "parent": 0, "used": 21, "cut": null }
+      { "col": 24, "width": 12, "row": 0, "height": 21, "tiles": ["still.security", "alarm.home", "lock.front", "lock.back", "cover.garage", "videowall.pad", "window.kitchen", "window.bedroom", "door.patio"], "parent": 0, "used": 21, "cut": null }
     ]
   },
   {

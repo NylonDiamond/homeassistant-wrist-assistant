@@ -315,7 +315,8 @@ def ops(monkeypatch, tmp_path):
     rows, states = _home()
     monkeypatch.setattr(ready, "_home", lambda _hass: (rows, states))
 
-    def build(_hass, kind, page_id, new_id, *, name=None, area_id=None, entity_ids=None, device_kind="iphone", live=False, newer=False, looks=False, subjects=False):
+    def build(_hass, kind, page_id, new_id, *, name=None, area_id=None, entity_ids=None, device_kind="iphone", live=False, newer=False, looks=False, subjects=False, hourly=()):
+        env.hourly = hourly
         env.built.append((kind, live, newer, looks, subjects))
         if kind == "security":
             if not live:
@@ -334,6 +335,9 @@ def ops(monkeypatch, tmp_path):
         env.newer, env.looks, env.subjects = newer, looks, subjects
         return {"rooms": [{"id": ROOM, "name": "Living Room", "count": 11}], "speakers": []}
 
+    async def hourly(_hass, kind):
+        return frozenset({f"sensor.{kind}"})
+
     env.built = []
     env.ops.update(
         uuid=uuid,
@@ -343,6 +347,7 @@ def ops(monkeypatch, tmp_path):
         ReadyPageError=ready.ReadyPageError,
         build_ready_page=build,
         async_ready_choices=choices,
+        async_hourly=hourly,
         _READY_PAGE_STATUS={
             "invalid": 400, "not_an_iphone": 403, "unknown_room": 409, "empty": 409,
             "no_pages_record": 409, "unavailable": 503, "app_too_old": 409,
@@ -367,6 +372,7 @@ def test_an_iphone_puts_a_room_on_its_own_pages(ops) -> None:
     assert reply.body["revision"] == base.record(ops).revision
     assert base.listed(ops)[-1]["name"] == "Living Room"
     assert len(base.listed(ops, base.WATCH)) == 1
+    assert ops.hourly == {"sensor.room"}
     # Asked again for a reply that was lost: one page, not two.
     again = _ask(ops, "_op_ready_page_add", {"kind": "room", "area_id": ROOM, "page_id": page_id})
     assert again.body["already"] is True

@@ -47,7 +47,7 @@ from .live_pages import (
     tv_parts,
 )
 from .live_rows import free, rows_of, settle
-from .live_tiles import ID_PREFIX, LIVE_CONTROL, LIVE_KEY, PAGES, face_fits, role_found
+from .live_tiles import ID_PREFIX, LIVE_CONTROL, LIVE_KEY, PAGES, face_fits
 from .map_page import _TILE_KEYS as _MAP_TILE_KEYS
 from .map_page import home_map_entity_id, map_floor_name
 from .pad_fill import PAD_COLUMNS, PAD_ROWS, face_of, pad_items, stretch
@@ -306,9 +306,6 @@ def _cameras(m: Maker, _pick: str | None, _map: Any) -> Pad | None:
     tiles = [live(m.camera([row]), small=at > 0) for at, row in enumerate(apart)]
     if len(rows) > len(apart):
         tiles.append(live(m.camera(rows[len(apart) :], "More cameras"), small=True))
-    door = rows[0]
-    seen = role_found("camlog", "events", home.places(door))
-    log = wide(m.entity("camlog", door, "Earlier today"), 5) if seen else []
     openings = [m.entity("opening", row) for row in home.openings()]
     more_doors = m.spread("lock", m.locks(_door_rows(home)[3:6]))
     lamps = [row for row in home.lights() if home.is_outside(row["area_id"])]
@@ -316,7 +313,6 @@ def _cameras(m: Maker, _pick: str | None, _map: Any) -> Pad | None:
         part(1, wide(m.still(), 4)),
         part(4, m.spread("alarm", m.alarms())),
         part(2, _doors(m, 4)),
-        part(3, log),
         part(5, m.spread("opening", openings[:3])),
         part(8, m.spread("opening", openings[3:6])),
         part(7, spread(m.lights(lamps[:3], in_room=False), {1: 2, 2: 4, 3: 4})),
@@ -327,8 +323,8 @@ def _cameras(m: Maker, _pick: str | None, _map: Any) -> Pad | None:
         # Under one camera there is room for what is beside the others.
         return Pad(
             bands, wide(tiles[0], 6),
-            left=[side[0], part(2, log)],
-            mid=[side[2], side[1], side[6]],
+            left=[side[0]],
+            mid=[side[2], side[1], side[5]],
             right=[
                 part(1, wide(m.weather(), 7)), part(2, m.spread("opening", openings[:3])),
                 part(3, more_doors),
@@ -447,7 +443,7 @@ def _energy(m: Maker, _pick: str | None, _map: Any) -> Pad | None:
     ]
     now = m.free("energy", "Home")
     solar = "solar" in home.sources and m.subjects
-    sun = rows_of(m, free(m, "suntree", lambda: m.free("suntree", "Sun Today"), ((12, 5),))) if solar else []
+    sun = rows_of(m, free(m, "solarday", lambda: m.free("solarday", "Sun Today"), ((12, 5),))) if solar else []
     return Pad(
         wide=[[(_WIDE, [(now, 11)])]],
         narrow=wide(now, 6),
