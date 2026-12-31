@@ -6,12 +6,12 @@ import { SymbolBrowser } from "../src/symbols.js";
 import { WatchPagesDraft } from "../src/watch-pages/draft.js";
 import { NO_ICONS, type TileSettingsHost } from "../src/watch-pages/editor-host.js";
 import { becomesFollowing, followsLight, keptLightColor, lightColorNow, lightColorOffered, tileInLightColor } from "../src/watch-pages/light-color.js";
-import { buildYourOwn } from "../src/watch-pages/live-settings.js";
 import { fillColor } from "../src/watch-pages/live/kit.js";
 import { livePicture } from "../src/watch-pages/live/still.js";
 import { liveFace } from "../src/watch-pages/live-tiles.js";
 import type { WatchPage, WatchPageTile, WatchPagesDocument } from "../src/watch-pages/model.js";
 import { MATCH_LIGHT_TITLE, renderTileInspector, tileInspectorParts, watchTileInspectorPartChanged, watchTileInspectorPartReset } from "../src/watch-pages/tile-settings.js";
+import { openPane } from "./every-pane.js";
 
 const LIGHT = { entity_id: "light.sofa", state: "on", attributes: { friendly_name: "Sofa", supported_color_modes: ["color_temp", "rgb"], brightness: 200, color_mode: "rgb", rgb_color: [255, 0, 0] } };
 const STATES = { "light.sofa": LIGHT };
@@ -43,7 +43,7 @@ beforeAll(() => {
 });
 
 describe("a light's color", () => {
-  it("is offered for the light's own design and the simple tile", () => {
+  it("is offered for the light's own design and the Solid one", () => {
     expect([tile(), tile({ tileControl: "slider" }), live(), live({ live: { face: "lamp" } }), tile({ entityId: "switch.fan" })].map((t) => lightColorOffered(t, LIGHT))).toEqual([true, true, true, false, false]);
   });
 
@@ -87,9 +87,13 @@ describe("its settings", () => {
     expect(parts(hostOf(live({ live: { face: "lamp" } })).host)).not.toContain("color");
   });
 
-  it("follow on when it becomes a simple tile", () => {
+  it("follow on when it becomes a Solid tile", () => {
     const { host, now } = hostOf(live());
-    buildYourOwn(host)!();
+    openPane(host.uiState, "design");
+    interface Tpl { strings: readonly string[]; values: readonly unknown[] }
+    const all = (v: unknown): Tpl[] => (Array.isArray(v) ? v.flatMap(all) : typeof v === "object" && v !== null && Array.isArray((v as Tpl).strings) ? [v as Tpl, ...(v as Tpl).values.flatMap(all)] : []);
+    const card = all(renderTileInspector(host)).find((t) => t.strings.some((s) => s.includes("aria-checked")) && t.values.some((v) => typeof v === "string" && v.startsWith("Solid. ")))!;
+    (card.values[card.strings.findIndex((s) => s.trimEnd().endsWith("@click="))] as () => void)();
     expect([now().tileControl, now().followsLight, now().color]).toEqual(["slider", true, "#0000FF"]);
     expect(becomesFollowing(live({ followsLight: false }))).toBe(false);
   });

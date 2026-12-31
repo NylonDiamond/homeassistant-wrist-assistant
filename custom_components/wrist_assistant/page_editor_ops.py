@@ -18,7 +18,7 @@ pages_list                                      pages: [{page_id, device_kind,
                                                 name, icon, hidden, revision,
                                                 tiles, editable,
                                                 shared_with,
-                                                slides_off}],
+                                                slides_off, touch_off}],
                                                 device_kind, form,
                                                 screen_size, app_version,
                                                 draws_live, draws_looks,
@@ -68,7 +68,9 @@ its app draws the later looks and the whole styles too: a tile made for one that
 does not starts as an older look, or as a button. ``draws_subjects`` says it
 of the tiles for new subjects. ``draws_slides`` says whether it reads a tile's
 own hold and slide, and ``slides_off`` of a page which other devices that have it
-do not.
+do not. ``touch_off`` of a page is every device that has it, the one asked about
+too, that does not read what a tap and a hold do (``tapDoes``, ``holdDoes``) and
+a slide that sets another device.
 
 ``my_devices_get`` lists the devices of the person who asks: this phone or iPad
 (``is_me``), their others, and their watches (``pad_pages.persons_devices``).
@@ -123,6 +125,7 @@ from .ready_page import (
     device_draws_live,
     device_draws_looks,
     device_draws_slides,
+    device_reads_touch,
     device_draws_subjects,
 )
 from .watch_config_store import WatchConfigStoreError
@@ -282,6 +285,10 @@ def _draws_slides(entry: Any) -> bool:
     return device_draws_slides(entry, "iphone" if is_iphone_entry(entry) else "watch")
 
 
+def _reads_touch(entry: Any) -> bool:
+    return device_reads_touch(entry, "iphone" if is_iphone_entry(entry) else "watch")
+
+
 def _pages_list(call: _Call) -> dict[str, Any]:
     """One device's pages, in its order."""
     entry = call.secrets.get(call.owner)
@@ -299,6 +306,7 @@ def _pages_list(call: _Call) -> dict[str, Any]:
                 "editable": not call.others(owners),
                 "shared_with": call.names(others),
                 "slides_off": call.names([owner for owner in others if not _draws_slides(call.secrets.get(owner))]),
+                "touch_off": call.names([owner for owner in owners if not _reads_touch(call.secrets.get(owner))]),
             }
         )
     return {

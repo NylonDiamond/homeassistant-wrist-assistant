@@ -267,7 +267,7 @@ describe("the inspector over several tiles", () => {
     for (const p of ["color", "icon", "iconLook", "glow", "background", "border", "text", "state", "tapAnimation"] as const) expect(parts).toContain(p);
     for (const p of ["tap", "ask", "action", "visibility", "size", "arrange", "entity"] as const) expect(parts).not.toContain(p);
     // The entity is one tile's alone: nothing to miss, so no line names it.
-    expect(hidden.get("top")).toEqual(["tap", "ask", "visibility", "size"]);
+    expect(hidden.get("top")).toEqual(["ask", "visibility", "size"]);
     expect(hidden.get("look")).toEqual(["arrange"]);
     expect(hidden.get("slide")).toEqual(["action"]);
     expect(hidden.get("on")).toBeUndefined();

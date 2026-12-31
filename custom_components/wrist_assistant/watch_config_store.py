@@ -293,7 +293,7 @@ from .library import (
 from .library import clear_menus as library_clear_menus
 from .library import forget as library_forget
 from .library import reach as library_reach
-from .live_tiles import DRESS_KEY, LIVE_KEY, SLIDE_KEY
+from .live_tiles import DRESS_KEY, HOLD_KEY, LIVE_KEY, SLIDE_KEY, TAP_KEY
 from .page_links import (
     LINK_UNITS,
     LinkOps,
@@ -994,6 +994,8 @@ def _check_items(page: dict[str, Any], where: str) -> None:
             check_arrange(value, f"{where}.{layer}")
         elif value is not None and key == _ICON_GLOW_KEY:
             _check_icon_glow(value, f"{where}.{layer}")
+        elif value is not None and key in (TAP_KEY, HOLD_KEY):
+            _check_touch(value, f"{where}.{layer}.{key}")
     if "items" not in page:
         return
     items = page["items"]
@@ -1042,13 +1044,38 @@ def _check_items(page: dict[str, Any], where: str) -> None:
         # A null slide is the design's own, as for the glow.
         if item.get(SLIDE_KEY) is not None:
             _check_slide(item[SLIDE_KEY], at)
+        # A null tap or hold is the usual one, as for the glow.
+        for key in (TAP_KEY, HOLD_KEY):
+            if item.get(key) is not None:
+                _check_touch(item[key], f"{at}.{key}")
+
+
+def _check_touch(does: Any, where: str) -> None:
+    """The guard for what a tap or a hold does (``tapDoes``, ``holdDoes`` of a
+    tile or a kind's looks), and for the device a slide sets (``upOn``,
+    ``sideOn``). Run only where :func:`_check_items` runs: a panel save or a
+    restore, never a device save.
+
+    An object of a few short texts. Which actions, modes and devices there are
+    is not read, as for a slide.
+    """
+    if not isinstance(does, dict) or len(does) > 8:
+        raise WatchConfigValidationError(f"{where} must be an object of a few short texts")
+    for key, value in does.items():
+        if value is not None and not (isinstance(value, str) and len(value) <= _TOUCH_MAX_TEXT):
+            raise WatchConfigValidationError(f"{where}.{key} must be a text, {_TOUCH_MAX_TEXT} characters at most")
+
+
+# An entity id is 255 characters at most.
+_TOUCH_MAX_TEXT = 255
 
 
 def _check_slide(slide: Any, at: str) -> None:
     """The guard for the ``slide`` of a tile, run only where
     :func:`_check_items` runs: a panel save or a restore, never a device save.
 
-    An object: ``on`` true or false, ``up`` and ``side`` a short word each. Which
+    An object: ``on`` true or false, ``up`` and ``side`` a short word each, and
+    ``upOn`` and ``sideOn`` another device (:func:`_check_touch`). Which
     words there are is not read: an app passes over one it does not know, so a
     newer panel's goes through.
     """
@@ -1059,6 +1086,9 @@ def _check_slide(slide: Any, at: str) -> None:
         if key == "on":
             if not isinstance(value, bool):
                 raise WatchConfigValidationError(f"{where}.on must be true or false")
+        elif key in ("upOn", "sideOn"):
+            if value is not None:
+                _check_touch(value, f"{where}.{key}")
         elif value is not None and not (isinstance(value, str) and len(value) <= 40):
             raise WatchConfigValidationError(f"{where}.{key} must be a word, 40 characters at most")
 

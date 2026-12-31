@@ -253,13 +253,13 @@ describe("the breadcrumb", () => {
   it("shows the tile first with what each touch does, then the tabs, then the foot, with no way back to a page", () => {
     const text = drawn(editor(hallPage(), DIMMER));
     expect(text).not.toContain(`<div class="insp-head">`);
-    const at = [`<section class="tp-top"`, "data-part=entity", ">Tap<", ">Hold and slide<", `<div class="tp-tabs" role="tablist"`, `<div class="ts-head-side ts-head-foot"`].map((p) => text.indexOf(p));
+    const at = [`<section class="tp-top"`, "data-part=entity", ">Tap<", ">Slide up or down<", ">Slide left or right<", ">Keep holding<", `<div class="tp-tabs" role="tablist"`, `<div class="ts-head-side ts-head-foot"`].map((p) => text.indexOf(p));
     expect(at.every((i) => i >= 0), String(at)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(tabs(text)).toEqual([["Design", "true"], ["Customize", "false"], ["Taps", "false"], ["More", "false"]]);
     // The right side is always the tile's, and its size is set on the stage.
     for (const gone of ["pe-path-back", "Back to page", "Show the page", "pe-back", `aria-label="Width"`]) expect(text, gone).not.toContain(gone);
-    const acts = [...text.slice(at[5]).matchAll(/<button type="button" class="ghost[^>]*>\s*([A-Z][a-z]+(?: look| tile)?)<\/button>/gs)].map((m) => m[1]);
+    const acts = [...text.slice(at[7]).matchAll(/<button type="button" class="ghost[^>]*>\s*([A-Z][a-z]+(?: look| tile)?)<\/button>/gs)].map((m) => m[1]);
     expect(acts).toEqual(["Duplicate", "Copy look", "Paste look", "Remove"]);
     // Paste look stays hidden until a look is copied.
     expect(text).toMatch(/class="ghost pe-strip-paste" \?hidden=true \?disabled=true/);
@@ -344,7 +344,7 @@ describe("the tile's cards", () => {
   it("hold every part of a light, each in one place", () => {
     const el = editor(hallPage(), DIMMER);
     const text = flat(everyDrawn(el.uiState, () => inspector(el)));
-    for (const part of ["arrange", "color", "icon", "iconColor", "text", "state", "background", "border", "tap", "tapAnimation", "ask", "visibility", "action"]) expect(text, part).toMatch(new RegExp(`data-part=(")?${part}\\b`));
+    for (const part of ["arrange", "color", "icon", "iconColor", "text", "state", "background", "border", "tapAnimation", "ask", "visibility", "action"]) expect(text, part).toMatch(new RegExp(`data-part=(")?${part}\\b`));
     expect(text).toContain(`<div class="ts-pad" role="group" aria-label="Hold and slide directions">`);
     expect(text).toMatch(/<input type="text" aria-label="Name"[^>]*placeholder=Smart Plug Dimmer/);
     // No Size: dragging the tile or its corner on the stage moves and sizes it.

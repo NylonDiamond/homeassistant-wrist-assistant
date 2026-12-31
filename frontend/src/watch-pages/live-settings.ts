@@ -38,9 +38,11 @@ import { sameWatchId } from "./edit.js";
 import type { SettingMoves, TileSize } from "./page-moving.js";
 import { roomAreas } from "./new-page-sheet.js";
 import { commit, fieldNote, linkButton, menuField, typed, typedNumber, typingField } from "./tile-settings.js";
-import { OWN_DESIGN, type LookDoes, SLIDE_KEY, type SlideWay, hostFor, lookDoes, onePlain, slideIsStart, slideSetup, slideStart, slideStored } from "./look-does.js";
+import { OWN_DESIGN, type LookDoes, SLIDE_KEY, type SlideDevice, type SlideWay, hostFor, lookDoes, onePlain, slideIsStart, slideSetup, slideStart, slideStored } from "./look-does.js";
 import { WATCH_TILE_CONTROL_ABSENT, setWatchTileControl, watchTileControl } from "./tile-control-model.js";
 import { REMOVE, setKey } from "./tile-settings-model.js";
+import { watchTriggerEntityName } from "./tile-settings-options.js";
+import { keepTap } from "./tile-touch.js";
 import { watchLinkTargetPages } from "./tile-new.js";
 import { type TileLook, type TileLooks, liveLook, tileInLook, tileLookKey, tileLookSize, tileLookSizesInstead, tileLooksFor, tileLooksNote, withTileLook } from "./tile-looks.js";
 import { renderLookCards } from "./tile-look-cards.js";
@@ -384,17 +386,19 @@ function lookNow(host: TileSettingsHost, looks: TileLooks): string | undefined {
 
 const plainWas = (tileId: string): string => `lv:plain:${tileId}`;
 
-/** What a tile's slide becomes in another design. One a person picked goes
- * along; the one a new slider starts with does not, so the design brings its
- * own. A button that was in another design for a while comes back as one. */
-function keepSlide(host: TileSettingsHost, document: WatchPagesDocument, tileId: string, was: WatchPageTile, look: TileLook): WatchPagesDocument {
+/** What a tile's touches become in another design. A tap and a slide a person
+ * picked go along; the slide a new slider starts with does not, so the design
+ * brings its own. A button that was in another design for a while comes back as
+ * one. */
+function keepTouches(host: TileSettingsHost, document: WatchPagesDocument, tileId: string, was: WatchPageTile, look: TileLook): WatchPagesDocument {
   const control = watchTileControl(was);
   const plain = control === "slider" || control === WATCH_TILE_CONTROL_ABSENT;
   if (plain) host.uiState.set(plainWas(tileId), control);
-  // A light's tile that becomes a simple one follows its light, unless a person
+  // A light's tile that becomes a Solid one follows its light, unless a person
   // picked a color for it. The color a new tile comes with is no pick.
   const picked = host.styles !== undefined && (host.styles.here(["color"]) || host.styles.follows(["color"]));
   if (look.name === OWN_DESIGN && !picked && becomesFollowing(was)) document = setKey(document, host.pageId, tileId, FOLLOWS_LIGHT_KEY, () => true);
+  if (look.face !== undefined) document = keepTap(document, host.pageId, tileId, was);
   if (look.name !== OWN_DESIGN) return slideIsStart(host.hass, was) ? setKey(document, host.pageId, tileId, SLIDE_KEY, () => REMOVE) : document;
   if (!plain && host.uiState.get(plainWas(tileId)) === WATCH_TILE_CONTROL_ABSENT) return setWatchTileControl(document, host.pageId, tileId, WATCH_TILE_CONTROL_ABSENT);
   const start = plain || host.slidesOff !== undefined || slideStored(was) !== undefined || look.control !== "slider" ? undefined : slideStart(host.hass, tileEntityId(was));
@@ -432,18 +436,11 @@ function doesAsSet(host: TileSettingsHost, entityId: string, look: TileLook, isN
   if (!isNow && (slideStored(host.tile) === undefined || slideIsStart(host.hass, host.tile))) return does;
   const set = slideSetup(host.hass, isNow || look.face !== undefined ? host.tile : { ...host.tile, tileControl: look.control } as WatchPageTile, look);
   if (set === undefined || (set.fixed && set.on)) return does;
-  const way = (id: string): SlideWay | undefined => (set.on ? set.options.find((one) => one.id === id) : undefined);
+  const way = (id: string, on: SlideDevice | undefined): SlideWay | undefined => (!set.on ? undefined
+    : on !== undefined ? { id, label: watchTriggerEntityName(on.entityId, on.name, host.hass.states) } : set.options.find((one) => one.id === id));
   const { up: _up, side: _side, ...rest } = does;
-  const up = way(set.up), side = way(set.side);
+  const up = way(set.up, set.upOn), side = way(set.side, set.sideOn);
   return { ...rest, ...(up === undefined ? {} : { up }), ...(side === undefined ? {} : { side }) };
-}
-
-/** The design a tile is in, and what a finger does on it. */
-export function lookDoesNow(host: TileSettingsHost): { look: TileLook; does: LookDoes } | undefined {
-  const looks = looksOf(host);
-  const now = lookNow(host, looks);
-  const look = [...looks.live, ...looks.plain].find((l) => l.key === now);
-  return look === undefined ? undefined : { look, does: lookDoes(host.hass, tileEntityId(host.tile), look) };
 }
 
 /** The looks the tile's device has, with the one the tile has when it fits no
@@ -467,19 +464,6 @@ const tileIn = (document: WatchPagesDocument, pageId: string, tileId: string): W
   const page = watchPagesOf(document).find((p) => sameWatchId(p.id, pageId));
   return page === undefined ? undefined : watchPageTiles(page).find((t) => sameWatchId(t.id, tileId));
 };
-
-/** Puts the tile in the design whose parts are all a person's own. */
-export function buildYourOwn(host: TileSettingsHost): (() => void) | undefined {
-  const look = looksOf(host).plain.find((l) => l.name === OWN_DESIGN);
-  if (look === undefined || host.busy) return undefined;
-  return () => {
-    host.endCoalesce();
-    fromBefore(host, host.tileId, (document) => {
-      const size = tileLookSize(look, hostDevice(host), tileIn(document, host.pageId, host.tileId) ?? host.tile);
-      return { next: keepSlide(host, withTileLook(host.hass, document, host.pageId, host.tileId, look), host.tileId, host.tile, look), sizes: size === undefined ? [] : [size] };
-    });
-  };
-}
 
 /** The designs as pictures: every look of the tile's device, drawn with it, the
  * one in use marked. Undefined where there is nothing to choose. */
@@ -505,7 +489,7 @@ export function renderLooks(host: TileSettingsHost, title: string, all?: readonl
         const id = String(tile.id);
         const size = tileLookSize(look, device, tileIn(document, host.pageId, id) ?? tile);
         if (size !== undefined) sizes.push(size);
-        next = keepSlide(host, withLookDress(withTileLook(host.hass, next, host.pageId, id, look), host.pageId, id, look, host.page), id, tile, look);
+        next = keepTouches(host, withLookDress(withTileLook(host.hass, next, host.pageId, id, look), host.pageId, id, look, host.page), id, tile, look);
       }
       return { next, sizes, instead: tileLookSizesInstead(look, device, now) };
     });

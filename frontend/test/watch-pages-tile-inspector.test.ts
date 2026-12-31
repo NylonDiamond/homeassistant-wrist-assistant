@@ -192,7 +192,7 @@ describe("the tile's own kind's card", () => {
     expect(card).toMatch(/<section class="ts-sec" data-part=special aria-label=Camera>\s*<div class="sec-b ts-sec-b">/);
     expect(text).toMatch(/<section class="ts-sec" data-part=phone aria-label=[^>]+>/);
     // What it controls and the tap are not the kind's.
-    for (const id of ["entity", "tap", "tapAnimation"]) {
+    for (const id of ["entity", "tapAnimation"]) {
       expect(text, id).toContain(`data-part=${id} `);
       expect(card, id).not.toContain(`data-part=${id} `);
     }
@@ -465,18 +465,18 @@ describe("the pictures of a choice that is not about color", () => {
 // ── the top card ─────────────────────────────────────────────────────────
 
 describe("the top card", () => {
-  it("shows the device over every tab, the tap's rows under Taps and when it shows under More", () => {
+  it("shows the device over every tab, how a tap moves and asks under Taps and when it shows under More", () => {
     const { host } = tileHost(tile("light.desk"));
     const at = (id: Parameters<typeof openPane>[1]) => { openPane(host.uiState, id); return partIds(flat(renderTileInspector(host))); };
     everyPane(host);
-    expect(at("tap")).toEqual(["entity", "tap", "tapAnimation", "ask"]);
+    expect(at("tap")).toEqual(["entity", "tapAnimation", "ask"]);
     expect(at("shows")).toEqual(["entity", "visibility", "action"]);
     expect(at("color")).toEqual(["entity", "color", "background", "border"]);
     expect(at("icon")).toEqual(["entity", "icon", "iconColor", "iconLook"]);
     expect(at("name")).toEqual(["entity", "text"]);
     expect(at("design")[0]).toBe("entity");
     const text = flat(everyPane(host));
-    for (const [id, title] of [["entity", "Device"], ["tap", "A tap"], ["color", "Tile color"], ["icon", "Icon"], ["iconColor", "Icon color"]] as const) {
+    for (const [id, title] of [["entity", "Device"], ["color", "Tile color"], ["icon", "Icon"], ["iconColor", "Icon color"]] as const) {
       expect(part(text, id)).toMatch(new RegExp(`<section class="ts-sec ts-top-part" data-part=${id} aria-label=${title}>\\s*<div class="ts-top-lab">`));
     }
     for (const [id, title] of [["tapAnimation", "Tap animation"], ["ask", "Ask first"], ["visibility", "When it shows"]] as const) {
@@ -605,7 +605,7 @@ describe("the top card", () => {
   });
 
   it("names the single tap A tap, the menu's own label kept but hidden by the card", () => {
-    const tap = part(flat(everyPane(tileHost(tile("light.desk")).host)), "tap");
+    const tap = part(flat(everyPane(tileHost(tile("http_action.bell")).host)), "tap");
     expect(tap).toContain(`<div class="ts-top-lab"><span>A tap</span></div>`);
     expect(tap).toContain("<span>Single tap</span>");
   });
@@ -829,7 +829,7 @@ describe("the tabs", () => {
       openPaneOf(host.uiState, p);
       return partIds(flat(renderTileInspector(host)));
     };
-    for (const p of ["tap", "tapAnimation", "ask", "visibility", "color", "icon", "iconColor", "text", "state", "border", "background", "iconLook", "action"] as const) expect(opened(p), p).toContain(p);
+    for (const p of ["tapAnimation", "ask", "visibility", "color", "icon", "iconColor", "text", "state", "border", "background", "iconLook", "action"] as const) expect(opened(p), p).toContain(p);
   });
 
   it("hold the four slides and the Quick menu under Watch shortcuts, at the foot of More", () => {

@@ -4,7 +4,7 @@
 // titles it stands under `look-groups.ts`.
 
 import type { LookGroup } from "./look-groups.js";
-import { OWN_DESIGN, type LookDoes, doesLine } from "./look-does.js";
+import { type LookDoes, doesLine } from "./look-does.js";
 import { type TemplateResult, css, html, nothing } from "lit";
 import { uiIcon } from "../ui-icons.js";
 import { watchAddStepTo } from "./add-tile-list.js";
@@ -95,7 +95,7 @@ function lookCard(input: LookCardsInput, look: TileLook, first: boolean): Templa
       return (sample === undefined ? undefined : drawTileSample(input.frame, sample, big ? ROOM.big : wide ? ROOM.wide : ROOM.one)) ?? html`<span class="tl-none">${uiIcon("shape")}</span>`;
     })}</span>
     <span class="tl-name"><span>${look.name}</span>${on ? html`<i class="tl-tick" aria-hidden="true">${uiIcon("check")}</i>` : nothing}</span>
-    ${look.key === input.best ? html`<span class="tl-own">Recommended</span>` : nothing}${look.name === OWN_DESIGN ? html`<span class="tl-own">Customizable</span>` : nothing}${doesLine(input.does(look))}
+    ${look.key === input.best ? html`<span class="tl-own">Recommended</span>` : nothing}${doesLine(input.does(look))}
   </button>`;
 }
 

@@ -83,6 +83,9 @@ SLIDE_TO_START_FACES: frozenset[str] = frozenset({"sauna", "saunaglass"})
 DRESS_KEY = "dress"
 # What a finger that holds and slides sets on a tile (``slides`` of the table).
 SLIDE_KEY = "slide"
+# The tile keys that say what a tap and what a hold does.
+TAP_KEY = "tapDoes"
+HOLD_KEY = "holdDoes"
 
 # The first app that draws live tiles, by platform (device_platform.py). A
 # platform that is not here has no such app yet.
@@ -108,6 +111,10 @@ MIN_SUBJECTS_BUILD: dict[str, int] = {"ios": 10, "watchos": 10, "android": 8, "w
 # the key over and does what the design does.
 MIN_SLIDES_VERSION: dict[str, tuple[int, int, int]] = dict.fromkeys(MIN_APP_VERSION, (3, 3, 0))
 MIN_SLIDES_BUILD: dict[str, int] = {"ios": 11, "watchos": 11, "android": 8, "wearos": 100000008}
+# And the first build that reads TAP_KEY, HOLD_KEY and a slide that sets another
+# device (MIN_BUILD_FOR_TOUCH of version.ts): an older app passes them over.
+MIN_TOUCH_VERSION: dict[str, tuple[int, int, int]] = dict.fromkeys(MIN_APP_VERSION, (3, 3, 0))
+MIN_TOUCH_BUILD: dict[str, int] = {"ios": 12, "watchos": 12, "android": 9, "wearos": 100000009}
 
 # The domains whose entities are told apart by their device class.
 _CLASSED = frozenset({"sensor", "binary_sensor", "cover", "media_player", "event"})
@@ -141,6 +148,13 @@ def draws_slides(app_version: Any, app_build: Any, platform: Any, kind: str | No
     """Whether a device reads what a hold and a slide sets on a tile
     (``slide``), as :func:`draws_looks` reads its stored version."""
     return _is_from(app_version, app_build, platform, kind, MIN_SLIDES_VERSION, MIN_SLIDES_BUILD)
+
+
+def reads_touch(app_version: Any, app_build: Any, platform: Any, kind: str | None) -> bool:
+    """Whether a device reads what a tap and a hold do on a tile (``tapDoes``,
+    ``holdDoes``) and a slide that sets another device, as :func:`draws_looks`
+    reads its stored version."""
+    return _is_from(app_version, app_build, platform, kind, MIN_TOUCH_VERSION, MIN_TOUCH_BUILD)
 
 
 def _is_from(

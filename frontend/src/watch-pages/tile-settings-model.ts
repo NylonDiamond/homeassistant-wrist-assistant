@@ -185,6 +185,8 @@ export const WATCH_TILE_SETTING_KEYS: readonly string[] = [
   "labelShadow",
   "labelColorHex",
   "singleTapAction",
+  "tapDoes",
+  "holdDoes",
   "holdSlideActions",
   "holdSlideTriggerTargets",
   "holdSlideHTTPActionTargets",
@@ -1343,6 +1345,11 @@ function watchTriggerModeValues(domain: string): string[] {
 /** The trigger modes offered for a target domain, with their words. */
 export function watchTriggerModes(domain: string): WatchChoice[] {
   return watchTriggerModeValues(domain).map((m) => ({ value: m, label: watchSentenceCase(TABLE.triggerEntity.modeLabels[m] ?? m) }));
+}
+
+/** Whether a word is a trigger mode at all, of any domain. */
+export function isWatchTriggerMode(mode: unknown): boolean {
+  return typeof mode === "string" && Object.hasOwn(TABLE.triggerEntity.modeLabels, mode);
 }
 
 /** Whether an entity id names something a Trigger Entity may target:

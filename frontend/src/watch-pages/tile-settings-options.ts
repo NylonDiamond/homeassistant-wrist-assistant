@@ -760,11 +760,11 @@ export function watchActiveAnimationNote(tile: WatchPageTile): string {
     : `${what} Set on this tile. The default for this kind of tile is ${which}.`;
 }
 
-/** The line under Ask before running: the kind's default, so a person knows
+/** The line under Ask before running: what it is by itself, so a person knows
  * what "off" overrides. */
-export function watchAskBeforeRunningNote(tile: WatchPageTile): string {
+export function watchAskBeforeRunningNote(tile: WatchPageTile, byItself?: boolean): string {
   const ask = watchTileActionSettings(tile).askBeforeRunning;
-  const which = ask.default ? "on" : "off";
+  const which = byItself ?? ask.default ? "on" : "off";
   return ask.stored === undefined
     ? `The default for this kind of tile: ${which}.`
     : `Set on this tile. The default for this kind of tile is ${which}.`;

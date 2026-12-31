@@ -106,7 +106,7 @@ export function withTileLook(hass: HassLike, document: WatchPagesDocument, pageI
  * new tile of that look has. Undefined when it fits as it is. */
 export function tileLookSize(look: TileLook, device: LiveDevice, tile: WatchPageTile): TileSize | undefined {
   const cols = Number(tile.colSpan) || 1, rows = Number(tile.rowSpan) || 1;
-  // The simple tile is drawn at any size: one with no room for its level is a
+  // The Solid tile is drawn at any size: one with no room for its level is a
   // button that slides.
   if (look.name === OWN_DESIGN) return undefined;
   if (look.face === undefined ? watchTileControlFits(look.control, cols, rows) : liveSizeFits(look.face, device, cols, rows)) return undefined;
@@ -136,7 +136,7 @@ export function tileLookFirst(look: TileLook, device: LiveDevice, kind: string):
 /** The tile as its picture shows it: in the look, at the look's own size. */
 export function tileInLook(hass: HassLike, tile: WatchPageTile, look: TileLook, device: LiveDevice): WatchPageTile {
   const id = typeof tile.id === "string" && tile.id !== "" ? tile.id : "T";
-  // A button and a slider are both the simple tile: it stays the one it is.
+  // A button and a slider are both the Solid tile: it stays the one it is.
   if (look.name === OWN_DESIGN && typeof tile.id === "string" && [WATCH_TILE_CONTROL_ABSENT, "slider"].includes(watchTileControl(tile)) && tile.tileControl !== LIVE_CONTROL) look = { ...look, control: watchTileControl(tile) };
   const alone = { pages: [{ id: "P", items: [{ ...tile, id }] }] } as unknown as WatchPagesDocument;
   const made = watchPageTiles(watchPagesOf(withTileLook(hass, alone, "P", id, look))[0]!)[0]!;

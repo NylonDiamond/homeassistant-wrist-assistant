@@ -63,7 +63,7 @@ describe("the looks of a device", () => {
     expect(new Set(live.map((l) => l.key)).size).toBe(live.length);
   });
 
-  it("stand under two titles, the one to start with first and Simple tile after it", async () => {
+  it("stand under two titles, the one to start with first and Solid after it", async () => {
     await loadLiveDresses();
     const page = { id: "P", name: "Den", items: [] } as unknown as WatchPage;
     const looks = onePlain(HASS, "light.sofa", tileLooksFor(HASS, "light.sofa"));
@@ -110,12 +110,12 @@ describe("the looks of a device", () => {
     expect(tileLookSize(levels, "iphone", small)).toEqual({ id: "T", cols: colSpan, rows: rowSpan, whole: true });
     expect(tileLookSize(levels, "iphone", { ...small, colSpan: 12, rowSpan: 12 })).toBeUndefined();
     expect(tileLookSize(look("light.sofa", "plain:button"), "iphone", small)).toBeUndefined();
-    // The simple tile slides as a button where its level has no room.
+    // The Solid tile slides as a button where its level has no room.
     expect(tileLookSize(onePlain(HASS, "light.sofa", tileLooksFor(HASS, "light.sofa")).plain[0]!, "iphone", small)).toBeUndefined();
     expect(tileInLook(HASS, small, levels, "iphone")).toMatchObject({ colSpan, rowSpan, live: { face: "lightlevels" } });
   });
 
-  it("draw the simple tile as it is, a button or a slider", () => {
+  it("draw the Solid tile as it is, a button or a slider", () => {
     const simple = onePlain(HASS, "light.sofa", tileLooksFor(HASS, "light.sofa")).plain[0]!;
     expect(simple).toMatchObject({ name: OWN_DESIGN, control: "slider" });
     const button = at("light.sofa", { tileControl: undefined }) as unknown as WatchPageTile;
@@ -194,7 +194,7 @@ describe("the Design tab", () => {
     expect(shown.map(([key]) => key)).toEqual(lookGroups(HASS, "light.sofa", looks, host.page, "iphone", host.tile, "dimmer").flatMap((g) => g.looks.map((l) => l.key)));
     expect(shown.filter(([, on]) => on === "true")).toEqual([["dimmer", "true"]]);
     expect(text.match(/>Recommended</g)).toHaveLength(1);
-    expect(text.match(/>Customizable</g)).toHaveLength(1);
+    expect(text).not.toContain("Customizable");
   });
 
   it("gives a wide look a row of its own where its row has no room", () => {

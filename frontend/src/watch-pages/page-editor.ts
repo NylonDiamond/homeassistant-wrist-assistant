@@ -108,7 +108,7 @@ import { uiIcon } from "../ui-icons.js";
 import { type SettingDevice, pagesUnreadableText, watchAppDevices, watchRecordUnreadable } from "../watch-settings.js";
 import { renderLibraryWaitOuts } from "../move-wait-out.js";
 import { joinWords, type LinkDevice, kindWord, linkDevicesOf, pictureOwnerId } from "./devices.js";
-import { liveOffText, looksOffText, slidesOffText, subjectsOffText } from "./ready-pages.js";
+import { liveOffText, looksOffText, slidesOffText, subjectsOffText, touchOffNames } from "./ready-pages.js";
 import { styleOffNote } from "./style-cards.js";
 import { renderPageRowPicture } from "../library/row-picture.js";
 import { copyToKindLabel, copyTargets } from "./copy-to-kind.js";
@@ -283,7 +283,7 @@ import { EditorMoves, type StageToast } from "./editor-moves.js";
 import type { MovePage } from "./page-moves.js";
 import type { SettingMoves } from "./page-moving.js";
 import { MOVE_ARROWS, type OpenSpot, type PlannedMove, moveChanges, pageScreenRows } from "./page-moving.js";
-import { SLIDE_KEY, slideFlipped, tileSlide } from "./look-does.js";
+import { SLIDE_KEY, slideFlipped, slidesSome, tileSlide } from "./look-does.js";
 import { setKey } from "./tile-settings-model.js";
 import { type PageLook, pageControlOf, pageHasControls, pageLookOf, pageLooksOffered, withPageLook } from "./page-looks.js";
 import { PAGE_TAB_KEY, markFrames, renderStage, setWholePage, renderStageTools, editStage, renderStageHeadParts } from "./editor-stage.js";
@@ -1588,6 +1588,7 @@ export class WaPageEditor extends LitElement {
       looksOff: () => this.looksOff(),
       subjectsOff: () => subjectsOffText(this.drawnOn()),
       slidesOff: () => slidesOffText(this.drawnOn()),
+      touchOff: () => touchOffNames(this.drawnOn()),
       styleOff: () => this.looksOff("a style"),
       smartRuleId: () => {
         const id = this.selectedSmartRuleId;
@@ -3243,7 +3244,7 @@ export class WaPageEditor extends LitElement {
     const simple = (d: WatchPagesDocument, look: PageLook) => setWatchPageDress(withPageLook(d, id, look), id, undefined);
     return html`<div class="pgp-looks" role="radiogroup" aria-label="Look" @pointerleave=${() => endPageTry(host)}
       @focusout=${(e: FocusEvent) => { const to = e.relatedTarget; if (!(to instanceof Node && (e.currentTarget as HTMLElement).contains(to))) endPageTry(host); }}>
-      ${!editable ? nothing : html`<h4 class="tl-gt">Simple</h4><div class="pb-looks">${pageLooksOffered(now).map(({ id: look, label, title }) => card(look, label, title, look === now && dress === undefined, (d) => simple(d, look), () => this.moves.look(look, (d) => setWatchPageDress(d, id, undefined))))}</div>${watchPageTiles(stored).some(isLiveTile) ? html`<div class="hint keep">These change simple tiles only. A tile with a design of its own stays as it is.</div>` : nothing}`}
+      ${!editable ? nothing : html`<h4 class="tl-gt">Simple</h4><div class="pb-looks">${pageLooksOffered(now).map(({ id: look, label, title }) => card(look, label, title, look === now && dress === undefined, (d) => simple(d, look), () => this.moves.look(look, (d) => setWatchPageDress(d, id, undefined))))}</div>${watchPageTiles(stored).some(isLiveTile) ? html`<div class="hint keep">These change Solid tiles only. A tile with a design of its own stays as it is.</div>` : nothing}`}
       <h4 class="tl-gt">Styles</h4><div class="pb-looks">${editable ? nothing : card("own", "The app's own", "", dress === undefined, (d) => setWatchPageDress(d, id, undefined), () => this.edit(setWatchPageDress(from(), id, undefined)))}${offeredDresses(dress).map((one) => card(one.id, one.name, `Every tile and the page in ${one.name}`, dress === one.id, (d) => setWatchPageDress(d, id, one.id), () => this.edit(setWatchPageDress(from(), id, one.id))))}</div>
       ${styleOffNote(host, dress)}
     </div>
@@ -3261,7 +3262,7 @@ ${this.renderPageSlide(page, stored)}`;
     if (slidesOffText(this.drawnOn()) !== undefined) {
       return !pageHasControls(stored) ? nothing : line("For every light, fan and shade on this page", pageControlOf(stored) === "slider", (to) => this.moves.control(to ? "slider" : "button"));
     }
-    const each = watchPageTiles(page).flatMap((tile) => { const setup = tileSlide(hass, tile); return setup === undefined || setup.fixed ? [] : [{ id: tileIdOf(tile), setup }]; });
+    const each = watchPageTiles(page).flatMap((tile) => { const setup = tileSlide(hass, tile); return setup === undefined || setup.fixed || !slidesSome(setup) ? [] : [{ id: tileIdOf(tile), setup }]; });
     if (each.length === 0) return nothing;
     const on = each.filter((one) => one.setup.on).length;
     return line(on === 0 || on === each.length ? `For ${each.length === 1 ? "the one tile" : `all ${each.length} tiles`} here that can` : `On for ${on} of the ${each.length} tiles that can`, on === each.length, (to) => {

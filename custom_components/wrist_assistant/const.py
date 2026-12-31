@@ -909,6 +909,10 @@ REPORTED_CAPABILITY = "reported_times"
 # the color its light has. The apps offer the choice only when they see this: an
 # older integration refuses a page edit with a look it does not know.
 LIGHT_COLOR_CAPABILITY = "light_color"
+# `tapDoes` and `holdDoes` of a tile or a kind's looks, and a slide that sets
+# another device (`upOn`, `sideOn` in `slide`). The apps write them only when
+# they see this, for the same reason.
+TILE_TOUCH_CAPABILITY = "tile_touch"
 # Comfort (comfort.py, app repo docs/comfort_chart_plan_2026-12.md): the
 # signed `comfort_get` (a thermostat's chart, how long to the set point, the
 # outside temperature and an open door while it heats), `comfort_pause`,

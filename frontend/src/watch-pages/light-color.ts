@@ -1,6 +1,6 @@
 // Whether a light's tile is drawn in the color its light has now, or always in
 // its own (`followsLight` in the tile). The light's own live tile and the
-// simple tile have the choice; the others draw the lamp itself. A tile that
+// Solid one have the choice; the others draw the lamp itself. A tile that
 // does not say it is what it was before there was a choice. The iPhone has the
 // same rules (`PageEditLightColor`). Without any drawing.
 
@@ -30,7 +30,7 @@ export function followsLight(tile: WatchPageTile): boolean {
   return typeof said === "boolean" ? said : isLiveTile(tile);
 }
 
-/** Whether a live tile of a light that becomes a simple one starts to follow
+/** Whether a live tile of a light that becomes a Solid one starts to follow
  * it: where nothing says yet whether it does. */
 export function becomesFollowing(tile: WatchPageTile): boolean {
   return isLight(tile) && isLiveTile(tile) && tile[FOLLOWS_LIGHT_KEY] === undefined;

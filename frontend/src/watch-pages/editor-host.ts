@@ -90,9 +90,13 @@ export interface WatchPagesEditorHost {
   readonly looksOff?: string | undefined;
   /** The same of the tiles for new subjects (`subjectsOffText`). A getter. */
   readonly subjectsOff?: string | undefined;
-  /** Why what a hold and a slide sets cannot be picked here
-   * (`slidesOffText`). A getter. Absent: every device reads it. */
+  /** Some device here does not read what a hold and a slide sets
+   * (`slidesOffText`), so a new tile starts without. A getter. Absent: every
+   * device reads it. */
   readonly slidesOff?: string | undefined;
+  /** The devices that show the page and do not do what a person picks for a
+   * touch of a tile, by name (`touchOffNames`). A getter. Absent: none. */
+  readonly touchOff?: { slides: readonly string[]; touch: readonly string[] } | undefined;
   /** The same of a style. A getter. */
   readonly styleOff?: string | undefined;
   /** Take the last edit back, as the editor's Undo button does. Absent where

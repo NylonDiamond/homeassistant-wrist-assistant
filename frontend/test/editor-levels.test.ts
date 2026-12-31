@@ -216,7 +216,7 @@ describe("a change at each level", () => {
     change(el, (d, i) => setWatchTileControl(d, PAGE, i, "slider"));
     expect(stored(el).styles?.kinds?.["light"]).toMatchObject({ tileControl: "slider" });
     const parts = (level: "kind" | "page") => { el.levels.pick(level); return pickedInspectorParts(host(el)).groups.flatMap((g) => g.parts); };
-    expect(parts("kind")).toEqual(expect.arrayContaining(["control", "tap", "color", "border"]));
+    expect(parts("kind")).toEqual(expect.arrayContaining(["control", "color", "border"]));
     expect(parts("page")).not.toContain("control");
     expect(parts("page")).not.toContain("tap");
     expect(parts("page")).toEqual(expect.arrayContaining(["ask", "color", "border"]));
@@ -360,7 +360,7 @@ describe("the settings on a wider level", () => {
     el.levels.pick("kind");
     const text = flat(inspector(el));
     expect(words(inspector(el))).toContain("Changes all 3 lights: Desk, Hall, Kitchen");
-    expect(words(inspector(el, "design"))).toContain("Simple tile");
+    expect(words(inspector(el, "design"))).toContain("Solid");
     for (const gone of [`aria-label="Name"`, "pe-strip-dup", "pe-del-tile", `aria-label="Width"`, ">This tile</span>"]) expect(text, gone).not.toContain(gone);
     // A part that is one tile's own goes back to This tile when it is opened.
     expect(words(inspector(el, "shows"))).not.toContain("When it shows Always");
@@ -384,7 +384,8 @@ describe("the settings on a wider level", () => {
 
 describe("the parts of the settings", () => {
   it("cover every look a level can hold, so each has its dot", () => {
-    const covered = new Set(TILE_INSPECTOR_PARTS.flatMap(([part]) => [...partStyleKeys(part)]));
+    // The rows of the tap and the hold have a button of their own for it.
+    const covered = new Set(["tapDoes", "holdDoes", ...TILE_INSPECTOR_PARTS.flatMap(([part]) => [...partStyleKeys(part)])]);
     expect(Object.keys(PAGE_STYLE_KEYS).filter((key) => !covered.has(key))).toEqual([]);
   });
 });
@@ -392,21 +393,21 @@ describe("the parts of the settings", () => {
 // ── what each tile gets by itself ───────────────────────────────────────
 
 /** The `@change` of the smallest template with this text in it. */
-function flip(root: unknown, text: string): () => void {
+function flip(root: unknown, text: string): (value?: string) => void {
   const all = (node: unknown): Tpl[] => (Array.isArray(node) ? node.flatMap(all) : isTpl(node) ? [node, ...node.values.flatMap(all)] : []);
   const found = all(root).flatMap((t) => {
     const at = t.strings.findIndex((s) => s.trimEnd().endsWith("@change="));
     return at >= 0 && flat(t).includes(text) ? [{ size: flat(t).length, run: t.values[at] as (e: unknown) => void }] : [];
   }).sort((a, b) => a.size - b.size)[0];
   if (found === undefined) throw new Error(`no switch ${text}`);
-  return () => found.run({ target: { checked: true } });
+  return (value) => found.run({ target: { checked: true, value } });
 }
 const drawn = (el: Editor, build: string) => Object.defineProperty(el, "drawnOn", { value: () => [{ name: "Phone", kind: "iphone", ownerId: "a", appVersion: "3.3.0", appBuild: build, platform: "ios" }] });
 const MIXED = () => [
   tile(1, "light.desk"), tile(2, "light.hall", { tileControl: "live", live: { face: "light" }, rowSpan: 6, gridRow: 0 }),
   tile(3, "climate.den", { tileControl: "steps", gridRow: 6 }), tile(4, "switch.coffee", { gridRow: 6 }),
 ];
-const FILL = "Fill up to its level", SLIDE = "Hold and slide";
+const FILL = "Fill up to its level";
 const reach: [string, (el: Editor) => void][] = [
   ["several picked", (el) => el.setPick([DESK, HALL, KITCHEN, COFFEE], DESK)],
   ["all lights", (el) => el.levels.pick("kind")],
@@ -427,23 +428,34 @@ describe("a switch for tiles of more than one design", () => {
       expect(shown(el, "tileControl")).toEqual([undefined, "live", "steps", undefined]);
     });
 
-    it(`slides only the plain ones on an older app: ${name}`, () => {
+    it(`gives each tile the slide that was picked: ${name}`, () => {
       const el = editor(MIXED());
-      drawn(el, "10");
+      drawn(el, "11");
       pick(el);
-      flip(inspector(el, "design"), SLIDE)();
-      expect(shown(el, "tileControl")).toEqual(["slider", "live", "steps", undefined]);
+      flip(inspector(el, "design"), ">Slide left or right<")("none");
+      const slides = shown(el, "slide") as ({ side: string } | undefined)[];
+      // The steps have no slide, and the switch is no light.
+      expect(slides.map((s) => s?.side)).toEqual(["none", "none", undefined, name === "all lights" ? undefined : "none"]);
+      expect(shown(el, "tileControl")).toEqual([undefined, "live", "steps", undefined]);
+      expect(JSON.stringify(stored(el).styles ?? {})).not.toContain("slide");
+      el.undo();
       expect(shown(el, "slide")).toEqual([undefined, undefined, undefined, undefined]);
     });
   }
 
-  it("takes what a newer app stored away on an older one, so the switch moves", () => {
-    const el = editor([tile(1, "light.desk", { slide: { on: true, up: "brightness", side: "none" } }), tile(2, "light.hall")]);
-    drawn(el, "10");
-    flip(inspector(el, "design"), SLIDE)();
-    expect([shown(el, "slide")[0], shown(el, "tileControl")[0]]).toEqual([undefined, undefined]);
-    flip(inspector(el, "design"), SLIDE)();
-    expect([shown(el, "slide")[0], shown(el, "tileControl")[0]]).toEqual([undefined, "slider"]);
+  it("keeps a tap and a hold on the level, and puts them back in one step", () => {
+    const el = editor(LIGHTS());
+    drawn(el, "12");
+    el.levels.pick("kind");
+    flip(inspector(el), ">Tap<")("openControl");
+    flip(inspector(el), ">Keep holding<")("none");
+    expect(stored(el).styles?.kinds?.["light"]).toMatchObject({ tapDoes: { do: "openControl" }, singleTapAction: "openControl", holdDoes: { do: "none" } });
+    expect(owns(el).flat()).toEqual([]);
+    el.levels.pick("tile");
+    flip(inspector(el), ">Tap<")("toggle");
+    expect(shown(el, "tapDoes")).toEqual([undefined, { do: "openControl" }, { do: "openControl" }, undefined]);
+    el.levels.pick("kind");
+    expect(words(inspector(el))).toContain("Mixed");
   });
 });
 

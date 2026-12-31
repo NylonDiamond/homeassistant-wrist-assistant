@@ -163,6 +163,18 @@ export function slidesFor(appVersion: string | null | undefined, appBuild: strin
   return fromBuild(appVersion, appBuild, MIN_BUILD_FOR_SLIDES[isAndroid ? "android" : "apple"]);
 }
 
+/** The first builds of the same version that read what a tap and a hold do on
+ * any tile, and a slide that sets another device (`tapDoes`, `holdDoes`,
+ * `upOn`, `sideOn`; `live_tiles.MIN_TOUCH_BUILD`). The Android apps count their
+ * own. */
+export const MIN_BUILD_FOR_TOUCH = { apple: 12, android: 9 } as const;
+
+/** Whether an app at this version and build reads them, read as `liveTilesFor`
+ * reads it. */
+export function touchFor(appVersion: string | null | undefined, appBuild: string | null | undefined, isAndroid = false): boolean {
+  return fromBuild(appVersion, appBuild, MIN_BUILD_FOR_TOUCH[isAndroid ? "android" : "apple"]);
+}
+
 function fromBuild(appVersion: string | null | undefined, appBuild: string | null | undefined, least: number): boolean {
   const have = parseVersion(appVersion);
   const need = parseVersion(MIN_VERSION_FOR_LIVE_TILES);

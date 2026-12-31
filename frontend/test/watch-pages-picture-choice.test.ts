@@ -391,7 +391,7 @@ describe("the inspector's groups", () => {
   it("give a light its groups in order and leave out a group with nothing in it", () => {
     const { host } = tileHost(tile("light.desk"));
     expect(tileInspectorParts(host)).toEqual([
-      { group: "top", parts: ["entity", "tap", "tapAnimation", "ask", "visibility", "size"] },
+      { group: "top", parts: ["entity", "tapAnimation", "ask", "visibility", "size"] },
       { group: "look", parts: ["color", "icon", "iconColor", "arrange"] },
       { group: "on", parts: ["text", "state", "iconLook", "glow", "whenOff"] },
       { group: "back", parts: ["background", "border"] },

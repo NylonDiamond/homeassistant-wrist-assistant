@@ -47,7 +47,7 @@ export type EditorLevelsHost = Pick<WaPageEditor,
 const CHANGE_WORDS: readonly (readonly [RegExp, string])[] = [
   [/^(color|followsLight)/, "Color"], [/^arrange$/, "Look"], [/^glyphColor/, "Icon color"], [/^iconGlow$/, "Glow"], [/^icon/, "Icon"],
   [/pattern/i, "Pattern"], [/^(tileAnimation|animation|effect)/, "Effect"], [/^overlay/, "Overlay"], [/^border/, "Border"],
-  [/^(label|showLabel)/, "Name"], [/^(state|badge|status|decimal|show)/, "Value"], [/^tileControl$/, "Design"], [/^slide$/, "Hold and slide"], [/^singleTapAction$/, "Tap"], [/^requiresConfirmation$/, "Ask first"],
+  [/^(label|showLabel)/, "Name"], [/^(state|badge|status|decimal|show)/, "Value"], [/^tileControl$/, "Design"], [/^slide$/, "Slide"], [/^(singleTapAction|tapDoes)$/, "Tap"], [/^holdDoes$/, "Hold"], [/^requiresConfirmation$/, "Ask first"],
 ];
 
 function changeWord(keys: Iterable<string>): string {

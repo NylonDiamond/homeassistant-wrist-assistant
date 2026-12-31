@@ -60,7 +60,9 @@
     "dimWhenOff": { "type": "bool", "default": true },
     "requiresConfirmation": { "type": "bool" },
     "tileControl": { "type": "enum", "default": "button", "kindOnly": true },
-    "singleTapAction": { "type": "enum", "kindOnly": true }
+    "singleTapAction": { "type": "enum", "kindOnly": true },
+    "tapDoes": { "type": "json", "kindOnly": true },
+    "holdDoes": { "type": "json", "kindOnly": true }
   },
   "bundles": {
     "pattern": ["backgroundPattern", "patternOpacity", "patternColor", "patternScale"],

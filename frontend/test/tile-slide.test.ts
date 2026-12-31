@@ -1,5 +1,5 @@
-// Hold and slide, the same on every tile: what a design slides, what a person
-// can pick instead, and what the switch and the two ways write (`slide`).
+// Slides, the same on every tile: what a design slides, what a person can pick
+// instead, and what the rows of a tile write (`slide`, `tapDoes`, `holdDoes`).
 
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -84,8 +84,9 @@ describe("a tile without the key", () => {
   it("is a button when plain, and a slider one way when it was one", () => {
     expect(now(setup("light.full"))).toEqual([false, "brightness", "warmth"]);
     expect(now(setup("light.full", { tileControl: "slider" }))).toEqual([true, "brightness", "none"]);
-    expect(tileSlide(HASS, tile("switch.tv"))).toBeUndefined();
-    expect(tileSlide(HASS, tile("light.onoff"))).toBeUndefined();
+    // One with nothing of its own to slide can still set another device.
+    for (const id of ["switch.tv", "light.onoff"]) expect([now(setup(id)), setup(id).options], id).toEqual([[false, "none", "none"], []]);
+    expect(tileSlide(HASS, tile("climate.den", { tileControl: "steps" }))).toBeUndefined();
   });
 
   it("keeps a slide that opens a door", () => {
@@ -141,7 +142,7 @@ describe("a design that sets one thing both ways", () => {
   });
 
   it("a slider with no level slides nothing", () => {
-    expect(tileSlide(HASS, tile("cover.tilts", { tileControl: "slider" }))).toBeUndefined();
+    expect(setup("cover.tilts", { tileControl: "slider" }).on).toBe(false);
     expect(now(setup("cover.tilts", { slide: { on: true, up: "slats", side: "none" } }))).toEqual([true, "slats", "none"]);
   });
 });
@@ -219,7 +220,7 @@ describe("an older app", () => {
   });
 });
 
-// ── the switch and the two ways, as drawn ───────────────────────────────
+// ── the rows, as drawn ───────────────────────────────
 
 interface Tpl { strings: readonly string[]; values: readonly unknown[] }
 const isTpl = (v: unknown): v is Tpl => typeof v === "object" && v !== null && Array.isArray((v as Tpl).strings) && Array.isArray((v as Tpl).values);
@@ -230,7 +231,7 @@ function templates(v: unknown): Tpl[] {
 const text = (v: unknown): string => (Array.isArray(v) ? v.map(text).join("") : isTpl(v) ? v.strings.map((s, i) => s + (i < v.values.length ? text(v.values[i]) : "")).join("") : typeof v === "string" || typeof v === "number" ? String(v) : "");
 /** The `@change` of the row with this name, or undefined where it is not drawn. */
 function change(root: unknown, name: string): ((value?: string) => void) | undefined {
-  const row = templates(root).filter((t) => t.strings.some((s) => s.includes("tp-do")) && text(t).includes(`>${name}</span>`)).sort((a, b) => text(a).length - text(b).length)[0];
+  const row = templates(root).filter((t) => t.strings.some((s) => s.includes("tp-do")) && text(t).includes(`<span class="tp-w">${name}<`)).sort((a, b) => text(a).length - text(b).length)[0];
   const at = row?.strings.findIndex((s) => s.trimEnd().endsWith("@change=")) ?? -1;
   return at < 0 ? undefined : (value) => (row!.values[at] as (e: unknown) => void)({ target: { value } });
 }
@@ -260,10 +261,11 @@ beforeAll(() => {
   g.HTMLElement ??= class {};
   g.HTMLInputElement ??= class {};
   g.Node ??= class {};
+  g.requestAnimationFrame ??= () => 0;
 });
 
 it("a design with buttons of its own says so", () => {
-  for (const [id, has] of [["climode", true], ["keys", true], ["camact", true], ["light", false], ["scenes", false], ["rocker", false]] as const)
+  for (const [id, has] of [["climode", true], ["keys", true], ["camact", true], ["light", false], ["scenes", false], ["rocker", false], ["lock", false], ["garagedoor", false]] as const)
     expect(lookDoes(HASS, "light.full", { control: "live", face: liveFace(id)! }).buttons, id).toBe(has);
 });
 
@@ -275,71 +277,107 @@ it("a page turned to sliders or buttons for an older app takes each tile's own s
   expect(climate).toHaveProperty("slide");
 });
 
-describe("the switch beside the preview", () => {
-  it("writes only the gesture", () => {
+describe("the rows beside the preview", () => {
+  const UP = "Slide up or down", SIDE = "Slide left or right";
+  const has = (id: string, more: Record<string, unknown> = {}) => (name: string) => change(hostOf([tile(id, more) as Record<string, unknown>]).draw(), name) !== undefined;
+
+  it("write only the gesture", () => {
     for (const more of [{ tileControl: "live", live: { face: "light" } }, { tileControl: "slider" }, {}]) {
       const { one, draw } = hostOf([tile("light.full", more) as Record<string, unknown>]);
-      const before = one(), was = setup("light.full", more).on;
-      change(draw(), "Hold and slide")!();
+      const before = one();
+      change(draw(), UP)!("color");
       const { slide, ...rest } = one();
-      expect(slide, JSON.stringify(more)).toMatchObject({ on: !was });
+      expect(slide, JSON.stringify(more)).toMatchObject({ on: true, up: "color" });
       expect(rest).toEqual(before);
     }
   });
 
-  it("swaps the two ways", () => {
+  it("swap the two ways, and are off with nothing both ways", () => {
     const { one, draw } = hostOf([tile("light.full", { tileControl: "live" }) as Record<string, unknown>]);
-    change(draw(), "Left and right")!("brightness");
+    change(draw(), SIDE)!("brightness");
     expect(one().slide).toEqual({ on: true, up: "warmth", side: "brightness" });
-    change(draw(), "Hold and slide")!();
-    expect(one().slide).toEqual({ on: false, up: "warmth", side: "brightness" });
-    expect(change(draw(), "Left and right")).toBeUndefined();
-    change(draw(), "Hold and slide")!();
-    expect(one().slide).toEqual({ on: true, up: "warmth", side: "brightness" });
+    change(draw(), SIDE)!("none");
+    change(draw(), UP)!("none");
+    expect(one().slide).toEqual({ on: false, up: "none", side: "none" });
+    // Off from before: one way picked sets that one alone.
+    const old = hostOf([tile("light.full", { slide: { on: false, up: "brightness", side: "warmth" } }) as Record<string, unknown>]);
+    change(old.draw(), SIDE)!("color");
+    expect(old.one().slide).toEqual({ on: true, up: "none", side: "color" });
   });
 
-  it("is not there for a door, a switch or a scene", () => {
-    for (const [id, more] of [["cover.gate", { tileControl: "live", live: { face: "lock" } }], ["switch.tv", {}], ["scene.film", {}]] as const) {
-      expect(change(hostOf([tile(id, more) as Record<string, unknown>]).draw(), "Hold and slide"), id).toBeUndefined();
+  it("are there for a switch and a scene, with a menu for no lock and no door", () => {
+    for (const id of ["switch.tv", "scene.film", "sensor.outside"]) expect([UP, SIDE].map(has(id)), id).toEqual([true, true]);
+    for (const [id, more] of [["cover.gate", { tileControl: "live", live: { face: "lock" } }], ["cover.gate", {}], ["lock.front", {}], ["lock.front", { tileControl: "live" }]] as const) {
+      expect([UP, SIDE].map(has(id, more)), id).toEqual([false, false]);
     }
+    const shown = (id: string, more = {}) => text(hostOf([tile(id, more) as Record<string, unknown>]).draw());
+    expect(shown("cover.gate", { tileControl: "live", live: { face: "lock" } })).toContain("The slide of a lock or a door stays as it is, so nothing opens by accident.");
+    // A slider from before can still be turned off, and is no slider again then.
+    expect([UP, SIDE].map(has("cover.gate", { tileControl: "slider" }))).toEqual([true, true]);
+    expect([UP, SIDE].map(has("cover.gate", { tileControl: "slider", slide: { on: false } }))).toEqual([false, false]);
+    for (const id of ["cover.gate", "lock.front"]) expect(shown(id), id).toContain("A lock or a door has no slide, so nothing opens by accident.");
+    expect(shown("cover.shade")).not.toContain("by accident");
+    expect(slideStart(HASS, "cover.gate")).toBeUndefined();
+    expect(onePlain(HASS, "cover.gate", tileLooksFor(HASS, "cover.gate")).plain[0]?.control).not.toBe("slider");
+    expect(onePlain(HASS, "cover.shade", tileLooksFor(HASS, "cover.shade")).plain[0]?.control).toBe("slider");
   });
 
-  it("knows the size a tile began with when a try is undone", () => {
-    const { one, draw, draft } = hostOf([tile("light.full", { colSpan: 4, rowSpan: 2 }) as Record<string, unknown>]);
+  it("knows the size a tile began with when a try is undone, and keeps a tap that was picked", () => {
+    const { one, draw, draft } = hostOf([tile("light.full", { colSpan: 4, rowSpan: 2, singleTapAction: "openControl" }) as Record<string, unknown>]);
     const size = () => [one().colSpan, one().rowSpan], before = size();
     const wear = (name: string) => {
       const card = templates(draw()).find((t) => t.strings.some((s) => s.includes("aria-checked")) && t.values.some((v) => typeof v === "string" && v.startsWith(`${name}. `)))!;
       (card.values[card.strings.findIndex((s) => s.trimEnd().endsWith("@click="))] as () => void)();
     };
     wear("Dimmer");
+    expect(one()).toMatchObject({ tapDoes: { do: "openControl" }, singleTapAction: "openControl" });
     const first = size();
     expect(first).not.toEqual(before);
     wear("Light");
     draft.undo();
     expect(size()).toEqual(first);
-    wear("Simple tile");
+    wear(OWN_DESIGN);
     expect(size()).toEqual(before);
   });
 
-  it("is given to no door, and stays on one that has it", () => {
-    const shown = (more: Record<string, unknown>) => change(hostOf([tile("cover.gate", more) as Record<string, unknown>]).draw(), "Hold and slide") !== undefined;
-    expect(shown({})).toBe(false);
-    expect(shown({ tileControl: "slider" })).toBe(true);
-    expect(shown({ tileControl: "slider", slide: { on: false, up: "open", side: "none" } })).toBe(false);
-    expect(slideStart(HASS, "cover.gate")).toBeUndefined();
-    expect(onePlain(HASS, "cover.gate", tileLooksFor(HASS, "cover.gate")).plain[0]?.control).not.toBe("slider");
-    expect(onePlain(HASS, "cover.shade", tileLooksFor(HASS, "cover.shade")).plain[0]?.control).toBe("slider");
+  it("hide nothing for an older app, and say so only while it matters", () => {
+    const touchOff = { slides: ["Phone"], touch: ["Phone", "Watch"] };
+    const { one, draw } = hostOf([tile("light.full") as Record<string, unknown>], { touchOff });
+    const note = "needs a newer HouseLit for this. Until then the tile works the old way there.";
+    expect(text(draw())).not.toContain("newer HouseLit");
+    change(draw(), UP)!("color");
+    expect(text(draw())).toContain(`Phone ${note}`);
+    change(draw(), "Keep holding")!("none");
+    expect(text(draw())).toContain("Phone and Watch need a newer HouseLit for this.");
+    expect(one()).toMatchObject({ holdDoes: { do: "none" }, slide: { on: true, up: "color", side: "none" } });
   });
 
-  it("is the slider of before on an older app", () => {
-    const { one, draw } = hostOf([tile("light.full") as Record<string, unknown>], { slidesOff: "Phone needs a newer HouseLit to pick what each way sets." });
-    expect(text(draw())).toContain("Phone needs a newer HouseLit");
-    change(draw(), "Hold and slide")!();
-    expect(one()).toMatchObject({ tileControl: "slider" });
-    expect(one()).not.toHaveProperty("slide");
-    change(draw(), "Hold and slide")!();
-    expect(one()).not.toHaveProperty("tileControl");
-    const live = hostOf([tile("light.full", { tileControl: "live" }) as Record<string, unknown>], { slidesOff: "x" });
-    expect(change(live.draw(), "Hold and slide")).toBeUndefined();
+  it("go back to the usual together", () => {
+    const { one, draw } = hostOf([tile("light.full", { tileControl: "live" }) as Record<string, unknown>]);
+    const before = one();
+    expect(text(draw())).not.toContain("Back to the usual");
+    change(draw(), "Tap")!("openControl");
+    change(draw(), "Keep holding")!("quickMenu");
+    change(draw(), UP)!("color");
+    expect(one()).toMatchObject({ tapDoes: { do: "openControl" }, singleTapAction: "openControl", holdDoes: { do: "quickMenu" } });
+    const back = templates(draw()).find((t) => t.strings.some((s) => s.includes("tp-reset")) && text(t).includes("Back to the usual"))!;
+    (back.values[back.strings.findIndex((s) => s.trimEnd().endsWith("@click="))] as () => void)();
+    expect(one()).toEqual(before);
+  });
+
+  it("ask which device, and what it does", () => {
+    const { host, one, draw } = hostOf([tile("switch.tv") as Record<string, unknown>]);
+    change(draw(), "Tap")!("device:new");
+    expect(one()).not.toHaveProperty("tapDoes");
+    expect(text(draw())).toContain("entity-field");
+    // Another pick closes the list again.
+    change(draw(), "Tap")!("none");
+    expect(text(draw())).not.toContain("tp-pick");
+    expect(one()).toMatchObject({ tapDoes: { do: "none" }, singleTapAction: "none" });
+    host.apply({ ...host.document, pages: [{ ...host.page, items: [{ ...one(), tapDoes: { do: "device", entityId: "lock.front", mode: "lock" }, slide: { on: true, up: "device", side: "none", upOn: { entityId: "light.full", sets: "brightness" } } }] }] } as unknown as WatchPagesDocument);
+    change(draw(), "It does")!("unlock");
+    expect(one().tapDoes).toEqual({ do: "device", entityId: "lock.front", mode: "unlock" });
+    change(draw(), "Sets")!("warmth");
+    expect(one().slide).toEqual({ on: true, up: "device", side: "none", upOn: { entityId: "light.full", sets: "warmth" } });
   });
 });

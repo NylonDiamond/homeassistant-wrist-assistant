@@ -9,7 +9,7 @@ import { isAndroidPlatform } from "../device-platform.js";
 import type { DeviceKind } from "../library/client.js";
 import { drawnAs } from "../page-kind.js";
 import type { IconProvider } from "../renderer.js";
-import { MIN_VERSION_FOR_LIVE_TILES, liveTilesFor, looksFor, oneLookAtVersion, slidesFor, subjectsFor, versionForCopy } from "../version.js";
+import { MIN_VERSION_FOR_LIVE_TILES, liveTilesFor, looksFor, oneLookAtVersion, slidesFor, subjectsFor, touchFor, versionForCopy } from "../version.js";
 import { type LinkDevice, joinWords } from "./devices.js";
 import { DRESS_KEY, DRESS_NONE } from "./live/dress/list.js";
 import { liveIsLook, liveIsSubject, livePage, liveTileFaces } from "./live-tiles.js";
@@ -69,10 +69,19 @@ export function subjectsOffText(devices: readonly LinkDevice[]): string | undefi
   return `${joinWords(old.map((device) => device.name))} ${old.length === 1 ? "needs" : "need"} ${neededApp(old)} for the newest tiles.`;
 }
 
-/** Why what a hold and a slide sets cannot be picked for the tiles of a page;
+const oldFor = (devices: readonly LinkDevice[], reads: typeof slidesFor): LinkDevice[] =>
+  devices.filter((device) => !reads(device.appVersion, device.appBuild, isAndroidPlatform(device.platform)));
+
+/** The names of the devices of a page that do not read `slide` of a tile, and of
+ * those that do not read its other touches (`tile-touch.ts`). */
+export function touchOffNames(devices: readonly LinkDevice[]): { slides: readonly string[]; touch: readonly string[] } {
+  return { slides: oldFor(devices, slidesFor).map((device) => device.name), touch: oldFor(devices, touchFor).map((device) => device.name) };
+}
+
+/** Why what a hold and a slide sets cannot be picked for a whole page;
  * undefined when every device of it reads that (`slide` of a tile). */
 export function slidesOffText(devices: readonly LinkDevice[]): string | undefined {
-  const old = devices.filter((device) => !slidesFor(device.appVersion, device.appBuild, isAndroidPlatform(device.platform)));
+  const old = oldFor(devices, slidesFor);
   if (old.length === 0) return undefined;
   return `${joinWords(old.map((device) => device.name))} ${old.length === 1 ? "needs" : "need"} a newer HouseLit to pick what each way sets.`;
 }

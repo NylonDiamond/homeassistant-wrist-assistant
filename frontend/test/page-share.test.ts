@@ -64,6 +64,15 @@ describe("the shared text", () => {
     expect(page.items[0]).not.toHaveProperty("own");
   });
 
+  it("names and swaps the devices a tap, a hold and a slide act on", () => {
+    const far = { ...PAGE, items: [{ ...(PAGE.items as object[])[0], tapDoes: { do: "device", entityId: "lock.front", mode: "lock" }, holdDoes: { do: "device", entityId: "sensor.power" }, slide: { on: true, up: "device", side: "none", upOn: { entityId: "light.desk", sets: "brightness" } } }] } as unknown as WatchPage;
+    const parsed = parsePageShare(pageShareText(far, { ...AUTHOR, "light.desk": state("Desk") }));
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(missingEntities(parsed.share, {}).map((one) => one.entityId).sort()).toEqual(["light.desk", "light.kitchen", "lock.front", "sensor.power"]);
+    const made = ((pageFromShare(parsed.share, { "light.desk": "light.mine", "lock.front": "lock.mine", "sensor.power": "scene.mine" }, "iphone").items as unknown[]))[0] as Record<string, unknown>;
+    expect(made).toMatchObject({ tapDoes: { do: "device", entityId: "lock.mine", mode: "lock" }, holdDoes: { entityId: "scene.mine" }, slide: { upOn: { entityId: "light.mine", sets: "brightness" } } });
+  });
+
   it("has a file name from the page's name", () => {
     expect(pageShareFileName(PAGE)).toBe("houselit-page-downstairs.json");
   });

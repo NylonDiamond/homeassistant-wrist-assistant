@@ -253,9 +253,9 @@ describe("hold and slide as one arrow pad", () => {
     expect(action(flat(renderTileInspector(host)))).toContain(`<div class="ts-pad" role="group"`);
   });
 
-  it("waits, and says so, while the tile's own Hold and slide is on", () => {
+  it("waits, and says so, while a slide of the tile sets something", () => {
     const text = drawn(tile("light.desk", { ...LIGHT_AS_SAVED, slide: { on: true, up: "brightness", side: "warmth" } }));
-    expect(text).toContain("Slide shortcuts wait while <b>Hold and slide</b> is on.");
+    expect(text).toContain("Slide shortcuts wait while a slide sets something. Pick Nothing for both slides at the top to use them.");
     expect(() => action(text)).toThrow();
   });
 

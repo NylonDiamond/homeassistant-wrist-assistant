@@ -11,20 +11,20 @@ import { renderArrangeChoices, renderArrangePart, renderArrangeWell } from "./ar
 import { type ArrangeStagePart, arrangePickedPart, setArrangePickedPart } from "./arrange-model.js";
 import { readyLookOf } from "./arrange-looks.js";
 import type { TileSettingsHost } from "./editor-host.js";
-import { buildYourOwn, hostLiveFace, lookDoesNow, lookNameNow } from "./live-settings.js";
+import { hostLiveFace, lookNameNow } from "./live-settings.js";
 import { keptLightColor } from "./light-color.js";
 import { isLiveTile } from "./live-tiles.js";
 import { DRESS_KEY, tileDress } from "./live/dress/list.js";
-import { OWN_DESIGN, SLIDE_KEY, SLIDE_NONE, SLIDE_OWN, type Slide, type SlideSetup, type SlideWay, type Way, canSlide, hostFor, slideFlipped, slideStored, tapWords, tileSlide, wayIcon, withSlideWay } from "./look-does.js";
-import { WATCH_TILE_CONTROL_ABSENT, setWatchTileControl, watchTileControl, watchTileControlChoices, watchTileControlFits } from "./tile-control-model.js";
-import { sameWatchId } from "./edit.js";
-import { type WatchPagesDocument, tileEntityId, tileKind, watchPageTiles } from "./model.js";
+import { OWN_DESIGN, canSlide, slideKept, slideStored, tapWords, tileSlide, wayIcon } from "./look-does.js";
+import { WATCH_TILE_CONTROL_ABSENT, setWatchTileControl, watchTileControl, watchTileControlChoices } from "./tile-control-model.js";
+import { tileEntityId, tileKind } from "./model.js";
 import type { StyleLevel } from "./page-styles.js";
 import {
   type TileInspectorPart, type TileSettingsExtras, TILE_QUICK_MENU_HINT, TILE_QUICK_MENU_TITLE, TILE_SLIDE_HINT, holdSlideSummary, partTitle, sectionSummary, showTileSummary,
 } from "./tile-settings.js";
 import { resetLookButton } from "./tile-head.js";
-import { REMOVE, setKey, watchTileIconSettings } from "./tile-settings-model.js";
+import { watchTileIconSettings } from "./tile-settings-model.js";
+import { applyEach, hostsOf, renderTouchRows, writeSlide } from "./tile-touch-rows.js";
 import { newWatchTile } from "./tile-new.js";
 
 /** What the page editor hands in. */
@@ -141,11 +141,8 @@ interface Pane {
 
 const swatch = (color: string | undefined): TemplateResult => html`<i class="tp-sw" style=${color === undefined ? "" : `background:${color}`}></i>`;
 
-/** Says what a design with its own picture leaves out, with the way to have it. */
-function ownNote(alone: TileSettingsHost, host: TileSettingsHost, id: PaneId, text: string): TemplateResult {
-  const own = isLiveTile(alone.tile) ? buildYourOwn(alone) : undefined;
-  return html`<div class="tp-note tp-go"><span>${text}</span>${own === undefined ? nothing : html`<button type="button" class="tp-reset" title="Keeps the device, the name and all you set before." @click=${() => { host.uiState.set(PANE, id === "tap" ? "tap" : "color"); own(); }}>Switch to ${OWN_DESIGN}</button>`}</div>`;
-}
+/** Where there is nothing to customize. */
+const OWN_COLORS = "This design draws its own colors and text.";
 
 function panesOf(host: TileSettingsHost, t: PaneTools, x: PaneExtras): Pane[] {
   const alone = host.alone ?? host;
@@ -166,8 +163,8 @@ function panesOf(host: TileSettingsHost, t: PaneTools, x: PaneExtras): Pane[] {
   const fresh = live ? newWatchTile({ kind: "entity", entityId: tileEntityId(alone.tile) } as never, alone.page) as Record<string, unknown> : {};
   // The light's own design shows the color a person picked.
   const keeps = hostLiveFace(alone);
-  const waits = live && [...(keeps !== undefined && keptLightColor(alone.tile, keeps.id) !== undefined ? [] : ["color"]), "gradient", "icon", "iconColor", "glyphColor", "arrange", "stateBarStyle", "backgroundPattern", "borderStyle", "tapAction", "rules"].some((k) => k in alone.tile && JSON.stringify(alone.tile[k]) !== JSON.stringify(fresh[k]));
-  add("design", "look", has("control") || has("live") ? "Design" : own("design").length === 0 ? "" : partTitle(alone, own("design")[0]!), design ?? "", () => html`${waits ? html`<p class="tp-kept">Your own colors, icon, text and tap are kept. They come back when you pick ${OWN_DESIGN}.</p>` : nothing}${kind("design")()}`);
+  const waits = live && [...(keeps !== undefined && keptLightColor(alone.tile, keeps.id) !== undefined ? [] : ["color"]), "gradient", "icon", "iconColor", "glyphColor", "arrange", "stateBarStyle", "backgroundPattern", "borderStyle", "rules"].some((k) => k in alone.tile && JSON.stringify(alone.tile[k]) !== JSON.stringify(fresh[k]));
+  add("design", "look", has("control") || has("live") ? "Design" : own("design").length === 0 ? "" : partTitle(alone, own("design")[0]!), design ?? "", () => html`${waits ? html`<p class="tp-kept">Your own colors, icon and text are kept. They come back when you pick ${OWN_DESIGN}.</p>` : nothing}${kind("design")()}`);
   const face = hostLiveFace(alone);
   if (face === undefined || face.set.length + face.with.length > 0) add("options", "look", "What it shows", "", kind("options"));
   add("layout", "look", "Layout", readyLookOf(alone.tile.arrange)?.label ?? "Your own", () =>
@@ -187,7 +184,7 @@ function panesOf(host: TileSettingsHost, t: PaneTools, x: PaneExtras): Pane[] {
     return html`${t.states === undefined ? nothing : html`<div class="ts-top ts-look-lead tp-states">${t.statesRow}</div>`}${partBar(alone, "icon")}<div class="ts-top ts-look-lead">
       ${t.now.includes("icon") ? html`<div class="ts-top-row ts-top-look ${t.photo ? "has-photo" : ""}">${t.large("icon")}</div>` : nothing}
       ${t.now.includes("iconColor") ? html`<div class="ts-top-row ts-top-alone">${t.large("iconColor")}</div>` : nothing}
-    </div>${rows.length === 0 ? nothing : fold(host, "icon", "Glow and more", rows.some(t.changedOf), () => t.rows(rows))}${t.statesRow === nothing || t.states !== undefined ? nothing : html`<div class="ts-top ts-look-lead tp-states">${t.statesRow}</div>`}${live ? ownNote(alone, host, "icon", `${design ?? "This design"} draws its own ${own("color").length === 0 ? "colors and text" : "text"}. To set ${own("color").length === 0 ? "those" : "that"} yourself, switch to ${OWN_DESIGN}.`) : nothing}`;
+    </div>${rows.length === 0 ? nothing : fold(host, "icon", "Glow and more", rows.some(t.changedOf), () => t.rows(rows))}${t.statesRow === nothing || t.states !== undefined ? nothing : html`<div class="ts-top ts-look-lead tp-states">${t.statesRow}</div>`}${live && own("color").length === 0 ? html`<p class="tp-note">${OWN_COLORS}</p>` : nothing}`;
   });
   add("name", "look", "Name", sectionSummary(alone, "text"), () => html`${partBar(alone, "name")}${fold(host, "name", "Font, color and shadow", t.changedOf("text"), () => t.rows(["text"]))}`);
   add("value", "look", "Value", t.value, () => html`${partBar(alone, "state")}${canSlide(alone.hass, tileEntityId(alone.tile)) ? fold(host, "value", "Style, bar and shadow", t.changedOf("state"), () => t.rows(["state"])) : t.rows(["state"])}`);
@@ -198,15 +195,13 @@ function panesOf(host: TileSettingsHost, t: PaneTools, x: PaneExtras): Pane[] {
   const slideRows = has("action") ? t.plain("action") : nothing;
   if (quick !== nothing || (has("action") && !live)) {
     add("hold", "does", "Watch shortcuts", has("action") ? holdSlideSummary(alone) : "Quick menu", () => html`
-      ${!has("action") || live ? nothing : slidesOf(alone)?.setup.on === true ? html`<p class="tp-note">Slide shortcuts wait while <b>Hold and slide</b> is on. Turn it off at the top to use them.</p>` : html`<p class="tp-hint">${TILE_SLIDE_HINT}</p>${slideRows}`}
+      ${!has("action") || live ? nothing : tileSlide(alone.hass, alone.tile)?.on === true ? html`<p class="tp-note">Slide shortcuts wait while a slide sets something. Pick Nothing for both slides at the top to use them.</p>` : html`<p class="tp-hint">${TILE_SLIDE_HINT}</p>${slideRows}`}
       ${quick === nothing ? nothing : html`<h5 class="tp-h">${TILE_QUICK_MENU_TITLE}</h5><p class="tp-hint">${TILE_QUICK_MENU_HINT}</p>${quick}`}`);
   }
   add("shows", "does", "When it shows", say(showTileSummary(alone), "Always"), () => html`<div class="ts-top ts-tab-top">${t.top("visibility")}</div>`);
   add("phone", "does", "iPhone extras", "", () => html`<section class="ts-run ts-groups">${t.plain("phoneExtras")}</section>`);
-  // Every tile has the same four tabs: one a design leaves empty says why.
-  const note = (id: PaneId, group: Pane["group"], text: string) => out.push({ id, group, title: "", now: "", body: () => ownNote(alone, host, id, text) });
-  if (live && !out.some((p) => TABS[2]!.panes.includes(p.id))) note("options", "look", `${design ?? "This design"} draws its own colors, icon and text. To set those yourself, switch to ${OWN_DESIGN}. It takes the place of the ${design ?? "design"} picture.`);
-  if (live && !out.some((p) => p.id === "tap")) note("tap", "does", `${design ?? "This design"} decides what a tap does. To choose it yourself, switch to ${OWN_DESIGN}.`);
+  // A tab the design leaves empty says why.
+  if (live && !out.some((p) => TABS[2]!.panes.includes(p.id))) out.push({ id: "options", group: "look", title: "", now: "", body: () => html`<p class="tp-note">${OWN_COLORS}</p>` });
   // What the tile's own kind is about leads: a template's code, a link's page.
   return out;
 }
@@ -294,7 +289,7 @@ export function renderPanes(host: TileSettingsHost, t: PaneTools): TemplateResul
     <div class="tp-in">
       <section class="tp-top" aria-label="This tile">
         ${renderArrangeWell(alone, t.extras.arrangePicture, t.extras.arrangeStates, t.extras.benchThumb ?? nothing, t.extras.arrangePair?.())}
-        ${several || wide ? renderDoesMany(host, alone, x.ids) : renderDoes(alone, t, panes, go)}
+        ${renderDoes(host, alone, t, x, several || wide, panes, go)}
         ${x.group ?? nothing}
       </section>
       <section class="tp-part ts-tab-panel ${wide ? "wide" : ""}" @click=${showMenu} data-p=${at?.id ?? ""}>
@@ -310,111 +305,36 @@ export function renderPanes(host: TileSettingsHost, t: PaneTools): TemplateResul
   </div>`;
 }
 
-type Slides = { host: TileSettingsHost; setup: SlideSetup; plain: boolean };
-
-/** Hold and slide on one tile; undefined where there is nothing to slide. */
-function slidesOf(host: TileSettingsHost): Slides | undefined {
-  const setup = tileSlide(host.hass, host.tile);
-  return setup === undefined ? undefined : { host, setup, plain: !isLiveTile(host.tile) };
-}
-
 /** Whether a plain tile can fill up to its level (`tileControl`). */
 const fills = (host: TileSettingsHost): boolean => !isLiveTile(host.tile) && canSlide(host.hass, tileEntityId(host.tile))
   && [WATCH_TILE_CONTROL_ABSENT, "slider"].includes(watchTileControl(host.tile)) && watchTileControlChoices(tileKind(tileEntityId(host.tile))).some((c) => c.value === "slider");
 
-/** On a device whose app has no hold and slide of a tile's own only a plain
- * tile has the switch, and there it is the slider as it was before. */
-const switches = (one: Slides): boolean => !one.setup.fixed && (one.host.slidesOff === undefined || fills(one.host));
-
-/** Only the gesture: how the tile looks never changes with it. An older app
- * reads the slider alone, so what a newer one stored goes: nothing would show
- * or change it here. */
-function writeSlide(document: WatchPagesDocument, one: Slides, value: Slide): WatchPagesDocument {
-  const { pageId, tileId } = one.host;
-  if (one.host.slidesOff !== undefined) return setKey(setWatchTileControl(document, pageId, tileId, value.on ? "slider" : WATCH_TILE_CONTROL_ABSENT), pageId, tileId, SLIDE_KEY, () => REMOVE);
-  return setKey(document, pageId, tileId, SLIDE_KEY, () => ({ on: value.on, up: value.up, side: value.side }));
-}
-
-/** A design that sets one thing both ways has it twice: each way lists its own. */
-const optionsOf = (id: "up" | "side", options: readonly SlideWay[], now: string | undefined): readonly SlideWay[] =>
-  [...options.filter((o) => o.id === now || !options.some((other) => other !== o && other.label === o.label && (o.id === SLIDE_OWN.side) === (id === "up"))), SLIDE_NONE];
-function waySelect(id: "up" | "side", options: readonly SlideWay[], now: string | undefined, off: boolean, set: (id: string) => void): TemplateResult {
-  const label = id === "up" ? "Up and down" : "Left and right";
-  return html`<label class="tp-do tp-way">${wayIcon(id)}<span class="tp-w">${label}</span>
-    <select aria-label=${label} ?disabled=${off} @change=${(e: Event) => set((e.target as HTMLSelectElement).value)}>${now === undefined ? html`<option value="" disabled selected>Mixed</option>` : nothing}${optionsOf(id, options, now).map((o) => html`<option value=${o.id} ?selected=${o.id === now} .selected=${o.id === now}>${o.label}</option>`)}</select></label>`;
-}
-const slideSwitch = (on: boolean, says: string, off: boolean, flip: () => void): TemplateResult => html`<label class="tp-do">${wayIcon("slide")}<span class="tp-w">Hold and slide</span><span class="tp-s">${says}</span>
-  <input type="checkbox" role="switch" aria-label="Hold and slide" .checked=${on} ?disabled=${off} @change=${flip} /></label>`;
-
-/** Each tile has got its own value: a light that is a slider is no reason for
- * the switch beside it to become one. */
-const applyEach = (host: TileSettingsHost, next: WatchPagesDocument): boolean => (host.applyEach ?? host.apply)(next);
-
-/** The tiles of the page a change is for, each with a host of its own. */
-function hostsOf(alone: TileSettingsHost, ids: readonly string[]): TileSettingsHost[] {
-  return watchPageTiles(alone.page).filter((t) => ids.some((id) => sameWatchId(t.id, id))).map((tile) => hostFor(alone, tile));
-}
-
-/** The same for several tiles at once. */
-function renderDoesMany(host: TileSettingsHost, alone: TileSettingsHost, ids: readonly string[]): Draw {
-  const each = hostsOf(alone, ids).flatMap((h) => slidesOf(h) ?? []).filter(switches);
-  if (each.length === 0) return nothing;
-  const on = each.filter((e) => e.setup.on).length;
-  const options = each[0]!.setup.options.filter((o) => each.every((e) => e.setup.options.some((other) => other.id === o.id)));
-  const same = (id: "up" | "side") => (each.every((e) => e.setup[id] === each[0]!.setup[id]) ? each[0]!.setup[id] : undefined);
-  const write = (value: (e: Slides) => Slide) => {
-    alone.endCoalesce();
-    applyEach(alone, each.reduce((d, e) => writeSlide(d, e, value(e)), alone.document));
-  };
-  return html`<div class="tp-does"><h4>${ids.length} tiles</h4>
-    ${slideSwitch(on === each.length, on > 0 && on < each.length ? `On for ${on} of ${each.length}` : each.length < ids.length ? `For the ${each.length} that can` : "", host.busy,
-      () => write((e) => (e.setup.on === (on < each.length) ? e.setup : slideFlipped(e.setup))))}
-    ${on === 0 || options.length === 0 || alone.slidesOff !== undefined ? nothing : (["up", "side"] as const).map((way) => waySelect(way, options, same(way), host.busy, (id) => write((e) => withSlideWay(e.setup, way, id))))}
-  </div>`;
-}
-
 /** The device, and what each touch on the tile does: always in sight. */
-function renderDoes(host: TileSettingsHost, t: PaneTools, panes: readonly Pane[], go: (p: Pane) => void): Draw {
-  const now = lookDoesNow(host);
-  const entityId = tileEntityId(host.tile);
-  const tap = panes.find((p) => p.id === "tap" && p.title !== "");
-  const line = (way: Way, label: string, says: string, pane?: Pane) => {
-    const body = html`${wayIcon(way)}<span class="tp-w">${label}</span><span class="tp-s" title=${says}>${says}</span>`;
-    return pane === undefined ? html`<div class="tp-do">${body}${way === "tap" ? html`<span class="tp-set" title="This design decides what a tap does. Pick ${OWN_DESIGN} to choose it yourself.">Set by the design</span>` : nothing}</div>` : html`<button type="button" class="tp-do" @click=${() => go(pane)}>${body}<em>Change</em></button>`;
-  };
-  const device = !t.full.includes("entity") ? nothing : html`<div class="tp-device">${t.large("entity")}</div>`;
-  const plain = now === undefined || now.look.face === undefined;
-  const says = plain && tap !== undefined ? tapWords(entityId, t.tap) : now?.does.tap.replace(/\.$/, "");
-  const tapLine = says === undefined || says === "" ? nothing : line("tap", "Tap", says, tap);
-  if (now === undefined) return device === nothing && tapLine === nothing ? nothing : html`<div class="tp-does">${device}${tapLine}</div>`;
-  const slides = slidesOf(host);
-  const setup = slides?.setup;
-  const small = slides?.plain === true && !watchTileControlFits("slider", Number(host.tile.colSpan) || 1, Number(host.tile.rowSpan) || 1);
-  const word = (id: string) => setup?.options.find((o) => o.id === id)?.label ?? "";
-  const write = (value: Slide) => { host.endCoalesce(); host.apply(writeSlide(host.document, slides!, value)); };
-  const own = (way: "up" | "side", label: string) => (setup === undefined || !setup.on || setup[way] === SLIDE_NONE.id ? nothing : line(way, label, word(setup[way])));
-  return html`<div class="tp-does">${device}
-    ${tapLine}
-    ${slides === undefined || setup === undefined ? nothing : !switches(slides) ? html`${own("up", "Hold, slide up")}${own("side", "Hold, slide across")}`
-      : html`${slideSwitch(setup.on, small ? "Make the tile bigger to use this" : setup.on && host.slidesOff === undefined ? "" : `${setup.on ? "Sets" : "Slide to set"} ${setup.options.slice(0, host.slidesOff === undefined ? 2 : 1).map((o) => o.label).join(" or ").toLowerCase()}`, host.busy, () => write(slideFlipped(setup)))}
-      ${!setup.on || host.slidesOff !== undefined ? nothing : (["up", "side"] as const).map((way) => waySelect(way, setup.options, setup[way], host.busy, (id) => write(withSlideWay(setup, way, id))))}
-      ${host.slidesOff === undefined ? nothing : html`<p class="tp-tip tp-old">${host.slidesOff}</p>`}`}
-    ${line("hold", setup?.on === true ? "Keep holding" : "Hold", "Opens its controls")}
-  </div>`;
+function renderDoes(host: TileSettingsHost, alone: TileSettingsHost, t: PaneTools, x: PaneExtras, many: boolean, panes: readonly Pane[], go: (p: Pane) => void): Draw {
+  const device = many || !t.full.includes("entity") ? nothing : html`<div class="tp-device">${t.large("entity")}</div>`;
+  const rows = renderTouchRows(host, alone, x.ids);
+  if (many) return rows === nothing ? nothing : html`<div class="tp-does"><h4>${x.ids.length} tiles</h4>${rows}</div>`;
+  if (rows !== nothing) return html`<div class="tp-does">${device}${rows}</div>`;
+  // One that is no device has the tap of its kind.
+  const tap = panes.find((p) => p.id === "tap");
+  const says = tapWords(tileEntityId(alone.tile), t.tap) ?? "";
+  if (device === nothing && says === "") return nothing;
+  const line = html`${wayIcon("tap")}<span class="tp-w">Tap</span><span class="tp-s" title=${says}>${says}</span>`;
+  return html`<div class="tp-does">${device}${says === "" ? nothing : tap === undefined ? html`<div class="tp-do">${line}</div>` : html`<button type="button" class="tp-do" @click=${() => go(tap)}>${line}<em>Change</em></button>`}</div>`;
 }
 
 /** Whether a plain tile's color rises with its level. The slide stays as it is,
  * so it is written down where the tile does not say it yet. */
 function renderFill(host: TileSettingsHost, ids: readonly string[]): Draw {
-  const each = host.slidesOff !== undefined ? [] : hostsOf(host, ids).filter(fills);
+  const each = hostsOf(host, ids).filter(fills);
   if (each.length === 0) return nothing;
   const on = each.every((h) => watchTileControl(h.tile) === "slider");
   const flip = () => {
     host.endCoalesce();
     applyEach(host, each.reduce((d, h) => {
       const next = setWatchTileControl(d, host.pageId, h.tileId, on ? WATCH_TILE_CONTROL_ABSENT : "slider");
-      const slides = slidesOf(h);
-      return slides === undefined || slideStored(h.tile) !== undefined ? next : writeSlide(next, slides, slides.setup);
+      const setup = tileSlide(h.hass, h.tile);
+      return setup === undefined || slideStored(h.tile) !== undefined ? next : writeSlide(next, h, slideKept(setup));
     }, host.document));
   };
   return html`<label class="tp-fill"><span>Fill up to its level<small>The color shows how far up it is</small></span><input type="checkbox" role="switch" .checked=${on} ?disabled=${host.busy} @change=${flip} /></label>`;
@@ -493,17 +413,25 @@ export const tilePanesStyles = css`
   button.tp-do:hover, label.tp-do:hover { background: var(--wa-hover); }
   button.tp-do:focus-visible { outline: none; box-shadow: var(--wa-ring); }
   .tp-w { font-weight: 560; }
-  .tp-set { font-size: 12.5px; color: var(--wa-faint, var(--wa-muted)); white-space: nowrap; }
-  .tp-way { padding-left: 33px !important; grid-template-columns: 16px 104px minmax(0, 1fr) !important; }
-  .tp-way select { height: 30px; padding: 0 26px 0 10px; border: 1px solid var(--edge); border-radius: 9px; font: 540 13px var(--wa-font); max-width: 200px; }
+  .tp-touch { display: flex; flex-direction: column; min-width: 0; }
+  .tp-row4 { grid-template-columns: 16px minmax(0, 1fr) minmax(0, 1.15fr) !important; min-height: 40px !important; }
+  .tp-row4 small { display: block; font-size: 12px; font-weight: 450; color: var(--wa-muted); }
+  .tp-touch select { width: 100%; min-width: 0; height: 32px; padding: 0 26px 0 10px; border: 1px solid var(--edge); border-radius: 9px; font: 540 13px var(--wa-font); text-overflow: ellipsis; }
+  .tp-fixed { padding-left: 11px; font-weight: 540; }
+  /* In line with the row over it. */
+  label.tp-under { grid-template-columns: 16px minmax(0, 1fr) minmax(0, 1.15fr) !important; }
+  label.tp-under .tp-w { grid-column: 2; }
+  label.tp-under .tp-w { font-weight: 450; color: var(--wa-muted); }
+  .tp-pick { position: relative; margin-left: 25px; padding: 2px 8px 8px; }
+  .tp-pick .entity-field > span:empty { display: none; }
+  .tp-line4 { margin: 4px 8px 0; font-size: 12.5px; line-height: 1.4; color: var(--wa-muted); }
+  .tp-touch > .tp-reset { align-self: flex-end; margin: 8px 8px 0; }
   .tp-note { margin: 0 0 12px; padding: 9px 12px; border-radius: 11px; background: color-mix(in srgb, var(--wa-ink) 6%, transparent); font-size: 13px; line-height: 1.45; color: var(--wa-muted); }
   .tp .ts-top-row:has(.sym-field) { position: relative; }
   .tp .ts-top .sym-field { position: static; }
   .tp .ts-top .sym-field > .sym-menu { left: 0; width: min(420px, 100%); box-sizing: border-box; }
   .tp:not([data-tab="custom"]) .tp-tip { display: none; }
   .tp-kept { margin: 0 2px 10px; font-size: 12.5px; color: var(--wa-muted); }
-  .tp-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
-  .tp-go .tp-reset { flex: none; margin-left: auto; }
   .tp-device .ent-state { display: none; }
   .tp-device .ent-pick::after { content: "Change"; margin-left: auto; padding-left: 8px; font: 560 12.5px var(--wa-font); color: var(--mint); }
   .tp-block-fold { margin-top: 12px !important; padding-top: 0 !important; border-top: 0 !important; }
@@ -564,7 +492,7 @@ export const tilePanesStyles = css`
     .tp-well .lk-face, .tp-well .lk-well > .pe-head-tile { zoom: .52; }
     .tp-tip { display: none; }
     /* The page beside it already shows the tile; only the parts need it big. */
-    .tp:not([data-tab="custom"]) .tp-top > .tp-well:not(:has(.tp-pair)), .tp[data-tab="custom"] .tp-do { display: none; }
+    .tp:not([data-tab="custom"]) .tp-top > .tp-well:not(:has(.tp-pair)), .tp[data-tab="custom"] :is(.tp-do, .tp-touch) { display: none; }
     .tp[data-tab="custom"] .tp-device { margin: 0; padding-bottom: 0; border: 0; }
     .tp-tabs-h { margin-bottom: 10px; gap: 8px; }
     .tp-top { gap: 4px; padding: 10px; }
@@ -595,7 +523,6 @@ export const tilePanesStyles = css`
   button.pgp-open[aria-expanded="true"] svg.ui-icon:last-child { rotate: 180deg; }
   .pgp-tray { max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 8px 0 0; }
   .tp-top .pe-group-line { margin: 0; }
-  .tp-tip.tp-old { margin: 4px 2px 0; }
   .tp-all { display: flex; justify-content: flex-end; margin-top: 16px; }
   label.tp-fill { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 2px; cursor: pointer; font: 520 14px/1.3 var(--wa-font); color: var(--wa-ink); }
   label.tp-fill > span { flex: 1; min-width: 0; }

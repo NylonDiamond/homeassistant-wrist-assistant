@@ -121,6 +121,7 @@ from .const import (
     TILE_PHOTO_EDIT_CAPABILITY,
     TILE_PHOTO_LIST_CAPABILITY,
     TILE_PHOTOS_CAPABILITY,
+    TILE_TOUCH_CAPABILITY,
     WA_HMAC_NONCE_TTL_SECONDS,
     WALL_MODE_CAPABILITY,
     WATCH_ADDRESSES_CAPABILITY,
@@ -1547,6 +1548,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     coordinator.register_capability(REPORTED_CAPABILITY)
     # A light's tile in its light's color, or in its own (page_styles.json).
     coordinator.register_capability(LIGHT_COLOR_CAPABILITY)
+    # What a tap, a hold and a slide do on any tile, also with another device.
+    coordinator.register_capability(TILE_TOUCH_CAPABILITY)
 
     async def _announce_over() -> None:
         await announcer(hass).async_shutdown()

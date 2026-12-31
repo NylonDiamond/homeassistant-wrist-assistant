@@ -33,6 +33,8 @@
 //
 // Plan: app repo docs/pages_in_home_assistant_step3.md ("3c build contract").
 
+import { asksByItself } from "./tile-touch.js";
+import { touchable } from "./look-does.js";
 import { WATCH_TILE_CONTROL_ABSENT, setWatchTileControl, watchTileControl, watchTileControlOffers } from "./tile-control-model.js";
 import { hostLiveFace, renderLive, renderLooks, withLiveControl } from "./live-settings.js";
 import { FOLLOWS_LIGHT_KEY, followsLight, lightColorNow, lightColorOffered } from "./light-color.js";
@@ -1156,9 +1158,11 @@ export function tileInspectorParts(host: TileSettingsHost): { group: TileInspect
         // nothing to animate (the Icon look line says so).
         return sections.includes("icon") && !watchTileDrawsNoIcon(host.tile);
       case "tap":
-        return sections.includes("action") && host.domainStyle !== true && watchSingleTapMenu(host.tile) !== undefined;
+        // A device's tap has a row of its own beside the big tile
+        // (`tile-touch-rows.ts`).
+        return sections.includes("action") && host.domainStyle !== true && !touchable(host.tile) && watchSingleTapMenu(host.tile) !== undefined;
       case "ask":
-        return sections.includes("action");
+        return sections.includes("action") || live;
       case "action":
         // Hold and slide only: a kind with none has no such card.
         return sections.includes("action") && host.domainStyle !== true && watchHoldSlideMenus(host.tile, host.catalog, hostDevice(host)) !== undefined;
@@ -1353,7 +1357,7 @@ const PART_READS: Readonly<Partial<Record<TileInspectorPart, (tile: WatchPageTil
   tap: (t) => watchSingleTapSettings(t).resolvedLabel,
   ask: (t) => {
     const a = watchTileActionSettings(t);
-    return [a.askBeforeRunning.value, a.skipConditions.value];
+    return [isLiveTile(t) ? a.askBeforeRunning.stored : a.askBeforeRunning.value, a.skipConditions.value];
   },
   action: (t) => ["holdSlideActions", "holdSlideTriggerTargets", "holdSlideHTTPActionTargets", "holdSlideHTTPActionShowBanner", "holdSlideHTTPActionBannerSeconds"].map((key) => t[key]),
   glow: (t) => encodeOneLookGlyphGlow(watchTileIconGlow(t)),
@@ -1933,7 +1937,7 @@ function renderControl(host: TileSettingsHost): TemplateResult {
   const control = watchTileControl(tile);
   const offers = watchTileControlOffers(tile, host.hass.states);
   const slides = offers.some((c) => c.value === "slider");
-  const plainWords: Readonly<Record<string, string>> = { [LIVE_CONTROL]: "Their newest design", [WATCH_TILE_CONTROL_ABSENT]: slides ? "Simple tile, just tap" : "Simple tile", slider: "Simple tile, tap and slide" };
+  const plainWords: Readonly<Record<string, string>> = { [LIVE_CONTROL]: "Their newest design", [WATCH_TILE_CONTROL_ABSENT]: slides ? "Solid, just tap" : "Solid", slider: "Solid, tap and slide" };
   const choices = offers.map((c) => ({ ...c, label: plainWords[c.value] ?? c.label }));
   const mixed = pickedMixed(host, watchTileControl);
   const pick = (value: string) => commit(host, "tileControl", (d) => (value === LIVE_CONTROL ? withLiveControl(host, d) : setWatchTileControl(d, host.pageId, host.tileId, value)));
@@ -2740,7 +2744,7 @@ function hasLightColor(host: TileSettingsHost): boolean {
 }
 
 /** The edit that has a light's tile follow its light again, where something
- * said whether it does: the live one by itself, a simple one because it says
+ * said whether it does: the live one by itself, a Solid one because it says
  * so. */
 function lightColorReset(host: TileSettingsHost): (d: WatchPagesDocument) => WatchPagesDocument {
   return (d) => (hasLightColor(host)
@@ -3104,10 +3108,12 @@ function renderSingleTap(host: TileSettingsHost): TemplateResult | typeof nothin
 function renderAskRows(host: TileSettingsHost, label = "Ask before running"): TemplateResult {
   const tile = host.tile;
   const a = watchTileActionSettings(tile);
+  // What the tap and the hold do has a part in it (`asksByItself`).
+  const asks = (t: WatchPageTile) => watchTileActionSettings(t).askBeforeRunning.stored ?? asksByItself(host.hass, t);
   const ask = html`
-    ${checkRow(label, a.askBeforeRunning.value, pickedMixed(host, (t) => watchTileActionSettings(t).askBeforeRunning.value), (on) =>
+    ${checkRow(label, asks(tile), pickedMixed(host, asks), (on) =>
       commit(host, "askBeforeRunning", (d) => setWatchTileAskBeforeRunning(d, host.pageId, host.tileId, on)))}
-    <div class="hint ts-under">${watchAskBeforeRunningNote(tile)}
+    <div class="hint ts-under">${watchAskBeforeRunningNote(tile, asksByItself(host.hass, tile))}
       ${a.askBeforeRunning.stored === undefined || host.styles !== undefined
         ? nothing
         : linkButton("Reset", "Remove this tile's own setting", () =>

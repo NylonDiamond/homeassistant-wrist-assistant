@@ -118,15 +118,32 @@ def test_a_new_tile_starts_as_one_its_app_draws(asks: dict, face: str | None) ->
     assert start is None and plain["control"] == "player"
 
 
-@pytest.mark.parametrize("slide", [None, {}, {"on": True}, {"on": False, "up": "color", "side": "none"}, {"on": True, "up": None, "later": "word"}])
+@pytest.mark.parametrize("slide", [None, {}, {"on": True}, {"on": False, "up": "color", "side": "none"}, {"on": True, "up": None, "later": "word"},
+    {"on": True, "up": "device", "upOn": {"entityId": "light.b", "sets": "warmth", "name": "Lamp"}, "side": "none", "sideOn": None}])
 def test_a_tiles_slide_is_kept(mod, slide: Any) -> None:  # noqa: F811
     mod._check_items({"items": [{**_tile("1", "light.a"), "slide": slide}]}, "pages[0]")
 
 
-@pytest.mark.parametrize("slide", ["on", [], True, {"on": 1}, {"on": "yes"}, {"up": 3}, {"side": "x" * 41}, {str(n): "x" for n in range(9)}])
+@pytest.mark.parametrize("slide", ["on", [], True, {"on": 1}, {"on": "yes"}, {"up": 3}, {"side": "x" * 41}, {str(n): "x" for n in range(9)}, {"upOn": "light.b"},
+    {"sideOn": {"entityId": 3}}, {"upOn": {"name": "x" * 256}}])
 def test_a_slide_no_app_reads_is_refused(mod, slide: Any) -> None:  # noqa: F811
     with pytest.raises(mod.WatchConfigValidationError, match="slide"):
         mod._check_items({"items": [{**_tile("1", "light.a"), "slide": slide}]}, "pages[0]")
+
+
+@pytest.mark.parametrize("key", ["tapDoes", "holdDoes"])
+@pytest.mark.parametrize("does", [None, {}, {"do": "quickMenu"}, {"do": "device", "entityId": "lock.a", "mode": "lock", "name": None}, {"do": "later"}])
+def test_what_a_touch_does_is_kept(mod, key: str, does: Any) -> None:  # noqa: F811
+    mod._check_items({"items": [{**_tile("1", "light.a"), key: does}]}, "pages[0]")
+    mod._check_items({"items": [_tile("1", "light.a")], "styles": {"kinds": {"light": {key: does}}}}, "pages[0]")
+
+
+@pytest.mark.parametrize("key", ["tapDoes", "holdDoes"])
+@pytest.mark.parametrize("does", ["toggle", [], True, {"do": 1}, {"do": ["toggle"]}, {"name": "x" * 256}, {str(n): "x" for n in range(9)}])
+def test_a_touch_no_app_reads_is_refused(mod, key: str, does: Any) -> None:  # noqa: F811
+    for page in ({"items": [{**_tile("1", "light.a"), key: does}]}, {"items": [_tile("1", "light.a")], "styles": {"kinds": {"light": {key: does}}}}):
+        with pytest.raises(mod.WatchConfigValidationError, match=key):
+            mod._check_items(page, "pages[0]")
 
 
 _MADE = json.loads(
