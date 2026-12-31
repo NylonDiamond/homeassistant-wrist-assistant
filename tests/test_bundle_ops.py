@@ -577,7 +577,15 @@ class _SlowTemplate(_StubTemplate):
 @pytest.fixture
 def _fast_guard(monkeypatch):
     guard_mod = sys.modules[f"{_PKG_NAME}.template_guard"]
-    guard = guard_mod.TemplateGuard(render_seconds=0.1, batch_seconds=0.3, budget_seconds=0.1)
+    # The budget counts processor time and the limits count the clock. On a busy
+    # machine a render gets far less of the first, so a sliver spends it all.
+    guard = guard_mod.TemplateGuard(
+        render_seconds=0.1,
+        batch_seconds=0.3,
+        budget_seconds=0.02,
+        budget_refill_per_second=0.0,
+        budget_free_seconds=0.005,
+    )
     monkeypatch.setattr(guard_mod, "GUARD", guard)
     sys.modules["homeassistant.helpers.template"].Template = _SlowTemplate
     return guard
@@ -618,7 +626,7 @@ def test_a_caller_past_its_budget_hears_429_and_another_does_not(_fast_guard):
         hass = _FakeHass()
         with pytest.raises(OpError):
             await bundle_ops.async_template_result(hass, {"template": "slow"}, caller="user:a")
-        for _ in range(100):
+        for _ in range(300):
             if not _fast_guard._running:
                 break
             await asyncio.sleep(0.01)

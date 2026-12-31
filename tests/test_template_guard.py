@@ -299,8 +299,10 @@ def test_a_spent_budget_refuses_a_known_slow_template_at_once_and_comes_back() -
             clock=lambda: now[0] + time.monotonic(),
             render_seconds=0.1,
             batch_seconds=0.5,
-            budget_seconds=0.1,
-            budget_refill_per_second=1.0,
+            # Processor time, of which a busy machine gives a render little.
+            budget_seconds=0.02,
+            budget_refill_per_second=0.001,
+            budget_free_seconds=0.005,
         )
         first = (await guard.async_run("a", [_spin()], keys=["slow"]))[0]
         assert first.status == guard_mod.TIMEOUT
@@ -312,7 +314,7 @@ def test_a_spent_budget_refuses_a_known_slow_template_at_once_and_comes_back() -
         assert ran == []
         # Someone else still has theirs.
         assert (await guard.async_run("b", [_quick()]))[0].ok
-        now[0] += 60
+        now[0] += 600
         return (await guard.async_run("a", [counted], keys=["slow"]))[0]
 
     assert asyncio.run(scenario()).ok
