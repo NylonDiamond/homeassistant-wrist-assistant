@@ -305,6 +305,18 @@ describe("the rows beside the preview", () => {
     expect(old.one().slide).toEqual({ on: true, up: "none", side: "color" });
   });
 
+  it("say that one thing to set is set either way", () => {
+    const says = (id: string, more = {}) => text(hostOf([tile(id, more) as Record<string, unknown>]).draw()).includes("Left or right does the same");
+    expect(says("light.full", { slide: { on: true, up: "brightness", side: "none" } })).toBe(true);
+    expect(says("light.full", { slide: { on: true, up: "brightness", side: "warmth" } })).toBe(false);
+    expect(says("light.full", { slide: { on: true, up: "none", side: "warmth" } })).toBe(false);
+    expect(says("light.full", { slide: { on: false } })).toBe(false);
+    expect(says("lock.front", { tileControl: "live" })).toBe(false);
+    // A slider of a gate from before keeps its one way.
+    expect(says("cover.gate", { tileControl: "slider" })).toBe(false);
+    expect(says("cover.shade", { tileControl: "slider" })).toBe(true);
+  });
+
   it("are there for a switch and a scene, with a menu for no lock and no door", () => {
     for (const id of ["switch.tv", "scene.film", "sensor.outside"]) expect([UP, SIDE].map(has(id)), id).toEqual([true, true]);
     for (const [id, more] of [["cover.gate", { tileControl: "live", live: { face: "lock" } }], ["cover.gate", {}], ["lock.front", {}], ["lock.front", { tileControl: "live" }]] as const) {

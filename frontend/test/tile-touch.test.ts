@@ -253,5 +253,5 @@ describe("several tiles", () => {
 });
 
 it("the lines are the ones of the apps", () => {
-  expect(TOUCH_WORDS).toMatchObject({ tap: "Tap", up: "Slide up or down", side: "Slide left or right", hold: "Keep holding", back: "Back to the usual", small: "Make the tile bigger to slide on it." });
+  expect(TOUCH_WORDS).toMatchObject({ tap: "Tap", up: "Slide up or down", side: "Slide left or right", hold: "Keep holding", back: "Back to the usual", small: "Make the tile bigger to slide on it.", either: "Left or right does the same while it is set to Nothing." });
 });

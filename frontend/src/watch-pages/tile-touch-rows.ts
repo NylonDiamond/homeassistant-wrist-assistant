@@ -136,6 +136,8 @@ export function renderTouchRows(host: TileSettingsHost, alone: TileSettingsHost,
     ...(says === undefined ? [] : [`${TOUCH_WORDS.usual}: ${says}`]),
     ...(every((rows) => rows.buttons) ? [TOUCH_WORDS.buttons] : []),
     ...(guarded && free.length === 0 ? [up !== nothing || side !== nothing ? TOUCH_WORDS.guarded : TOUCH_WORDS.unslid] : []),
+    // Once the tile lifts the page never turns, so one thing to set is set either way.
+    ...(each.some(({ rows: { slide: s, guarded: door } }) => s !== undefined && !s.fixed && !door && s.on && s.up !== SLIDE_NONE.id && s.side === SLIDE_NONE.id) ? [TOUCH_WORDS.either] : []),
     ...(each.some((e) => e.rows.small) ? [TOUCH_WORDS.small] : []),
     ...(old === undefined ? [] : [old]),
   ];

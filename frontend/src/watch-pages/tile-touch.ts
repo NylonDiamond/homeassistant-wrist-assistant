@@ -45,6 +45,7 @@ export const TOUCH_WORDS = {
   buttons: "Its buttons keep their own taps. This is for the rest of the tile.",
   guarded: "The slide of a lock or a door stays as it is, so nothing opens by accident.",
   unslid: "A lock or a door has no slide, so nothing opens by accident.",
+  either: "Left or right does the same while it is set to Nothing.",
   small: "Make the tile bigger to slide on it.",
 } as const;
 
