@@ -106,7 +106,7 @@ const TABS: readonly { id: TabId; title: string; panes: readonly PaneId[] }[] = 
   { id: "what", title: "", panes: ["what"] },
   { id: "design", title: "Design", panes: ["design"] },
   { id: "custom", title: "Customize", panes: ["options", "color", "icon", "name", "value", "layout"] },
-  { id: "taps", title: "Taps", panes: ["tap"] },
+  { id: "taps", title: "Interactions", panes: ["tap"] },
   { id: "more", title: "More", panes: ["shows", "hold", "phone"] },
 ];
 
@@ -486,6 +486,7 @@ export const tilePanesStyles = css`
   .tp-block .lv-looks > .ts-sub-h { display: none; }
   .tp-block .tl-grid { grid-template-columns: repeat(auto-fill, minmax(min(146px, 100%), 1fr)); }
   @container tp (width < 560px) {
+    .tp-tabs { flex-wrap: wrap; }
     .tp-tabs button { padding: 0 6px; font-size: 13px; }
     .tp-part.ts-tab-panel { padding: 12px !important; }
     .tp-well .lk-well, .tp-well .lk-well.still { min-height: 88px; }

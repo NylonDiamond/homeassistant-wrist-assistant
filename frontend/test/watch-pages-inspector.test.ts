@@ -256,7 +256,7 @@ describe("the breadcrumb", () => {
     const at = [`<section class="tp-top"`, "data-part=entity", ">Tap<", ">Slide up or down<", ">Slide left or right<", ">Keep holding<", `<div class="tp-tabs" role="tablist"`, `<div class="ts-head-side ts-head-foot"`].map((p) => text.indexOf(p));
     expect(at.every((i) => i >= 0), String(at)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
-    expect(tabs(text)).toEqual([["Design", "true"], ["Customize", "false"], ["Taps", "false"], ["More", "false"]]);
+    expect(tabs(text)).toEqual([["Design", "true"], ["Customize", "false"], ["Interactions", "false"], ["More", "false"]]);
     // The right side is always the tile's, and its size is set on the stage.
     for (const gone of ["pe-path-back", "Back to page", "Show the page", "pe-back", `aria-label="Width"`]) expect(text, gone).not.toContain(gone);
     const acts = [...text.slice(at[7]).matchAll(/<button type="button" class="ghost[^>]*>\s*([A-Z][a-z]+(?: look| tile)?)<\/button>/gs)].map((m) => m[1]);
@@ -283,7 +283,7 @@ describe("the breadcrumb", () => {
     expect(part()).toEqual(["color"]);
     click(inspector(el), ">Name<");
     expect(part()).toEqual(["name"]);
-    click(inspector(el), ">Taps<");
+    click(inspector(el), ">Interactions<");
     expect(part()).toEqual(["tap"]);
     click(inspector(el), ">More<");
     expect(part()).toEqual(["shows"]);
@@ -354,7 +354,7 @@ describe("the tile's cards", () => {
   it("are of the tile's own kind: a person has its own part first, a spacer its color alone", () => {
     const person = { ...DIMMER_TILE, id: "C3A0E000-0000-4000-8000-0000000000C3", entityId: "person.anna", gridRow: 8 };
     const three = editor(hallPage({ items: [DIMMER_TILE, SPACER_TILE, person] }), person.id);
-    expect(tabs(flat(inspector(three))).map(([name]) => name)).toEqual(expect.arrayContaining(["Customize", "Taps", "More"]));
+    expect(tabs(flat(inspector(three))).map(([name]) => name)).toEqual(expect.arrayContaining(["Customize", "Interactions", "More"]));
     three.selectedTileId = SPACER;
     const text = flat(everyDrawn(three.uiState, () => inspector(three)));
     expect(tabs(drawn(three)).map(([name]) => name)).toEqual(["Customize"]);
@@ -764,7 +764,7 @@ describe("the changed dot", () => {
     expect(dots({}, "name")).toEqual({ tabs: [], parts: [], lines: [] });
     expect(dots({ labelFontWeight: "bold" }, "name")).toEqual({ tabs: ["Customize"], parts: ["Name"], lines: ["Font, color and shadow"] });
     expect(dots({ borderStyle: "line" }, "color")).toEqual({ tabs: ["Customize"], parts: ["Color"], lines: ["Pattern, motion and border"] });
-    expect(dots({ iconTapAnimation: "slide" }, "color")).toEqual({ tabs: ["Taps"], parts: [], lines: [] });
+    expect(dots({ iconTapAnimation: "slide" }, "color")).toEqual({ tabs: ["Interactions"], parts: [], lines: [] });
   });
 
   it("puts only that part back from its dot, in one undo step", () => {

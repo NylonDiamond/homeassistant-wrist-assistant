@@ -186,7 +186,7 @@ describe("the tile's own kind's card", () => {
     const iphone = Object.create(host, { device: { value: "iphone" } }) as TileSettingsHost;
     const text = flat(everyPane(iphone));
     const tabs = [...text.matchAll(/role="tab"[\s\S]*?>([A-Z][\w ]*)(?:<i|<\/button>)/g)].map((m) => m[1]);
-    expect(tabs.slice(0, 5)).toEqual(["Camera", "Design", "Customize", "Taps", "More"]);
+    expect(tabs.slice(0, 5)).toEqual(["Camera", "Design", "Customize", "Interactions", "More"]);
     const card = kindCard(text);
     expect(card).toMatch(/^<section class="ts-kind" data-kind=camera aria-label=Camera>/);
     expect(card).toMatch(/<section class="ts-sec" data-part=special aria-label=Camera>\s*<div class="sec-b ts-sec-b">/);
@@ -253,7 +253,7 @@ describe("a section that differs from its defaults", () => {
     const { host } = tileHost(tile("light.desk", { iconSizeOverride: 30, borderStyle: "line", iconTapAnimation: "bounce" }));
     const text = flat(everyPane(host));
     const dotted = (name: string) => new RegExp(`>${name}<i class="tp-dot" title="Changed"></i>`).test(text);
-    for (const name of ["Customize", "Taps", "Color", "Icon"]) expect(dotted(name), name).toBe(true);
+    for (const name of ["Customize", "Interactions", "Color", "Icon"]) expect(dotted(name), name).toBe(true);
     for (const name of ["Design", "More", "Name", "Value", "Layout"]) expect(dotted(name), name).toBe(false);
     expect(part(text, "border")).toContain(`<h4>Border</h4><span class="ts-dot"`);
     expect(part(text, "border")).toContain(`>Reset</button>`);
@@ -465,7 +465,7 @@ describe("the pictures of a choice that is not about color", () => {
 // ── the top card ─────────────────────────────────────────────────────────
 
 describe("the top card", () => {
-  it("shows the device over every tab, how a tap moves and asks under Taps and when it shows under More", () => {
+  it("shows the device over every tab, how a tap moves and asks under Interactions and when it shows under More", () => {
     const { host } = tileHost(tile("light.desk"));
     const at = (id: Parameters<typeof openPane>[1]) => { openPane(host.uiState, id); return partIds(flat(renderTileInspector(host))); };
     everyPane(host);
@@ -816,9 +816,9 @@ describe("the tabs", () => {
   const tabsOf = (text: string) => [...text.matchAll(/role="tab" class=(on|) [\s\S]*?@click=>([^<]*)/g)].map((m) => [m[2]!, m[1] === "on"]);
   const menu = { strings: [`<div class="the-menu"></div>`], values: [] };
 
-  it("are Design, Customize, Taps and More, on Design at first", () => {
+  it("are Design, Customize, Interactions and More, on Design at first", () => {
     const { host } = tileHost(tile("light.desk"));
-    expect(tabsOf(flat(renderTileInspector(host)))).toEqual([["Design", true], ["Customize", false], ["Taps", false], ["More", false]]);
+    expect(tabsOf(flat(renderTileInspector(host)))).toEqual([["Design", true], ["Customize", false], ["Interactions", false], ["More", false]]);
     // The kind's own settings lead where it has some.
     expect(tabsOf(flat(renderTileInspector(tileHost(tile("camera.porch")).host)))[0]).toEqual(["Camera", true]);
   });
