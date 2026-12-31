@@ -243,9 +243,9 @@ export function asksByItself(hass: HassLike, tile: WatchPageTile): boolean {
   const byKind = watchTileKindEntry(tile).defaultRequiresConfirmation;
   if (!touchable(tile)) return byKind;
   const picked = (["tap", "hold"] as const).flatMap((press) => {
-    const does = pressStored(tile, press);
-    // A plain tile's own tap asks as its kind does.
-    return does === undefined || (press === "tap" && does.do !== DEVICE && !isLiveTile(tile)) ? [] : [does];
+    // A plain tile's own tap opens a door as one that was picked does.
+    const does = pressStored(tile, press) ?? (press === "tap" && !isLiveTile(tile) ? { do: watchSingleTapSettings(tile).resolved } : undefined);
+    return does === undefined ? [] : [does];
   });
   return (byKind && (!isLiveTile(tile) || picked.length > 0)) || picked.some((does) => opensHome(hass, tile, does));
 }

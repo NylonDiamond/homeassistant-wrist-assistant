@@ -202,6 +202,9 @@ it("asks first by itself where a pick opens a lock or a door", () => {
   expect(asks(live("lock.front", { tapDoes: { do: "toggle" } }))).toBe(true);
   expect(asks(live("cover.garage", { holdDoes: { do: "toggle" } }))).toBe(true);
   expect(asks(tile("light.full"))).toBe(false);
+  // A plain tile's own tap too, and a design's own where the design wants it.
+  expect(["toggle", "openCover", "closeCover", "openControl", undefined].map((singleTapAction) => asks(tile("cover.garage", { singleTapAction })))).toEqual([true, true, false, false, false]);
+  expect([asks(tile("cover.shade", { singleTapAction: "toggle" })), asks(live("cover.garage", { singleTapAction: "toggle" }))]).toEqual([false, false]);
 });
 
 describe("an older app", () => {
