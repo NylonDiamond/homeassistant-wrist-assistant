@@ -68,7 +68,13 @@ class LooksStore:
 
     async def async_load(self) -> None:
         """Read the looks from disk, less any that is not one."""
-        data = await self._store.async_load()
+        try:
+            data = await self._store.async_load()
+        except Exception:  # noqa: BLE001 (a file nobody can read must not fail setup)
+            # Nothing is saved over it either: what it holds may be fine.
+            self._closed = True
+            _LOGGER.warning("Could not read the saved looks. None are shown, and none are saved until a restart", exc_info=True)
+            return
         held = data.get("looks") if isinstance(data, dict) else None
         for raw in held if isinstance(held, list) else []:
             if not isinstance(raw, dict):

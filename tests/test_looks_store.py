@@ -96,3 +96,19 @@ def test_a_damaged_file_loads_what_it_can(looks) -> None:
         "looks": [3, {"id": "L0"}, {"id": "L2", "name": "Bad", "arrange": {"v": 9}}, good]
     }
     assert _store(looks).list() == [good]
+
+
+def test_a_file_nobody_can_read_stops_nothing_and_is_not_written_over(looks, monkeypatch) -> None:
+    kept = _store(looks)
+    kept.save("Loud", BIG)
+    before = copy.deepcopy(_FakeStore.files[KEY])
+
+    async def broken(self):
+        raise OSError("no permission")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(_FakeStore, "async_load", broken)
+        store = _store(looks)
+    assert store.list() == []
+    store.save("New", SMALL)
+    assert _FakeStore.files[KEY] == before

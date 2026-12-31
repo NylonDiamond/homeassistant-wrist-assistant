@@ -104,7 +104,13 @@ class PartsStore:
 
     async def async_load(self) -> None:
         """Read the library from disk. A missing or damaged file starts empty."""
-        data = await self._store.async_load()
+        try:
+            data = await self._store.async_load()
+        except Exception:  # noqa: BLE001 (a file nobody can read must not fail setup)
+            # Nothing is saved over it either: what it holds may be fine.
+            self._closed = True
+            _LOGGER.warning("Could not read the saved parts. None are shown, and none are saved until a restart", exc_info=True)
+            return
         if not isinstance(data, dict):
             return
         parts = data.get("parts")
