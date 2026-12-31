@@ -7185,7 +7185,7 @@
       "gives": [
         "State on or off; brightness (0 to 255), color_temp_kelvin, rgb_color, color_mode, supported_color_modes",
         "hs_color: the hue under the mark",
-        "White: light.turn_on {color_temp_kelvin: 2900}, kept between min_color_temp_kelvin and max_color_temp_kelvin; without color_temp, {white} with the brightness it has when that mode is there, else {hs_color: [0, 0]}"
+        "White: light.turn_on {color_temp_kelvin: 2900}, kept between min_color_temp_kelvin and max_color_temp_kelvin; without color_temp, {white: true, brightness} with the brightness it has when that mode is there, else {hs_color: [0, 0]}"
       ],
       "lacks": [
         {
