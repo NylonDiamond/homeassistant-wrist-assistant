@@ -195,6 +195,20 @@ def test_an_update_that_waits_for_a_restart(hc) -> None:
     assert row["needs_restart"] is True
 
 
+def test_the_marketplace_set_of_what_waits(hc) -> None:
+    assert hc.marketplace_waits("marketplace", "123456", {"9", "123456"})
+    assert hc.marketplace_waits("marketplace", "123456", frozenset({"123456"}))
+    assert not hc.marketplace_waits("marketplace", "1234", {"123456"})
+    # HACS has the same ids, and its own repairs.
+    for platform in ("hacs", "hassio", None, 5):
+        assert not hc.marketplace_waits(platform, "123456", {"123456"})
+    for unique_id in (None, 123456, ["123456"]):
+        assert not hc.marketplace_waits("marketplace", unique_id, {"123456", 123456, None})
+    # Home Assistant may put anything there one day.
+    for waiting in (None, set(), {123456}, {None}, {("123456",)}, ["123456"], {"123456": True}, "123456", 123456, True, object()):
+        assert hc.marketplace_waits("marketplace", "123456", waiting) is False
+
+
 # ── backup ────────────────────────────────────────────────────────────
 
 
@@ -641,6 +655,39 @@ def test_a_finished_update_asks_for_a_restart(hc, stubbed) -> None:
     stubbed["issues"][("marketplace", "restart_required_123_v3.2.0-beta.3")] = types.SimpleNamespace(active=True)
     updates = run(hc.async_home_check_get(hass, "admin"))["updates"]
     assert [(u["entity_id"], u["needs_restart"]) for u in updates] == [("update.houselit_update", True)]
+
+
+REPAIR = ("marketplace", "restart_required_123_v3.2.0-beta.3")
+
+
+@pytest.mark.parametrize(
+    ("repair", "data", "waits"),
+    [
+        (True, {}, True),
+        (False, {"marketplace_pending_restart": {"123"}}, True),
+        (True, {"marketplace_pending_restart": {"123"}}, True),
+        (True, {"marketplace_pending_restart": set()}, True),
+        (True, {"marketplace_pending_restart": 5}, True),
+        (False, {}, False),
+        (False, {"marketplace_pending_restart": set()}, False),
+        (False, {"marketplace_pending_restart": {"456"}}, False),
+        (False, {"marketplace_pending_restart": {123, None}}, False),
+        (False, {"marketplace_pending_restart": None}, False),
+        (False, {"marketplace_pending_restart": ["123"]}, False),
+        (False, {"marketplace_pending_restart": object()}, False),
+    ],
+)
+def test_where_a_finished_update_waits(hc, stubbed, repair: bool, data: dict[str, Any], waits: bool) -> None:
+    hass = home(stubbed)
+    hass.data.update(data)
+    if repair:
+        stubbed["issues"][REPAIR] = types.SimpleNamespace(active=True)
+    # An update that is still on offer is the same row wherever something waits.
+    (offered,) = run(hc.async_home_check_get(hass, "admin"))["updates"]
+    assert offered["needs_restart"] is False
+    hass.states.table["update.houselit_update"].state = "off"
+    updates = run(hc.async_home_check_get(hass, "admin"))["updates"]
+    assert updates == ([{**offered, "needs_restart": True}] if waits else [])
 
 
 def run_job(hc, hass: _Hass, start: Any) -> list[dict[str, Any] | None]:

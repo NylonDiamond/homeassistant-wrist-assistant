@@ -44,8 +44,9 @@ for 60 s.
 The pure helpers (:func:`battery_reading`, :func:`is_portable`,
 :func:`hourly_means`, :func:`days_left`, :func:`battery_counts`,
 :func:`is_slow_device`, :func:`device_offline`, :func:`needs_restart`,
-:func:`update_row`, :func:`backup_status`, :func:`prune_hides`,
-:func:`apply_hide`, :func:`build_check`) are tested without Home Assistant.
+:func:`marketplace_waits`, :func:`update_row`, :func:`backup_status`,
+:func:`prune_hides`, :func:`apply_hide`, :func:`build_check`) are tested
+without Home Assistant.
 """
 
 from __future__ import annotations
@@ -105,6 +106,10 @@ SET_TIMEOUT_S = 10.0
 # UpdateEntityFeature.BACKUP, so this file needs no import to be tested.
 UPDATE_BACKUP = 8
 RESTART_ISSUE_PREFIX = "restart_required_"
+# Where the Marketplace of Home Assistant 2027.1 and later keeps the ids of the
+# repositories that wait for a restart. Before, it made a repair.
+MARKETPLACE = "marketplace"
+MARKETPLACE_RESTART_KEY = "marketplace_pending_restart"
 
 NOT_THERE = frozenset({"unavailable", "unknown"})
 
@@ -283,6 +288,17 @@ def needs_restart(platform: Any, unique_id: Any, issues: Iterable[tuple[str, str
         return False
     prefix = f"{RESTART_ISSUE_PREFIX}{unique_id}_"
     return any(domain == platform and issue_id.startswith(prefix) for domain, issue_id in issues)
+
+
+def marketplace_waits(platform: Any, unique_id: Any, waiting: Any) -> bool:
+    """Whether the Marketplace of Home Assistant 2027.1 and later has this
+    update in ``waiting``, its set of repository ids that wait for a restart
+    (the update entity's unique id is the repository id). That set is not
+    public, so anything else in its place reads as not waiting. HACS uses the
+    same ids and never this set."""
+    if platform != MARKETPLACE or not isinstance(unique_id, str):
+        return False
+    return isinstance(waiting, (set, frozenset)) and unique_id in waiting
 
 
 def update_row(entity_id: str, state: str, attributes: Mapping[str, Any], restart: bool) -> dict[str, Any] | None:
@@ -783,6 +799,7 @@ def _updates(hass: Any, regs: _Registries, may_read: Callable[[str], bool]) -> l
     from homeassistant.helpers import issue_registry as ir
 
     issues = [key for key, issue in ir.async_get(hass).issues.items() if getattr(issue, "active", True)]
+    waiting = hass.data.get(MARKETPLACE_RESTART_KEY)
     rows: list[dict[str, Any]] = []
     for state in hass.states.async_all("update"):
         if not may_read(state.entity_id):
@@ -790,7 +807,8 @@ def _updates(hass: Any, regs: _Registries, may_read: Callable[[str], bool]) -> l
         entry = regs.entry(state.entity_id)
         if entry is not None and (entry.disabled_by is not None or entry.hidden_by is not None):
             continue
-        restart = needs_restart(getattr(entry, "platform", None), getattr(entry, "unique_id", None), issues)
+        platform, unique_id = getattr(entry, "platform", None), getattr(entry, "unique_id", None)
+        restart = needs_restart(platform, unique_id, issues) or marketplace_waits(platform, unique_id, waiting)
         row = update_row(state.entity_id, state.state, state.attributes, restart)
         if row is not None:
             rows.append(row)
