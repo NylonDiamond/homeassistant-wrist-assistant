@@ -54,6 +54,7 @@ def test_the_mocks_house(lib) -> None:
 def test_an_empty_home(lib) -> None:
     assert _of(lib) == {
         "weather": None, "calendars": [], "people": [], "openings": [], "locks": [], "leaks": [], "motions": [],
+        "smokes": [], "alarms": [], "machines": [], "timers": [],
     }
 
 
@@ -80,6 +81,52 @@ def test_sensors_of_somebody_and_of_water(lib) -> None:
     assert got["leaks"] == ["binary_sensor.moisture"]
 
 
+def test_smoke_and_gas_and_the_alarm(lib) -> None:
+    got = _of(
+        lib,
+        *(thing(f"binary_sensor.{kind}", kind.title(), "hall", "off", device_class=kind)
+          for kind in ("smoke", "gas", "carbon_monoxide", "heat", "moisture")),
+        thing("alarm_control_panel.home", "Alarm", None, "disarmed"),
+    )
+    assert set(got["smokes"]) == {"binary_sensor.smoke", "binary_sensor.gas", "binary_sensor.carbon_monoxide"}
+    assert got["alarms"] == ["alarm_control_panel.home"]
+
+
+def test_the_machines_as_their_tile_reads_them(lib) -> None:
+    rows, states = mock_home(())
+    got = {one["name"]: one for one in lib.wall.wall_choices(lib.home.Home(rows, states, AREAS, FLOORS))["machines"]}
+    assert list(got)[:3] == ["Washer", "Dryer", "Dishwasher"]
+    assert got["Washer"] == {
+        "id": "sensor.washer_status", "name": "Washer",
+        "live": {
+            "face": "appliance", "set": {"type": "washer"},
+            "with": {"left": "sensor.washer_time_remaining", "door": "binary_sensor.washer_door"},
+        },
+    }
+
+
+def test_two_washers_have_their_own_names_and_a_plug_its_meter(lib) -> None:
+    def plug(key: str, name: str, area: str) -> list[Any]:
+        device = {"device_id": f"d_{key}", "device_name": name}
+        return [
+            thing(f"switch.{key}", name, area, device_class="outlet", **device),
+            thing(f"sensor.{key}_power", f"{name} Power", area, "3", {"unit_of_measurement": "W"}, device_class="power", **device),
+        ]
+
+    got = _of(lib, *plug("washer", "Washer Cellar", "hall"), *plug("washer_2", "Washer Upstairs", "bedroom"))["machines"]
+    assert [one["name"] for one in got] == ["Washer Cellar", "Washer Upstairs"]
+    assert got[0]["live"]["with"]["power"] == "sensor.washer_power"
+
+
+def test_timers_of_people_only(lib) -> None:
+    got = _of(
+        lib, thing("timer.pasta", "Pasta", "kitchen", "idle"), thing("timer.tea", "Tea", None, "active"),
+        thing("timer.hall_motion", "Hall Motion", "hall", "active"),
+    )
+    assert got["timers"] == ["timer.tea", "timer.pasta"]
+    assert _of(lib, thing("timer.hall_motion", "Hall Motion", "hall", "active"))["timers"] == []
+
+
 def test_a_very_big_home_is_cut(lib) -> None:
     got = _of(lib, *(thing(f"binary_sensor.w{n}", f"Window {n}", "hall", "off", device_class="window") for n in range(150)))
     assert len(got["openings"]) == lib.wall.MOST
@@ -103,10 +150,10 @@ def test_only_what_the_person_may_read(lib, monkeypatch) -> None:
     monkeypatch.setitem(lib.modules, f"{base._PKG}.home_areas", lib.modules.get(f"{base._PKG}.home_areas") or types.ModuleType("x"))
     monkeypatch.setattr(lib.modules[f"{base._PKG}.ready_page"], "_home", None)
     hass = _hass(lib, rows, states)
-    hidden = {"calendar.family", "person.sam", "lock.front_door", "weather.home"}
+    hidden = {"calendar.family", "person.sam", "lock.front_door", "weather.home", "sensor.washer_time_remaining"}
     got = asyncio.run(lib.wall.async_wall(hass, lambda entity_id: entity_id not in hidden))
-    said = [one for value in got.values() if isinstance(value, list) for one in value] + [got["weather"]]
-    assert not hidden & set(said)
+    said = str(got)
+    assert not any(f"'{one}'" in said for one in hidden)
     # The next best one takes its place.
     assert got["calendars"] == ["calendar.holidays"]
     assert got["weather"] is None and got["locks"]

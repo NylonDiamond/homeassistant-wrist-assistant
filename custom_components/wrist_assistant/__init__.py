@@ -62,6 +62,7 @@ from .const import (
     HOUSE_SWEEP_CAPABILITY,
     ENERGY_SETTINGS_CAPABILITY,
     FAMILY_BOOK_CAPABILITY,
+    FRAME_PICTURES_CAPABILITY,
     ANNOUNCE_CAPABILITY,
     REPORTED_CAPABILITY,
     HOUSE_LOCKUP_CAPABILITY,
@@ -123,6 +124,7 @@ from .const import (
     TILE_TOUCH_CAPABILITY,
     WA_HMAC_NONCE_TTL_SECONDS,
     WALL_MODE_CAPABILITY,
+    WALL_NEEDS_CAPABILITY,
     WATCH_ADDRESSES_CAPABILITY,
     WATCH_CONFIG_CAPABILITY,
     WATCH_CONFIG_CATALOG_CAPABILITY,
@@ -192,6 +194,7 @@ from .looks_store import LooksStore
 from .announce import announcer
 from .family_book import FamilyBook
 from .subjects_ws import async_register_subjects_commands
+from .frame_pictures_ws import async_register_frame_pictures_commands
 from .media_picks_ws import async_register_media_picks_commands
 from .tile_marks import TileMarks
 from .comfort import Comfort
@@ -1583,6 +1586,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     coordinator.register_capability(CAMERA_TALK_CAPABILITY)
     # Wall mode (wall.py): the op reads the registries when an iPad asks.
     coordinator.register_capability(WALL_MODE_CAPABILITY)
+    coordinator.register_capability(WALL_NEEDS_CAPABILITY)
+    # The pictures behind its clock (frame_pictures.py), read from Home
+    # Assistant's media folders when an iPad asks.
+    coordinator.register_capability(FRAME_PICTURES_CAPABILITY)
     # Camera full screen buttons (camera_controls.py): the parts are read
     # from the registries when a device asks; what it keeps is a siren to
     # turn off and the clips it downloaded, dropped on unload.
@@ -1755,6 +1762,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         # script asks for, prices, a usual day and marks (any signed-in user,
         # each for what that user may control or read).
         async_register_media_picks_commands(hass)
+        # The folders of pictures an iPad on the wall can show (any signed-in
+        # user, as Home Assistant's own media).
+        async_register_frame_pictures_commands(hass)
         # The family book and the photo frame, as the devices ask them (any
         # signed-in user; what only a parent changes is checked inside).
         async_register_subjects_commands(hass)

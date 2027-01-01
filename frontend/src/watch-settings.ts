@@ -525,7 +525,7 @@ export function buildSaveDocument(
   for (const [key, value] of edits) {
     const setting = byKey.get(key);
     if (setting === undefined) continue;
-    if (setting.type === "entity" && typeof value === "string" && value.trim() === "") {
+    if ((setting.type === "entity" || setting.type === "media") && typeof value === "string" && value.trim() === "") {
       delete out[key];
     } else if (setting.type === "color" && typeof value === "string") {
       const color = normalizeColor(value);

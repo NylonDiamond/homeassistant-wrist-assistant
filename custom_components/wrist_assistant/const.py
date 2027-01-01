@@ -942,6 +942,13 @@ CAMERA_CONTROLS_CAPABILITY = "camera_controls"
 # settings kept in `behavior`. An older integration drops those keys without a
 # word, so the app shows the settings only when it sees this.
 WALL_MODE_CAPABILITY = "wall_mode"
+# What needs the person on that wall (app repo docs/ipad_hub_plan_2027-01.md
+# section 5): `wall_get` has `smokes`, `alarms`, `machines` and `timers` too.
+WALL_NEEDS_CAPABILITY = "wall_needs"
+# Pictures of Home Assistant's media folders behind that clock
+# (frame_pictures.py): the signed `frame_folders`, `frame_list` and
+# `frame_picture` ops, and `frame_folders` for the panel.
+FRAME_PICTURES_CAPABILITY = "frame_pictures"
 
 # Live Activities (live_activities.py, app repo
 # docs/live_activities_plan_2026-12.md): the signed `live_token_put`,

@@ -2632,7 +2632,8 @@ async def _op_wall_get(ctx: _OpContext) -> Response:
     ``{}``. Reply ``{"ok": true, "weather": <id> | null, "calendars",
     "people", "openings", "locks", "leaks", "motions", "doorbells": [id]}``,
     the doorbells by their camera, and only what the device's user may read
-    (``wall.py``)."""
+    (``wall.py``). With the capability ``wall_needs`` also ``"smokes",
+    "alarms", "timers": [id]`` and ``"machines": [{"id", "name", "live"}]``."""
     from homeassistant.auth.permissions.const import POLICY_READ
 
     from .doorbell import DoorbellError
@@ -2654,6 +2655,50 @@ async def _op_wall_get(ctx: _OpContext) -> Response:
         except DoorbellError as err:
             _LOGGER.debug("no doorbells for the wall: %s", err)
     return ctx.signed_json({"ok": True, **choices, "doorbells": rings})
+
+
+_FRAME_STATUS = {
+    "not_found": 409,
+    "no_picture": 409,
+    "too_many": 429,
+    "not_permitted": NOT_PERMITTED_STATUS,
+}
+
+
+async def _frame_op(ctx: _OpContext, run: Any) -> Response:
+    """Run an op of frame_pictures.py: a refusal is a signed ``{"ok": false,
+    "error", "message"}`` whose code the app reads."""
+    from .frame_pictures import FrameError, frame_pictures
+
+    try:
+        reply = await run(frame_pictures(ctx.hass))
+    except FrameError as err:
+        return ctx.signed_json(
+            {"ok": False, "error": err.code, "message": err.message}, status=_FRAME_STATUS.get(err.code, 400)
+        )
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_frame_folders(ctx: _OpContext) -> Response:
+    """The folders of pictures in Home Assistant's media: ``{}``. Reply
+    ``{"ok": true, "folders": [{"id", "name", "count"}]}``."""
+    return await _frame_op(ctx, lambda pictures: pictures.async_folders(ctx.user_id))
+
+
+async def _op_frame_list(ctx: _OpContext) -> Response:
+    """The pictures of one, the newest first: ``{source}``. Reply ``{"ok":
+    true, "rev", "pictures": [{"id"}]}``, at most 500."""
+    return await _frame_op(ctx, lambda pictures: pictures.async_list(ctx.payload.get("source"), ctx.user_id))
+
+
+async def _op_frame_picture(ctx: _OpContext) -> Response:
+    """A picture of a list this user was given: ``{id, width?}``, ``width``
+    the most pixels on its long side. Reply ``{"ok": true, "jpeg": base64,
+    "at"?}``."""
+    p = ctx.payload
+    return await _frame_op(
+        ctx, lambda pictures: pictures.async_picture(p.get("id"), p.get("width"), ctx.user_id, ctx.watch_id)
+    )
 
 
 async def _op_doorbell_get(ctx: _OpContext) -> Response:
@@ -9081,6 +9126,9 @@ _OP_HANDLERS: dict[str, Any] = {
     "doorbell_list": _op_doorbell_list,
     # An iPad on the wall (wall.py).
     "wall_get": _op_wall_get,
+    "frame_folders": _op_frame_folders,
+    "frame_list": _op_frame_list,
+    "frame_picture": _op_frame_picture,
     "doorbell_get": _op_doorbell_get,
     "doorbell_set": _op_doorbell_set,
     "doorbell_test": _op_doorbell_test,
