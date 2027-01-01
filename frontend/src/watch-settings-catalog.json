@@ -695,11 +695,69 @@
           "showIf": {"key": "wallMode", "equals": true}
         },
         {
+          "key": "wallShowNeeds",
+          "devices": ["ipad"],
+          "type": "bool",
+          "label": "Show what needs you",
+          "help": "Laundry that is done, timers, and smoke or water. Nothing is shown when all is well.",
+          "default": true,
+          "showIf": {"key": "wallMode", "equals": true}
+        },
+        {
+          "key": "wallPhotos",
+          "devices": ["ipad"],
+          "type": "enum",
+          "label": "Photos behind the clock",
+          "help": "Your own pictures, one after another. At night the clock stays dark.",
+          "default": "Off",
+          "options": [
+            {"value": "Off", "label": "None"},
+            {"value": "iPad", "label": "Photos I pick on this iPad"},
+            {"value": "Home", "label": "A folder in Home Assistant"}
+          ],
+          "showIf": {"key": "wallMode", "equals": true}
+        },
+        {
+          "key": "wallPhotoFolder",
+          "devices": ["ipad"],
+          "type": "media",
+          "label": "Folder",
+          "help": "A folder of pictures in Home Assistant's media.",
+          "default": "",
+          "showIf": {"key": "wallPhotos", "equals": "Home"},
+          "phoneShowIf": {"key": "wallMode", "equals": true}
+        },
+        {
+          "key": "wallPhotoEvery",
+          "devices": ["ipad"],
+          "type": "enum",
+          "label": "Next photo after",
+          "default": "1m",
+          "options": [
+            {"value": "30s", "label": "30 seconds"},
+            {"value": "1m", "label": "1 minute"},
+            {"value": "5m", "label": "5 minutes"},
+            {"value": "15m", "label": "15 minutes"},
+            {"value": "1h", "label": "1 hour"}
+          ],
+          "showIf": {"key": "wallPhotos", "notEquals": "Off"},
+          "phoneShowIf": {"key": "wallMode", "equals": true}
+        },
+        {
           "key": "wallDoorbell",
           "devices": ["ipad"],
           "type": "bool",
           "label": "Show the door when somebody rings",
           "help": "The camera fills the screen, without a sound. Your phone and watch ring as before.",
+          "default": true,
+          "showIf": {"key": "wallMode", "equals": true}
+        },
+        {
+          "key": "wallFromHome",
+          "devices": ["ipad"],
+          "type": "bool",
+          "label": "Home Assistant can show things here",
+          "help": "An automation can open a page or a camera on this iPad, or show a message. It also tells Home Assistant its battery and whether somebody uses it.",
           "default": true,
           "showIf": {"key": "wallMode", "equals": true}
         },

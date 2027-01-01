@@ -127,7 +127,7 @@ describe("the catalog", () => {
 
   it("gives every row a known type, a label and a default of the right kind", () => {
     for (const s of settings) {
-      expect(["bool", "enum", "color", "entity", "number", "time", "domains", "motionGestures"], s.key).toContain(s.type);
+      expect(["bool", "enum", "color", "entity", "number", "time", "media", "domains", "motionGestures"], s.key).toContain(s.type);
       expect(s.label.trim(), s.key).not.toBe("");
       if (s.type === "bool") expect(typeof s.default, s.key).toBe("boolean");
       else if (s.type === "number") expect(typeof s.default, s.key).toBe("number");
@@ -203,7 +203,7 @@ describe("the catalog", () => {
     expect(settings.filter((s) => !s.devices!.includes("watch") && !s.devices!.includes("ipad")).map((s) => s.key)).toEqual(["phonePageLook"]);
     // Wall mode, an iPad's own (`PAD_BEHAVIOR_KEYS`).
     const pad = settings.filter((s) => s.devices!.includes("ipad"));
-    expect(pad).toHaveLength(12);
+    expect(pad).toHaveLength(17);
     expect(pad.map((s) => s.key).every((k) => k.startsWith("wall"))).toBe(true);
     expect(
       settings
@@ -245,7 +245,7 @@ describe("the catalog", () => {
     const has = pad.slice(0, -1).flatMap((sec) => sec.settings.map((x) => x.key));
     expect(phone.flatMap((sec) => sec.settings.map((x) => x.key)).filter((key) => has.includes(key))).toEqual(has);
     expect(pad.at(-1)!.id).toBe("wall");
-    expect(pad.at(-1)!.settings).toHaveLength(12);
+    expect(pad.at(-1)!.settings).toHaveLength(17);
     for (const sections of [phone, catalogFor("watch"), catalogFor("watch", undefined, "watchos", "ipad"), catalogFor("iphone", undefined, "android", "ipad")]) {
       expect(sections.some((s) => s.id === "wall")).toBe(false);
     }

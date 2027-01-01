@@ -49,7 +49,7 @@
 import { css, html, nothing, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { renderMoveWaitOut } from "./move-wait-out.js";
-import { checkField, colorField, entityField, entityRefFor, percentSliderField, selectField, settingTitle, sliderField, timeField } from "./editors.js";
+import { checkField, colorField, entityField, entityRefFor, percentSliderField, selectField, settingTitle, sliderField, textField, timeField } from "./editors.js";
 import {
   type DeviceAddresses,
   type HassLike,
@@ -1519,6 +1519,8 @@ export class WatchSettings implements ReactiveController {
           const time = normalizeTime(v);
           if (time !== undefined) set(time);
         }, String(setting.default)));
+      case "media":
+        return row(textField(setting.label, String(value), (v) => set(v.trim())));
       case "domains":
         return this.renderDomains(setting, domainList(value), set);
       case "motionGestures":

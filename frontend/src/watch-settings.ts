@@ -91,7 +91,7 @@ export interface CatalogSetting {
    * `["ipad"]` rows are its own (wall mode, `PAD_BEHAVIOR_KEYS`).
    * Optional for a catalog built in a test. */
   devices?: readonly CatalogDevice[];
-  type: "bool" | "enum" | "color" | "entity" | "number" | "time" | "domains" | "motionGestures";
+  type: "bool" | "enum" | "color" | "entity" | "number" | "time" | "media" | "domains" | "motionGestures";
   label: string;
   help?: string;
   /** What the watch does when the key is absent. "" for an `entity` or
@@ -234,6 +234,7 @@ export function settingValue(setting: CatalogSetting, document: BehaviorDocument
       return typeof raw === "string" ? raw.trim() : setting.default;
     }
     case "entity":
+    case "media":
       return typeof raw === "string" ? raw.trim() : setting.default;
   }
 }

@@ -56,9 +56,12 @@ describe("the wall's settings", () => {
     expect(off).toContain(row("wallMode"));
     expect(off).not.toContain(row("wallReturnAfter"));
     expect(off).not.toContain(row("wallNightFrom"));
+    const closed = ["wallMotionAway", "wallPhotoFolder", "wallPhotoEvery"];
     const on = page({ wallMode: true }, "ipad").text;
-    for (const key of Object.keys(WATCH_SETTING_LOOK).filter((k) => k.startsWith("wall") && k !== "wallMotionAway")) expect(on, key).toContain(row(key));
-    expect(on).not.toContain(row("wallMotionAway"));
+    for (const key of Object.keys(WATCH_SETTING_LOOK).filter((k) => k.startsWith("wall") && !closed.includes(k))) expect(on, key).toContain(row(key));
+    for (const key of closed) expect(on, key).not.toContain(row(key));
+    expect(page({ wallMode: true, wallPhotos: "iPad" }, "ipad").text).toContain(row("wallPhotoEvery"));
+    expect(page({ wallMode: true, wallPhotos: "Home" }, "ipad").text).toContain(row("wallPhotoFolder"));
     expect(page({ wallMode: true, wallMotionEntityId: "binary_sensor.hall" }, "ipad").text).toContain(row("wallMotionAway"));
   });
 

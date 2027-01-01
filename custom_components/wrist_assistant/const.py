@@ -402,6 +402,11 @@ PAD_BEHAVIOR_KEYS = frozenset(
         "wallShowCalendar",
         "wallShowPeople",
         "wallShowDoors",
+        "wallShowNeeds",
+        "wallPhotos",
+        "wallPhotoFolder",
+        "wallPhotoEvery",
+        "wallFromHome",
     }
 )
 # The keys an iPhone's `behavior` keeps beside its settings because the app
