@@ -54,9 +54,11 @@ describe("the wall's settings", () => {
     expect(page({}).text).not.toContain(row("wallMode"));
   });
 
-  it("open with the switch alone, and the rest once it is on", () => {
+  it("open with two switches, and the rest once it is on", () => {
     const off = page({}, "ipad").text;
     expect(off).toContain(row("wallMode"));
+    // Home Assistant shows things on an iPad without the clock too.
+    expect(off).toContain(row("wallFromHome"));
     expect(off).not.toContain(row("wallReturnAfter"));
     expect(off).not.toContain(row("wallNightFrom"));
     const closed = ["wallMotionAway", "wallPhotoFolder", "wallPhotoEvery"];

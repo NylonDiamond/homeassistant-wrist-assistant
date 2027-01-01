@@ -758,8 +758,7 @@
           "type": "bool",
           "label": "Home Assistant can show things here",
           "help": "An automation can open a page or a camera on this iPad, or show a message. It also tells Home Assistant its battery and whether somebody uses it.",
-          "default": true,
-          "showIf": {"key": "wallMode", "equals": true}
+          "default": true
         },
         {
           "key": "wallNight",

@@ -1,0 +1,87 @@
+blueprint:
+  name: "Show a camera on the iPad when there is motion"
+  author: "HouseLit"
+  homeassistant:
+    min_version: "2024.10.0"
+  source_url: "https://github.com/NylonDiamond/homeassistant-wrist-assistant/blob/main/blueprints/automation/wrist_assistant/ipad_camera_on_motion.yaml"
+  description: >
+    Somebody walks up to the door, and the iPad on the wall shows them. The
+    camera closes by itself, and it makes no sound.
+
+
+    HouseLit must be open on the iPad. When somebody is using it, the camera
+    comes up small in a corner.
+  domain: automation
+  input:
+    motion:
+      name: Motion sensor
+      description: The camera comes up when this sensor sees somebody. You can pick more than one.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: binary_sensor
+              device_class:
+                - motion
+                - occupancy
+                - presence
+    camera:
+      name: Camera
+      description: The camera to show.
+      selector:
+        entity:
+          filter:
+            - domain: camera
+    ipad:
+      name: iPad
+      description: The iPad to show it on. You can pick more than one.
+      selector:
+        device:
+          multiple: true
+          filter:
+            - integration: wrist_assistant
+              model: iPad
+    seconds:
+      name: How long
+      description: The camera closes by itself after this many seconds.
+      default: 60
+      selector:
+        number:
+          min: 10
+          max: 600
+          step: 5
+          unit_of_measurement: seconds
+          mode: box
+    pause:
+      name: Wait before it comes up again
+      description: >-
+        New motion does not bring the camera back for this long. Useful where
+        people walk by often.
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 60
+          step: 1
+          unit_of_measurement: minutes
+          mode: box
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    entity_id: !input motion
+    from: "off"
+    to: "on"
+
+actions:
+  - action: wrist_assistant.show_camera
+    # An iPad that is off or has another app open is no fault of this automation.
+    continue_on_error: true
+    data:
+      target: !input ipad
+      camera: !input camera
+      seconds: !input seconds
+  - delay:
+      minutes: !input pause
