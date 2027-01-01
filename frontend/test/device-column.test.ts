@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { html, nothing } from "lit";
 import { flat } from "./library-editor-home.js";
-import { type DeviceColumnInput, deviceColumnPicked, deviceColumnSections, deviceSettingsGroups, deviceSettingsRows, deviceTabs, renderDevicePageTabs, renderDeviceSettingsCard, renderDeviceStack } from "../src/device-column.js";
+import { type DeviceColumnInput, deviceColumnPicked, deviceColumnSections, deviceSettingsGroups, deviceSettingsRows, deviceTabs, renderDevicePageTabs, renderDeviceStack } from "../src/device-column.js";
 import { devicePartOf, devicePartPath, devicePath, settingsGroupOf, settingsGroupPath } from "../src/shell.js";
 import { BEHAVES_GROUPS, SETTINGS_GROUPS, groupsOfKind } from "../src/watch-settings-nav.js";
 
@@ -168,31 +168,5 @@ describe("the device page's Settings card (mocks A5 and A6, 2026-12-19)", () => 
     // An iPhone has only Cameras in the middle group.
     const phone = deviceSettingsGroups(deviceSettingsRows(deviceColumnSections(input({ kind: "iphone", phones: true, word: "iPhone" }))));
     expect(phone.map((g) => g.title)).toEqual(["Controls", "Video", "Home and connection"]);
-  });
-
-  it("draws every row as a link to it, in its group, with nothing open", () => {
-    const groups = deviceSettingsGroups(deviceSettingsRows(deviceColumnSections(input())));
-    const drawn = flat(renderDeviceSettingsCard(groups, (p) => p, () => undefined, html`<input placeholder="Find a setting">`, {
-      body: html`<div>Editor</div>`, closePath: "/devices/W1", onFindFocus: () => undefined,
-    }));
-    for (const row of groups.flatMap((g) => g.rows)) expect(drawn).toContain(row.label);
-    expect(drawn.match(/class="db-glab"/g)).toHaveLength(3);
-    expect(drawn).toContain("Find a setting");
-    expect(drawn).not.toContain("<div>Editor</div>");
-  });
-
-  it("opens a row's settings under that row, in its group, tinted its colour, the row linking back to the device's page", () => {
-    const groups = deviceSettingsGroups(deviceSettingsRows(deviceColumnSections(input())));
-    const cameras = groups.flatMap((g) => g.rows).find((r) => r.key === "settings-cameras")!;
-    const drawn = flat(renderDeviceSettingsCard(groups, (p) => p, () => undefined, html`<input>`, {
-      openKey: "settings-cameras", body: html`<div>Editor</div>`, closePath: "/devices/W1", onFindFocus: () => undefined,
-    }));
-    expect(drawn.match(/<div>Editor<\/div>/g)).toHaveLength(1);
-    const at = drawn.indexOf("<div>Editor</div>");
-    expect(at).toBeGreaterThan(drawn.indexOf("data-set=settings-cameras"));
-    expect(at).toBeLessThan(drawn.indexOf("Home and connection"));
-    expect(drawn).toContain(`class="db-drw hb-own pref-body" style=--tint:${cameras.hue}`);
-    expect(drawn.match(/aria-expanded=true/g)).toHaveLength(1);
-    expect(drawn).toContain("/devices/W1");
   });
 });

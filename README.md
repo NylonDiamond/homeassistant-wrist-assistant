@@ -68,19 +68,22 @@ Home Assistant 2026.11 replaces HACS with Marketplace, which is built in, and no
 
 Deleting the integration in `Settings` -> `Devices & Services` keeps everything it stored: device pairings, watch pages and settings, custom complications, HTTP actions, page photos and client certificates. Adding it again picks all of that up, so your watch and iPhone reconnect without pairing again.
 
-To remove a single watch or iPhone for good, open it on the panel's Devices tab and choose `Remove device`, or delete its device in Home Assistant. To wipe everything, delete the integration, stop Home Assistant, delete every file and folder whose name starts with `wrist_assistant` in the `.storage` folder of your configuration directory, and start Home Assistant again.
+To remove a single watch or iPhone for good, open it in the panel, press `...` beside its name and choose `Remove device`, or delete its device in Home Assistant. To wipe everything, delete the integration, stop Home Assistant, delete every file and folder whose name starts with `wrist_assistant` in the `.storage` folder of your configuration directory, and start Home Assistant again.
 
 ## The HouseLit panel
 
 The integration adds a `HouseLit` page to the Home Assistant sidebar. Everyone who signs in to Home Assistant sees it and manages their own devices. Administrators can also pair a device for someone else.
 
-The panel has seven tabs:
+The panel has three parts:
 
-- **Devices** lists your paired watches and iPhones. `Pair` adds one. Open a device to see how it is doing, or to remove it with `Remove device`. Open a watch to set it up: its `Pages`, `Menus`, `Status pages`, `Rooms` (switching pages by room, and point control), `Voice`, `Complications` and `Settings`. Notification style and delivery are under `Settings`, `Notifications`.
-- **Pages**, **Status pages** and **Menus** show every watch's and iPhone's pages, status pages and menus (the Anywhere menu, the Entity quick menu and the page switcher) in one place.
-- **Complications** builds complications for the watch face, and widgets for the iPhone Lock Screen, Home Screen and Control Center. The watch's old Control Center lists live here now: each tile is a complication control.
+- **Devices** shows your paired watches, iPhones and iPads, each with its first page. `Pair a device` adds one. Click a device to open it:
+  - The list on the left holds its `Pages`, `Status pages`, `Menus` and, on a watch, `Complications` (on an iPhone or iPad, `Widgets`). `New page` is at the top. Drag a page to move it, or drop it on another device to put it there too.
+  - The middle shows the page as the device shows it. Click it, or press `Edit page`, to change it.
+  - `Settings` on the right holds everything else: gestures, moving between pages, notifications, voice, rooms, pairing and security, and more. The search finds a setting by name.
+- **Library** shows every page, status page, menu and complication of every device in one place, and which devices have each one. `Who has what` is a table to put things on devices and take them off. Complications are for the watch face, and widgets for the iPhone Lock Screen, Home Screen and Control Center. The Library also holds what no one device owns: `HTTP actions` and `Camera framing` (how each camera is framed in alerts).
 - **Home map** is the plan of your home, drawn here or scanned with HouseLit on an iPhone Pro or iPad Pro, with a pin for each device. The iPhone, the watch and a Home map tile show it.
-- **Shared** holds what no one device owns: `HTTP actions` and `Camera framing` (how each camera is framed in alerts).
+
+The search at the top finds a page, a device or a setting. Press `/` to start typing.
 
 A watch picks up a save the next time it checks. If the watch has none yet, the panel offers a start: an empty page, or the default settings and menus.
 
@@ -90,7 +93,7 @@ Pro can be bought on the watch (`Settings`, `HouseLit Pro`) or on the iPhone.
 
 ### Pairing a device
 
-On the Devices tab, press `Pair`. The same card is also on a watch's `Settings`, under `Pairing and security`. It asks what you are pairing:
+Under Devices, press `Pair a device`. The same card is also on a watch's `Settings`, under `Pairing and security`. It asks what you are pairing:
 
 1. **`iPhone`: a QR code.** The panel shows a QR code. On the iPhone, open HouseLit, choose `Pair with Home Assistant`, then `Scan QR code`, and point the camera at the code. An iPhone with no camera can use `No camera? Type a code` instead.
 2. **`Apple Watch`: a code.** On the watch, open HouseLit and choose `Pair with Home Assistant`. It shows a six character code. Type it in the panel and choose `Look up`, check that the device named is yours, then press `Pair`. Codes last 10 minutes.
@@ -205,7 +208,7 @@ data:
 
 ## Security and privacy
 
-**Pairing.** When the iPhone app pairs a watch, the integration stores a per-device secret and binds it to the Home Assistant user who was signed in. A device paired by code works the same way: the device makes its own secret, and the integration binds it to the Home Assistant user who typed the code in the panel (or, for an administrator, the person picked under `Whose watch is this?`). Nothing is paired until someone signed in to Home Assistant confirms the code, a code lasts 10 minutes, and the panel warns when the request came from outside your network. Every call from a paired device then runs as its user, the same way the Home Assistant Companion app works. A watch paired by a non-admin cannot call admin-only services (restart, add-on control, and so on). Only the user who paired a device, or an admin, can pair it again. If a phone or watch is lost, open it on the panel's Devices tab and choose `Remove device`; disabling the user in Home Assistant also cuts off every device they paired.
+**Pairing.** When the iPhone app pairs a watch, the integration stores a per-device secret and binds it to the Home Assistant user who was signed in. A device paired by code works the same way: the device makes its own secret, and the integration binds it to the Home Assistant user who typed the code in the panel (or, for an administrator, the person picked under `Whose watch is this?`). Nothing is paired until someone signed in to Home Assistant confirms the code, a code lasts 10 minutes, and the panel warns when the request came from outside your network. Every call from a paired device then runs as its user, the same way the Home Assistant Companion app works. A watch paired by a non-admin cannot call admin-only services (restart, add-on control, and so on). Only the user who paired a device, or an admin, can pair it again. If a phone or watch is lost, open it in the panel, press `...` beside its name and choose `Remove device`; disabling the user in Home Assistant also cuts off every device they paired.
 
 **Push relay.** Apple push notifications must be signed with the app's APNs key, which cannot ship inside a public integration. Notifications are therefore sent through a relay at `push.houselit.app` (formerly `push.wrist-assistant.com`), run by the developer, which signs them and hands them to Apple, or to Google's Firebase Cloud Messaging for an Android phone or Wear OS watch. The relay receives the notification title, body, action buttons and data, the device push token, and the watch id. It keeps nothing after Apple or Google accepts the message. Camera images in notifications are never sent to the relay: the push carries a short-lived link back to your own Home Assistant, and the device fetches the image from there.
 

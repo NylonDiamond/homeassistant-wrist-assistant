@@ -107,6 +107,7 @@ import {
   buildSaveDocument,
   type DeviceForm,
   catalogFor,
+  catalogSettings,
   conflictRevision,
   deliveryState,
   dirtyKeys,
@@ -172,6 +173,7 @@ import {
   styleDirtyKeys,
   styleFormValues,
   styleOptionsFor,
+  styleRow,
   styleRuns,
   styleRowOn,
   styleTileChoices,
@@ -1005,6 +1007,11 @@ export class WatchSettings implements ReactiveController {
     this.host.requestUpdate();
   }
 
+  /** The search put away, its words with it. */
+  clearSearch(): void {
+    if (this.query !== "") this.search("");
+  }
+
   private search(query: string): void {
     this.query = query;
     this.host.requestUpdate();
@@ -1170,6 +1177,43 @@ export class WatchSettings implements ReactiveController {
   groupsFor(ownerId: string): readonly string[] | undefined {
     if (this.ownerId !== ownerId || this.loading) return undefined;
     return SETTINGS_GROUPS.filter((g) => g.cards.some((c) => this.hasCard(c))).map((g) => g.id);
+  }
+
+  /** This device's settings as the page has them, unsaved edits included.
+   * Undefined until they are read, or for another device. */
+  behaviorFor(ownerId: string): Readonly<Record<string, unknown>> | undefined {
+    const document = this.behaviorDocument;
+    if (this.ownerId !== ownerId || this.loading || document === undefined) return undefined;
+    if (this.behaviorSeen?.document !== document || this.behaviorSeen.edits !== this.edits) {
+      this.behaviorSeen = { document, edits: this.edits, values: { ...document, ...Object.fromEntries(formValues(document, this.edits)) } };
+    }
+    return this.behaviorSeen.values;
+  }
+  private behaviorSeen?: { document: BehaviorDocument; edits: unknown; values: Readonly<Record<string, unknown>> };
+
+  /** What each group is set to, in a word or two, for its row on the device's
+   * page. A group with nothing to say in so few words has none. */
+  wordsFor(ownerId: string): Map<string, string> {
+    const out = new Map<string, string>();
+    const b = this.behaviorFor(ownerId);
+    if (b !== undefined) {
+      const chosen = (key: string) => String(catalogSettings().find((s) => s.key === key)?.options?.find((o) => o.value === b[key])?.label ?? "").replace(/\s*\(.*\)$/, "");
+      const hold = chosen("longPressDuration");
+      if (hold !== "") out.set("gestures", `${hold} hold`);
+      out.set("pages", `${b.pageTitleMode === "Off" ? "No names" : b.pageTitleMode === "Auto" ? "Name fades" : "Names"}, ${b.showPageIndicator === false ? "no dots" : "dots"}`);
+      out.set("controls", b.showPendingAnimation === false ? "No bounce" : "Bounce while waiting");
+      out.set("cameras", chosen("cameraStreamMode"));
+      out.set("wall", b.wallMode === true ? "On" : "Off");
+      out.set("connection", chosen("serverMode"));
+    }
+    if (this.ownerId === ownerId && this.styleDocument !== undefined) {
+      const style = styleFormValues(this.styleDocument, this.styleEdits);
+      const way = styleRow("storedDeliveryMode");
+      if (way !== undefined) out.set("notifications", String(way.options?.find((o) => o.value === style.get(way.key))?.label ?? ""));
+      const volume = style.get("soundVolume");
+      if (typeof volume === "number") out.set("sounds", volumeText(volume));
+    }
+    return out;
   }
 
   /** Unsaved changes per group, for the side panel. */
@@ -1893,6 +1937,28 @@ function settingWords(setting: CatalogSetting, card: string, group: string | und
 /** The same for a notification style row, with the heading it sits under. */
 function styleRowWords(row: StyleRow, heading: string, card: string, group: string | undefined): (string | undefined)[] {
   return [row.label, row.help, heading, card, group, ...oldNamesOf(row.key), ...(row.options ?? []).map((o) => o.label)];
+}
+
+/** One setting a word found: its label and the group it is in. */
+export interface FoundSetting {
+  group: string;
+  label: string;
+}
+
+/** The first setting of each of a device's groups whose own label, or its
+ * label in 3.0.1, has the words. Help and choices are left to the search on
+ * the device's page. */
+export function findSettings(owner: OwnerSummary | undefined, kind: "watch" | "iphone", text: string): FoundSetting[] {
+  const terms = searchTerms(text);
+  if (terms.length === 0) return [];
+  const out = new Map<string, string>();
+  const add = (card: string, key: string, label: string) => {
+    const group = groupOfCard(card as SettingsCardId)?.id;
+    if (group !== undefined && !out.has(group) && matchesSearch(terms, [label, ...oldNamesOf(key)])) out.set(group, label);
+  };
+  for (const card of catalogFor(kind, undefined, platformOf(owner ?? { device_kind: kind }), owner?.form ?? undefined)) for (const s of card.settings) add(card.id, s.key, formWords(s.label, owner?.form ?? undefined));
+  if (kind === "watch") for (const card of NOTIFICATION_STYLE_SECTIONS) for (const g of card.groups) for (const r of g.rows) add(card.id, r.key, r.label);
+  return [...out].map(([group, label]) => ({ group, label }));
 }
 
 /** The page's own rules, added to the panel's sheet. Everything else it

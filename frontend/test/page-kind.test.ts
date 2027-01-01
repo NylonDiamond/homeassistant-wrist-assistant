@@ -7,16 +7,16 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { OwnerSummary } from "../src/ha-api.js";
 import type { LibrarySummary } from "../src/library/client.js";
-import { fitsDevice, libraryOf, openablePages, pageKindOf, pagesOfKind, restFor } from "../src/library/model.js";
+import { fitsDevice, libraryOf, openablePages, pageKindOf, pagesOfKind } from "../src/library/model.js";
 import {
   atStart, columnsOf, drawnAs, homePageKinds, kindIcon, noteIpadPages, pageColumns, pageKindFor, pageKindFrom, pageKindsOf, withArticle, withKindColumns,
 } from "../src/page-kind.js";
 import { copyFromKinds, copyTargets } from "../src/watch-pages/copy-to-kind.js";
 import { type LinkDevice, deviceWordOf, hasBothKinds, kindWord, linkDevicesOf, pictureOwnerId } from "../src/watch-pages/devices.js";
 import { type WatchPage, pageAsKind, watchPageHasHeader } from "../src/watch-pages/model.js";
-import { newPageForm, newPageKinds, newPageOfKind, newPageSummary } from "../src/watch-pages/new-page-sheet.js";
+import { newPageForm, newPageKinds, newPageOfKind } from "../src/watch-pages/new-page-sheet.js";
 import { pageShareText, parsePageShare } from "../src/watch-pages/page-share.js";
-import { CHEN, DEVICES, PAGE1, PHONE, summary } from "./library-fixture.js";
+import { DEVICES, PAGE1, PHONE, summary } from "./library-fixture.js";
 
 const PAD = "ipad-owner";
 const pad: LinkDevice = { ownerId: PAD, name: "Jesse's iPad", kind: "iphone", form: "ipad" };
@@ -119,14 +119,6 @@ describe("a library with an iPad page", () => {
     expect(pageKindOf(page, home)).toBe("ipad");
   });
 
-  it("offers the iPad its own pages and then the iPhone's, and never a watch's", () => {
-    const rest = restFor(lib, PAD, "pages", pad);
-    const kinds = rest.map((p) => p.deviceKind);
-    expect(kinds).not.toContain("watch");
-    expect(kinds).toEqual([...kinds].sort((a, b) => (a === b ? 0 : a === "ipad" ? -1 : 1)));
-    expect(restFor(lib, PHONE, "pages", phone).some((p) => p.deviceKind === "ipad")).toBe(false);
-  });
-
   it("opens the iPhone's pages from an iPad page, and never the other way", () => {
     const three = withPadPage();
     const other = Object.keys(three.pages).find((id) => id !== PAGE1)!;
@@ -158,8 +150,6 @@ describe("new pages with an iPad in the home", () => {
   it("makes one of each kind for all three, and the iPad's with its columns", () => {
     expect(newPageKinds(form({ forKind: "both" }), ctx, home)).toEqual(["iphone", "ipad", "watch"]);
     expect(newPageKinds(form({ forKind: "both" }), ctx, DEVICES)).toEqual(["iphone", "watch"]);
-    expect(newPageSummary(form({ forKind: "both", owners: [CHEN, PHONE, PAD] }), ctx, home))
-      .toBe("Garage, a page for the watch, one for the iPhone and one for the iPad, on 3 devices.");
     expect(newPageOfKind("a", "Garage", "ipad")).toMatchObject({ columns: 36, fitToScreen: true, tileGap: "large", items: [] });
     expect(Object.keys(newPageOfKind("a", "Garage", "iphone"))).not.toContain("columns");
   });

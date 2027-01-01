@@ -173,15 +173,6 @@ export function compNoun(kind: "watch" | "iphone", n: number): string {
   return n === 1 ? "complication" : "complications";
 }
 
-/** The line under a focused device's board, when designs of the other kind
- * are left out: a watch cannot show an iPhone's widgets, nor the other way. */
-export function compLeftOutText(kind: "watch" | "iphone", n: number): string | undefined {
-  if (n === 0) return undefined;
-  return kind === "watch"
-    ? `${n} ${generalCopy("iPhone", "phone")} ${n === 1 ? "widget is" : "widgets are"} not listed: a watch cannot show ${n === 1 ? "it" : "them"}.`
-    : `${n} watch ${n === 1 ? "complication is" : "complications are"} not listed: ${generalCopy("an iPhone", "a phone")} cannot show ${n === 1 ? "it" : "them"}.`;
-}
-
 /** Where the tab remembers Board or Cards. */
 export const COMP_VIEW_STORE_KEY = "wrist-assistant:complications-view";
 

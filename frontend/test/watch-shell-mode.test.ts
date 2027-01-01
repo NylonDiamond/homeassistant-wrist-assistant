@@ -139,11 +139,10 @@ describe("the HTTP actions screen, shared by every watch", () => {
     return { el, bar: barOf(flat((el.render as () => unknown).call(el))) };
   }
 
-  it("has no watch picker, goes back to Shared, and says in ··· that it is shared, with the way to Camera framing", () => {
+  it("has no watch picker and no Back, as the Library is beside it, and says in ··· that it is shared, with the way to Camera framing", () => {
     const { el, bar } = shared();
     expect(bar).toContain(`class="wa-bar`);
-    expect(bar).toContain("tb-back");
-    expect(bar).toContain("<span>Shared</span>");
+    expect(bar).not.toContain("tb-back");
     expect(bar).toContain(">HTTP actions</h2>");
     expect(bar).not.toContain(">Complications</span>");
     expect(bar).not.toMatch(/watch-picker/);

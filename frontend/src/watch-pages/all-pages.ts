@@ -8,30 +8,21 @@
 // its page in a device's page editor, or a status page in its status pages
 // editor (`openDevice`).
 //
-// The tab draws the board (`library/board.ts`, plan: app repo
-// docs/panel_one_board_plan_2026-10.md, step 3): a row per page, a column
-// per device, a box where the page is. A box writes at once: tick to put the
-// page on that device, untick to take it off. "Cards" in the tool row shows
-// the pictures instead (the page editor's mock, its pages list,
-// docs/page-kinds-mocks-2026-12 in the app repo): the name and tile count,
-// the page in a short dark well, then where it is shown, which opens a box
-// per device (`all-pages-devices.ts`), a ··· menu and Edit. The tool row is
-// iPhone or Watch, All and a chip per device with its count, what is on no
-// device, then Cards or Board. A device's Focus pill focuses its column: that
-// device's pages come first, in its own order, numbered, with a drag handle and
-// Hide here (a save of the device's own record, `all-pages-picks.ts`), then the
-// rest, each with its box to add it. The focus is in the address
-// (`/all-pages/<owner>`), never in storage, so a reload keeps it and a new
-// visit starts on every device.
+// "Pictures" draws a card per page (`library/card.ts`): its picture, its name
+// and tile count, then the devices that show it, which opens a box per device
+// (`all-pages-devices.ts`), and ··· with the rest. "Who has what" draws the
+// board (`library/board.ts`): a row per page, a column per device, a box where
+// the page is. A box writes at once: tick to put the page on that device,
+// untick to take it off. A column's head opens that device's own page, where
+// its pages stand in its order. The tool row holds the kind of device and what
+// is on no device, then the two views and ···. The search is the top bar's.
 //
 // A page is for one kind of device, a watch or an iPhone, and the tab lists
 // one kind at a time (`shownKind`), with only the devices of that kind; a
-// library older than that is one list, with a small icon for the kind. New page
-// is one sheet with what it is for, its devices and where it starts
-// (`new-page-sheet.ts`); Copy to my watch or iPhone makes a page of the other
-// kind (`copy-to-kind-dialog.ts`); a row's "..." and a card's copy
-// button open Make a copy (`make-copy.ts`). Plan: app repo
-// docs/pages_two_screens_plan_2026-11.md, step 3.
+// library older than that is one list. New page is made on a device's own page,
+// so the button asks for which one; New status page makes one here. Copy to my
+// watch or iPhone makes a page of the other kind (`copy-to-kind-dialog.ts`);
+// Make a copy is in ··· (`make-copy.ts`).
 //
 // Multi select (in the ··· menu, or Cmd/Ctrl+click on a card or a row) turns the cards and
 // rows into tick boxes, and a bar under the head, as on the Complications
@@ -45,17 +36,16 @@ import { gateVersion, generalCopy } from "../device-platform.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
+import { repeat } from "lit/directives/repeat.js";
 import { type HassLike, type OwnerSummary, fetchWatchConfig } from "../ha-api.js";
 import { deviceColor, deviceColorsCache } from "../device-colors.js";
 import { type DeviceKind, LIBRARY_UNSUPPORTED_TEXT, keepsPageVersions } from "../library/client.js";
 import {
   type Library,
   type LibraryItem,
-  type LibraryPick,
   countFor,
   hasItem,
   holdsRecord,
-  itemFitsKind,
   libraryItem,
   libraryItems,
   pageForKind,
@@ -63,56 +53,40 @@ import {
   pagesDocumentFor,
   sameId,
 } from "../library/model.js";
-import { renderPageRowPicture, renderStatusRowPicture, rowPictureStyles } from "../library/row-picture.js";
-import { LibraryController, type LibraryStore } from "../library/store.js";
+import { PAD_WIDER, renderPageRowPicture, renderStatusRowPicture, rowPictureStyles } from "../library/row-picture.js";
+import { LibraryController } from "../library/store.js";
+import { type CardGrid, WATCH_WELL_SIDE, WATCH_WELL_TOP, cardGrid, cardGridStyle, libraryCardStyles, libraryToolsStyles, renderLibraryCard } from "../library/card.js";
 import { PagePhotoStore } from "./page-photo-store.js";
 import { PageTextStore } from "./page-text-store.js";
 import type { OneLookPhotoLight } from "./one-look/glow.js";
-import { type BoardCell, type BoardColumn, type BoardDrag, type BoardMenuItem, type BoardRow, type BoardSection, COMPACT_PICTURE_PX, type DeviceOwnScreen, type ListView,
-  SAVED_FLASH_MS, WideWatch, boardBoxTitle, boardColumnBlock, boardDensity, boardStackStyles, boardStyles, noteViewPick, phoneView, renderBoard, renderDensitySwitch, renderFocusBanner, renderViewSwitch, setBoardDensity } from "../library/board.js";
+import { type BoardCell, type BoardColumn, type BoardMenuItem, type BoardRow, type BoardSection, COMPACT_PICTURE_PX, type ListView,
+  WideWatch, boardBoxTitle, boardColumnBlock, boardDensity, boardStackStyles, boardStyles, noteViewPick, phoneView, renderBoard, renderDensitySwitch, renderViewSwitch, setBoardDensity } from "../library/board.js";
 import { type TicksInput, libraryTicksStyles, tickChips } from "../library/ticks.js";
 import { type IconProvider, REFERENCE_CASE } from "../renderer.js";
 import { renderTeachCard, teachStyles } from "../teach-loop.js";
-import { drawnAs, holdsKind, isPad, isPadPage, kindIcon, ownPageKind, pageKindFor, pageKindFrom } from "../page-kind.js";
+import { drawnAs, holdsKind, isPad, isPadPage, kindIcon, ownPageKind, pageKindFrom } from "../page-kind.js";
 import { uiIcon } from "../ui-icons.js";
-import { SHELF_TAB, deviceTabsStyles, focusedOnBoard, libraryDeviceTabs, newPageAsked, noteBoardFocus, pickShelf, shelfPicked, takeNewPageAsked } from "../library/device-tabs.js";
-import { menuDevicesStyles, menuDevicesWord, renderDeviceDots } from "../watch-menus/menu-device-pick.js";
+import { deviceTabsStyles, newPageAsked, pickShelf, shelfPicked, takeNewPageAsked } from "../library/device-tabs.js";
+import { menuDevicesStyles } from "../watch-menus/menu-device-pick.js";
 import { pageDevicesStyles, renderPageDevicesList } from "./all-pages-devices.js";
 import { watchFrameStyles } from "../watch-frame.js";
 import { keptStatusPagesDraft } from "../watch-status-pages/draft.js";
 import { renderStatusPagePicture, statusPagesViewStyles } from "../watch-status-pages/view.js";
 import {
-  ALL_FILTER,
   type CardKind,
-  type DeviceView,
-  type PagesFilter,
   aCard,
-  allPagesLead,
   cardDetail,
   cardNoun,
   cardsTitle,
-  deviceView,
-  dropChange,
   emptyLibraryText,
   emptyText,
   footText,
-  inOrder,
-  movedOrder,
-  newCardAdminText,
-  noPicksText,
-  onDeviceTitle,
   libraryEditTitle,
   forKindText,
   openDevice,
   otherKindText,
-  orderHint,
   peekWhereText,
-  resolveFilter,
-  restHint,
-  restTitle,
-  showsRest,
   shownItems,
-  allOfKindText,
   hasSplitPages,
   noPagesOfKindText,
   pageKindShown,
@@ -120,7 +94,7 @@ import {
   pageKindsHere,
   splitPagesText,
 } from "./all-pages-model.js";
-import { deleteLater, laterKey, sayDone } from "../delete-later.js";
+import { deleteLater, laterKey } from "../delete-later.js";
 import {
   bulkResultText,
   countText,
@@ -136,65 +110,37 @@ import {
 } from "./all-pages-bulk.js";
 import { type PickChange, changeDevicePicks, picksDirtyText } from "./all-pages-picks.js";
 import { pagesBulkIO, picksIO } from "./all-pages-io.js";
-import { mayAddFirst, mayAddFirstToAny, mayMakeFirst, renderLibraryWaitOuts } from "../move-wait-out.js";
+import { mayAddFirst, mayMakeFirst, renderLibraryWaitOuts } from "../move-wait-out.js";
 import { NO_ICONS as NO_PICTURE_ICONS } from "./editor-host.js";
 import { keptWatchPagesDraft } from "./kept.js";
-import { type LinkDevice, type PagesRecordFacts, hasBothKinds, joinWords, kindWord, anyNeedsUpdate, awaitingMove, devicesWaitText, deviceWordOf, freePlanText, linkDevicesOf, waitingEmptyText, waitingLibraryText, waitingPhoneMoves } from "./devices.js";
+import { type LinkDevice, type PagesRecordFacts, hasBothKinds, kindWord, anyNeedsUpdate, awaitingMove, devicesWaitText, freePlanText, linkDevicesOf, waitingLibraryText, waitingPhoneMoves } from "./devices.js";
 import { type UntickAsk, askUntick, tickItem } from "./library-editing-io.js";
 import { libraryListStyles } from "./library-list-styles.js";
 import { listTabStyles } from "./list-tab-styles.js";
-import { type WatchPage, isSmartWatchPage, tileLabel, watchPageName, watchPageTiles, watchPagesOf, watchScreenPage } from "./model.js";
+import { type WatchPage, isSmartWatchPage, tileLabel, watchPageTiles, watchPagesOf, watchScreenPage } from "./model.js";
 import { watchSkippedTileNames } from "./phone-tiles-model.js";
 import { newWatchPage, newWatchPageName } from "./edit.js";
-import { checkWatchPages, checkWatchPagesValues, withRequiredTileKeys } from "./merge.js";
 import { newMapWatchPage, watchMapPageFloorId, watchMapPageRefusal } from "./map-page.js";
 import { type HomeMapDocument } from "../home-map/model.js";
 import { homeMapRead } from "../home-map/store.js";
+import { deviceShape } from "../device-column.js";
 import { newId } from "../model.js";
-import { DELETE_EVERY_DEVICE, DELETE_THIS_DEVICE, rememberPreview } from "../library/item-mode.js";
+import { rememberPreview } from "../library/item-mode.js";
 import { type NewItemForm, type NewPreview, newItemDialogStyles, openNewItemDialog, renderNewItemDialog } from "../library/new-dialog.js";
 import { newStatusPage, nextStatusPageName } from "../watch-status-pages/model.js";
 import { renderWatchPagePreview, renderWatchPageTitle, watchPagePreviewStyles, watchPreviewLayout, watchReflowPage, watchSkippedTilesLayout } from "./preview.js";
-import type { HassConnectionEvents } from "./page-editor.js";
 import { type WatchPagesNote, watchCommandError } from "./save-note.js";
 import { COPY_NEEDS_TWO_TEXT, type CopyForm, copyDevices, copyDialogStyles, newCopyForm, openCopyDialog, renderCopyDialog, runCopy, tickCopyForm } from "./make-copy.js";
-import { libraryErrorText } from "../library/client.js";
 import { phoneDrawsLight } from "../phone-frame.js";
-import { copyFromKinds, copyTargets, copyToKindLabel, shownOnText } from "./copy-to-kind.js";
+import { copyFromKinds, copyTargets, copyToKindLabel } from "./copy-to-kind.js";
 import { PAGE_VERSIONS_WORDS, PageVersionsDialog, pageVersionsStyles } from "./page-versions.js";
 import { CopyToKindDialogs, copyToKindStyles } from "./copy-to-kind-dialog.js";
 import { resolvePageStyles } from "./page-styles.js";
-import { type ReadyChoices, type ReadyLivePage, type ReadySpeaker, dressReadyPage, fetchReadyChoices, fetchReadyPage } from "./ready-page.js";
-import { isOnlyPad, readyAsk, readyOrder, readyPick, readyPictureWidth } from "./ready-pages.js";
 import {
-  type NewPageForm,
-  type NewPageStart,
-  newPageAsk,
-  roomAreas,
-  tickSpeaker,
-  keepNewPageDevices,
-  NEW_PAGE_LAST_HINT,
-  NEW_PAGE_PAIRED_HINT,
-  lastNewPageDevices,
-  newPageDocument,
-  newPageForm,
-  newPageFor,
   newPageOfKind,
-  newPageOwners,
-  newPageOwnersByKind,
-  newPageRefusal,
-  newPageKinds,
-  newPageCrossesKind,
-  type NewPageContext,
   newPageSheetStyles,
-  openNewPageSheet,
-  renderNewPageSheet,
-  tickNewPageDevice,
-  tickRoomEntity,
-  roomEntities,
-  startNewPage,
 } from "./new-page-sheet.js";
-import { autoPicks, missingEntities, pageEntityIds, pageShareFileName, pageShareText, parsePageShare } from "./page-share.js";
+import { pageEntityIds, pageShareFileName, pageShareText } from "./page-share.js";
 import { type SharePageForm, openSharePageDialog, renderSharePageDialog, sharePageDialogStyles } from "./share-page-dialog.js";
 
 /** How wide a card's picture of its page is, in CSS pixels. */
@@ -205,16 +151,6 @@ const PIC_W = 200;
 const PIC_MAX_H = 232;
 /** How wide an iPhone page's picture is, in CSS pixels. */
 const PHONE_PIC_W = 190;
-/** The same on a page's card, which has one page's picture in a short well: a
- * watch's inside its case, and an iPhone's. */
-const CARD_WATCH_W = 122;
-const CARD_PHONE_W = 126;
-/** What an iPad page asks for there, to stand clear of the card's edges once it
- * is drawn as wide as it is (`PAD_WIDER`). */
-const CARD_PAD_W = 110;
-/** The same in the iPad's own list, whose cards are wider (`.ap-grid.pads`). */
-const PADS_CARD_W = 182;
-const CARD_PIC_MAX_H = 206;
 /** The room kept above the top tile and under the lowest, in points. */
 const PIC_PAD_PT = 6;
 
@@ -260,10 +196,6 @@ const VIEW_STORE_KEYS: Record<CardKind, string> = {
 const KIND_STORE_KEY = "wrist-assistant-panel.all-pages.device-kind";
 /** The line about pages that were split, once closed in this browser. */
 const SPLIT_NOTE_KEY = "wrist-assistant-panel.split-pages-seen";
-
-/** Which picture of a ready-made page: the device it is laid out for and what
- * was asked of Home Assistant. */
-const readyShotKey = (kind: DeviceKind, ask: ReturnType<typeof readyAsk>): string => [kind, ask.kind, ask.area_id ?? ask.entity_ids?.join() ?? ""].join("|");
 
 /** A word this browser keeps, or this panel while storage is off. */
 const heldWords = new Map<string, string>();
@@ -341,9 +273,6 @@ function keepView(cards: CardKind, change: Partial<KeptView>): void {
 const dirtyHere = (ownerId: string, kind: CardKind = "pages"): boolean =>
   (kind === "status_pages" ? keptStatusPagesDraft(ownerId)?.dirty : keptWatchPagesDraft(ownerId)?.dirty) ?? false;
 
-/** A row's key on a device tab: the device and the item. */
-const rowKey = (ownerId: string, id: string): string => `${ownerId}|${id.toUpperCase()}`;
-
 export class WaAllPages extends LitElement {
   /** What the tab lists: pages (the Pages tab), or status pages (the
    * Status pages tab). */
@@ -356,43 +285,18 @@ export class WaAllPages extends LitElement {
   /** Open an item in the one editor, its editor's library mode, with the
    * focused device when there is one. */
   @property({ attribute: false }) onOpenLibrary?: (kind: CardKind, id: string, from?: string) => void;
-  /** The focused device, by owner id: the address's (`/all-pages/<owner>`). */
-  @property({ attribute: false }) focusOwner?: string;
-  /** Focus a device's column, or with undefined every device: the host
-   * moves to that address. */
-  @property({ attribute: false }) onFocus?: (ownerId: string | undefined) => void;
-  /** Open one of a device's own screens: Settings, Rooms or Voice. */
-  @property({ attribute: false }) onOpenScreen?: (ownerId: string, kind: "watch" | "iphone", screen: DeviceOwnScreen) => void;
-  /** Drawn inside Home's "All devices" (plan step 6): the board alone,
-   * with no head, title or New, under the host's one search. */
-  @property({ type: Boolean, reflect: true }) embedded = false;
-  /** The host's search, when embedded. */
+  /** New page on a device: its own page, with the form open. */
+  @property({ attribute: false }) onNewPage?: (ownerId: string) => void;
+  /** Open a device's own page, at this list: where its order is. */
+  @property({ attribute: false }) onDevice?: (ownerId: string) => void;
+  /** What the search in the top bar holds. */
   @property({ attribute: false }) searchText = "";
 
-  @state() private search = "";
   /** New page's dialog, open: a name for a page the library gets and no
    * device has yet, and the device kind its editor opens on. */
   @state() private newForm?: NewItemForm;
-  /** New page's sheet on the Pages tab, open (`new-page-sheet.ts`): the
-   * name, the devices and where it starts. */
-  @state() private pageForm?: NewPageForm;
-  /** What this home can fill, asked once each time New page opens. */
-  private choices?: Promise<ReadyChoices>;
-  /** They are those for a page only an iPad gets, which are a few more. */
-  private choicesForPad = false;
-  /** The ready-made pages New page offers; undefined until Home Assistant
-   * answered, none when it could not. */
-  @state() private readyPages?: readonly ReadyLivePage[];
-  /** The answer they are from. */
-  private readyFrom?: Promise<ReadyChoices>;
-  /** Those pages as Home Assistant lays them out for this home, for their
-   * pictures (`readyShotKey`); null for one it could not. */
-  private readonly readyShots = new Map<string, WatchPage | null>();
-  private readingShots = false;
-  /** What tells New page's sheet that Home Assistant is back. */
-  private readyConnection?: HassConnectionEvents;
-  /** The home as it was when New page opened: its pictures stand still. */
-  private shotStates?: HassLike["states"];
+  /** New page's "For which device?", open. */
+  @state() private askWhere = false;
   /** Make a copy's dialog, open on one page (`make-copy.ts`). */
   @state() private copyForm?: CopyForm;
   /** Share page's dialog, open on one page (`share-page-dialog.ts`). */
@@ -440,13 +344,6 @@ export class WaAllPages extends LitElement {
    * one said. */
   @state() private picksBusy = false;
   @state() private picksNote?: WatchPagesNote;
-  /** The order a drag asked for, shown until the read after its save. */
-  @state() private orderAsked?: { ownerId: string; kind: CardKind; ids: string[] };
-  /** Hide here or Show here asked, by `rowKey`, until the read after. */
-  @state() private hiddenAsked: ReadonlyMap<string, boolean> = new Map();
-  /** The row being dragged, and the one it is over. */
-  @state() private dragId?: string;
-  @state() private overId?: string;
   /** Which devices said they are on the free plan, as their pages record
    * last said. */
   @state() private freeFacts: ReadonlyMap<string, boolean> = new Map();
@@ -508,18 +405,18 @@ export class WaAllPages extends LitElement {
     super.disconnectedCallback();
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("pointerdown", this.onWindowPointerDown, true);
-    this.stopListeningForReconnect();
     clearTimeout(this.savedTimer);
   }
 
   /** A press outside a card's open list of devices, or outside the ···
    * menu, closes it. */
   private onWindowPointerDown = (e: PointerEvent): void => {
-    if (this.devicesOpen === undefined && !this.moreOpen && this.cardMenu === undefined) return;
+    if (this.devicesOpen === undefined && !this.moreOpen && this.cardMenu === undefined && !this.askWhere) return;
     const path = e.composedPath();
     const inside = (cls: string) => path.some((n) => n instanceof HTMLElement && n.classList.contains(cls));
     if (this.devicesOpen !== undefined && !inside("ap-on-w")) this.devicesOpen = undefined;
     if (this.moreOpen && !inside("ap-more-w")) this.moreOpen = false;
+    if (this.askWhere && !inside("ap-new")) this.askWhere = false;
     if (this.cardMenu !== undefined && !inside("ap-menu-w")) this.cardMenu = undefined;
   };
 
@@ -527,27 +424,18 @@ export class WaAllPages extends LitElement {
     // Told to list the other kind: what was open, picked or typed was of the
     // old one.
     if (changed.has("kind") && changed.get("kind") !== undefined) this.kindChanged();
-    // Focused on another device: a selection belongs to every device.
-    // On Cards a device is only a filter: the picks it hides drop out.
-    if (changed.has("focusOwner")) {
-      // The switch follows the device, and stays there after it.
-      const focused = this.filterDevice();
-      if (focused !== undefined && this.kind === "pages") holdWord(KIND_STORE_KEY, ownPageKind(focused));
-      if (this.view === "board" && this.focusOwner !== undefined) this.endSelect(true);
-      else this.pruneSelected();
-    }
-    if (this.embedded && changed.has("searchText")) this.search = this.searchText;
+    // The picks a search hides drop out.
+    if (changed.has("searchText")) this.pruneSelected();
     // The board's pages say where a device on the free plan shows only its
     // first page.
     if (this.kind === "pages") for (const d of this.devices) if (!this.freeAsked.has(d.ownerId)) void this.readFree(d.ownerId);
     this.openNewPageAsked();
   }
 
-  /** What next's New page: the form at once, with that watch ticked, as soon
-   * as the watch is listed and the library read. Someone who may not make a
-   * page, or a watch that cannot be ticked yet, gets the top right New page. */
+  /** New status page asked for from elsewhere: made on that device at once,
+   * as soon as it is listed and the library read. */
   private openNewPageAsked(): void {
-    if (this.embedded || (this.kind !== "pages" && this.kind !== "status_pages")) return;
+    if (this.kind !== "status_pages") return;
     const asked = newPageAsked(this.kind);
     if (asked === undefined) return;
     const readState = this.lib.readState;
@@ -561,19 +449,14 @@ export class WaAllPages extends LitElement {
     takeNewPageAsked();
     // A status page is made at once on the device, and opened, as the
     // focused board's own New status page does.
-    if (this.kind === "status_pages" || !this.mayMake || this.waiting(library).has(device.ownerId)) {
-      void this.newPage(device);
-      return;
-    }
-    this.openPageSheet(this.formFor(device, NEW_PAGE_PAIRED_HINT));
+    void this.newPage(device);
   }
 
   private kindChanged(): void {
     this.kindSeq++;
-    this.search = "";
     this.endSelect(true);
     this.newForm = undefined;
-    this.pageForm = undefined;
+    this.askWhere = false;
     this.copyForm = undefined;
     this.moreOpen = false;
     this.cardMenu = undefined;
@@ -584,28 +467,13 @@ export class WaAllPages extends LitElement {
     this.untickAsk = undefined;
   }
 
-  /** The focused device's owner id, or All: the address's, once the device
-   * is listed. */
-  private get filter(): PagesFilter {
-    return resolveFilter(this.focusOwner, this.devices);
-  }
-
-  /** The focused device, or undefined on every device. */
-  private filterDevice(): LinkDevice | undefined {
-    const filter = this.filter;
-    return filter === ALL_FILTER ? undefined : this.devices.find((d) => d.ownerId === filter);
-  }
-
-  /** Board or Cards, kept for each tab apart (`keptView`). A device's address
-   * follows the view: its tab's cards, or on the board its focused column. A
-   * click on a column's Focus pill always means the column. */
+  /** Board or Cards, kept for each list apart (`keptView`). */
   private get view(): ListView {
-    if (this.embedded || focusedOnBoard(this.kind, this.filterDevice()?.ownerId)) return "board";
     return phoneView(this.kind, keptView(this.kind).view);
   }
 
   /** Whether this tab is wide enough for big row pictures. */
-  private roomy = new WideWatch(this);
+  private roomy = new WideWatch(this, true);
 
   private colorsFor = deviceColorsCache();
 
@@ -616,25 +484,24 @@ export class WaAllPages extends LitElement {
    * one list of them all: the Status pages tab, Home's board, and a library
    * whose pages have no kind yet. */
   private shownKind(library: Library | undefined): DeviceKind | undefined {
-    if (this.kind !== "pages" || this.embedded || library === undefined) return undefined;
-    return pageKindShown(library, this.devices, heldKind(), this.filterDevice());
+    if (this.kind !== "pages" || library === undefined) return undefined;
+    return pageKindShown(library, this.devices, heldKind());
   }
 
   /** The devices the list is about: those of the kind on screen. */
   private listDevices(library: Library | undefined): LinkDevice[] {
     const kind = this.shownKind(library);
-    return kind === undefined ? this.devices : this.devices.filter((d) => holdsKind(d, kind));
+    return kind === undefined || shelfPicked(this.kind) ? this.devices : this.devices.filter((d) => holdsKind(d, kind));
   }
 
-  /** iPhone or Watch, clicked: every device of that kind. */
-  private pickKind(kind: DeviceKind): void {
-    holdWord(KIND_STORE_KEY, kind);
-    pickShelf(this.kind, false);
-    noteBoardFocus(this.kind, undefined);
+  /** A filter clicked: the pages for one kind of device, all of them, or
+   * what no device has. */
+  private pickFilter(kind: DeviceKind | "all" | "none"): void {
+    if (kind !== "all" && kind !== "none") holdWord(KIND_STORE_KEY, kind);
+    pickShelf(this.kind, kind === "none");
     this.devicesOpen = undefined;
     this.cardMenu = undefined;
     this.picksNote = undefined;
-    if (this.focusOwner !== undefined) this.onFocus?.(undefined);
     this.pruneSelected();
     this.requestUpdate();
   }
@@ -655,76 +522,28 @@ export class WaAllPages extends LitElement {
 
   // ── acting ─────────────────────────────────────────────────────────────
 
-  /** A column head clicked: that device focused, or every device. */
-  private setFocus(ownerId: string | undefined): void {
-    if (ownerId !== undefined) this.endSelect(true);
-    this.picksNote = undefined;
-    noteBoardFocus(this.kind, ownerId);
-    this.onFocus?.(ownerId);
-  }
-
-  /** Board or Cards, remembered. A device's tab stays on: Cards draws its
-   * cards, Board its focused column. */
+  /** Pictures or Who has what, remembered. */
   private setView(view: ListView): void {
     noteViewPick(this.kind, view);
     keepView(this.kind, { view });
-    if (view === "cards") noteBoardFocus(this.kind, undefined);
     this.requestUpdate();
   }
 
-  /** A device tab, All, or Not on a device, clicked over the cards. */
-  private pickTab(key: string): void {
-    pickShelf(this.kind, key === SHELF_TAB);
-    this.onFocus?.(key === ALL_FILTER || key === SHELF_TAB ? undefined : key);
-    this.pruneSelected();
-    this.requestUpdate();
-  }
-
-  /** The tab on screen over the cards. */
-  private currentTab(): string {
-    return this.filterDevice()?.ownerId ?? (shelfPicked(this.kind) ? SHELF_TAB : ALL_FILTER);
-  }
-
-  /**
-   * The tool row's devices, the Menus tab's (mock "Pages tab"): All, then a
-   * chip per device in its color with how many it has, then what is on no
-   * device, in amber, set apart. The chips scroll sideways when they do not
-   * fit.
-   */
-  private renderTabs(library: Library, devices: readonly LinkDevice[]): TemplateResult {
-    const current = this.currentTab();
-    const kind = this.shownKind(library);
-    const items = shownItems(library, this.kind, "", kind);
-    const tabs = libraryDeviceTabs({
-      devices, current, total: items.length,
-      countOf: (ownerId) => countFor(library, ownerId, this.kind),
-      shelved: items.filter((e) => e.owners.length === 0).length,
-    });
-    const chip = (key: string, label: string, count: number | undefined, extra = "") => {
-      const on = key === current;
-      const color = key === ALL_FILTER || key === SHELF_TAB ? undefined : this.colorOf(key);
-      return html`<button type="button" role="tab" class="ap-chip ${extra} ${on ? "on" : ""}" id=${`pk-tab-${key}`} data-tab=${key}
-        aria-selected=${on ? "true" : "false"} aria-controls="pk-tabpanel" style=${color === undefined ? nothing : `--dc:${color}`}
-        @click=${() => this.pickTab(key)}>${color === undefined ? nothing : html`<i class="ap-chip-dot" aria-hidden="true"></i>`}<span class="ap-chip-name">${label}</span>${count === undefined ? nothing : html`<b class="ap-chip-n">${count}</b>`}</button>`;
-    };
-    const shelf = tabs.find((t) => t.key === SHELF_TAB);
-    return html`<div class="ap-tabs" role="tablist" aria-label="Devices">
-      <div class="ap-chips">${tabs.filter((t) => t.key !== SHELF_TAB).map((t) => (t.key === ALL_FILTER && kind !== undefined
-        // The switch beside it says how many there are.
-        ? chip(t.key, allOfKindText(kind, this.devices), undefined) : chip(t.key, t.label, t.count)))}</div>
-      ${shelf === undefined ? nothing : chip(SHELF_TAB, `${shelf.count} not on a device`, undefined, "amber")}
-    </div>`;
-  }
-
-  /** iPhone or Watch, each with how many pages it has (the mock's list). None
-   * in a home with only one of them. */
-  private renderKindSwitch(library: Library): TemplateResult | typeof nothing {
+  /** What to list: the pages for each kind of device the home has, or every
+   * status page, then what is on no device. */
+  private renderFilters(library: Library): TemplateResult {
     const now = this.shownKind(library);
-    const kinds = pageKindsHere(library, this.devices);
-    if (now === undefined || kinds.length < 2) return nothing;
-    return html`<div class="ap-kinds" role="group" aria-label="Pages for">${kinds.map((kind) => html`<button type="button"
-      class="ap-kind-opt ${kind === now ? "on" : ""}" data-page-kind=${kind} aria-pressed=${kind === now ? "true" : "false"}
-      @click=${() => this.pickKind(kind)}>${uiIcon(kindIcon(kind))}<span>${pageKindTitle(kind, this.devices)}</span><small>${library.pages.filter((p) => itemFitsKind(p, kind)).length}</small></button>`)}</div>`;
+    const shelf = shelfPicked(this.kind);
+    const all = shownItems(library, this.kind, this.searchText);
+    const shelved = all.filter((e) => e.owners.length === 0).length;
+    const pill = (id: DeviceKind | "all" | "none", label: string, count: number, kind?: DeviceKind) => {
+      const on = id === "none" ? shelf : !shelf && (id === "all" || id === now);
+      return html`<button type="button" class="lt-pill ${on ? "on" : ""}" data-page-kind=${id} aria-pressed=${on ? "true" : "false"}
+        @click=${() => this.pickFilter(id)}>${kind === undefined ? nothing : deviceShape(drawnAs(kind), kind === "ipad")}${label}<small>${count}</small></button>`;
+    };
+    return html`<div class="lt-pills" role="group" aria-label="What to list">${now === undefined ? pill("all", "All", all.length)
+      : pageKindsHere(library, this.devices).map((kind) => pill(kind, pageKindTitle(kind, this.devices), shownItems(library, this.kind, this.searchText, kind).length, kind))}
+      ${shelf || libraryItems(library, this.kind).some((e) => e.owners.length === 0) ? pill("none", "Not on a device", shelved) : nothing}</div>`;
   }
 
   /** The line a home sees once after its pages for both kinds became two. */
@@ -733,18 +552,6 @@ export class WaAllPages extends LitElement {
     return html`<div class="ap-split" role="status"><span>${splitPagesText(this.devices)}</span>
       <button type="button" class="ap-split-x" title="Close" aria-label="Close"
         @click=${() => { holdWord(SPLIT_NOTE_KEY, "1"); this.requestUpdate(); }}>${uiIcon("close")}</button></div>`;
-  }
-
-  /** "Saved", beside the head, for a moment. */
-  private flashSaved(): void {
-    clearTimeout(this.savedTimer);
-    this.saved = true;
-    this.savedTimer = setTimeout(() => { this.saved = false; }, SAVED_FLASH_MS);
-  }
-
-  private setSearch(search: string): void {
-    this.search = search;
-    this.pruneSelected();
   }
 
   /**
@@ -798,230 +605,31 @@ export class WaAllPages extends LitElement {
   /** Open New page's dialog, named as the app names the next page and set
    * to preview on a watch, or close it. */
   private toggleNew(): void {
-    if (this.newForm?.busy || this.pageForm?.busy) return;
-    if (this.newForm !== undefined || this.pageForm !== undefined) {
+    if (this.newForm?.busy) return;
+    if (this.newForm !== undefined) {
       this.newForm = undefined;
-      this.pageForm = undefined;
       return;
     }
-    if (this.kind === "pages") {
-      // The Pages tab's sheet: the devices ticked as the last new page.
-      const library = this.lib.library;
-      const waiting = library === undefined ? new Set<string>() : this.waiting(library);
-      const kept = lastNewPageDevices();
-      const locked = (id: string) => waiting.has(id);
-      const both = hasBothKinds(this.devices);
-      const owners = both ? newPageOwnersByKind(this.devices, kept, locked) : newPageOwners(this.devices, kept, locked);
-      // For the kind on screen.
-      this.openPageSheet(newPageForm(this.nextCardName(), owners, kept === undefined ? undefined : NEW_PAGE_LAST_HINT, both ? this.shownKind(library) ?? "iphone" : undefined));
+    if (this.kind === "pages" || !this.mayMake) {
+      // A page is made on a device, which is where its picture is: asked for
+      // which, unless there is only one.
+      if (this.devices.length === 1) this.newPageHere(this.devices[0]!);
+      else this.askWhere = !this.askWhere;
       return;
     }
     this.newForm = { name: this.nextCardName(), busy: false, preview: previewKinds(this.devices)[0] };
     void this.updateComplete.then(() => openNewItemDialog(this.renderRoot));
   }
 
-  /** New page's form for one device: it alone ticked, and a page for its
-   * kind. */
-  private formFor(device: LinkDevice, hint?: string): NewPageForm {
-    return newPageForm(this.nextCardName(), [device.ownerId], hint, hasBothKinds(this.devices) ? ownPageKind(device) : undefined);
-  }
-
-  /** New page on a focused device: the sheet with that device ticked, for an
-   * administrator, who may make a page in the library. Anyone else, and a
-   * device that cannot be ticked yet, gets the page on the device at once. */
+  /** New page on one device: a page's form is on that device's own page, for
+   * everyone. A status page is made at once. */
   private newPageHere(device: LinkDevice): void {
-    const library = this.lib.library;
-    if (this.kind !== "pages" || !this.mayMake || library === undefined || this.waiting(library).has(device.ownerId)) {
+    this.askWhere = false;
+    if (this.kind !== "pages" || this.onNewPage === undefined) {
       void this.newPage(device);
       return;
     }
-    if (this.pageForm !== undefined) return;
-    this.openPageSheet(this.formFor(device));
-  }
-
-  /** New page's sheet, open with `form`, and the home read for it. */
-  private openPageSheet(form: NewPageForm): void {
-    this.pageForm = form;
-    this.choices = undefined;
-    this.readyPages = undefined;
-    this.readyShots.clear();
-    this.shotStates = this.hassNow?.states;
-    void this.updateComplete.then(() => openNewPageSheet(this.renderRoot));
-    const connection = this.hassNow?.connection as unknown as HassConnectionEvents | undefined;
-    this.stopListeningForReconnect();
-    connection?.addEventListener?.("ready", this.askHome);
-    this.readyConnection = connection;
-    this.askHome();
-  }
-
-  private stopListeningForReconnect(): void {
-    this.readyConnection?.removeEventListener?.("ready", this.askHome);
-    this.readyConnection = undefined;
-  }
-
-  /** What New page's sheet needs of the home: asked when it opens, and what
-   * could not be answered again when a page is picked and when Home Assistant
-   * is back. */
-  private askHome = (): void => {
-    if (this.pageForm === undefined) return this.stopListeningForReconnect();
-    const forPad = isOnlyPad(newPageKinds(this.pageForm, this.pageSheetContext(), this.devices));
-    if (forPad !== this.choicesForPad) {
-      this.choicesForPad = forPad;
-      this.choices = undefined;
-      this.readyPages = undefined;
-    }
-    for (const [key, shot] of this.readyShots) if (shot === null) this.readyShots.delete(key);
-    const asked = this.askChoices();
-    if (asked === undefined || asked === this.readyFrom) {
-      void this.readShots();
-      return;
-    }
-    asked.then((answer) => {
-      if (this.pageForm === undefined || this.choices !== asked) return;
-      this.readyFrom = asked;
-      this.readyPages = answer.pages ?? [];
-      // One that only an iPad has, picked before the page was for more.
-      const { ready, ...others } = this.pageForm;
-      if (ready !== undefined && !this.readyPages.some((page) => page.kind === ready)) this.pageForm = others;
-      // Music was picked while nothing answered.
-      if (this.pageForm.start === "music" && this.pageForm.speakers === undefined) {
-        const { note: _note, ...form } = this.pageForm;
-        this.pageForm = { ...form, speakers: answer.speakers };
-      }
-      void this.readShots();
-    }, () => {
-      if (this.choices === undefined) this.readyPages ??= [];
-    });
-  };
-
-  /** What this home can fill, asked once while the sheet is open. A failed
-   * answer is not kept. */
-  private askChoices(): Promise<ReadyChoices> | undefined {
-    if (this.choices === undefined && this.hassNow !== undefined) {
-      const asked = fetchReadyChoices(this.hassNow, this.choicesForPad);
-      this.choices = asked;
-      asked.catch(() => { if (this.choices === asked) this.choices = undefined; });
-    }
-    return this.choices;
-  }
-
-  /** The ready-made pages laid out for their pictures, one after the other,
-   * the one picked first; more once the form asks for others. */
-  private async readShots(): Promise<void> {
-    if (this.readingShots) return;
-    this.readingShots = true;
-    try {
-      for (;;) {
-        const form = this.pageForm;
-        const hass = this.hassNow;
-        const pages = readyOrder(this.readyPages ?? []).filter((page) => page.ready);
-        if (form === undefined || hass === undefined) return;
-        const kinds = newPageKinds(form, this.pageSheetContext(), this.devices);
-        const next = [...pages.filter((page) => page.kind === form.ready), ...pages]
-          .flatMap((page) => kinds.map((kind) => ({ kind, ask: readyAsk(page, form.readyPicks), name: page.name })))
-          .find(({ kind, ask }) => !this.readyShots.has(readyShotKey(kind, ask)));
-        if (next === undefined) return;
-        let page: WatchPage | null = null;
-        const choices = this.choices;
-        try {
-          page = dressReadyPage(await fetchReadyPage(hass, { ...next.ask, name: next.name, page_id: newId(), device_kind: next.kind }), { states: hass.states, ...(hass.entities === undefined ? {} : { entities: hass.entities }) });
-        } catch {
-          // No picture; making the page says what is wrong.
-        }
-        if (this.choices !== choices) continue;
-        this.readyShots.set(readyShotKey(next.kind, next.ask), page);
-        this.requestUpdate();
-      }
-    } finally {
-      this.readingShots = false;
-    }
-  }
-
-  /** A ready-made page's picture on New page's card. */
-  private readyPicture(form: NewPageForm, page: ReadyLivePage, kind: DeviceKind, both: boolean): TemplateResult | undefined {
-    const shot = this.readyShots.get(readyShotKey(kind, readyAsk(page, form.readyPicks)));
-    if (shot === undefined || shot === null) return undefined;
-    const iphone = drawnAs(kind) === "iphone";
-    return renderPageRowPicture({
-      page: shot, width: readyPictureWidth(kind, both), maxHeight: 150, tick: this.iconsTick, iphone, light: phoneDrawsLight(this.hassNow),
-      ...(this.shotStates === undefined ? {} : { states: this.shotStates }),
-      ...(this.hassNow === undefined ? {} : { home: this.hassNow }),
-      ...(this.icons === undefined ? {} : { icons: this.icons }),
-    });
-  }
-
-  /** What New page's sheet reads: Home Assistant's rooms, the library's
-   * pages and the home's map. */
-  private pageSheetContext(): NewPageContext {
-    const library = this.lib.library;
-    const doc = this.homeMapDoc();
-    const floorId = watchMapPageFloorId(doc);
-    const refusal = watchMapPageRefusal(doc);
-    const pages = library === undefined ? [] : libraryItems(library, "pages");
-    return {
-      ...(this.hassNow === undefined ? {} : { hass: this.hassNow }),
-      pages,
-      devices: this.devices,
-      ...(this.readyPages === undefined ? {} : { ready: this.readyPages }),
-      ...(floorId === undefined ? {} : { mapFloorId: floorId }),
-      ...(refusal === undefined ? {} : { mapRefusal: refusal }),
-    };
-  }
-
-  /**
-   * New page from the sheet: the page made in the library from where it
-   * starts (`newPageDocument`), one for each kind of device ticked
-   * (`newPageKinds`), then put on each ticked device of its kind, then the
-   * first opened in the one editor. The ticks are remembered for the next
-   * new page.
-   */
-  private async makePage(): Promise<void> {
-    const form = this.pageForm;
-    const store = this.lib.store;
-    if (form === undefined || form.busy || store === undefined) return;
-    const ctx = this.pageSheetContext();
-    const refusal = newPageRefusal(form, ctx);
-    if (refusal !== undefined) {
-      this.pageForm = { ...form, note: { kind: "warn", text: form.name.trim() === "" ? `Give the ${cardNoun(this.kind)} a name.` : refusal } };
-      return;
-    }
-    const kinds = newPageKinds(form, ctx, this.devices);
-    // Of an iPad page and an iPhone page made together an iPad gets the first.
-    const ownersOf = (kind: DeviceKind) => form.owners.filter((o) => this.devices.some((d) => pageKindFor(d, kinds) === kind && sameId(o, d.ownerId)));
-    if (!mayAddFirstToAny(this.owners, this.lib.library, kinds.flatMap(ownersOf), "pages")) return;
-    const { note: _dropped, ...asked } = form;
-    this.pageForm = { ...asked, busy: true };
-    const made: { kind: DeviceKind; id: string }[] = [];
-    let left = form.owners;
-    for (const kind of kinds) {
-      const owners = ownersOf(kind);
-      const one = await this.makePageFor(store, form, ctx, kind, owners);
-      if ("text" in one) {
-        // The kind already made keeps its page: the button makes the rest.
-        const word = (k: DeviceKind) => kindWord(k, this.devices);
-        const text = made.length === 0 ? `Not made. ${one.text}`
-          : `The ${joinWords(made.map((m) => `${word(m.kind)}'s`))} ${made.length > 1 ? "pages are" : "page is"} made. The ${word(kind)}'s is not: ${one.text}`;
-        const more = kinds.length - made.length > 1;
-        this.pageForm = {
-          ...form, owners: left, busy: false, note: { kind: "err", text },
-          ...(made.length > 0 && form.forKind !== undefined ? (more ? { made: made.map((m) => m.kind) } : { forKind: kind }) : {}),
-        };
-        return;
-      }
-      made.push({ kind, id: one.id });
-      left = left.filter((o) => !owners.includes(o));
-    }
-    // A pasted page's ticks are not the usual ones: keep those for next time.
-    if (form.start !== "shared") keepNewPageDevices(form.owners);
-    this.pageForm = undefined;
-    const [first, second, ...others] = made;
-    if (first === undefined) return;
-    this.openMade(first.id, first.kind);
-    if (second !== undefined) {
-      const ready = [second, ...others].map((one) => kindWord(one.kind, this.devices));
-      sayDone(`Your ${joinWords(ready)} ${ready.length > 1 ? "pages are" : "page is"} ready too.`,
-        { label: ready.length > 1 ? `Open the ${ready[0]} page` : "Open it", run: () => this.openMade(second.id, second.kind) });
-    }
+    this.onNewPage(device.ownerId);
   }
 
   /** Open a page just made, and leave the tab on its kind for the way back. */
@@ -1029,39 +637,6 @@ export class WaAllPages extends LitElement {
     const made = kind ?? (this.lib.library === undefined ? undefined : libraryItem(this.lib.library, "pages", itemId)?.deviceKind);
     if (made !== undefined) holdWord(KIND_STORE_KEY, made);
     this.onOpenLibrary?.("pages", itemId);
-  }
-
-  /** One of New page's pages, for one kind of device: made, and put on
-   * `owners`. */
-  private async makePageFor(store: LibraryStore, form: NewPageForm, ctx: NewPageContext, kind: DeviceKind, owners: readonly string[]): Promise<{ id: string } | { text: string }> {
-    // From a page of the other kind: Home Assistant copies it across.
-    if (newPageCrossesKind(form, ctx, kind)) {
-      const copied = await store.copyToKind(form.fromPage!, kind, { name: form.name.trim(), ownerIds: owners });
-      return copied.ok ? { id: copied.reply.id } : { text: copied.text };
-    }
-    const id = newId();
-    // Home Assistant lays a Room, Music or ready-made page out.
-    const ask = newPageAsk(form, ctx, id, kind);
-    let laid: WatchPage | undefined;
-    if (ask !== undefined && this.hassNow !== undefined) {
-      try {
-        laid = await fetchReadyPage(this.hassNow, ask);
-      } catch (err) {
-        return { text: libraryErrorText(err) };
-      }
-    }
-    const document = newPageDocument(form, ctx, id, kind, laid);
-    if (document === undefined) return { text: "Home Assistant is not connected." };
-    // A pasted page can come from anywhere: a value the apps cannot read would
-    // stop every page of the device it is put on.
-    const whole = withRequiredTileKeys(document);
-    const problems = laid === undefined ? checkWatchPages(whole) : [];
-    if (laid === undefined && problems.length === 0) problems.push(...checkWatchPagesValues(whole));
-    if (problems.length > 0) return { text: `Something in the page is not right: ${problems.join(" ")}` };
-    const made = await store.createItem("pages", whole, kind);
-    if (!made.ok) return { text: made.text };
-    for (const ownerId of owners) await store.pick(ownerId, "pages", made.reply.id, true);
-    return { id: made.reply.id };
   }
 
   /** Make a copy's dialog for a page, with `ticked` ticked (a device chip's
@@ -1084,54 +659,6 @@ export class WaAllPages extends LitElement {
       entities: pageEntityIds(page, (id) => Object.hasOwn(states, id)).length,
     };
     void this.updateComplete.then(() => openSharePageDialog(this.renderRoot));
-  }
-
-  /** Paste a page's text changed: the picks this home can make itself, and
-   * the shared page's name while the name is still the one made up. */
-  private pastedPage(form: NewPageForm, text: string): NewPageForm {
-    const parsed = parsePageShare(text);
-    if (!parsed.ok) return { ...form, shared: text };
-    const states = this.hassNow?.states ?? {};
-    const picks = { ...autoPicks(missingEntities(parsed.share, states)), ...(form.sharedPicks ?? {}) };
-    const name = form.name.trim() === "" || form.name === this.nextCardName() ? watchPageName(parsed.share.page) : form.name;
-    // The text says what it is for; a click on For after it stays.
-    const forKind = form.forKind !== undefined && text !== form.shared ? parsed.share.deviceKind : undefined;
-    return { ...form, shared: text, sharedPicks: picks, name, ...(forKind === undefined ? {} : { forKind }) };
-  }
-
-  /** Music picked: the home's speakers, asked once, and the name while it is
-   * still the one made up. */
-  private async startPage(form: NewPageForm, start: NewPageStart): Promise<void> {
-    const next = startNewPage(form, start);
-    this.pageForm = start === "music" ? this.namedAs(next, "Music") : next;
-    if (start !== "music" || next.speakers !== undefined || this.hassNow === undefined) return;
-    const { note: _failed, ...asking } = this.pageForm;
-    this.pageForm = asking;
-    this.askHome();
-    let speakers: readonly ReadySpeaker[] | undefined;
-    let note: WatchPagesNote | undefined;
-    try {
-      speakers = (await this.askChoices())?.speakers ?? [];
-    } catch (err) {
-      // Pressed again it asks again (`askChoices`).
-      note = { kind: "err", text: libraryErrorText(err) };
-    }
-    if (this.pageForm !== undefined) this.pageForm = { ...this.pageForm, ...(speakers === undefined ? {} : { speakers }), ...(note === undefined ? {} : { note }) };
-  }
-
-  /** What the sheet calls a ready-made page: its own name, and the page in one
-   * style by that style, as Home Assistant calls it. */
-  private readyName(page: ReadyLivePage, picks: NewPageForm["readyPicks"]): string {
-    const pick = page.ask?.what === "style" ? readyPick(page, picks) : undefined;
-    return page.ask?.options.find((option) => option.id === pick)?.name ?? page.name;
-  }
-
-  /** The form named `name` while its name is one the sheet made up: New Page
-   * N, Music, a room's, a ready-made page's or a style's. */
-  private namedAs(form: NewPageForm, name: string): NewPageForm {
-    const now = form.name.trim();
-    const made = now === "" || now === this.nextCardName() || now === "Music" || this.readyPages?.some((page) => page.name === now || this.readyName(page, form.readyPicks) === now) === true || roomAreas(this.hassNow).some((a) => a.name === now);
-    return made ? { ...form, name } : form;
   }
 
   /** The devices the open copy dialog offers: those that show the page. */
@@ -1159,59 +686,6 @@ export class WaAllPages extends LitElement {
       onMake: () => void this.makeCopy(),
       onOpen: (itemId) => { this.copyForm = undefined; this.onOpenLibrary?.("pages", itemId); },
       onClose: () => { if (!this.copyForm?.busy) this.copyForm = undefined; },
-    });
-  }
-
-  /** New page's sheet, drawn from the tab's form. */
-  private renderPageSheet(form: NewPageForm, devices: readonly LinkDevice[]): TemplateResult {
-    const library = this.lib.library;
-    const waiting = library === undefined ? new Set<string>() : this.waiting(library);
-    const set = (next: NewPageForm) => {
-      this.pageForm = next;
-      if (isOnlyPad(newPageKinds(next, this.pageSheetContext(), this.devices)) === this.choicesForPad) void this.readShots();
-      else this.askHome();
-    };
-    const ctx = this.pageSheetContext();
-    const both = newPageKinds(form, ctx, devices).length > 1;
-    return renderNewPageSheet(form, {
-      ...ctx, devices, readyPicture: (page, kind) => this.readyPicture(form, page, kind, both),
-      readyPictureKey: (page) => `${this.iconsTick} ${phoneDrawsLight(this.hassNow)} ${newPageKinds(form, ctx, devices).map((kind) => this.readyShots.has(readyShotKey(kind, readyAsk(page, form.readyPicks)))).join()}`, colorOf: this.colorOf, ...(this.icons === undefined ? {} : { icons: this.icons }),
-      locked: (ownerId) => {
-        if (!waiting.has(ownerId)) return undefined;
-        const device = devices.find((d) => d.ownerId === ownerId);
-        return devicesWaitText(device?.appVersion, device?.phoneMoves);
-      },
-      waitOuts: library === undefined ? nothing : renderLibraryWaitOuts(this.hassNow, this.owners, library, "pages"),
-    }, {
-      onName: (name) => set({ ...form, name }),
-      onFor: (forKind) => set(newPageFor(form, forKind)),
-      onDevice: (ownerId, on) => set(tickNewPageDevice(form, devices, ownerId, on)),
-      onStart: (start) => void this.startPage(form, start),
-      onArea: (areaId) => {
-        const { picked: _picked, ...rest } = form;
-        const room = roomAreas(ctx.hass).find((a) => a.id === areaId)?.name;
-        set(room === undefined ? { ...rest, areaId } : this.namedAs({ ...rest, areaId }, room));
-      },
-      onEntity: (entityId, on) => set(tickRoomEntity(form, roomEntities(ctx.hass, form.areaId), entityId, on)),
-      onSpeaker: (entityId, on) => set(tickSpeaker(form, entityId, on)),
-      onReady: (kind) => {
-        const { note: _note, ...rest } = startNewPage(form, "ready");
-        const page = this.readyPages?.find((one) => one.kind === kind);
-        set(this.namedAs({ ...rest, ready: kind }, page === undefined ? form.name : this.readyName(page, form.readyPicks)));
-        // A picture that could not be made is tried again.
-        this.askHome();
-      },
-      onReadyPick: (kind, id) => {
-        const readyPicks = { ...form.readyPicks, [kind]: id };
-        const page = form.ready === kind ? this.readyPages?.find((one) => one.kind === kind) : undefined;
-        const name = page?.ask?.what === "style" ? this.namedAs(form, this.readyName(page, readyPicks)).name : form.name;
-        set({ ...form, name, readyPicks });
-      },
-      onFromPage: (pageId) => set({ ...form, fromPage: pageId }),
-      onShared: (text) => set(this.pastedPage(form, text)),
-      onSharedPick: (entityId, picked) => set({ ...form, sharedPicks: { ...(form.sharedPicks ?? {}), [entityId]: picked } }),
-      onMake: () => void this.makePage(),
-      onClose: () => { if (!form.busy) this.pageForm = undefined; },
     });
   }
 
@@ -1264,10 +738,9 @@ export class WaAllPages extends LitElement {
   }
 
   /** Open an item in the one editor, the library's, whichever devices have
-   * it (plan step 4). From a focused board the device goes along, so the
-   * editor rings it and Back comes back to that board. */
+   * it. */
   private open(entry: LibraryItem): void {
-    this.onOpenLibrary?.(entry.kind, entry.id, this.focusOwner);
+    this.onOpenLibrary?.(entry.kind, entry.id);
   }
 
   /** A tick: put the item on the device, or take it off, with that device's
@@ -1334,52 +807,6 @@ export class WaAllPages extends LitElement {
     }
   }
 
-  /** A device tab's Hide here, Show here or a move: one save of that
-   * device's record, then the library read again. Not while the device's
-   * editor holds unsaved edits, which the save would land under. */
-  private async changePicks(device: LinkDevice, change: Exclude<PickChange, { add: unknown }>, order?: string[]): Promise<void> {
-    const hass = this.hassNow;
-    const store = this.lib.store;
-    if (hass === undefined || store === undefined || this.picksBusy) return;
-    const kind = this.kind;
-    if (dirtyHere(device.ownerId, kind)) {
-      this.picksNote = { kind: "warn", text: picksDirtyText(kind, device.name) };
-      return;
-    }
-    const view = this.kindSeq;
-    const hide = "hidden" in change;
-    const at = rowKey(device.ownerId, change.id);
-    this.picksBusy = true;
-    this.picksNote = undefined;
-    if (hide) this.hiddenAsked = new Map(this.hiddenAsked).set(at, change.hidden);
-    else if (order !== undefined) this.orderAsked = { ownerId: device.ownerId, kind, ids: movedOrder(order, change.id, change.before) };
-    const asked = this.orderAsked;
-    let note: WatchPagesNote | undefined;
-    try {
-      const result = await changeDevicePicks(picksIO(hass), device.ownerId, kind, this.onRecord(change));
-      if (result.ok) this.flashSaved();
-      if (!result.ok) note = { kind: "err", text: `${hide ? "Not changed" : "Not moved"} on ${device.name}: ${result.message.replace(/\.$/, "")}.` };
-    } catch (err) {
-      note = { kind: "err", text: watchCommandError(err).message };
-    }
-    await store.refresh();
-    this.picksBusy = false;
-    if (hide) {
-      const next = new Map(this.hiddenAsked);
-      next.delete(at);
-      this.hiddenAsked = next;
-    } else if (this.orderAsked === asked) this.orderAsked = undefined;
-    if (view === this.kindSeq) this.picksNote = note;
-  }
-
-  /** A change to a device's own record, which names a page by its page id
-   * where this tab's rows go by the library's. */
-  private onRecord(change: Exclude<PickChange, { add: unknown }>): Exclude<PickChange, { add: unknown }> {
-    const pageId = (id: string) => (this.lib.library === undefined ? id : libraryItem(this.lib.library, this.kind, id)?.pageId ?? id);
-    if ("hidden" in change) return { ...change, id: pageId(change.id) };
-    return { id: pageId(change.id), before: change.before === null ? null : pageId(change.before) };
-  }
-
   /** Escape closes the newest thing open: a card's list of devices, the ···
    * menu, the delete question, then Multi select. */
   private onKeyDown = (e: KeyboardEvent): void => {
@@ -1390,6 +817,9 @@ export class WaAllPages extends LitElement {
     } else if (this.cardMenu !== undefined) {
       e.preventDefault();
       this.cardMenu = undefined;
+    } else if (this.askWhere) {
+      e.preventDefault();
+      this.askWhere = false;
     } else if (this.moreOpen) {
       e.preventDefault();
       this.moreOpen = false;
@@ -1413,38 +843,18 @@ export class WaAllPages extends LitElement {
     return library === undefined ? [] : this.shownOf(library);
   }
 
-  /** The items of the tab on screen under the search. On Cards a device's tab
-   * lists its picks in its own order. The board's every-device list has no tab. */
-  private onTab(library: Library): LibraryItem[] {
-    if (this.view === "cards") {
-      const device = this.filterDevice();
-      if (device !== undefined) return deviceView(library, device, this.kind, this.search).picks.map((p) => p.entry);
-      if (shelfPicked(this.kind)) return shownItems(library, this.kind, this.search, this.shownKind(library)).filter((e) => e.owners.length === 0);
-    }
-    return shownItems(library, this.kind, this.search, this.shownKind(library));
-  }
-
-  /** The library's items on the tab, under the search. */
+  /** The library's items the filter leaves, under the search. */
   private shownOf(library: Library): LibraryItem[] {
-    return this.onTab(library);
+    if (shelfPicked(this.kind)) return shownItems(library, this.kind, this.searchText).filter((e) => e.owners.length === 0);
+    return shownItems(library, this.kind, this.searchText, this.shownKind(library));
   }
 
   /** What the list says with nothing shown. */
   private emptyHere(devices: readonly LinkDevice[]): string {
-    if (this.view === "cards" && this.search.trim() === "") {
-      const device = this.filterDevice();
-      const many = cardNoun(this.kind, 2);
-      const library = this.lib.library;
-      if (device !== undefined) {
-        return library !== undefined && this.waiting(library).has(device.ownerId)
-          ? waitingEmptyText(many, device.name, device.appVersion, device.phoneMoves)
-          : `No ${many} on ${device.name} yet.`;
-      }
-      if (shelfPicked(this.kind)) return `Every ${cardNoun(this.kind)} is on a device.`;
-    }
+    if (this.searchText.trim() === "" && shelfPicked(this.kind)) return `Every ${cardNoun(this.kind)} is on a device.`;
     const kind = this.shownKind(this.lib.library);
-    if (kind !== undefined && this.search.trim() === "") return noPagesOfKindText(kind, this.devices, copyFromKinds(this.lib.library!, kind));
-    return emptyText(devices, this.search, this.kind);
+    if (kind !== undefined && this.searchText.trim() === "") return noPagesOfKindText(kind, this.devices, copyFromKinds(this.lib.library!, kind));
+    return emptyText(devices, this.searchText, this.kind);
   }
 
   /** The picked cards among those shown, in the order shown. */
@@ -1571,28 +981,17 @@ export class WaAllPages extends LitElement {
       @click=${(e: Event) => { e.stopPropagation(); this.itemAsk = itemKey(entry); }}>${uiIcon("delete")}</button>`;
   }
 
-  /**
-   * One item's delete question: what goes with it, then Really delete. On
-   * a focused device that shares it with another, This device (an untick
-   * there) or Every device, as the editor asks. An item a device with
-   * unsaved edits has says so, with only Close.
-   */
-  private renderItemAsk(entry: LibraryItem, devices: readonly LinkDevice[], focus?: LinkDevice): TemplateResult {
+  /** One item's delete question: what goes with it, then Really delete. An
+   * item a device with unsaved edits has says so, with only Close. */
+  private renderItemAsk(entry: LibraryItem, devices: readonly LinkDevice[]): TemplateResult {
     const plan = deletePlan([entry], devices, dirtyHere);
     const ask = deleteAskText(plan, devices);
     const close = () => { this.itemAsk = undefined; };
-    const gone = () => { close(); this.deleteEntries([entry]); };
-    const here = focus !== undefined && entry.owners.some((o) => sameId(o, focus.ownerId)) && entry.owners.some((o) => !sameId(o, focus.ownerId))
-      ? focus : undefined;
     const can = plan.items.length > 0;
     return html`<div class="ap-ask" role="alertdialog" aria-label=${`Delete ${entry.name}?`} @click=${(e: Event) => e.stopPropagation()}>
       <span><b>Delete ${entry.name}?</b> ${ask.body}</span>
       <span class="ap-ask-acts">
-        ${!can ? nothing : here === undefined
-          ? html`<button type="button" class="ap-ask-btn danger" @click=${gone}>Really delete</button>`
-          : html`<button type="button" class="ap-ask-btn danger" title=${`Take it off ${here.name} only`}
-              @click=${() => { close(); void this.tick(entry, here.ownerId, false); }}>${DELETE_THIS_DEVICE}</button>
-            <button type="button" class="ap-ask-btn danger" title="Delete it on every device" @click=${gone}>${DELETE_EVERY_DEVICE}</button>`}
+        ${can ? html`<button type="button" class="ap-ask-btn danger" @click=${() => { close(); this.deleteEntries([entry]); }}>Really delete</button>` : nothing}
         <button type="button" class="ap-ask-btn" @click=${close}>${can ? "Cancel" : "Close"}</button>
       </span>
     </div>`;
@@ -1603,33 +1002,21 @@ export class WaAllPages extends LitElement {
   protected override render(): TemplateResult {
     const devices = this.devices;
     if (devices.length === 0 && !this.ownersReady) return html`<div class="ap-page"><div class="ap-wrap"><p class="ap-empty">Loading…</p></div></div>`;
-    if (this.embedded) return this.renderEmbedded();
     const what = this.kind;
     const library = this.lib.library;
     const readState = this.lib.readState;
-    const device = this.filterDevice();
     const many = cardNoun(what, 2);
     const view = this.view;
-    const lead = library === undefined
-      ? (readState === "unsupported" ? LIBRARY_UNSUPPORTED_TEXT : readState === "failed" ? (this.lib.store?.readError ?? "Could not read the library.") : `Reading the ${many}…`)
-      : allPagesLead(libraryItems(library, what).length, what, devices.some((d) => d.form === "ipad"));
+    const reading = readState === "unsupported" ? LIBRARY_UNSUPPORTED_TEXT : readState === "failed" ? (this.lib.store?.readError ?? "Could not read the library.") : `Reading the ${many}…`;
     const stale = library !== undefined && readState === "failed";
     // iPhone or Watch: the list, its devices and its columns are one kind's.
     const listed = this.listDevices(library);
     return html`<div class="ap-page"><div class="ap-wrap">
       <div class="ap-head">
-        <div class="ap-head-text">
-          <h1>${cardsTitle(what)}</h1>
-          <p class="ap-lead">${lead}</p>
-        </div>
-        <div class="ap-head-acts">
-          ${this.renderSearch()}
-          ${this.renderMore(library, device, view)}
-          ${devices.length === 0 ? nothing : this.renderNew(device, devices)}
-        </div>
+        <h1>${cardsTitle(what)}</h1>
+        ${devices.length === 0 ? nothing : this.renderNew()}
       </div>
       ${this.newForm === undefined ? nothing : this.renderNewDialog(this.newForm, devices)}
-      ${this.pageForm === undefined ? nothing : this.renderPageSheet(this.pageForm, devices)}
       ${this.copyForm === undefined ? nothing : this.renderCopy(this.copyForm)}
       ${this.copyKind.render()}
       ${this.versions.render()}
@@ -1640,39 +1027,22 @@ export class WaAllPages extends LitElement {
       ${stale ? html`<p class="ap-warn" role="status">Could not read the library again: ${this.lib.store?.readError ?? ""} It shows as last read.</p>` : nothing}
       ${library === undefined ? nothing : html`${renderLibraryWaitOuts(this.hassNow, this.owners, library, what)}${this.renderSplitNote(library)}`}
       <div class="ap-surface ${view === "board" ? "on-board" : "on-cards"}" role="region" aria-label=${`Your ${many}`}>
-        ${this.renderTools(library, listed, view)}
+        ${this.renderTools(library, view)}
         ${this.selecting && view !== "board" ? this.renderBar(devices) : nothing}
         <div class="ap-body" id=${view === "cards" ? "pk-tabpanel" : nothing} role=${view === "cards" ? "tabpanel" : nothing}>
-          ${library === undefined ? html`<p class="ap-empty">${lead}</p>`
-            : view === "cards" ? html`${this.renderPicksNote()}${this.renderAll(library, listed)}`
-            : device !== undefined ? this.renderFocus(library, deviceView(library, device, what, this.search), listed)
-            : this.renderBoardAll(library, listed)}
+          ${library === undefined ? html`<p class="ap-empty">${reading}</p>`
+            : html`${this.renderPicksNote()}${view === "cards" ? this.renderAll(library, listed) : this.renderBoardAll(library, listed)}`}
         </div>
-        <p class="ap-foot-line">${footText(what, device, this.selecting && (device === undefined || view === "cards"), view, devices.some(isPad))}</p>
+        ${this.selecting ? html`<p class="ap-foot-line">${footText(what)}</p>` : nothing}
       </div>
     </div></div>`;
   }
 
-  /** Inside Home's "All devices": the board on every device, a box a
-   * tick as on the tab, with "Saved" over it for a moment after a write. */
-  private renderEmbedded(): TemplateResult {
-    const library = this.lib.library;
-    const devices = this.devices;
-    const many = cardNoun(this.kind, 2);
-    const readState = this.lib.readState;
-    if (library === undefined) {
-      const why = readState === "unsupported" ? LIBRARY_UNSUPPORTED_TEXT : readState === "failed" ? (this.lib.store?.readError ?? "Could not read the library.") : `Reading the ${many}…`;
-      return html`<p class="ap-empty">${why}</p>`;
-    }
-    if (devices.length === 0) return html`<p class="ap-empty">No device can have ${many}.</p>`;
-    const body = libraryItems(library, this.kind).length === 0
-      ? html`<p class="ap-empty">No ${many} yet.</p>`
-      : this.renderBoardAll(library, devices);
-    return html`${this.saved ? html`<span class="bd-saved ap-embed-saved" role="status">${uiIcon("check")}<span>Saved</span></span>` : nothing}${renderLibraryWaitOuts(this.hassNow, this.owners, library, this.kind)}${body}`;
+  /** The room the cards have: the list's own, less the page's edges. */
+  private get cardRoom(): number {
+    const width = this.roomy.width || 1100;
+    return width - (width <= 640 ? 32 : 72);
   }
-
-  /** The cards on show are the wide ones of a list with an iPad page. */
-  private wideCards = false;
 
   /** Cards: one card per item of the library, in its order. */
   private renderAll(library: Library, devices: readonly LinkDevice[]): TemplateResult {
@@ -1681,9 +1051,10 @@ export class WaAllPages extends LitElement {
     const shown = this.shownOf(library);
     if (shown.length === 0) return html`<p class="ap-empty">${this.emptyHere(this.devices)}</p>`;
     const waiting = this.waiting(library);
-    // An iPad page is wide, so a list that has one gets wider cards.
-    this.wideCards = this.kind === "pages" && shown.some((entry) => isPadPage(entry.item));
-    return html`<div class="ap-grid ${this.kind === "pages" ? "pages" : ""} ${this.wideCards ? "pads" : ""}" role="list">${shown.map((entry) => this.renderCard(library, entry, devices, waiting))}</div>`;
+    const kinds = new Set(shown.map((entry) => entry.kind !== "pages" ? "watch" : isPadPage(entry.item) ? "pad" : this.thumbKind(entry, openDevice(entry, devices), devices) === "watch" ? "watch" : "phone"));
+    // Several kinds together are all cut to one shape, so the rows line up.
+    const grid = cardGrid(kinds.size === 1 ? [...kinds][0]! : "watch", this.cardRoom, shown.length);
+    return html`<div class="ap-grid" role="list" style=${cardGridStyle(grid)}>${repeat(shown, (entry) => itemKey(entry), (entry, i) => this.renderCard(library, entry, devices, waiting, grid, i))}</div>`;
   }
 
   /** An empty library's block: how a page works, with New page for whoever
@@ -1692,57 +1063,33 @@ export class WaAllPages extends LitElement {
   private renderEmptyLibrary(library: Library, devices: readonly LinkDevice[]): TemplateResult | undefined {
     if (devices.length === 0 || libraryItems(library, this.kind).length > 0) return undefined;
     const may = this.mayMake;
-    // Not an administrator, but a device is picked: a page made there is
-    // theirs to make (`may_take_item`), as the head's New page says.
-    const mine = may ? undefined : this.filterDevice();
     const waitingIds = this.waiting(library);
     const waiting = waitingIds.size > 0;
     // The teach card: a small watch playing how the screen's work is used,
     // with this tab's own words and New button inside it (`teach-loop.ts`).
     return html`<div class="ap-empty-lib">${renderTeachCard(this.kind === "pages" ? "pages" : "status-pages", {
-      note: html`<p class="ap-empty-note">${emptyLibraryText(this.kind, may, mine?.name)}</p>
+      note: html`<p class="ap-empty-note">${emptyLibraryText(this.kind, may)}</p>
         ${waiting ? html`<p class="ap-empty-wait">${waitingLibraryText(cardNoun(this.kind, 2), anyNeedsUpdate(devices, waitingIds), waitingPhoneMoves(devices, waitingIds))}</p>` : nothing}`,
-      actions: may ? html`<button type="button" class="ap-new-btn" ?disabled=${this.newForm?.busy === true} @click=${() => this.toggleNew()}>
-        ${uiIcon("plus")}<span>New ${cardNoun(this.kind)}</span></button>`
-        : mine !== undefined ? html`<button type="button" class="ap-new-btn" ?disabled=${this.picksBusy || this.lib.library === undefined} @click=${() => void this.newPage(mine)}>
-        ${uiIcon("plus")}<span>New ${cardNoun(this.kind)}</span></button>` : nothing,
+      actions: this.renderNew(),
     })}</div>`;
   }
 
-  /**
-   * The one tool row, the Menus tab's (mock "Pages tab"): Cards or Board,
-   * Compact or Large on the board, then on the cards All and every device as
-   * a chip with its count, and the ones on no device in amber, and "Saved" for
-   * a moment after a box's write.
-   */
-  private renderTools(library: Library | undefined, devices: readonly LinkDevice[], view: ListView): TemplateResult {
+  /** The one tool row: what to list, then Pictures or Who has what, how big
+   * its rows are, and ···. "Saved" shows there for a moment after a box's
+   * write. */
+  private renderTools(library: Library | undefined, view: ListView): TemplateResult {
     const many = cardNoun(this.kind, 2);
-    const kinds = library === undefined ? nothing : this.renderKindSwitch(library);
-    return html`<div class="ap-tools ${kinds === nothing ? "" : "by-kind"}">
-      ${kinds}
-      ${renderViewSwitch(view, (v) => this.setView(v), many)}
-      ${view === "board" ? renderDensitySwitch(boardDensity(), (d) => { setBoardDensity(d); this.requestUpdate(); }) : nothing}
+    return html`<div class="lt-tools">
+      ${library === undefined ? nothing : this.renderFilters(library)}<span class="lt-right">
       ${this.saved ? html`<span class="bd-saved" role="status">${uiIcon("check")}<span>Saved</span></span>` : nothing}
-      ${view === "cards" && library !== undefined && devices.length > 0 ? this.renderTabs(library, devices) : nothing}
+      ${view === "board" ? renderDensitySwitch(boardDensity(), (d) => { setBoardDensity(d); this.requestUpdate(); }) : nothing}
+      ${renderViewSwitch(view, (v) => this.setView(v), many)}
+      ${this.renderMore(library)}</span>
     </div>`;
   }
 
-  /** The search, at the head's right beside ··· and New page. */
-  private renderSearch(): TemplateResult {
-    return html`<label class="pk-search ap-search">
-      ${uiIcon("search")}
-      <input type="search" class="pk-search-input" .value=${this.search} placeholder="Search by name" aria-label=${`Search ${cardNoun(this.kind, 2)}`}
-        @input=${(e: InputEvent) => this.setSearch((e.target as HTMLInputElement).value)} />
-    </label>`;
-  }
-
-  /**
-   * The ··· menu beside the search: Multi select on every device or on the
-   * cards. None on a focused device's board, which has neither.
-   */
-  private renderMore(library: Library | undefined, device: LinkDevice | undefined, view: ListView): TemplateResult | typeof nothing {
-    const everyDevice = device === undefined || view === "cards";
-    if (!everyDevice) return nothing;
+  /** The ··· menu at the tool row's end: Multi select. */
+  private renderMore(library: Library | undefined): TemplateResult {
     const open = this.moreOpen;
     const on = this.selecting;
     const busy = this.bulkBusy !== undefined;
@@ -1763,29 +1110,23 @@ export class WaAllPages extends LitElement {
   }
 
   /**
-   * New page, at the head's right as New complication is on its tab, or
-   * New status page on the Status pages tab. On a focused device it adds
-   * the page there. On every device it asks for a name and makes the page
-   * in the library, where no device has it until one is ticked, as New
-   * menu does.
+   * New page, at the head's right, or New status page. A page is made on a
+   * device, which is where its picture is, so it asks for which; a status
+   * page is made in the library, where no device has it until one is ticked,
+   * by an administrator, and on a device by anyone else.
    */
-  private renderNew(device: LinkDevice | undefined, _devices: readonly LinkDevice[]): TemplateResult {
+  private renderNew(): TemplateResult {
     const label = `New ${cardNoun(this.kind)}`;
-    if (device !== undefined) {
-      return html`<div class="ap-new">
-        <button type="button" class="ap-new-btn" title=${`Add ${aCard(this.kind)} on ${device.name}`}
-          ?disabled=${this.picksBusy || this.lib.library === undefined || this.pageForm?.busy === true} @click=${() => this.newPageHere(device)}>
-          ${uiIcon("plus")}<span>${label}</span></button>
-      </div>`;
-    }
-    const may = this.mayMake;
-    const open = this.newForm !== undefined || this.pageForm !== undefined;
+    const pages = this.kind === "pages" || !this.mayMake;
+    const open = this.newForm !== undefined || this.askWhere;
     return html`<div class="ap-new">
-      <button type="button" class="ap-new-btn ${open ? "on" : ""}" aria-expanded=${open ? "true" : "false"}
-        ?disabled=${!may || this.newForm?.busy === true || this.pageForm?.busy === true}
-        title=${may ? `Make ${aCard(this.kind)} no device has yet` : newCardAdminText(this.kind)}
+      <button type="button" class="lt-new ${open ? "on" : ""}" aria-expanded=${open ? "true" : "false"}
+        ?disabled=${this.picksBusy || this.lib.library === undefined || this.newForm?.busy === true}
+        title=${pages ? `Make ${aCard(this.kind)} on one of your devices` : `Make ${aCard(this.kind)} no device has yet`}
         @click=${() => this.toggleNew()}>
         ${uiIcon("plus")}<span>${label}</span></button>
+      ${this.askWhere ? html`<div class="ap-more-pop ap-where" role="menu" aria-label="For which device?"><p>For which device?</p>
+        ${this.devices.map((d) => html`<button type="button" class="ap-more-row" role="menuitem" @click=${() => this.newPageHere(d)}><span class="ap-more-mark" aria-hidden="true">${deviceShape(d.kind, isPad(d))}</span><span>${d.name}</span></button>`)}</div>` : nothing}
     </div>`;
   }
 
@@ -1842,138 +1183,47 @@ export class WaAllPages extends LitElement {
     };
   }
 
-  /**
-   * A card's devices, the Menus tab's (mock "Pages tab"): the dots of the
-   * devices that have it and a word ("2 devices", the one device's name, or
-   * "Not on a device"), then a chevron. Pressed, a small list on the card with
-   * a box per device (`all-pages-devices.ts`): a tick puts the item on that
-   * device, an untick takes it off. A page's watch rows count the tiles a
-   * watch skips. An untick that asks first, or what the last tick said, keeps
-   * the list open under it.
-   */
-  private renderCardDevices(library: Library, entry: LibraryItem, devices: readonly LinkDevice[], waiting: ReadonlySet<string>): TemplateResult {
+  /** A card (`library/card.ts`): the page's or the status page's picture, its
+   * name and how much is on it, then the devices it is on. A press on them
+   * opens the list with a tick per device; an untick that asks first, or what
+   * the last tick said, keeps it open. ··· has the rest. In Multi select a
+   * press anywhere picks it. */
+  private renderCard(library: Library, entry: LibraryItem, devices: readonly LinkDevice[], waiting: ReadonlySet<string>, grid: CardGrid, index: number): TemplateResult {
     const key = itemKey(entry);
+    const selecting = this.selecting;
+    const picked = selecting && this.selected.has(key);
+    const title = this.openTitle(entry);
     const input = this.ticksInput(library, entry, devices, waiting);
-    const open = !this.selecting && (this.devicesOpen === key || input.ask !== undefined);
-    const page = entry.kind === "pages";
-    const word = page ? shownOnText(entry.owners, devices) : menuDevicesWord(entry.owners, devices);
-    return html`<div class="ap-on-w">
-      <button type="button" class="ap-on ${open ? "open" : ""}" aria-expanded=${open ? "true" : "false"}
-        title=${`Which devices ${entry.kind === "status_pages" ? "have" : "show"} ${entry.name}`} tabindex=${this.selecting ? "-1" : "0"}
-        @click=${(e: Event) => {
-          // In Multi select the click goes on to the card, which picks it.
-          if (this.selecting) return;
-          e.stopPropagation();
-          this.devicesOpen = open ? undefined : key;
-          if (open) this.untickAsk = undefined;
-        }}>
-        ${page ? nothing : renderDeviceDots(entry.owners, this.colorOf)}
-        <span class="ap-on-t ${entry.owners.length === 0 ? "none" : ""}">${word}</span>
-        ${input.note === undefined ? nothing : html`<span class="ap-on-note ${input.noteKind ?? "warn"}" title=${input.note}>${uiIcon("info")}</span>`}
-      </button>
-      ${page ? nothing : html`<span class="ap-go" aria-hidden="true">${uiIcon("right")}</span>`}
-      ${open ? html`<div class="ap-pop" @click=${(e: Event) => e.stopPropagation()}>
-        ${renderPageDevicesList({
-          kind: entry.kind === "status_pages" ? "status_pages" : "pages",
-          rows: tickChips(input),
-          ...(input.ask === undefined ? {} : { ask: input.ask }),
-          ...(input.note === undefined ? {} : { note: input.note }),
-          ...(input.noteKind === undefined ? {} : { noteKind: input.noteKind }),
-          onPick: (ownerId, on) => void this.tick(entry, ownerId, on),
-        })}
-      </div>` : nothing}
-    </div>`;
-  }
-
-  /**
-   * A card: a page's (`renderPageCard`), or a status page's (mock "Pages tab"):
-   * its picture on its dotted ground, then the name and the row count on one
-   * line, then the devices as dots and a chevron. The whole card opens the
-   * editor. Delete sits on the picture, out on hover. One on no device is
-   * dashed. In Multi select a click picks the card, and its box sits before
-   * the name.
-   */
-  private renderCard(library: Library, entry: LibraryItem, devices: readonly LinkDevice[], waiting: ReadonlySet<string>): TemplateResult {
-    if (entry.kind === "pages") return this.renderPageCard(library, entry, devices, waiting);
-    const selecting = this.selecting;
-    const key = itemKey(entry);
-    const picked = selecting && this.selected.has(key);
-    const title = this.openTitle(entry);
-    const asking = !selecting && this.itemAsk === key;
-    const none = entry.owners.length === 0;
-    const over = this.devicesOpen === key || (this.untickAsk !== undefined && sameId(this.untickAsk.itemId, entry.id) && this.untickAsk.kind === entry.kind);
-    return html`<div class="ap-card ${none ? "none" : ""} ${selecting ? "picking" : ""} ${picked ? "picked" : ""} ${asking ? "asking" : ""} ${over ? "over" : ""}"
-      role="listitem" data-card=${key} title=${title} @click=${(e: MouseEvent) => this.cardClick(e, entry)}>
-      <div class="ap-well">
-        <div class="ap-thumb" aria-hidden="true">
-          ${this.renderStatusThumb(entry)}
-        </div>
-        ${selecting ? nothing : html`<span class="ap-well-acts">${this.renderItemDelete(entry, "ap-del")}</span>`}
-      </div>
-      <div class="ap-meta">
-        <div class="ap-name-row">
-          ${this.renderCardPick(entry, title, picked)}
-          <button type="button" class="ap-open" title=${title} tabindex=${selecting ? "-1" : "0"}>
-            <b class="ap-name">${entry.name}</b>
-            <small class="ap-detail">${cardDetail(entry)}</small>
-          </button>
-        </div>
-        ${this.renderCardDevices(library, entry, devices, waiting)}
-      </div>
-      ${asking ? html`<div class="ap-ask-w" @click=${(e: Event) => e.stopPropagation()}>${this.renderItemAsk(entry, devices)}</div>` : nothing}
-    </div>`;
-  }
-
-  /**
-   * A page's card (the page editor's mock, its pages list): the name and the
-   * tile count over the page's picture in a short dark well, a watch's page in
-   * its case, then where it is shown, ··· and Edit. A press on the words opens
-   * the list of devices, the rest of the card opens the editor.
-   */
-  private renderPageCard(library: Library, entry: LibraryItem, devices: readonly LinkDevice[], waiting: ReadonlySet<string>): TemplateResult {
-    const selecting = this.selecting;
-    const key = itemKey(entry);
-    const picked = selecting && this.selected.has(key);
-    // On a device's tab the picture is that device's.
-    const opensOn = this.filterDevice() ?? openDevice(entry, devices);
-    const title = this.openTitle(entry);
-    const asking = !selecting && this.itemAsk === key;
-    const over = this.devicesOpen === key || this.cardMenu === key
-      || (this.untickAsk !== undefined && sameId(this.untickAsk.itemId, entry.id) && this.untickAsk.kind === entry.kind);
-    const watch = this.thumbKind(entry, opensOn, devices) === "watch";
-    return html`<div class="ap-card page ${entry.owners.length === 0 ? "none" : ""} ${selecting ? "picking" : ""} ${picked ? "picked" : ""} ${asking ? "asking" : ""} ${over ? "over" : ""}"
-      role="listitem" data-card=${key} title=${title} @click=${(e: MouseEvent) => this.cardClick(e, entry)}>
-      <div class="ap-name-row">
-        ${this.renderCardPick(entry, title, picked)}
-        <button type="button" class="ap-open" title=${title} tabindex=${selecting ? "-1" : "0"}>
-          <b class="ap-name">${entry.name}</b>
-          <small class="ap-detail">${cardDetail(entry)}</small>
-        </button>
-      </div>
-      <div class="ap-well ${watch ? "watch" : ""}">
-        <div class="ap-thumb" aria-hidden="true">${this.renderPageThumb(library, entry, opensOn, devices, true)}</div>
-        ${this.renderCardKind(entry, devices)}
-        ${selecting ? nothing : html`<span class="ap-well-acts">${this.renderCopyButton(entry)}${this.renderItemDelete(entry, "ap-del")}</span>`}
-      </div>
-      <div class="ap-meta">
-        ${this.renderCardDevices(library, entry, devices, waiting)}
-        ${selecting ? nothing : html`${this.renderCardMenu(entry)}<button type="button" class="ap-edit" tabindex="-1" aria-hidden="true">Edit</button>`}
-      </div>
-      ${asking ? html`<div class="ap-ask-w" @click=${(e: Event) => e.stopPropagation()}>${this.renderItemAsk(entry, devices)}</div>` : nothing}
-    </div>`;
-  }
-
-  /** A card's ···: what its row on the board has there (`rowMore`). */
-  private renderCardMenu(entry: LibraryItem): TemplateResult {
-    const key = itemKey(entry);
-    const open = this.cardMenu === key;
-    return html`<span class="ap-menu-w" @click=${(e: Event) => e.stopPropagation()}>
-      <button type="button" class="ap-menu ${open ? "on" : ""}" aria-haspopup="menu" aria-expanded=${open ? "true" : "false"} title="More" aria-label=${`More for ${entry.name}`}
-        @click=${() => { this.cardMenu = open ? undefined : key; this.devicesOpen = undefined; }}>${uiIcon("more")}</button>
-      ${open ? html`<div class="ap-more-pop" role="menu" aria-label=${`More for ${entry.name}`}>${this.rowMore(entry).map((item) => html`<button type="button" class="ap-more-row"
-        role="menuitem" title=${item.title ?? nothing} ?disabled=${item.disabled === true}
-        @click=${() => { this.cardMenu = undefined; item.onPick(); }}>${item.label}</button>`)}</div>` : nothing}
-    </span>`;
+    const open = !selecting && (this.devicesOpen === key || input.ask !== undefined);
+    return renderLibraryCard({
+      key, name: entry.name, detail: cardDetail(entry), title, grid, index, owners: entry.owners, devices,
+      picture: entry.kind === "pages" ? this.renderPageThumb(library, entry, openDevice(entry, devices), devices, grid) : this.renderStatusThumb(entry, grid),
+      kind: this.renderCardKind(entry, devices),
+      onOpen: (e) => this.cardClick(e, entry),
+      devicesOpen: open, devicesTitle: `Which devices ${entry.kind === "status_pages" ? "have" : "show"} ${entry.name}`,
+      onDevices: () => {
+        this.devicesOpen = open ? undefined : key;
+        this.cardMenu = undefined;
+        if (open) this.untickAsk = undefined;
+      },
+      devicesList: () => renderPageDevicesList({
+        kind: entry.kind === "status_pages" ? "status_pages" : "pages",
+        rows: tickChips(input),
+        ...(input.ask === undefined ? {} : { ask: input.ask }),
+        ...(input.note === undefined ? {} : { note: input.note }),
+        ...(input.noteKind === undefined ? {} : { noteKind: input.noteKind }),
+        onPick: (ownerId, on) => void this.tick(entry, ownerId, on),
+      }),
+      ...(input.note === undefined ? {} : { note: { text: input.note, ok: input.noteKind === "ok" } }),
+      more: [...this.rowMore(entry), { label: "Delete…", danger: true, disabled: this.bulkBusy !== undefined, onPick: () => { this.itemAsk = key; } }],
+      moreOpen: this.cardMenu === key,
+      onMore: (on) => {
+        this.cardMenu = on ? key : undefined;
+        this.devicesOpen = undefined;
+      },
+      ...(selecting ? { pick: { on: picked, box: this.renderCardPick(entry, title, picked) } } : {}),
+      ...(!selecting && this.itemAsk === key ? { ask: this.renderItemAsk(entry, devices) } : {}),
+    });
   }
 
   /** A card's box in Multi select. */
@@ -1984,13 +1234,6 @@ export class WaAllPages extends LitElement {
         e.stopPropagation();
         this.pick(entry, e.shiftKey);
       }} />`;
-  }
-
-  /** A card's Make a copy, beside its Delete. */
-  private renderCopyButton(entry: LibraryItem): TemplateResult {
-    return html`<button type="button" class="ap-del ap-copy" title=${entry.owners.length < 2 ? COPY_NEEDS_TWO_TEXT : `Make a copy of ${entry.name} for some devices`} aria-label=${`Make a copy of ${entry.name}`}
-      ?disabled=${entry.owners.length < 2}
-      @click=${(e: Event) => { e.stopPropagation(); this.openCopy(entry); }}>${uiIcon("duplicate")}</button>`;
   }
 
   /** What a card's or a row's name says it opens: Pick in Multi select,
@@ -2019,7 +1262,7 @@ export class WaAllPages extends LitElement {
   private renderBoardAll(library: Library, devices: readonly LinkDevice[]): TemplateResult {
     const empty = this.renderEmptyLibrary(library, this.devices);
     if (empty !== undefined) return empty;
-    if (this.devices.length === 0) return html`<p class="ap-empty">${emptyText(devices, this.search, this.kind)}</p>`;
+    if (this.devices.length === 0) return html`<p class="ap-empty">${emptyText(devices, this.searchText, this.kind)}</p>`;
     const waiting = this.waiting(library);
     const shown = this.shownOf(library);
     return this.renderBoardOf(library, devices, [{
@@ -2028,27 +1271,20 @@ export class WaAllPages extends LitElement {
     }]);
   }
 
-  private renderBoardOf(library: Library, devices: readonly LinkDevice[], sections: BoardSection[], focus?: string): TemplateResult {
+  private renderBoardOf(library: Library, devices: readonly LinkDevice[], sections: BoardSection[]): TemplateResult {
     const one = cardNoun(this.kind);
     const many = cardNoun(this.kind, 2);
     return renderBoard({
       label: `${cardsTitle(this.kind)} on each device`,
       thing: one.charAt(0).toUpperCase() + one.slice(1),
       columns: this.boardColumns(library, devices),
-      ...(focus === undefined ? {} : { focus }),
-      onFocus: (ownerId) => this.setFocus(ownerId),
+      onDevice: (ownerId) => this.onDevice?.(ownerId),
       wide: this.roomy.wide,
-      ordered: true,
-      focusTitle: (d) => `See ${d.name}'s ${many} in its order, and drag to change it`,
+      deviceTitle: (d) => `See ${d.name}'s ${many} in its order, and drag to change it`,
       sections,
-      ...(this.embedded ? {} : {
-        legend: {
-          tick: "On that device", focus: "See a device's order and drag it", saves: "Saves at once, with Undo",
-          ...(this.kind === "pages" ? { eye: "Hidden there, keeps its place" } : {}),
-        },
-      }),
+      legend: { tick: "On that device", device: "See a device's pages", saves: "Saves at once, with Undo" },
       // Multi select's bar stays with the heads while a long board scrolls.
-      ...(this.selecting && focus === undefined ? { pinned: this.renderBar(devices) } : {}),
+      ...(this.selecting ? { pinned: this.renderBar(devices) } : {}),
     });
   }
 
@@ -2059,8 +1295,7 @@ export class WaAllPages extends LitElement {
    * on the free plan which page is its one page. On the focused device a
    * picked row also drags and has Hide here.
    */
-  private boardRow(library: Library, entry: LibraryItem, devices: readonly LinkDevice[], waiting: ReadonlySet<string>,
-    focus?: { device: LinkDevice; pick?: LibraryPick; drag?: BoardDrag; order?: { at: number; ids: readonly string[] } }): BoardRow {
+  private boardRow(library: Library, entry: LibraryItem, devices: readonly LinkDevice[], waiting: ReadonlySet<string>): BoardRow {
     const input = this.ticksInput(library, entry, devices, waiting);
     const chips = tickChips(input);
     const page = entry.kind === "pages" ? (entry.item as WatchPage) : undefined;
@@ -2074,7 +1309,6 @@ export class WaAllPages extends LitElement {
       // unticked. Its head says why.
       if (!chip.on && !chip.busy && waiting.has(chip.ownerId)) return { dashTitle: chip.title };
       const cell: BoardCell = { chip: { ...chip, title: boardBoxTitle(chip) }, onPick: (on) => void this.tick(entry, chip.ownerId, on) };
-      if (focus?.order !== undefined && chip.on && sameId(chip.ownerId, focus.device.ownerId)) cell.order = focus.order.at + 1;
       if (chip.on && chip.device === "watch" && skipsAll) {
         cell.note = "shows nothing";
         cell.noteWarn = true;
@@ -2083,56 +1317,38 @@ export class WaAllPages extends LitElement {
         cell.note = chip.skips.text;
         cell.noteTitle = chip.skips.title;
       }
-      if (focus?.pick !== undefined && sameId(chip.ownerId, focus.device.ownerId) && entry.kind === "pages") {
-        const at = rowKey(focus.device.ownerId, entry.id);
-        const hidden = this.hiddenAsked.get(at) ?? focus.pick.hidden;
-        cell.eye = {
-          hidden, busy: this.picksBusy,
-          title: hidden ? `Show ${entry.name} on ${focus.device.name} again` : `Hide here: keep ${entry.name} on ${focus.device.name} without showing it`,
-          onToggle: () => void this.changePicks(focus.device, { id: entry.id, hidden: !hidden }),
-        };
-      }
       return cell;
     });
-    const selecting = this.selecting && focus === undefined;
+    const selecting = this.selecting;
     const key = itemKey(entry);
     const row: BoardRow = {
       key, name: entry.name, detail: this.rowDetail(entry, devices),
-      picture: this.rowPictures(entry, devices, focus?.pick !== undefined ? focus.device : undefined),
-      openTitle: focus?.pick !== undefined ? `${libraryEditTitle(entry.name)}. Alt+Up or Alt+Down moves it.` : this.openTitle(entry),
-      onOpen: (e) => {
-        if (focus?.pick !== undefined && !e.metaKey && !e.ctrlKey) {
-          this.open(entry);
-          return;
-        }
-        this.cardClick(e, entry);
-      },
+      picture: this.rowPictures(entry, devices),
+      openTitle: this.openTitle(entry),
+      onOpen: (e) => this.cardClick(e, entry),
       cells,
-      ...(focus !== undefined && focus.pick === undefined ? { dim: true } : {}),
-      ...(focus?.drag === undefined ? {} : { drag: focus.drag }),
       ...(input.ask === undefined ? {} : { ask: input.ask }),
       ...(input.note === undefined ? {} : { note: { text: input.note, kind: input.noteKind ?? "warn" } }),
       peek: () => ({
         picture: entry.kind === "status_pages" ? this.renderStatusThumb(entry) : this.renderPageThumb(library, entry, openDevice(entry, devices), devices),
-        where: peekWhereText(entry, devices, focus?.order === undefined ? undefined : { device: focus.device, at: focus.order.at }),
+        where: peekWhereText(entry, devices),
       }),
     };
     if (selecting) {
       row.select = { picked: this.selected.has(key), disabled: this.bulkBusy !== undefined, label: this.openTitle(entry), onPick: (e) => this.pick(entry, e.shiftKey) };
     } else {
       row.actions = this.renderItemDelete(entry, "bd-act danger");
-      row.more = this.rowMore(entry, focus);
-      if (this.itemAsk === key) row.under = this.renderItemAsk(entry, devices, focus?.device);
+      row.more = this.rowMore(entry);
+      if (this.itemAsk === key) row.under = this.renderItemAsk(entry, devices);
     }
     return row;
   }
 
   /** Whether the pages on screen are of more than one kind, so each says which:
-   * Home's board, a library whose pages have no kind yet, and the list of an
-   * iPad, which has iPhone pages too. Everywhere else the switch says it, but
-   * a home without an iPad keeps the marks it always had. */
+   * what is on no device, and a library whose pages have no kind yet.
+   * Everywhere else the filter says it. */
   private mixesKinds(devices: readonly LinkDevice[]): boolean {
-    return hasBothKinds(devices) && (!devices.some(isPad) || this.shownKind(this.lib.library) === undefined || isPad(this.filterDevice()));
+    return hasBothKinds(devices) && (shelfPicked(this.kind) || !devices.some(isPad) || this.shownKind(this.lib.library) === undefined);
   }
 
   /** A row's line: what it holds and, in a list of more than one kind of page,
@@ -2143,15 +1359,15 @@ export class WaAllPages extends LitElement {
     return `${cardDetail(entry)} · ${kind === "iphone" ? generalCopy("iPhone", "phone") : kindWord(kind, devices)}`;
   }
 
-  /** A row's "...": open it, then on a focused device's row the long moves a
-   * drag makes hard, and on every device a way into Multi select. */
-  private rowMore(entry: LibraryItem, focus?: { device: LinkDevice; order?: { at: number; ids: readonly string[] } }): BoardMenuItem[] {
+  /** A row's "...": open it, what else can be done with it, and a way into
+   * Multi select. */
+  private rowMore(entry: LibraryItem): BoardMenuItem[] {
     const items: BoardMenuItem[] = [{ label: "Open", onPick: () => this.open(entry) }];
     if (entry.kind === "pages") {
       items.push({
         label: "Make a copy…", disabled: entry.owners.length < 2,
         title: entry.owners.length < 2 ? COPY_NEEDS_TWO_TEXT : `Make a copy of ${entry.name} for some of its devices`,
-        onPick: () => this.openCopy(entry, focus === undefined ? [] : [focus.device.ownerId]),
+        onPick: () => this.openCopy(entry),
       });
       for (const kind of entry.deviceKind === undefined ? [] : copyTargets(entry.deviceKind, this.devices)) {
         items.push({
@@ -2167,26 +1383,17 @@ export class WaAllPages extends LitElement {
       }
       items.push({ label: "Share page…", title: `${entry.name} as text, to send to someone else`, onPick: () => this.openShare(entry) });
     }
-    const order = focus?.order;
-    if (focus !== undefined && order !== undefined) {
-      // No ids while a search narrows the list or a move is out: no moves.
-      const top = order.ids[0];
-      const move = (before: string | null) => void this.changePicks(focus.device, { id: entry.id, before }, [...order.ids]);
-      if (order.at > 0 && top !== undefined) items.push({ label: "Move to top", onPick: () => move(top) });
-      if (order.at < order.ids.length - 1) items.push({ label: "Move to bottom", onPick: () => move(null) });
-    } else if (focus === undefined) {
-      items.push({ label: "Pick several", title: `Pick several ${cardNoun(this.kind, 2)} to delete together`, onPick: () => this.pick(entry, false) });
-    }
+    items.push({ label: "Pick several", title: `Pick several ${cardNoun(this.kind, 2)} to delete together`, onPick: () => this.pick(entry, false) });
     return items;
   }
 
   /** A row's small picture for its own kind of device: a page as a watch or
    * as an iPhone draws it, in the watch's width either way, so the names
-   * line up. A focused device's own picture is drawn for it (its look). */
-  private rowPictures(entry: LibraryItem, devices: readonly LinkDevice[], focused: LinkDevice | undefined): TemplateResult {
-    if (entry.kind === "status_pages") return this.rowPicture(entry, focused);
-    const kind = entry.deviceKind ?? focused?.kind ?? pageKindOf(entry, devices);
-    const holder = focused !== undefined && holdsKind(focused, kind) ? focused : devices.find((d) => holdsKind(d, kind) && entry.owners.some((o) => sameId(o, d.ownerId)));
+   * line up. */
+  private rowPictures(entry: LibraryItem, devices: readonly LinkDevice[]): TemplateResult {
+    if (entry.kind === "status_pages") return this.rowPicture(entry, undefined);
+    const kind = entry.deviceKind ?? pageKindOf(entry, devices);
+    const holder = devices.find((d) => holdsKind(d, kind) && entry.owners.some((o) => sameId(o, d.ownerId)));
     const width = boardDensity() === "compact" ? COMPACT_PICTURE_PX : this.roomy.size(BOARD_PICTURE_W);
     return html`<span class="ap-row-pic" style=${`width:${width}px`}>${this.rowPicture(entry, holder, kind)}</span>`;
   }
@@ -2227,103 +1434,9 @@ export class WaAllPages extends LitElement {
     return device === undefined ? undefined : gateVersion(this.owners.find((o) => sameId(o.owner_watch_id, device.ownerId)));
   }
 
-  /**
-   * A focused device (mock screen 4): its own screens one click away, then
-   * the board with its picks first, in its own order, each with a drag
-   * handle and, for a page, Hide here in its column; then the rest of the
-   * library, dimmed, where its box adds one. Dragging is off while a search
-   * narrows the list.
-   */
-  private renderFocus(library: Library, view: DeviceView, devices: readonly LinkDevice[]): TemplateResult {
-    const { device } = view;
-    const asked = this.orderAsked;
-    const order = asked !== undefined && asked.ownerId === device.ownerId && asked.kind === this.kind ? asked.ids : undefined;
-    const picks = inOrder(view.picks, order);
-    const ids = picks.map((p) => p.id);
-    const total = countFor(library, device.ownerId, this.kind);
-    const drag = this.search.trim() === "" && !this.picksBusy;
-    const waiting = this.waiting(library);
-    const many = cardNoun(this.kind, 2);
-    const rows = picks.map((pick, i) => this.boardRow(library, pick.entry, devices, waiting, { device, pick, drag: this.rowDrag(pick, i, ids, device, drag), order: { at: i, ids: drag ? ids : [] } }));
-    const rest = view.rest.map((entry) => this.boardRow(library, entry, devices, waiting, { device }));
-    return html`${this.renderFocusHead(device, total)}
-      ${this.renderPicksNote()}
-      ${this.renderBoardOf(library, devices, [
-        {
-          key: "on", title: onDeviceTitle(device), count: total, hint: orderHint(device), rows,
-          empty: waiting.has(device.ownerId) && this.search.trim() === ""
-            ? waitingEmptyText(many, device.name, device.appVersion, device.phoneMoves)
-            // A focused device's New page works for anyone who manages it.
-            : noPicksText(device, this.kind, this.search, view.rest.length),
-        },
-        // A home with nothing in it has no rest to list.
-        ...(showsRest(total, view.rest.length, this.search) ? [{
-          key: "rest", title: restTitle(device), count: view.rest.length, hint: restHint(device), rows: rest,
-          empty: this.search.trim() === "" ? `Every ${cardNoun(this.kind)} in your home is on ${device.name}.` : `No other ${cardNoun(this.kind)} has that name.`,
-        }] : []),
-      ], device.ownerId)}
-      <p class="lt-line bd-foot-line">${total} ${total === 1 ? cardNoun(this.kind) : many} on ${device.name}.</p>`;
-  }
-
   /** What the last New page or change on a device said. */
   private renderPicksNote(): TemplateResult | typeof nothing {
     return this.picksNote === undefined ? nothing : html`<p class="lt-line ${this.picksNote.kind}" role="status">${this.picksNote.text}</p>`;
-  }
-
-  /** The focused device's banner: which device comes first, its order, its
-   * own screens, and the way back to every device. */
-  private renderFocusHead(device: LinkDevice, total: number): TemplateResult {
-    const word = deviceWordOf(device);
-    const noun = cardNoun(this.kind, total);
-    return renderFocusBanner({
-      device, color: this.colorOf(device.ownerId),
-      text: `${total} ${noun}, in the order the ${word} ${this.kind === "pages" ? "shows" : "keeps"} them`,
-      ...(this.onOpenScreen === undefined ? {} : { onOwn: (screen: DeviceOwnScreen) => this.onOpenScreen?.(device.ownerId, device.kind, screen) }),
-      onAll: () => this.setFocus(undefined),
-    });
-  }
-
-  /** A focused device's row moves: drag it onto another, or Alt+Up and
-   * Alt+Down from the keyboard. */
-  private rowDrag(pick: LibraryPick, index: number, ids: readonly string[], device: LinkDevice, on: boolean): BoardDrag {
-    const over = this.overId !== undefined && sameId(this.overId, pick.id) && this.dragId !== undefined && !sameId(this.dragId, pick.id);
-    const move = (before: string | null | undefined) => {
-      if (before === undefined) return;
-      void this.changePicks(device, { id: pick.id, before }, [...ids]);
-    };
-    return {
-      on,
-      dragging: this.dragId !== undefined && sameId(this.dragId, pick.id),
-      over,
-      below: over && ids.findIndex((id) => sameId(id, this.dragId!)) < index,
-      onStart: (e) => {
-        if (!on) return;
-        this.dragId = pick.id;
-        e.dataTransfer?.setData("text/plain", pick.id);
-        if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
-      },
-      onOver: (e) => {
-        if (this.dragId === undefined) return;
-        e.preventDefault();
-        if (this.overId !== pick.id) this.overId = pick.id;
-      },
-      onDrop: (e) => {
-        e.preventDefault();
-        const dragged = this.dragId;
-        this.dragId = undefined;
-        this.overId = undefined;
-        // The dragged row moves, not the one it lands on.
-        const change = dragged === undefined ? undefined : dropChange(ids, dragged, pick.id);
-        if (change !== undefined) void this.changePicks(device, change, [...ids]);
-      },
-      onEnd: () => { this.dragId = undefined; this.overId = undefined; },
-      onKey: (e) => {
-        if (!e.altKey || !on || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
-        e.preventDefault();
-        if (e.key === "ArrowUp") move(index > 0 ? ids[index - 1]! : undefined);
-        else move(index < ids.length - 1 ? (ids[index + 2] ?? null) : undefined);
-      },
-    };
   }
 
   /**
@@ -2413,14 +1526,17 @@ export class WaAllPages extends LitElement {
     return pageCrop(page, this.hassNow?.states, this.icons).height * (width / PIC_SCREEN.width);
   }
 
-  /** A page's picture on a card or in a row's peek: as the kind of device it
-   * is for draws it. */
-  private renderPageThumb(library: Library, entry: LibraryItem, on: LinkDevice | undefined, devices: readonly LinkDevice[], card = false): TemplateResult {
+  /** A page's picture on a card (`grid`) or in a row's peek: as the kind of
+   * device it is for draws it. */
+  private renderPageThumb(library: Library, entry: LibraryItem, on: LinkDevice | undefined, devices: readonly LinkDevice[], grid?: CardGrid): TemplateResult {
     if (this.thumbKind(entry, on, devices) === "watch") {
-      return this.renderThumb(library, entry, on?.kind === "watch" ? on : undefined, card ? CARD_WATCH_W : PIC_W, card ? CARD_PIC_MAX_H : PIC_MAX_H);
+      const watch = on?.kind === "watch" ? on : undefined;
+      return grid === undefined ? this.renderThumb(library, entry, watch)
+        : this.renderThumb(library, entry, watch, grid.width - 2 * WATCH_WELL_SIDE, grid.height - WATCH_WELL_TOP);
     }
     const phone = devices.find((d) => holdsKind(d, entry.deviceKind ?? "iphone") && entry.owners.some((o) => sameId(o, d.ownerId)));
-    return this.phonePicture(entry.item as WatchPage, phone, card ? (isPadPage(entry.item) ? (this.wideCards ? PADS_CARD_W : CARD_PAD_W) : CARD_PHONE_W) : PHONE_PIC_W, card ? (this.wideCards ? PIC_MAX_H : CARD_PIC_MAX_H) : PIC_MAX_H);
+    const width = grid === undefined ? PHONE_PIC_W : grid.width - (grid.well === "watch" ? 2 * WATCH_WELL_SIDE : 0);
+    return this.phonePicture(entry.item as WatchPage, phone, isPadPage(entry.item) && grid !== undefined ? width / PAD_WIDER : width, grid?.height ?? PIC_MAX_H);
   }
 
   /** The kind of device a page's picture is drawn for. */
@@ -2459,14 +1575,15 @@ export class WaAllPages extends LitElement {
    * (`renderStatusPagePicture`), with the same plain outline as a page: one
    * screen tall, cut with a fade when its rows go on past it.
    */
-  private renderStatusThumb(entry: LibraryItem): TemplateResult {
+  private renderStatusThumb(entry: LibraryItem, grid?: CardGrid): TemplateResult {
     const hass = this.hassNow;
-    const scale = PIC_W / PIC_SCREEN.width;
+    const width = grid === undefined ? PIC_W : grid.width - 2 * WATCH_WELL_SIDE;
+    const scale = width / PIC_SCREEN.width;
     const px = (n: number) => `${Math.round(n * 100) / 100}px`;
     const rows = Array.isArray(entry.item.rows) ? entry.item.rows.length : 0;
     // About as many rows as one screen holds before the fade is needed.
     const cut = rows > 5;
-    return html`<span class="ap-pic ap-pic-status ${cut ? "cut" : ""}" style=${`width:${px(PIC_W)};height:${px(Math.min(PIC_SCREEN.height * scale, PIC_MAX_H))}`}>
+    return html`<span class="ap-pic ap-pic-status ${cut ? "cut" : ""}" style=${`width:${px(width)};height:${px(Math.min(PIC_SCREEN.height * scale, grid === undefined ? PIC_MAX_H : grid.height - WATCH_WELL_TOP))}`}>
       <span class="ap-pic-in">${hass === undefined ? nothing : renderStatusPagePicture({
         page: entry.item, hass, icons: this.icons ?? NO_PICTURE_ICONS, screen: PIC_SCREEN, scale,
       })}</span>
@@ -2480,8 +1597,7 @@ export class WaAllPages extends LitElement {
    * Multi select's bar, and a page's picture. */
   static override styles = [watchPagePreviewStyles, watchFrameStyles, statusPagesViewStyles, listTabStyles, libraryListStyles,
     libraryTicksStyles, rowPictureStyles, newItemDialogStyles, newPageSheetStyles, sharePageDialogStyles, copyDialogStyles, copyToKindStyles, pageVersionsStyles, boardStyles, boardStackStyles, deviceTabsStyles, teachStyles,
-    menuDevicesStyles, pageDevicesStyles, css`
-    .ap-embed-saved { position: absolute; right: 0; top: -26px; }
+    menuDevicesStyles, pageDevicesStyles, libraryToolsStyles, libraryCardStyles, css`
     /* A board row's picture: one width for a watch's and an iPhone's. */
     .ap-row-pic { display: inline-flex; justify-content: center; }
     .ap-pic.ap-pic-phone { box-shadow: none; border-radius: 0; }
@@ -2491,33 +1607,18 @@ export class WaAllPages extends LitElement {
     /* The icon in the corner of a card's picture: the kind of device the
        page is for. */
     .ap-kind {
-      position: absolute; top: 10px; right: 10px; z-index: 2; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 10px;
-      background: color-mix(in srgb, var(--wa-card) 88%, transparent); border: 1px solid var(--wa-line-strong); color: var(--wa-muted);
+      position: absolute; top: 10px; right: 10px; z-index: 2; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+      background: rgb(28 30 35 / .86); color: #c9ced7;
     }
-    .ap-kind.watch { color: var(--wa-hue-purple); }
-    .ap-kind.iphone { color: var(--wa-hue-pink); }
-    .ap-kind.ipad { color: var(--wa-hue-purple); }
-    .ap-kind svg.ui-icon { width: 14px; height: 14px; }
-    /* Make a copy, beside Delete: the same small button, not red. */
-    .ap-del.ap-copy:hover:not(:disabled) { color: var(--wa-ink); border-color: var(--wa-line-strong); }
-    .ap-card .ap-del.ap-copy:disabled { opacity: .35; }
-    @media (hover: hover) { .ap-card:not(:hover, :focus-within) .ap-del.ap-copy:disabled { opacity: 0; } }
-    :host([embedded]) { position: relative; }
+    .ap-kind svg.ui-icon { width: 15px; height: 15px; }
     /* On the board the device heads are what stays on screen, right under
        the tab bar, so the tool row scrolls away (\`.bd-pin\`). */
     .ap-page { --bd-pin-top: calc(-1 * var(--ap-top, 0px)); }
-    /* New page: filled, as New complication is, the one way to start a page
-       from this tab. On All it opens the New dialog (new-dialog.ts). */
+    /* New page asks which device it is for. */
     .ap-new { position: relative; flex: none; }
-    .ap-new-btn {
-      display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 12.5px; font-weight: 600;
-      height: 30px; padding: 0 11px; border-radius: 999px; cursor: pointer;
-      border: 1px solid transparent; background: var(--wa-primary-bg); color: var(--wa-primary-ink);
-    }
-    .ap-new-btn:hover:not(:disabled) { filter: brightness(1.1); }
-    .ap-new-btn:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-    .ap-new-btn:disabled { opacity: .45; cursor: default; }
-    .ap-new-btn svg { width: 16px; height: 16px; }
+    .ap-new .ap-more-pop { width: 280px; }
+    .ap-where p { margin: 0; padding: 8px 12px 6px; font-size: 13px; color: var(--wa-muted); }
+    .ap-where .ap-more-row > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     /* An empty library: how a page works, centered, with New page. */
     .ap-empty-lib { padding: 24px 16px 32px; }
     .ap-empty-lib .ap-empty-note, .ap-empty-lib .ap-empty-wait { margin: 0 0 6px; font-size: 12.5px; line-height: 1.45; color: var(--wa-muted); }
@@ -2602,138 +1703,11 @@ export class WaAllPages extends LitElement {
       content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 36px;
       background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, .75));
     }
-    /* Picking: every click on the card picks it, and a picked card wears
-       the Complications card's ink ring. */
-    .ap-card.picking { cursor: pointer; user-select: none; }
-    .ap-card.picked { border-color: var(--wa-ink); box-shadow: 0 0 0 1px var(--wa-ink); }
-
-    /* The head (mock "Pages tab"): the title and its line, then the search,
-       ··· and New page at the right, on one line while they fit. */
-    .ap-head-acts { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; margin-left: auto; }
-    .ap-search { flex: 0 1 260px; width: auto; max-width: none; min-width: 150px; }
-    /* A one time tip, a small line under the head. */
-    /* ··· beside the search: Multi select. */
-    .ap-more-w { position: relative; flex: none; }
-    .ap-more-btn {
-      display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 999px; cursor: pointer;
-      border: 1px solid var(--wa-line-strong); background: var(--wa-field); color: var(--wa-ink);
-    }
-    .ap-more-btn:hover, .ap-more-btn[aria-expanded="true"] { background: var(--wa-hover); }
-    .ap-more-btn.on { border-color: color-mix(in srgb, var(--wa-accent) 60%, var(--wa-line-strong)); }
-    .ap-more-btn:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-    .ap-more-btn svg { width: 15px; height: 15px; }
-    .ap-more-pop {
-      position: absolute; z-index: 20; right: 0; top: calc(100% + 6px); display: flex; flex-direction: column; gap: 2px;
-      min-width: 210px; padding: 6px; border-radius: 14px; background: var(--wa-card); color: var(--wa-ink);
-      box-shadow: inset 0 0 0 1px var(--wa-line-strong), var(--wa-shadow-pop);
-    }
-    .ap-more-row {
-      display: flex; align-items: center; gap: 9px; width: 100%; min-height: 32px; padding: 4px 8px; border: 0; border-radius: 8px;
-      background: none; color: var(--wa-ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
-    }
-    .ap-more-row:hover:not(:disabled) { background: var(--wa-hover); }
-    .ap-more-row:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-    .ap-more-row:disabled { opacity: .45; cursor: default; }
-    .ap-more-mark { display: inline-grid; place-items: center; flex: none; width: 16px; color: var(--wa-accent); }
-    .ap-more-mark svg { width: 14px; height: 14px; }
-    .ap-more-row[role="menuitemcheckbox"][aria-checked="false"] .ap-more-mark { color: var(--wa-muted); }
-
-    /* One tool row, the Menus tab's: Cards or Board, then the chips. */
-    .ap-surface { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-    /* The chips drop to a line of their own when less than 320px is left
-       beside the view switch, as on a phone, where they had squeezed to a
-       sliver between the switch and the amber chip. */
-    .ap-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
-    .ap-tools .bd-view { padding: 3px; border-radius: 11px; }
-    .ap-tools .bd-view-opt { height: 28px; padding: 0 11px; border-radius: 8px; font-size: 12.5px; }
-    .ap-tools .bd-view-opt.on { background: light-dark(#d2eee7, #28443f); color: light-dark(#14594a, #b7f6e4); }
-    .ap-tabs { flex: 1 1 320px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    /* The amber "not on a device" chip goes under them when the chips
-       would keep less than 300px. */
-    .ap-chips {
-      flex: 1 1 300px; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
-      -webkit-mask: linear-gradient(90deg, #000 92%, transparent); mask: linear-gradient(90deg, #000 92%, transparent);
-    }
-    .ap-chips::-webkit-scrollbar { display: none; }
-    .ap-chip {
-      flex: none; display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px 0 10px; border-radius: 999px;
-      border: 1px solid var(--wa-line); background: var(--wa-card); color: var(--wa-muted);
-      font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer;
-    }
-    .ap-chip:hover:not(.on) { background: var(--wa-hover); }
-    .ap-chip:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-    .ap-chip-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dc, var(--wa-muted)); }
-    .ap-chip-n { font-weight: 500; color: var(--wa-muted); font-variant-numeric: tabular-nums; }
-    .ap-chip.on { background: light-dark(#d2eee7, #28443f); border-color: transparent; color: light-dark(#14594a, #b7f6e4); font-weight: 600; }
-    .ap-chip.on .ap-chip-n { color: inherit; opacity: .8; }
-    .ap-chip.amber { border-color: var(--wa-amber-line); color: var(--wa-amber); }
-    .ap-chip.amber.on { background: var(--wa-amber-bg); border-color: var(--wa-amber-line); }
+    .ap-well .ap-pic { border-radius: 0; box-shadow: none; }
+    .ap-well .ap-pic-phone .lr-pic { border-radius: 0; box-shadow: none; }
+    .ap-surface { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
     .ap-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-    .ap-foot-line { margin: 0; font-size: 12px; color: var(--wa-muted); }
-
-    /* The cards, the Menus tab's: the page on a dotted ground, then the
-       name and the tile count, then the devices as dots and a chevron. The
-       whole card opens it. Every well is one height, so the rows line up. */
-    .ap-grid { grid-template-columns: repeat(auto-fill, minmax(min(228px, 100%), 1fr)); gap: 16px; }
-    .ap-card {
-      --md-ring: var(--wa-card);
-      gap: 0; padding: 0; overflow: visible; border-radius: 20px; cursor: pointer;
-    }
-    .ap-card.none { border-style: dashed; }
-    .ap-well {
-      position: relative; display: grid; place-items: start center; height: 264px; padding: 16px 0 0; overflow: hidden;
-      border-radius: 19px 19px 0 0; border-bottom: 1px solid var(--wa-line);
-      background:
-        radial-gradient(circle, color-mix(in srgb, var(--wa-ink) 9%, transparent) .8px, transparent 1px) center / 16px 16px,
-        radial-gradient(ellipse at 50% 30%, var(--wa-card), var(--wa-bg) 80%);
-    }
-    .ap-grid.differ .ap-well { height: auto; min-height: 264px; padding-bottom: 16px; }
-    .ap-well .ap-thumb { display: grid; place-items: start center; width: 100%; padding: 0 12px; border-radius: 0; background: none; overflow: visible; cursor: inherit; }
-    .ap-well .ap-pic:not(.ap-pic-phone) { border-radius: 14px; box-shadow: 0 0 0 1px var(--wa-line-strong), 0 12px 24px rgb(0 0 0 / .28); }
-    .ap-tag {
-      position: absolute; z-index: 2; left: 10px; top: 10px; display: flex; align-items: center; height: 22px; max-width: calc(100% - 96px);
-      padding: 0 8px; border-radius: 7px; border: 1px solid var(--wa-line);
-      background: color-mix(in srgb, var(--wa-card) 90%, transparent); color: var(--wa-muted);
-      font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .ap-well-acts { position: absolute; z-index: 2; right: 10px; bottom: 10px; display: inline-flex; gap: 4px; }
-    .ap-meta { display: grid; gap: 7px; padding: 11px 14px 12px; min-width: 0; }
-    .ap-name-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .ap-card .ap-open .ap-name { font-size: 14.5px; font-weight: 620; letter-spacing: -.01em; }
-    .ap-card .ap-open .ap-detail { font-size: 12px; }
-    .ap-card:not(.picking):hover .ap-open .ap-name { text-decoration: underline; text-underline-offset: 2px; }
-    .ap-on-w { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .ap-on {
-      display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: 26px; margin: 0 0 0 -6px; padding: 0 8px 0 6px;
-      border: 0; border-radius: 999px; background: none; color: var(--wa-muted); font: inherit; font-size: 12.5px; cursor: pointer;
-    }
-    .ap-card:not(.picking) .ap-on:hover, .ap-on.open { background: var(--wa-hover); }
-    .ap-on:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-    .ap-on-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .ap-on-t.none { color: var(--wa-amber); }
-    .ap-on-note { display: inline-flex; color: var(--wa-need); }
-    .ap-on-note.ok { color: var(--wa-muted); }
-    .ap-on-note svg { width: 13px; height: 13px; }
-    .ap-go { margin-left: auto; display: inline-flex; color: var(--wa-muted); }
-    .ap-go svg { width: 14px; height: 14px; }
-    .ap-pop { position: absolute; z-index: 8; left: -8px; top: calc(100% + 6px); cursor: default; }
-    .ap-card.over { z-index: 6; }
-    .ap-ask-w { padding: 0 12px 12px; cursor: default; }
-    /* iPhone or Watch (the page editor's mock): one big switch before the
-       chips of that kind's devices. The view switch goes to the end. */
-    .ap-kinds { flex: none; display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--wa-field); box-shadow: inset 0 0 0 1px var(--wa-line-strong); }
-    .ap-kind-opt {
-      display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 18px; border: 0; border-radius: 9px; cursor: pointer;
-      background: none; color: var(--wa-muted); font: inherit; font-size: 14.5px; font-weight: 560;
-    }
-    .ap-kind-opt svg { width: 16px; height: 16px; }
-    .ap-kind-opt small { font-size: 12.5px; font-weight: 500; opacity: .7; font-variant-numeric: tabular-nums; }
-    .ap-kind-opt:hover:not(.on) { color: var(--wa-ink); }
-    .ap-kind-opt.on { background: var(--wa-ink); color: var(--wa-bg); }
-    .ap-kind-opt:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-    .ap-tools.by-kind > .ap-tabs { order: 1; }
-    .ap-tools.by-kind > .bd-view { order: 2; margin-left: auto; }
-    .ap-tools.by-kind > .bd-view ~ .bd-view { order: 3; margin-left: 0; }
+    .ap-foot-line { margin: 0; font-size: 12.5px; color: var(--wa-muted); }
     /* What a home sees once after its pages for both kinds became two. */
     .ap-split {
       display: flex; align-items: center; gap: 10px; padding: 9px 8px 9px 14px; border-radius: 11px; font-size: 13px;
@@ -2744,61 +1718,6 @@ export class WaAllPages extends LitElement {
     .ap-split-x:hover { background: var(--wa-hover); color: var(--wa-ink); }
     .ap-split-x:focus-visible { outline: none; box-shadow: var(--wa-ring); }
     .ap-split-x svg { width: 13px; height: 13px; }
-
-    /* A page's card (the page editor's mock): the name over a short dark
-       well, then where it is shown, ··· and Edit. */
-    .ap-grid.pages { grid-template-columns: repeat(auto-fill, minmax(min(204px, 100%), 1fr)); gap: 12px; align-items: stretch; }
-    .ap-card.page { padding: 11px; gap: 8px; border-radius: 14px; }
-    .ap-card.page .ap-open { width: 100%; }
-    .ap-card.page .ap-well { height: 206px; padding: 10px 0 0; border: 0; border-radius: 12px; background: light-dark(#e3e6ea, #0a0b0d); }
-    .ap-card.page .ap-well .ap-thumb { padding: 0; }
-    /* An iPad page is lower than the well: it stands in its middle. */
-    .ap-card.page .ap-well .ap-pic.pad { margin-top: 36px; }
-    .ap-grid.pages.pads { grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); }
-    .ap-grid.pads .ap-card.page .ap-well .ap-pic.pad { margin-top: 3px; }
-    .ap-card.page .ap-pic-phone, .ap-card.page .ap-pic-phone .lr-pic { border-radius: 14px 14px 0 0; }
-    .ap-card.page .ap-pic-phone.pad, .ap-card.page .ap-pic-phone.pad .lr-pic { border-radius: 10px; }
-    /* A watch's page in its case, which goes on past the well. */
-    .ap-card.page .ap-well.watch .ap-thumb {
-      width: auto; min-height: 240px; align-content: start; padding: 14px 8px 0; border-radius: 28px; background: #000; box-shadow: 0 0 0 4px light-dark(#b9bec6, #26292f);
-    }
-    .ap-card.page .ap-well.watch .ap-pic { border-radius: 12px 12px 0 0; box-shadow: none; }
-    .ap-card.page .ap-well-acts { right: 8px; bottom: 8px; }
-    .ap-card.page .ap-meta { display: flex; align-items: center; gap: 4px; padding: 0; margin-top: auto; }
-    .ap-card.page .ap-on-w { flex: 1 1 auto; }
-    .ap-card.page .ap-on { margin: 0 0 0 -6px; padding: 0 6px; max-width: 100%; }
-    .ap-card.page .ap-ask-w { padding: 0; }
-    .ap-menu-w { position: relative; flex: none; }
-    .ap-menu { display: inline-grid; place-items: center; width: 28px; height: 26px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--wa-muted); cursor: pointer; }
-    .ap-menu:hover, .ap-menu.on { background: var(--wa-hover); color: var(--wa-ink); }
-    .ap-menu:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-    .ap-menu svg { width: 15px; height: 15px; }
-    .ap-edit { flex: none; height: 26px; padding: 0 2px 0 4px; border: 0; background: none; color: var(--wa-accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-    .ap-card.page:hover .ap-edit { text-decoration: underline; text-underline-offset: 2px; }
-    /* A phone: the head's search takes the line, and a card's list of
-       devices opens from the right. */
-    @media (max-width: 640px) {
-      .ap-head-acts { flex: 1 1 100%; }
-      .ap-search { flex: 1 1 auto; }
-      .ap-grid { gap: 10px; }
-      .ap-pop { left: auto; right: -8px; }
-      .pk-bar { padding: 8px 10px; }
-      /* Two page cards beside each other, the switch across the line. */
-      .ap-grid.pages:not(.pads) { grid-template-columns: repeat(auto-fill, minmax(min(158px, 100%), 1fr)); }
-      .ap-card.page { padding: 9px; }
-      .ap-card.page .ap-meta { gap: 0; }
-      .ap-card.page .ap-on { margin-left: -4px; padding: 0 4px; font-size: 12px; }
-      .ap-menu { width: 24px; }
-      .ap-kinds { flex: 1 1 100%; }
-      .ap-kind-opt { flex: 1 1 0; justify-content: center; padding: 0 8px; }
-      .ap-tools.by-kind > .bd-view { margin-left: 0; }
-      /* A card is narrower than what it opens: a list and a menu take the
-         grid's width, right under the words or the ··· they open from. */
-      .ap-grid.pages { position: relative; }
-      .ap-card.page.over, .ap-card.page.over .ap-on-w, .ap-card.page.over .ap-menu-w { position: static; }
-      .ap-card.page .ap-pop, .ap-card.page .ap-more-pop { left: 0; right: 0; top: auto; width: auto; max-width: none; align-self: flex-start; margin-top: 32px; }
-      .ap-card.page .ap-menu-w { display: flex; }
-    }
   `];
 }
 

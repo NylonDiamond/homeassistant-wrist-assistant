@@ -179,12 +179,9 @@ describe("the iPhone app's pick", () => {
 
   // A 3.0.1 iPhone's overview offered "Add pages" while its Settings tab said
   // it needed a newer app (R5-074): the overview reads the same check.
-  it("the device overview says an old iPhone needs a newer app, as its tab does", () => {
+  it("the device's page says an old iPhone needs a newer app, as its tab does", () => {
     const source = readFileSync(join(__dirname, "..", "src", "panel.ts"), "utf8");
-    const at = source.indexOf("  private renderHomeLineup(row: HomeDeviceRow, part?: {");
-    const overview = source.slice(at, source.indexOf("\n  }\n", at));
-    expect(overview).toContain("phoneAwaitsUpdate(this.ownerOf(ownerId))");
-    expect(overview).toContain("${PHONE_PAGES_UPDATE_TEXT}");
+    expect(source).toContain(`row.kind === "iphone" && phoneAwaitsUpdate(owner) ? { noPages: PHONE_PAGES_UPDATE_TEXT }`);
   });
 
   // The integration ships weeks before the app release with phone pages, so

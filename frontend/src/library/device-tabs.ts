@@ -4,11 +4,9 @@
 
 import { css, html, nothing, type TemplateResult } from "lit";
 import { splitPickerTabs } from "../complication-cards.js";
-import { type PickerTab, UNASSIGNED_LABEL } from "../pickerRows.js";
+import { type PickerTab } from "../pickerRows.js";
 import { type UiIconName, uiIcon } from "../ui-icons.js";
-import { isPad } from "../page-kind.js";
 import type { DeviceKind } from "../version.js";
-import type { LinkDevice } from "../watch-pages/devices.js";
 
 /** The glyph a picker tab or section heading wears: the device itself, the
  * shelf for the library, and the grid for the All tab, which is no device. */
@@ -58,24 +56,6 @@ export function renderDeviceTabs(input: DeviceTabsInput): TemplateResult {
 
 // ── the Pages, Status pages and Menus tabs ────────────────────────────────
 
-/** The tab that lists what no device has. */
-export const SHELF_TAB = "not-on-a-device";
-
-/** A library tab's row: every device a list's item can be on, and Not on a
- * device while something waits there or it is the tab on screen. */
-export function libraryDeviceTabs(input: {
-  devices: readonly LinkDevice[];
-  total: number;
-  countOf: (ownerId: string) => number;
-  shelved: number;
-  current: string;
-}): PickerTab[] {
-  const tabs: PickerTab[] = [{ key: "all", label: "All", kind: "all", count: input.total }];
-  for (const d of input.devices) tabs.push({ key: d.ownerId, label: d.name, kind: d.kind, ...(isPad(d) ? { pad: true as const } : {}), count: input.countOf(d.ownerId) });
-  if (input.shelved > 0 || input.current === SHELF_TAB) tabs.push({ key: SHELF_TAB, label: UNASSIGNED_LABEL, kind: "library", count: input.shelved });
-  return tabs;
-}
-
 /** The list tabs on Not on a device. A device's tab lives in the address; this
  * has none, and holds until the panel is closed. */
 const onShelf = new Set<string>();
@@ -89,34 +69,21 @@ export function pickShelf(list: string, on: boolean): void {
   else onShelf.delete(list);
 }
 
-/** For a list tab, the device whose Focus pill was clicked: its address draws
- * the focused board for it, where any other way there draws the view kept. */
-const boardFocus = new Map<string, string>();
-
-export function focusedOnBoard(list: string, ownerId: string | undefined): boolean {
-  return ownerId !== undefined && boardFocus.get(list) === ownerId;
-}
-
-export function noteBoardFocus(list: string, ownerId: string | undefined): void {
-  if (ownerId === undefined) boardFocus.delete(list);
-  else boardFocus.set(list, ownerId);
-}
-
 /** How long What next's New page waits for the Pages tab to take it. Only so a
  * tab that never came does not open a form much later. */
 const NEW_PAGE_ASK_MS = 30_000;
 
 /** What next's New page, and the device page's New page and New status page
  * cards: the device whose form (or new card) the tab makes on arrival. */
-let newPageAsk: { ownerId: string; kind: "pages" | "status_pages"; at: number } | undefined;
+let newPageAsk: { ownerId: string; kind: "pages" | "status_pages" | "menus"; at: number } | undefined;
 
-export function askNewPageOn(ownerId: string, kind: "pages" | "status_pages" = "pages"): void {
+export function askNewPageOn(ownerId: string, kind: "pages" | "status_pages" | "menus" = "pages"): void {
   newPageAsk = { ownerId, kind, at: Date.now() };
 }
 
 /** The device New page (or New status page) was asked for, while the ask is
  * fresh. */
-export function newPageAsked(kind: "pages" | "status_pages" = "pages"): string | undefined {
+export function newPageAsked(kind: "pages" | "status_pages" | "menus" = "pages"): string | undefined {
   if (newPageAsk !== undefined && Date.now() - newPageAsk.at > NEW_PAGE_ASK_MS) newPageAsk = undefined;
   return newPageAsk?.kind === kind ? newPageAsk.ownerId : undefined;
 }
@@ -128,7 +95,6 @@ export function takeNewPageAsked(): void {
 /** For a test: forget all of it. */
 export function resetDeviceTabsForTest(): void {
   onShelf.clear();
-  boardFocus.clear();
   newPageAsk = undefined;
 }
 

@@ -148,24 +148,32 @@ import { TourPlayer } from "./tour-player.js";
 import { keyed } from "lit/directives/keyed.js";
 import { SHARED_TEST_PREFIX, type TriedValue, sharedTestKey, testControlFor, testableSharedValues, testedNamedValues, testingWords } from "./test-controls.js";
 import { type DeviceSync, type HowDevice, type SendState, notOnADeviceLine, notOnADeviceUnsavedLine, afterSaveLine, agoWords, describeSend, howItWorksSteps, onTheFaceStep, refreshNowTitle, sendState, sendWaitMs } from "./send-state.js";
-import { type DeviceCountKind, type DeviceSheetTab, type HomeDeviceRow, attentionText, copyPlainText, countWord, deviceCardTiles, deviceFacts, deviceSheetTabs, homeAddress, homeDeviceRows, homeGroupSummary, homeGroups, homePickOf, homeRowSub, homeStep, ownScreenBlurb, pendingWords, seenWords, summaryCounts, homeDevices, homeStyles, watchConfigCount, pickablePages, HOME_LIBRARY_TITLE, HOME_SHARED_SUB, HOME_SYNC_NOTE, homeLibraryScreens, NEVER_CONNECTED_TEXT, neverConnected, USER_GONE_TEXT, userGone, waitsOnlyForOwnSetup } from "./home.js";
-import { ASLEEP_NOTE, asleepRowWords, isAsleep, renderSyncPill, syncPillDevices, syncPillStyles, syncRowWords, syncShortWords, syncStateOf } from "./sync-pill.js";
-import { renderSharedTabView } from "./shared-tab/hook.js";
-import { type HomeFace, type HomeFacePicture, homeChoiceArt, homePadArt, homePhoneArt, homeWatchArt } from "./home-art.js";
-import { formWords, gateVersion, nounFor, ownerIsAndroid, platformModel, platformOf, generalCopy, androidHereNow } from "./device-platform.js";
+import { type HomeDeviceRow, attentionText, copyPlainText, countWord, deviceCardTiles, deviceFacts, homeAddress, homeDeviceRows, homeGroups, homeStep, ownScreenBlurb, pendingWords, seenWords, homeDevices, homeStyles, pickablePages, NEVER_CONNECTED_TEXT, neverConnected, USER_GONE_TEXT, userGone } from "./home.js";
+import { asleepRowWords, isAsleep, renderSyncPill, syncPillDevices, syncPillStyles } from "./sync-pill.js";
+import type { CompSpot } from "./devices/device-picture.js";
+import type { CompLine, DevicesActs } from "./devices/devices-view.js";
+import { devicesHookStyles, renderDevicesView } from "./devices/hook.js";
+import type { FrontDevice, FrontPerson, FrontPlace } from "./devices/model.js";
+import { renderSettingsList, settingsListStyles } from "./devices/settings-list.js";
+import { homeChoiceArt, homeWatchArt } from "./home-art.js";
+import { gateVersion, nounFor, ownerIsAndroid, platformOf, generalCopy, androidHereNow } from "./device-platform.js";
 import { APP_STORE_URL, type GettingStarted, PLAY_STORE_URL, SETUP_GUIDE_URL, TROUBLESHOOTING_URL, devicesWithPages, gettingStarted } from "./getting-started.js";
 import { type QrPicture, qrPicture } from "./qr-code.js";
 import { helpSheetStyles, renderHelpSheet } from "./help-sheet.js";
 import { renderTeachCard, teachStyles } from "./teach-loop.js";
 import { HOME_PATH } from "./shell.js";
-import { devicePartOf, devicePartPath, deviceRouteOf, settingsGroupOf, settingsGroupPath } from "./shell.js";
-import { type DeviceColumnPick, type DeviceColumnSection, deviceBoardStyles, deviceColumnSections, deviceColumnStyles, deviceSettingsGroups, deviceSettingsRows, deviceShape, renderDeviceSettingsCard } from "./device-column.js";
+import { DEVICES_PATH, type TopTab, topTabOfRoute, deviceItemOf, devicePartOf, deviceRouteOf, devicePartPath, devicePlacePath, settingsGroupOf, settingsGroupPath } from "./shell.js";
+import { type DeviceColumnPick, type DeviceColumnSection, deviceBoardStyles, deviceColumnSections, deviceColumnStyles, deviceSettingsGroups, deviceSettingsRows, deviceShape } from "./device-column.js";
 import { stacksStyles } from "./stacks.js";
 import { groupsOfKind } from "./watch-settings-nav.js";
 import { type WatchAppSync, readWatchAppSync, summaryUnknown, summaryWatchAppSyncs, watchAppSyncKey } from "./watch-app-sync.js";
-import { type PickerForm, type TabMemory, browseAllTab, designAddressStep, listPageEscape, listPageLead, listPageShown, listPageState, listPageStyles, listsReady, pickTab, pickerSurfaceClass, restoreTab } from "./list-page.js";
-import { COMP_SEARCH_PLACEHOLDER, EMPTY_DESIGN_TEXT, type DesignSearchText, cardDevicesWord, deleteEmptyAsk, deleteEmptyDone, designSearchText, designTextMatches, deviceStripNote, foldShelf, isEmptyDesign, queueAfterFailure, queueDeviceTick, queueOrder, shapeChoices, shapeHeadIcon, shapeHeadLine, shapeHue, shelfChipText, shelfFoldCount, splitPickerTabs } from "./complication-cards.js";
-import { askNewPageOn, deviceTabsStyles, focusedOnBoard, noteBoardFocus, renderDeviceTabs, tabIcon } from "./library/device-tabs.js";
+import { type PickerForm, type TabMemory, browseAllTab, designAddressStep, listPageEscape, listPageShown, listPageState, listPageStyles, listsReady, pickTab, pickerSurfaceClass, restoreTab } from "./list-page.js";
+import { COMP_SEARCH_PLACEHOLDER, EMPTY_DESIGN_TEXT, type DesignSearchText, cardDevicesWord, deleteEmptyAsk, deleteEmptyDone, designSearchText, designTextMatches, deviceStripNote, foldShelf, isEmptyDesign, queueAfterFailure, queueDeviceTick, queueOrder, shapeChoices, shapeHeadIcon, shapeHue, shelfFoldCount } from "./complication-cards.js";
+import { askNewPageOn, deviceTabsStyles, renderDeviceTabs, tabIcon } from "./library/device-tabs.js";
+import "./devices/find-box.js";
+import { deviceShapes, libraryToolsStyles } from "./library/card.js";
+import { type LibrarySection, libraryFinder, renderLibraryNav } from "./library/nav-hook.js";
+import type { FindHit } from "./devices/find-box.js";
 import { compile, deriveDataSources, elementKeys, keyFor, mergeSplitRenders, parseValueDocument, splitDocuments, type Compiled } from "./compiler.js";
 import {
   type EntityState,
@@ -246,15 +254,13 @@ import { conflictText, savedByWords, savedLine, versionLabel, versionWhen } from
 import { ScrollFades } from "./scroll-fade.js";
 import { chromeDarkValues, chromeRuns, chromeTokens, litOutline, plainOutline } from "./editor-chrome.js";
 import { DELETE_EVERY_DEVICE, DELETE_THIS_DEVICE, libraryModeStyles } from "./library/item-mode.js";
-import { UNDO_AFTER_TEXT, deleteLater, dismissLater, holdLater, laterHidden, laterKey, laterToast, laterWaiting, offerUndo, onLaterChange, runLaterAction, sayDone, sendLaterNow, undoKeyTakesDelete, undoLater } from "./delete-later.js";
+import { UNDO_AFTER_TEXT, deleteLater, dismissLater, holdLater, laterHidden, laterKey, laterToast, laterWaiting, offerUndo, onLaterChange, sayDone, sendLaterNow, undoKeyTakesDelete, undoLater } from "./delete-later.js";
 import { type TickChip, libraryTicksStyles, renderTickChips } from "./library/ticks.js";
-import { type BoardCell, type BoardColumn, type BoardRow, type BoardSection, COMPACT_PICTURE_PX, type DeviceOwnScreen,
-  SAVED_FLASH_MS, WideWatch, boardDensity, boardStackStyles, boardStyles, noteViewPick, phoneView, renderBoard, renderDensitySwitch, renderFocusBanner, renderPlainBoard, renderViewSwitch, setBoardDensity } from "./library/board.js";
+import { type BoardCell, type BoardColumn, type BoardRow, type BoardSection, COMPACT_PICTURE_PX,
+  WideWatch, boardDensity, boardStackStyles, boardStyles, noteViewPick, phoneView, renderBoard, renderDensitySwitch, renderViewSwitch, setBoardDensity } from "./library/board.js";
 import { tickDoneText } from "./library/store.js";
 import { type LinkDevice, joinWords } from "./watch-pages/devices.js";
-import { LINEUP_OWN_TAG, type LineupGroup, type LineupLine, type LineupLook, homeAllStyles, homeLineupStyles, lineupLookStyles, renderLineupGroup } from "./home-lineup-look.js";
-import { renderHomeLineup } from "./home-lineup-hook.js";
-import { COMP_WHERE_HINTS, COMP_WHERE_ORDER, COMP_WHERE_TITLES, type CompListView, type CompWhere, compCell, compLeftOutText, compNoun,
+import { COMP_WHERE_HINTS, COMP_WHERE_ORDER, COMP_WHERE_TITLES, type CompListView, type CompWhere, compCell, compNoun,
   compBoardStyles, compGreyNote, compRowOrder, compWhere, readCompView, saveCompView } from "./complication-board.js";
 import { statesSummary } from "./states.js";
 import { type UiIconName, uiIcon } from "./ui-icons.js";
@@ -445,10 +451,10 @@ import {
   suggestPartName,
 } from "./parts.js";
 import { domainIcon } from "./domain-icons.js";
-import { WatchSettings, watchSettingsStyles } from "./watch-settings-view.js";
+import { WatchSettings, findSettings, watchSettingsStyles } from "./watch-settings-view.js";
 import { PairWatchCard, renderPairNext } from "./watch-pair-view.js";
 import { OLD_APP_PAIR_NOTE, type PairChoice, WELCOME_EASY_TITLE, WELCOME_PICK_LINE, pairChoiceNote, pairNextStatus, pairedFactsLine, welcomeEasyText } from "./pair-flow.js";
-import { MOVE_WAIT_ENDED_EVENT, firstSaveAskText, noRecordStart, phoneMovesOf, seedMayLand, settingsWatches, waitsForWatchSeed, watchName } from "./watch-settings.js";
+import { MOVE_WAIT_ENDED_EVENT, noRecordStart, phoneMovesOf, seedMayLand, settingsWatches, waitsForWatchSeed, watchName } from "./watch-settings.js";
 import { PHONE_PAGES_UPDATE_TEXT, PHONE_PAGES_UPDATE_TITLE, hasPhoneAwaitingUpdate, iphoneAddressFor, iphoneDevices, isPhoneId, phoneAwaitsUpdate, phonePagesOn } from "./phone-pages.js";
 import { notForIphoneText, watchCommandError } from "./watch-pages/save-note.js";
 import {
@@ -465,7 +471,7 @@ import { setLiveDressBase } from "./watch-pages/live/dress/load.js";
 import { watchPagePreviewStyles } from "./watch-pages/preview.js";
 import { watchFrameStyles } from "./watch-frame.js";
 import { type PanelRoute, dropWatchPagesDrafts, renderWatchPagesView, watchPagesDirty, watchPagesHookStyles, watchPagesSavesDone, watchPagesUnsent } from "./watch-pages/hook.js";
-import { ALL_PAGES_PATH, ALL_STATUS_PAGES_PATH, type ListOwnScreen, allPagesHookStyles, listFocusOf, listFocusPath, renderAllPagesView } from "./watch-pages/all-pages-hook.js";
+import { ALL_PAGES_PATH, ALL_STATUS_PAGES_PATH, allPagesHookStyles, renderAllPagesView } from "./watch-pages/all-pages-hook.js";
 import { ALL_MENUS_PATH, renderAllMenusView } from "./watch-menus/all-menus-hook.js";
 import { dropWatchMenusDrafts, renderWatchMenusView, watchMenusDirty } from "./watch-menus/hook.js";
 import { dropWatchVoiceDrafts, renderWatchVoiceView, watchVoiceDirty } from "./watch-voice/hook.js";
@@ -476,9 +482,9 @@ import { dropWatchCamerasDrafts, renderWatchCamerasView, watchCamerasDirty } fro
 import { renderHomeMapView } from "./home-map/hook.js";
 import { homeMapOn, setHomeMapCapable } from "./home-map/store.js";
 import {
-  COMPLICATIONS_PATH, type LibraryItemRef, type PanelTab, WATCH_SCREENS, WATCH_SETTINGS_SCREEN, type WatchScreen, deviceListPath, deviceScreenPath, editorKeysLive, iphoneInnerRoute, iphoneScreenOf,
+  COMPLICATIONS_PATH, type LibraryItemRef, type PanelTab, WATCH_SETTINGS_SCREEN, type WatchScreen, deviceListPath, deviceScreenPath, editorKeysLive, iphoneInnerRoute, iphoneScreenOf,
   iphoneScreenPath, isPlainClick, isSaveKey, landingPath, navigatePanel, reopensDesign,
-  type BarTab, DEVICES_ALL, SHARED_PATH, barTabOfScreen, designPath, designRouteOf, devicePath, libraryItemPath, libraryRouteOf, panelUrl, redirectPath, renderTabBar, fitTabBar, screenIdOf, shellStyles, swallowsSaveKey, tabOfRoute, tabPath, watchScreenOf, watchScreenPath,
+  type BarTab, barTabOfScreen, designPath, designRouteOf, devicePath, libraryItemPath, libraryRouteOf, panelUrl, redirectPath, renderTabBar, screenIdOf, shellStyles, swallowsSaveKey, tabOfRoute, tabPath, watchScreenOf, watchScreenPath,
   type DesignerRouteRef, designerPath, designerRouteOf,
 } from "./shell.js";
 import {
@@ -488,7 +494,7 @@ import {
 import { type DesignerStartChoice, type DesignerStartWith, designerSizeForShape, designerStartChoices, designerStartFrom, designerStartShape } from "./watch-pages/designer-start.js";
 import type { WatchPageTile } from "./watch-pages/model.js";
 import { adoptRouteWatch, iphoneRouteOwner, loadWatchPick, resolveWatchPick, saveWatchPick, watchRouteOwner } from "./watch-pick.js";
-import { ROW_OWN_SCREENS, WATCH_SCREEN_LOOK, type WatchScreenId, markRowMore, renderDeviceOwnRow, renderWatchRow, rowHasScreen, showRowLink, unsavedScreens, watchRowStyles } from "./watch-row.js";
+import { ROW_OWN_SCREENS, type WatchScreenId, markRowMore, renderDeviceOwnRow, renderWatchRow, rowHasScreen, showRowLink, unsavedScreens, watchRowStyles } from "./watch-row.js";
 import { headBarStyles } from "./head-bar.js";
 import { isWatchSettingsRoute, settingsPageSavesOnKey } from "./watch-settings-page.js";
 import { type WatchHttpLibrary, readWatchHttpLibrary, watchHttpLibraryReadMeansNone } from "./watch-pages/http-library.js";
@@ -568,8 +574,6 @@ const COMP_BOARD_PICTURE_MAX = 190;
 /** The widest proportions a shape's picture is sized by, when its height is
  * what is set. */
 const COMPACT_WIDEST = 2.375;
-/** A complication's picture's height on a device's Overview. */
-const HOME_COMP_PICTURE_H = 80;
 /** How wide a Compact row's big picture of a design is, on hover. */
 const COMP_BOARD_PEEK_W = 200;
 
@@ -763,18 +767,6 @@ type PickerItem =
 /** One row of the header picker: one complication, on however many devices. */
 type PickerRow = PickerListRow<PickerItem>;
 
-/** A row of a small table on Home's "All devices" (`renderHomeAllTable`). */
-interface HomeAllRow {
-  key: string;
-  name: string;
-  detail: string;
-  icon: UiIconName;
-  hue: string;
-  openTitle?: string;
-  onOpen?: () => void;
-  cell: (device: LinkDevice) => TemplateResult;
-}
-
 /** The board's row order: by section, then shape, then name. */
 function compItemOrder(a: CompBoardItem, b: CompBoardItem): number {
   return COMP_WHERE_ORDER.indexOf(a.where) - COMP_WHERE_ORDER.indexOf(b.where)
@@ -843,6 +835,13 @@ function hasControlOf(record: ComplicationRecord): boolean {
  */
 /** The box of presets the iPhone app made before 2.8, until they move here. */
 const STILL_IN_APP_TITLE = "Waiting to move";
+
+/** Where a shape sits on its device, for its picture on the Devices tab. */
+function compSpot(family: FamilyKind | undefined, control: boolean, phone: boolean): CompSpot {
+  if (family === undefined) return control ? "control" : phone ? "widget" : "rectangular";
+  if (isHomeFamily(family)) return "widget";
+  return phone ? "lock" : family === "inline" || family === "corner" || family === "circular" ? family : "rectangular";
+}
 
 function cardShapeTitle(family: FamilyKind | undefined, control: boolean): string {
   if (family !== undefined) return familyTitle(family);
@@ -1705,20 +1704,6 @@ export class WristAssistantPanel extends LitElement {
   /** The device picked on Home, by owner id. Undefined, or a device that has
    * left, shows the one heard from last (`homePickOf`). */
   @state() private homePick?: string;
-  /** Home shows "All devices" (plan step 6) rather than one device. */
-  @state() private homeAll = false;
-  /** On a narrow page, the list of devices is the pane on show: the column's
-   * way back sets it. It has no address of its own, since the bare Devices
-   * address always names the picked device (`homeAddress`), so any move
-   * (another address, a pick) ends it. */
-  @state() private homeListShown = false;
-  /** The person groups whose asleep devices are unfolded, by group index. */
-  @state() private homeSleepersOpen: ReadonlySet<number> = new Set();
-  /** Home's "Find a thing", on All devices. */
-  @state() private homeQuery = "";
-  /** The device Home's detail showed when last drawn, so a new pick slides
-   * in (`animateHomePick`). */
-  private homeShown?: string;
   /** The picked device was paired just now, on this owner: Home shows
    * "Paired" in green until another device is picked. */
   @state() private devicePaired?: string;
@@ -1728,13 +1713,6 @@ export class WristAssistantPanel extends LitElement {
   @state() private deviceForgetBusy = false;
   /** Why the last Forget failed, shown in the sheet. */
   @state() private deviceForgetError?: string;
-  /** The sheet's watch's pages, status pages and Control Center controls, as
-   * many as its stored records hold. A kind that could not be read is absent
-   * and its tab wears no count. */
-  /** The sheet's name field is open, with what has been typed in it. */
-  @state() private deviceRename?: string;
-  @state() private deviceRenameBusy = false;
-  @state() private deviceRenameError?: string;
   /** Each watch's two addresses as the integration last gave them
    * (`device-addresses.ts`), by owner id, for its page on Home and the
    * pairing dialog's what next. `record` is absent while they load, `error`
@@ -1748,7 +1726,6 @@ export class WristAssistantPanel extends LitElement {
   @state() private addressEdit?: { owner: string; draft?: AddressDraft };
   @state() private addressBusy = false;
   @state() private addressError?: string;
-  @state() private deviceCounts?: { owner: string; counts: Partial<Record<DeviceCountKind, number>> };
 
   /** The Watch app's shared watch as last picked, remembered per browser
    * (`watch-pick.ts`). Never the complications device: `sharedWatch` works
@@ -1762,9 +1739,6 @@ export class WristAssistantPanel extends LitElement {
   /** Each watch's watch app records, as Home last read them
    * (`watch-app-sync.ts`), by watch. Read on the way into Home. */
   @state() private watchAppSyncs: ReadonlyMap<string, WatchAppSync> = new Map();
-  /** Each watch's pages, status pages and Control Center counts, from the
-   * same summary as `watchAppSyncs`, for Home's cards. */
-  @state() private watchCounts: ReadonlyMap<string, Partial<Record<DeviceCountKind, number>>> = new Map();
   /** The devices with a page of their own in Home Assistant (the watches,
    * and the iPhones on a home with phone pages), from the same summary, for
    * the getting started steps (`getting-started.ts`). Undefined until the
@@ -1967,8 +1941,6 @@ export class WristAssistantPanel extends LitElement {
   /** What Home's last complication remove did, under that device's group. */
   @state() private homeCompSaid?: { ownerId: string; tone: "ok" | "warn" | "err"; text: string; undo?: () => void };
   /** "Saved" beside the head, for a moment after a box's write lands. */
-  @state() private compBoardSaved = false;
-  private compBoardSavedTimer: ReturnType<typeof setTimeout> | undefined;
   /** Whether the panel is wide enough for the board's big row pictures. */
   private compRoomy = new WideWatch(this);
   /** Whether a card draws the complication on its own rather than on its
@@ -2717,8 +2689,9 @@ export class WristAssistantPanel extends LitElement {
       return;
     }
     // The Settings page is the panel's own drawing, not an element with keys
-    // of its own, so the panel saves it, in the iPhone app too.
-    if (settingsPageSavesOnKey(iphoneInnerRoute(this.route) ?? this.route, e)) {
+    // of its own, so the panel saves it, in the iPhone app too. A search finds
+    // settings on the device's page itself.
+    if (settingsPageSavesOnKey(iphoneInnerRoute(this.route) ?? this.route, e) || (isSaveKey(e) && this.watchSettings.searching && deviceRouteOf(this.route) !== undefined)) {
       e.preventDefault();
       this.watchSettings.saveFromKey();
       return;
@@ -2838,6 +2811,8 @@ export class WristAssistantPanel extends LitElement {
       /* The one filled button on screen and the tab on screen: the roof's
          green, in both skins. */
       --wa-primary-bg: #17594a;
+      /* The Devices tab's picked row and the glow behind its device. */
+      --wa-dv-sel: #fff; --wa-dv-sel-shadow: 0 1px 3px rgb(20 22 26 / .12); --wa-dv-glow: .34;
       --wa-primary-ink: #ffffff;
       /* A choice that is on in a tool strip: ink on paper, like Snap. */
       --wa-on-bg: var(--wa-ink);
@@ -2957,6 +2932,7 @@ export class WristAssistantPanel extends LitElement {
       --wa-amber-bg: color-mix(in srgb, var(--wa-amber) 12%, transparent);
       --wa-amber-line: color-mix(in srgb, var(--wa-amber) 35%, transparent);
       --wa-shadow-pop: 0 12px 36px rgba(0,0,0,.22);
+      --wa-shadow-lift: 0 20px 30px -16px rgba(20,22,26,.42);
       /* Home's stage: the light falling on the picked device from above,
          the floor it stands on, and how strongly the floor gives it back. */
       --wa-stage-light: #ffffff;
@@ -3017,6 +2993,7 @@ export class WristAssistantPanel extends LitElement {
       --wa-accent: #aab0ba;
       --wa-accent-ink: #000000;
       --wa-primary-bg: #23806a;
+      --wa-dv-sel: #23262b; --wa-dv-sel-shadow: none; --wa-dv-glow: .5;
       --wa-primary-ink: #ffffff;
       --wa-on-bg: #ffffff;
       --wa-on-ink: #000000;
@@ -3072,6 +3049,7 @@ export class WristAssistantPanel extends LitElement {
       --wa-rule-then: #3fbf7f;
       --wa-rule-else: #a78bfa;
       --wa-shadow-pop: 0 16px 48px rgba(0,0,0,.7);
+      --wa-shadow-lift: 0 20px 30px -16px rgba(0,0,0,.6);
       --wa-stage-light: rgba(255,255,255,.11);
       --wa-stage-top: #15171a;
       --wa-stage-bottom: #08090a;
@@ -3531,6 +3509,8 @@ export class WristAssistantPanel extends LitElement {
       padding: 8px 8px 8px 14px; border: 1px solid var(--wa-line-strong); border-radius: 12px;
       background: var(--wa-card); color: var(--wa-ink); box-shadow: var(--wa-shadow-pop); font-size: 13px;
     }
+    /* On a device's page, under its settings: the middle has Edit page. */
+    @media (min-width: 1000px) { .wa-toast.aside { left: auto; right: 20px; transform: none; max-width: min(440px, calc(100vw - 32px)); } }
     .wa-toast.err { border-color: var(--error-color, #db4437); }
     /* The words stay in the ink: green is the tick's alone. */
     .wa-toast.ok { color: var(--wa-ink); }
@@ -6372,7 +6352,7 @@ export class WristAssistantPanel extends LitElement {
     .dz-row.bad b { color: var(--error-color, #db4437); }
     .dz-over { margin: 4px 0 0; color: var(--error-color, #db4437); font-size: 12px; }
     .dz-needs { margin-top: 2px; }
-  `, watchSettingsStyles, watchPagesHookStyles, shellStyles, syncPillStyles, watchFrameStyles, watchPagePreviewStyles, homeStyles, addressStyles, allPagesHookStyles, watchRowStyles, headBarStyles, listPageStyles, helpSheetStyles, teachStyles, boardStyles, boardStackStyles, compBoardStyles, homeLineupStyles, homeAllStyles, deviceColumnStyles, stacksStyles, lineupLookStyles, deviceBoardStyles];
+  `, watchSettingsStyles, watchPagesHookStyles, shellStyles, libraryToolsStyles, syncPillStyles, watchFrameStyles, watchPagePreviewStyles, homeStyles, addressStyles, allPagesHookStyles, watchRowStyles, headBarStyles, listPageStyles, helpSheetStyles, teachStyles, boardStyles, boardStackStyles, compBoardStyles, deviceColumnStyles, stacksStyles, deviceBoardStyles, devicesHookStyles, settingsListStyles];
 
   // ── lifecycle ─────────────────────────────────────────────────────────
 
@@ -6866,7 +6846,6 @@ export class WristAssistantPanel extends LitElement {
   protected override willUpdate(changed: PropertyValues) {
     // The update lines name the place this Home Assistant updates from.
     if (changed.has("hass")) noteHaVersion(this.hass?.config?.version);
-    this.settleCompFocus();
     // The first draw lands where the panel should open: a reload that is
     // about to reopen a complication, or a share link, goes to the
     // Complications tab in place of Home, rewriting the address rather than
@@ -6903,6 +6882,10 @@ export class WristAssistantPanel extends LitElement {
     }
     this.syncDesigner(changed);
     this.syncDesignAddress(changed);
+    const section = this.librarySection();
+    if (section === "pages" || section === "status-pages" || section === "menus" || section === "complications") this.lastList = section;
+    // The search over the lists ends where the Library does.
+    else if (this.libraryText !== "" && topTabOfRoute(this.route, this.openedFromDevice()) !== "library") this.libraryText = "";
     if (changed.has("rawOpen") && this.rawOpen && !this.draft) this.rawOpen = false;
     // The list page coming into view or going, and the Browse dialog, which
     // only ever stands over an open design on the Complications tab: gone
@@ -6956,8 +6939,13 @@ export class WristAssistantPanel extends LitElement {
     } else if (iphoneScreenOf(this.route) === WATCH_SETTINGS_SCREEN && listed && this.sharedPhone !== undefined) {
       this.watchSettings.show(this.hass, this.owners, this.sharedPhone, true);
     } else {
-      this.watchSettings.leave();
+      // A device's page has its settings beside it, so they are read there too.
+      const shown = tabOfRoute(this.route) === "home" && listed ? homeAddress(this.route, homeDeviceRows(this.homeDevices(), this.watchAppSyncs)).pick : undefined;
+      const phone = shown !== undefined && this.rowPhones.some((o) => o.owner_watch_id === shown);
+      if (shown !== undefined && (phone || this.rowWatches.some((o) => o.owner_watch_id === shown))) this.watchSettings.show(this.hass, this.owners, shown, phone);
+      else this.watchSettings.leave();
     }
+    if (changed.size === 0 || [...changed.keys()].some((k) => k !== "hass")) this.frontFresh();
     // A watch the address names (a link from the iPhone app, a bookmark, a
     // screen link in the row) becomes the Watch app's remembered watch, once
     // the device list is in and lists it as a watch of this home; an iPhone
@@ -6972,8 +6960,6 @@ export class WristAssistantPanel extends LitElement {
     // The Devices tab follows its address, Back and a reload included, and
     // the address names what it shows, once the device list is in.
     if ((changed.has("route") || changed.has("owners")) && listed) this.settleHomeAddress();
-    if (changed.has("route") && changed.get("route") !== undefined
-      && (changed.get("route") as PanelRoute | undefined)?.path !== this.route?.path) this.homeListShown = false;
     if (changed.has("route") && tabOfRoute(this.route) === "home" && changed.get("route") !== undefined
       && tabOfRoute(changed.get("route") as PanelRoute | undefined) !== "home" && this.owners.length > 0) {
       void this.loadOtherLists();
@@ -7050,7 +7036,6 @@ export class WristAssistantPanel extends LitElement {
   }
 
   protected override updated(changed: PropertyValues) {
-    fitTabBar(this.renderRoot.querySelector<HTMLElement>("nav.wa-tabs"));
     this.keepMenusOnScreen();
     this.followWatchRow();
     this.watchStage();
@@ -7107,7 +7092,6 @@ export class WristAssistantPanel extends LitElement {
         dialog.querySelector<HTMLInputElement>("input.ws-pair-code")?.focus();
       }
     }
-    if (tabOfRoute(this.route) === "home") this.animateHomePick();
     this.syncHomeWelcome();
     if (changed.has("helpSheetOpen") && this.helpSheetOpen) {
       const dialog = this.renderRoot.querySelector<HTMLDialogElement>("dialog.wa-help-sheet");
@@ -11808,16 +11792,114 @@ export class WristAssistantPanel extends LitElement {
   override render() {
     this.unsavedNow = this.unsavedWatchScreens();
     this.unsavedDrawn = unsavedKey(this.unsavedNow);
+    const section = this.librarySection();
     const bar = renderTabBar({
       route: this.route,
       menu: this.narrow || this.hass.dockedSidebar === "always_hidden",
       onMenu: () => this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true })),
-      onTab: (tab) => this.openTab(tab),
+      onTab: (tab) => this.openTopTab(tab),
+      library: this.lastList,
+      fromDevice: this.openedFromDevice(),
+      find: html`<wa-find .find=${this.findNow} .filter=${section === undefined || section === "http-actions" || section === "cameras" ? undefined
+        : { text: this.libraryText, onText: (text: string) => { this.libraryText = text; } }}></wa-find>`,
       onHelp: () => this.openHelpSheet(),
       unsavedTabs: new Set<BarTab>(this.unsavedNow.map((s) => barTabOfScreen(s.id))),
       sync: this.renderGlobalSync(),
     });
     return html`${bar}${this.renderTab()}${this.helpSheetOpen ? this.renderHelpSheet() : nothing}${this.renderDeleteToast()}`;
+  }
+
+  /** What the Library has on show, or undefined on every other screen: an
+   * editor of one of its things included. */
+  private librarySection(): LibrarySection | undefined {
+    if (this.designer !== undefined || libraryRouteOf(this.route) !== undefined) return undefined;
+    const tab = tabOfRoute(this.route);
+    if (tab === "pages" || tab === "status-pages" || tab === "menus") return tab;
+    if (tab === "complications") return listPageShown(this.route, this.designOpen) ? tab : undefined;
+    const screen = watchScreenOf(this.route)?.id;
+    return screen === "http-actions" || screen === "cameras" ? screen : undefined;
+  }
+
+  /** A screen of the Library beside its left side. With no section (an editor)
+   * the box around it is not there, and the same nodes stay. */
+  private inLibrary(section: LibrarySection | undefined, body: unknown) {
+    return html`<div class="wa-lib ${section === undefined ? "" : "on"}">${section === undefined ? nothing : renderLibraryNav({
+      hass: this.hass, current: section, text: this.libraryText,
+      nameOf: (ownerId) => { const o = this.owners.find((x) => x.owner_watch_id.toUpperCase() === ownerId.toUpperCase()); return o === undefined ? undefined : ownerShortLabel(o); },
+      complications: this.compsFound(),
+      unsaved: new Set(this.unsavedNow.map((s) => s.id)),
+      hrefOf: (path) => panelUrl(this.route, path, globalThis.location?.pathname ?? ""),
+      onGo: (to, path) => (to === "complications" ? this.openTab(to) : this.goTo(path)),
+    })}<div class="wa-lib-main">${body}</div></div>`;
+  }
+
+  /** The list the Library opens on: the last one seen. */
+  private lastList: BarTab = "pages";
+  /** The words the top bar's search filters the Library's lists with. */
+  @state() private libraryText = "";
+
+  /** Whether the editor on screen was opened from a device's own page, which
+   * is then where the bar says you are. */
+  private openedFromDevice(): boolean {
+    const item = libraryRouteOf(this.route);
+    if (item !== undefined) return item.from !== undefined;
+    return tabOfRoute(this.route) === "complications" && this.designOpen && this.listReturn?.startsWith(DEVICES_PATH) === true;
+  }
+
+  /** One of the bar's three tabs, pressed. Your devices is the front page
+   * itself, and the Library opens on the last list seen. */
+  private openTopTab(tab: TopTab) {
+    if (tab === "home-map") this.openTab(tab);
+    else if (tab === "home") this.goTo(DEVICES_PATH);
+    else if (this.lastList === "complications") {
+      this.openTab("complications");
+      if (this.draft?.dirty) this.goTo(COMPLICATIONS_PATH);
+    } else this.goTo(tabPath(this.lastList));
+  }
+
+  // ── the search ────────────────────────────────────────────────────────
+
+  /** Made anew when the library changed, so an open search finds again. */
+  @state() private findNow: (text: string) => FindHit[] = (text) => this.findHits(text);
+
+  /** What a word finds anywhere: devices, pages, the settings of the device on
+   * screen (the first one elsewhere), status pages and menus, complications. */
+  private findHits(text: string): FindHit[] {
+    const words = text.toLocaleLowerCase();
+    const hit = (name: string) => name.toLocaleLowerCase().includes(words);
+    const rows = homeGroups(this.people(), homeDeviceRows(this.homeDevices(), this.watchAppSyncs)).flatMap((g) => g.rows);
+    const nameOf = (ownerId: string) => rows.find((r) => r.id.toUpperCase() === ownerId.toUpperCase())?.name;
+    const here = rows.find((r) => r.id === this.homePick) ?? rows[0];
+    const hits: FindHit[] = rows.filter((r) => hit(r.name)).slice(0, 4).map((r) => ({
+      group: "Devices", icon: deviceShape(r.kind, isPadOwner(this.ownerOf(r.id))), name: r.name,
+      detail: deviceNoun(this.ownerOf(r.id) ?? { device_kind: r.kind }).replace(/^w/, "W"), go: () => this.goTo(devicePath(r.id)),
+    }));
+    const finder = libraryFinder(this.hass, () => { this.findNow = (t) => this.findHits(t); });
+    const items = finder?.findItems(this.hass, words, here?.id, nameOf) ?? [];
+    const item = (i: (typeof items)[number], group: string, icon: UiIconName): FindHit => ({
+      group, icon, name: i.name, detail: i.detail,
+      go: () => this.goTo(i.owner === undefined ? libraryItemPath(i.kind, i.id) : devicePlacePath({ owner: i.owner, list: i.kind, item: i.id })),
+    });
+    hits.push(...items.filter((i) => i.kind === "pages").map((i) => item(i, "Pages", "pages")));
+    if (here !== undefined) {
+      const column = deviceSettingsRows(this.deviceColumnFor(here, undefined));
+      const group = `Settings on ${here.name}`;
+      const settings = new Map(findSettings(this.ownerOf(here.id), here.kind, words).map((f) => [f.group, f] as const));
+      for (const row of column) {
+        const inside = row.key.startsWith("settings-") ? settings.get(row.key.slice("settings-".length)) : undefined;
+        if (!hit(row.label) && inside === undefined) continue;
+        hits.push({
+          group, icon: row.icon, name: hit(row.label) ? row.label : inside!.label, detail: hit(row.label) ? "" : row.label,
+          go: () => { this.pickWatch(here.id); this.goTo(row.path); },
+        });
+      }
+    }
+    hits.push(...items.filter((i) => i.kind !== "pages").map((i) => item(i, "Status pages and menus", i.kind === "menus" ? "radial" : "list")));
+    hits.push(...this.pickerRows().filter((r) => r.open.item.kind === "record" && hit(r.name)).slice(0, 4).map((r): FindHit => ({
+      group: "Complications", icon: "gauge", name: r.name, detail: this.compWhereText(r, this.compBoardDevices()).replace(/^On no device yet$/, "Not on a device"),
+      go: () => void this.openFromHome(r, r.open),
+    })));
+    return hits;
   }
 
   /** The top bar's sync pill, on every screen (`sync-pill.ts`): every device,
@@ -11846,13 +11928,13 @@ export class WristAssistantPanel extends LitElement {
   private renderDeleteToast() {
     const toast = laterToast();
     if (toast === undefined) return nothing;
-    return html`<div class="wa-toast ${toast.tone}" role=${toast.tone === "err" ? "alert" : "status"}
+    return html`<div class="wa-toast ${toast.tone} ${deviceRouteOf(this.route) === undefined ? "" : "aside"}" role=${toast.tone === "err" ? "alert" : "status"}
       @pointerenter=${() => holdLater(true)} @pointerleave=${() => holdLater(false)}>
       ${toast.done === true ? html`<span class="wa-toast-tick" aria-hidden="true">${uiIcon("check")}</span>` : nothing}<span>${toast.text}</span>
       ${toast.undo
         ? html`<button type="button" class="wa-toast-undo" title=${`Undo (${KEY_MOD}Z)`} @click=${() => undoLater()}>Undo</button>`
         : toast.busy === true ? nothing
-        : html`${toast.action === undefined ? nothing : html`<button type="button" class="wa-toast-undo" @click=${() => runLaterAction()}>${toast.action}</button>`}<button type="button" class="wa-toast-close" aria-label="Close" @click=${() => dismissLater()}>${uiIcon("close")}</button>`}
+        : html`<button type="button" class="wa-toast-close" aria-label="Close" @click=${() => dismissLater()}>${uiIcon("close")}</button>`}
     </div>`;
   }
 
@@ -11975,12 +12057,11 @@ export class WristAssistantPanel extends LitElement {
     const phone = watch === undefined ? iphoneScreenOf(this.route) : undefined;
     const screen = watch ?? phone;
     if (screen === undefined) return undefined;
-    // A watch's Complications screen is its column on the Complications
-    // board (plan step 5). The old Control Center editor's address goes
+    // A watch's Complications screen is that part of its own page. The old Control Center editor's address goes
     // there too: its list moved into complication controls.
     if (screen.id === "watch-complications" || screen.id === "control-center") {
       if (!this.linkReady && this.owners.length === 0) return undefined;
-      return listFocusPath(COMPLICATIONS_PATH, this.sharedWatch);
+      return this.sharedWatch === undefined ? COMPLICATIONS_PATH : devicePartPath(this.sharedWatch, "complications");
     }
     if (deviceListPath(screen.id, undefined) === undefined) return undefined;
     if (!this.linkReady && this.owners.length === 0) return undefined;
@@ -12094,7 +12175,7 @@ export class WristAssistantPanel extends LitElement {
       onGo: (path) => { this.toggleWatchRowMenu(false); this.goTo(path); },
       syncs: this.rowSyncs(),
       asleep: this.rowAsleep(),
-      onHome: () => (watchScreenOf(this.route)?.shared === true ? this.goTo(SHARED_PATH) : this.backToHome(this.sharedWatch)),
+      onHome: () => this.backToHome(this.sharedWatch),
       unsaved: this.unsavedNow,
       people: this.people(),
       end: html`${settings}${this.watchBarHost}`,
@@ -12267,29 +12348,6 @@ export class WristAssistantPanel extends LitElement {
     return { screen, owner };
   }
 
-  /** The same tab on another device, where it has it (an iPhone has no
-   * Voice): else its Settings, and with no phone pages its Overview. */
-  private ownScreenPathOn(ownerId: string, shown: WatchScreen): string {
-    const iphone = isPhoneId(this.owners, ownerId);
-    if (iphone && !this.phonePages) return devicePath(ownerId);
-    const kind = iphone ? "iphone" : "watch";
-    if (iphone) this.rememberPhone(ownerId);
-    else this.rememberWatch(ownerId);
-    const group = settingsGroupOf(this.route);
-    if (shown.id === "settings" && group && ["setup", "connection", "pairing"].includes(group)) {
-      return settingsGroupPath(ownerId, group, iphone);
-    }
-    return deviceScreenPath(kind, rowHasScreen(shown, kind) ? shown : WATCH_SETTINGS_SCREEN, ownerId);
-  }
-
-  /** A device's Settings, Rooms or Voice, from a list tab's focused
-   * device. */
-  private openOwnScreen(ownerId: string, kind: "watch" | "iphone", id: ListOwnScreen) {
-    const screen = id === "settings" ? WATCH_SETTINGS_SCREEN : WATCH_SCREENS.find((s) => s.id === id);
-    if (screen === undefined) return;
-    this.pickWatch(ownerId);
-    this.goTo(deviceScreenPath(kind, screen, ownerId));
-  }
 
   /** `waited`: the save of the screen left was waited for already. */
   private goTo(path: string, replace = false, waited = false) {
@@ -12439,7 +12497,7 @@ export class WristAssistantPanel extends LitElement {
     const list = ref.kind === "menus" ? ALL_MENUS_PATH : ref.kind === "status_pages" ? ALL_STATUS_PAGES_PATH : ALL_PAGES_PATH;
     // Opened from a device's page: back to that page, by the device's name.
     const fromDevice = this.editBack?.key === `${ref.kind}:${ref.id}:${ref.from ?? ""}` ? this.editBack : undefined;
-    const back = fromDevice?.path ?? (ref.from === undefined ? list : listFocusPath(list, ref.from));
+    const back = fromDevice?.path ?? (ref.from === undefined ? list : devicePlacePath({ owner: ref.from, list: ref.kind, item: ref.id }));
     const input = {
       hass: this.hass, owners: this.owners, narrow: this.narrow, icons: this.icons, iconsTick: this.iconsTick,
       menu: false, onMenu: () => undefined, onBack: () => this.goTo(back),
@@ -12447,8 +12505,7 @@ export class WristAssistantPanel extends LitElement {
       actions: nothing as typeof nothing, phones: this.phonePages, libraryItem: ref,
       onLoaded: () => this.requestUpdate(),
       onOpenItem: (id: string) => this.goTo(libraryItemPath(ref.kind, id, ref.from)),
-      // It promises the order, which only the column has, whichever view is kept.
-      onOpenBoard: (ownerId: string) => { noteBoardFocus(ref.kind, ownerId); this.goTo(listFocusPath(list, ownerId)); },
+      onOpenBoard: (ownerId: string) => this.goTo(devicePlacePath({ owner: ownerId, list: ref.kind })),
       onOpenDesigner: (itemId: string, tileId: string, start?: DesignerStartWith) => {
         this.designerStartWith = start === undefined || start === "blank" ? undefined : { tileId, how: start };
         this.goTo(designerPath(itemId, tileId, ref.from));
@@ -12560,16 +12617,6 @@ export class WristAssistantPanel extends LitElement {
     if (item !== undefined) return this.renderLibraryItem(item);
     const tab = tabOfRoute(this.route);
     if (tab === "home") return this.renderHome();
-    // The Shared tab's landing page: a card for each thing the whole home
-    // keeps. The screens it opens sit under the shared row, as before.
-    if (tab === "shared") {
-      return renderSharedTabView({
-        hass: this.hass, owners: this.owners,
-        hrefOf: (path) => panelUrl(this.route, path, globalThis.location?.pathname ?? ""),
-        onOpen: (path) => this.goTo(path),
-        onLoaded: () => this.requestUpdate(),
-      });
-    }
     // A device's Settings, Rooms or Voice is its device page with that tab on
     // show, under the device list.
     if (this.ownScreenOfRoute() !== undefined) {
@@ -12578,48 +12625,43 @@ export class WristAssistantPanel extends LitElement {
     }
     // The iPhone app: its row, then the screen on the shared iPhone.
     if (tab === "iphone") return this.withIphoneRow(this.renderIphoneScreen());
-    // The Pages tab, on `/all-pages`, and the Status pages tab, on
-    // `/all-status-pages`: every page, or every status page, on every watch
-    // and iPhone, one element told which. A row opens its page in that
-    // device's page editor or status pages editor. A device after the
-    // address (`/all-pages/<owner>`) focuses the board on it.
+    // The Library's pages, on `/all-pages`, and status pages, on
+    // `/all-status-pages`: every one, on every watch and iPhone, one element
+    // told which. One opens in its own editor; a device opens its own page.
     if (tab === "pages" || tab === "status-pages") {
-      const base = tab === "status-pages" ? ALL_STATUS_PAGES_PATH : ALL_PAGES_PATH;
-      const focusOwner = listFocusOf(this.route?.path, base);
-      return renderAllPagesView({
+      const part = tab;
+      return this.inLibrary(tab, renderAllPagesView({
         kind: tab === "status-pages" ? "status_pages" : "pages",
-        ...(focusOwner === undefined ? {} : { focusOwner }),
-        onFocus: (ownerId) => this.goTo(listFocusPath(base, ownerId)),
-        onOpenScreen: (ownerId, kind, screen) => this.openOwnScreen(ownerId, kind, screen),
+        onDevice: (ownerId) => this.goTo(devicePartPath(ownerId, part)), searchText: this.libraryText,
         hass: this.hass, owners: this.owners, ownersReady: this.linkReady, phones: this.phonePages,
         icons: this.icons, iconsTick: this.iconsTick,
         onOpenLibrary: (kind, id, from) => this.goTo(libraryItemPath(kind, id, from)),
+        onNewPage: (ownerId) => {
+          askNewPageOn(ownerId);
+          this.goTo(devicePlacePath({ owner: ownerId, list: "pages" }));
+        },
         onLoaded: () => this.requestUpdate(),
-      });
+      }));
     }
-    // The Menus tab, on `/all-menus`: every Anywhere menu and Entity quick
-    // menu on every watch and iPhone. A card opens that device's menu
-    // editor, which it has already asked for the card's menu.
+    // Its menus, on `/all-menus`: every Anywhere menu and Entity quick menu.
     if (tab === "menus") {
-      const focusOwner = listFocusOf(this.route?.path, ALL_MENUS_PATH);
-      return renderAllMenusView({
-        ...(focusOwner === undefined ? {} : { focusOwner }),
-        onFocus: (ownerId) => this.goTo(listFocusPath(ALL_MENUS_PATH, ownerId)),
-        onOpenScreen: (ownerId, kind, screen) => this.openOwnScreen(ownerId, kind, screen),
+      return this.inLibrary(tab, renderAllMenusView({
+        onDevice: (ownerId) => this.goTo(devicePartPath(ownerId, "menus")), searchText: this.libraryText,
         hass: this.hass, owners: this.owners, ownersReady: this.linkReady, phones: this.phonePages,
         icons: this.icons, iconsTick: this.iconsTick,
         onOpenLibrary: (id, from) => this.goTo(libraryItemPath("menus", id, from)),
         onLoaded: () => this.requestUpdate(),
-      });
+      }));
     }
     // Every watch screen sits under the Watch app row, which owns the watch:
     // each is handed the shared watch (the address's, when it names one) and
     // follows it.
     const screen = watchScreenOf(this.route);
     // The Home map has its own tab and draws its own bar, so no row over it.
-    // HTTP actions and Camera framing draw their own bar too, as the editors
-    // do: back to Shared, the name, the save state and ···.
-    if (screen?.id === "home-map" || screen?.id === "http-actions" || screen?.id === "cameras") return this.renderWatchScreen(screen.id, this.sharedWatch);
+    // HTTP actions and Camera framing draw their own bar too, beside the
+    // Library's left side: the name, the save state and ···.
+    if (screen?.id === "home-map") return this.renderWatchScreen(screen.id, this.sharedWatch);
+    if (screen?.id === "http-actions" || screen?.id === "cameras") return this.inLibrary(screen.id, this.renderWatchScreen(screen.id, this.sharedWatch));
     if (screen !== undefined) return this.withWatchRow(this.renderWatchScreen(screen.id, this.sharedWatch));
     // Worked out again on this draw: the bar and the stage share the one reading.
     this.frameLayout = undefined;
@@ -12632,7 +12674,7 @@ export class WristAssistantPanel extends LitElement {
     const fit = this.narrow
       ? { columns: 1 as const, left: this.colLeft, right: this.colRight }
       : columnFit(this.panelWidth, this.colLeft, this.colRight);
-    return html`
+    return this.inLibrary(this.librarySection(), html`
       ${this.renderTopBar(fit.columns === 1, dirty)}
       ${this.loadError && !this.listLoadFailed() ? html`<div class="card error" title=${errTitle(this.loadError) ?? nothing}>${this.loadError}</div>` : nothing}
       ${this.linkNote ? html`<div class="banner warn link-note"><span>${this.linkNote}</span>
@@ -12673,7 +12715,7 @@ export class WristAssistantPanel extends LitElement {
             <div class="column inspector card ${this.slotViaValueOnly() ? "slot-via-value" : ""}">${this.renderInspector()}</div>
           </div>`
         : this.renderWatchGate()}
-      ${this.rawOpen ? this.renderRawDialog() : nothing}`;
+      ${this.rawOpen ? this.renderRawDialog() : nothing}`);
   }
 
   /** Share, or Update share once a design in the gallery has changed since
@@ -12871,12 +12913,10 @@ export class WristAssistantPanel extends LitElement {
     const run = ++this.watchAppSyncRun;
     const hass = this.hass;
     let next: Map<string, WatchAppSync>;
-    let counts = new Map<string, Partial<Record<DeviceCountKind, number>>>();
     let pages: ReadonlySet<string> | undefined;
     try {
       const summary = await fetchWatchConfigSummary(hass);
       next = summaryWatchAppSyncs(summary, watches, phones);
-      counts = summaryCounts(summary, [...watches, ...phones]);
       pages = devicesWithPages(summary, [...watches, ...phones]);
     } catch (err) {
       if (!summaryUnknown(err)) {
@@ -12891,7 +12931,6 @@ export class WristAssistantPanel extends LitElement {
     }
     if (run !== this.watchAppSyncRun) return;
     this.watchAppSyncs = next;
-    this.watchCounts = counts;
     // An integration with no summary cannot say; the last reading stands.
     if (pages !== undefined) this.devicePages = pages;
   }
@@ -13701,62 +13740,41 @@ export class WristAssistantPanel extends LitElement {
 
   // ── the list page's tool row (mock "Complications tab") ───────────────
 
-  /** The page's one tool row: Cards or Board, the shape as a segment, All
-   * and every device as a chip with its color and count, the designs on no
-   * device in amber, then ··· with Preview and Multi select. The dialog over
-   * the editor keeps its own head. */
-  private renderListTools(tabs: readonly PickerTab[], current: string, searched: readonly PickerRow[]) {
-    return html`<div class="cl-tools">
-      ${renderViewSwitch(phoneView("complications", this.compView), (v) => this.setCompView(v), "complications")}
-      ${this.ownerBusy ? nothing : html`${this.renderListShapes(searched, this.tabFamilies(current))}
-        ${this.renderListChips(tabs, current)}
-        ${this.renderListMore()}`}
+  /** The page's one tool row: All, one device's own, or those on no device;
+   * at the right the shape, ··· with Preview and Multi select, and Pictures or
+   * Who has what. The dialog over the editor keeps its own head. */
+  private renderListTools(tabs: readonly PickerTab[], current: string, searched: readonly PickerRow[], board: boolean) {
+    return html`<div class="lt-tools">
+      ${this.ownerBusy ? nothing : this.renderListPills(tabs, current)}<span class="lt-right">
+      ${this.ownerBusy ? nothing : html`${this.renderPickerShapes(searched, this.tabFamilies(current))}
+        ${board ? renderDensitySwitch(boardDensity(), (d) => { setBoardDensity(d); this.requestUpdate(); }) : nothing}`}
+      ${renderViewSwitch(board ? "board" : "cards", (v) => this.setCompView(v), "complications")}
+      ${this.ownerBusy || board ? nothing : this.renderListMore()}</span>
     </div>`;
   }
 
-  /** The shape as a segment: All shapes, then the shapes this tab can show.
-   * The count of each is in its tooltip. */
-  private renderListShapes(rows: readonly PickerRow[], offered: readonly FamilyKind[]) {
-    const filter = this.pickerFilter;
-    return html`<div class="cl-seg cl-shapes" role="group" aria-label="Show one shape">
-      ${this.pickerShapeChoices(rows, offered).map((o) => {
-        const on = o.key === filter;
-        return html`<button type="button" class="cl-seg-opt ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"}
-          title=${`${o.key === "all" ? "Every shape" : o.label}: ${o.count}`}
-          @click=${() => { this.pickerFilter = o.key; }}>${o.key === "all" ? "All shapes" : o.label}</button>`;
-      })}
-    </div>`;
-  }
-
-  /** All, the devices as chips in their colors with their counts, "+N more"
-   * for the devices with nothing on them, and the designs on no device as
-   * an amber chip at the end. Still tabs: the grid is their panel. */
-  private renderListChips(tabs: readonly PickerTab[], current: string) {
-    const row = splitPickerTabs(tabs, current);
-    const chip = (tab: PickerTab, label: string, amber = false) => {
-      const on = tab.key === current;
-      const device = tab.kind !== "all" && tab.kind !== "library";
-      return html`<button type="button" role="tab" class="cl-chip ${amber ? "amber" : ""} ${on ? "on" : ""}" id=${`pk-tab-${tab.key}`}
-        aria-selected=${on ? "true" : "false"} aria-controls="pk-tabpanel" style=${device ? this.deviceStyle(tab.key) : nothing}
-        @click=${() => this.pickPickerTab(tab.key)}>${device ? html`<i class="cl-chip-dot" aria-hidden="true"></i>` : nothing}<span class="cl-chip-name">${label}</span>${amber ? nothing : html`<b class="cl-chip-n">${tab.count}</b>`}</button>`;
-    };
+  /** All, one device (a small menu, each with its count), and the designs on
+   * no device. */
+  private renderListPills(tabs: readonly PickerTab[], current: string) {
+    const all = tabs.find((t) => t.kind === "all");
+    const shelf = tabs.find((t) => t.kind === "library");
+    const devices = tabs.filter((t) => t.kind !== "all" && t.kind !== "library");
+    const on = devices.find((t) => t.key === current);
+    const pill = (tab: PickerTab, label: string) => html`<button type="button" class="lt-pill ${tab.key === current ? "on" : ""}" aria-pressed=${tab.key === current ? "true" : "false"}
+      @click=${() => this.pickPickerTab(tab.key)}>${label}<small>${tab.count}</small></button>`;
     const open = this.secMenu === "cl-devs";
-    return html`<div class="cl-tabs" role="tablist" aria-label="Devices">
-      <div class="cl-chips">
-        ${row.all === undefined ? nothing : chip(row.all, "All")}
-        ${row.shown.map((tab) => chip(tab, tab.label))}
-      </div>
-      ${row.more.length === 0 ? nothing : html`<span class="cl-pop-w" role="presentation" data-sec-menu="cl-devs"
-        @keydown=${(e: KeyboardEvent) => this.listMenuKey(e, "cl-devs")}>
-        <button type="button" class="cl-chip" aria-haspopup="menu" aria-expanded=${open ? "true" : "false"}
-          title="The devices with nothing on them" @click=${() => this.toggleSecMenu("cl-devs", !open)}>+${row.more.length} more${uiIcon("chevron")}</button>
-        ${open ? html`<div class="pop-menu cl-pop" role="menu" aria-label="The devices with nothing on them">
-          ${row.more.map((tab) => html`<button type="button" class="row cl-pop-row" role="menuitem" style=${this.deviceStyle(tab.key)}
+    return html`<div class="lt-pills" role="group" aria-label="What to list">
+      ${all === undefined ? nothing : pill(all, "All")}
+      ${devices.length === 0 ? nothing : html`<span class="cl-pop-w" data-sec-menu="cl-devs" @keydown=${(e: KeyboardEvent) => this.listMenuKey(e, "cl-devs")}>
+        <button type="button" class="lt-pill ${on === undefined ? "" : "on"}" aria-haspopup="menu" aria-expanded=${open ? "true" : "false"}
+          title="Only one device's own" @click=${() => this.toggleSecMenu("cl-devs", !open)}>${on === undefined ? "One device" : html`${on.label}<small>${on.count}</small>`}${uiIcon("chevron")}</button>
+        ${open ? html`<div class="pop-menu cl-pop" role="menu" aria-label="Only one device's own">
+          ${devices.map((tab) => html`<button type="button" class="row cl-pop-row" role="menuitemradio" aria-checked=${tab.key === current ? "true" : "false"}
             @click=${() => { this.toggleSecMenu("cl-devs", false); this.pickPickerTab(tab.key); }}>
-            <i class="cl-chip-dot" aria-hidden="true"></i><span>${tab.label}</span><b class="cl-chip-n">${tab.count}</b></button>`)}
+            ${uiIcon(tabIcon(tab.kind, tab.pad))}<span>${tab.label}</span><small>${tab.count}</small></button>`)}
         </div>` : nothing}
       </span>`}
-      ${row.shelf === undefined ? nothing : chip(row.shelf, shelfChipText(row.shelf.count), true)}
+      ${shelf === undefined || (shelf.count === 0 && shelf.key !== current) ? nothing : pill(shelf, "Not on a device")}
     </div>`;
   }
 
@@ -13821,9 +13839,8 @@ export class WristAssistantPanel extends LitElement {
     const title = placed.length === 0
       ? "On no device yet"
       : `On ${placed.map((c) => (hidden(c) ? `${this.ownerName(c.ownerId)} (hidden from its list)` : this.ownerName(c.ownerId))).join(", ")}`;
-    const inner = html`${placed.length === 0 ? nothing : html`<span class="cl-dots" aria-hidden="true">${placed.slice(0, 5).map((c) =>
-      html`<i class=${hidden(c) ? "hid" : ""} style=${`background:${this.deviceColorOf(c.ownerId) ?? "var(--wa-muted)"}`}></i>`)}</span>`}
-      <span class="cl-on-t ${placed.length === 0 ? "none" : ""}">${word}</span>`;
+    const shapes = deviceShapes(placed.map((c) => ({ kind: deviceKindOf(this.ownerOf(c.ownerId)) === "iphone" ? "iphone" as const : "watch" as const, ...(isPadOwner(this.ownerOf(c.ownerId)) ? { form: "ipad" as const } : {}) })));
+    const inner = html`${shapes}<span class="cl-on-t ${placed.length === 0 ? "none" : ""}">${word}</span>`;
     const menu = this.pickerDupFor === cardKey;
     return html`<div class="cl-card-foot">
       ${row.open.item.kind === "record"
@@ -13835,7 +13852,6 @@ export class WristAssistantPanel extends LitElement {
               else this.openPickerDup(cardKey);
             }}>${inner}</button>`
         : html`<span class="cl-on" title=${title}>${inner}</span>`}
-      <span class="cl-go" aria-hidden="true">${uiIcon("right")}</span>
     </div>`;
   }
 
@@ -14033,7 +14049,9 @@ export class WristAssistantPanel extends LitElement {
     const all = pickerView(this.pickerRows(), devices, ALL_DEVICES);
     const tabs = pickerTabs(all, devices);
     const tab = this.pickerTabKey(tabs);
-    const query = this.pickerQuery.trim().toLocaleLowerCase();
+    const typed = page ? this.libraryText : this.pickerQuery;
+    const query = typed.trim().toLocaleLowerCase();
+    const board = page && phoneView("complications", this.compView) === "board";
     // The tab first, then the search, then the shape: the Shape menu counts
     // what this tab and this search have left, so an option says what picking
     // it would show.
@@ -14058,16 +14076,16 @@ export class WristAssistantPanel extends LitElement {
     // typed, because that is the last thing the author did; then the shape;
     // then the tab says what it is a tab of.
     const emptyOf = query !== ""
-      ? `Nothing here matches "${this.pickerQuery.trim()}".`
+      ? `Nothing here matches "${typed.trim()}".`
       : filter === "control"
         ? "Nothing here has a control."
         : filter !== "all"
           ? `Nothing here has a ${familyTitle(filter)} shape.`
           : nothingOnText(tabs.find((t) => t.key === tab)?.kind ?? "all", ownerIsAndroid(this.ownerOf(tab)), isPadOwner(this.ownerOf(tab)));
-    // The page's search is in the page's head, beside Gallery and import.
+    // The page's search is the top bar's.
     const top = page
-      ? html`${this.renderListTools(tabs, tab, searched)}
-        ${this.pickerSelecting ? this.renderPickerBar() : nothing}`
+      ? html`${this.renderListTools(query === "" ? tabs : pickerTabs(all.filter((row) => this.pickerMatches(row, query, people)), devices), tab, searched, board)}
+        ${this.pickerSelecting && !board ? this.renderPickerBar() : nothing}`
       : html`<div class="pk-head">
         <h2>Your complications <span class="pk-head-count">${all.length}</span></h2>
         ${this.ownerBusy ? nothing : this.renderPickerLook()}
@@ -14081,14 +14099,15 @@ export class WristAssistantPanel extends LitElement {
     // On the page the head, the device tabs and the picking bar stay at the
     // top while the cards scroll under them; the dialog has its own scroll.
     const inner = html`${page ? html`<div class="pk-pin">${top}</div>` : top}
-      <div class="pk-body" id="pk-tabpanel" role="tabpanel" aria-labelledby=${`pk-tab-${tab}`}>
+      <div class="pk-body" id="pk-tabpanel" role=${page ? nothing : "tabpanel"} aria-labelledby=${page ? nothing : `pk-tab-${tab}`}>
         ${this.ownerBusy
           ? html`<div class="empty">Loading…</div>`
+          : board ? this.renderCompBoard(rows, emptyOf)
           : tab === ALL_DEVICES
             ? this.renderPickerAll(rows, devices, unsaved, emptyOf)
             : this.renderPickerTabBody(rows, devices, tab, unsaved, emptyOf)}
       </div>
-      ${this.renderPickerFoot(page)}`;
+      ${board ? nothing : this.renderPickerFoot(page)}`;
     const cls = pickerSurfaceClass(form, this.pickerBare);
     return page
       ? html`<div class=${cls} role="region" aria-label="Your complications" @keydown=${this.pickerPageKey}>${inner}</div>`
@@ -14102,8 +14121,7 @@ export class WristAssistantPanel extends LitElement {
    * dialog, for the groups and cards under it. Set as each draw starts. */
   private pickerPageForm = false;
 
-  /** The search field: in the dialog's head, and in the list page's head for
-   * both of its views. One query, so it holds across Cards and Board. */
+  /** The search field in the dialog's head. The list page's is the top bar's. */
   private renderPickerSearch() {
     return html`<label class="pk-search">
       ${uiIcon("search")}
@@ -14359,13 +14377,8 @@ export class WristAssistantPanel extends LitElement {
       ${groups.map((group) => html`<section class="pk-box" aria-label=${group.label}
         data-where=${at === ALL_DEVICES ? shapeDevicesTag(group.key)?.where ?? nothing : nothing}>
         ${page
-          ? html`<div class="cl-ghead" style=${`--h:${shapeHue(group.key)}`}>
-            ${this.renderShapePick(group.rows, at)}
-            <span class="cl-ghead-ic" aria-hidden="true">${uiIcon(shapeHeadIcon(group.key))}</span>
-            <h2 class="cl-ghead-t">${group.label}</h2>
-            <small class="cl-ghead-n">${shapeHeadLine(group.rows.length + (group.unsaved ? 1 : 0), at === ALL_DEVICES ? shapeDevicesTag(group.key)?.text : undefined)}</small>
-            <span class="cl-ghead-line" aria-hidden="true"></span>
-          </div>`
+          ? html`<h2 class="lt-group-h">${this.renderShapePick(group.rows, at)}${group.label} <small>${group.rows.length + (group.unsaved ? 1 : 0)}</small>${at === ALL_DEVICES && shapeDevicesTag(group.key) !== undefined
+            ? html`<em>${shapeDevicesTag(group.key)!.text}</em>` : nothing}</h2>`
           : html`<div class="pk-box-top">
           ${this.renderShapePick(group.rows, at)}
           <span class="pk-box-name" style=${group.key === "app" || group.key === "none" ? nothing : `--sh:var(--wa-shape-${group.key})`}>${group.label}</span>
@@ -15770,27 +15783,15 @@ export class WristAssistantPanel extends LitElement {
     // Try again, and the error card over the page stays away (`listLoadFailed`).
     if (state === "loading" && this.loadError !== undefined) {
       return html`<div class="cl-page"><div class="cl-wrap">
-        <div class="cl-head"><div class="cl-head-text"><h1>Complications</h1></div></div>
+        <div class="cl-head"><h1>Complications</h1></div>
         ${this.renderNotReady()}
       </div></div>`;
     }
-    // Every card the page draws, the locked ones too, so the line and the All
-    // tab and the Shape menu give the same number.
-    const total = rows.length;
     const full = this.freeSlot() < 0;
-    const focus = this.compFocus();
-    const view = phoneView("complications", this.compView);
-    const board = view === "board" || focusedOnBoard("complications", focus);
     const gallery = this.secMenu === "cl-gallery";
     return html`<div class="cl-page"><div class="cl-wrap">
-      <div class="cl-head">
-        <div class="cl-head-text">
-          <h1>Complications</h1>
-          <p class="cl-lead">${state === "loading" ? "Reading every device's list…" : listPageLead(total)}</p>
-        </div>
+      <div class="cl-head"><h1>Complications</h1>
         <div class="cl-acts">
-          ${this.compBoardSaved ? html`<span class="bd-saved" role="status">${uiIcon("check")}<span>Saved</span></span>` : nothing}
-          ${this.renderPickerSearch()}
           <span class="cl-pop-w" data-sec-menu="cl-gallery" @keydown=${(e: KeyboardEvent) => this.listMenuKey(e, "cl-gallery")}>
             <button class="cl-btn cl-bring" aria-haspopup="menu" aria-expanded=${gallery ? "true" : "false"}
               title="Bring in a complication from the online gallery or one somebody shared"
@@ -15804,61 +15805,24 @@ export class WristAssistantPanel extends LitElement {
                 @click=${() => { this.toggleSecMenu("cl-gallery", false); this.openImportDialog(); }}>${uiIcon("download")}<span>Import</span></button>
             </div>` : nothing}
           </span>
-          <button class="cl-btn cl-new" ?disabled=${full || this.ownerBusy}
+          <button class="lt-new" ?disabled=${full || this.ownerBusy}
             title=${full ? "Every device is full. Delete a complication first." : "Make a new complication"}
             @click=${() => this.openNewDialog()}>${uiIcon("plus")}<span>New complication</span></button>
         </div>
       </div>
-      ${state === "loading" ? html`<p class="cl-loading">Loading…</p>` : board ? this.renderCompBoard(focus) : this.renderPickerSurface("page")}
+      ${state === "loading" ? html`<p class="cl-loading">Loading…</p>` : this.renderPickerSurface("page")}
     </div></div>`;
   }
 
   // ── the Complications board (plan step 5) ─────────────────────────────
 
-  /** The device the address focuses (`/complications/<owner>`), once the
-   * board lists it. */
-  private compFocus(): string | undefined {
-    const owner = listFocusOf(this.route?.path, COMPLICATIONS_PATH);
-    if (owner === undefined) return undefined;
-    return this.compBoardDevices().find((d) => d.ownerId.toUpperCase() === owner.toUpperCase())?.ownerId;
-  }
-
-  /** Board or Cards, remembered. The device carries over: Cards opens on the
-   * focused device's tab, and Board on the device tab's column. */
+  /** Pictures or Who has what, remembered. */
   private setCompView(view: CompListView) {
     noteViewPick("complications", view);
     this.compView = view;
-    // Board on a phone, kept already: the pick alone changes what shows.
+    // The board on a phone, kept already: the pick alone changes what shows.
     this.requestUpdate();
     saveCompView(() => window.localStorage, view);
-    if (view === "cards") {
-      const focus = this.compFocus();
-      noteBoardFocus("complications", undefined);
-      if (focus !== undefined) {
-        this.pickPickerTab(focus);
-        this.goTo(COMPLICATIONS_PATH);
-      }
-      return;
-    }
-    const tab = this.compBoardDevices().find((d) => d.ownerId === this.listDevice);
-    if (tab !== undefined && this.compFocus() === undefined) this.goTo(listFocusPath(COMPLICATIONS_PATH, tab.ownerId));
-  }
-
-  /** A device's address on Cards is only a way in: the page moves to that
-   * device's tab and drops it. A column's Focus and a kept Board stay on it. */
-  private settleCompFocus() {
-    if (this.draft !== undefined) return;
-    const focus = this.compFocus();
-    if (focus === undefined || focusedOnBoard("complications", focus)) return;
-    if (phoneView("complications", this.compView) === "board") return;
-    this.pickPickerTab(focus);
-    this.goTo(COMPLICATIONS_PATH, true);
-  }
-
-  /** A column's Focus: that device's column, whichever view is kept. */
-  private focusCompColumn(ownerId: string | undefined) {
-    noteBoardFocus("complications", ownerId);
-    this.goTo(listFocusPath(COMPLICATIONS_PATH, ownerId));
   }
 
   /** Every device the board has a column for: the home's watches and
@@ -15885,78 +15849,21 @@ export class WristAssistantPanel extends LitElement {
     return { row, family, control, kind, where: compWhere(kind, family, control), places: this.rowPlaces(row, family) };
   }
 
-  /**
-   * The board: a row per design, a column per device (plan step 5).
-   *
-   * On every device the rows are grouped by where the shape sits. On a
-   * focused device its designs come first, then the ones that could go on
-   * it, each with a box to add it; the other kind's designs are left out,
-   * since that device cannot show them.
-   */
-  private renderCompBoard(focus: string | undefined) {
+  /** The board: a row per design, a column per device, the rows grouped by
+   * where the shape sits. */
+  private renderCompBoard(searched: readonly PickerRow[], emptyText: string) {
     const devices = this.compBoardDevices();
-    const query = this.pickerQuery.trim().toLocaleLowerCase();
-    const items = this.compBoardItems(query);
-    const columns = this.compBoardColumns(devices);
-    // The Cards view's tool row, as the Menus tab's two views share one, so
-    // switching view moves nothing but what is inside. The search is in the
-    // page's head for both.
-    const surface = (body: unknown) => html`<div class="pk-surface pk-page on-board" role="region" aria-label="Your complications">
-      <div class="pk-pin"><div class="cl-tools">
-        ${renderViewSwitch("board", (v) => this.setCompView(v), "complications")}
-        ${renderDensitySwitch(boardDensity(), (d) => { setBoardDensity(d); this.requestUpdate(); })}
-      </div></div>
-      <div class="pk-body">${body}</div>
-    </div>`;
-    if (devices.length === 0) return surface(html`<p class="cb-empty">No watch or ${generalCopy("iPhone", "phone")} has connected yet. Pair one on the Devices tab to put complications on it.</p>`);
-    const byOrder = compItemOrder;
-    const emptyText = query !== "" ? `Nothing matches "${this.pickerQuery.trim()}".` : "No complications yet.";
-    const device = focus === undefined ? undefined : devices.find((d) => d.ownerId === focus);
-    let sections: BoardSection[];
-    let foot: TemplateResult | typeof nothing = nothing;
-    if (device === undefined) {
-      sections = this.compAllSections(items, devices, emptyText);
-    } else {
-      const here = (it: CompBoardItem) => it.row.copies.some((c) => c.ownerId === device.ownerId);
-      // Could go on it: its box there is a tick, not a dash (a Home Screen
-      // size on no device yet is listed for a watch, but a watch cannot
-      // draw it).
-      const fits = (it: CompBoardItem) => it.locked === undefined && this.compBoardCell(it, device, false).chip !== undefined;
-      const on = items.filter(here).sort(byOrder);
-      const rest = items.filter((it) => !here(it) && fits(it)).sort(byOrder);
-      const leftOut = items.filter((it) => !here(it) && !fits(it)).length;
-      const noun = compNoun(device.kind, 2);
-      sections = [
-        this.withGreyNote({
-          key: "on", title: `On ${device.name}`, count: on.length, hint: "Untick a box to take it off.",
-          rows: on.map((it) => this.compBoardRow(it, devices, device)),
-          empty: query !== "" ? emptyText : `No ${noun} on ${device.name} yet.`,
-        }, devices),
-        this.withGreyNote({
-          key: "rest", title: `Not on ${device.name}`, count: rest.length, hint: `Tick its box under ${device.name} to add it.`,
-          rows: rest.map((it) => this.compBoardRow(it, devices, device, true)),
-          empty: query !== "" ? emptyText : `Every ${compNoun(device.kind, 1)} that fits is on ${device.name}.`,
-        }, devices),
-      ];
-      const left = compLeftOutText(device.kind, leftOut);
-      foot = left === undefined ? nothing : html`<p class="lt-line bd-foot-line">${left}</p>`;
-    }
-    return surface(html`${device === undefined ? nothing : this.renderCompFocusHead(device, columns.find((c) => c.device.ownerId === device.ownerId)?.count ?? 0)}
-      ${renderBoard({
-        label: "Complications on each device",
-        thing: "Complication",
-        columns,
-        ...(device === undefined ? {} : { focus: device.ownerId }),
-        onFocus: (ownerId) => this.focusCompColumn(ownerId),
-        wide: this.compRoomy.wide,
-        focusTitle: (d) => `Show ${d.name}'s ${compNoun(d.kind, 2)} first`,
-        sections,
-        legend: {
-          tick: "On that device", focus: "See a device's complications first", saves: "Saves at once, with Undo",
-          ...(device === undefined ? {} : { eye: "Hidden there, kept on the device" }),
-        },
-      })}
-      ${foot}`);
+    if (devices.length === 0) return html`<p class="cb-empty">No watch or ${generalCopy("iPhone", "phone")} has connected yet. Pair one under Your devices to put complications on it.</p>`;
+    return renderBoard({
+      label: "Complications on each device",
+      thing: "Complication",
+      columns: this.compBoardColumns(devices),
+      onDevice: (ownerId) => this.goTo(devicePartPath(ownerId, "complications")),
+      wide: this.compRoomy.wide,
+      deviceTitle: (d) => `See the ${compNoun(d.kind, 2)} on ${d.name}`,
+      sections: this.compAllSections(searched.map((row) => this.compBoardItem(row)), devices, emptyText),
+      legend: { tick: "On that device", device: "See a device's complications", saves: "Saves at once, with Undo" },
+    });
   }
 
   /** A section with its one line for its greyed columns, when it has any
@@ -15967,10 +15874,12 @@ export class WristAssistantPanel extends LitElement {
     return words === undefined ? section : { ...section, note: html`${words} Use <b>Duplicate as</b>.` };
   }
 
-  /** The board's rows: every design, those a search leaves. */
-  private compBoardItems(query: string): CompBoardItem[] {
+  /** How many complications the Library's search leaves. */
+  private compsFound(): number {
+    const query = this.libraryText.trim().toLocaleLowerCase();
+    if (query === "") return this.pickerRows().length;
     const people = this.people();
-    return this.pickerRows().filter((row) => this.pickerMatches(row, query, people)).map((row) => this.compBoardItem(row));
+    return this.pickerRows().filter((row) => this.pickerMatches(row, query, people)).length;
   }
 
   /** The board's columns, each with how many designs that device has. */
@@ -15996,45 +15905,14 @@ export class WristAssistantPanel extends LitElement {
     return sections.length === 0 ? [{ key: "none", rows: [], empty: emptyText }] : sections;
   }
 
-  /** The Complications board on every device, for Home's "All devices"
-   * (plan step 6), under Home's own search. A column head opens the
-   * Complications tab's board focused on that device. */
-  private renderCompBoardAll(query: string) {
-    const devices = this.compBoardDevices();
-    if (devices.length === 0) return html`<p class="cb-empty">No watch or ${generalCopy("iPhone", "phone")} has connected yet.</p>`;
-    const q = query.trim().toLocaleLowerCase();
-    return renderBoard({
-      label: "Complications on each device",
-      thing: "Complication",
-      columns: this.compBoardColumns(devices),
-      onFocus: (ownerId) => this.focusCompColumn(ownerId),
-      wide: this.compRoomy.wide,
-      focusTitle: (d) => `Show ${d.name}'s ${compNoun(d.kind, 2)} first, on the Complications tab`,
-      sections: this.compAllSections(this.compBoardItems(q), devices, q !== "" ? `Nothing matches "${query.trim()}".` : "No complications yet."),
-    });
-  }
-
-  /** A focused device's head: who it is, how many it has, its own screens,
-   * and the way back to every device. */
-  private renderCompFocusHead(device: LinkDevice, total: number) {
-    return renderFocusBanner({
-      device, color: this.deviceColorOf(device.ownerId),
-      text: `${total} ${compNoun(device.kind, total)}`,
-      onOwn: (screen: DeviceOwnScreen) => this.openOwnScreen(device.ownerId, device.kind, screen),
-      onAll: () => this.focusCompColumn(undefined),
-    });
-  }
-
-  /** One design's row: its picture, name and shape, then a box per device.
-   * On a focused device its row also has Hide here in that column; a row
-   * that could go on it is dimmed. */
-  private compBoardRow(it: CompBoardItem, devices: readonly LinkDevice[], focus?: LinkDevice, dim = false): BoardRow {
+  /** One design's row: its picture, name and shape, then a box per device. */
+  private compBoardRow(it: CompBoardItem, devices: readonly LinkDevice[]): BoardRow {
     const { row } = it;
     const shelved = isShelvedRow(row);
     const shape = cardShapeTitle(it.family, it.control);
     const shapeKey = it.family ?? (it.control ? "control" : "none");
     const detail = it.locked !== undefined ? `${shape} · ${it.locked.badge}` : shelved ? `${shape} · On no device yet` : shape;
-    const open = focus === undefined ? row.open : row.copies.find((c) => c.ownerId === focus.ownerId) ?? row.open;
+    const open = row.open;
     const noteOpen = this.pickerNote === row.key;
     return {
       key: row.key,
@@ -16046,10 +15924,9 @@ export class WristAssistantPanel extends LitElement {
         if (it.locked !== undefined) this.pickerNote = noteOpen ? undefined : row.key;
         else void this.openFromPicker(row, open);
       },
-      cells: devices.map((d) => this.compBoardCell(it, d, focus !== undefined && d.ownerId === focus.ownerId)),
+      cells: devices.map((d) => this.compBoardCell(it, d)),
       group: shape,
       groupMark: { color: shapeHue(shapeKey), icon: shapeHeadIcon(shapeKey) },
-      ...(dim ? { dim: true } : {}),
       ...(it.locked !== undefined && noteOpen ? { under: html`<p class="lt-note ok">${it.locked.title}</p>` } : {}),
       peek: () => ({ picture: this.compBoardPicture(it, open, COMP_BOARD_PEEK_W), where: this.compWhereText(row, devices) }),
     };
@@ -16063,7 +15940,7 @@ export class WristAssistantPanel extends LitElement {
 
   /** One box: where the design is on one device, and what a click there
    * does (`compCell`). */
-  private compBoardCell(it: CompBoardItem, device: LinkDevice, focused: boolean): BoardCell {
+  private compBoardCell(it: CompBoardItem, device: LinkDevice): BoardCell {
     const { row } = it;
     const color = this.deviceColorOf(device.ownerId);
     const base = { ownerId: device.ownerId, name: device.name, device: device.kind, color, shape: "square" as const, add: false, label: device.name };
@@ -16101,13 +15978,6 @@ export class WristAssistantPanel extends LitElement {
       out.note = cell.note;
       out.noteTitle = cell.title;
       if (cell.noteWarn === true) out.noteWarn = true;
-    }
-    if (focused && record !== undefined) {
-      out.eye = {
-        hidden, busy: this.saving,
-        title: hidden ? `Show ${row.name} in ${device.name}'s list again` : `Hide here: keep ${row.name} on ${device.name} without listing it. A face or widget already using it keeps it.`,
-        onToggle: () => void this.compBoardHide(record, !hidden, device.ownerId),
-      };
     }
     return out;
   }
@@ -16265,20 +16135,6 @@ export class WristAssistantPanel extends LitElement {
     } finally {
       this.saving = false;
     }
-  }
-
-  /** Hide here, or show again, from a focused column. */
-  private async compBoardHide(record: ComplicationRecord, hide: boolean, ownerId: string) {
-    const said = this.copyStatus;
-    this.saveError = undefined;
-    await this.setPickerHidden(record, hide, ownerId);
-    if (this.saveError === undefined && this.copyStatus === said) this.flashCompSaved();
-  }
-
-  private flashCompSaved() {
-    clearTimeout(this.compBoardSavedTimer);
-    this.compBoardSaved = true;
-    this.compBoardSavedTimer = setTimeout(() => { this.compBoardSaved = false; }, SAVED_FLASH_MS);
   }
 
   /** A press on the backdrop shuts the dialog. A modal dialog's backdrop is
@@ -21375,22 +21231,16 @@ export class WristAssistantPanel extends LitElement {
   // ── Home ──────────────────────────────────────────────────────────────
 
   /**
-   * The Devices tab (once Home), the panel's front page: a device browser. The
-   * tabs above already lead to the boards and to the complications, so it
-   * does not repeat them; it answers "what is in this home, whose is it, and
-   * is each one up to date", one device at a time, each at its own address
-   * (`homeAddress`).
+   * The Devices tab (once Home), the panel's front page. It answers "what is
+   * in this home, whose is it, and is each one up to date": every device as it
+   * looks, grouped by the person it belongs to (`people`), then one device's
+   * own page at its own address (`homeAddress`): its pages, the device, its
+   * settings. `wa-devices` draws both (`devices/devices-view.ts`); this hands
+   * it what the panel knows, and the settings and notes drawn here.
    *
-   * The side bar has the head with + Pair, Overview, then every device, grouped
-   * in a box by the person it belongs to (`people`), the box's head saying
-   * how their devices stand, each device in its own color
-   * (`device-colors.ts`). A device's word is the header pill's rule for its
-   * complications; a watch's is the worse of that and its watch app records
-   * (`deviceVerdict`). A device away for a week with changes waiting is asleep
-   * (`sync-pill.ts`), in grey.
-   *
-   * The rest of the page is the picked device (`renderHomeDetail`). Picking
-   * another slides it in (`animateHomePick`).
+   * A device's word is the header pill's rule for its complications; a watch's
+   * is the worse of that and its watch app records (`deviceVerdict`). A device
+   * away for a week with changes waiting is asleep (`sync-pill.ts`).
    *
    * A home with no devices gets the welcome instead (`renderHomeWelcome`):
    * install the app, pick the device, pair it. Nothing but "Loading…" while
@@ -21419,32 +21269,248 @@ export class WristAssistantPanel extends LitElement {
         </div></div>
         ${pair}`;
     }
-    const pick = own?.owner ?? homePickOf(devices, this.homePick, (id) => this.ownerOf(id));
-    const row = devices.find((d) => d.id === pick) ?? devices[0]!;
-    const all = this.homeAll && own === undefined;
-    const column = all ? undefined : this.deviceColumnFor(row, own);
-    // On a narrow page one pane shows at a time: the list on the bare tab,
-    // the device's column on its own address, and a part or a screen of it
-    // on that part's address.
-    const named = deviceRouteOf(this.route) !== undefined || own !== undefined;
-    const at = this.homeListShown ? "at-list" : all || named ? "at-main" : "at-list";
+    const pick = own?.owner ?? homeAddress(this.route, devices).pick;
+    const row = devices.find((d) => d.id === pick);
+    const scopeText = this.hass?.user?.is_admin === false ? "You see the devices paired to you. Ask an administrator if yours is missing." : undefined;
     return html`${error}
-      <div class="home hb ${own === undefined ? "" : "own"} ${at}">
-        <aside class="hb-side" aria-label="Devices">
-          <div class="hb-head">
-            <div class="hb-head-top"><h1>Devices</h1>
-              <button type="button" class="home-btn" aria-label="Pair a device" title="${generalCopy("Pair a watch with a code, an iPhone with a QR code", "Pair a watch with a code, a phone with a QR code")}" @click=${() => this.openPairDialog()}>${uiIcon("plus")}<span>Pair</span></button>
-            </div>
-            ${scope}
-          </div>
-          ${this.renderHomeAllRow(devices.length)}
-          ${groups.map((g) => this.renderHomeGroup(g, all ? "" : row.id, elapsed))}
-        </aside>
-        <section class="hb-main" aria-label=${all ? "All devices" : row.name}>
-          ${all ? this.renderHomeAll() : this.renderHomeDetail(row, column ?? [], own, this.renderDeviceHero(row, groups, elapsed))}
-        </section>
-      </div>
+      ${renderDevicesView({
+        hass: this.hass, people: this.frontPeople(groups, elapsed), owners: this.owners, phones: this.phonePages,
+        place: this.frontPlaceOf(row?.id, own !== undefined), icons: this.icons, iconsTick: this.iconsTick,
+        comps: this.frontComps, behaviorOf: this.frontBehavior, acts: this.frontActs,
+        stopped: row !== undefined && (this.deviceForgetAsk || userGone(this.ownerOf(row.id))),
+        ...(scopeText === undefined ? {} : { scope: scopeText }),
+        onEscape: (e) => this.frontEscape(e, own),
+        settings: row === undefined ? nothing : this.renderFrontSettings(row, own),
+        notes: row === undefined ? nothing : this.renderFrontNotes(row),
+        onLoaded: () => this.requestUpdate(),
+      })}
       ${pair}`;
+  }
+
+  // ── what the Devices tab is handed ─────────────────────────────────────
+
+  /** What the Devices tab last had on show, kept while a setting is open: its
+   * address names the setting alone. */
+  private frontPlace: FrontPlace = {};
+  private frontPeopleHeld: { key: string; people: FrontPerson[] } = { key: "", people: [] };
+  private frontPlaceHeld: FrontPlace = {};
+  /** The search box over the settings is open. */
+  @state() private settingsFind = false;
+  /** Made anew when anything but the states changed, so the tab draws again
+   * then and not with every state. */
+  private frontComps = (ownerId: string): readonly CompLine[] => this.frontCompLines(ownerId);
+  private frontBehavior = (ownerId: string) => this.watchSettings.behaviorFor(ownerId);
+
+  private frontFresh() {
+    this.frontComps = (ownerId) => this.frontCompLines(ownerId);
+    this.frontBehavior = (ownerId) => this.watchSettings.behaviorFor(ownerId);
+  }
+
+  private readonly frontActs: DevicesActs = {
+    onPlace: (place, replace) => {
+      // A page turned with a setting open leaves the setting open.
+      const own = this.deviceOwnScreen();
+      if (replace && own !== undefined && own.owner === place.owner) {
+        this.frontPlace = place;
+        this.requestUpdate();
+        return true;
+      }
+      const was = this.route;
+      this.goTo(devicePlacePath(place), replace);
+      if (!replace && this.route === was) return false;
+      this.frontPlace = place;
+      return true;
+    },
+    onEdit: (kind, id, ownerId) => {
+      // Back from the editor comes here again, and says the device's name.
+      this.editBack = { key: `${kind}:${id}:${ownerId}`, path: devicePlacePath({ owner: ownerId, list: kind, item: id }), label: ownerShortLabel(this.ownerOf(ownerId)!) };
+      this.goTo(libraryItemPath(kind, id, ownerId));
+    },
+    onNewMenu: (ownerId) => {
+      askNewPageOn(ownerId, "menus");
+      this.goTo(ALL_MENUS_PATH);
+    },
+    onNewComplication: (ownerId) => void this.newComplicationOn(ownerId),
+    onPair: () => this.openPairDialog(),
+    onRename: (ownerId, name) => this.renameDeviceNow(ownerId, name),
+    onRemove: () => {
+      this.deviceForgetAsk = true;
+      this.deviceForgetError = undefined;
+      this.stopAddressEdit();
+    },
+    onCopyAddress: (ownerId) => void this.copyDeviceAddress(ownerId, ownerShortLabel(this.ownerOf(ownerId)!)),
+  };
+
+  private frontPlaceOf(ownerId: string | undefined, setting: boolean): FrontPlace {
+    const part = setting ? undefined : devicePartOf(this.route);
+    const list = part === undefined || part === "overview" ? undefined : part === "status-pages" ? "status_pages" : part;
+    const item = list === undefined ? undefined : deviceItemOf(this.route);
+    const place: FrontPlace = ownerId === undefined ? {}
+      : setting && this.frontPlace.owner === ownerId ? this.frontPlace
+      : { owner: ownerId, ...(list === undefined ? {} : { list }), ...(item === undefined ? {} : { item }) };
+    // However it was reached: a setting opened next keeps this place.
+    this.frontPlace = place;
+    const held = this.frontPlaceHeld;
+    if (held.owner === place.owner && held.list === place.list && held.item === place.item) return held;
+    this.frontPlaceHeld = place;
+    return place;
+  }
+
+  /** The home's people with their devices, the same list while nothing in it
+   * changed. */
+  private frontPeople(groups: readonly { person?: Person; index: number; rows: HomeDeviceRow[] }[], elapsed: number): FrontPerson[] {
+    const people = groups.map((g): FrontPerson => ({
+      key: g.person?.key ?? "",
+      name: g.person?.label ?? "Other devices",
+      ...(g.person?.picture ? { picture: g.person.picture } : {}),
+      ...(g.person !== undefined && g.person.userId === undefined ? { note: "Not linked to a user" } : {}),
+      devices: g.rows.map((row) => this.frontDevice(row, elapsed)),
+    }));
+    const key = JSON.stringify(people);
+    if (key !== this.frontPeopleHeld.key) this.frontPeopleHeld = { key, people };
+    return this.frontPeopleHeld.people;
+  }
+
+  private frontDevice(row: HomeDeviceRow, elapsed: number): FrontDevice {
+    const owner = this.ownerOf(row.id);
+    const device = syncPillDevices([row], (id) => this.ownerOf(id), elapsed)[0]!;
+    const asleep = isAsleep(device);
+    const gone = userGone(owner);
+    const rejected = (row.rejected?.length ?? 0) > 0;
+    const heard = seenWords(owner, elapsed) ?? (neverConnected(owner) ? NEVER_CONNECTED_TEXT : undefined);
+    const waits = rejected || row.sync === "waiting";
+    const state: FrontDevice["state"] = gone ? "gone" : asleep ? "asleep" : rejected ? "rejected" : row.sync === "waiting" ? "waiting" : row.sync === "synced" ? "synced" : "idle";
+    const end = heard === undefined ? "" : ` ${heard}.`;
+    const days = asleep ? asleepRowWords(device).replace(/^asleep, /, "") : undefined;
+    return {
+      id: row.id, name: row.name, kind: row.kind, pad: isPadOwner(owner), noun: deviceNoun(owner ?? { device_kind: row.kind }),
+      ...(ownerIsAndroid(owner) ? { platform: platformOf(owner) } : {}),
+      state,
+      status: gone ? `${USER_GONE_TEXT}.` : asleep ? `Asleep. Not seen for ${days}.` : rejected ? `${attentionText(row, undefined)}.` : row.sync === "synced" ? `Up to date.${end}` : end.trim(),
+      ...(waits ? { why: [attentionText(row, pendingWords(owner)), heard].filter(Boolean).join(". ") } : {}),
+      ...(days === undefined ? {} : { asleepFor: days }),
+      appVersion: gateVersion(owner) ?? null, screenSize: owner?.screen_size ?? null,
+      ...(row.kind === "iphone" && phoneAwaitsUpdate(owner) ? { noPages: PHONE_PAGES_UPDATE_TEXT } : {}),
+      ...(row.kind === "iphone" && !this.phonePages ? { widgetsOnly: true } : {}),
+      waitsForIphone: row.kind === "watch" && noRecordStart(owner) === "wait",
+      phoneMoves: phoneMovesOf(owner), seedWaits: waitsForWatchSeed(owner), seedMayLand: seedMayLand(owner),
+    };
+  }
+
+  /** A device's complications or widgets, in its own order. */
+  private frontCompLines(ownerId: string): CompLine[] {
+    const owner = this.ownerOf(ownerId);
+    const device = owner === undefined ? "the device" : ownerShortLabel(owner);
+    return rowsOnDevice(this.pickerRows(), ownerId)
+      .map((r) => ({ row: r, copy: r.copies.find((c) => c.ownerId === ownerId)! }))
+      .sort((a, b) => a.copy.slot - b.copy.slot)
+      .map(({ row: r, copy }): CompLine => {
+        const it = this.compBoardItem(r);
+        const shape = cardShapeTitle(it.family, it.control);
+        const record = copy.item.kind === "record" ? copy.item.record : undefined;
+        // Take it off this device, as unticking its box on the board does. A
+        // locked copy (an app preset) has no place and no way off.
+        const place = it.places.find((p) => p.on && p.owner.ownerId === ownerId);
+        const well = shapeWell(it.family, this.cardDevice(deviceKindOf(owner), it.family)) ?? 1;
+        const hidden = record !== undefined && this.rowHidden(record);
+        return {
+          key: r.key, name: r.name,
+          detail: [shape, it.locked?.badge, hidden ? "hidden" : undefined].filter((x) => x).join(", "),
+          spot: compSpot(it.family, it.control, deviceKindOf(owner) === "iphone"),
+          ...(hidden ? { hidden: true } : {}),
+          picture: (width) => this.compBoardPicture(it, copy, well >= 1 ? width : Math.round(width * Math.max(well, 0.6))),
+          ...(record === undefined ? {} : { onEdit: () => void this.openFromHome(r, copy) }),
+          ...(place === undefined || record === undefined ? {} : { onRemove: () => void this.compOffFromHome(it, place, ownerId, r.name, device) }),
+        };
+      });
+  }
+
+  /** Escape on a device's page: an open setting closes before the page does. */
+  private frontEscape(e: Event, own: DevicePageTab | undefined) {
+    if (own !== undefined) {
+      e.preventDefault();
+      this.goTo(devicePlacePath({ ...this.frontPlace, owner: own.owner }));
+    } else if (this.deviceForgetAsk) {
+      e.preventDefault();
+      this.deviceForgetAsk = false;
+    } else if (this.settingsFind || this.watchSettings.searching) {
+      e.preventDefault();
+      this.closeSettingsFind();
+    }
+  }
+
+  private closeSettingsFind() {
+    this.settingsFind = false;
+    this.watchSettings.clearSearch();
+  }
+
+  /** A device's settings at the right of its page: the list with what each is
+   * set to, a group open in its place, or what a search found. */
+  private renderFrontSettings(row: HomeDeviceRow, own: DevicePageTab | undefined) {
+    const ownerId = row.id;
+    const iphone = row.kind === "iphone";
+    const rows = deviceSettingsRows(this.deviceColumnFor(row, own));
+    if (rows.length === 0 || (iphone && phoneAwaitsUpdate(this.ownerOf(ownerId)))) return nothing;
+    const settingsScreen = own?.screen.id === "settings";
+    const group = settingsGroupOf(this.route);
+    // The settings first, so a search asked for from another page is taken up.
+    const screen = own === undefined || settingsScreen ? this.renderSettingsPage(ownerId, iphone) : this.renderWatchScreen(own.screen.id, own.owner);
+    const searching = (own === undefined || settingsScreen) && this.watchSettings.searching;
+    const open = own !== undefined && !searching && (!settingsScreen || (group !== undefined && group !== "overview"));
+    // A phone with no Connection group has its addresses over the list.
+    const hasConnection = rows.some((r) => r.key === "settings-connection");
+    const showAddresses = iphone && (hasConnection ? open && group === "connection" : !open || group === "pairing");
+    const addresses = showAddresses ? this.renderHomeAddresses(ownerId, ownerIsAndroid(this.ownerOf(ownerId)) ? "android" : row.kind) : nothing;
+    const end = html`${own === undefined || settingsScreen ? this.watchSettings.renderHeadBar(this.owners) : nothing}${own === undefined ? nothing : this.watchBarHost}`;
+    return renderSettingsList({
+      groups: deviceSettingsGroups(rows), values: new Map([...this.watchSettings.wordsFor(ownerId)].map(([id, words]) => [`settings-${id}`, words])),
+      href: (path) => panelUrl(this.route, path, globalThis.location?.pathname ?? ""),
+      onGo: (path) => {
+        this.closeSettingsFind();
+        this.pickWatch(ownerId);
+        this.goTo(path);
+      },
+      ...(open ? { openKey: rows.find((r) => r.on)?.key ?? "", body: html`${addresses}${screen}` } : { over: addresses }),
+      end, notice: this.watchSettings.renderNotice(),
+      closePath: devicePlacePath(this.frontPlace.owner === ownerId ? this.frontPlace : { owner: ownerId }),
+      finding: this.settingsFind || searching, box: this.watchSettings.renderSearch(),
+      onFind: (on) => {
+        if (!on) return this.closeSettingsFind();
+        this.settingsFind = true;
+        void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(".dvs .ws-search input")?.focus());
+      },
+      ...(searching ? { results: screen } : {}),
+    });
+  }
+
+  /** What the panel has to say on a device's page: paired just now, its user
+   * gone, whether to remove it, a complication taken off. */
+  private renderFrontNotes(row: HomeDeviceRow) {
+    const ownerId = row.id;
+    const owner = this.ownerOf(ownerId);
+    const busy = this.deviceForgetBusy;
+    const said = this.homeCompSaid?.ownerId === ownerId ? this.homeCompSaid : undefined;
+    const paired = this.devicePaired === ownerId ? html`<div class="dev-paired" role="status">${uiIcon("check")}<span><b>Paired successfully.</b> ${row.name} is now on this Home Assistant.</span></div>` : nothing;
+    const note = said === undefined ? nothing : html`<p class="dev-note ${said.tone}" role=${said.tone === "err" ? "alert" : "status"}><span>${said.text}</span>
+      ${said.undo === undefined ? nothing : html`<button type="button" ?disabled=${this.saving || this.compBoardBusy !== undefined} @click=${said.undo}>Undo</button>`}</p>`;
+    if (this.deviceForgetAsk) {
+      const kept = rowsOnDevice(this.pickerRows(), ownerId).filter((r) => r.copies.some((c) => c.ownerId === ownerId && c.item.kind === "record")).length;
+      return html`${paired}<div class="hb-ask" role="group" aria-label=${`Remove ${row.name}?`}><h3 class="hb-ask-h">Remove “${row.name}”?</h3>
+        <p>This removes <b>${row.name}</b> from this Home Assistant.
+          ${kept === 0 ? nothing : html`${kept === 1 ? "Its complication is" : `Its ${kept} complications are`} kept, under ${UNASSIGNED_LABEL} in the Library.`}
+          Its pages, status pages and menus are kept for your other devices.${row.kind === "watch" ? " Its watch settings are deleted." : nothing}</p>
+        <p class="quiet">Use this for a device you no longer use. If the app is still on it, the device can connect again later, but it starts empty. This cannot be undone.</p>
+        ${this.deviceForgetError ? html`<p class="dev-err" title=${errTitle(this.deviceForgetError) ?? nothing}>${this.deviceForgetError}</p>` : nothing}
+        <div class="dev-acts">
+          <button class="ghost" ?disabled=${busy} @click=${() => { this.deviceForgetAsk = false; this.deviceForgetError = undefined; }}>Back</button>
+          <button class="danger" ?disabled=${busy} @click=${() => void this.forgetDeviceNow(ownerId)}>${uiIcon("delete")}<span>${busy ? "Removing…" : "Remove device"}</span></button>
+        </div></div>`;
+    }
+    if (userGone(owner)) {
+      return html`${paired}<div class="hb-ask"><p><b>${USER_GONE_TEXT}.</b> Home Assistant refuses everything ${row.name} sends. Remove it here, or pair it again for someone who has a user.</p>
+        <div class="dev-acts"><button class="danger" @click=${() => this.frontActs.onRemove(ownerId)}>${uiIcon("delete")}<span>Remove device…</span></button></div></div>`;
+    }
+    return html`${paired}${note}`;
   }
 
   /** Whether Home shows the welcome: on Home, devices read, and none. */
@@ -21568,327 +21634,11 @@ export class WristAssistantPanel extends LitElement {
       </div></div>`;
   }
 
-  /** One person's devices in Home's side bar: their picture (or initial),
-   * their name, how their devices stand, then a row each. The color belongs
-   * to the devices (`device-colors.ts`), so the person stays grey, as on the
-   * Complications tab. */
-  private renderHomeGroup(g: { person?: Person; index: number; rows: HomeDeviceRow[] }, pick: string, elapsed: number) {
-    const color = "var(--wa-hue-grey)";
-    const name = g.person?.label ?? "Other devices";
-    const shown = syncPillDevices(g.rows, (id) => this.ownerOf(id), elapsed);
-    const sum = homeGroupSummary(shown.map(syncStateOf), shown.filter((d) => syncStateOf(d) === "waiting" && waitsOnlyForOwnSetup(d)).length);
-    // Asleep devices fold under one line at the group's foot, open while
-    // one of them is picked.
-    const asleepIds = new Set(shown.filter(isAsleep).map((d) => d.id));
-    const awake = g.rows.filter((d) => !asleepIds.has(d.id));
-    const sleepers = g.rows.filter((d) => asleepIds.has(d.id));
-    const open = this.homeSleepersOpen.has(g.index) || asleepIds.has(pick);
-    return html`<section class="hb-group" style=${`--c:${color}`}>
-      <div class="hb-person">
-        <span class="hb-avatar" aria-hidden="true">${g.person?.picture
-          ? html`<img src=${g.person.picture} alt="" loading="lazy" />`
-          : html`<span>${name.trim().charAt(0).toLocaleUpperCase()}</span>`}</span>
-        <h2 class="hb-person-name">${name}</h2>
-        <span class="hb-person-sum">${sum.text}<i class="home-dot ${sum.tone}" aria-hidden="true"></i></span>
-      </div>
-      ${g.person !== undefined && g.person.userId === undefined
-        ? html`<span class="hb-person-note" title="No Home Assistant user is linked to these devices. The name is read from a device's name.">Not linked to a user</span>`
-        : nothing}
-      ${awake.map((d) => this.renderHomeRow(d, d.id === pick, elapsed))}
-      ${sleepers.length === 0 ? nothing : html`<button type="button" class="hb-sleepers-btn" aria-expanded=${open ? "true" : "false"}
-          title="Devices not seen for a week or more. They get your changes when they wake." @click=${() => this.toggleSleepers(g.index)}>
-          ${uiIcon(open ? "down" : "right")}<span>${sleepers.length} asleep</span></button>
-        ${open ? sleepers.map((d) => this.renderHomeRow(d, d.id === pick, elapsed)) : nothing}`}
-    </section>`;
-  }
 
-  private toggleSleepers(index: number) {
-    const next = new Set(this.homeSleepersOpen);
-    if (!next.delete(index)) next.add(index);
-    this.homeSleepersOpen = next;
-  }
-
-  /** "Overview", at the top of the side bar, at `/devices/all` (plan step 6):
-   * every thing in the home and the devices it is on, as one table. */
-  private renderHomeAllRow(n: number) {
-    const on = this.homeAll;
-    return html`<button type="button" class="hb-row hb-all ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"}
-      style="--h:var(--wa-hue-grey)" title="Every thing in your home, and the devices it is on" @click=${() => this.openHomeAll()}>
-      <span class="hb-icon hb-link-ic" aria-hidden="true">${uiIcon("grid")}</span>
-      <span class="hb-row-t"><span class="hb-row-name">All devices</span></span><span class="total">${n}</span>
-    </button>`;
-  }
-
-  /** How many pages a device's row leads with, as the summary counts them,
-   * or undefined when nothing has said or the device has no pages. */
-  private homePageCount(d: HomeDeviceRow): number | undefined {
-    if (d.kind === "iphone" && !this.phonePages) return undefined;
-    return this.watchCounts.get(d.id)?.pages ?? (this.deviceCounts?.owner === d.id ? this.deviceCounts.counts.pages : undefined);
-  }
-
-  /** Which of Pages, Status pages and Menus All devices shows. */
-  @state() private homeAllShow: "pages" | "status_pages" | "menus" = "pages";
-
-  /**
-   * The Devices tab with All devices picked (plan step 6): the boards as one
-   * table, under one search. Pages, status pages and menus are their tabs' own
-   * boards, drawn without their heads (`embedded`), one at a time as the
-   * head's segment picks; then the
-   * complications; then what is on every device, with a lock in each box;
-   * then each device's own screens, with Open. A tick saves at once, as on
-   * the tabs; a column head opens that tab's board focused on the device.
-   */
-  private renderHomeAll() {
-    const q = this.homeQuery;
-    const common = {
-      hass: this.hass, owners: this.owners, ownersReady: this.linkReady || this.owners.length > 0, phones: this.phonePages,
-      icons: this.icons, iconsTick: this.iconsTick, embedded: true, searchText: q,
-      onOpenScreen: (ownerId: string, kind: "watch" | "iphone", screen: ListOwnScreen) => this.openOwnScreen(ownerId, kind, screen),
-      onLoaded: () => this.requestUpdate(),
-    };
-    const part = (title: string, body: unknown, tab?: string) => html`<section class="ha-part" aria-label=${title}>
-      <div class="ha-part-head"><h3>${title}</h3>
-        ${tab === undefined ? nothing : html`<button type="button" class="hl-change" title=${`Open the ${title} tab`} @click=${() => this.goTo(tab)}>Open tab${uiIcon("right")}</button>`}</div>
-      ${body}
-    </section>`;
-    // Pages, Status pages and Menus: one table at a time, picked in the
-    // head's segment. All three stay drawn, the others hidden, so a switch
-    // keeps each board as it was; the link over the table opens its tab.
-    const boards = [
-      { key: "pages", label: "Pages", tab: ALL_PAGES_PATH },
-      { key: "status_pages", label: "Status pages", tab: ALL_STATUS_PAGES_PATH },
-      { key: "menus", label: "Menus", tab: ALL_MENUS_PATH },
-    ] as const;
-    const show = this.homeAllShow;
-    const board = (key: typeof show, body: unknown) => {
-      const { label, tab } = boards.find((b) => b.key === key)!;
-      return html`<section class="ha-part ha-board" aria-label=${label} ?hidden=${show !== key}>
-        <div class="ha-board-head"><button type="button" class="ha-open" title=${`Open the ${label} tab`} @click=${() => this.goTo(tab)}>Open in ${label}${uiIcon("right")}</button></div>
-        ${body}
-      </section>`;
-    };
-    return html`<div class="ha">
-      <div class="ha-head">
-        <div class="ha-head-t"><h2>All devices</h2><p>Every thing in your home, and the devices it is on. A tick saves at once.</p></div>
-        <div class="ha-tools">
-          <div class="ha-seg" role="group" aria-label="Show">
-            ${boards.map((b) => html`<button type="button" class="ha-seg-opt ${show === b.key ? "on" : ""}" aria-pressed=${show === b.key ? "true" : "false"}
-              @click=${() => { this.homeAllShow = b.key; }}>${b.label}</button>`)}
-          </div>
-          <label class="pk-search ha-search">
-            ${uiIcon("search")}
-            <input type="search" class="pk-search-input" .value=${q} placeholder="Find a thing" aria-label="Find a thing"
-              @input=${(e: Event) => { this.homeQuery = (e.target as HTMLInputElement).value; }} />
-          </label>
-        </div>
-      </div>
-      ${board("pages", renderAllPagesView({ ...common, kind: "pages",
-        onOpenLibrary: (kind, id, from) => this.goTo(libraryItemPath(kind, id, from)),
-        onFocus: (ownerId) => this.goTo(listFocusPath(ALL_PAGES_PATH, ownerId)) }))}
-      ${board("status_pages", renderAllPagesView({ ...common, kind: "status_pages",
-        onOpenLibrary: (kind, id, from) => this.goTo(libraryItemPath(kind, id, from)),
-        onFocus: (ownerId) => this.goTo(listFocusPath(ALL_STATUS_PAGES_PATH, ownerId)) }))}
-      ${board("menus", renderAllMenusView({ ...common,
-        onOpenLibrary: (id, from) => this.goTo(libraryItemPath("menus", id, from)),
-        onFocus: (ownerId) => this.goTo(listFocusPath(ALL_MENUS_PATH, ownerId)) }))}
-      ${part("Complications and widgets", html`<div class="bd-fixed">${this.renderCompBoardAll(q)}</div>`, COMPLICATIONS_PATH)}
-      ${part(HOME_LIBRARY_TITLE, this.renderHomeAllShared(q))}
-      ${part("Each device's own", this.renderHomeAllOwn(q))}
-    </div>`;
-  }
-
-  /** A small table in the board's look, for Home's "All devices" parts
-   * that have nothing to tick: a row per screen, a box per device. */
-  private renderHomeAllTable(label: string, thing: string, rows: readonly HomeAllRow[], empty: string) {
-    const devices = this.compBoardDevices();
-    const span = devices.length + 1;
-    const columns = devices.map((device) => ({ device, color: this.deviceColorOf(device.ownerId) }));
-    return html`<div class="bd-fixed">${renderPlainBoard({ label, thing, columns, body: html`
-      <tbody>${rows.length === 0 ? html`<tr class="bd-none"><td colspan=${span}>${empty}</td></tr>` : rows.map((r) => html`<tr class="bd-row">
-        <th scope="row" class="bd-thing"><span class="bd-thing-in">
-          ${r.onOpen === undefined
-            ? html`<span class="bd-open ha-still"><span class="ha-ic" style=${`--h:${r.hue}`} aria-hidden="true">${uiIcon(r.icon)}</span>
-                <span class="bd-nm"><span class="bd-n">${r.name}</span><span class="bd-m">${r.detail}</span></span></span>`
-            : html`<button type="button" class="bd-open" title=${r.openTitle ?? r.name} @click=${() => r.onOpen?.()}>
-                <span class="ha-ic" style=${`--h:${r.hue}`} aria-hidden="true">${uiIcon(r.icon)}</span>
-                <span class="bd-nm"><span class="bd-n">${r.name}</span><span class="bd-m">${r.detail}</span></span>
-              </button>`}</span></th>
-        ${devices.map((d) => {
-          const color = this.deviceColorOf(d.ownerId);
-          return html`<td class="bd-cell" style=${color === undefined ? nothing : `--dc:${color}`}>${r.cell(d)}</td>`;
-        })}
-      </tr>`)}</tbody>` })}</div>`;
-  }
-
-  /** "Shared": HTTP actions and Camera framing, kept once for the whole
-   * home, with a lock in every box: nothing to pick. */
-  private renderHomeAllShared(query: string) {
-    const q = query.trim().toLocaleLowerCase();
-    const rows = homeLibraryScreens()
-      .filter((screen) => q === "" || screen.label.toLocaleLowerCase().includes(q))
-      .map((screen): HomeAllRow => {
-        const look = WATCH_SCREEN_LOOK[screen.id];
-        return {
-          key: screen.id, name: screen.label, detail: HOME_SHARED_SUB[screen.id] ?? "", icon: look.icon, hue: look.hue,
-          openTitle: `Open ${screen.label}`, onOpen: () => this.goTo(watchScreenPath(screen)),
-          cell: (d) => html`<span class="ha-lock" role="img" aria-label=${`On ${d.name}, as on every device`} title="Shared by every device. Nothing to pick.">${uiIcon("lock")}</span>`,
-        };
-      });
-    return this.renderHomeAllTable("Shared", "Thing", rows, `Nothing shared matches "${query.trim()}".`);
-  }
-
-  /** "Each device's own": Settings, Rooms and Voice, kept by each device
-   * for itself, with Open per device; "watch only" where an iPhone has
-   * none. */
-  private renderHomeAllOwn(query: string) {
-    const q = query.trim().toLocaleLowerCase();
-    const ids: readonly WatchScreen["id"][] = [WATCH_SETTINGS_SCREEN.id, "rooms", "voice"];
-    const screenFor = (d: LinkDevice, id: WatchScreen["id"]): WatchScreen | undefined =>
-      deviceSheetTabs(d.kind, this.phonePages).flatMap((t) => (t.kind === "screen" && t.screen.id === id ? [t.screen] : []))[0];
-    const rows = ids.flatMap((id): HomeAllRow[] => {
-      const screen = id === WATCH_SETTINGS_SCREEN.id ? WATCH_SETTINGS_SCREEN : WATCH_SCREENS.find((sc) => sc.id === id);
-      if (screen === undefined || (q !== "" && !screen.label.toLocaleLowerCase().includes(q))) return [];
-      const look = WATCH_SCREEN_LOOK[screen.id];
-      return [{
-        key: id, name: screen.label, detail: LINEUP_OWN_TAG, icon: look.icon, hue: look.hue,
-        cell: (d) => {
-          const here = screenFor(d, id);
-          if (here === undefined) {
-            const why = id === "voice" ? "watch only" : "in the app";
-            return html`<em class="bd-note" title=${id === "voice" ? "Voice is the watch's alone." : `${d.name} keeps this in the ${d.platform === "android" ? "phone" : "iPhone"} app.`}>${why}</em>`;
-          }
-          const path = deviceScreenPath(d.kind, here, d.ownerId);
-          return html`<a class="hl-edit" href=${panelUrl(this.route, path, globalThis.location?.pathname ?? "")} title=${`${screen.label} on ${d.name}`}
-            @click=${(e: MouseEvent) => { if (!isPlainClick(e)) return; e.preventDefault(); this.pickWatch(d.ownerId); this.goTo(path); }}>Open</a>`;
-        },
-      }];
-    });
-    return this.renderHomeAllTable("Each device's own", "Screen", rows, `No screen matches "${query.trim()}".`);
-  }
-
-  /** One device picked on Home (plan step 6): what is on it, in its order,
-   * a group per kind. Its own screens are in the row under its header
-   * (`renderDeviceOwnRow`). Pages, status pages and menus come from the
-   * library (`wa-home-lineup`); the complications are drawn here. Edit opens a
-   * thing in its tab's one editor; "Open in Pages" and the like, and an empty
-   * box's button, open that tab's board focused on this device. */
   /** Where the editor's way back goes when a device's page opened it: kept
    * until another item is opened, and lost on a reload, when Back goes to the
    * item's list as before. */
   private editBack?: { key: string; path: string; label: string };
-
-  private renderHomeLineup(row: HomeDeviceRow, part?: { kinds: readonly ("pages" | "status_pages" | "menus")[]; look: LineupLook }) {
-    const ownerId = row.id;
-    const listOf = (kind: "pages" | "status_pages" | "menus") => kind === "menus" ? ALL_MENUS_PATH : kind === "status_pages" ? ALL_STATUS_PAGES_PATH : ALL_PAGES_PATH;
-    // An iPhone app too old for pages of its own: say so, as the iPhone app
-    // tab does, rather than offer pages it cannot show.
-    const initialGroup = devicePartOf(this.route) ?? "overview";
-    if (row.kind === "iphone" && phoneAwaitsUpdate(this.ownerOf(ownerId))) {
-      return part === undefined || part.kinds.includes("pages") ? html`<p class="hl-empty">${PHONE_PAGES_UPDATE_TEXT}</p>` : nothing;
-    }
-    if (row.kind !== "watch" && !this.phonePages) return nothing;
-    return renderHomeLineup({
-      initialGroup: initialGroup === "status-pages" ? "status_pages" : initialGroup,
-      hass: this.hass, ownerId, deviceName: row.name, kind: row.kind, phones: this.phonePages, icons: this.icons, iconsTick: this.iconsTick,
-      ...(ownerIsAndroid(this.ownerOf(ownerId)) ? { platform: platformOf(this.ownerOf(ownerId)) } : {}),
-      pad: isPadOwner(this.ownerOf(ownerId)),
-      waitsForIphone: row.kind === "watch" && noRecordStart(this.ownerOf(ownerId)) === "wait",
-      appVersion: gateVersion(this.ownerOf(ownerId)),
-      phoneMoves: phoneMovesOf(this.ownerOf(ownerId)),
-      seedWaits: waitsForWatchSeed(this.ownerOf(ownerId)),
-      seedMayLand: seedMayLand(this.ownerOf(ownerId)),
-      asksFirst: firstSaveAskText(this.ownerOf(ownerId), ["pages"]) !== undefined,
-      onEdit: (kind, id) => {
-        // Back from the editor comes here again, and says the device's name.
-        this.editBack = { key: `${kind}:${id}:${ownerId}`, path: devicePartPath(ownerId, kind === "status_pages" ? "status-pages" : kind), label: row.name };
-        this.goTo(libraryItemPath(kind, id, ownerId));
-      },
-      // Its buttons promise add, order and hide, which only the column has.
-      onChange: (kind) => { noteBoardFocus(kind, ownerId); this.goTo(listFocusPath(listOf(kind), ownerId)); },
-      // The last card of Pages and Status pages: its board, focused on this
-      // device, makes one there at once (`askNewPageOn`).
-      onNew: (kind) => {
-        askNewPageOn(ownerId, kind);
-        this.editBack = undefined;
-        noteBoardFocus(kind, ownerId);
-        this.goTo(listFocusPath(listOf(kind), ownerId));
-      },
-      onLoaded: () => this.requestUpdate(),
-      ...(part === undefined ? {} : { kinds: part.kinds, look: part.look }),
-    });
-  }
-
-  /**
-   * A device's page (mocks A5 and A6, Jesse, 2026-12-19), the whole width,
-   * in the order that matters: its pages first and largest, on a lit stage;
-   * then its Settings as grouped lists; then its complications or widgets;
-   * last its status pages and menus, each a card of pictures. A home without
-   * phone pages gives an iPhone its widgets and settings alone.
-   */
-  private renderDeviceBoard(row: HomeDeviceRow, settings: TemplateResult | typeof nothing) {
-    const pages = this.renderHomeLineup(row, { kinds: ["pages"], look: "shelf" });
-    const status = this.renderHomeLineup(row, { kinds: ["status_pages"], look: "shelf" });
-    const menus = this.renderHomeLineup(row, { kinds: ["menus"], look: "shelf" });
-    const watch = row.kind === "watch";
-    return html`<div class="db">
-      ${pages === nothing ? nothing : html`<div class="db-stage">${pages}</div>`}
-      ${settings}
-      <div class="db-lower ${watch ? "" : "three"}">
-        <div class="db-card db-pv db-comps ${watch ? "full" : ""}">${renderLineupGroup(this.homeCompGroup(row), true, "shelf")}</div>
-        ${status === nothing ? nothing : html`<div class="db-card db-pv">${status}</div>`}
-        ${menus === nothing ? nothing : html`<div class="db-card db-pv">${menus}</div>`}
-      </div>
-    </div>`;
-  }
-
-  /** A device's complications (a watch) or widgets (an iPhone), in its own
-   * order, each with Edit; "Open in Complications", and the button in an empty
-   * box, open the Complications board focused on it. */
-  private homeCompGroup(row: HomeDeviceRow): LineupGroup {
-    const ownerId = row.id;
-    const word = deviceNoun(this.ownerOf(ownerId) ?? { device_kind: row.kind });
-    const on = rowsOnDevice(this.pickerRows(), ownerId)
-      .map((r) => ({ row: r, copy: r.copies.find((c) => c.ownerId === ownerId)! }))
-      .sort((a, b) => a.copy.slot - b.copy.slot);
-    const lines = on.map(({ row: r, copy }): LineupLine => {
-      const it = this.compBoardItem(r);
-      const shape = cardShapeTitle(it.family, it.control);
-      const record = copy.item.kind === "record" ? copy.item.record : undefined;
-      // Take it off this device, as unticking its box on the board does. A
-      // locked copy (an app preset) has no place and no way off.
-      const place = it.places.find((p) => p.on && p.owner.ownerId === ownerId);
-      const remove = place === undefined || record === undefined ? undefined : {
-        title: `Take ${r.name} off ${row.name}`,
-        busy: this.saving || this.compBoardBusy !== undefined,
-        onClick: () => void this.compOffFromHome(it, place, ownerId, r.name, row.name),
-      };
-      return {
-        ...(remove === undefined ? {} : { remove }),
-        key: r.key,
-        name: r.name,
-        detail: it.locked !== undefined ? `${shape} · ${it.locked.badge}` : shape,
-        // Whatever the board's density: here the picture is the point. All
-        // stand as tall, and a wide shape fills its card.
-        picture: this.compBoardPicture(it, copy, Math.round(HOME_COMP_PICTURE_H * Math.min(shapeWell(it.family, this.cardDevice(deviceKindOf(this.ownerOf(copy.ownerId)), it.family)) ?? 1, COMPACT_WIDEST))),
-        ...(it.family === "inline" || it.control ? { ink: true as const } : {}),
-        ...(record !== undefined && this.rowHidden(record) ? { hidden: true } : {}),
-        ...(record === undefined ? {} : { action: { label: "Edit", title: `Edit ${r.name}`, onClick: () => void this.openFromHome(r, copy) } }),
-      };
-    });
-    const said = this.homeCompSaid?.ownerId === ownerId ? this.homeCompSaid : undefined;
-    return {
-      ...(said === undefined ? {} : { under: html`<p class="hl-note ${said.tone}" role=${said.tone === "err" ? "alert" : "status"}><span>${said.text}</span>
-        ${said.undo === undefined ? nothing : html`<button type="button" ?disabled=${this.saving || this.compBoardBusy !== undefined} @click=${said.undo}>Undo</button>`}</p>` }),
-      key: "complications", title: row.kind === "watch" ? "Complications" : "Widgets", icon: row.kind === "watch" ? "gauge" : "grid",
-      hue: "var(--wa-hue-blue)", lines, empty: `No ${row.kind === "watch" ? "complications" : "widgets"} on this ${word} yet.`,
-      sub: row.kind === "watch" ? "What shows on the watch face." : "What the Lock Screen and Home Screen show.",
-      // Cards like the pages', each as wide as the widest picture.
-      strip: true, numbered: false, cell: Math.round(HOME_COMP_PICTURE_H * COMPACT_WIDEST) + 18, pictureBox: HOME_COMP_PICTURE_H,
-      change: { label: "Open in Complications", title: `Put ${row.kind === "watch" ? "complications" : "widgets"} on this ${word} or take them off, on the Complications tab`, onClick: () => void this.openDeviceList(ownerId, "all") },
-      // The last card: New complication, made for this device from the start.
-      add: { label: row.kind === "watch" ? "New complication" : "New widget", title: `Make a new ${row.kind === "watch" ? "complication" : "widget"} for this ${word}`, onClick: () => void this.newComplicationOn(ownerId) },
-    };
-  }
 
   /** New complication from a device's page: the Complications tab, and its
    * New complication dialog with this device ticked. */
@@ -21943,119 +21693,15 @@ export class WristAssistantPanel extends LitElement {
   /** Edit on a complication's line: open it in the editor on the
    * Complications tab. Nothing moves when the editor kept unsaved work. */
   private async openFromHome(row: PickerRow, copy: PickerCopy<PickerItem>) {
+    // With a setting open the address names the setting: back goes to the page.
+    const from = this.deviceOwnScreen() === undefined ? this.route?.path : devicePlacePath({ ...this.frontPlace, owner: copy.ownerId });
     await this.openFromPicker(row, copy);
     if (this.ownerId === copy.ownerId && this.selectedId === copy.id) {
-      // Opened straight at its own address: its List goes to the full list, not
-      // to wherever an earlier design was opened from.
-      this.listReturn = undefined;
+      // Opened from a device's page: back to that page. From anywhere else its
+      // List goes to the full list, not to where an earlier design came from.
+      this.listReturn = from?.startsWith(`${DEVICES_PATH}/`) === true ? from : undefined;
       this.goTo(designPath(copy.ownerId, copy.id));
     }
-  }
-
-  /** One device's row in Home's side bar, which picks it: its small drawing,
-   * its name, what it holds and when it was heard from, and a dot in its
-   * sync color; an asleep one is grey and says how long. A device whose user
-   * was deleted says so, and picking it opens its Remove step. */
-  private renderHomeRow(d: HomeDeviceRow, on: boolean, elapsed: number) {
-    const owner = this.ownerOf(d.id);
-    const held = owner?.complication_count ?? 0;
-    const gone = userGone(owner);
-    const rejected = (d.rejected?.length ?? 0) > 0;
-    const heard = seenWords(owner, elapsed) ?? (neverConnected(owner) ? NEVER_CONNECTED_TEXT : undefined);
-    const device = syncPillDevices([d], (id) => this.ownerOf(id), elapsed)[0]!;
-    const asleep = isAsleep(device);
-    const state = gone ? "" : asleep ? "asleep" : rejected ? "rejected" : d.sync;
-    // The device's own color (`device-colors.ts`), on its drawing's box, its
-    // lit slot, and the picked row's outline.
-    const color = this.deviceColorOf(d.id);
-    // One line: the device's name and one word for how it stands. What it
-    // holds and when it was heard from are in the tip (Jesse, 2026-12-18).
-    const word = gone ? { text: "No user", tone: "rejected" } : syncShortWords(device);
-    const sub = gone ? USER_GONE_TEXT
-      : asleep ? `${homeRowSub(d.kind, held, undefined, this.homePageCount(d))}, ${asleepRowWords(device)}`
-      : homeRowSub(d.kind, held, heard, this.homePageCount(d));
-    return html`<button type="button" class="hb-row ${state} ${on ? "on" : ""}" aria-pressed=${on ? "true" : "false"}
-      style=${color === undefined ? nothing : `--c:${color}`}
-      title=${`${d.name}: ${gone ? USER_GONE_TEXT : syncRowWords(device)}. ${sub}`} @click=${() => this.openHomeDevice(d.id, gone)}>
-      <span class="hb-icon hb-icon-shape" style=${color === undefined ? nothing : `--c:${color}`} aria-hidden="true">${deviceShape(d.kind, isPadOwner(owner))}</span>
-      <span class="hb-row-t"><span class="hb-row-name">${d.name}</span><span class="hb-row-kind">${formWords(platformModel(platformOf(owner ?? { device_kind: d.kind })), owner?.form)}</span></span>
-      ${word === undefined ? nothing : html`<span class="hb-row-word ${word.tone}">${word.text}</span>`}
-    </button>`;
-  }
-
-  /** How many one page holds on this device: its complications (the owner's
-   * count), the ones with a control, or a watch config's items from the
-   * summary, else from the device's own records when they were read.
-   * Undefined when nothing has said. */
-  private homeTileCount(t: DeviceSheetTab, d: HomeDeviceRow, owner: OwnerSummary | undefined): number | undefined {
-    if (t.kind === "list") {
-      if (t.filter === "all") return owner?.complication_count ?? 0;
-      return rowsOnDevice(this.pickerRows(), d.id)
-        .filter((r) => r.copies.some((c) => c.ownerId === d.id && c.item.kind === "record" && hasControlOf(c.item.record))).length;
-    }
-    if (t.count === undefined) return undefined;
-    return this.watchCounts.get(d.id)?.[t.count]
-      ?? (this.deviceCounts?.owner === d.id ? this.deviceCounts.counts[t.count] : undefined);
-  }
-
-  /**
-   * The device's own complications as card pictures, for its face on Home's
-   * stage: its round ones (circular, then corner) for the round slots, its
-   * first rectangular one, and on an iPhone up to four Home Screen widgets,
-   * in the device's own order. Only pictures of each record's current
-   * revision, and only as many as the face has room for, so picking a device
-   * fetches no more than it shows. Undefined when it has none, and the
-   * drawing keeps its lit slots.
-   */
-  private homeFace(ownerId: string, kind: "watch" | "iphone"): HomeFace | undefined {
-    const copies = this.pickerRows().flatMap((r) => r.copies).filter((c) => c.ownerId === ownerId).sort((a, b) => a.slot - b.slot);
-    const circles: HomeFacePicture[] = [];
-    const corners: HomeFacePicture[] = [];
-    const widgets: NonNullable<HomeFace["widgets"]> = [];
-    let rect: HomeFacePicture | undefined;
-    for (const c of copies) {
-      if (c.item.kind !== "record") continue;
-      const record = c.item.record;
-      const key = `${ownerId}|${record.id}`;
-      const preview = this.cardPreviews.get(key);
-      if (!preview || !this.previewIsCurrent(preview, record) || this.cardPictures.failing(key)) continue;
-      const family = preview.family;
-      const round = family === "circular" || family === "corner";
-      const widget = kind === "iphone" && (family === "small" || family === "medium" || family === "large" || family === "xlarge");
-      const room = round ? circles.length + corners.length < 3
-        : family === "rectangular" ? rect === undefined
-        : widget && widgets.length < 4;
-      if (!room) continue;
-      const url = this.cardPictures.urlFor(key, cardPreviewAddress(ownerId, record.id, record.revision));
-      if (url === undefined) continue;
-      const picture: HomeFacePicture = { url, width: preview.width, height: preview.height, ...(preview.focus ? { focus: preview.focus } : {}) };
-      if (family === "circular") circles.push(picture);
-      else if (family === "corner") corners.push(picture);
-      else if (family === "rectangular") rect = picture;
-      else widgets.push({ size: family === "small" ? "small" : family === "medium" ? "medium" : "large", picture });
-    }
-    const round = [...circles, ...corners];
-    if (round.length === 0 && rect === undefined && widgets.length === 0) return undefined;
-    return { circles: round, ...(rect === undefined ? {} : { rect }), ...(widgets.length === 0 ? {} : { widgets }) };
-  }
-
-  /** Open a device's complications: the Complications board focused on it
-   * (plan step 5), for a watch's complications, an iPhone's widgets and
-   * either's Control Center door. A design open in the editor closes
-   * first, after the usual question when it has unsaved edits. The Cards
-   * view, if picked later, opens on that device's tab with the same
-   * filter. */
-  private async openDeviceList(ownerId: string, filter: "all" | "control") {
-    this.toggleWatchRowMenu(false);
-    if (this.draft) {
-      await this.draftSave;
-      if (this.draft?.dirty && !this.confirmDiscard()) return;
-      this.dropDesign();
-    }
-    this.listReturn = undefined;
-    this.pickerFilter = filter;
-    this.pickPickerTab(ownerId);
-    this.goTo(listFocusPath(COMPLICATIONS_PATH, ownerId));
   }
 
   /** Each device's verdict as Home gives it, for the device chip in the
@@ -22092,212 +21738,33 @@ export class WristAssistantPanel extends LitElement {
     // A device's Settings, Rooms or Voice is its device page: the pick follows
     // that address too, so Overview and the Devices tab open the same device.
     const own = this.deviceOwnScreen();
-    if (own !== undefined && (own.owner !== this.homePick || this.homeAll)) this.openHomeDevice(own.owner, false, false);
+    if (own !== undefined) {
+      if (own.owner !== this.homePick) this.openHomeDevice(own.owner, false, false);
+      return;
+    }
     if (tabOfRoute(this.route) !== "home") return;
-    const rows = homeDeviceRows(this.homeDevices(), this.watchAppSyncs);
-    const next = homeAddress(this.route, rows, { pick: this.homePick, all: this.homeAll }, (id) => this.ownerOf(id));
-    if (next.pick !== undefined && (next.pick !== this.homePick || (this.homeAll && !next.all))) this.openHomeDevice(next.pick, false, false);
-    this.homeAll = next.all;
+    const next = homeAddress(this.route, homeDeviceRows(this.homeDevices(), this.watchAppSyncs));
+    if (next.pick === undefined) this.homePick = undefined;
+    else if (next.pick !== this.homePick) this.openHomeDevice(next.pick, false, false);
     if (next.rewrite !== undefined) this.goTo(next.rewrite, true);
   }
 
-  /** Pick a device on Home, starting on its overview, or on its Remove step
-   * for a waiting line or row whose user was deleted. On the tab itself the
-   * address follows with a history step of its own (`move`), so Back returns
-   * to the device before; the address's own pick has already moved. */
+  /** Open a device's page, or its Remove step for one whose user was deleted.
+   * The address follows with a history step of its own (`move`), so Back
+   * returns to what was there; the address's own pick has already moved. */
   private openHomeDevice(ownerId: string, forget = false, move = true) {
-    if (move) this.homeListShown = false;
-    const shown = move ? this.deviceOwnScreen()?.screen : undefined;
-    if (shown !== undefined) this.goTo(forget ? devicePath(ownerId) : this.ownScreenPathOn(ownerId, shown));
-    else if (move && tabOfRoute(this.route) === "home") this.goTo(devicePath(ownerId));
+    if (move) this.goTo(devicePath(ownerId));
     this.devicePaired = undefined;
     this.deviceForgetAsk = forget;
     this.deviceForgetError = undefined;
-    this.deviceRename = undefined;
-    this.deviceRenameError = undefined;
+    this.homeCompSaid = undefined;
+    this.settingsFind = false;
     this.stopAddressEdit();
     this.homePick = ownerId;
-    this.homeAll = false;
-    void this.loadDeviceCounts(ownerId);
     // Its addresses fresh, since the device or the Settings page may have
     // changed them since they were last read. A watch and an iPhone each
     // have them.
     if (deviceKindOf(this.ownerOf(ownerId)) !== "library") void this.loadDeviceAddresses(ownerId);
-  }
-
-  /** Show Overview on the Devices tab, at `/devices/all`. On a narrow page,
-   * where it sits under the list, it is brought into view. */
-  private openHomeAll() {
-    this.homeAll = true;
-    this.goTo(devicePath(DEVICES_ALL));
-    void this.updateComplete.then(() => {
-      if (!window.matchMedia?.("(max-width: 720px)").matches) return;
-      this.renderRoot.querySelector<HTMLElement>(".ha")?.scrollIntoView({ block: "start" });
-    });
-  }
-
-  /** Read the counts a device's doors wear, from the stored records, for an
-   * integration whose summary leaves them out. A watch has three; an iPhone
-   * has its pages, on a home with phone pages. A reply that lands after
-   * another device was picked is dropped. */
-  private async loadDeviceCounts(ownerId: string) {
-    this.deviceCounts = undefined;
-    const device = deviceKindOf(this.ownerOf(ownerId));
-    const kinds: DeviceCountKind[] = device === "watch" ? ["pages", "status_pages", "control_center"]
-      : device === "iphone" && this.phonePages ? ["pages", "status_pages"] : [];
-    if (kinds.length === 0 || this.watchCounts.has(ownerId)) return;
-    const read = await Promise.all(kinds.map(async (kind) => {
-      try {
-        const record = await fetchWatchConfig(this.hass, ownerId, kind);
-        return [kind, watchConfigCount(kind, record.document)] as const;
-      } catch {
-        return undefined;
-      }
-    }));
-    if (this.homePick !== ownerId) return;
-    const counts: Partial<Record<DeviceCountKind, number>> = {};
-    for (const hit of read) if (hit) counts[hit[0]] = hit[1];
-    this.deviceCounts = { owner: ownerId, counts };
-  }
-
-  /** Leave the picked device's Rename and Remove steps, keeping it picked.
-   * Not while either is on its way to the server. */
-  private resetHomeDetail() {
-    if (this.deviceForgetBusy || this.deviceRenameBusy || this.addressBusy) return;
-    this.devicePaired = undefined;
-    this.deviceRename = undefined;
-    this.deviceRenameError = undefined;
-    this.stopAddressEdit();
-    this.deviceForgetAsk = false;
-    this.deviceForgetError = undefined;
-  }
-
-  /** Slide a newly picked device in: the device rises onto its stage, its
-   * counts and the words under it fade in after it. Not on the first
-   * drawing, not for the device already shown, and not for someone who asks
-   * for less motion. On a narrow page, where the detail sits under the list,
-   * it is brought into view. */
-  private animateHomePick() {
-    const detail = this.renderRoot.querySelector<HTMLElement>(".hb-detail");
-    const shown = detail?.dataset.pick;
-    const before = this.homeShown;
-    this.homeShown = shown;
-    if (!detail || shown === undefined || before === undefined || before === shown) return;
-    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
-    if (window.matchMedia?.("(max-width: 720px)").matches) detail.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
-    if (still) return;
-    const ease = "cubic-bezier(0.2, 0.8, 0.2, 1)";
-    detail.querySelector(".hb-device")?.animate(
-      [{ opacity: 0, transform: "translateY(22px) scale(0.95)" }, { opacity: 1, transform: "none" }], { duration: 520, easing: ease });
-    detail.querySelector(".hb-calls")?.animate(
-      [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 140, easing: ease, fill: "backwards" });
-    detail.querySelector(".hb-info")?.animate(
-      [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 380, delay: 60, easing: ease, fill: "backwards" });
-  }
-
-  /**
-   * The picked device on the Devices tab, the same for every kind (mock-home
-   * item 3). One header line: the device small, its name, whose it is and its
-   * facts, its sync word with when it was last seen, then the arrows to the
-   * device before and after it and a ··· menu. Under that, Overview and its
-   * own screens (`renderDeviceOwnRow`), then the tab on show: Overview is its
-   * addresses and what is on it, and `own` names Settings, Rooms or Voice.
-   *
-   * Anyone can rename it (the name is Home Assistant's own device name, set
-   * through the integration's own command since Home Assistant keeps its
-   * registry update to administrators) and anyone can remove it, after a
-   * second step that says what goes with it. Both are in the ··· menu, with
-   * Copy device address. A device whose user was deleted says so and offers
-   * Remove alone.
-   */
-  private renderHomeDetail(row: HomeDeviceRow, column: readonly DeviceColumnSection[], own: DevicePageTab | undefined, hero: TemplateResult) {
-    const ownerId = row.id;
-    const owner = this.ownerOf(ownerId);
-    const color = this.deviceColorOf(ownerId) ?? "var(--wa-hue-grey)";
-    const gone = userGone(owner);
-    const designs = rowsOnDevice(this.pickerRows(), ownerId).filter((r) => r.copies.some((c) => c.ownerId === ownerId && c.item.kind === "record"));
-    const kept = designs.length;
-    const busy = this.deviceForgetBusy;
-    const ask = html`<div class="hb-ask">
-        <p>This removes <b>${row.name}</b> from this Home Assistant.
-          ${kept === 0 ? nothing : html`${kept === 1 ? "Its complication is" : `Its ${kept} complications are`} kept, under ${UNASSIGNED_LABEL} on the Complications tab.`}
-          Its pages, status pages and menus are kept for your other devices.${row.kind === "watch" ? " Its watch settings are deleted." : nothing}</p>
-        <p class="quiet">Use this for a device you no longer use. If the app is still on it, the device can connect again later, but it starts empty. This cannot be undone.</p>
-        ${this.deviceForgetError ? html`<p class="dev-err" title=${errTitle(this.deviceForgetError) ?? nothing}>${this.deviceForgetError}</p>` : nothing}
-        <div class="dev-acts">
-          <button class="ghost" ?disabled=${busy} @click=${() => { this.deviceForgetAsk = false; this.deviceForgetError = undefined; }}>Back</button>
-          <button class="danger" ?disabled=${busy} @click=${() => void this.forgetDeviceNow(ownerId)}>${uiIcon("delete")}<span>${busy ? "Removing…" : "Remove device"}</span></button>
-        </div>
-      </div>`;
-    const renaming = this.deviceRename !== undefined;
-    const stopRename = () => { this.deviceRename = undefined; this.deviceRenameError = undefined; };
-    const renameForm = html`<div class="hb-rename">
-      <form class="dev-rename" @submit=${(e: Event) => { e.preventDefault(); void this.renameDeviceNow(ownerId); }}>
-        <input type="text" class="dev-rename-in" aria-label="Device name" .value=${this.deviceRename ?? ""}
-          placeholder=${owner?.device_name ?? row.name} ?disabled=${this.deviceRenameBusy}
-          @input=${(e: Event) => { this.deviceRename = (e.target as HTMLInputElement).value; }}
-          @keydown=${(e: KeyboardEvent) => {
-            if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); stopRename(); }
-          }} />
-        <button type="submit" class="home-btn" ?disabled=${this.deviceRenameBusy}>${this.deviceRenameBusy ? "Saving…" : "Save"}</button>
-        <button type="button" class="ghost" ?disabled=${this.deviceRenameBusy} @click=${stopRename}>Cancel</button>
-      </form>
-      <p class="dev-small">Leave it empty to use the name the device reports.</p>
-      ${this.deviceRenameError ? html`<p class="dev-err" title=${errTitle(this.deviceRenameError) ?? nothing}>${this.deviceRenameError}</p>` : nothing}
-    </div>`;
-    const stop = this.deviceForgetAsk || gone;
-    // Settings and what was Setup are one list (mock A5), and a group opens
-    // inside the Settings card on the device's page (Jesse, 2026-12-19).
-    const settingsRows = deviceSettingsRows(column);
-    const settingsPath = settingsGroupPath(ownerId, "overview", row.kind === "iphone");
-    const group = settingsGroupOf(this.route);
-    const expanded = own !== undefined && (own.screen.id !== "settings"
-      || (group !== undefined && group !== "overview" && group !== "setup"));
-    // Phones with no Connection group still need the address editor on Overview.
-    const hasConnection = settingsRows.some((r) => r.key === "settings-connection");
-    const showAddresses = hasConnection ? group === "connection" : own === undefined || group === "pairing";
-    const addresses = showAddresses && row.kind === "iphone" && !stop
-      ? this.renderHomeAddresses(ownerId, ownerIsAndroid(this.ownerOf(ownerId)) ? "android" : row.kind) : nothing;
-    // The screen on show's own save controls: the Settings page's, which the
-    // panel draws, or the box an editor draws its own into.
-    const ownEnd = own === undefined ? nothing
-      : html`${own.screen.id === "settings" ? this.watchSettings.renderHeadBar(this.owners) : nothing}${this.watchBarHost}`;
-    const askRemove = () => { this.deviceForgetAsk = true; this.deviceForgetError = undefined; stopRename(); this.stopAddressEdit(); };
-    const goneNote = html`<div class="hb-ask"><p><b>${USER_GONE_TEXT}.</b> Home Assistant refuses everything ${row.name} sends. Remove it here, or pair it again for someone who has a user.</p>
-      <div class="dev-acts"><button class="danger" @click=${askRemove}>${uiIcon("delete")}<span>Remove device…</span></button></div></div>`;
-    const href = (path: string) => panelUrl(this.route, path, globalThis.location?.pathname ?? "");
-    const onGo = (path: string) => { this.pickWatch(ownerId); this.goTo(path); };
-    // Render settings first so search requests from other pages are consumed
-    // even when the tab was opened without a specific group.
-    const settingsScreen = own?.screen.id === "settings";
-    const body = stop || !own ? nothing : settingsScreen
-      ? this.renderSettingsPage(own.owner, row.kind === "iphone")
-      : this.renderWatchScreen(own.screen.id, own.owner);
-    const searching = settingsScreen && this.watchSettings.searching;
-    const openKey = expanded ? settingsRows.find((r) => r.on)?.key : undefined;
-    const overviewPath = devicePartPath(ownerId, "overview");
-    const settingsCard = settingsRows.length === 0 ? nothing : renderDeviceSettingsCard(deviceSettingsGroups(settingsRows), href, onGo, this.watchSettings.renderSearch(), {
-      ...(openKey === undefined ? {} : { openKey, body: html`${addresses}${body}` }),
-      ...(searching ? { results: body } : {}),
-      end: ownEnd,
-      ...(settingsScreen ? { notice: this.watchSettings.renderNotice() } : {}),
-      closePath: overviewPath,
-      onFindFocus: () => { if (!settingsScreen) onGo(settingsPath); },
-    });
-    // One page whatever is open: the board stays, and the address editor of
-    // an iPhone with no Connection group stays at its top.
-    const content = stop ? nothing
-      : html`${openKey === undefined ? addresses : nothing}${this.renderDeviceBoard(row, settingsCard)}`;
-    return html`<div class="hb-detail" data-pick=${ownerId} style=${`--c:${color}`}>
-      <button type="button" class="ghost hb-back" @click=${() => { this.homeListShown = true; }}>${uiIcon("left")}<span>Devices</span></button>
-      <div class="hb-top">${hero}</div>
-      ${this.devicePaired === ownerId || renaming || this.deviceForgetAsk || gone ? html`<div class="hb-info">
-          ${this.devicePaired === ownerId ? html`<div class="dev-paired" role="status">${uiIcon("check")}<span><b>Paired successfully.</b> ${row.name} is now on this Home Assistant.</span></div>` : nothing}
-          ${renaming ? renameForm : nothing}
-          ${this.deviceForgetAsk ? html`<h3 class="hb-ask-h">Remove “${row.name}”?</h3>${ask}` : gone ? goneNote : nothing}
-        </div>` : nothing}
-      ${content}
-    </div>`;
   }
 
   /** The Settings groups a device's page has: once read, the page's own
@@ -22330,93 +21797,6 @@ export class WristAssistantPanel extends LitElement {
     });
   }
 
-  /** The device at the top of its column: its picture on a lit disc, its
-   * name, how it stands and whose it is, with the ··· menu (Rename, Copy
-   * device address, Remove) at the corner. */
-  private renderDeviceHero(row: HomeDeviceRow, groups: readonly { person?: Person; index: number; rows: HomeDeviceRow[] }[], elapsed: number) {
-    const ownerId = row.id;
-    const owner = this.ownerOf(ownerId);
-    const group = groups.find((g) => g.rows.some((r) => r.id === ownerId));
-    const color = this.deviceColorOf(ownerId) ?? "var(--wa-hue-grey)";
-    const whose = group?.person?.label ?? "Other devices";
-    const seen = seenWords(owner, elapsed);
-    const heard = seen ?? (neverConnected(owner) ? NEVER_CONNECTED_TEXT : undefined);
-    const held = owner?.complication_count ?? 0;
-    const rejected = (row.rejected?.length ?? 0) > 0;
-    const gone = userGone(owner);
-    const device = syncPillDevices([row], (id) => this.ownerOf(id), elapsed)[0]!;
-    const asleep = isAsleep(device);
-    const state = asleep ? "asleep" : rejected ? "rejected" : row.sync;
-    const pending = pendingWords(owner);
-    const syncSub = rejected && !asleep ? attentionText(row, undefined) : undefined;
-    const facts = deviceFacts(owner, row.kind);
-    const face = gone ? undefined : this.homeFace(ownerId, row.kind);
-    const art = row.kind === "watch"
-      ? homeWatchArt(`pick-${row.id}`, held, row.sync, face)
-      : (isPadOwner(owner) ? homePadArt : homePhoneArt)(`pick-${row.id}`, held, row.sync, face);
-    const renaming = this.deviceRename !== undefined;
-    const stopRename = () => { this.deviceRename = undefined; this.deviceRenameError = undefined; };
-    const askRemove = () => { this.deviceForgetAsk = true; this.deviceForgetError = undefined; stopRename(); this.stopAddressEdit(); };
-    const chipTitle = asleep ? ASLEEP_NOTE : pending === undefined ? HOME_SYNC_NOTE : `${HOME_SYNC_NOTE} ${pending}.`;
-    // Plain words over the device's page: "Up to date. Seen 11 h ago." The
-    // detail of what it waits for stays in the tip.
-    const words = asleep ? "Asleep" : syncShortWords(device)?.text ?? syncRowWords(device);
-    const moreRun = (fn: () => void) => () => { this.toggleSideMenu("device", false); fn(); };
-    const moreOpen = this.sideMenu === "device";
-    const more = html`<span class="side-menu hb-more" data-side-menu="device" @keydown=${(e: KeyboardEvent) => this.homeMenuKey(e)}>
-        <button type="button" class="hb-step hb-more-btn" aria-haspopup="menu" aria-expanded=${moreOpen ? "true" : "false"} aria-label=${`More for ${row.name}`} title="More"
-          @click=${(e: MouseEvent) => this.toggleHomeMenu(e.detail === 0)}>${uiIcon("more")}</button>
-        ${moreOpen ? html`<div class="pop-menu side-pop hb-menu" role="menu" aria-label=${`More for ${row.name}`}>
-          ${!this.deviceForgetAsk && !renaming && !gone
-            ? html`<button type="button" class="row" role="menuitem" title="Change the name Home Assistant shows for it" @click=${moreRun(() => this.startDeviceRename(ownerId))}>${uiIcon("note")}<span>Rename…</span></button>`
-            : nothing}
-          <button type="button" class="row" role="menuitem" title="Copy this device's page address, to open it here again or send it" @click=${moreRun(() => void this.copyDeviceAddress(ownerId, row.name))}>${uiIcon("link")}<span>Copy device address</span></button>
-          ${this.deviceForgetAsk ? nothing
-            : html`<div class="pop-sep" role="separator"></div>
-              <button type="button" class="row danger" role="menuitem" title=${`Remove ${row.name} from this Home Assistant`} @click=${moreRun(askRemove)}>${uiIcon("delete")}<span>Remove device…</span></button>`}
-        </div>` : nothing}
-      </span>`;
-    return html`<div class="hb-dhero" style=${`--c:${color}`}>
-      <div class="hb-dstage"><div class="hb-device" aria-hidden="true">${art}</div></div>
-      <div class="hb-dname">
-        <h2>${row.name}</h2>
-        ${gone ? html`<span class="hb-dstate rejected"><i aria-hidden="true"></i>${USER_GONE_TEXT}</span>`
-          : html`<span class="hb-dstate ${state}" title=${chipTitle}>${state === "synced" ? html`<span class="hb-dok" aria-hidden="true">${uiIcon("check")}</span>` : html`<i aria-hidden="true"></i>`}<span><b>${words}</b>${heard === undefined || asleep ? nothing : html`<span class="hb-dseen">${heard}</span>`}</span></span>
-            ${syncSub === undefined ? nothing : html`<span class="hb-dsub">${syncSub}</span>`}`}
-        <span class="hb-dfacts">${[whose, ...facts].map((f) => html`<span>${f}</span>`)}</span>
-      </div>
-      ${more}
-    </div>`;
-  }
-
-  /** The ··· on the picked device. Opened from the keyboard, its first item
-   * takes the focus. */
-  private toggleHomeMenu(fromKeys: boolean) {
-    this.toggleSideMenu("device");
-    if (!fromKeys || this.sideMenu !== "device") return;
-    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(".hb-menu [role=menuitem]")?.focus());
-  }
-
-  /** The keys of the ··· menu: Escape shuts it and hands the focus back, the
-   * arrows walk its items. */
-  private homeMenuKey(e: KeyboardEvent) {
-    if (this.sideMenu !== "device") return;
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      this.toggleSideMenu("device", false);
-      this.renderRoot.querySelector<HTMLElement>(".hb-more-btn")?.focus();
-      return;
-    }
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    e.preventDefault();
-    const items = [...this.renderRoot.querySelectorAll<HTMLElement>(".hb-menu [role=menuitem]")];
-    if (items.length === 0) return;
-    const at = items.indexOf((this.renderRoot as ShadowRoot).activeElement as HTMLElement);
-    const from = at < 0 && e.key === "ArrowUp" ? 0 : at;
-    items[(from + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
-  }
-
   /** Copy a device's own address (`/devices/<id>`), which reload, Back and a
    * shared link all land on. Says so in the toast; when no way of copying
    * worked, the toast holds the address to copy by hand. */
@@ -22426,36 +21806,17 @@ export class WristAssistantPanel extends LitElement {
     sayDone(await copyPlainText(url) ? `Copied the address of ${name}.` : `Could not copy it. The address of ${name} is ${url}`);
   }
 
-  /** Open the picked device's name field on the name Home Assistant shows
-   * now, and put the cursor in it. */
-  private startDeviceRename(ownerId: string) {
-    this.stopAddressEdit();
-    this.deviceRename = this.ownerOf(ownerId)?.device_name ?? "";
-    this.deviceRenameError = undefined;
-    void this.updateComplete.then(() => {
-      const input = this.renderRoot.querySelector<HTMLInputElement>(".hb-detail input.dev-rename-in");
-      input?.focus();
-      input?.select();
-    });
-  }
-
-  /** Save the typed name as the device's name in Home Assistant, then read
-   * the devices again so every list shows it. An empty field drops the
-   * rename. */
-  private async renameDeviceNow(ownerId: string) {
-    const name = (this.deviceRename ?? "").trim();
-    this.deviceRenameBusy = true;
-    this.deviceRenameError = undefined;
+  /** Save a name as the device's own name in Home Assistant, then read the
+   * devices again so every list shows it. An empty one drops the rename.
+   * Gives back words when it could not. */
+  private async renameDeviceNow(ownerId: string, name: string): Promise<string | undefined> {
     try {
       await renameDevice(this.hass, ownerId, name === "" ? null : name);
     } catch (err) {
-      this.deviceRenameError = `Could not rename it: ${errText(err)}`;
-      this.deviceRenameBusy = false;
-      return;
+      return `Could not rename it: ${errText(err)}`;
     }
     await this.loadOwners();
-    this.deviceRenameBusy = false;
-    this.deviceRename = undefined;
+    return undefined;
   }
 
   /** One watch's or iPhone's addresses, as read or saved, into the panel's
@@ -22514,8 +21875,6 @@ export class WristAssistantPanel extends LitElement {
   /** Open the address form for a watch on what the integration has now.
    * Closes the name field, since one form at a time fits on the page. */
   private async startAddressEdit(ownerId: string) {
-    this.deviceRename = undefined;
-    this.deviceRenameError = undefined;
     this.addressError = undefined;
     const shown = this.deviceAddresses.get(ownerId)?.record;
     // Open at once on what is shown, then on the fresh read once it is in,
@@ -22623,7 +21982,9 @@ export class WristAssistantPanel extends LitElement {
       return;
     }
     this.deviceForgetBusy = false;
-    this.resetHomeDetail();
+    this.deviceForgetAsk = false;
+    this.devicePaired = undefined;
+    this.stopAddressEdit();
     this.homePick = undefined;
     if (this.ownerId === ownerId) {
       this.clearDraft();

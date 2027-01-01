@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { OwnerSummary } from "../src/ha-api.js";
 import { type Library, libraryOf } from "../src/library/model.js";
-import { attentionText, homeDeviceRows, homeDevices, homeGroupSummary, waitsOnlyForOwnSetup } from "../src/home.js";
+import { attentionText, homeDeviceRows, homeDevices } from "../src/home.js";
 import { mayAddFirst, mayAddFirstToAny, mayMakeFirst, watchesToSendFirst } from "../src/move-wait-out.js";
 import { syncRowWords } from "../src/sync-pill.js";
 import { IPHONE_UPDATE_LABEL } from "../src/watch-app-sync.js";
@@ -239,12 +239,12 @@ describe("a watch's own setup that may still come", () => {
 
   it.each([
     ["watch-pages/all-pages.ts", "mayAddFirst("],
-    ["watch-pages/all-pages.ts", "mayAddFirstToAny("],
+    ["devices/new-page.ts", "mayAddFirstToAny("],
     ["watch-pages/editor-top.ts", "mayAddFirst("],
     ["watch-status-pages/status-pages-editor.ts", "mayAddFirst("],
     ["watch-menus/menu-editor.ts", "mayAddFirst("],
     ["watch-menus/all-menus.ts", "mayAddFirst("],
-    ["home-lineup.ts", "SEED_PENDING_ASK_TEXT"],
+    ["devices/devices-view.ts", "mayAddFirst("],
     ["watch-settings-view.ts", "mayFirstSave("],
     ["watch-voice/voice-editor.ts", "mayFirstSave("],
     ["watch-rooms/rooms-editor.ts", "mayFirstSave("],
@@ -475,7 +475,6 @@ describe("a default user's 3.0.1 watch after the phone finished", () => {
     expect(device?.sync).toBe("waiting");
     expect(device?.waitingFor).toEqual([IPHONE_UPDATE_LABEL]);
     expect(syncRowWords(device!)).toBe("Waiting: HouseLit 3.2 on the watch");
-    expect(homeGroupSummary(["waiting"]).text).toBe("1 waiting");
     // The phone's move counts as collected, as it signs as the watch.
     const held = homeDeviceRows(
       homeDevices([owner("w", row)], (d) => d.owner_watch_id, (d) => d.owner_watch_id),
@@ -600,34 +599,13 @@ describe("Home while the watch's own setup may still come", () => {
     expect(syncRowWords(rows(owner("w", seed), new Map([["w", { waiting: [], delivered: true }]]))[0]!)).toBe(WAITING_FOR_WATCH_STATUS);
   });
 
-  it("says it beside the person's name too, not All synced", () => {
-    expect(homeGroupSummary(["waiting"], 1)).toEqual({ text: WAITING_FOR_WATCH_STATUS, tone: "waiting" });
-    expect(homeGroupSummary(["synced", "waiting"], 1).text).toBe(WAITING_FOR_WATCH_STATUS);
-    // Another device waits for something else: the count says both.
-    expect(homeGroupSummary(["waiting", "waiting"], 1).text).toBe("2 waiting");
-    expect(homeGroupSummary(["synced"]).text).toBe("All synced");
-  });
-
-  it("counts only a device that waits for its own setup and nothing else", () => {
-    expect(waitsOnlyForOwnSetup({ waitingFor: [WATCH_SEED_LABEL] })).toBe(true);
-    expect(waitsOnlyForOwnSetup({ waitingFor: ["complications", WATCH_SEED_LABEL] })).toBe(false);
-    expect(waitsOnlyForOwnSetup({ waitingFor: ["pages", WATCH_SEED_LABEL] })).toBe(false);
-    expect(waitsOnlyForOwnSetup({ waitingFor: [WATCH_SEED_LABEL], rejected: ["pages"] })).toBe(false);
-    expect(waitsOnlyForOwnSetup({ waitingFor: [] })).toBe(false);
+  it("names its own setup beside whatever else it waits for", () => {
     const [mixed] = rows(owner("w", { ...seed, applied_token: 0 }));
     expect(mixed?.waitingFor).toEqual(["complications", WATCH_SEED_LABEL]);
-    expect(waitsOnlyForOwnSetup(mixed!)).toBe(false);
-    expect(homeGroupSummary(["waiting"], 0).text).toBe("1 waiting");
-    expect(readFileSync(join(SRC, "panel.ts"), "utf8")).toContain(`syncStateOf(d) === "waiting" && waitsOnlyForOwnSetup(d)`);
   });
 
   it("ends with the wait, and never on a watch a code first paired", () => {
     expect(syncRowWords(rows(owner("w", { ...seed, seed_pending: false }))[0]!)).toBe("Synced");
     expect(syncRowWords(rows(owner("w", { ...seed, holds_old_setup: false, seed_pending: false }))[0]!)).toBe("Synced");
-  });
-
-  it("keeps its dashed line clear of the Pages row", () => {
-    expect(readFileSync(join(SRC, "home-lineup.ts"), "utf8")).toContain(`class="hl-empty hl-seed-wait"`);
-    expect(readFileSync(join(SRC, "home-lineup-look.ts"), "utf8")).toMatch(/\.hl-seed-wait \{ margin-bottom: 18px; \}/);
   });
 });

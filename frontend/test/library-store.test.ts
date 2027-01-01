@@ -85,6 +85,24 @@ describe("LibraryStore", () => {
     expect(s.reads()).toBe(2);
   });
 
+  it("reads again for a listener that names a device no other does", async () => {
+    const s = stand();
+    const store = new LibraryStore(s.hass);
+    // The top bar's search stays, and names none.
+    store.listen(() => undefined);
+    await flush();
+    const list = store.listen(() => undefined, [CHEN]);
+    await flush();
+    expect(s.reads()).toBe(2);
+    list.stop();
+    const back = store.listen(() => undefined, [CHEN]);
+    await flush();
+    expect(s.reads()).toBe(3);
+    back.update([CHEN, JESSE]);
+    await flush();
+    expect(s.reads()).toBe(4);
+  });
+
   it("subscribes to the union of the devices named, and ends the rest", async () => {
     const s = stand();
     const store = new LibraryStore(s.hass);

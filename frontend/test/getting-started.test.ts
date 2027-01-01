@@ -218,8 +218,8 @@ describe("the Help button", () => {
 
   it("sits at the end of the tab bar when the panel asks for it", () => {
     const text = flat(renderTabBar({ route: at(""), menu: false, onMenu: () => undefined, onTab: () => undefined, onHelp: () => undefined }));
-    expect(text).toContain("<span>Help</span></button>");
-    expect(text.indexOf("wa-tabs-help")).toBeGreaterThan(text.indexOf("Complications</a>"));
+    expect(text).toContain(`aria-label="Help"`);
+    expect(text.indexOf("wa-tabs-help")).toBeGreaterThan(text.indexOf("Home map</a>"));
     expect(flat(renderTabBar({ route: at(""), menu: false, onMenu: () => undefined, onTab: () => undefined }))).not.toContain("wa-tabs-help");
   });
 });

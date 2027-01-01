@@ -1,6 +1,6 @@
-// The panel's shell: the tabs across the top (Devices, Pages, Status pages,
-// Menus, Complications, Home map, Shared; `BAR_TABS`), which address each screen lives
-// at, and the bar that moves between them. A watch's or an iPhone's own
+// The panel's shell: the tabs across the top (Devices, Library, Home map;
+// `TOP_TABS`), the lists inside the Library (`BAR_TABS`), which address each
+// screen lives at, and the bar that moves between them. A watch's or an iPhone's own
 // screens have no tab: each lights the tab it belongs to (`barTabOfScreen`).
 //
 // The tab is never stored. It is read from the route Home Assistant hands the
@@ -10,8 +10,7 @@
 //   "", /devices        the Devices tab (once Home; its id is still "home")
 //   /devices/<owner_watch_id>, /devices/all
 //                       one device's page, or every device (`devicePath`)
-//   /shared             the Shared tab's landing page: one card for each
-//                       thing the whole home keeps (`SHARED_PATH`)
+//   /shared             an old address, now the Library's HTTP actions
 //   /complications      the complication list, and the editor once a design
 //                       is open (the open draft decides, not the address)
 //   /complications/design/<owner>/<id>
@@ -78,7 +77,7 @@ import { WATCH_CONTROL_CENTER_PATH, isWatchControlCenterRoute } from "./watch-co
 import { WATCH_HTTP_ACTIONS_PATH, isWatchHttpActionsRoute } from "./watch-http-actions/hook.js";
 import { ALL_MENUS_PATH } from "./watch-menus/all-menus-hook.js";
 import { WATCH_MENUS_PATH, isWatchMenusRoute } from "./watch-menus/hook.js";
-import { ALL_PAGES_PATH, ALL_STATUS_PAGES_PATH, listFocusPath } from "./watch-pages/all-pages-hook.js";
+import { ALL_PAGES_PATH, ALL_STATUS_PAGES_PATH, listFocusOf, listFocusPath } from "./watch-pages/all-pages-hook.js";
 import { type PanelRoute, WATCH_PAGES_PATH, isWatchPagesRoute } from "./watch-pages/hook.js";
 import { WATCH_POINT_PATH, WATCH_ROOMS_PATH, isWatchPointRoute, isWatchRoomsRoute } from "./watch-rooms/hook.js";
 import { WATCH_SETTINGS_PATH, isWatchSettingsRoute } from "./watch-settings-page.js";
@@ -95,9 +94,8 @@ export const HOME_PATH = "";
 export const DEVICES_PATH = "/devices";
 /** `/devices/all`: every device at once, in place of one. */
 export const DEVICES_ALL = "all";
-/** The Shared tab's landing page: what the whole home keeps once (HTTP
- * actions, Camera framing), each a card that opens its screen. The Home
- * map, kept once too, has its own tab. */
+/** An old address: the page that listed what the whole home keeps once. The
+ * Library's left side lists it now (`redirectPath`). */
 export const SHARED_PATH = "/shared";
 export const COMPLICATIONS_PATH = "/complications";
 /** One complication open in the editor: `/complications/design/<owner>/<id>`
@@ -107,18 +105,17 @@ export const DESIGN_SEGMENT = "design";
 export const IPHONE_PATH = "/iphone";
 
 /**
- * The tabs across the top, in the bar's order: each one's id, its name, the
- * address it opens on and its glyph. A route at that address or under it is
- * that tab (`tabOfRoute`), and so is the panel's bare address (`HOME_PATH`),
- * which is Devices. A new tab is one line here, then its screen in the
- * panel's `renderTab`.
+ * The parts of the panel, each with its name, the address it opens on and its
+ * glyph. A route at that address or under it is that part (`tabOfRoute`), and
+ * so is the panel's bare address (`HOME_PATH`), which is Devices. The bar
+ * draws three tabs over them (`TOP_TABS`). A new part is one line here, then
+ * its screen in the panel's `renderTab`.
  *
  * The Devices tab keeps the id "home" it had as Home, so the panel's many
  * "on Home" checks read the same; only its name and address changed.
- * Home map and Shared sit apart after a hairline: they hold what no one
- * device owns. Home map is a screen of the whole home with a tab of its
- * own, so its tab opens the screen itself, and hides until the integration
- * lists `home_map` (`visibleBarTabs`).
+ * Shared is HTTP actions and Camera framing, which no one device owns. Home
+ * map is a screen of the whole home with a tab of its own, which hides until
+ * the integration lists `home_map`.
  */
 export const BAR_TABS = [
   { id: "home", label: "Devices", path: DEVICES_PATH, icon: "watch" },
@@ -130,21 +127,25 @@ export const BAR_TABS = [
   { id: "shared", label: "Shared", path: SHARED_PATH, icon: "layers" },
 ] as const satisfies readonly { id: string; label: string; path: string; icon: UiIconName }[];
 
-/** A tab of the bar. */
+/** The three tabs the bar draws. Everything the devices show, and what the
+ * whole home keeps once, is the Library: its lists are `BAR_TABS` too, each
+ * at the address it always had, and its left side moves between them
+ * (`library/library-nav.ts`). */
+export const TOP_TABS = [
+  { id: "home", label: "Devices" },
+  { id: "library", label: "Library" },
+  { id: "home-map", label: "Home map" },
+] as const;
+
+/** A tab the bar draws. */
+export type TopTab = (typeof TOP_TABS)[number]["id"];
+
+/** A part of the panel: what a route belongs to (`barTabOf`). */
 export type BarTab = (typeof BAR_TABS)[number]["id"];
 
 /** Which part of the panel a route shows: a tab of the bar, or a watch's or
  * an iPhone's own screens, which have no tab. */
 export type PanelTab = BarTab | "watch" | "iphone";
-
-/** A bar tab's glyph (`uiIcon`). */
-export const TAB_ICON: Record<BarTab, UiIconName> = Object.fromEntries(BAR_TABS.map((t) => [t.id, t.icon])) as Record<BarTab, UiIconName>;
-
-export const TAB_LABEL: Record<PanelTab, string> = {
-  ...(Object.fromEntries(BAR_TABS.map((t) => [t.id, t.label])) as Record<BarTab, string>),
-  watch: "Watch app",
-  get iphone() { return generalCopy("iPhone app", "Phone app"); },
-};
 
 /** One of the watch app's screens, as Home lists them and the watch row
  * walks them. */
@@ -277,10 +278,11 @@ export function deviceScreenPath(kind: "watch" | "iphone", screen: WatchScreen, 
   return deviceListPath(screen.id, owner) ?? (kind === "iphone" ? iphoneScreenPath(screen, owner) : watchScreenPath(screen, owner));
 }
 
-/** A device's own Pages, Status pages or Menus screen is that tab's address,
- * on the device: its tab over the cards or its column on the board, as the view
- * kept says. With no owner, every device. Undefined for any other screen. */
+/** A device's own Pages, Status pages or Menus screen is its page on the
+ * Devices tab with that list open. With no owner, the library's list of every
+ * device. Undefined for any other screen. */
 export function deviceListPath(id: WatchScreen["id"], owner: string | undefined): string | undefined {
+  if (owner !== undefined && (id === "pages" || id === "status-pages" || id === "menus")) return devicePartPath(owner, id);
   const base = id === "pages" ? ALL_PAGES_PATH : id === "status-pages" ? ALL_STATUS_PAGES_PATH : id === "menus" ? ALL_MENUS_PATH : undefined;
   return base === undefined ? undefined : listFocusPath(base, owner);
 }
@@ -421,17 +423,11 @@ export function tabPath(tab: PanelTab, watch?: string, iphone?: string): string 
   return BAR_TABS.find((t) => t.id === tab)?.path ?? HOME_PATH;
 }
 
-/** The tabs across the top, in order (`BAR_TABS`). Every signed in person
- * gets them all: the server lists each person only the devices they may
- * manage. The Watch app and the iPhone app have no tab of their own: each
- * of their screens lights the tab it belongs to (`barTabOfScreen`). */
-export const PANEL_TABS: readonly BarTab[] = BAR_TABS.map((t) => t.id);
-
 /** The tabs the bar draws: every one, less Home map until the integration
  * lists `home_map`. The tab on screen is always drawn, so an old
  * integration's `/home-map`, which says to update, still marks its tab. */
-export function visibleBarTabs(current: BarTab, capable: (capability: string) => boolean = () => homeMapCapable()): readonly BarTab[] {
-  return PANEL_TABS.filter((tab) => tab !== "home-map" || tab === current || capable(HOME_MAP_CAPABILITY));
+export function visibleTopTabs(current: TopTab, capable: (capability: string) => boolean = () => homeMapCapable()): readonly TopTab[] {
+  return TOP_TABS.map((t) => t.id).filter((tab) => tab !== "home-map" || tab === current || capable(HOME_MAP_CAPABILITY));
 }
 
 /**
@@ -460,7 +456,22 @@ export function barTabOfScreen(id: WatchScreen["id"]): BarTab {
   }
 }
 
-/** The tab the bar marks for a route: its own tab, or for a watch's or an
+/** The tab of the bar a part is under. */
+export function topTabOf(tab: BarTab): TopTab {
+  return tab === "home" || tab === "home-map" ? tab : "library";
+}
+
+/** The tab the bar marks: a device's own screen, and anything opened from a
+ * device's page (its address names the device, or `fromDevice` says so), is
+ * still Devices. */
+export function topTabOfRoute(route: PanelRoute | undefined, fromDevice = false): TopTab {
+  const screen = watchScreenOf(route) ?? iphoneScreenOf(route);
+  if (screen !== undefined && screen.shared !== true) return "home";
+  if (fromDevice || libraryRouteOf(route)?.from !== undefined || designerRouteOf(route)?.from !== undefined) return "home";
+  return topTabOf(barTabOf(route));
+}
+
+/** The tab a route belongs to: its own tab, or for a watch's or an
  * iPhone's screen the tab that screen belongs to (`barTabOfScreen`). */
 export function barTabOf(route: PanelRoute | undefined): BarTab {
   const tab = tabOfRoute(route);
@@ -521,6 +532,28 @@ export function devicePartOf(route: PanelRoute | undefined): DevicePart | undefi
   return (DEVICE_PARTS as readonly string[]).includes(part ?? "") ? part as DevicePart : undefined;
 }
 
+/** The address of what a device's page has on show; every device with none
+ * named. */
+export function devicePlacePath(place: { owner?: string; list?: "pages" | "status_pages" | "menus" | "complications"; item?: string }): string {
+  if (place.owner === undefined) return DEVICES_PATH;
+  if (place.list === undefined) return devicePath(place.owner);
+  const base = devicePartPath(place.owner, place.list === "status_pages" ? "status-pages" : place.list);
+  return place.item === undefined ? base : `${base}/${encodeURIComponent(place.item)}`;
+}
+
+/** The thing of that part an address names after it: a page's, status page's,
+ * menu's or complication's own id, `/devices/<owner>/<part>/<id>`. */
+export function deviceItemOf(route: PanelRoute | undefined): string | undefined {
+  if (devicePartOf(route) === undefined) return undefined;
+  const raw = (route?.path ?? "").slice(DEVICES_PATH.length + 1).split("/")[2];
+  if (raw === undefined || raw === "") return undefined;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return undefined;
+  }
+}
+
 /** The Settings group a device's Settings address names after the device:
  * `/settings/<owner>/<group>` (and the same under `/iphone`). Undefined with
  * none, so the page opens on its first group. The group is not checked here:
@@ -570,13 +603,23 @@ export function isSharedRoute(route: PanelRoute | undefined): boolean {
  * An old address that now lives elsewhere, rewritten in place (no new
  * history step) so old bookmarks keep working. Undefined: it stands.
  *
- *   /library, /library/   the bare library, which landed silently on Home;
- *                         its landing page is Shared now
+ *   /library, /library/   the Library, which opens on its pages
+ *   /shared, /shared/     the page that listed what the whole home keeps:
+ *                         the Library's left side does, so its first thing
+ *   /all-pages/<owner>, /complications/<owner> and the other lists
+ *                         one device's own list, which is its page now
  *   /devices/             the bare Devices tab with a trailing slash
  */
 export function redirectPath(route: PanelRoute | undefined): string | undefined {
   const path = route?.path ?? "";
-  if (path === LIBRARY_PATH || path === `${LIBRARY_PATH}/`) return SHARED_PATH;
+  if (path === LIBRARY_PATH || path === `${LIBRARY_PATH}/`) return ALL_PAGES_PATH;
+  if (isSharedRoute(route)) return WATCH_HTTP_ACTIONS_PATH;
+  for (const [list, part] of [[ALL_PAGES_PATH, "pages"], [ALL_STATUS_PAGES_PATH, "status-pages"], [ALL_MENUS_PATH, "menus"]] as const) {
+    const owner = listFocusOf(path, list);
+    if (owner !== undefined) return devicePartPath(owner, part);
+  }
+  const comps = listFocusOf(path, COMPLICATIONS_PATH);
+  if (comps !== undefined && comps !== DESIGN_SEGMENT) return devicePartPath(comps, "complications");
   if (path === `${DEVICES_PATH}/`) return DEVICES_PATH;
   return undefined;
 }
@@ -688,7 +731,13 @@ export interface TabBarInput {
    * hidden. */
   menu: boolean;
   onMenu: () => void;
-  onTab: (tab: PanelTab) => void;
+  onTab: (tab: TopTab) => void;
+  /** The list the Library opens on: the last one seen. */
+  library?: BarTab;
+  /** The thing on screen was opened from a device's page. */
+  fromDevice?: boolean;
+  /** The search (`devices/find-box.ts`), drawn at the bar's right end. */
+  find?: TemplateResult | typeof nothing;
   /** Open the Help sheet (`help-sheet.ts`). The Help button sits at the
    * bar's right end, on every tab; without this there is none. */
   onHelp?: () => void;
@@ -711,59 +760,27 @@ const HELP_ICON = html`<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stro
   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" />
   <path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7" /><path d="M12 17V17.2" /></svg>`;
 
-/** The tabs, above whatever the tab draws: one segmented group with a glyph
- * on each, Home map and Shared after a hairline, then the sync pill and Help at the
- * right. Each tab is a real link, so a middle click opens it in a new
- * browser tab; a plain click moves in place. */
+/** The bar over every screen: the name, the three tabs, then the search,
+ * the sync pill and Help at the right. Each tab is a real link, so a middle
+ * click opens it in a new browser tab; a plain click moves in place. */
 export function renderTabBar(input: TabBarInput): TemplateResult {
-  const current = barTabOf(input.route);
-  const href = (tab: PanelTab) => panelUrl(input.route, tabPath(tab), globalThis.location?.pathname ?? "");
-  const unsaved = (tab: BarTab) => input.unsavedTabs?.has(tab) === true || (tab === "home" && input.watchUnsaved === true);
+  const current = topTabOfRoute(input.route, input.fromDevice);
+  const href = (tab: TopTab) => panelUrl(input.route, tabPath(tab === "library" ? input.library ?? "pages" : tab), globalThis.location?.pathname ?? "");
+  const unsaved = (tab: TopTab) => [...(input.unsavedTabs ?? [])].some((t) => topTabOf(t) === tab) || (tab === "home" && input.watchUnsaved === true);
+  const go = (tab: TopTab) => (e: MouseEvent) => {
+    if (!isPlainClick(e)) return;
+    e.preventDefault();
+    input.onTab(tab);
+  };
   return html`<nav class="wa-tabs" aria-label="HouseLit">
     ${input.menu ? html`<button class="wa-tabs-menu" title="Home Assistant menu" aria-label="Home Assistant menu"
       @click=${input.onMenu}>${uiIcon("menu")}</button>` : nothing}
-    <span class="wa-tabs-name"><svg class="stack-logo" aria-hidden="true" width="28" height="28" viewBox="0 0 32 32" fill="none"><path d="M3 23l13 7 13-7" stroke="#469c90" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 17l13 7 13-7" stroke="#74c7b7" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 2 1 12l15 8 15-8z" fill="#abe9d8"/><path d="M12 11l4-3 4 3v4h-8z" fill="#174843"/></svg>HouseLit</span>
-    <span class="wa-tabs-list">${visibleBarTabs(current).map((tab, i, tabs) => html`${i > 0 && (tab === "home-map" || tab === "shared") && tabs[i - 1] !== "home-map" ? html`<span class="wa-tabs-sep" aria-hidden="true"></span>` : nothing}<a class="wa-tab ${tab === current ? "on" : ""}"
-      href=${href(tab)} aria-current=${tab === current ? "page" : "false"}
-      @click=${(e: MouseEvent) => {
-        if (!isPlainClick(e)) return;
-        e.preventDefault();
-        input.onTab(tab);
-      }}>${uiIcon(TAB_ICON[tab])}${TAB_LABEL[tab]}${unsaved(tab) ? unsavedDot() : nothing}</a>`)}</span>
-    <span class="wa-tabs-end">${input.sync ?? nothing}${input.onHelp ? html`<button type="button" class="wa-tabs-help" title="Help and setup guide" aria-label="Help" aria-haspopup="dialog"
-      @click=${input.onHelp}>${HELP_ICON}<span>Help</span></button>` : nothing}</span>
+    <a class="wa-tabs-name" href=${href("home")} aria-label="HouseLit, all devices" tabindex="-1" @click=${go("home")}><svg class="stack-logo" aria-hidden="true" width="28" height="28" viewBox="0 0 32 32" fill="none"><path d="M3 23l13 7 13-7" stroke="#469c90" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 17l13 7 13-7" stroke="#74c7b7" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 2 1 12l15 8 15-8z" fill="#abe9d8"/><path d="M12 11l4-3 4 3v4h-8z" fill="#174843"/></svg><span>HouseLit</span></a>
+    <span class="wa-tabs-list">${visibleTopTabs(current).map((tab) => html`<a class="wa-tab ${tab === current ? "on" : ""}" href=${href(tab)} aria-current=${tab === current ? "page" : "false"}
+      @click=${go(tab)}>${TOP_TABS.find((t) => t.id === tab)!.label}${unsaved(tab) ? unsavedDot() : nothing}</a>`)}</span>
+    <span class="wa-tabs-end">${input.find ?? nothing}${input.sync ?? nothing}${input.onHelp ? html`<button type="button" class="wa-tabs-help" title="Help and setup guide" aria-label="Help" aria-haspopup="dialog"
+      @click=${input.onHelp}>${HELP_ICON}</button>` : nothing}</span>
   </nav>`;
-}
-
-/** The tab rows already slid to their tab, by the address of the tab. */
-const tabBarShown = new WeakMap<HTMLElement, string>();
-
-/** On a phone the tabs are one line that slides (`shellStyles`): slide the
- * tab on screen into view when it changes, and mark each edge that has more
- * tabs behind it, so the stylesheet fades it. Safe to call after every draw:
- * a row is only slid when its tab changed, and its listeners are added once. */
-export function fitTabBar(nav: HTMLElement | null | undefined): void {
-  const list = nav?.querySelector<HTMLElement>(".wa-tabs-list");
-  if (list == null) return;
-  if (!tabBarShown.has(list)) {
-    tabBarShown.set(list, "");
-    list.addEventListener("scroll", () => markTabEdges(list), { passive: true });
-    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => markTabEdges(list)).observe(list);
-  }
-  const on = list.querySelector<HTMLElement>("a.wa-tab.on");
-  const key = on?.getAttribute("href") ?? "";
-  if (on !== null && tabBarShown.get(list) !== key && list.scrollWidth > list.clientWidth + 1) {
-    tabBarShown.set(list, key);
-    const left = on.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft;
-    list.scrollLeft = Math.max(0, left - (list.clientWidth - on.offsetWidth) / 2);
-  }
-  markTabEdges(list);
-}
-
-function markTabEdges(list: HTMLElement): void {
-  const scrolls = list.scrollWidth > list.clientWidth + 1;
-  list.toggleAttribute("data-more-start", scrolls && list.scrollLeft > 2);
-  list.toggleAttribute("data-more-end", scrolls && list.scrollLeft + list.clientWidth < list.scrollWidth - 2);
 }
 
 /** The orange dot that marks unsaved work, on the Home tab and on each
@@ -772,84 +789,44 @@ export function unsavedDot(): TemplateResult {
   return html`<i class="wa-unsaved" role="img" aria-label="unsaved changes"></i>`;
 }
 
-/** The tab bar's look, added to the panel's sheet. The panel's name is in
- * the heads' serif, and the tab on screen is a filled pill in the main
- * colour. The bar wraps on a narrow screen rather than scroll sideways. */
+/** The bar's look, added to the panel's sheet: one line, whatever the width.
+ * The tab on screen is underlined in mint. */
 export const shellStyles = css`
   nav.wa-tabs {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; flex: none;
-    min-height: 50px; box-sizing: border-box; padding: 6px 16px;
-    background: var(--wa-top); color: var(--wa-ink); border-bottom: 1px solid var(--wa-line);
-    position: relative; z-index: 21;
+    display: flex; align-items: center; gap: 28px; flex: none; height: 60px; box-sizing: border-box; padding: 0 20px 0 22px;
+    background: var(--wa-card); color: var(--wa-ink); border-bottom: 1px solid var(--wa-line); position: relative; z-index: 21;
   }
-  .wa-tabs-name { font-family: var(--wa-head-font, inherit); font-size: 19px; font-weight: var(--wa-head-weight, 500); letter-spacing: -.01em; white-space: nowrap; }
-  /* The tabs sit bare on the bar, and the one on screen is a filled pill. */
-  .wa-tabs-list {
-    display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; padding: 2px;
-    border-radius: 999px;
-  }
-  a.wa-tab {
-    display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px;
-    font-size: 13px; font-weight: 500; color: var(--wa-muted); text-decoration: none; white-space: nowrap;
-    background: transparent;
-  }
-  a.wa-tab svg.ui-icon { width: 13px; height: 13px; flex: none; }
-  a.wa-tab:hover { color: var(--wa-ink); background: var(--wa-hover); }
-  a.wa-tab:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  a.wa-tab.on, a.wa-tab.on:hover { color: var(--wa-primary-ink); font-weight: 600; background: var(--wa-primary-bg); }
-  .wa-tabs-sep { width: 1px; height: 16px; margin: 0 4px; background: var(--wa-line-strong); flex: none; }
-  /* The sync pill and Help, together at the bar's right end. */
-  .wa-tabs-end { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
-  button.wa-tabs-menu {
-    display: grid; place-items: center; width: 30px; height: 30px; padding: 0; margin-left: -4px; border-radius: 999px; cursor: pointer;
-    color: var(--wa-ink); background: transparent; border: 1px solid var(--wa-line-strong);
-  }
-  button.wa-tabs-menu:hover { background: var(--wa-hover); }
-  button.wa-tabs-menu:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  button.wa-tabs-menu svg.ui-icon { width: 16px; height: 16px; }
-  /* Help, neutral and outlined like a tab, pushed to the bar's right end. */
-  button.wa-tabs-help {
-    display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 13px 0 11px; border-radius: 999px;
-    font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap;
-    color: var(--wa-ink); background: transparent; border: 1px solid var(--wa-line-strong);
-  }
-  button.wa-tabs-help:hover { background: var(--wa-hover); }
-  button.wa-tabs-help:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  button.wa-tabs-help svg.ui-icon { width: 15px; height: 15px; }
-  /* A phone: the name, Waiting and Help on top, then the tabs on one line
-     under it. The empty ::after is the line break, a full width item of no
-     height, so the rows carry their own margins instead of a row gap counted
-     twice. The tabs slide sideways rather than wrap (Jesse, 2026-12-19: a
-     second line held Shared alone). Sliding once hid Complications behind
-     the edge with nothing to say it was there (2026-10-23), so an edge with
-     more behind it fades out (fitTabBar marks it), and the tab on screen is
-     slid into view. */
+  .wa-tabs-name { display: flex; align-items: center; gap: 10px; flex: none; font: 640 20px/1.3 var(--wa-font); letter-spacing: -.045em; white-space: nowrap; color: inherit; text-decoration: none; }
+  .wa-tabs-list { display: flex; gap: 2px; flex: none; height: 100%; }
+  a.wa-tab { position: relative; display: flex; align-items: center; padding: 0 13px; font-size: 14px; font-weight: 500; color: var(--wa-muted); text-decoration: none; white-space: nowrap; }
+  a.wa-tab:hover, a.wa-tab.on { color: var(--wa-ink); }
+  a.wa-tab.on::after { content: ""; position: absolute; left: 13px; right: 13px; bottom: -1px; height: 2px; background: var(--stack-mint); }
+  nav.wa-tabs :is(a, button):focus-visible { outline: 2px solid var(--stack-mint); outline-offset: -3px; border-radius: 9px; }
+  /* The search, the sync pill and Help, together at the right. */
+  .wa-tabs-end { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex: 1; min-width: 0; }
+  .wa-tabs-end .wa-sync-pill { height: 34px; box-sizing: border-box; border: 0; border-radius: 10px; font-weight: 500; }
+  :is(button.wa-tabs-menu, button.wa-tabs-help) { display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; color: var(--wa-muted); background: none; }
+  button.wa-tabs-menu { margin: 0 -14px 0 -8px; }
+  :is(button.wa-tabs-menu, button.wa-tabs-help):hover { background: var(--wa-hover); color: var(--wa-ink); }
+  :is(button.wa-tabs-menu, button.wa-tabs-help) svg.ui-icon { width: 18px; height: 18px; }
+  @media (max-width: 1000px) { nav.wa-tabs { gap: 16px; padding: 0 14px; } .wa-tabs-name > span { display: none; } }
   @media (max-width: 480px) {
-    nav.wa-tabs { row-gap: 0; padding-block: 3px; }
-    nav.wa-tabs > * { margin-block: 3px; }
-    nav.wa-tabs::after { content: ""; order: 1; flex: 0 0 100%; height: 0; margin: 0; }
-    .wa-tabs-list { order: 2; }
-    .wa-tabs-list {
-      flex: 1 1 0; min-width: 0; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overscroll-behavior-x: contain;
-      scrollbar-width: none; border-radius: 0; margin-inline: -16px; padding-inline: 12px;
-    }
-    .wa-tabs-list::-webkit-scrollbar { display: none; }
-    .wa-tabs-list[data-more-end] { mask-image: linear-gradient(to right, currentColor calc(100% - 40px), transparent); }
-    .wa-tabs-list[data-more-start] { mask-image: linear-gradient(to right, transparent, currentColor 40px); }
-    .wa-tabs-list[data-more-start][data-more-end] { mask-image: linear-gradient(to right, transparent, currentColor 40px, currentColor calc(100% - 40px), transparent); }
-    a.wa-tab { flex: none; padding: 0 10px; }
-    a.wa-tab svg.ui-icon { display: none; }
-    .wa-tabs-sep { display: none; }
-    button.wa-tabs-help { width: 28px; padding: 0; justify-content: center; flex: none; }
-    button.wa-tabs-help > span { display: none; }
+    nav.wa-tabs { gap: 6px; padding: 0 8px 0 12px; height: 54px; } .wa-tabs-name { display: none; }
+    button.wa-tabs-menu { margin: 0 -2px 0 -6px; }
+    a.wa-tab { padding: 0 6px; } a.wa-tab.on::after { left: 6px; right: 6px; } .wa-tabs-end { gap: 2px; }
   }
-  @media (max-width: 380px) {
-    a.wa-tab { padding: 0 7px; font-size: 12.5px; }
-  }
-  /* Orange, the one hue in the tabs and the row: it says "not saved yet",
-     so it never stands for the tab or the screen on show. */
+  /* Orange, the one hue in the tabs: it says "not saved yet", so it never
+     stands for the tab or the screen on show. */
   i.wa-unsaved {
     display: inline-block; flex: none; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%;
     background: var(--wa-hue-orange);
   }
+
+  /* The Library: its left side beside whichever list or screen is on. Off,
+     on every other screen, the box is not there. */
+  .wa-lib { display: contents; }
+  .wa-lib.on { display: grid; grid-template: minmax(0, 1fr) / 232px minmax(0, 1fr); flex: 1 1 auto; min-height: 0; }
+  .wa-lib-main { display: contents; }
+  .wa-lib.on > .wa-lib-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  @media (max-width: 1000px) { .wa-lib.on { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); } }
 `;

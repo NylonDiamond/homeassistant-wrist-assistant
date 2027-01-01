@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { OwnerSummary } from "../src/ha-api.js";
-import { homeAddress, homeGroupSummary, ownScreenBlurb } from "../src/home.js";
+import { homeAddress, ownScreenBlurb } from "../src/home.js";
 import { asleepRowWords } from "../src/sync-pill.js";
 import { WATCH_SETTINGS_SCREEN } from "../src/shell.js";
 import { deviceRowChoices, renderDeviceOwnRow, watchChipSub } from "../src/watch-row.js";
@@ -17,60 +17,15 @@ const none = { pick: undefined, all: false };
 
 describe("homeAddress", () => {
   it("picks the device the address names, leaving the address alone", () => {
-    expect(homeAddress(at("/devices/b"), rows, none, heard)).toEqual({ pick: "b", all: false });
-    expect(homeAddress(at("/devices/b"), rows, { pick: "a", all: true }, heard)).toEqual({ pick: "b", all: false });
+    expect(homeAddress(at("/devices/b"), rows)).toEqual({ pick: "b" });
+    expect(homeAddress(at("/devices/a%20b"), [{ id: "a b" }])).toEqual({ pick: "a b" });
   });
 
-  it("reads an encoded id", () => {
-    const odd = [{ id: "a b" }];
-    expect(homeAddress(at("/devices/a%20b"), odd, none, heard)).toEqual({ pick: "a b", all: false });
-  });
-
-  it("shows every device at /devices/all, keeping the pick for later", () => {
-    expect(homeAddress(at("/devices/all"), rows, { pick: "a", all: false }, heard)).toEqual({ pick: "a", all: true });
-  });
-
-  it("names the device heard from last on the bare tab, rewriting the address", () => {
-    for (const path of ["", "/", "/devices"]) {
-      expect(homeAddress(at(path), rows, none, heard)).toEqual({ pick: "c", all: false, rewrite: "/devices/c" });
-    }
-  });
-
-  it("goes back to what was picked on the bare tab, Overview included", () => {
-    expect(homeAddress(at("/devices"), rows, { pick: "a", all: false }, heard)).toEqual({ pick: "a", all: false, rewrite: "/devices/a" });
-    expect(homeAddress(at("/devices"), rows, { pick: "a", all: true }, heard)).toEqual({ pick: "a", all: true, rewrite: "/devices/all" });
-  });
-
-  it("moves the address on when the device it names has left", () => {
-    expect(homeAddress(at("/devices/gone"), rows, { pick: "gone", all: false }, heard)).toEqual({ pick: "c", all: false, rewrite: "/devices/c" });
-  });
-
-  it("leaves the address alone while there are no devices to pick from", () => {
-    expect(homeAddress(at("/devices/b"), [], none, heard)).toEqual({ pick: "b", all: false });
-    expect(homeAddress(at("/devices"), [], none, heard)).toEqual({ pick: undefined, all: false });
-  });
-
-  it("leaves an address the tab does not know alone", () => {
-    expect(homeAddress(at("/nothing-here"), rows, { pick: "a", all: false }, heard)).toEqual({ pick: "a", all: false });
+  it("is the front page on the bare tab, and on the address that once meant every device", () => {
+    for (const path of ["", "/", "/devices", "/devices/all"]) expect(homeAddress(at(path), rows).pick).toBeUndefined();
   });
 });
 
-describe("homeGroupSummary", () => {
-  it("counts only the waiting as waiting: an asleep device stays out of it", () => {
-    expect(homeGroupSummary(["synced", "asleep", "asleep", "synced", "waiting"])).toEqual({ text: "1 waiting", tone: "waiting" });
-  });
-
-  it("says All synced only when each one is", () => {
-    expect(homeGroupSummary(["synced", "synced"])).toEqual({ text: "All synced", tone: "synced" });
-    expect(homeGroupSummary(["synced", "asleep"])).toEqual({ text: "1 synced, 1 asleep", tone: "" });
-    expect(homeGroupSummary(["synced", "idle"])).toEqual({ text: "1 of 2 synced", tone: "" });
-  });
-
-  it("is grey with every device asleep", () => {
-    expect(homeGroupSummary(["asleep", "asleep"])).toEqual({ text: "2 asleep", tone: "" });
-    expect(homeGroupSummary(["asleep", "idle"])).toEqual({ text: "1 asleep", tone: "" });
-  });
-});
 
 describe("an asleep device's row", () => {
   it("says how long, in small letters", () => {

@@ -29,9 +29,40 @@ export const flat = (v: unknown): string => {
     const r = v as { strings: readonly string[]; values: unknown[] };
     return r.strings.map((s, i) => s + (i < r.values.length ? flat(r.values[i]) : "")).join("");
   }
-  if (v !== null && typeof v === "object" && "_$litDirective$" in v && "values" in v) return flat((v as { values: unknown[] }).values[0]);
+  if (v !== null && typeof v === "object" && "_$litDirective$" in v && "values" in v) {
+    const { values } = v as { values: unknown[] };
+    // `repeat`: a list and, last, what draws one of it.
+    const draw = values.at(-1);
+    return Array.isArray(values[0]) && typeof draw === "function" ? values[0].map((one, i) => flat((draw as (o: unknown, i: number) => unknown)(one, i))).join("") : flat(values[0]);
+  }
   return typeof v === "string" || typeof v === "number" || typeof v === "boolean" ? String(v) : "";
 };
+
+/** Press the button a word is on, its label or its title: the last handler
+ * before the button's words end. */
+export function press(v: unknown, word: string): void {
+  const seen: { text: string; fn?: (e: unknown) => void; deep: number }[] = [];
+  const walk = (x: unknown, deep: number): void => {
+    if (Array.isArray(x)) return x.forEach((y) => walk(y, deep));
+    if (x === null || typeof x !== "object") return;
+    if ("_$litDirective$" in x && "values" in x) {
+      const { values } = x as { values: unknown[] };
+      const draw = values.at(-1);
+      if (Array.isArray(values[0]) && typeof draw === "function") values[0].forEach((one, i) => walk((draw as (o: unknown, i: number) => unknown)(one, i), deep));
+      else walk(values[0], deep);
+      return;
+    }
+    if (!("strings" in x) || !("values" in x)) return;
+    const { strings, values } = x as { strings: readonly string[]; values: unknown[] };
+    const at = values.findIndex((_, i) => /@click=$/.test(strings[i]!.trimEnd()));
+    if (at >= 0) seen.push({ text: flat(x), fn: values[at] as (e: unknown) => void, deep });
+    values.forEach((y) => walk(y, deep + 1));
+  };
+  walk(v, 0);
+  const hit = seen.filter((s) => s.text.includes(word)).sort((a, b) => b.deep - a.deep)[0];
+  if (hit?.fn === undefined) throw new Error(`No button says ${word}`);
+  hit.fn({ stopPropagation: () => undefined, preventDefault: () => undefined });
+}
 
 /** The fixture's three devices as the panel lists them. */
 export const OWNERS = [
@@ -302,6 +333,11 @@ export function fakeHome(admin = true, lib: LibrarySummary = summary()) {
       const now = held.get(at);
       if (msg.base_revision !== (now?.revision ?? 0)) throw { code: "conflict", message: "conflict" };
       held.set(at, { ...now, revision: (now?.revision ?? 0) + 1, document: msg.document as JsonObject });
+      // The order saved is the device's order in the library too.
+      const list = msg.kind === "pages" ? lib.picks[msg.owner_watch_id as string]?.pages : undefined;
+      const order = ((msg.document as { pages?: { id: string }[] }).pages ?? []).map((p) => up(p.id));
+      const placeOf = (id: string) => order.indexOf(up(lib.pages[itemKeyOf("pages", id) ?? id]?.page_id ?? id));
+      list?.sort((a, b) => placeOf(a.id) - placeOf(b.id));
       return { revision: (now?.revision ?? 0) + 1 };
     }
     if (type === "wrist_assistant/library/fork_page") {

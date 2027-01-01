@@ -256,152 +256,15 @@ export function deviceSettingsGroups(rows: readonly DeviceColumnRow[]): DeviceSe
   ].filter((g) => g.rows.length > 0);
 }
 
-/** What the Settings card holds besides its rows: the open group, if one
- * is, and the Settings page's own parts (save controls, notice, a search's
- * results). */
-export interface SettingsCardOpen {
-  /** The row open under itself, or undefined when none is. */
-  openKey?: string;
-  /** The open group's settings. */
-  body?: TemplateResult | typeof nothing;
-  /** A search's results, drawn under the groups in place of an open group. */
-  results?: TemplateResult | typeof nothing;
-  /** The save controls of the group on show: at the top of its drawer, or
-   * in the card's head while a search shows. */
-  end?: TemplateResult | typeof nothing;
-  notice?: TemplateResult | typeof nothing;
-  /** Where a click on the open row goes, which shuts it: the device's page. */
-  closePath: string;
-  /** The search field gets the focus: the Settings page is opened under it. */
-  onFindFocus: () => void;
-}
-
-/** The Settings card on a device's page (mock A6): its name and the search,
- * then its groups as grouped lists, side by side as far as the width allows
- * (three on a wide screen, then two, then one). A row opens its settings
- * under itself, inside its group, tinted in the row's own colour (Jesse,
- * 2026-12-19: going to another page for a setting was a bother); the open
- * row again shuts it. */
-export function renderDeviceSettingsCard(groups: readonly DeviceSettingsGroup[], href: (path: string) => string, onGo: (path: string) => void, search: TemplateResult, open: SettingsCardOpen): TemplateResult {
-  const go = (r: DeviceColumnRow) => (e: MouseEvent) => {
-    if (!isPlain(e)) return;
-    e.preventDefault();
-    const shut = r.key === open.openKey;
-    onGo(shut ? open.closePath : r.path);
-    if (shut) return;
-    // Bring the opened settings into view when they open far down the screen.
-    const card = (e.currentTarget as HTMLElement).closest(".db-sets");
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      const box = card?.querySelector<HTMLElement>(".db-drw");
-      if (box !== null && box !== undefined && box.getBoundingClientRect().top > innerHeight * 0.6) box.scrollIntoView({ block: "start", behavior: "smooth" });
-    }));
-  };
-  const searching = open.results !== undefined && open.results !== nothing;
-  // The save controls of an open row are in its drawer, at the top, so
-  // opening it does not push the card's head down (Jesse, 2026-12-19).
-  const drawerOpen = open.openKey !== undefined && !searching;
-  const row = (r: DeviceColumnRow) => {
-    const on = r.key === open.openKey;
-    return html`<a class="db-set ${on ? "on" : ""}" data-set=${r.key} style=${`--tint:${r.hue}`} href=${href(on ? open.closePath : r.path)}
-        aria-expanded=${on ? "true" : "false"} @click=${go(r)}>
-        <span class="db-ic" aria-hidden="true">${uiIcon(r.icon)}</span>
-        <span class="db-t"><b>${r.label}</b><small>${r.sub}</small></span>
-        ${unsavedBadge(r.unsaved ?? 0)}<span class="db-go" aria-hidden="true">${uiIcon("right")}</span>
-      </a>${on && !searching ? html`<div class="db-drw hb-own pref-body" style=${`--tint:${r.hue}`} data-drw=${r.key}>
-        <div class="wa-wr-end hb-cend stack-save db-save db-drw-bar">${open.end ?? nothing}</div>${open.body ?? nothing}</div>` : nothing}`;
-  };
-  return html`<section class="db-card db-sets ${open.openKey === undefined ? "" : "opened"}" aria-label="Settings">
-    <div class="db-h">
-      <h3>Settings</h3>
-      <div class="db-search stack-find" @focusin=${open.onFindFocus}>${search}</div>
-      ${drawerOpen ? nothing : html`<div class="wa-wr-end hb-cend stack-save db-save">${open.end ?? nothing}</div>`}
-    </div>
-    ${open.notice ?? nothing}
-    <div class="db-groups">
-      ${groups.map((g) => html`<div class="db-group"><h4 class="db-glab">${g.title}</h4><div class="db-grp">${g.rows.map(row)}</div></div>`)}
-    </div>
-    ${searching ? html`<div class="db-open hb-own pref-body results">${open.results}</div>` : nothing}
-  </section>`;
-}
-
 /** The device's page (mocks A5 and A6, 2026-12-19), the whole width: Pages
  * first and largest on a lit stage, then Settings as grouped lists, then the
  * complications or widgets, then Status pages and Menus, each a card of
  * pictures. */
 export const deviceBoardStyles = css`
   .db { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-  .db-stage {
-    position: relative; min-width: 0; padding: 22px 24px 24px; border-radius: 22px;
-    background:
-      radial-gradient(120% 70% at 50% -10%, color-mix(in srgb, var(--wa-ink) 5%, transparent), transparent 62%),
-      linear-gradient(180deg, color-mix(in srgb, var(--wa-ink) 4%, var(--wa-card)), var(--wa-card));
-    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--wa-ink) 5%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 8%, transparent), 0 24px 48px -34px rgb(0 0 0 / .7);
-  }
-  /* The pages' shelf is drawn inside the lineup's own root: its sizes
-     come in as properties, which cross into it. */
-  .db-stage { --hl-cell: 136px; --hl-shelf-title: 22px; }
-  .db-card {
-    min-width: 0; border-radius: 18px; background: var(--wa-card);
-    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--wa-ink) 4%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 7%, transparent);
-  }
-  /* Under Settings: the complications or widgets, then status pages and
-     menus, each a card of pictures. A watch's complications take a whole
-     row; an iPhone's few widgets share one with the other two. */
-  .db-lower { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(460px, calc(50% - 9px))), 1fr)); gap: 18px; align-items: stretch; }
-  .db-lower.three { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(400px, calc(33.34% - 12px))), 1fr)); }
-  .db-lower > .full { grid-column: 1 / -1; }
-  .db-pv { padding: 18px 20px 20px; }
-  .db-pv { --hl-shelf-title: 18px; --hl-cell: 150px; }
-  .db-comps .hl-shelf-h .hl-title { font-size: 18px; }
-  /* Complications in one row that scrolls sideways, smaller than pages. */
-  .db-comps .hl-shelf .hl-lines.strip {
-    display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin;
-    margin: 0 -6px; padding: 0 6px 6px;
-  }
-  .db-comps .hl-shelf .hl-lines.strip > .hl-line { flex: none; width: max-content; min-width: 96px; max-width: 210px; }
-  .db-comps .hl-shelf .hl-lines.strip > .hl-line.hl-new { width: 84px; min-width: 84px; }
-  .db-comps .hl-shelf .hl-line.hl-new button.hl-new-btn { padding: 10px 6px; font-size: 13px; min-height: 100%; }
-  .db-comps .hl-shelf .hl-lines.strip .hl-pic { zoom: .62; }
 
   .db-sets { padding: 18px 20px 20px; }
-  .db-h { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 0 2px 4px; }
-  .db-h h3 { margin: 0; font: 620 18px/1.2 var(--wa-font); letter-spacing: -.015em; color: var(--wa-ink); }
-  .db-search { margin-left: auto; width: min(280px, 50%); min-width: 0; }
-  .db-search .ws-search { max-width: none; height: 36px; }
-  .db-save { flex: 1 1 100%; justify-content: flex-end; }
   .db-sets > .ws-note { margin: 8px 0 4px; }
-  /* The groups: lists side by side, as many as fit at 460 px or more. */
-  .db-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 0 22px; align-items: start; }
-  .db-group { min-width: 0; }
-  .db-glab { margin: 0; padding: 16px 4px 8px; font: 560 13px/1.3 var(--wa-font); color: var(--wa-muted); }
-  .db-grp {
-    border-radius: 14px; overflow: clip;
-    background: color-mix(in srgb, var(--wa-ink) 3%, var(--wa-card));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 7%, transparent), inset 0 1px 0 color-mix(in srgb, var(--wa-ink) 4%, transparent);
-  }
-  a.db-set {
-    position: relative; display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 58px; padding: 9px 14px;
-    color: var(--wa-ink); text-decoration: none;
-  }
-  .db-grp > * + a.db-set::before { content: ""; position: absolute; top: 0; left: 56px; right: 0; height: 1px; background: color-mix(in srgb, var(--wa-ink) 7%, transparent); }
-  a.db-set:hover { background: var(--wa-hover); }
-  a.db-set:focus-visible { outline: none; box-shadow: inset var(--wa-ring); }
-  a.db-set.on { background: color-mix(in srgb, var(--tint) 14%, transparent); }
-  a.db-set.on .db-go { color: var(--wa-ink); }
-  a.db-set .db-go svg { transition: transform .18s ease; }
-  a.db-set.on .db-go svg { transform: rotate(90deg); }
-  /* A settings app's icon: a filled square of the row's colour. */
-  .db-ic {
-    flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
-    color: #fff; background: var(--tint);
-    box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .18), 0 1px 2px rgb(0 0 0 / .35);
-  }
-  .db-ic svg { width: 16px; height: 16px; }
-  .db-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .db-t b { font-size: 14px; font-weight: 540; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .db-t small { font-size: 12px; color: var(--wa-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .db-go { flex: none; display: grid; color: var(--wa-faint); }
-  .db-go svg { width: 14px; height: 14px; }
   /* The open row's settings, under it in its group, tinted its colour. A
      light hue (the gold of Pairing and security) washes the ground far more
      at the same share, so it takes less. */
@@ -414,30 +277,6 @@ export const deviceBoardStyles = css`
     animation: db-drop .2s ease;
   }
   .db-drw[data-drw="settings-pairing"] { --db-drw-mix: 5%; }
-  /* The save line (mock 4, 2026-12-19): one slim line at the top of the open
-     group that stays in sight while its settings scroll, on the group's own
-     ground. "Saved 28 days ago" with a green tick at the left (an amber dot
-     and the count while something changed), undo, redo and ··· at the
-     right, and Save only while there is something to save. The screens hand
-     in the same pieces as anywhere; the line sets the bar's hooks
-     (\`headBarStyles\`), which reach into an editor's own box. */
-  .db-drw > .db-drw-bar {
-    position: sticky; top: 0; z-index: 6; flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 6px;
-    min-width: 0; max-width: none; min-height: 40px; box-sizing: border-box; margin: -12px -14px 6px; padding: 4px 12px 4px 14px;
-    border-radius: 0; background: var(--db-drw-bg);
-    /* The drawer is a grid (pref-body), where .stack-save sits at the right
-       end; the line takes the whole width instead. */
-    justify-self: stretch; align-self: start; grid-column: 1 / -1; grid-row: auto;
-    box-shadow: 0 1px 0 color-mix(in srgb, var(--tint) 14%, transparent);
-    --wa-bar-words-push: auto;
-    --wa-bar-saved-tick: inline-block;
-    --wa-bar-saved-ink: var(--stack-mint, var(--wa-green));
-    --wa-bar-idle-save: none;
-    --wa-bar-icon-line: transparent;
-    --wa-bar-icon-ground: transparent;
-  }
-  .db-drw > .db-drw-bar > .wa-bar.in-head { flex: 1 1 auto; min-width: 0; }
-  .db-drw > .db-drw-bar .wa-head-bar { display: block; flex: 1 1 auto; min-width: 0; }
   /* The settings inside draw on the drawer's tint, not on boxes of their
      own; the room, point and voice editors have a page colour of their own. */
   .db-drw > :is(wa-rooms-editor, wa-voice-editor) { background: transparent; }
@@ -449,10 +288,6 @@ export const deviceBoardStyles = css`
   .db-drw .ws-top { background: transparent; }
   .db-drw .ws-body > section.sec { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0 2px; }
   .db-drw .ws-body > section.sec + section.sec { border-top: 1px solid color-mix(in srgb, var(--tint) 22%, transparent); margin-top: 8px; padding-top: 6px; }
-  /* The save line takes no room while it has nothing to show: the settings'
-     bar with only its idle Save (which the line hides), and no editor's bar
-     in the box beside it. Lit's markers keep \`:empty\` from matching. */
-  .db-drw > .db-drw-bar:not(:has(.wa-wr-host > *)):not(:has(.ws-bar > :not(.save:disabled:not(.dirty)))) { display: none; }
   /* The heads inside a group read like Voice's "Defaults": small, in
      sentence case, with no mark of their own. */
   .db-drw .ws-main > section.sec { position: relative; }
@@ -499,52 +334,10 @@ export const deviceBoardStyles = css`
      line of its own. */
   .db-drw .ws-body .fgroup:has(> * + *) { background: color-mix(in srgb, var(--wa-ink) 3.5%, transparent); box-shadow: none; border-radius: 10px; }
   @keyframes db-drop { from { opacity: 0; transform: translateY(-4px); } }
-  /* A search's results, under the groups. */
-  .db-open {
-    margin-top: 14px; padding: 16px; border-radius: 14px; scroll-margin-top: 72px;
-    background: color-mix(in srgb, var(--wa-ink) 2.5%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wa-ink) 7%, transparent);
-  }
-  @media (prefers-reduced-motion: reduce) { a.db-set .db-go svg { transition: none; } .db-drw { animation: none; } }
-
-  /* The device's head: its name large, how it stands with a check when up
-     to date, then its facts parted by thin rules. */
-  .hb-detail .hb-dname h2 { font: 640 30px/1.15 var(--wa-font); letter-spacing: -.02em; }
-  .hb-detail .hb-dname { gap: 6px; }
-  .hb-detail .hb-dstate { gap: 8px; font-size: 13.5px; }
-  .hb-detail .hb-dstate > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-  .hb-detail .hb-dstate > span b { font-weight: 560; color: var(--wa-ink); }
-  .hb-dseen { color: var(--wa-muted); }
-  .hb-dok {
-    flex: none; width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; align-self: center;
-    color: var(--stack-mint, var(--wa-green)); background: color-mix(in srgb, var(--stack-mint, var(--wa-green)) 18%, transparent);
-  }
-  .hb-dok svg { width: 11px; height: 11px; }
-  .hb-detail .hb-dfacts { display: flex; flex-wrap: wrap; row-gap: 2px; font-size: 12.5px; color: var(--wa-faint); }
-  .hb-dfacts > span + span::before {
-    content: ""; display: inline-block; width: 1px; height: 11px; margin: 0 10px; vertical-align: -1px;
-    background: color-mix(in srgb, var(--wa-ink) 16%, transparent);
-  }
-
-  /* The list of devices (mock D1): each device's outline in its own color,
-     its kind under its name; the picked one lit grey, not green. */
-  .hb-side button.hb-row .hb-icon.hb-icon-shape {
-    background: none; color: var(--c, var(--wa-muted));
-    --hb-shape-fill: color-mix(in srgb, var(--c, var(--wa-muted)) 14%, transparent);
-  }
-  .hb-icon-shape svg.hb-shape { width: auto; height: 26px; display: block; }
-  .hb-icon-shape svg.hb-shape-pad { height: 20px; }
-  .hb-row-kind { font-size: 11.5px; line-height: 1.25; color: var(--wa-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hb-side button.hb-row.on:not(.hb-all) {
-    background: color-mix(in srgb, var(--wa-ink) 7%, transparent);
-    border-color: color-mix(in srgb, var(--wa-ink) 11%, transparent);
-  }
-  .hb-side button.hb-row.on:not(.hb-all) .hb-row-name { color: var(--wa-ink); }
+  @media (prefers-reduced-motion: reduce) { .db-drw { animation: none; } }
 
   @container (max-width: 610px) {
-    .db-stage { padding: 16px 14px 18px; border-radius: 18px; }
     .db-sets { padding: 16px 12px 14px; }
-    .db-search { width: auto; flex: 1 1 100%; }
   }
 `;
 

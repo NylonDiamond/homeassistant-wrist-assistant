@@ -19,7 +19,7 @@ import { joinWords } from "../watch-pages/devices.js";
 import type { MenusDocument } from "../watch-menus/model.js";
 import { type WatchPage, type WatchPagesDocument, isMapWatchPage, isSmartWatchPage, watchPageName, watchPageTiles } from "../watch-pages/model.js";
 import { isSystemStatusPage, statusPageName, statusPageRows } from "../watch-status-pages/model.js";
-import { PAD_COLUMNS, type PageDeviceLike, holdsKind, pageColumns, pageKindFrom, pageKindsOf } from "../page-kind.js";
+import { PAD_COLUMNS, type PageDeviceLike, holdsKind, pageColumns, pageKindFrom } from "../page-kind.js";
 import type { DeviceKind, LibraryKind, LibraryListKind, LibraryObject, LibraryOwnerPicks, LibrarySummary, MenuUnit } from "./client.js";
 
 /** One page or one status page of the library. */
@@ -339,27 +339,10 @@ export function isHiddenOn(lib: Library, ownerId: string, kind: LibraryListKind,
   return itemsFor(lib, ownerId, kind).some((p) => sameId(p.id, id) && p.hidden);
 }
 
-/** "Not on this device": the library's pages, or status pages, the device
- * does not pick, in library order. With `device`, only the pages that could
- * go on it, an iPad's own kind first. */
-export function restFor(lib: Library, ownerId: string, kind: LibraryListKind, device?: PageDeviceLike): LibraryItem[] {
-  const kinds = device === undefined || kind !== "pages" ? [] : pageKindsOf(device);
-  const items = libraryItems(lib, kind);
-  const at = (entry: LibraryItem) => (entry.deviceKind === undefined ? 0 : kinds.indexOf(entry.deviceKind));
-  const inOrder = kinds.length < 2 ? items : [...items].sort((a, b) => at(a) - at(b));
-  return inOrder.filter((entry) => (device === undefined || fitsDevice(entry, device)) && !entry.owners.some((o) => sameId(o, ownerId)));
-}
-
 /** The menu a device uses for a unit, or undefined when it uses none (no
  * menus record, or a menu the summary does not hold). */
 export function menuFor(lib: Library, ownerId: string, unit: MenuUnit): LibraryMenu | undefined {
   return libraryMenu(lib, picksOf(lib, ownerId)?.menus?.[unit]);
-}
-
-/** The menus of a unit a device does not use. */
-export function otherMenus(lib: Library, ownerId: string, unit: MenuUnit): LibraryMenu[] {
-  const using = menuFor(lib, ownerId, unit)?.id;
-  return libraryMenus(lib, unit).filter((m) => !sameId(m.id, using));
 }
 
 /** A menu as a menus document, for its picture (`wa-menu-thumbs`) and its

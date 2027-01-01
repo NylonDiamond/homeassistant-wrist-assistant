@@ -5,8 +5,6 @@
   "compGreyBoth": "Watch designs cannot go on an iPhone, nor iPhone designs on a watch.",
   "compGreyIphone": "Watch designs cannot go on an iPhone.",
   "compGreyWatch": "iPhone designs cannot go on a watch.",
-  "compLeftOutWatch": "2 iPhone widgets are not listed: a watch cannot show them.",
-  "compLeftOutIphone": "1 watch complication is not listed: an iPhone cannot show it.",
   "getAppDone": "HouseLit is on the App Store.",
   "getAppTodo": "Install it on the watch and/or on the iPhone.",
   "helpHome": [
@@ -32,7 +30,6 @@
     "It is for the iPhone picked at the top."
   ],
   "pagesPhoneTiles": "A few tiles, like a map or a web card, are for the iPhone only. A watch skips them, and its chip on the card says how many.",
-  "homeLibraryLead": "Kept once for the whole home. Every watch and iPhone uses them.",
   "homeControlBlurb": "Buttons in Control Center, from your designs.",
   "previewLabelNone": "iPhone · on no iPhone yet",
   "previewLabelSome": "iPhone · Den",
@@ -76,7 +73,6 @@
   "notOnLine": "On no device yet. Tick a device over the preview to put it on a watch or an iPhone.",
   "notOnUnsaved": "On no device yet. Save it, then tick a device over the preview to put it on a watch or an iPhone.",
   "notOnHelp": "A design on no device is sent nowhere. Tick a device over the preview to put it on a watch or an iPhone.",
-  "tabIphone": "iPhone app",
   "screenBlurbs": [
     "are the screens you swipe between on the watch: tiles for lights, scenes, cameras and more.",
     "are the quick menus on the watch: the Anywhere menu, a menu for each kind of entity and the page switcher.",
@@ -114,10 +110,7 @@
     "Only the iPhone draws these. A watch's page cannot have them."
   ],
   "allPages": [
-    "Each watch and iPhone shows the pages ticked for it, and an edit shows everywhere.",
-    "3 pages in your home. Each watch and iPhone shows the pages ticked for it, and an edit shows everywhere.",
     "Make a page once, then tick each watch or iPhone that should show it.",
-    "Click a page to edit it. Tick a device to show the page there. A page is for the watch or for the iPhone.",
     "No watch or iPhone has connected yet. Pair one on the Devices tab."
   ],
   "oneLook": [

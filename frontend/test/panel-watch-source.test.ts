@@ -91,7 +91,8 @@ describe("the watch screens under the row", () => {
     expect(tab).toContain("if (screen !== undefined) return this.withWatchRow(this.renderWatchScreen(screen.id, this.sharedWatch));");
     // The Home map has its own tab and draws its own bar: no row over it.
     // HTTP actions and Camera framing draw their own bar too.
-    const homeMap = 'if (screen?.id === "home-map" || screen?.id === "http-actions" || screen?.id === "cameras") return this.renderWatchScreen(screen.id, this.sharedWatch);';
+    const homeMap = 'if (screen?.id === "home-map") return this.renderWatchScreen(screen.id, this.sharedWatch);';
+    expect(tab).toContain('if (screen?.id === "http-actions" || screen?.id === "cameras") return this.inLibrary(');
     expect(tab).toContain(homeMap);
     expect(tab.indexOf(homeMap)).toBeLessThan(tab.indexOf("if (screen !== undefined) return this.withWatchRow("));
     expect(tab).toContain(`if (tab === "iphone") return this.withIphoneRow(this.renderIphoneScreen());`);
@@ -273,20 +274,13 @@ describe("links into the Watch app carry the shared watch", () => {
     expect(method("  private openTab(")).toContain("this.goTo(tabPath(tab));");
   });
 
-  it("the Shared tab opens the whole home's screens, and Home's side bar no longer lists them", () => {
+  it("the Library holds the whole home's screens, and the Devices tab does not list them", () => {
     expect(method("  private renderHome(own?: DevicePageTab) {")).not.toContain("renderHomeShared");
     expect(SOURCE).not.toContain("private renderHomeShared");
-    const tab = method("  private renderTab() {");
-    expect(tab).toContain(`if (tab === "shared") {`);
-    expect(tab).toContain("renderSharedTabView({");
-    expect(tab).toContain("onOpen: (path) => this.goTo(path),");
     // The Library is HTTP actions and Cameras only: no Photos or Parts screen.
-    // The panel takes only five sheets from `./library/`: the device tabs its
-    // list shares with the library's tabs, the complication editor's device
-    // strip over the preview, which draws the same tick chips a page's editor
-    // does, the board the Complications tab draws (plan step 5), and the words
-    // a tick's Undo toast says.
-    expect(SOURCE.match(/from "\.\/library\/[^"]+"/g) ?? []).toEqual(['from "./library/device-tabs.js"', 'from "./library/item-mode.js"', 'from "./library/ticks.js"', 'from "./library/board.js"', 'from "./library/store.js"']);
+    // The panel takes only what its own list and editor draw with: the lists'
+    // elements load when first opened (`all-pages-hook.ts`, `nav-hook.ts`).
+    expect(SOURCE.match(/from "\.\/library\/[^"]+"/g) ?? []).toEqual(['from "./library/device-tabs.js"', 'from "./library/card.js"', 'from "./library/nav-hook.js"', 'from "./library/item-mode.js"', 'from "./library/ticks.js"', 'from "./library/board.js"', 'from "./library/store.js"']);
     expect(SOURCE).not.toContain(`case "photos":`);
     expect(SOURCE).not.toContain(`case "parts":`);
   });
@@ -342,10 +336,12 @@ describe("the Settings page", () => {
 
   it("saves on ⌘S or Ctrl+S, which the panel takes before its other keys", () => {
     const keys = SOURCE.slice(SOURCE.indexOf("  private keyHandler = (e: KeyboardEvent) => {"));
-    const save = keys.indexOf("if (settingsPageSavesOnKey(iphoneInnerRoute(this.route) ?? this.route, e)) {");
+    const save = keys.indexOf("if (settingsPageSavesOnKey(iphoneInnerRoute(this.route) ?? this.route, e)");
     expect(save).toBeGreaterThan(0);
     expect(save).toBeLessThan(keys.indexOf("if (!editorKeysLive("));
-    expect(keys.slice(save, save + 200)).toContain("this.watchSettings.saveFromKey();");
+    expect(keys.slice(save, save + 320)).toContain("this.watchSettings.saveFromKey();");
+    // What a search finds on a device's page is saved by it too.
+    expect(keys.slice(save, save + 320)).toContain("this.watchSettings.searching && deviceRouteOf(this.route) !== undefined");
   });
 
   it("counts its kept edits in both leave guards, and drops them on a yes", () => {

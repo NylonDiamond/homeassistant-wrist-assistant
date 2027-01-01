@@ -12,7 +12,6 @@
 // No DOM: the page editor is made but never connected (so it never draws or
 // reloads), and both are read by flattening the Lit templates they return.
 
-import { readFileSync } from "node:fs";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,10 +19,8 @@ import type { HassLike, OwnerSummary, WatchConfigRecord } from "../src/ha-api.js
 import { renderHeadStatus } from "../src/head-bar.js";
 import { WaPageEditor } from "../src/watch-pages/page-editor.js";
 import "../src/watch-pages/all-pages.js";
-import { askNewPageOn, resetDeviceTabsForTest } from "../src/library/device-tabs.js";
-import { NEW_PAGE_LAST_HINT, NEW_PAGE_PAIRED_HINT, resetNewPageDevicesForTest } from "../src/watch-pages/new-page-sheet.js";
+import { resetDeviceTabsForTest } from "../src/library/device-tabs.js";
 import { OWNERS, fakeHome, standUp } from "./library-tab-fake.js";
-import { CHEN, JESSE, PHONE } from "./library-fixture.js";
 import { dropAllWatchPages } from "../src/watch-pages/kept.js";
 import { WatchSettings } from "../src/watch-settings-view.js";
 import { anyWatchSettingsDirty, dropWatchSettingsDrafts } from "../src/watch-settings-draft.js";
@@ -497,7 +494,6 @@ describe("New page on a watch with no record", () => {
 
   afterEach(() => {
     resetDeviceTabsForTest();
-    resetNewPageDevicesForTest();
     delete (globalThis as { window?: unknown }).window;
   });
 
@@ -586,58 +582,5 @@ describe("New page on a watch with no record", () => {
     t.home.refuse.set("wrist_assistant/watch_config/save", { code: "unavailable", message: "Home Assistant is busy." });
     await t.call("newPage", device);
     expect(t.whole()).toContain("Not made on New Watch. Home Assistant is busy.");
-  });
-
-  describe("from What next", () => {
-    it("opens the form at once with that watch ticked, and only that watch", async () => {
-      const t = tab("pages", "cards");
-      await t.ready();
-      askNewPageOn(NEW);
-      t.call("openNewPageAsked");
-      expect(t.el.pageForm).toMatchObject({ owners: [NEW], start: "empty" });
-      expect(t.saves()).toHaveLength(0);
-      // Its ticks did not follow the last new page, so it does not say so.
-      expect(t.whole()).toContain(NEW_PAGE_PAIRED_HINT);
-      expect(t.whole()).not.toContain(NEW_PAGE_LAST_HINT);
-      // Asked once: drawing again opens nothing new.
-      t.el.pageForm = undefined;
-      t.call("openNewPageAsked");
-      expect(t.el.pageForm).toBeUndefined();
-    });
-
-    it("makes the page on that watch alone when the form says Create", async () => {
-      const t = tab("pages", "cards");
-      await t.ready();
-      askNewPageOn(NEW);
-      t.call("openNewPageAsked");
-      await t.call("makePage");
-      const picks = t.home.sent.filter((m) => m.type === "wrist_assistant/library/pick");
-      expect(picks.map((m) => m.owner_id)).toEqual([NEW]);
-      for (const other of [CHEN, JESSE, PHONE]) expect(picks.some((m) => m.owner_id === other)).toBe(false);
-    });
-
-    it("waits for the watch to be listed and the library to be read", async () => {
-      const t = tab("pages", "cards");
-      askNewPageOn(NEW);
-      t.call("openNewPageAsked");
-      expect(t.el.pageForm).toBeUndefined();
-      await t.ready();
-      t.call("openNewPageAsked");
-      expect(t.el.pageForm).toMatchObject({ owners: [NEW] });
-    });
-
-    it("makes the first record for someone who may not make a library page", async () => {
-      const t = tab("pages", "cards", {}, false);
-      await t.ready();
-      askNewPageOn(NEW);
-      t.call("openNewPageAsked");
-      expect(t.el.pageForm).toBeUndefined();
-      await vi.waitFor(() => expect(t.saves()).toHaveLength(1));
-    });
-
-    it("is what the panel's New page asks for", () => {
-      const panel = readFileSync(new URL("../src/panel.ts", import.meta.url), "utf8");
-      expect(panel).toContain("askNewPageOn(watchId);");
-    });
   });
 });

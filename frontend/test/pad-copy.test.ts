@@ -6,7 +6,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { OwnerSummary } from "../src/ha-api.js";
-import { lineupGroups } from "../src/home-lineup.js";
 import { type LibraryItem, libraryOf } from "../src/library/model.js";
 import { libraryStore } from "../src/library/store.js";
 import { noteIpadPages } from "../src/page-kind.js";
@@ -21,7 +20,7 @@ import { fetchReadyChoices } from "../src/watch-pages/ready-page.js";
 import { isOnlyPad } from "../src/watch-pages/ready-pages.js";
 import { smartSyntheticPage } from "../src/watch-pages/smart-model.js";
 import { DEVICES, PAGE1, SMART } from "./library-fixture.js";
-import { PAGE1_PHONE, fakeHome, flat, kindSummary, settle } from "./library-tab-fake.js";
+import { fakeHome, flat, kindSummary, settle } from "./library-tab-fake.js";
 
 const tile = (id: string, entityId: string, col: number, row: number, colSpan = 4, rowSpan = 2, more: object = {}) =>
   ({ id, entityId, gridCol: col, gridRow: row, colSpan, rowSpan, ...more }) as unknown as WatchPageTile;
@@ -189,14 +188,7 @@ describe("the dialog", () => {
 });
 
 describe("a device's page", () => {
-  it("says of each page on an iPad which kind it is, and calls it an iPad", () => {
-    const home = kindSummary();
-    home.pages[PAGE1_PHONE] = { ...home.pages[PAGE1_PHONE]!, owners: ["pad"], device_kind: "ipad" };
-    home.pages[SMART] = { ...home.pages[SMART]!, owners: ["pad"], device_kind: "iphone" };
-    home.picks.pad = { pages: [{ id: PAGE1_PHONE }, { id: SMART }] } as never;
-    const draw = (pad: boolean) => lineupGroups(libraryOf(home), "pad", "iphone", { hass: undefined, onEdit: () => undefined, onChange: () => undefined, pad });
-    expect(draw(true)[0]!.lines.map((line) => line.detail?.split(" · ").at(-1))).toEqual(["iPad", "iPhone"]);
-    expect(draw(false)[0]!.lines.every((line) => !/iPad|iPhone/.test(line.detail ?? ""))).toBe(true);
+  it("calls an iPad an iPad", () => {
     expect(deviceNoun({ device_kind: "iphone", form: "ipad" })).toBe("iPad");
     const owner = (id: string, form?: string) => ({ owner_watch_id: id, device_kind: "iphone", ...(form === undefined ? {} : { form }) }) as unknown as OwnerSummary;
     expect(ownerGroups([owner("a", "ipad"), owner("b")]).map((g) => [g.label, g.owners.length])).toEqual([["iPhone", 1], ["iPad", 1]]);

@@ -19,12 +19,12 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { COMP_WHERE_HINTS, compCell, compGreyNote, compLeftOutText } from "../src/complication-board.js";
+import { COMP_WHERE_HINTS, compCell, compGreyNote } from "../src/complication-board.js";
 import { androidHereNow, homeHasAndroid, noteHomeDevices, setAndroidHere } from "../src/device-platform.js";
 import { PLAY_STORE_URL, gettingStarted, helpStepWords, pairStepTodoText, updateFirstText } from "../src/getting-started.js";
 import { fetchOwners, type OwnerSummary } from "../src/ha-api.js";
 import { helpScreen, pagesPhoneTilesText, renderHelpSheet } from "../src/help-sheet.js";
-import { deviceSheetTabs, homeDoorLook, homeLibraryLead } from "../src/home.js";
+import { deviceSheetTabs, homeDoorLook } from "../src/home.js";
 import { previewLabel } from "../src/library/item-mode.js";
 import { previewNote } from "../src/library/new-dialog.js";
 import { tickSkipsTitle } from "../src/library/ticks.js";
@@ -32,7 +32,7 @@ import { kindTitle, newSummary } from "../src/newComplication.js";
 import { PAIR_CHOICES, pairCodeSteps, pairCodeTitle, pairQrTitle, pairSubtitle, pairToQrText, welcomeEasyText } from "../src/pair-flow.js";
 import { SCREEN_HOW_TO } from "../src/screen-howto.js";
 import { notOnADeviceHelp, notOnADeviceLine, notOnADeviceUnsavedLine } from "../src/send-state.js";
-import { TAB_LABEL, WATCH_SCREENS } from "../src/shell.js";
+import { WATCH_SCREENS } from "../src/shell.js";
 import { syncPillSummary } from "../src/sync-pill.js";
 import { camerasLead } from "../src/watch-cameras/cameras-editor.js";
 import { clientCertForHint, clientCertRemoveAsk, clientCertSavedNote } from "../src/watch-client-cert.js";
@@ -41,7 +41,7 @@ import { makeFirstMenuText, menusEmptyText, newMenuAdminText } from "../src/watc
 import { phoneNoPhrasesText } from "../src/watch-menus/model.js";
 import { styleRow, styleRowOn } from "../src/watch-notification-style/model.js";
 import { watchPhoneGroupTitle, watchPhoneLandsText } from "../src/watch-pages/add-tile-list.js";
-import { allPagesLead, allPagesLeadLine, emptyLibraryText, emptyText, footText } from "../src/watch-pages/all-pages-model.js";
+import { emptyLibraryText, emptyText } from "../src/watch-pages/all-pages-model.js";
 import { oneLookArtworkNote, oneLookChartNote, oneLookStateRowNote, oneLookTextShadowNote } from "../src/watch-pages/one-look-settings.js";
 import { renderPreviewSeg } from "../src/watch-pages/page-frame.js";
 import { watchWebURLNote } from "../src/watch-pages/phone-tiles-model.js";
@@ -81,8 +81,6 @@ function probes(): Record<string, unknown> {
     compGreyBoth: compGreyNote({ watchGrey: true, iphoneGrey: true }),
     compGreyIphone: compGreyNote({ watchGrey: false, iphoneGrey: true }),
     compGreyWatch: compGreyNote({ watchGrey: true, iphoneGrey: false }),
-    compLeftOutWatch: compLeftOutText("watch", 2),
-    compLeftOutIphone: compLeftOutText("iphone", 1),
     getAppDone: helpStepWords("app", gettingStarted([phoneRow], undefined)).text,
     getAppTodo: helpStepWords("app", gettingStarted([], undefined)).text,
     pairStepTodo: pairStepTodoText(),
@@ -94,7 +92,6 @@ function probes(): Record<string, unknown> {
     helpPages: helpScreen({ path: "/all-pages", prefix: "/x" } as never).text,
     helpIphoneScreen: helpScreen({ path: "/iphone/pages/p1", prefix: "/x" } as never).text,
     pagesPhoneTiles: pagesPhoneTilesText(),
-    homeLibraryLead: homeLibraryLead(),
     homeControlBlurb: homeDoorLook(controlTab, "iphone").blurb,
     previewLabelNone: previewLabel("iphone", []),
     previewLabelSome: previewLabel("iphone", ["Den"]),
@@ -115,7 +112,6 @@ function probes(): Record<string, unknown> {
     notOnLine: notOnADeviceLine(),
     notOnUnsaved: notOnADeviceUnsavedLine(),
     notOnHelp: notOnADeviceHelp(),
-    tabIphone: TAB_LABEL.iphone,
     screenBlurbs: WATCH_SCREENS.map((s) => s.blurb),
     syncPillNone: syncPillSummary([]).title,
     camerasLead: camerasLead(),
@@ -130,7 +126,7 @@ function probes(): Record<string, unknown> {
     // An Apple Watch's settings, the device on show not an Android one.
     webhookHelp: styleRowOn(styleRow("storedWebhookButtonSize")!, "watchos").help,
     phoneTiles: [watchPhoneGroupTitle(), watchPhoneLandsText()],
-    allPages: [allPagesLeadLine(), allPagesLead(3), emptyLibraryText("pages", true), footText("pages", undefined, false, "cards"), emptyText([], "")],
+    allPages: [emptyLibraryText("pages", true), emptyText([], "")],
     oneLook: [oneLookTextShadowNote(), oneLookArtworkNote(), oneLookChartNote(), oneLookStateRowNote("light", "statusTextShadow", true)],
     webNote: watchWebURLNote("ftp://example.com"),
     foldText: phoneScreenFoldText(),

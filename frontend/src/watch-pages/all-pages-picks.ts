@@ -1,5 +1,5 @@
-// A device tab's own two changes on the Pages and Status pages tabs: Hide
-// here (or Show here) and the order. Both are the device's picks, and Home
+// A device's own two changes to its pages and status pages, on its own page:
+// Hide here (or Show here) and the order. Both are the device's picks, and Home
 // Assistant has no library op for them: they are that device's record. So
 // each is a save of the device's `pages` (or `status_pages`) record as just
 // read, with only `isHidden` or the order changed, over the revision read,
@@ -11,7 +11,7 @@
 
 import type { WatchConfigRecord } from "../ha-api.js";
 import { integrationStoreName } from "../integration-store.js";
-import { sameId } from "../library/model.js";
+import { type Library, libraryItem, sameId } from "../library/model.js";
 import { asStatusPagesDocument } from "../watch-status-pages/model.js";
 import { setWatchPageHidden } from "./edit.js";
 import { type JsonObject, asWatchPagesDocument, isJsonObject, isSystemWatchPage } from "./model.js";
@@ -126,6 +126,16 @@ export async function changeDevicePicks(io: PicksIO, ownerId: string, kind: Card
       if (code !== "conflict" || attempt >= PICKS_ATTEMPTS) return { ok: false, code, message };
     }
   }
+}
+
+/** A change by the library's ids as the device's record knows them: it names
+ * its pages by page id, which the watch's and the iPhone's half of one page
+ * share. */
+export function onRecord(library: Library | undefined, kind: CardKind, change: PickChange): PickChange {
+  if (library === undefined || "add" in change) return change;
+  const pageId = (id: string) => libraryItem(library, kind, id)?.pageId ?? id;
+  if ("hidden" in change) return { ...change, id: pageId(change.id) };
+  return { id: pageId(change.id), before: change.before === null ? null : pageId(change.before) };
 }
 
 /** What a change says when the device's editor holds unsaved edits: the

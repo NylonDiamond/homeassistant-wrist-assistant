@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import { copyLines, copyNameFor, copyRefusal, newCopyForm, tickCopyForm } from "../src/watch-pages/make-copy.js";
-import { lastNewPageDevices, keepNewPageDevices, newPageOwners, resetNewPageDevicesForTest, roomAreas, roomEntities, roomPicked, tickRoomEntity, newPageDocument, newPageForm, newPageRefusal, renderNewPageSheet } from "../src/watch-pages/new-page-sheet.js";
+import { roomAreas, roomEntities, roomPicked, tickRoomEntity, newPageDocument, newPageForm, newPageRefusal, renderNewPageForm } from "../src/watch-pages/new-page-sheet.js";
 import { renderTicks, CHIP_COPY_HINT } from "../src/library/ticks.js";
 import type { HassLike } from "../src/ha-api.js";
 import type { IconProvider } from "../src/renderer.js";
@@ -13,23 +13,7 @@ import { libraryOf } from "../src/library/model.js";
 import { CHEN, DEVICES, JESSE, PAGE1, PHONE, summary } from "./library-fixture.js";
 import { flat } from "./library-tab-fake.js";
 
-function store() {
-  const held = new Map<string, string>();
-  return { getItem: (k: string) => held.get(k) ?? null, setItem: (k: string, v: string) => { held.set(k, v); } };
-}
-
 describe("New page", () => {
-  it("ticks every device the first time, then the last new page's that are still here", () => {
-    resetNewPageDevicesForTest();
-    const s = store();
-    expect(newPageOwners(DEVICES, lastNewPageDevices(s))).toEqual([CHEN, JESSE, PHONE]);
-    keepNewPageDevices([PHONE, "gone-watch"], s);
-    expect(newPageOwners(DEVICES, lastNewPageDevices(s))).toEqual([PHONE]);
-    // A watch still waiting for its iPhone is never ticked.
-    expect(newPageOwners(DEVICES, undefined, (id) => id === CHEN)).toEqual([JESSE, PHONE]);
-    resetNewPageDevicesForTest();
-  });
-
   it("lists a room's controls ticked and the rest under More, skipping hidden and diagnostic entities", () => {
     const hass = {
       states: {
@@ -82,7 +66,7 @@ describe("New page's rows", () => {
     onReady: nothing, onReadyPick: nothing, onFromPage: nothing, onShared: nothing, onSharedPick: nothing, onMake: nothing, onClose: nothing,
   };
   const sheet = (form: Partial<NewPageForm>) =>
-    flat(renderNewPageSheet({ ...newPageForm("Den", [PHONE]), ...form }, { hass, pages: [], devices: DEVICES, icons } as unknown as NewPageSheetInput, handlers));
+    flat(renderNewPageForm({ ...newPageForm("Den", [PHONE]), ...form }, { hass, pages: [], devices: DEVICES, here: PHONE, pictureKind: "iphone", icons } as unknown as NewPageSheetInput, handlers));
 
   it("says each thing's kind beside its symbol, so two of one name can be told apart", () => {
     const room = sheet({ start: "room", areaId: "lr" });

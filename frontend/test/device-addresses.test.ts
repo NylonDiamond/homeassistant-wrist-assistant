@@ -337,26 +337,9 @@ describe("the pairing dialog's third step", () => {
 });
 
 describe("the panel's wiring", () => {
-  const detail = method("  private renderHomeDetail(");
-
   it("has the two commands in ha-api.ts", () => {
     expect(API).toContain(`type: "wrist_assistant/devices/addresses", watch_id: watchId,`);
     expect(API).toContain(`type: "wrist_assistant/devices/set_addresses", watch_id: watchId, ...slots,`);
-  });
-
-  it("keeps phone addresses in Connection with an Overview fallback", () => {
-    expect(detail).toContain(`const showAddresses = hasConnection ? group === "connection" : own === undefined || group === "pairing";`);
-    expect(detail).toContain("{ openKey, body: html`${addresses}${body}` }");
-    expect(detail).toContain(`const addresses = showAddresses && row.kind === "iphone" && !stop
-      ? this.renderHomeAddresses(ownerId, ownerIsAndroid(this.ownerOf(ownerId)) ? "android" : row.kind) : nothing;`);
-    expect(detail).not.toContain(`row.kind === "watch" && !this.deviceForgetAsk`);
-    expect(detail).not.toContain("ADDRESSES_BUTTON");
-    expect(SOURCE).not.toContain("ADDRESSES_BUTTON");
-    // Over the device's page while no row is open; the transient info is
-    // drawn above.
-    expect(detail.indexOf(`html\`<div class="hb-info">`)).toBeGreaterThan(-1);
-    expect(detail).toContain("html`${openKey === undefined ? addresses : nothing}${this.renderDeviceBoard(row, settingsCard)}`");
-    expect(detail).toContain("renaming || this.deviceForgetAsk || gone ? html`<div class=\"hb-info\">");
   });
 
   it("draws the short block, with Edit opening the form in the same place", () => {
@@ -385,12 +368,9 @@ describe("the panel's wiring", () => {
   });
 
   it("holds one form at a time, and leaves it when another device is picked", () => {
-    expect(method("  private startDeviceRename(ownerId: string) {")).toContain("this.stopAddressEdit();");
     const start = method("  private async startAddressEdit(ownerId: string) {");
-    expect(start).toContain("this.deviceRename = undefined;");
     expect(start).toContain("this.addressEdit = { owner: ownerId, draft: addressDraft(record) };");
     expect(method("  private openHomeDevice(ownerId: string, forget = false, move = true) {")).toContain("this.stopAddressEdit();");
-    expect(method("  private resetHomeDetail() {")).toContain("this.stopAddressEdit();");
     expect(method("  private stopAddressEdit() {")).toContain("if (this.addressBusy) return;");
   });
 
@@ -483,11 +463,10 @@ describe("an iPhone's addresses on its page on Home", () => {
   });
 
   it("draws the block for an iPhone, with an Android phone's own words", () => {
-    const detail = method("  private renderHomeDetail(");
+    const detail = method("  private renderFrontSettings(");
     // A watch's addresses are in its Settings, under Connection, since the
     // device column (2026-12-17); an iPhone's Settings has no address card.
     expect(detail).toContain("this.renderHomeAddresses(ownerId, ownerIsAndroid(this.ownerOf(ownerId)) ? \"android\" : row.kind)");
-    expect(detail).not.toMatch(/row\.kind === "watch" && !this\.deviceForgetAsk/);
     // The watch Settings page never names an iPhone for its addresses.
     const settings = readFileSync(join(__dirname, "..", "src", "watch-settings-view.ts"), "utf8");
     expect(settings).not.toContain(`device: "iphone"`);

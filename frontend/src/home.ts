@@ -5,18 +5,17 @@
 import { css } from "lit";
 import { type DevicePlatform, formWords, gateVersion, ownerIsAndroid, platformModel, platformOf, generalCopy } from "./device-platform.js";
 import { litOutline } from "./editor-chrome.js";
-import type { OwnerSummary, WatchConfigSummary } from "./ha-api.js";
+import type { OwnerSummary } from "./ha-api.js";
 import { HOME_MAP_CAPABILITY, homeMapCapable } from "./home-map/store.js";
 import type { Person } from "./people.js";
 import { type DeviceSync, type HomeDevice, agoWords, deviceSync, deviceSyncLabel } from "./send-state.js";
-import { BAR_TABS, DEVICES_ALL, DEVICES_PATH, HOME_PATH, IPHONE_SCREENS, type WatchScreen, WATCH_SCREENS, WATCH_SETTINGS_SCREEN, devicePath, deviceRouteOf } from "./shell.js";
-import type { SyncPillState } from "./sync-pill.js";
+import { BAR_TABS, DEVICES_PATH, IPHONE_SCREENS, type WatchScreen, WATCH_SCREENS, WATCH_SETTINGS_SCREEN, deviceRouteOf } from "./shell.js";
 import type { UiIconName } from "./ui-icons.js";
 import type { PanelRoute } from "./watch-pages/hook.js";
 import { type WatchPage, isHiddenWatchPage, isSystemWatchPage } from "./watch-pages/model.js";
 import { type DeviceKind, deviceKindOf } from "./version.js";
 import { type WatchAppSync, deviceVerdict, rejectedSaveText, waitingForText } from "./watch-app-sync.js";
-import { WAITING_FOR_WATCH_STATUS, WATCH_SEED_LABEL, noRecordStart, waitsForWatchSeed, waitsForWatchUpdate } from "./watch-settings.js";
+import { noRecordStart, waitsForWatchSeed, waitsForWatchUpdate } from "./watch-settings.js";
 
 /** A home device as the sync rule reads it, with the id it came from. */
 export interface IdHomeDevice extends HomeDevice {
@@ -142,18 +141,6 @@ export function homeDeviceRows(devices: readonly IdHomeDevice[], watchApp: Reado
 /** The watch config kinds whose items the device sheet counts on a tab. */
 export type DeviceCountKind = "pages" | "status_pages" | "control_center";
 
-/** How many items one stored watch config holds, as its editor lists them:
- * the pages (the system ones are the watch's own and never listed), the
- * status pages, or the Control Center controls. Read straight off the
- * document rather than through each editor's model, which would pull the
- * editors into the panel's first bundle. Nothing stored counts as none. */
-export function watchConfigCount(kind: DeviceCountKind, document: unknown): number {
-  if (!isObject(document)) return 0;
-  const list = document[kind === "pages" ? "pages" : kind === "status_pages" ? "statusPages" : "entities"];
-  if (!Array.isArray(list)) return 0;
-  return list.filter((item) => isObject(item) && !(kind === "pages" && item.isSystemPage === true)).length;
-}
-
 /** The pages a page picker offers from a stored pages record: id and name,
  * in the record's order, system pages and pages without an id left out. For
  * a device that reports no page list of its own, an iPhone, whose pages are
@@ -245,27 +232,6 @@ export function countWord(label: string, n: number | undefined): string {
   return n === 1 && word.endsWith("s") && word !== "status" ? word.slice(0, -1) : word;
 }
 
-/** Each watch's item counts, read off the watch config summary's `items`;
- * an iPhone's too, on a home with phone pages, whose records it lists the
- * same way.
- * A kind with no record counts none, and so does a watch the summary leaves
- * out, which has no records at all. An integration older than the field
- * sends `items` on no record, and then nothing is given, so the cards show
- * no number rather than a wrong one. */
-export function summaryCounts(summary: WatchConfigSummary, watchIds: readonly string[]): Map<string, Partial<Record<DeviceCountKind, number>>> {
-  const out = new Map<string, Partial<Record<DeviceCountKind, number>>>();
-  const kinds: DeviceCountKind[] = ["pages", "status_pages", "control_center"];
-  const counted = Object.values(summary.owners).some((owner) => Object.values(owner).some((k) => typeof k.items === "number"));
-  if (!counted) return out;
-  for (const id of watchIds) {
-    const owner = summary.owners[id] ?? {};
-    const counts: Partial<Record<DeviceCountKind, number>> = {};
-    for (const kind of kinds) counts[kind] = owner[kind]?.items ?? 0;
-    out.set(id, counts);
-  }
-  return out;
-}
-
 /** When a device was last heard from, as Home's card says it: "Online now"
  * for a watch holding a long-poll, else "Seen 5 min ago", aged by the time
  * since the list was read (`elapsed`, seconds). Nothing when the server has
@@ -281,11 +247,6 @@ export function seenWords(owner: Pick<OwnerSummary, "polling" | "last_seen_secon
  * row over those screens says too (`SHARED_ROW_LABEL`). */
 export const HOME_LIBRARY_TITLE = "Shared";
 
-/** The Shared tab's one line under its title. */
-export function homeLibraryLead(): string {
-  return generalCopy("Kept once for the whole home. Every watch and iPhone uses them.", "Kept once for the whole home. Every watch and phone uses them.");
-}
-
 /** The screens the Shared tab lists, in order: every screen of the whole
  * home (`shared`) that is not retired and has no bar tab of its own (the
  * Home map has one), and of those that need a capability only the ones the
@@ -300,17 +261,6 @@ export function homeLibraryScreens(capable: (capability: string) => boolean = ho
 function homeScreenCapable(capability: string): boolean {
   return capability === HOME_MAP_CAPABILITY && homeMapCapable();
 }
-
-/** The line under each of the Library's screens in All devices: what it
- * holds, short enough for one line. */
-export const HOME_SHARED_SUB: Partial<Record<WatchScreen["id"], string>> = {
-  "http-actions": "Web requests every device can run",
-  "cameras": "How each camera is framed in alerts",
-};
-
-/** What Synced and Waiting cover, on a device's sync chip as its tooltip: on a
- * watch that is more than its complications. */
-export const HOME_SYNC_NOTE = "On a watch, Synced and Waiting cover its complications and the whole watch app: pages, menus and settings.";
 
 /** A device the server holds but that never talked to it: no app version,
  * and no change it ever said it had. A pairing left half done, or a test
@@ -339,68 +289,28 @@ export function pendingWords(owner: Pick<OwnerSummary, "pending_changes"> | unde
   return `${n} ${n === 1 ? "change" : "changes"} to pick up`;
 }
 
-/** Whether a device waits for its own setup to come and for nothing else, and
- * has no save it could not use: what `homeGroupSummary`'s `seedWaits` counts. */
-export function waitsOnlyForOwnSetup(row: { waitingFor: readonly string[]; rejected?: readonly string[] }): boolean {
-  return row.waitingFor.length === 1 && row.waitingFor[0] === WATCH_SEED_LABEL && (row.rejected?.length ?? 0) === 0;
-}
-
-/** What a person's box says of their devices, by each one's state
- * (`syncStateOf`): how many wait, else that all are synced, else how the rest
- * stand. An asleep device never counts as waiting. The tone colors the dot.
- * `seedWaits` is how many of those waiting wait only for their own setup to
- * come: when that is all of them, the box says so. */
-export function homeGroupSummary(states: readonly SyncPillState[], seedWaits = 0): { text: string; tone: "waiting" | "synced" | "" } {
-  const count = (s: SyncPillState) => states.filter((x) => x === s).length;
-  const waiting = count("waiting");
-  const synced = count("synced");
-  const asleep = count("asleep");
-  const all = states.length;
-  if (waiting > 0 && seedWaits === waiting) return { text: WAITING_FOR_WATCH_STATUS, tone: "waiting" };
-  if (waiting > 0) return { text: `${waiting} waiting`, tone: "waiting" };
-  if (synced === all) return { text: "All synced", tone: "synced" };
-  if (asleep === all) return { text: `${asleep} asleep`, tone: "" };
-  if (asleep > 0 && synced > 0) return { text: `${synced} synced, ${asleep} asleep`, tone: "" };
-  if (asleep > 0) return { text: `${asleep} asleep`, tone: "" };
-  return { text: `${synced} of ${all} synced`, tone: "" };
-}
-
-/** Where the Devices tab stands for an address: the device picked, or every
- * device, and the address to rewrite in place when this one should name
- * something else. */
+/** The device the Devices tab's address names, and the address to rewrite in
+ * place when this one should name something else. */
 export interface HomeAddress {
   pick: string | undefined;
-  all: boolean;
   rewrite?: string;
 }
 
 /**
- * The Devices tab's address and its pick, made to agree (mock-home item 7), so
- * reload, Back and a shared link all land on the same device. `/devices/all`
- * is every device. `/devices/<id>` picks that device while it is in the list;
- * a device that has left falls to the next choice (`homePickOf`) and the
- * address follows. The bare tab (`""`, `/devices`) takes what was picked
- * before, or the device heard from last, and the address then names it, so
- * Back never lands on an address that picks something different. An address
- * the tab does not know stands as it is, and so does any address while there
- * are no devices to pick from: a list that has not loaded must not lose it.
+ * The device an address of the Devices tab shows, so reload, Back and a shared
+ * link all land on the same one. `/devices/<id>` is that device while it is in
+ * the list. The bare tab (`""`, `/devices`) is every device, and so is a device
+ * that has left and the old `/devices/all`, whose address is then the bare one.
+ * While there are no devices to pick from the address stands as it is: a list
+ * that has not loaded must not lose it.
  */
-export function homeAddress(
-  route: PanelRoute | undefined,
-  rows: readonly Pick<HomeDeviceRow, "id">[],
-  was: { pick: string | undefined; all: boolean },
-  ownerOf: (id: string) => Pick<OwnerSummary, "polling" | "last_seen_seconds"> | undefined,
-): HomeAddress {
+export function homeAddress(route: PanelRoute | undefined, rows: readonly Pick<HomeDeviceRow, "id">[]): HomeAddress {
   const at = deviceRouteOf(route);
-  if (at !== undefined && "all" in at) return { pick: was.pick, all: true };
-  const path = route?.path ?? "";
-  const bare = path === HOME_PATH || path === "/" || path === DEVICES_PATH;
-  if (at === undefined && !bare) return { pick: was.pick, all: was.all };
-  if (at === undefined && was.all) return { pick: was.pick, all: true, rewrite: devicePath(DEVICES_ALL) };
-  const named = at?.owner;
-  if (rows.length === 0) return { pick: named ?? was.pick, all: false };
-  const pick = homePickOf(rows, named ?? was.pick, ownerOf);
-  return pick === undefined || pick === named ? { pick, all: false } : { pick, all: false, rewrite: devicePath(pick) };
+  if (at === undefined) return { pick: undefined };
+  if ("all" in at) return { pick: undefined, rewrite: DEVICES_PATH };
+  if (rows.length === 0) return { pick: at.owner };
+  const row = rows.find((r) => r.id.toUpperCase() === at.owner.toUpperCase());
+  return row === undefined ? { pick: undefined, rewrite: DEVICES_PATH } : { pick: row.id };
 }
 
 /**
@@ -467,27 +377,6 @@ export function deviceFacts(owner: OwnerSummary | undefined, kind: "watch" | "ip
   return facts;
 }
 
-/**
- * The device Home shows on its right: the one asked for while it is still in
- * the list, else the one heard from last (a watch holding a long-poll first),
- * else the first. Undefined only for an empty list.
- */
-export function homePickOf(
-  rows: readonly Pick<HomeDeviceRow, "id">[],
-  wanted: string | undefined,
-  ownerOf: (id: string) => Pick<OwnerSummary, "polling" | "last_seen_seconds"> | undefined,
-): string | undefined {
-  if (wanted !== undefined && rows.some((r) => r.id === wanted)) return wanted;
-  let best: { id: string; seconds: number } | undefined;
-  for (const r of rows) {
-    const owner = ownerOf(r.id);
-    const seconds = owner?.polling === true ? 0 : owner?.last_seen_seconds;
-    if (typeof seconds !== "number") continue;
-    if (best === undefined || seconds < best.seconds) best = { id: r.id, seconds };
-  }
-  return best?.id ?? rows[0]?.id;
-}
-
 /** The device before (`step` -1) or after (+1) one, in the list's order,
  * going round from the last to the first. */
 export function homeStep(rows: readonly Pick<HomeDeviceRow, "id">[], current: string | undefined, step: -1 | 1): string | undefined {
@@ -495,17 +384,6 @@ export function homeStep(rows: readonly Pick<HomeDeviceRow, "id">[], current: st
   const at = rows.findIndex((r) => r.id === current);
   if (at < 0) return rows[0]!.id;
   return rows[(at + step + rows.length) % rows.length]!.id;
-}
-
-/** A list row's line under the device's name: what it holds, pages first
- * when it has pages (plan step 6), then when it was heard from.
- * "4 pages, 22 complications · 1 h ago", "1 widget · Online now". `pages`
- * is undefined when nothing has said, or the device has no pages. */
-export function homeRowSub(kind: "watch" | "iphone", held: number, heard: string | undefined, pages?: number): string {
-  const word = kind === "watch" ? (held === 1 ? "complication" : "complications") : (held === 1 ? "widget" : "widgets");
-  const holds = [pages === undefined ? undefined : `${pages} ${pages === 1 ? "page" : "pages"}`, `${held} ${word}`]
-    .filter((w): w is string => w !== undefined).join(", ");
-  return [holds, heard?.replace(/^Seen /, "")].filter((w): w is string => w !== undefined).join(" · ");
 }
 
 /** How one door on the picked device looks: its glyph, the section hue its
@@ -609,9 +487,6 @@ export const homeStyles = css`
   /* Adding something, a device or a complication, is outlined green, the way
      every Add is across the panel. */
   .home-btn.add { border-color: color-mix(in srgb, var(--wa-hue-green) 70%, var(--wa-card)); }
-  .home-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--wa-muted); }
-  .home-dot.synced { background: var(--wa-green); }
-  .home-dot.waiting { background: var(--wa-amber); }
   .home-small { margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--wa-muted); }
   .home-empty { margin: 0; font-size: 13px; color: var(--wa-muted); }
   /* The devices drawn on Home and in the pairing dialog light their slots
@@ -642,113 +517,8 @@ export const homeStyles = css`
      a sticky column one screen tall. The browser is a size container for
      that height, which its parent's flex column gives it. */
   .home.hb { container: hb / size; }
-  @container hb (min-width: 820px) {
-    .hb-side {
-      position: sticky; top: 0; align-self: flex-start; height: 100cqh;
-      overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
-    }
-    /* A fixed height must not squeeze its parts: it scrolls instead. */
-    .hb-side > * { flex-shrink: 0; }
-  }
-  /* Overview, picked, is lit like a picked device, in the accent. */
-  button.hb-row.hb-all { --c: var(--wa-accent); }
-  /* The side bar: the head with + Pair, Overview, then every device by person. */
-  .hb-side {
-    flex: 1 1 280px; max-width: 340px; min-width: 0; box-sizing: border-box;
-    display: flex; flex-direction: column; gap: 14px; padding: 22px 12px 18px;
-    background: var(--wa-bg);
-  }
-  /* Beside a device's column the panes part by their colours alone, so a
-     picked row runs into the next pane with no line to cross. On All
-     devices the list and the page share a colour: a line parts them. */
-  .hb-side { box-shadow: inset -1px 0 0 var(--wa-line); }
-  .hb-head { display: flex; flex-direction: column; gap: 4px; padding: 0 8px; }
-  /* The three panes' titles (Devices, the device's name, the part on show)
-     share one size and one top, so they read as one line across. */
-  .hb-head h1 { margin: 0; font-family: var(--wa-head-font, inherit); font-size: 28px; font-weight: var(--wa-head-weight, 500); letter-spacing: -.012em; line-height: 34px; }
-  .hb-head .home-lead { font-size: 12px; line-height: 1.45; }
-  .hb-head .home-scope { font-size: 11.5px; }
-  /* The title with + Pair beside it, where a new device will appear. */
-  .hb-head-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  /* + Pair is the screen's one filled button, in the main colour. */
-  .hb-head-top .home-btn, .hb-head-top .home-btn:hover:not(:disabled) {
-    height: 30px; padding: 0 13px; font-weight: 600;
-    color: var(--wa-primary-ink); background: var(--wa-primary-bg); border-color: transparent;
-  }
-  .hb-head-top .home-btn:hover:not(:disabled) { filter: brightness(1.1); }
-  .hb-head-top .home-btn svg.ui-icon { width: 13px; height: 13px; }
-  /* One person: their picture (or initial) ringed in grey (the colors are
-     the devices'), their
-     name in small capitals, how their devices stand, then a row each, all
-     in one box. */
-  .hb-group { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  /* Flat, as the device's column draws its groups: one look for both. */
-  .hb-person { display: flex; align-items: center; gap: 8px; padding: 6px 10px 4px; min-width: 0; }
-  .hb-avatar {
-    width: 18px; height: 18px; flex: none; box-sizing: border-box; border-radius: 50%; overflow: hidden;
-    display: grid; place-items: center; border: 1.5px solid var(--c); background: var(--wa-field);
-    font-size: 10px; font-weight: 600; color: var(--c);
-  }
-  .hb-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .hb-person-name {
-    flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere;
-    font-size: 12.5px; font-weight: 600; letter-spacing: 0; color: var(--wa-muted);
-  }
-  .hb-person-sum { flex: 0 1 auto; min-width: 0; max-width: 62%; display: flex; align-items: center; justify-content: flex-end; gap: 6px; font-size: 11px; color: var(--wa-muted); text-align: right; }
-  .hb-person-sum .home-dot { flex: none; }
-  .hb-person-note { padding: 0 8px 4px; font-size: 11px; color: var(--wa-muted); }
-  /* A device's row: its small drawing, its name, what it holds and when it
-     was heard from, and a dot in its sync color. The picked one is lit in
-     its device's color from the top left. */
-  button.hb-row {
-    --s: var(--wa-muted);
-    display: flex; align-items: center; gap: 11px; width: 100%; min-height: 42px; box-sizing: border-box; padding: 5px 10px;
-    border-radius: 12px; font: inherit; text-align: left; cursor: pointer; color: var(--wa-ink);
-    background: transparent; border: 1px solid transparent;
-    transition: background-color .15s ease;
-  }
-  button.hb-row.synced { --s: var(--wa-green); }
-  button.hb-row.waiting { --s: var(--wa-amber); }
-  button.hb-row.rejected { --s: var(--error-color); }
-  /* Asleep: unseen for a week with changes waiting. Grey, never amber, since
-     there is nothing to do about it (\`sync-pill.ts\`). */
-  button.hb-row.asleep { --s: var(--wa-faint); }
   .hb-asleep { color: var(--wa-faint); }
-  button.hb-row:hover { background-color: var(--wa-hover); }
-  button.hb-row:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  /* Picked, on All devices: lit in the card colour. Beside a device's
-     column it runs into the column instead (deviceColumnStyles). */
-  button.hb-row.on {
-    background: color-mix(in srgb, var(--wa-primary-bg) 14%, transparent);
-    border-color: color-mix(in srgb, var(--wa-primary-bg) 40%, transparent);
-  }
-  .hb-icon {
-    width: 30px; height: 30px; flex: none; box-sizing: border-box; border-radius: 8px;
-    display: grid; place-items: center; background: var(--wa-field);
-  }
-  .hb-icon svg.ha-mini { width: 14px; height: auto; }
-  /* The device's own color (device-colors.ts), as a tint on its box. */
-  .hb-icon.tinted { background: color-mix(in srgb, var(--c) 16%, transparent); }
-  .hb-row-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .hb-row-name { display: block; font-size: 14.5px; font-weight: 500; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  button.hb-row.on .hb-row-name { font-weight: 600; }
   .hb-row-sub { font-size: 12px; line-height: 1.3; color: var(--wa-muted); overflow-wrap: anywhere; }
-  /* How it stands, one word at the row's end: green words when up to date,
-     a soft amber pill while it waits, grey when asleep. */
-  .hb-row-word { flex: none; font-size: 12.5px; font-weight: 500; white-space: nowrap; color: var(--wa-muted); }
-  .hb-row-word.synced { color: var(--wa-green); }
-  .hb-row-word.waiting, .hb-row-word.rejected { padding: 2px 8px; border-radius: 999px; }
-  .hb-row-word.waiting { color: var(--wa-amber); background: color-mix(in srgb, var(--wa-amber) 13%, transparent); }
-  .hb-row-word.rejected { color: var(--error-color); background: color-mix(in srgb, var(--error-color) 13%, transparent); }
-  .hb-row-word.asleep { color: var(--wa-faint); }
-  /* "3 asleep": the group's asleep devices, folded. */
-  button.hb-sleepers-btn {
-    display: flex; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; padding: 6px 10px; margin-top: 2px;
-    border: 0; border-radius: 10px; background: none; font: inherit; font-size: 13px; color: var(--wa-muted); cursor: pointer; text-align: left;
-  }
-  button.hb-sleepers-btn:hover { background: var(--wa-hover); color: var(--wa-ink); }
-  button.hb-sleepers-btn:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  button.hb-sleepers-btn svg.ui-icon { width: 13px; height: 13px; }
   /* The Library, the whole home's screens: rows like a device's, as links,
      each glyph in its screen's hue as the watch row draws it, under a line
      that says what they are. */
@@ -761,14 +531,6 @@ export const homeStyles = css`
   }
   a.hb-link:hover { background-color: var(--wa-hover); }
   a.hb-link:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  .hb-link-ic { color: var(--h); }
-  .hb-link-ic svg.ui-icon { width: 18px; height: 18px; }
-  .hb-side > .home-small { margin-top: auto; padding: 10px 8px 0; font-size: 11px; }
-
-  /* The picked device. */
-  .hb-main { flex: 999 1 520px; min-width: 0; box-sizing: border-box; padding: 18px clamp(16px, 3vw, 32px) 48px; container-type: inline-size; }
-  .hb-detail { max-width: 1240px; margin: 0; display: flex; flex-direction: column; gap: 18px; }
-  .hb-main > .home-welcome-slot { max-width: 940px; margin: 0 auto 18px; }
   /* Its bar: whose it is and its name, the arrows to the device before and
      after it, Rename and Remove. */
   /* It stays at the top while the device's page scrolls under it, on the
@@ -783,19 +545,6 @@ export const homeStyles = css`
   .hb-crumb b { font-weight: 500; color: var(--wa-ink); overflow-wrap: anywhere; }
   .hb-crumb svg.ui-icon { width: 12px; height: 12px; color: var(--wa-faint); }
   .hb-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  button.hb-step {
-    width: 32px; height: 32px; box-sizing: border-box; border-radius: 999px; display: grid; place-items: center; cursor: pointer;
-    color: var(--wa-label); background: var(--home-card); border: 1px solid var(--wa-line-strong); box-shadow: var(--home-lift);
-  }
-  button.hb-step:hover { background: var(--wa-hover); }
-  button.hb-step:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  button.hb-step svg.ui-icon { width: 14px; height: 14px; }
-  /* The ··· menu: Rename, Copy device address and, last and in red, Remove. */
-  .hb-more { display: inline-flex; }
-  .pop-menu.side-pop.hb-menu { min-width: 200px; }
-  .pop-menu.side-pop.hb-menu .row { flex-direction: row; align-items: center; gap: 9px; font-weight: 500; font-size: 13px; }
-  .hb-menu .row svg.ui-icon { width: 14px; height: 14px; flex: none; color: var(--wa-muted); }
-  .hb-menu .row.danger svg.ui-icon { color: inherit; }
   /* A device's own screens, under its bar: the Settings screen's own row
      style, as wide as its tabs, then at the right the save controls of the
      one on show. */
@@ -813,9 +562,6 @@ export const homeStyles = css`
     background: var(--wa-seg-on); box-shadow: var(--wa-shadow-ctl, none);
   }
   .hb-subnav-end { margin-left: auto; }
-  /* Settings, Rooms or Voice on show: the screen is the device's page, as wide
-     as the page has room for, under the same header and tabs as Overview. */
-  .hb-detail.own { max-width: none; }
   /* The foot bar of a device's own screen is a card as wide as the cards
      over it, not a strip past them. */
   .hb-own { min-width: 0; --cf-out: 0px; --cf-r: var(--wa-r-md); --cf-lift: 0 0 0 1px var(--wa-line), var(--wa-shadow-card, 0 0 transparent); }
@@ -830,8 +576,6 @@ export const homeStyles = css`
      under the header, with the page. */
   .hb-own :is(wa-rooms-editor, wa-voice-editor) { padding-left: 0; padding-right: 0; }
   .hb-own wa-rooms-editor { overflow: visible; --rm-side-top: 76px; }
-  /* The way back to the list, only where the list does not fit beside it. */
-  button.hb-back { display: none; }
   /* The device at the top of its page, small, so its pages and the rest it
      holds below are the page: a stage a hand wide beside its name, its sync
      state and its two counts. The stage is the device standing in a soft
@@ -859,10 +603,6 @@ export const homeStyles = css`
     background: linear-gradient(180deg, color-mix(in srgb, var(--wa-ink) 3%, transparent), transparent);
     border-top: 1px solid color-mix(in srgb, var(--wa-ink) 5%, transparent);
   }
-  .hb-device { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
-  .hb-device svg.ha-art { width: auto; height: 36px; }
-  /* The two counts, each a door to its page: a number and its word. */
-  .hb-calls { display: flex; flex-wrap: wrap; gap: 6px; }
   button.hb-call {
     display: inline-flex; align-items: baseline; gap: 6px; height: 28px; box-sizing: border-box; padding: 0 10px;
     border-radius: 999px; font: inherit; color: var(--wa-ink); cursor: pointer;
@@ -875,105 +615,16 @@ export const homeStyles = css`
   .hb-call-n b.none { color: var(--wa-faint); }
   .hb-call-n span { font-size: 12px; color: var(--wa-muted); }
   button.hb-call:hover .hb-call-n span { color: var(--wa-ink); }
-  /* A big screen at normal zoom: the device a little bigger, and its pages
-     as wide as the room, so they fill it rather than one narrow column. */
-  /* A big screen at normal zoom: its pages as wide as the room, so they
-     fill it rather than one narrow column. */
-  @container (min-width: 1400px) {
-    .hb-detail { max-width: 2200px; }
-    .hb-main > .home-welcome-slot { max-width: 2200px; }
-  }
   /* ── The picked device (mock A2, 2026-12-18) ──
      The list of devices, then the device's page: its name and how it
      stands, three tabs (What's on it, Settings, Setup), then the tab. */
   .hb { flex-wrap: nowrap; }
-  .hb-side { flex: 0 0 280px; max-width: 280px; }
-  .hb-main { flex: 1 1 auto; padding-top: 22px; }
-  .hb-detail { gap: 22px; }
-  .hb-dhero { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 18px; padding-right: 40px; }
-  .hb-dstage {
-    grid-column: 1; grid-row: 1;
-    position: relative; width: 72px; height: 72px; border-radius: 22px; box-sizing: border-box;
-    background: linear-gradient(180deg, var(--wa-stage-top) 0%, var(--wa-stage-bottom) 100%);
-    box-shadow: inset 0 0 0 1px var(--wa-line), 0 14px 28px -18px color-mix(in srgb, var(--c) 60%, transparent);
-  }
-  .hb-dstage .hb-device svg.ha-art { height: 50px; }
-  .hb-dname { grid-column: 2; grid-row: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-  .hb-dname h2 {
-    margin: 0; font-family: var(--wa-head-font, inherit); font-size: 28px; font-weight: 600; line-height: 34px;
-    letter-spacing: -.012em; overflow-wrap: anywhere;
-  }
-  .hb-dstate { display: flex; align-items: center; gap: 7px; font-size: 14.5px; color: var(--wa-ink); }
-  .hb-dstate > span { color: var(--wa-soft, var(--wa-ink)); }
-  .hb-dstate > span b { font-weight: 500; color: var(--wa-ink); }
-  .hb-dstate i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--wa-faint); }
-  .hb-dstate.synced i { background: var(--wa-green); }
-  .hb-dstate.waiting i { background: var(--wa-amber); }
-  .hb-dstate.rejected i { background: var(--error-color); }
-  .hb-dsub { font-size: 13.5px; color: var(--wa-muted); }
-  .hb-dfacts { font-size: 13.5px; color: var(--wa-muted); overflow-wrap: anywhere; }
-  /* The ··· at the right of the name. */
-  .hb-dhero .hb-more { position: absolute; top: 4px; right: 0; }
   .hb-ask-h { margin: 0 0 8px; font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
-  .hb-cend { display: flex; align-items: center; gap: 8px; }
-  /* A narrower window: the list of devices folds to their pictures. */
-  @container hb (max-width: 1179px) and (min-width: 820px) {
-    /* Folded to icons, 76px wide. The list keeps the one layout it has
-       open, so nothing moves when it opens: each icon sits at the same
-       place both ways (its centre 38px in), the words stay on one line and
-       are only faded out, and opening only widens the box (Jesse,
-       2026-12-18: the words wrapped a letter a line while it opened). */
-    .hb .hb-side {
-      flex-basis: 76px; max-width: 76px; padding: 14px 12px; gap: 10px; overflow-x: hidden;
-      transition: flex-basis .18s ease, max-width .18s ease, margin-right .18s ease, box-shadow .18s ease;
-    }
-    .hb .hb-side :is(.hb-person-note, .home-small) { display: none; }
-    /* The head folds to + Pair alone, a round button where the icons are,
-       so a new person finds it with the list folded too. It keeps that one
-       look when the list opens, so it never moves under the pointer. */
-    .hb .hb-side .hb-head { display: flex; padding: 0; }
-    .hb .hb-side .hb-head > :not(.hb-head-top), .hb .hb-side .hb-head-top > h1 { display: none; }
-    .hb .hb-side .hb-head-top { width: 52px; justify-content: center; }
-    .hb .hb-side .hb-head-top .home-btn, .hb .hb-side .hb-head-top .home-btn:hover:not(:disabled) {
-      flex: none; width: 36px; height: 36px; padding: 0; gap: 0; border-radius: 50%; justify-content: center;
-    }
-    .hb .hb-side .hb-head-top .home-btn > span { display: none; }
-    .hb .hb-side .hb-head-top .home-btn svg.ui-icon { width: 16px; height: 16px; }
-    .hb .hb-side :is(.hb-row-name, .hb-row-sub, .hb-person-name, .hb-person-sum, .hb-sleepers-btn > span) {
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal;
-    }
-    .hb .hb-side .hb-person-sum { flex: none; max-width: none; }
-    .hb .hb-side .hb-person { padding-left: 17px; }
-    .hb .hb-side button.hb-sleepers-btn { padding-left: 19px; }
-    .hb .hb-side :is(.hb-row-t, .hb-row-word, .hb-person-name, .hb-person-sum, .hb-sleepers-btn > span) {
-      opacity: 0; transition: opacity .08s ease;
-    }
-    /* Pointed at or tabbed into, the list opens over the page to its full
-       width, names and words and all, so no device is a guess. Its place in
-       the row stays 76px wide, so the page beside it never moves. A short
-       wait first, so a pointer passing over it does not open it. */
-    .hb .hb-side:is(:hover, :focus-within) {
-      flex-basis: 280px; max-width: 280px; margin-right: -204px; z-index: 30;
-      box-shadow: inset -1px 0 0 var(--wa-line), var(--wa-shadow-pop);
-      transition: flex-basis .22s cubic-bezier(.2, .8, .2, 1) .1s, max-width .22s cubic-bezier(.2, .8, .2, 1) .1s,
-        margin-right .22s cubic-bezier(.2, .8, .2, 1) .1s, box-shadow .22s ease .1s;
-    }
-    .hb .hb-side:is(:hover, :focus-within) :is(.hb-row-t, .hb-row-word, .hb-person-name, .hb-person-sum, .hb-sleepers-btn > span) {
-      opacity: 1; transition: opacity .16s ease .16s;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .hb .hb-side, .hb .hb-side :is(.hb-row-t, .hb-row-word, .hb-person-name, .hb-person-sum, .hb-sleepers-btn > span) { transition: none !important; }
-  }
   /* A phone: one pane at a time. The bare tab is the list, a device's
      address the device, with a way back. */
   @container hb (max-width: 819px) {
     .hb { flex-wrap: wrap; }
     .hb > * { flex: 1 1 100%; max-width: none; border: 0; }
-    .hb.at-list > .hb-main { display: none; }
-    .hb.at-main > .hb-side { display: none; }
-    .hb.at-main button.hb-back { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; }
-    .hb-dname h2 { font-size: 24px; line-height: 30px; }
   }
   .hb-lineup.only > .home-title { display: none; }
 
@@ -1075,10 +726,6 @@ export const homeStyles = css`
     .hw-ghost-art { transform: scale(.5); }
     .hw-choices { flex-wrap: nowrap; gap: 14px; }
   }
-  /* Beside the stage: its name and facts, the sync well, then its counts. */
-  /* Under the bar while it shows: the rename field, Remove's question, a
-     note. */
-  .hb-info { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
   /* A watch's two addresses, always under the bar: a slim hairline card of
      two lines with Edit at the right, and the form in its place while it is
      open. */
@@ -1116,7 +763,6 @@ export const homeStyles = css`
   .hb-seen { flex: none; display: flex; align-items: baseline; gap: 4px; padding-left: 8px; border-left: 1px solid var(--wa-line); }
   .hb-seen span { font-size: 12px; color: var(--wa-muted); }
   .hb-seen b { font-size: 12px; font-weight: 400; color: var(--wa-label); }
-  .hb-detail > .home-title { padding: 6px 2px 0; color: var(--wa-muted); }
   /* A door per page, each opening it on this device: a chip in the page's
      section hue, its name, how many it holds, and a line on what it is for. */
   .hb-doors { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(208px, 100%), 1fr)); gap: 10px; margin-top: -6px; }
@@ -1170,7 +816,7 @@ export const homeStyles = css`
   a.hb-door:hover .hb-door-go, button.hb-door:hover .hb-door-go,
   a.hb-door:focus-visible .hb-door-go, button.hb-door:focus-visible .hb-door-go { opacity: 1; transform: none; }
   @media (prefers-reduced-motion: reduce) {
-    button.hb-row, a.hb-link, a.hb-door, button.hb-door, .hb-door-go { transition: none; }
+    a.hb-link, a.hb-door, button.hb-door, .hb-door-go { transition: none; }
     a.hb-door:hover, button.hb-door:hover { transform: none; }
   }
   /* The rename field, the Remove step and the notes, in the detail. */
@@ -1181,6 +827,12 @@ export const homeStyles = css`
   }
   .dev-paired svg { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--wa-green); }
   .dev-paired b { font-weight: 600; color: var(--wa-green); }
+  .dev-note { margin: 0; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--wa-line); font-size: 12.5px; color: var(--wa-muted);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .dev-note.warn { color: var(--wa-amber); border-color: var(--wa-amber-line, var(--wa-line)); }
+  .dev-note.err { color: var(--wa-need); border-color: color-mix(in srgb, var(--wa-need) 40%, var(--wa-line)); }
+  .dev-note button { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--wa-ink); cursor: pointer;
+    text-decoration: underline; text-underline-offset: 2px; }
   .hb-ask {
     display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 14px;
     border: 1px solid color-mix(in srgb, var(--error-color) 45%, var(--wa-line)); background: var(--wa-card);
@@ -1191,9 +843,6 @@ export const homeStyles = css`
   .dev-acts button { height: 32px; padding: 0 14px; border-radius: 999px; }
   .dev-acts button.danger { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
   .dev-acts button.danger svg.ui-icon { width: 14px; height: 14px; }
-  .dev-rename { display: flex; align-items: center; gap: 8px; }
-  .dev-rename input { flex: 1; min-width: 0; height: 32px; box-sizing: border-box; }
-  .dev-rename button { height: 32px; }
   .dev-small { margin: 0; font-size: 11.5px; color: var(--wa-muted); }
   .dev-err { margin: 0; font-size: 12.5px; color: var(--error-color); }
   /* Pair a device: a sheet with the link glyph in a filled teal square, a
@@ -1226,8 +875,6 @@ export const homeStyles = css`
     dialog.pair-dialog > .xfer-body { --xf-pad: 10px 12px 14px; }
   }
   @media (max-width: 720px) {
-    .hb-side { max-width: none; border-right: 0; border-bottom: 1px solid var(--wa-line); }
-    .hb-main { padding: 16px 12px 32px; }
     .hb-name h2 { font-size: 17px; }
   }
   @media (max-width: 640px) {

@@ -6,7 +6,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { boardStackStyles, boardStyles } from "../src/library/board.js";
 import { topBarStyles } from "../src/editor-chrome.js";
 
 const SOURCE = readFileSync(join(__dirname, "..", "src", "panel.ts"), "utf8");
@@ -42,13 +41,6 @@ describe("Back from a design's address", () => {
   });
 });
 
-describe("the way back to the list", () => {
-  it("forgets a focused board once a design opens straight at its own address", () => {
-    const home = method("  private async openFromHome(");
-    expect(home.indexOf("this.listReturn = undefined;")).toBeLessThan(home.indexOf("this.goTo(designPath("));
-    expect(method("  private async openDeviceList(")).toContain("this.listReturn = undefined;");
-  });
-});
 
 describe("the device ticks that wait for Save", () => {
   const flush = method("  private flushDeviceQueue()");
@@ -88,17 +80,6 @@ describe("a board tick's Undo", () => {
     expect(off.indexOf("await this.loadOtherLists();")).toBeLessThan(off.indexOf("reviveRecord"));
     expect(off).toContain("shelfCopyStays = gone?.ok !== true;");
     expect(off).toContain("but the copy under ${UNASSIGNED_LABEL} stays.");
-  });
-});
-
-describe("the Overview", () => {
-  it("draws its plain tables in a board's frame, with Focus as a small icon on each head, as every board does", () => {
-    expect(method("  private renderHomeAllTable(")).toContain("renderPlainBoard({");
-    expect(SOURCE).toContain("Every thing in your home, and the devices it is on. A tick saves at once.</p>");
-    expect(SOURCE).not.toContain("Click a device's name to change its order.");
-    expect(boardStackStyles.cssText).toContain(".bd-fixed .bd-frame.bd-frame");
-    // Focus keeps its button and its name for a screen reader; only its word goes.
-    expect(boardStyles.cssText).toContain(".bd-focus-pill:not(.on) span { display: none; }");
   });
 });
 

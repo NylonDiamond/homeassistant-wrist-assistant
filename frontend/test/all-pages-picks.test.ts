@@ -1,4 +1,4 @@
-// A device tab's Hide here and order: one save of the device's own record,
+// A device's Hide here and order: one save of the device's own record,
 // with only `isHidden` or the order changed. A system page keeps its place,
 // every other key stays as loaded (an old record's `linkId` included: the
 // panel never reads it, and Home Assistant ignores it), and a conflict reads
@@ -6,8 +6,11 @@
 
 import { describe, expect, it } from "vitest";
 
-import { PICKS_ATTEMPTS, changeDevicePicks, changedPicks, picksDirtyText, type PicksIO } from "../src/watch-pages/all-pages-picks.js";
+import { PICKS_ATTEMPTS, changeDevicePicks, changedPicks, onRecord, picksDirtyText, type PicksIO } from "../src/watch-pages/all-pages-picks.js";
 import type { JsonObject } from "../src/watch-pages/model.js";
+import { libraryOf } from "../src/library/model.js";
+import { LIGHTS, PAGE1 } from "./library-fixture.js";
+import { PAGE1_PHONE, kindSummary } from "./library-tab-fake.js";
 
 const SYS = { id: "SYS", name: "Now playing", isSystemPage: true };
 const A = { id: "AAAA", name: "Hall", linkId: "AAAA", items: [{ id: "t1" }] };
@@ -114,5 +117,17 @@ describe("changeDevicePicks", () => {
   it("asks for unsaved edits to be saved first", () => {
     expect(picksDirtyText("pages", "Chen Watch")).toBe("Chen Watch's pages have unsaved edits. Save or discard them first.");
     expect(picksDirtyText("status_pages", "Chen Watch")).toBe("Chen Watch's status pages have unsaved edits. Save or discard them first.");
+  });
+});
+
+describe("onRecord", () => {
+  it("names a page as the device's record does: by page id, which two halves of one page share", () => {
+    const lib = libraryOf(kindSummary());
+    expect(onRecord(lib, "pages", { id: PAGE1_PHONE, hidden: true })).toEqual({ id: PAGE1, hidden: true });
+    expect(onRecord(lib, "pages", { id: LIGHTS, before: PAGE1_PHONE })).toEqual({ id: LIGHTS, before: PAGE1 });
+    expect(onRecord(lib, "pages", { id: PAGE1_PHONE, before: null })).toEqual({ id: PAGE1, before: null });
+    // One the library does not list yet, and a new page, go as they are.
+    expect(onRecord(lib, "pages", { id: "NEW", before: null })).toEqual({ id: "NEW", before: null });
+    expect(onRecord(undefined, "pages", { id: "A", hidden: true })).toEqual({ id: "A", hidden: true });
   });
 });

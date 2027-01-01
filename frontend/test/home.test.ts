@@ -5,8 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { OwnerSummary } from "../src/ha-api.js";
 import catalog from "../src/watch-settings-catalog.json";
-import { IPHONE_SETTINGS_BLURB, countWord, deviceCardTiles, deviceFacts, homeDoorLook, homeGroups, homePageThumbs, homePickOf, homeRowSub, homeStep, needsAttention, pendingWords, seenWords, summaryCounts, tileWord, deviceSheetTabs, watchConfigCount, pickablePages, homeDeviceRows, homeDevices, homeStyles, neverConnected, userGone, USER_GONE_TEXT } from "../src/home.js";
-import { phoneWidgetPlaces } from "../src/home-art.js";
+import { IPHONE_SETTINGS_BLURB, countWord, deviceCardTiles, deviceFacts, homeDoorLook, homeGroups, homePageThumbs, homeStep, needsAttention, pendingWords, seenWords, tileWord, deviceSheetTabs, pickablePages, homeDeviceRows, homeDevices, homeStyles, neverConnected, userGone, USER_GONE_TEXT } from "../src/home.js";
 import { homeSync } from "../src/send-state.js";
 import { shellStyles } from "../src/shell.js";
 
@@ -90,23 +89,6 @@ describe("pickablePages", () => {
   });
 });
 
-describe("watchConfigCount", () => {
-  it("counts the listed pages, never the watch's own system pages", () => {
-    expect(watchConfigCount("pages", { pages: [{ id: "a" }, { id: "b", isSystemPage: true }, { id: "c", isHidden: true }, "junk"] })).toBe(2);
-  });
-
-  it("counts status pages and Control Center controls", () => {
-    expect(watchConfigCount("status_pages", { statusPages: [{}, {}, {}] })).toBe(3);
-    expect(watchConfigCount("control_center", { entities: [{ entityId: "light.a" }] })).toBe(1);
-  });
-
-  it("counts nothing stored as none", () => {
-    expect(watchConfigCount("pages", null)).toBe(0);
-    expect(watchConfigCount("status_pages", {})).toBe(0);
-    expect(watchConfigCount("control_center", { entities: "x" })).toBe(0);
-  });
-});
-
 describe("deviceSheetTabs", () => {
   const labels = (kind: "watch" | "iphone") => deviceSheetTabs(kind).map((t) => t.label);
 
@@ -168,25 +150,6 @@ describe("deviceCardTiles", () => {
     expect(labels("watch").map(tileWord)).toEqual(["Complications", "Pages", "Status"]);
     expect(labels("iphone").map(tileWord)).toEqual(["Widgets"]);
     expect(tileWord("Control Center")).toBe("Controls");
-  });
-});
-
-describe("summaryCounts", () => {
-  const n = (revision: number, items?: number) => ({ revision, delivered_revision: revision, rejected_revision: 0, ...(items === undefined ? {} : { items }) });
-
-  it("reads each watch's items, a kind with no record counting none", () => {
-    const counts = summaryCounts({ owners: { w1: { pages: n(2, 5), status_pages: n(1, 2), behavior: n(3) } } }, ["w1"]);
-    expect(counts.get("w1")).toEqual({ pages: 5, status_pages: 2, control_center: 0 });
-  });
-
-  it("counts none for a watch the summary leaves out, which has no records", () => {
-    const counts = summaryCounts({ owners: { w1: { pages: n(2, 5) } } }, ["w1", "w2"]);
-    expect(counts.get("w2")).toEqual({ pages: 0, status_pages: 0, control_center: 0 });
-  });
-
-  it("says nothing on an integration that sends no counts", () => {
-    expect(summaryCounts({ owners: { w1: { pages: n(2) } } }, ["w1"]).size).toBe(0);
-    expect(summaryCounts({ owners: {} }, ["w1"]).size).toBe(0);
   });
 });
 
@@ -277,35 +240,12 @@ describe("homePickOf and homeStep", () => {
     a: { last_seen_seconds: 900 }, b: { last_seen_seconds: 60 }, c: {},
   };
 
-  it("keeps the device asked for while it is in the list", () => {
-    expect(homePickOf(rows, "c", (id) => seen[id])).toBe("c");
-  });
-
-  it("else picks the device heard from last, a polling watch first, else the first", () => {
-    expect(homePickOf(rows, undefined, (id) => seen[id])).toBe("b");
-    expect(homePickOf(rows, "gone", (id) => ({ ...seen, a: { polling: true } })[id])).toBe("a");
-    expect(homePickOf(rows, undefined, () => undefined)).toBe("a");
-    expect(homePickOf([], undefined, () => undefined)).toBeUndefined();
-  });
-
   it("steps through the list, going round at either end", () => {
     expect(homeStep(rows, "a", 1)).toBe("b");
     expect(homeStep(rows, "c", 1)).toBe("a");
     expect(homeStep(rows, "a", -1)).toBe("c");
     expect(homeStep(rows, "gone", 1)).toBe("a");
     expect(homeStep([], "a", 1)).toBeUndefined();
-  });
-});
-
-describe("homeRowSub", () => {
-  it("says what the device holds, then when it was heard from", () => {
-    expect(homeRowSub("watch", 22, "Seen 1 h ago")).toBe("22 complications · 1 h ago");
-    expect(homeRowSub("watch", 1, "Online now")).toBe("1 complication · Online now");
-    expect(homeRowSub("iphone", 1, undefined)).toBe("1 widget");
-    expect(homeRowSub("iphone", 0, "Never connected")).toBe("0 widgets · Never connected");
-    // Pages lead when the device has them (plan step 6).
-    expect(homeRowSub("watch", 3, "Seen 1 h ago", 4)).toBe("4 pages, 3 complications · 1 h ago");
-    expect(homeRowSub("iphone", 1, undefined, 1)).toBe("1 page, 1 widget");
   });
 });
 
@@ -341,17 +281,6 @@ describe("homeDoorLook", () => {
     const hues = tabs.map((t) => homeDoorLook(t, "watch").hue);
     expect(hues.at(-1)).toBe("var(--wa-hue-grey)");
     expect(hues.filter((h) => h === "var(--wa-hue-grey)")).toHaveLength(1);
-  });
-});
-
-describe("phoneWidgetPlaces", () => {
-  it("pairs two small widgets on one strip, gives a medium the full width, and stops when the screen is full", () => {
-    expect(phoneWidgetPlaces(["small", "small", "medium"])).toEqual([
-      { x: 10, y: 98, w: 34, h: 34 }, { x: 48, y: 98, w: 34, h: 34 }, { x: 10, y: 136, w: 72, h: 34 },
-    ]);
-    expect(phoneWidgetPlaces(["small", "medium"])).toEqual([{ x: 10, y: 98, w: 34, h: 34 }, { x: 10, y: 136, w: 72, h: 34 }]);
-    expect(phoneWidgetPlaces(["large", "small"])).toEqual([{ x: 10, y: 98, w: 72, h: 72 }]);
-    expect(phoneWidgetPlaces([])).toEqual([]);
   });
 });
 
@@ -394,23 +323,16 @@ describe("the shell's and Home's look", () => {
 
   it("draws every Home control with a one pixel outline", () => {
     const text = homeStyles.cssText;
-    for (const sel of ["a.home-btn, button.home-btn {", "button.hb-step {", "a.hb-door, button.hb-door {"]) {
+    for (const sel of ["a.home-btn, button.home-btn {"]) {
       const rule = text.slice(text.indexOf(sel), text.indexOf("}", text.indexOf(sel)));
       expect(rule, sel).toContain("border: 1px solid var(--wa-line-strong)");
     }
   });
 
-  it("draws the tabs bare on the bar, and marks the open one with weight and a filled pill in the main colour", () => {
+  it("draws the tabs bare on the bar, and marks the open one with a mint line", () => {
     const text = shellStyles.cssText;
-    const list = text.slice(text.indexOf(".wa-tabs-list {"), text.indexOf("}", text.indexOf(".wa-tabs-list {")));
-    expect(list).not.toContain("box-shadow");
-    const sel = "a.wa-tab.on, a.wa-tab.on:hover {";
-    const on = text.slice(text.indexOf(sel), text.indexOf("}", text.indexOf(sel)));
-    expect(on).toContain("font-weight: 600");
-    expect(on).toContain("background: var(--wa-primary-bg)");
-    expect(on).toContain("color: var(--wa-primary-ink)");
-    expect(on).not.toContain("--wa-hue");
-    expect(text).toContain("flex-wrap: wrap");
+    expect(text).toMatch(/a\.wa-tab\.on::after \{[^}]*background: var\(--stack-mint\)/);
+    expect(text.slice(text.indexOf(".wa-tabs-list {"), text.indexOf("}", text.indexOf(".wa-tabs-list {")))).not.toContain("box-shadow");
   });
 
   it("titles Home's sections in sentence case, weight 600, as the rest of the panel", () => {
@@ -419,18 +341,6 @@ describe("the shell's and Home's look", () => {
     expect(title).toContain("font-weight: 600");
     expect(title).not.toContain("text-transform: uppercase");
     expect(title).not.toContain("letter-spacing");
-  });
-
-  it("shows every word: a long fact wraps, and only a device row's name keeps to one line", () => {
-    const text = homeStyles.cssText;
-    const rule = (sel: string) => text.slice(text.indexOf(sel), text.indexOf("}", text.indexOf(sel)));
-    // The device list is one line a device (Jesse, 2026-12-18, mock A2): its
-    // name ends in an ellipsis there, and the row's title holds all of it.
-    expect(rule(".hb-row-name {")).toContain("text-overflow: ellipsis");
-    expect(text.split("text-overflow").length - 1).toBe(2);
-    for (const sel of [".hb-row-sub {", ".hb-facts {", ".hb-name h2 {", ".hb-person-name {", ".hb-door-l {"]) {
-      expect(rule(sel), sel).toContain("overflow-wrap: anywhere");
-    }
   });
 });
 

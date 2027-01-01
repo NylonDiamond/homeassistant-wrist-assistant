@@ -96,20 +96,6 @@ export function syncRowWords(d: Pick<SyncPillDevice, "sync" | "waitingFor" | "re
   }
 }
 
-/** A device's one word at the end of its row on the Devices tab (Jesse,
- * 2026-12-18): "Up to date", "Waiting", "Not synced" or "Asleep", with its
- * tone; nothing for a device with nothing to receive yet. The full words
- * (`syncRowWords`) stay in the row's tip. */
-export function syncShortWords(d: Pick<SyncPillDevice, "sync" | "rejected" | "seenSeconds">): { text: string; tone: SyncPillState } | undefined {
-  const state = syncStateOf(d);
-  switch (state) {
-    case "asleep": return { text: "Asleep", tone: state };
-    case "waiting": return { text: (d.rejected?.length ?? 0) > 0 ? NOT_SYNCED_TEXT : "Waiting", tone: state };
-    case "synced": return { text: "Up to date", tone: state };
-    case "idle": return undefined;
-  }
-}
-
 /** "1 day", "15 days". */
 export function asleepDaysWords(days: number): string {
   return `${days} ${days === 1 ? "day" : "days"}`;
@@ -227,7 +213,7 @@ export function renderSyncPill(input: SyncPillInput): TemplateResult | typeof no
   };
   return html`<details class="wa-sync" @toggle=${popoverToggled}>
     <summary class="wa-sync-pill ${s.tone}" title=${s.title} aria-label=${`Sync: ${s.label}${s.more === "" ? "" : ` ${s.more}`}. ${s.title}`}>
-      <i class="wa-sync-dot" aria-hidden="true"></i><span>${s.label}</span>${s.more === "" ? nothing : html`<span class="wa-sync-more">${s.more}</span>`}<svg class="wa-sync-chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 4l2.5 2.5L7.5 4"/></svg>
+      <i class="wa-sync-dot" aria-hidden="true"></i><span class="wa-sync-label">${s.label}</span>${s.waiting === 0 ? nothing : html`<span class="wa-sync-n" aria-hidden="true">${s.waiting}</span>`}${s.more === "" ? nothing : html`<span class="wa-sync-more">${s.more}</span>`}<svg class="wa-sync-chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 4l2.5 2.5L7.5 4"/></svg>
     </summary>
     <div class="wa-sync-pop" role="group" aria-label="Sync, by device">
       <div class="wa-sync-head"><b>Sync</b><span>${devices.length} ${devices.length === 1 ? "device" : "devices"}</span></div>
@@ -249,6 +235,8 @@ function popoverToggled(e: Event): void {
   };
   const key = (ev: KeyboardEvent) => {
     if (ev.key !== "Escape") return;
+    // The page under it has an Escape of its own.
+    ev.preventDefault();
     details.open = false;
     details.querySelector("summary")?.focus();
   };
@@ -286,6 +274,7 @@ export const syncPillStyles = css`
   .wa-sync-pill:hover { filter: brightness(1.12); }
   .wa-sync-pill > .wa-sync-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
   .wa-sync-more { color: var(--wa-muted); font-weight: 500; }
+  .wa-sync-n { display: none; }
   .wa-sync-chev { width: 12px; height: 12px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: transform .12s ease-out; }
   details.wa-sync[open] .wa-sync-chev { transform: rotate(180deg); }
   .wa-sync-pop {
@@ -323,7 +312,8 @@ export const syncPillStyles = css`
   .wa-sync-foot { margin: 6px 0 0; padding: 8px 8px 4px; border-top: 1px solid var(--wa-line); font-size: 11.5px; line-height: 1.4; color: var(--wa-muted); }
   /* A phone: the pill keeps its dot and its count only. */
   @media (max-width: 480px) {
-    .wa-sync-more { display: none; }
+    .wa-sync-more, .wa-sync-label { display: none; }
+    .wa-sync-n { display: inline; }
     .wa-sync-pop { position: fixed; top: 52px; left: 12px; right: 12px; width: auto; }
   }
 `;

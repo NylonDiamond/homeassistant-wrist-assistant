@@ -10,11 +10,10 @@
 // unticked. A dash is a device the thing does not fit. Under a box, a small
 // word says what is special there: "skips 2", "hidden", "1st page".
 //
-// Each column head has one Focus pill: it focuses that column, and the host
-// then lists that device's things first, in its order, and lights the
-// column. The rows and their words are the host's; this file only draws
-// them, so the table, its sticky first column and its focus look are the
-// same on every tab.
+// Each column head is the device: its shape and its name, and a click opens
+// that device's own page, where its things stand in its order. The rows and
+// their words are the host's; this file only draws them, so the table and its
+// sticky first column are the same on every tab.
 //
 // The heads are their own row over the table (2026-10-31 review, fix 2). A
 // table that scrolls sideways is a scroller of its own, so a head inside it
@@ -26,7 +25,7 @@ import { css, html, nothing, render, svg, unsafeCSS, type ReactiveController, ty
 import { deviceIcon } from "../page-kind.js";
 import { type UiIconName, uiIcon } from "../ui-icons.js";
 import { setupMoveNeedsUpdate } from "../version.js";
-import { type LinkDevice, deviceWordOf } from "../watch-pages/devices.js";
+import { type LinkDevice } from "../watch-pages/devices.js";
 import { TICK_MARK, type TickAsk, type TickChip, type TickNoteKind, renderTickAsk } from "./ticks.js";
 
 /** How a list tab shows its things: the board, or one card each. */
@@ -97,11 +96,6 @@ function phoneNarrow(): boolean {
   }
 }
 
-/** A device's own screens, one click away from its focused column. */
-export type DeviceOwnScreen = "settings" | "rooms" | "voice";
-
-export const DEVICE_OWN_LABELS: Readonly<Record<DeviceOwnScreen, string>> = { settings: "Settings", rooms: "Rooms", voice: "Voice" };
-
 /** How long "Saved" shows beside the head after a box's write lands. */
 export const SAVED_FLASH_MS = 1800;
 
@@ -124,10 +118,14 @@ export const BOARD_SMALL_SCALE = 0.8;
  * again when that, or its picture scale, changes. */
 export class WideWatch implements ReactiveController {
   wide = false;
+  /** The host's width, in CSS pixels; 0 until it is measured. */
+  width = 0;
   private scale = 1;
   private seen?: ResizeObserver;
 
-  constructor(private readonly host: ReactiveControllerHost & HTMLElement) {
+  /** With `follow`, the host draws again on every change of its width: its
+   * pictures are cut to its columns. */
+  constructor(private readonly host: ReactiveControllerHost & HTMLElement, private readonly follow = false) {
     host.addController(this);
   }
 
@@ -137,7 +135,9 @@ export class WideWatch implements ReactiveController {
       const width = entries[0]?.contentRect.width ?? 0;
       const wide = width >= BOARD_WIDE_PX;
       const scale = width >= BOARD_HUGE_PX ? BOARD_HUGE_SCALE : wide ? BOARD_WIDE_SCALE : width >= BOARD_MID_PX ? BOARD_MID_SCALE : width > 0 && width < BOARD_SMALL_PX ? BOARD_SMALL_SCALE : 1;
-      if (wide === this.wide && scale === this.scale) return;
+      const moved = this.follow && Math.floor(width) !== this.width;
+      this.width = Math.floor(width);
+      if (wide === this.wide && scale === this.scale && !moved) return;
       this.wide = wide;
       this.scale = scale;
       this.host.requestUpdate();
@@ -156,19 +156,19 @@ export class WideWatch implements ReactiveController {
   }
 }
 
-/** Board or Cards, in a list tab's head. `many` names what is listed. */
+/** Pictures (cards) or Who has what (the board), over a list tab's things. `many` names what is listed. */
 export function renderViewSwitch(view: ListView, onPick: (view: ListView) => void, many: string): TemplateResult {
   const opt = (v: ListView, label: string, title: string) => html`<button type="button" class="bd-view-opt ${view === v ? "on" : ""}"
-    aria-pressed=${view === v ? "true" : "false"} title=${title} @click=${() => { if (view !== v) onPick(v); }}>${uiIcon(v === "board" ? "checklist" : "grid")}<span>${label}</span></button>`;
+    aria-pressed=${view === v ? "true" : "false"} title=${title} @click=${() => { if (view !== v) onPick(v); }}>${label}</button>`;
   return html`<span class="bd-view" role="group" aria-label=${`How to show the ${many}`}>
-    ${opt("board", "Board", `Every ${many.replace(/s$/, "")} as a row, every device as a column`)}${opt("cards", "Cards", `Every ${many.replace(/s$/, "")} as a card with its picture`)}
+    ${opt("cards", "Pictures", `Every ${many.replace(/s$/, "")} with its picture`)}${opt("board", "Who has what", `Every ${many.replace(/s$/, "")} as a row, every device as a column`)}
   </span>`;
 }
 
-/** Compact or Large, beside Board or Cards. */
+/** Compact or Large, beside the board's own switch. */
 export function renderDensitySwitch(density: BoardDensity, onPick: (density: BoardDensity) => void): TemplateResult {
   const opt = (d: BoardDensity, label: string, title: string, icon: TemplateResult) => html`<button type="button" class="bd-view-opt ${density === d ? "on" : ""}"
-    aria-pressed=${density === d ? "true" : "false"} title=${title} @click=${() => { if (density !== d) onPick(d); }}>${icon}<span>${label}</span></button>`;
+    aria-pressed=${density === d ? "true" : "false"} aria-label=${label} title=${`${label}: ${title.charAt(0).toLowerCase()}${title.slice(1)}`} @click=${() => { if (density !== d) onPick(d); }}>${icon}<span>${label}</span></button>`;
   return html`<span class="bd-view bd-density" role="group" aria-label="How big the rows are">
     ${opt("compact", "Compact", "Small rows, so more fit on one screen. Hover a picture to see it big.", COMPACT_ICON)}${opt("large", "Large", "Big rows with big pictures", LARGE_ICON)}
   </span>`;
@@ -177,10 +177,7 @@ export function renderDensitySwitch(density: BoardDensity, onPick: (density: Boa
 const icon16 = (body: ReturnType<typeof svg>): TemplateResult => html`<svg class="bd-i" viewBox="0 0 16 16" aria-hidden="true">${body}</svg>`;
 const COMPACT_ICON = icon16(svg`<path d="M2.5 3.5h11M2.5 6.5h11M2.5 9.5h11M2.5 12.5h11"/>`);
 const LARGE_ICON = icon16(svg`<rect x="2.5" y="2.5" width="11" height="4.6" rx="1.2"/><rect x="2.5" y="9" width="11" height="4.6" rx="1.2"/>`);
-const CROSSHAIR_ICON = icon16(svg`<circle cx="8" cy="8" r="4.6"/><path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3"/><circle class="bd-i-dot" cx="8" cy="8" r="1"/>`);
-const CLOSE_ICON = icon16(svg`<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>`);
 const ARROW_ICON = icon16(svg`<path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5"/>`);
-const EYE_ICON = icon16(svg`<path d="M1.6 8s2.4-4.3 6.4-4.3S14.4 8 14.4 8s-2.4 4.3-6.4 4.3S1.6 8 1.6 8z"/><circle cx="8" cy="8" r="1.9"/>`);
 
 /** One device across the top. */
 export interface BoardColumn {
@@ -227,9 +224,6 @@ export interface BoardCell {
   /** Drawn greyed, with no dash: this kind of thing never goes on this kind
    * of device. The section's `note` says so once. */
   grey?: boolean;
-  /** Where the row comes on the focused device, in the focused column's
-   * ticked box (1, 2, 3...). */
-  order?: number;
   /** A short word under the box ("skips 2", "1st page"), and its tooltip. */
   note?: string;
   noteTitle?: string;
@@ -237,21 +231,6 @@ export interface BoardCell {
   noteWarn?: boolean;
   /** A click on the box: what the chip's `next` asks for. */
   onPick?: (on: boolean) => void;
-  /** Hide here, in a focused column on one of its device's pages. */
-  eye?: { hidden: boolean; busy: boolean; title: string; onToggle: () => void };
-}
-
-/** Drag and keyboard moves on a focused device's rows. */
-export interface BoardDrag {
-  on: boolean;
-  dragging: boolean;
-  over: boolean;
-  below: boolean;
-  onStart: (e: DragEvent) => void;
-  onOver: (e: DragEvent) => void;
-  onDrop: (e: DragEvent) => void;
-  onEnd: () => void;
-  onKey: (e: KeyboardEvent) => void;
 }
 
 /** One thing down the side. */
@@ -266,11 +245,8 @@ export interface BoardRow {
   onOpen: (e: MouseEvent) => void;
   /** One cell per column, in column order. */
   cells: BoardCell[];
-  /** Drawn dimmed: not on the focused device. */
-  dim?: boolean;
   /** Multi select's box before the name. */
   select?: { picked: boolean; disabled: boolean; label: string; onPick: (e: MouseEvent) => void };
-  drag?: BoardDrag;
   /** Small buttons after the name (a menu no device uses: Delete), out only
    * on the row under the pointer or the keyboard. */
   actions?: TemplateResult;
@@ -312,6 +288,8 @@ export interface BoardMenuItem {
   label: string;
   title?: string;
   disabled?: boolean;
+  /** Takes something away. */
+  danger?: boolean;
   onPick: () => void;
 }
 
@@ -328,10 +306,8 @@ export interface BoardLegend {
   tick: string;
   /** The box is a round dot: a device uses one of these. */
   round?: boolean;
-  /** After Focus's crosshair: "See a device's order and drag it". */
-  focus: string;
-  /** After the eye, on a board that has one: "Hidden there, keeps its place". */
-  eye?: string;
+  /** After a small arrow: "Opens that device". */
+  device: string;
   /** "Saves at once, with Undo". */
   saves: string;
 }
@@ -342,51 +318,43 @@ export interface BoardInput {
   /** The first column's head: "Page", "Status page", "Menu". */
   thing: string;
   columns: readonly BoardColumn[];
-  /** The focused device, by owner id. */
-  focus?: string;
-  /** A click on a Focus pill: focus that device, or undefined for all. */
-  onFocus: (ownerId: string | undefined) => void;
-  /** A Focus pill's tooltip, for a device not focused. */
-  focusTitle: (device: LinkDevice) => string;
+  /** A click on a column's head: that device's own page. */
+  onDevice: (ownerId: string) => void;
+  /** A head's tooltip. */
+  deviceTitle: (device: LinkDevice) => string;
   sections: readonly BoardSection[];
   /** A big screen (`WideWatch`): bigger type and a roomier first column, in
    * Large only. */
   wide?: boolean;
   /** Compact or Large; the browser's (`boardDensity`) when not given. */
   density?: BoardDensity;
-  /** The focused column numbers its ticks: the device keeps an order. */
-  ordered?: boolean;
   /** The line under the heads. None when not given. */
   legend?: BoardLegend;
   /** Drawn in the sticky strip, over the heads (Multi select's bar). */
   pinned?: TemplateResult;
 }
 
-/** Whether two owner ids name one device. */
-const same = (a: string | undefined, b: string | undefined): boolean => a !== undefined && b !== undefined && a.toUpperCase() === b.toUpperCase();
-
 export function renderBoard(input: BoardInput): TemplateResult {
   const span = input.columns.length + 1;
-  const focusAt = input.columns.findIndex((c) => same(c.device.ownerId, input.focus));
   const density = input.density ?? boardDensity();
   const wide = input.wide === true && density === "large";
-  return html`<wa-board-frame class="bd-frame ${density} ${focusAt >= 0 ? "focused" : ""} ${wide ? "wide" : ""}" style=${`--bd-n:${input.columns.length}`} data-n=${input.columns.length}>
+  return html`<wa-board-frame class="bd-frame ${density} ${wide ? "wide" : ""}" style=${`--bd-n:${input.columns.length}`} data-n=${input.columns.length}>
     <div class="bd-pin">
       ${input.pinned ?? nothing}
       <div class="bd-head-scroll">
         <div class="bd-head" role="group" aria-label="Devices">
           <div class="bd-hthing">${input.thing}</div>
-          ${input.columns.map((col) => renderHead(col, same(col.device.ownerId, input.focus), input))}
+          ${input.columns.map((col) => renderHead(col, input))}
         </div>
       </div>
       <button type="button" class="bd-more" hidden><span class="bd-more-t"></span>${ARROW_ICON}</button>
     </div>
     ${input.legend === undefined ? nothing : renderLegend(input.legend)}
     <div class="bd-scroll">
-      <table class="bd ${density} ${focusAt >= 0 ? "focused" : ""} ${wide ? "wide" : ""}" aria-label=${input.label}>
+      <table class="bd ${density} ${wide ? "wide" : ""}" aria-label=${input.label}>
         <thead class="bd-thead"><tr>
           <th scope="col" class="bd-thing"><span class="bd-sr">${input.thing}</span></th>
-          ${input.columns.map((col, i) => html`<th scope="col" class="bd-col ${i === focusAt ? "on" : ""}"><span class="bd-sr">${col.device.name}</span></th>`)}
+          ${input.columns.map((col) => html`<th scope="col" class="bd-col"><span class="bd-sr">${col.device.name}</span></th>`)}
         </tr></thead>
         ${input.sections.map((section) => html`<tbody class="bd-sect-body" data-section=${section.key}>
           ${section.title === undefined ? nothing : html`<tr class="bd-sect"><th colspan=${span} scope="colgroup">
@@ -398,7 +366,7 @@ export function renderBoard(input: BoardInput): TemplateResult {
             ? html`<tr class="bd-none"><td colspan=${span}>${section.empty}</td></tr>`
             : section.rows.map((row, i) => html`${row.group !== undefined && row.group !== section.rows[i - 1]?.group
               ? renderGroup(row.group, row.groupMark, section.rows.slice(i).findIndex((r) => r.group !== row.group), section.rows.length - i, span)
-              : nothing}${renderRow(row, input, focusAt, span, density)}`)}
+              : nothing}${renderRow(row, input, span, density)}`)}
         </tbody>`)}
       </table>
     </div>
@@ -407,79 +375,13 @@ export function renderBoard(input: BoardInput): TemplateResult {
   </wa-board-frame>`;
 }
 
-/**
- * A small table in a board's frame, for what has nothing to tick: the same heads
- * and column tracks as a board, so it lines up with the boards around it and
- * scrolls sideways the same way, with no count or Focus in its heads. `body` is
- * the table's own rows, each with a `.bd-thing` and a `.bd-cell` per column.
- */
-export function renderPlainBoard(input: {
-  label: string;
-  thing: string;
-  columns: readonly Pick<BoardColumn, "device" | "color">[];
-  body: unknown;
-}): TemplateResult {
-  const density = boardDensity();
-  return html`<wa-board-frame class="bd-frame ${density}" style=${`--bd-n:${input.columns.length}`} data-n=${input.columns.length}>
-    <div class="bd-pin">
-      <div class="bd-head-scroll">
-        <div class="bd-head" role="group" aria-label="Devices">
-          <div class="bd-hthing">${input.thing}</div>
-          ${input.columns.map((col) => html`<div class="bd-hcol" style=${col.color === undefined ? nothing : `--dc:${col.color}`}>${renderHeadName(col.device)}</div>`)}
-        </div>
-      </div>
-      <button type="button" class="bd-more" hidden><span class="bd-more-t"></span>${ARROW_ICON}</button>
-    </div>
-    <div class="bd-scroll">
-      <table class="bd ${density}" aria-label=${input.label}>
-        <thead class="bd-thead"><tr>
-          <th scope="col" class="bd-thing"><span class="bd-sr">${input.thing}</span></th>
-          ${input.columns.map((col) => html`<th scope="col" class="bd-col"><span class="bd-sr">${col.device.name}</span></th>`)}
-        </tr></thead>
-        ${input.body}
-      </table>
-    </div>
-    <div class="bd-peek" hidden aria-hidden="true"></div>
-    <div class="bd-pop" hidden></div>
-  </wa-board-frame>`;
-}
-
-/** A device's name, under its colour dot (`.bd-hcol::before`). */
-function renderHeadName(d: LinkDevice): TemplateResult {
-  return html`<span class="bd-col-top" title=${d.name}><span class="bd-col-name">${d.name}</span></span>`;
-}
-
-/** The quiet line under the heads: a small key for a box, Focus and the
- * eye, and that a tick needs no Save. */
+/** The quiet line under the heads: a small key for a box and a
+ * device's name, and that a tick needs no Save. */
 function renderLegend(legend: BoardLegend): TemplateResult {
   return html`<div class="bd-legend">
     <span><span class="bd-legend-box ${legend.round === true ? "rd" : ""}" aria-hidden="true">${legend.round === true ? nothing : TICK_MARK}</span> ${legend.tick}</span>
-    <span>${CROSSHAIR_ICON} ${legend.focus}</span>
-    ${legend.eye === undefined ? nothing : html`<span>${EYE_ICON} ${legend.eye}</span>`}
+    <span>${ARROW_ICON} ${legend.device}</span>
     <span>${legend.saves}</span>
-  </div>`;
-}
-
-/** A focused device's banner over its board: which device comes first, what
- * it has, its own screens, and the way back to every device. */
-export function renderFocusBanner(banner: {
-  device: LinkDevice;
-  color: string | undefined;
-  /** After the name: "9 pages, in the order the watch shows them". */
-  text: string;
-  /** Open one of the device's own screens; no links when not given. */
-  onOwn?: (screen: DeviceOwnScreen) => void;
-  onAll: () => void;
-}): TemplateResult {
-  const { device } = banner;
-  const own: DeviceOwnScreen[] = device.kind === "watch" ? ["settings", "rooms", "voice"] : ["settings", "rooms"];
-  const onOwn = banner.onOwn;
-  return html`<div class="bd-focus" style=${banner.color === undefined ? nothing : `--dc:${banner.color}`}>
-    <span class="bd-focus-glyph" aria-hidden="true">${uiIcon(deviceIcon(device))}</span>
-    <span class="bd-focus-t"><b>Showing ${device.name} first</b><span class="bd-focus-sep" aria-hidden="true">·</span><span>${banner.text}</span></span>
-    ${onOwn === undefined ? nothing : html`<span class="bd-focus-own">Also on this ${deviceWordOf(device)}:
-      ${own.map((screen) => html`<button type="button" class="bd-link" @click=${() => onOwn(screen)}>${DEVICE_OWN_LABELS[screen]}</button>`)}</span>`}
-    <button type="button" class="bd-focus-all" @click=${() => banner.onAll()}>${uiIcon("grid")}<span>Show every device</span></button>
   </div>`;
 }
 
@@ -492,42 +394,30 @@ function renderGroup(group: string, mark: BoardRow["groupMark"], ends: number, l
   </th></tr>`;
 }
 
-/** A device's head: its name, how many it has, and its one Focus pill. */
-function renderHead(col: BoardColumn, focused: boolean, input: BoardInput): TemplateResult {
+/** A device's head: its shape over its name, which opens its page, and how
+ * many of these it has. */
+function renderHead(col: BoardColumn, input: BoardInput): TemplateResult {
   const d = col.device;
   const blocked = col.blocked;
-  return html`<div class="bd-hcol ${focused ? "on" : ""}" style=${col.color === undefined ? nothing : `--dc:${col.color}`}>
-    ${renderHeadName(d)}
+  return html`<div class="bd-hcol" style=${col.color === undefined ? nothing : `--dc:${col.color}`}>
+    <button type="button" class="bd-dev" title=${`${d.name}. ${input.deviceTitle(d)}`} @click=${() => input.onDevice(d.ownerId)}>
+      <span class="bd-dev-ic" aria-hidden="true">${uiIcon(deviceIcon(d))}</span><span class="bd-col-name">${d.name}</span></button>
     ${blocked === undefined ? nothing : html`<button type="button" class="bd-upd" title=${blocked.text} aria-label=${`${blocked.badge}. ${blocked.text}`}
       @click=${(e: Event) => frameOf(e)?.openNote(e.currentTarget as HTMLElement, blocked.text)}>${blocked.badge}${uiIcon("info")}</button>`}
-    <span class="bd-col-sub"><span class="bd-col-n">${col.count}</span>
-      <button type="button" class="bd-focus-pill ${focused ? "on" : ""}" aria-pressed=${focused ? "true" : "false"}
-        aria-label=${focused ? `Stop focusing ${d.name}` : `Focus ${d.name}`}
-        title=${focused ? "Show every device" : input.focusTitle(d)}
-        @click=${() => input.onFocus(focused ? undefined : d.ownerId)}>${focused ? html`<span>Focused</span>${CLOSE_ICON}` : html`${CROSSHAIR_ICON}<span>Focus</span>`}</button></span>
+    <span class="bd-col-n">${col.count}</span>
   </div>`;
 }
 
-function renderRow(row: BoardRow, input: BoardInput, focusAt: number, span: number, density: BoardDensity): TemplateResult {
+function renderRow(row: BoardRow, input: BoardInput, span: number, density: BoardDensity): TemplateResult {
   const columns = input.columns;
-  const ordered = input.ordered === true && focusAt >= 0;
-  const drag = row.drag;
-  const cls = `bd-row ${row.dim ? "dim" : ""} ${row.select?.picked ? "picked" : ""} ${drag?.dragging ? "dragging" : ""} ${drag?.over ? "drag-over" : ""} ${drag?.below ? "below" : ""}`;
+  const cls = `bd-row ${row.select?.picked ? "picked" : ""}`;
   const peek = density === "compact" ? row.peek : undefined;
   const show = (at: Element) => { if (peek !== undefined) frameOf({ currentTarget: at })?.showPeek(at, () => renderPeekCard(row, peek())); };
   const hide = (e: Event) => { if (peek !== undefined) frameOf(e)?.hidePeek(); };
   const more = row.more;
-  const main = html`<tr class=${cls} data-row=${row.key} draggable=${drag?.on ? "true" : "false"}
-    @dragstart=${(e: DragEvent) => drag?.onStart(e)}
-    @dragover=${(e: DragEvent) => drag?.onOver(e)}
-    @drop=${(e: DragEvent) => drag?.onDrop(e)}
-    @dragend=${() => drag?.onEnd()}
-    @keydown=${(e: KeyboardEvent) => drag?.onKey(e)}>
+  const main = html`<tr class=${cls} data-row=${row.key}>
     <th scope="row" class="bd-thing">
       <span class="bd-thing-in">
-        ${drag === undefined
-          ? ordered ? html`<span class="bd-grip none" aria-hidden="true">${uiIcon("grip")}</span>` : nothing
-          : html`<span class="bd-grip" aria-hidden="true" title=${drag.on ? "Drag to order" : ""}>${uiIcon("grip")}</span>`}
         ${row.select === undefined ? nothing : html`<input type="checkbox" class="pk-card-pick" .checked=${row.select.picked}
           ?disabled=${row.select.disabled} aria-label=${row.select.label}
           @click=${(e: MouseEvent) => { e.stopPropagation(); row.select!.onPick(e); }} />`}
@@ -546,11 +436,11 @@ function renderRow(row: BoardRow, input: BoardInput, focusAt: number, span: numb
         </span>`}
       </span>
     </th>
-    ${columns.map((col, i) => renderCell(row, row.cells[i], col, i === focusAt, ordered, input.legend?.eye !== undefined))}
+    ${columns.map((col, i) => renderCell(row, row.cells[i], col))}
   </tr>`;
   const under = row.ask !== undefined || row.note !== undefined || row.under !== undefined;
   if (!under) return main;
-  return html`${main}<tr class="bd-under ${row.dim ? "dim" : ""}"><td colspan=${span}>
+  return html`${main}<tr class="bd-under"><td colspan=${span}>
     ${row.ask === undefined ? nothing : renderTickAsk(row.ask)}
     ${row.note === undefined ? nothing : row.note.kind === "ok"
       ? html`<p class="lt-note ok" role="status">${row.note.text}</p>`
@@ -559,20 +449,18 @@ function renderRow(row: BoardRow, input: BoardInput, focusAt: number, span: numb
   </td></tr>`;
 }
 
-function renderCell(row: BoardRow, cell: BoardCell | undefined, col: BoardColumn, focused: boolean, ordered: boolean, eyes: boolean): TemplateResult {
+function renderCell(row: BoardRow, cell: BoardCell | undefined, col: BoardColumn): TemplateResult {
   const style = col.color === undefined ? nothing : `--dc:${col.color}`;
   const chip = cell?.chip;
   if (chip === undefined) {
     const why = cell?.dashTitle ?? `Does not fit ${col.device.name}`;
-    return html`<td class="bd-cell ${focused ? "on" : ""} ${cell?.grey ? "grey" : ""}" style=${style}>
+    return html`<td class="bd-cell ${cell?.grey ? "grey" : ""}" style=${style}>
       <span class=${cell?.grey ? "bd-grey" : "bd-dash"} role="img" aria-label=${why} title=${why}></span>
     </td>`;
   }
   const round = chip.shape === "round";
-  // The focused column's boxes line up whichever rows have a number or an eye.
-  const slots = focused && ordered;
-  return html`<td class="bd-cell ${focused ? "on" : ""}" style=${style}>
-    <span class="bd-cell-in ${slots ? "slots" : ""}">
+  return html`<td class="bd-cell" style=${style}>
+    <span class="bd-cell-in">
       <button type="button" role="checkbox" class="bd-box ${chip.on ? "ticked" : ""} ${round ? "rd" : ""} ${chip.busy ? "busy" : ""} ${chip.stuck === undefined ? "" : "stuck"} ${chip.hidden ? "dim" : ""}"
         title=${chip.title} aria-label=${`${row.name} on ${chip.name}`}
         aria-checked=${chip.on ? "true" : "false"} aria-disabled=${chip.next === undefined ? "true" : "false"}
@@ -581,10 +469,6 @@ function renderCell(row: BoardRow, cell: BoardCell | undefined, col: BoardColumn
           // A box asks for nothing while busy, locked, or a used menu's dot.
           if (chip.next !== undefined) cell?.onPick?.(chip.next);
         }}><span class="bd-mark" aria-hidden="true">${chip.on && !round ? TICK_MARK : nothing}</span></button>
-      ${slots ? html`<span class="bd-ord" title=${cell?.order === undefined ? nothing : `Number ${cell.order} on ${chip.name}`}>${cell?.order ?? nothing}</span>` : nothing}
-      ${cell?.eye === undefined ? (slots && eyes ? html`<span class="bd-no-eye" aria-hidden="true"></span>` : nothing) : html`<button type="button" class="bd-eye ${cell.eye.hidden ? "hid" : ""}" ?disabled=${cell.eye.busy}
-        title=${cell.eye.title} aria-label=${cell.eye.title} aria-pressed=${cell.eye.hidden ? "true" : "false"}
-        @click=${(e: Event) => { e.stopPropagation(); cell.eye!.onToggle(); }}>${uiIcon(cell.eye.hidden ? "hide" : "show")}</button>`}
     </span>
     ${chip.hidden && cell?.note === undefined ? html`<em class="bd-note">hidden</em>` : nothing}
     ${cell?.note === undefined ? nothing : html`<em class="bd-note ${cell.noteWarn ? "warn" : ""}" title=${cell.noteTitle ?? nothing}>${cell.note}</em>`}
@@ -880,7 +764,7 @@ export const boardStyles = css`
      the device columns share the rest, so a row's box is beside its name. */
   wa-board-frame { display: block; position: relative; min-width: 0; }
   .bd-frame {
-    --bd-ground: var(--wa-card); --bd-col-w: 104px; --bd-min-first: 220px;
+    --bd-ground: var(--wa-card); --bd-col-w: 104px; --bd-min-first: 272px;
     --bd-first-track: minmax(0, 1fr); --bd-col-track: var(--bd-col-w);
     --bd-first-w: auto; --bd-cell-w: var(--bd-col-w);
     --bd-width-min: calc(var(--bd-min-first) + var(--bd-n, 0) * var(--bd-col-w));
@@ -912,35 +796,22 @@ export const boardStyles = css`
     position: sticky; left: 0; z-index: 2; display: flex; align-items: flex-end; padding: 12px 14px 10px;
     background: var(--wa-card); font-size: 12.5px; font-weight: 600; color: var(--wa-ink); opacity: .8;
   }
-  /* A device's head: its colour dot, its name, then its count with Focus as
-     a small icon beside it. */
+  /* A device's head: its shape over its name, one button to its page, then
+     how many of these it has. */
   .bd-hcol {
-    display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; min-width: 0;
-    padding: 12px 4px 10px; box-sizing: border-box; text-align: center; color: var(--wa-ink);
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; min-width: 0;
+    padding: 8px 4px 10px; box-sizing: border-box; text-align: center; color: var(--wa-ink);
   }
-  .bd-hcol::before { content: ""; flex: none; width: 10px; height: 10px; margin-bottom: 2px; border-radius: 50%; background: var(--dc, var(--wa-muted)); }
-  .bd-hcol.on { background: color-mix(in srgb, var(--dc, var(--wa-accent)) 14%, var(--wa-card)); }
+  .bd-dev {
+    display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; padding: 6px 6px 4px; box-sizing: border-box;
+    border: 0; border-radius: 9px; background: none; font: inherit; color: inherit; cursor: pointer;
+  }
+  .bd-dev:hover { background: var(--wa-hover); }
+  .bd-dev:focus-visible { outline: none; box-shadow: var(--wa-ring); }
+  .bd-dev-ic { display: inline-flex; color: var(--wa-muted); }
+  .bd-dev-ic svg { width: 18px; height: 18px; }
+  .bd-dev:hover .bd-dev-ic { color: var(--wa-ink); }
   .bd-i { display: block; width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .bd-i .bd-i-dot { fill: currentColor; stroke: none; }
-  /* One action on every column: bring this device to the front. */
-  .bd-focus-pill {
-    display: inline-flex; align-items: center; gap: 4px; height: 21px; padding: 0 8px 0 6px; box-sizing: border-box; flex: none;
-    border-radius: 14px; border: 1px solid var(--wa-line-strong); background: none; font: inherit; font-size: 11.5px; font-weight: 600;
-    color: var(--wa-ink); cursor: pointer; white-space: nowrap;
-  }
-  .bd-focus-pill .bd-i { width: 12px; height: 12px; }
-  .bd-focus-pill:hover { background: var(--wa-hover); }
-  .bd-focus-pill:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  .bd-focus-pill.on { padding: 0 6px 0 9px; border-color: var(--dc, var(--wa-ink)); background: var(--dc, var(--wa-ink)); color: var(--wa-card); }
-  .bd-focus-pill.on:hover { filter: brightness(1.08); }
-  /* Not focused: the crosshair alone, faint until the head is pointed at.
-     Its name stays for a screen reader (aria-label). */
-  .bd-focus-pill:not(.on) {
-    width: 20px; height: 20px; padding: 0; justify-content: center; border: 0; border-radius: 50%;
-    color: var(--wa-muted); opacity: .6;
-  }
-  .bd-focus-pill:not(.on) span { display: none; }
-  .bd-hcol:hover .bd-focus-pill, .bd-focus-pill:focus-visible { opacity: 1; color: var(--wa-ink); }
   .bd-upd {
     display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px; box-sizing: border-box; flex: none;
     border-radius: 999px; font: inherit; font-size: 10.5px; font-weight: 600; white-space: nowrap; cursor: pointer;
@@ -967,7 +838,7 @@ export const boardStyles = css`
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
     mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
   }
-  /* What a box, Focus and the eye do, once, under the heads. */
+  /* What a box and a head do, once, under the heads. */
   .bd-legend {
     display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 32px; padding: 6px 14px; box-sizing: border-box;
     border-bottom: 1px solid var(--wa-line); font-size: 12px; color: var(--wa-muted);
@@ -997,13 +868,11 @@ export const boardStyles = css`
      board reads as one surface under a raised head. */
   .bd .bd-thing { position: sticky; left: 0; z-index: 1; background: var(--bd-ground); }
   /* A long name takes two lines rather than widen its column. */
-  .bd-col-top { display: inline-flex; align-items: flex-start; justify-content: center; gap: 4px; max-width: 100%; }
   .bd-col-name {
     min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-    overflow-wrap: anywhere; line-height: 1.25; font-weight: 600; font-size: 12.5px;
+    overflow-wrap: anywhere; line-height: 1.25; font-weight: 550; font-size: 12.5px;
   }
-  .bd-col-sub { display: inline-flex; align-items: center; gap: 2px; margin-top: auto; font-size: 11.5px; color: var(--wa-muted); white-space: nowrap; }
-  .bd-col-n { font-variant-numeric: tabular-nums; }
+  .bd-col-n { margin-top: auto; font-size: 11.5px; color: var(--wa-muted); font-variant-numeric: tabular-nums; }
 
   .bd-sect th { padding: 14px 10px 6px; border-bottom: 1px solid var(--wa-line); background: var(--bd-ground); }
   .compact .bd-sect th { padding: 9px 8px 6px; }
@@ -1016,22 +885,9 @@ export const boardStyles = css`
   .bd-sect-note svg { width: 13px; height: 13px; flex: none; }
   .bd-sect-note b { font-weight: 600; color: var(--wa-ink); }
   .bd-none td { padding: 10px; font-size: 12.5px; color: var(--wa-muted); }
-  /* A phone shows a board only when it is focused on one device (else it
-     shows Cards, \`phoneView\`): then only that device's column, so the board
-     never scrolls sideways. */
-  @media ${unsafeCSS(PHONE_LIST_QUERY)} {
-    /* No width, not gone: a section's heading still spans every column, and a
-       fixed table would hand a gone column's share of the room back to it. */
-    table.bd.focused .bd-col:not(.on), table.bd.focused td.bd-cell:not(.on) { width: 0; padding: 0; overflow: hidden; visibility: hidden; border: 0; }
-    wa-board-frame.bd-frame.focused {
-      --bd-n: 1 !important; --bd-col-w: 112px; --bd-min-first: 150px;
-      --bd-first-track: minmax(0, 1fr); --bd-col-track: var(--bd-col-w); --bd-first-w: auto; --bd-cell-w: var(--bd-col-w);
-    }
-    .bd-frame.focused .bd-hcol:not(.on) { display: none; }
-    /* With every column in a narrow first column, a row keeps its room for
-       its name. Delete is on the card, a phone's first view. */
-    .bd-frame:not(.focused) .bd-row-acts { display: none; }
-  }
+  /* On a phone the first column is narrow, so a row keeps its room for its
+     name. Delete is on the card, a phone's first view. */
+  @media ${unsafeCSS(PHONE_LIST_QUERY)} { .bd-row-acts { display: none; } }
   /* A run of rows of one kind inside a section (a shape): its name in
      sentence case after a square in its colour with its glyph, as the Cards
      view heads a shape, with room above it so one kind ends before the next
@@ -1050,15 +906,8 @@ export const boardStyles = css`
   .bd-row > * { border-bottom: 1px solid var(--wa-line); }
   .bd-frame tbody:last-of-type > .bd-row:last-child > * { border-bottom: 0; }
   .bd-row:hover > * { background: color-mix(in srgb, var(--wa-hover) 60%, var(--bd-ground)); }
-  .bd-row:hover > .bd-cell.on, .bd-cell.on { background: color-mix(in srgb, var(--dc, var(--wa-accent)) 8%, var(--bd-ground)); }
   .bd-row.picked > .bd-thing { box-shadow: inset 3px 0 0 var(--wa-ink); }
-  .bd-row.dragging { opacity: .5; }
-  .bd-row.drag-over > * { box-shadow: inset 0 2px 0 var(--wa-accent); }
-  .bd-row.drag-over.below > * { box-shadow: inset 0 -2px 0 var(--wa-accent); }
   .bd-thing-in { display: flex; align-items: center; gap: 6px; padding: 6px 10px 6px 12px; min-width: 0; }
-  .bd-grip { display: inline-flex; flex: none; color: var(--wa-muted); cursor: grab; }
-  .bd-grip.none { visibility: hidden; }
-  .bd-grip svg { width: 14px; height: 14px; }
   /* Trash and "...": out only on the row under the pointer or the keyboard. */
   .bd-row-acts { display: inline-flex; flex: none; align-items: center; gap: 2px; margin-left: auto; opacity: 0; transition: opacity .12s ease-out; }
   .bd-row:hover .bd-row-acts, .bd-row:focus-within .bd-row-acts, .bd-row.pop-open .bd-row-acts { opacity: 1; }
@@ -1087,9 +936,6 @@ export const boardStyles = css`
 
   .bd .bd-cell { text-align: center; vertical-align: middle; padding: 6px 4px; }
   .bd-cell-in { display: inline-flex; align-items: center; gap: 4px; }
-  .bd-cell-in.slots { display: inline-grid; grid-auto-flow: column; grid-template-columns: auto 16px; grid-auto-columns: 24px; }
-  /* The focused column's order, beside each tick. */
-  .bd-ord { font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--dc, var(--wa-ink)); }
   /* A box is a filled dot in the device's colour with a tick when the thing
      is on that device, an empty dashed ring in that colour when it is not.
      Still a real checkbox button. */
@@ -1128,62 +974,29 @@ export const boardStyles = css`
     background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--wa-ink) 6%, transparent) 5px 6px);
   }
   .bd-grey { display: block; width: 100%; height: 100%; min-height: 28px; }
-  .bd-no-eye { display: block; width: 24px; }
-  .bd-eye {
-    display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0;
-    border: 0; border-radius: 6px; background: none; color: var(--wa-muted); cursor: pointer;
-  }
-  .bd-eye svg { width: 15px; height: 15px; }
-  .bd-eye:hover:not(:disabled) { background: var(--wa-hover); color: var(--wa-ink); }
-  .bd-eye.hid { color: var(--wa-ink); }
-  .bd-eye:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  .bd-eye:disabled { opacity: .45; cursor: progress; }
   .bd-note { display: block; margin-top: 1px; font-style: normal; font-size: 10.5px; line-height: 1.2; color: var(--wa-muted); white-space: nowrap; }
   .bd-note.warn { color: var(--wa-need); }
 
-  /* Board | Cards, in the head: the panel's segmented switch. */
-  .bd-view { display: inline-flex; flex: none; padding: 2px; gap: 2px; border-radius: 999px; background: var(--wa-seg, var(--wa-field)); border: 1px solid var(--wa-line); }
+  /* Pictures | Who has what, and Compact | Large. */
+  .bd-view { display: inline-flex; flex: none; padding: 3px; border-radius: 10px; background: var(--wa-seg, var(--wa-field)); }
   .bd-view-opt {
-    display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border: 0; border-radius: 999px;
-    background: none; font: inherit; font-size: 12px; font-weight: 600; color: var(--wa-muted); cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 13px; border: 0; border-radius: 7px;
+    background: none; font: inherit; font-size: 13.5px; white-space: nowrap; color: var(--wa-muted); cursor: pointer;
   }
   .bd-view-opt svg { width: 13px; height: 13px; }
-  .bd-view-opt.on { background: var(--wa-seg-on, var(--wa-card)); color: var(--wa-ink); }
+  .bd-view-opt:hover { color: var(--wa-ink); }
+  .bd-view-opt.on { background: var(--wa-seg-on, var(--wa-card)); color: var(--wa-ink); font-weight: 550; }
   .bd-view-opt:focus-visible { outline: none; box-shadow: var(--wa-ring); }
   /* "Saved" for a moment after a box's write, apart from any Save button. */
   .bd-saved { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: 12px; color: var(--wa-ok, var(--wa-muted)); }
   .bd-saved svg { width: 13px; height: 13px; }
-  /* A focused device's head, over the board, in the device's color. */
-  .bd-focus {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 10px; padding: 10px 12px;
-    border-radius: 12px; border: 1px solid color-mix(in srgb, var(--dc, var(--wa-accent)) 45%, var(--wa-line));
-    background: color-mix(in srgb, var(--dc, var(--wa-accent)) 8%, var(--wa-card));
-  }
-  .bd-focus-glyph { display: inline-flex; color: var(--dc, var(--wa-muted)); }
-  .bd-focus-glyph svg { width: 16px; height: 16px; }
-  .bd-focus-t { flex: 1 1 260px; min-width: 0; font-size: 13px; color: var(--wa-muted); }
-  .bd-focus-t b { font-weight: 600; color: var(--wa-ink); }
-  .bd-focus-sep { margin: 0 7px; opacity: .6; }
-  .bd-focus-own { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--wa-muted); }
-  .bd-link {
-    padding: 0; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 600; color: var(--wa-ink); cursor: pointer;
-    text-decoration: underline; text-decoration-color: var(--wa-line-strong); text-underline-offset: 2px;
-  }
-  .bd-link:hover { text-decoration-color: currentColor; }
-  .bd-link:focus-visible { outline: none; box-shadow: var(--wa-ring); border-radius: 3px; }
-  .bd-focus-all {
-    display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 9px;
-    border: 1px solid var(--wa-line-strong); background: var(--wa-card); color: var(--wa-ink);
-    font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
-  }
-  .bd-focus-all svg { width: 13px; height: 13px; }
-  .bd-focus-all:hover { background: var(--wa-hover); }
-  .bd-focus-all:focus-visible { outline: none; box-shadow: var(--wa-ring); }
-  .bd-foot-line { margin-top: 8px; }
 
   .bd-under td { padding: 0 10px 8px; border-bottom: 1px solid var(--wa-line); }
   .bd-under td > * { position: sticky; left: 10px; max-width: min(560px, calc(100vw - 60px)); }
   .bd-under .lt-ask { margin-top: 2px; }
+  /* With little room the two sizes are their icons, so the row stays one row. */
+  @media (max-width: 1500px) { .bd-density .bd-view-opt span { display: none; } .bd-density .bd-view-opt { padding: 0 11px; } }
+
   /* A Compact row's big picture, and the small lists, over the page. Outside
      both scrollers, or they would cut these off. */
   .bd-peek {
@@ -1220,16 +1033,14 @@ export const boardStyles = css`
      columns scroll sideways under it. */
   @media (max-width: 640px) {
     .bd-frame, .bd-frame.compact, .bd-frame.wide {
-      --bd-col-w: 78px; --bd-min-first: 150px; --bd-first-track: 150px; --bd-col-track: minmax(var(--bd-col-w), 1fr);
-      --bd-first-w: 150px; --bd-cell-w: auto;
+      --bd-col-w: 76px; --bd-min-first: 186px; --bd-first-track: 186px; --bd-col-track: minmax(var(--bd-col-w), 1fr);
+      --bd-first-w: 186px; --bd-cell-w: auto;
     }
     .bd-hthing { padding: 8px 6px 10px; }
     .bd-thing-in, .bd.wide .bd-thing-in { padding: 6px; gap: 6px; }
     .bd-open, .bd.wide .bd-open { gap: 8px; }
     .bd-n, .bd.wide .bd-n { font-size: 13px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: break-word; }
     .bd-col-name, .bd.wide .bd-col-name { font-size: 11.5px; }
-    .bd-col-sub { font-size: 10.5px; }
-    .bd-focus-pill.on { padding: 0 4px 0 6px; font-size: 10.5px; }
   }
 `;
 
@@ -1240,12 +1051,12 @@ export const boardStyles = css`
  * board sits in a `.bd-fixed`. --bd-n is the table's number of device columns. */
 export const boardStackStyles = css`
   :host([embedded]) { display: block; }
-  :host([embedded]) .bd-frame, .bd-fixed .bd-frame.bd-frame {
+  :host([embedded]) .bd-frame {
     --bd-col-w: var(--bd-stack-col-w, 112px); --bd-min-first: var(--bd-thing-min, 300px);
     --bd-first-track: minmax(0, 1fr); --bd-col-track: var(--bd-col-w);
     --bd-first-w: auto; --bd-cell-w: var(--bd-col-w); --bd-width-max: none;
   }
   @media (max-width: 640px) {
-    :host([embedded]) .bd-frame, .bd-fixed .bd-frame.bd-frame { --bd-col-w: 78px; --bd-min-first: 150px; --bd-first-track: 150px; --bd-col-track: minmax(78px, 1fr); --bd-first-w: 150px; --bd-cell-w: auto; }
+    :host([embedded]) .bd-frame { --bd-col-w: 78px; --bd-min-first: 150px; --bd-first-track: 150px; --bd-col-track: minmax(78px, 1fr); --bd-first-w: 150px; --bd-cell-w: auto; }
   }
 `;

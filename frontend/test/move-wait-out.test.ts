@@ -60,14 +60,14 @@ describe("the way out of the wait", () => {
     ["watch-status-pages/status-pages-editor.ts", "renderLibraryWaitOuts("],
     ["watch-menus/all-menus.ts", "renderLibraryWaitOuts("],
     ["watch-menus/menu-editor.ts", "renderLibraryWaitOuts("],
-    ["home-lineup.ts", "renderMoveWaitOut("],
+    ["devices/devices-view.ts", "renderMoveWaitOut("],
   ])("is on the screen in %s", (file, call) => {
     expect(readFileSync(join(SRC, file), "utf8")).toContain(call);
   });
 
   it("is on New page, beside the watches it locks", () => {
-    const allPages = readFileSync(join(SRC, "watch-pages/all-pages.ts"), "utf8");
-    expect(allPages).toContain("waitOuts: library === undefined ? nothing : renderLibraryWaitOuts(");
+    const newPage = readFileSync(join(SRC, "devices/new-page.ts"), "utf8");
+    expect(newPage).toContain("library === undefined ? nothing : renderLibraryWaitOuts(");
   });
 });
 

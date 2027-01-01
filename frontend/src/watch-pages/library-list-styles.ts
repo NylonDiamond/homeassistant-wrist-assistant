@@ -60,7 +60,6 @@ export const libraryListStyles = css`
      card with a small picture and its ticks. */
   .ap-card.lt-dim { opacity: .62; transition: opacity .12s ease-out, border-color .12s ease-out; }
   .ap-card.lt-dim:hover, .ap-card.lt-dim:focus-within { opacity: 1; }
-  .ap-thumb.lt-thumb-sm { padding: 6px; }
   .lt-card-note { margin: 0; font-size: 11.5px; line-height: 1.35; color: var(--wa-need); }
   @media (max-width: 640px) {
     .lt-sect-r { margin-left: 0; flex-basis: 100%; }

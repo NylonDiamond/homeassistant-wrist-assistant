@@ -219,11 +219,6 @@ export function shapeChoices<F extends string>(
   ];
 }
 
-/** The amber chip at the end of the device chips. */
-export function shelfChipText(count: number): string {
-  return `${count} not on a device`;
-}
-
 /** The words beside a card's device dots: the one device's name, "2
  * devices", or "Not on a device". */
 export function cardDevicesWord(names: readonly string[]): string {
@@ -255,8 +250,3 @@ export function shapeHeadIcon(key: string): UiIconName {
   return SHAPE_ICONS[key] ?? "shape";
 }
 
-/** The small words after a shape group's title: "11 · Watch and iPhone Lock
- * Screen", or the count alone. */
-export function shapeHeadLine(count: number, where: string | undefined): string {
-  return where === undefined ? `${count}` : `${count} · ${where}`;
-}

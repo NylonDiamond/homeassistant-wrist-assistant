@@ -15,9 +15,8 @@ import {
   HOME_PATH,
   IPHONE_PATH,
   IPHONE_SCREENS,
-  PANEL_TABS,
-  visibleBarTabs,
   SHARED_PATH,
+  TOP_TABS,
   WATCH_SCREENS,
   WATCH_SETTINGS_SCREEN,
   barTabOfScreen,
@@ -137,13 +136,13 @@ describe("iPhone app screens", () => {
   });
 
   it("are where a device's screen is for an iPhone, and the Watch app's for a watch", () => {
-    // A device's Pages, Status pages and Menus are its column on the board.
-    expect(deviceScreenPath("iphone", WATCH_SCREENS[0]!, "p1")).toBe("/all-pages/p1");
-    expect(deviceScreenPath("watch", WATCH_SCREENS.find((s) => s.id === "menus")!, "w1")).toBe("/all-menus/w1");
-    expect(deviceScreenPath("watch", WATCH_SCREENS.find((s) => s.id === "status-pages")!, "w1")).toBe("/all-status-pages/w1");
+    // A device's Pages, Status pages and Menus are on its own page.
+    expect(deviceScreenPath("iphone", WATCH_SCREENS[0]!, "p1")).toBe("/devices/p1/pages");
+    expect(deviceScreenPath("watch", WATCH_SCREENS.find((s) => s.id === "menus")!, "w1")).toBe("/devices/w1/menus");
+    expect(deviceScreenPath("watch", WATCH_SCREENS.find((s) => s.id === "status-pages")!, "w1")).toBe("/devices/w1/status-pages");
     expect(deviceScreenPath("watch", WATCH_SCREENS.find((s) => s.id === "rooms")!, "w1")).toBe("/rooms/w1");
     expect(deviceScreenPath("iphone", WATCH_SETTINGS_SCREEN, "p1")).toBe("/iphone/settings/p1");
-    expect(deviceScreenPath("watch", WATCH_SCREENS[0]!, "w1")).toBe("/all-pages/w1");
+    expect(deviceScreenPath("watch", WATCH_SCREENS[0]!, "w1")).toBe("/devices/w1/pages");
   });
 });
 
@@ -293,16 +292,8 @@ describe("addresses", () => {
     expect(tabPath("watch", "w2", "p1")).toBe("/pages/w2");
   });
 
-  it("offers seven tabs to everybody: no Watch app or iPhone app tab", () => {
-    expect(PANEL_TABS).toEqual(["home", "pages", "status-pages", "menus", "complications", "home-map", "shared"]);
-  });
-
-  it("hides the Home map tab until the integration lists home_map, unless it is the tab on screen", () => {
-    const all = ["home", "pages", "status-pages", "menus", "complications", "home-map", "shared"];
-    const without = all.filter((t) => t !== "home-map");
-    expect(visibleBarTabs("home", (c) => c === "home_map")).toEqual(all);
-    expect(visibleBarTabs("home", () => false)).toEqual(without);
-    expect(visibleBarTabs("home-map", () => false)).toEqual(all);
+  it("draws three tabs, with every list of the Library under one of them", () => {
+    expect(TOP_TABS.map((t) => t.label)).toEqual(["Devices", "Library", "Home map"]);
   });
 
   it("keeps the tabs in one table, each with its name and address", () => {
@@ -338,7 +329,7 @@ describe("addresses", () => {
   });
 
   it("names a tab for every screen of the Watch app", () => {
-    for (const screen of [...WATCH_SCREENS, WATCH_SETTINGS_SCREEN]) expect(PANEL_TABS, screen.id).toContain(barTabOfScreen(screen.id));
+    for (const screen of [...WATCH_SCREENS, WATCH_SETTINGS_SCREEN]) expect(BAR_TABS.map((t) => t.id), screen.id).toContain(barTabOfScreen(screen.id));
   });
 
   it("builds and reads a device's address, every device's, and a bare Devices tab", () => {
@@ -372,10 +363,16 @@ describe("addresses", () => {
   });
 
   it("moves an old address to where it lives now, and leaves the rest", () => {
-    expect(redirectPath(at("/library"))).toBe(SHARED_PATH);
-    expect(redirectPath(at("/library/"))).toBe(SHARED_PATH);
+    expect(redirectPath(at("/library"))).toBe("/all-pages");
+    expect(redirectPath(at("/library/"))).toBe("/all-pages");
+    expect(redirectPath(at(SHARED_PATH))).toBe("/http-actions");
+    // One device's own list is its page now.
+    expect(redirectPath(at("/all-pages/A%20b"))).toBe("/devices/A%20b/pages");
+    expect(redirectPath(at("/all-status-pages/w1"))).toBe("/devices/w1/status-pages");
+    expect(redirectPath(at("/all-menus/w1"))).toBe("/devices/w1/menus");
+    expect(redirectPath(at("/complications/w1"))).toBe("/devices/w1/complications");
     expect(redirectPath(at("/devices/"))).toBe(DEVICES_PATH);
-    for (const path of ["", "/devices", "/devices/w1", "/library/pages/x", "/complications", "/http-actions", "/control-center/w1"]) {
+    for (const path of ["", "/devices", "/devices/w1", "/library/pages/x", "/complications", "/complications/design/w1/c1", "/all-pages", "/http-actions", "/control-center/w1"]) {
       expect(redirectPath(at(path)), path).toBeUndefined();
     }
   });
@@ -546,38 +543,23 @@ describe("renderTabBar", () => {
     route: at(path), menu, onMenu: () => undefined, onTab: () => undefined,
   })).replace(/<svg[\s\S]*?<\/svg>/g, "");
 
-  it("draws Devices, Pages, Status pages, Menus, Complications and Shared, as links to their addresses", () => {
+  it("draws Devices and Library as links, the Library to the list it was last on", () => {
     const text = bar("");
-    expect(text).toContain(">Devices</a>");
-    expect(text).toContain(">Pages</a>");
-    expect(text).toContain(">Status pages</a>");
-    expect(text).toContain(">Menus</a>");
-    expect(text).toContain(">Complications</a>");
-    expect(text).toContain(">Shared</a>");
-    expect(text).not.toContain(">Home</a>");
-    expect(text.indexOf("Devices</a>")).toBeLessThan(text.indexOf(">Pages</a>"));
-    expect(text.indexOf(">Pages</a>")).toBeLessThan(text.indexOf(">Status pages</a>"));
-    expect(text.indexOf(">Status pages</a>")).toBeLessThan(text.indexOf(">Menus</a>"));
-    expect(text.indexOf(">Menus</a>")).toBeLessThan(text.indexOf("Complications</a>"));
-    // Shared sits apart, after a hairline.
-    expect(text.indexOf("Complications</a>")).toBeLessThan(text.indexOf("wa-tabs-sep"));
-    expect(text.indexOf("wa-tabs-sep")).toBeLessThan(text.indexOf(">Shared</a>"));
-    expect(text).toMatch(/href=\/wrist-assistant\/all-status-pages [^>]*>Status pages<\/a>/);
-    expect(text).toMatch(/href=\/wrist-assistant\/all-menus [^>]*>Menus<\/a>/);
-    expect(text).toMatch(/href=\/wrist-assistant\/shared [^>]*>Shared<\/a>/);
-    expect(text).not.toContain("Watch app</a>");
-    // "Phone app" also catches "iPhone app".
-    expect(text).not.toContain("Phone app</a>");
     expect(text).toMatch(/href=\/wrist-assistant\/devices [^>]*>Devices<\/a>/);
+    expect(text).toMatch(/href=\/wrist-assistant\/all-pages [^>]*>Library<\/a>/);
+    expect(text.indexOf(">Devices</a>")).toBeLessThan(text.indexOf(">Library</a>"));
+    for (const gone of ["Home", "Pages", "Menus", "Complications", "Shared", "Watch app"]) expect(text).not.toContain(`>${gone}</a>`);
+    const last = flat(renderTabBar({ route: at(""), menu: false, onMenu: () => undefined, onTab: () => undefined, library: "menus" }));
+    expect(last).toContain("href=/wrist-assistant/all-menus");
   });
 
   it("marks the tab on screen and no other, on every screen", () => {
     const marks = (text: string) => text.match(/wa-tab on/g)?.length ?? 0;
     for (const [path, label] of [["", "Devices"], ["/devices/w1", "Devices"], ["/settings/w1", "Devices"], ["/rooms/w1", "Devices"], ["/voice/w1", "Devices"],
-      ["/menus/w1", "Menus"], ["/iphone/menus/p1", "Menus"], ["/all-pages", "Pages"], ["/pages/w1", "Pages"],
-      ["/all-status-pages", "Status pages"], ["/status-pages/w1", "Status pages"], ["/all-menus", "Menus"], ["/menus", "Menus"],
-      ["/complications", "Complications"], ["/watch-complications/w1", "Complications"],
-      ["/shared", "Shared"], ["/http-actions", "Shared"], ["/cameras", "Shared"], ["/home-map", "Home map"]] as const) {
+      // A device's own editor is still that device's.
+      ["/menus/w1", "Devices"], ["/iphone/menus/p1", "Devices"], ["/pages/w1", "Devices"], ["/watch-complications/w1", "Devices"],
+      ["/all-pages", "Library"], ["/all-status-pages", "Library"], ["/all-menus", "Library"], ["/complications", "Library"], ["/library/pages/x", "Library"],
+      ["/http-actions", "Library"], ["/cameras", "Library"], ["/home-map", "Home map"]] as const) {
       const text = bar(path);
       expect(marks(text), path).toBe(1);
       expect(text).toMatch(new RegExp(`wa-tab on[^>]*>${label}</a>`));
@@ -588,8 +570,8 @@ describe("renderTabBar", () => {
     const text = (tabs?: BarTab[]) => flat(renderTabBar({
       route: at(""), menu: false, onMenu: () => undefined, onTab: () => undefined, ...(tabs === undefined ? {} : { unsavedTabs: new Set(tabs) }),
     }));
-    expect(text(["shared"])).toMatch(/>Shared<i class="wa-unsaved" role="img" aria-label="unsaved changes"><\/i><\/a>/);
-    expect(text(["shared"]).match(/wa-unsaved/g)).toHaveLength(1);
+    expect(text(["shared"])).toMatch(/>Library<i class="wa-unsaved" role="img" aria-label="unsaved changes"><\/i><\/a>/);
+    expect(text(["shared", "pages"]).match(/wa-unsaved/g)).toHaveLength(1);
     expect(text(["home", "pages"]).match(/wa-unsaved/g)).toHaveLength(2);
     expect(text([])).not.toContain("wa-unsaved");
     expect(text()).not.toContain("wa-unsaved");
@@ -597,7 +579,7 @@ describe("renderTabBar", () => {
 
   it("draws what it is given before Help, for the sync pill", () => {
     const text = flat(renderTabBar({ route: at(""), menu: false, onMenu: () => undefined, onTab: () => undefined, onHelp: () => undefined, sync: html`<b>PILL</b>` }));
-    expect(text.indexOf("PILL")).toBeGreaterThan(text.indexOf(">Shared</a>"));
+    expect(text.indexOf("PILL")).toBeGreaterThan(text.indexOf(">Library</a>"));
     expect(text.indexOf("PILL")).toBeLessThan(text.indexOf("wa-tabs-help"));
   });
 

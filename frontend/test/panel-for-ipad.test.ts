@@ -7,10 +7,9 @@ import { describe, expect, it } from "vitest";
 import { formWords } from "../src/device-platform.js";
 import type { HassLike, OwnerSummary, PairLookupFound } from "../src/ha-api.js";
 import { renderHeadStatus } from "../src/head-bar.js";
-import { homePadArt, padWidgetPlaces } from "../src/home-art.js";
 import { deviceFacts } from "../src/home.js";
 import { HOME_MAP_PAGE_LINES, HomeMapPageStep, homeMapPageDocument } from "../src/home-map/page-step.js";
-import { libraryDeviceTabs, tabIcon } from "../src/library/device-tabs.js";
+import { tabIcon } from "../src/library/device-tabs.js";
 import { noteIpadPages } from "../src/page-kind.js";
 import { ownerLabel, ownerLines } from "../src/panel.js";
 import { PAIR_CHOICES, pairSubtitle } from "../src/pair-flow.js";
@@ -70,23 +69,9 @@ describe("the names of an iPad", () => {
 
   it("go with an iPad's own mark and drawing", () => {
     expect([tabIcon("iphone", true), tabIcon("iphone"), tabIcon("watch", true)]).toEqual(["ipad", "phone", "watch"]);
-    const tabs = libraryDeviceTabs({ devices: [phone, pad], total: 0, countOf: () => 0, shelved: 0, current: "all" });
-    expect(tabs.map((t) => t.pad)).toEqual([undefined, undefined, true]);
     const rows = [{ id: "pad", name: "Kitchen tablet", kind: "iphone", sync: "synced", waitingFor: [] }] as never;
     expect(syncPillDevices(rows, () => PAD, 0)[0]!.form).toBe("ipad");
     expect(syncPillDevices(rows, () => PHONE, 0)[0]).not.toHaveProperty("form");
-    expect(flat(homePadArt("a", 2, "synced"))).toContain("ha-pad");
-  });
-
-  it("stand its widgets in one row on the screen, and leave off what does not fit", () => {
-    const places = padWidgetPlaces(["small", "medium", "large", "small", "medium", "medium"]);
-    expect(places).toHaveLength(4);
-    places.forEach((p, i) => {
-      expect(p.x).toBeGreaterThanOrEqual(7);
-      expect(p.x + p.w).toBeLessThanOrEqual(177);
-      if (i > 0) expect(p.x).toBeGreaterThan(places[i - 1]!.x + places[i - 1]!.w);
-    });
-    expect(padWidgetPlaces([])).toEqual([]);
   });
 });
 
@@ -137,9 +122,10 @@ describe("a map page for an iPad", () => {
     expect(newPageKinds(form, { pages: [] }, [watch, phone, pad])).toEqual(["ipad"]);
     expect(first(newPageDocument(form, { pages: [], mapFloorId: FLOOR }, ID, "ipad"))).toMatchObject(whole);
     expect(first(newPageDocument(form, { pages: [], mapFloorId: FLOOR }, ID, "iphone"))).not.toHaveProperty("columns");
-    // A home of iPads alone says no kind.
+    // Saying no kind, it is for the device ticked; with none, an iPad's in a
+    // home of iPads alone.
     const bare = startNewPage(newPageForm("Map", ["pad"]), "map");
-    expect([newPageKinds(bare, { pages: [] }, [pad]), newPageKinds(bare, { pages: [] }, [pad, phone]), newPageKinds(bare, { pages: [] }, [])]).toEqual([["ipad"], ["iphone"], ["iphone"]]);
+    expect([newPageKinds(bare, { pages: [] }, [pad]), newPageKinds(bare, { pages: [] }, [pad, phone]), newPageKinds({ ...bare, owners: [] }, { pages: [] }, [pad]), newPageKinds(bare, { pages: [] }, [])]).toEqual([["ipad"], ["ipad"], ["ipad"], ["iphone"]]);
     // Any other kind than those two starts over, as before.
     expect(newPageFor(form, "iphone").start).toBe("map");
     expect(newPageFor(form, "watch").start).toBe("empty");

@@ -151,7 +151,6 @@ describe("pairing an Android device", () => {
     expect(welcome).toContain("QR code for the Google Play page");
     const help = readFileSync(join(__dirname, "..", "src", "help-sheet.ts"), "utf8");
     expect(help).toContain("href=${PLAY_STORE_URL}");
-    expect(panel).toContain(`"Pair a watch with a code, a phone with a QR code"`);
   });
 });
 

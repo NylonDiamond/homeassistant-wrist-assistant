@@ -38,7 +38,7 @@ describe("a board section's groups", () => {
 
   it("heads each run of rows of one kind, with how many it has", () => {
     const text = flat(renderBoard({
-      label: "x", thing: "Complication", columns: [], onFocus: () => {}, focusTitle: () => "",
+      label: "x", thing: "Complication", columns: [], onDevice: () => {}, deviceTitle: () => "",
       sections: [{ key: "face", title: "Watch face", rows: [row("a", "Rectangular"), row("b", "Rectangular"), row("c", "Circular")] }],
     }));
     expect(text.match(/class="bd-group"/g)?.length).toBe(2);
@@ -48,7 +48,7 @@ describe("a board section's groups", () => {
 
   it("draws no heading for rows with no kind", () => {
     const text = flat(renderBoard({
-      label: "x", thing: "Page", columns: [], onFocus: () => {}, focusTitle: () => "",
+      label: "x", thing: "Page", columns: [], onDevice: () => {}, deviceTitle: () => "",
       sections: [{ key: "on", rows: [row("a"), row("b")] }],
     }));
     expect(text).not.toContain(`class="bd-group"`);
@@ -72,15 +72,3 @@ describe("a complication taken off on Home", () => {
   });
 });
 
-describe("Home's drag", () => {
-  const source = readFileSync(new URL("../src/home-lineup.ts", import.meta.url), "utf8");
-
-  it("orders pages only: a status page's order shows nowhere on the device", () => {
-    expect(source).toContain(`drag: (kind, pick, index, ids) => (kind === "pages" ? this.lineDrag(kind, pick, index, ids) : undefined),`);
-  });
-
-  it("draws the lines in the order the drag would land in, and saves that order on a drop", () => {
-    expect(source).toContain("order: (kind) => (this.drag?.kind === kind && this.drag.order !== undefined ? this.drag.order");
-    expect(source).toContain("void this.move(held.kind, { id: held.id, before: held.order[at + 1] ?? null }, held.from);");
-  });
-});

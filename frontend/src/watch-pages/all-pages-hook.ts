@@ -6,8 +6,8 @@
 // The addresses are `/all-pages` and `/all-status-pages`, not `/pages` and
 // `/status-pages`: those, with a device after them, are the Watch app's page
 // editor (`hook.ts`) and status pages editor. A device after them
-// (`/all-pages/<owner>`) is the board focused on that device
-// (`listFocusOf`, `listFocusPath`); the Menus tab's address works the same.
+// (`/all-pages/<owner>`) is an old address: that device's own page lists its
+// pages now (`redirectPath` in `shell.ts`).
 
 import { css, html, type TemplateResult } from "lit";
 import type { HassLike, OwnerSummary } from "../ha-api.js";
@@ -16,7 +16,7 @@ import type { IconProvider } from "../renderer.js";
 export const ALL_PAGES_PATH = "/all-pages";
 export const ALL_STATUS_PAGES_PATH = "/all-status-pages";
 
-/** The device a list tab's address focuses: the one segment after `base`,
+/** The device an old list address names: the one segment after `base`,
  * decoded, or undefined for every device. */
 export function listFocusOf(path: string | undefined, base: string): string | undefined {
   if (path === undefined || !path.startsWith(`${base}/`)) return undefined;
@@ -70,15 +70,11 @@ export interface AllPagesViewInput {
    * mode (`library/item-mode.ts`), with the focused device when there is
    * one. */
   onOpenLibrary?: (kind: "pages" | "status_pages", id: string, from?: string) => void;
-  /** The device the address focuses (`listFocusOf`). */
-  focusOwner?: string;
-  /** Focus a device, or every device with undefined: move to its address. */
-  onFocus: (ownerId: string | undefined) => void;
-  /** Open a device's Settings, Rooms or Voice. */
-  onOpenScreen: (ownerId: string, kind: "watch" | "iphone", screen: ListOwnScreen) => void;
-  /** Drawn inside Home's "All devices": the board alone, under the host's
-   * search (`searchText`). */
-  embedded?: boolean;
+  /** New page: that device's own page, with the form open. */
+  onNewPage?: (ownerId: string) => void;
+  /** A click on a device in the list: its own page, where its own stand. */
+  onDevice: (ownerId: string) => void;
+  /** What the top bar's search box holds, filtering the list. */
   searchText?: string;
   /** Called once the chunk has loaded or failed, to draw again. */
   onLoaded: () => void;
@@ -93,9 +89,8 @@ export function renderAllPagesView(input: AllPagesViewInput): TemplateResult {
     return html`<div class="ap-loading">${loadFailed ? `The ${tab} tab did not load. Reload the page to try again.` : "Loading…"}</div>`;
   }
   return html`<wa-all-pages .kind=${input.kind} .hass=${input.hass} .owners=${input.owners} .ownersReady=${input.ownersReady} .phones=${input.phones}
-    .icons=${input.icons} .iconsTick=${input.iconsTick} .onOpenLibrary=${input.onOpenLibrary}
-    .focusOwner=${input.focusOwner} .onFocus=${input.onFocus} .onOpenScreen=${input.onOpenScreen}
-    ?embedded=${input.embedded === true} .searchText=${input.searchText ?? ""}></wa-all-pages>`;
+    .icons=${input.icons} .iconsTick=${input.iconsTick} .onOpenLibrary=${input.onOpenLibrary} .onNewPage=${input.onNewPage}
+    .onDevice=${input.onDevice} .searchText=${input.searchText ?? ""}></wa-all-pages>`;
 }
 
 /** The stand-in line's look, added to the panel's sheet. */

@@ -276,19 +276,23 @@ export class LibraryStore {
   /**
    * Hear every change of the library (a read landing, a tick going pending
    * or settling, a note), and have the change events of `ownerIds` heard.
-   * The first listener reads the summary at once.
+   * The first listener reads the summary at once, as does one that names a
+   * device no other does.
    */
   listen(fn: () => void, ownerIds: readonly string[] = []): LibraryListening {
     const listener: Listener = { fn, owners: [...ownerIds] };
-    const first = this.listeners.size === 0;
+    // A device nobody followed until now may have changed meanwhile.
+    const fresh = this.listeners.size === 0 || this.unheard(listener.owners);
     this.listeners.add(listener);
     this.follow();
-    if (first) void this.refresh();
+    if (fresh) void this.refresh();
     return {
       update: (owners) => {
         if (!this.listeners.has(listener)) return;
         listener.owners = [...owners];
+        const fresh = this.read !== undefined && this.unheard(listener.owners);
         this.follow();
+        if (fresh) void this.refresh();
       },
       stop: () => {
         if (!this.listeners.delete(listener)) return;
@@ -642,6 +646,10 @@ export class LibraryStore {
   }
 
   /** Subscribe to every device a listener names, and end the rest. */
+  private unheard(owners: readonly string[]): boolean {
+    return owners.some((o) => !this.subscriptions.has(up(o)));
+  }
+
   private follow(): void {
     const wanted = new Map<string, string>();
     for (const listener of this.listeners) for (const owner of listener.owners) wanted.set(up(owner), owner);

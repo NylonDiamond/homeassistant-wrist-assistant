@@ -21,15 +21,11 @@ import {
   menuDocument,
   menuFor,
   menuName,
-  otherMenus,
   ownerNames,
   pagesDocumentFor,
   pickMetaText,
-  restFor,
 } from "../src/library/model.js";
-import {
-  CAMERA, CHEN, CHEN_MENU, DEVICES, DOORS, HOME_MENU, JESSE, LIGHTS, LONELY, PAGE1, PHONE, QUICK, SMART, SPARE, STARTER, SYSTEM, summary,
-} from "./library-fixture.js";
+import { CAMERA, CHEN, CHEN_MENU, DEVICES, DOORS, HOME_MENU, JESSE, LIGHTS, PAGE1, PHONE, QUICK, SMART, SPARE, STARTER, SYSTEM, summary } from "./library-fixture.js";
 
 describe("libraryOf", () => {
   it("lists every item once in the summary's order, with names and details", () => {
@@ -91,11 +87,6 @@ describe("items and devices", () => {
     expect(countFor(lib, CHEN, "menus")).toBe(2);
   });
 
-  it("gives the rest of the library a device does not pick", () => {
-    expect(restFor(lib, JESSE, "pages").map((p) => p.id)).toEqual([LIGHTS, CAMERA, LONELY]);
-    expect(restFor(lib, CHEN, "status_pages").map((p) => p.id)).toEqual([DOORS]);
-  });
-
   it("knows which kinds a device holds a record of", () => {
     const raw = summary();
     delete raw.picks[PHONE]!.status_pages;
@@ -113,7 +104,6 @@ describe("menus", () => {
     expect(libraryMenus(lib, "anywhere").map((m) => m.id)).toEqual([HOME_MENU, CHEN_MENU]);
     expect(menuFor(lib, CHEN, "anywhere")?.id).toBe(CHEN_MENU);
     expect(menuFor(lib, "nobody", "entity")).toBeUndefined();
-    expect(otherMenus(lib, CHEN, "anywhere").map((m) => m.id)).toEqual([HOME_MENU]);
   });
 
   it("builds a menus document from a menu's sections, a fresh copy each time", () => {

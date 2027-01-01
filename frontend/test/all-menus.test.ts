@@ -1,10 +1,10 @@
-// The Menus tab, drawn from the library: the board (a row per menu in two
-// sections, a round dot per device) or one card per menu with its name, its
-// slots, its picture and a round tick per device; a dot or a tick moves that
-// device onto the menu. A focused device shows its two menus first, then the
-// rest. New menu makes a menu no device uses, the app's
-// own for its kind, and moves no device; a menu no device uses can be
-// deleted. Plus the menu editor's ask that opens it on one menu.
+// The Library's Menus, drawn from the library: one card per menu with its
+// name, its slots, its picture and the devices that use it, or Who has what (a
+// row per menu in two sections, a round dot per device); a dot or a tick moves
+// that device onto the menu. New menu makes a menu no device uses, the app's
+// own for its kind, and moves no device; asked for on a device's page it is
+// that device's first of its kind. A menu no device uses can be deleted. Plus
+// the menu editor's ask that opens it on one menu.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
@@ -13,40 +13,30 @@ import { join } from "node:path";
 import { laterHidden, laterToast, resetLaterForTest, sendLaterNow, undoLater } from "../src/delete-later.js";
 
 import { libraryOf, type LibraryMenu } from "../src/library/model.js";
-import { resetDeviceTabsForTest } from "../src/library/device-tabs.js";
+import { askNewPageOn, newPageAsked, pickShelf, resetDeviceTabsForTest } from "../src/library/device-tabs.js";
 import "../src/watch-menus/all-menus.js";
 import {
-  ALL_MENUS_LEAD,
   MENU_SECTION_TITLES,
-  MENUS_BOARD_FOOT,
   MENUS_BOARD_HINT,
-  MENUS_FOOT,
   MENUS_WAIT_TEXT,
-  allMenusLead,
   menuDetail,
   menuSections,
-  menusDeviceFoot,
   menusEmptyText,
   menusWaitText,
-  noMenuText,
   newMenuAdminText,
   makeFirstMenuText,
-  newMenuFullText,
   menuInUseText,
   newMenuMadeText,
   newMenuName,
   newMenuSections,
   newMenuText,
   openMenuDevice,
-  restMenus,
   shownMenus,
 } from "../src/watch-menus/all-menus-model.js";
-import { shownMenu, showMenuSettings, selectedMenuSlot } from "../src/watch-menus/menu-view.js";
 import { type MenusDocument, watchMenusDefaults } from "../src/watch-menus/model.js";
-import { libraryEditTitle } from "../src/watch-pages/all-pages-model.js";
-import { WAIT_FOR_IPHONE_TEXT, WAIT_FOR_UPDATE_TEXT } from "../src/watch-settings.js";
+import { WAIT_FOR_UPDATE_TEXT } from "../src/watch-settings.js";
 import { CHEN, CHEN_MENU, DEVICES, HOME_MENU, JESSE, PHONE, QUICK, SPARE, summary } from "./library-fixture.js";
-import { fakeHome, standUp } from "./library-tab-fake.js";
+import { fakeHome, press, standUp } from "./library-tab-fake.js";
 
 const DEFAULTS = JSON.parse(readFileSync(join(__dirname, "fixtures-menus", "01-defaults.json"), "utf8")) as MenusDocument;
 const lib = () => libraryOf(summary());
@@ -86,12 +76,6 @@ describe("the Menus tab's cards", () => {
   });
 });
 
-describe("a device's menus", () => {
-  it("leave the rest of the library for Not on this watch", () => {
-    expect(restMenus(lib(), CHEN, "", DEVICES).map((m) => m.id)).toEqual([HOME_MENU, SPARE]);
-    expect(restMenus(lib(), CHEN, "home", DEVICES).map((m) => m.id)).toEqual([HOME_MENU]);
-  });
-});
 
 describe("New menu", () => {
   it("offers a name not taken yet for the kind of menu", () => {
@@ -123,23 +107,15 @@ describe("New menu", () => {
 
 describe("the tab's words", () => {
   it("count the menus in the home and say what a device uses", () => {
-    expect(allMenusLead(4)).toBe("4 menus in your home. Each device uses one Anywhere menu and one Entity quick menu.");
-    expect(allMenusLead(1)).toBe(`1 menu in your home. ${ALL_MENUS_LEAD}`);
-    expect(MENUS_FOOT).toBe("Click a menu to edit it. Press the dots on a card to pick its devices: a device ticked uses this menu from now on, and unticked it goes back to the standard menu. New menu starts on no device yet.");
-    expect(MENUS_BOARD_FOOT).toBe("Click a menu to edit it. Tick a box and that device uses this menu from now on; untick it and it goes back to the standard menu. Press Focus on a device to see its menus first.");
     expect(MENUS_BOARD_HINT).toBe("Each device uses one of each kind. Untick one to go back to the standard menu.");
-    expect(menusDeviceFoot(PHONE_D)).toBe("Pick which menu this iPhone uses. Click a menu to edit it.");
     expect(menusEmptyText([], "")).toBe("No watch or phone has connected yet. Pair one on the Devices tab.");
     expect(menusEmptyText(DEVICES, "zz")).toBe("No menu or device has that name.");
     // A watch still waiting for its iPhone: its menus are on their way.
     expect(menusEmptyText(DEVICES, "")).toBe("None yet.");
     // Someone who is not an administrator reads how, with no hover to find it.
-    expect(menusEmptyText(DEVICES, "", false, makeFirstMenuText(false))).toBe("None yet. Press Focus on your watch or phone, then use New menu to make its first one.");
+    expect(menusEmptyText(DEVICES, "", false, makeFirstMenuText(false))).toBe("None yet. Open your watch or phone under Devices, then use New menu to make its first one.");
     expect(menusEmptyText(DEVICES, "", false, makeFirstMenuText(true))).toBe("None yet. Use New menu to make one.");
     expect(menusEmptyText(DEVICES, "", true)).toBe("None yet. Update HouseLit on your iPhone and open it once. Its menus move here by themselves.");
-    expect(noMenuText(JESSE_D, "", true)).toBe(`No menus from ${JESSE_D.name} yet. ${WAIT_FOR_IPHONE_TEXT}`);
-    expect(noMenuText(JESSE_D, "", false)).toBe(`${JESSE_D.name} uses no menu yet.`);
-    expect(noMenuText(JESSE_D, "zz", true)).toBe(`No menu ${JESSE_D.name} uses has that name.`);
     expect(menusEmptyText(DEVICES, "", true)).not.toMatch(/[–—]| - /);
     // A waiting watch still on 3.0: its iPhone moves nothing until 3.2.
     const old = { ...JESSE_D, appVersion: "3.0.1" };
@@ -147,13 +123,8 @@ describe("the tab's words", () => {
     expect(menusEmptyText(withOld, "", new Set([old.ownerId])))
       .toBe("None yet. Needs HouseLit 3.2 or later. Once your iPhone has it, open the app once and its menus move here by themselves.");
     expect(menusEmptyText(withOld, "", new Set([DEVICES[0]!.ownerId]))).toBe(menusEmptyText(DEVICES, "", true));
-    expect(noMenuText(old, "", true)).toBe(`No menus from ${old.name} yet. ${WAIT_FOR_UPDATE_TEXT}`);
     expect(menusWaitText("3.0.1")).toBe(`${WAIT_FOR_UPDATE_TEXT} Its menus can change after that.`);
     expect(menusWaitText("3.2.0")).toBe(MENUS_WAIT_TEXT);
-    for (const text of [allMenusLead(2), MENUS_FOOT, MENUS_BOARD_FOOT, MENUS_BOARD_HINT, menusDeviceFoot(JESSE_D), libraryEditTitle("A"), newMenuText("anywhere"), newMenuMadeText("A"), newMenuAdminText()]) {
-      expect(text).not.toMatch(/[–—]| - /);
-      expect(text).not.toMatch(/[Ll]ink|Same as/);
-    }
   });
 });
 
@@ -176,15 +147,28 @@ describe("the Menus tab", () => {
     return { ...t, home, opened, library, sentOf, libNow };
   }
 
-  /** Every device, on the board or as cards. The choice is kept across
-   * tests, as in the panel. */
-  function show(t: ReturnType<typeof tab>, view: "board" | "cards" = "cards", focus?: string) {
-    t.el.focusOwner = undefined;
+  /** Pictures or Who has what. The choice is kept across tests, as in the
+   * panel. */
+  function show(t: ReturnType<typeof tab>, view: "board" | "cards" = "cards") {
     t.call("setView", view);
-    t.el.focusOwner = focus;
   }
 
-  it("draws the board by default: a row per menu in two sections, a round dot per device, and Delete on every row", async () => {
+  const cardIds = (text: string) => [...text.matchAll(/data-card=([0-9A-Fa-f-]+)/g)].map((m) => m[1]);
+
+  /** One card, from its key to the next one's. */
+  const cardOf = (text: string, id: string) => {
+    const from = text.slice(text.indexOf(`data-card=${id}`));
+    const end = from.indexOf(`role="listitem"`);
+    return end < 0 ? from : from.slice(0, end);
+  };
+
+  /** New menu pressed on a device's own page, which opens this list. */
+  function askOn(t: ReturnType<typeof tab>, owner: string) {
+    askNewPageOn(owner, "menus");
+    t.call("updated");
+  }
+
+  it("draws Who has what: a row per menu in two sections, a round dot per device, and Delete on every row", async () => {
     const t = tab();
     show(t, "board");
     await t.ready();
@@ -194,7 +178,6 @@ describe("the Menus tab", () => {
     expect(text).toContain("Anywhere menus");
     expect(text).toContain("Entity quick menus");
     expect(text).toContain(MENUS_BOARD_HINT);
-    expect(text).toContain(MENUS_BOARD_FOOT);
     expect(text).toMatch(/bd-box ticked/);
     expect(text).not.toMatch(/bd-box ticked rd/);
     // A dot not taken says which menu it replaces there.
@@ -203,61 +186,63 @@ describe("the Menus tab", () => {
     for (const gone of ["pk-tab", ">Device<", "Link", "Same as"]) expect(text).not.toContain(gone);
   });
 
-  it("filters the cards by device with a row of tabs, and carries the device to Board's column", async () => {
+  it("lists every menu, or the ones no device uses, and counts what the search leaves", async () => {
     const t = tab();
-    t.el.onFocus = (o: string | undefined) => { t.el.focusOwner = o; };
     show(t);
     await t.ready();
-    const cards = () => t.whole().split(`class="am-card `).length - 1;
-    expect(t.whole()).toContain(`class="am-tabs"`);
-    expect(cards()).toBe(4);
-    t.call("pickTab", CHEN);
-    expect(t.el.focusOwner).toBe(CHEN);
-    expect(cards()).toBe(2);
-    expect(t.whole()).not.toContain("<table");
-    t.call("setView", "board");
-    expect(t.whole()).toContain("<table");
-    t.call("setView", "cards");
-    t.call("pickTab", "all");
-    expect(cards()).toBe(4);
+    expect(cardIds(t.whole())).toHaveLength(4);
+    expect(t.whole()).toMatch(/aria-pressed=true[^>]*>All<small>4</);
+    expect(t.whole()).toMatch(/aria-pressed=false[^>]*>Not on a device<small>1</);
+    pickShelf("menus", true);
+    expect(cardIds(t.whole())).toEqual([SPARE]);
+    pickShelf("menus", false);
+    t.el.searchText = "chen";
+    expect(cardIds(t.whole())).toEqual([CHEN_MENU, QUICK]);
+    expect(t.whole()).toMatch(/>All<small>2</);
+    t.el.searchText = "zz";
+    expect(t.whole()).toContain("No menu or device has that name.");
   });
 
-  it("opens a device's address on its cards, and on its column once Focus is clicked", async () => {
+  it("opens a device's own page from its column's head", async () => {
     const t = tab();
-    t.el.onFocus = (o: string | undefined) => { t.el.focusOwner = o; };
-    show(t);
+    const went: string[] = [];
+    t.el.onDevice = (o: string) => went.push(o);
+    show(t, "board");
     await t.ready();
-    t.el.focusOwner = CHEN;
-    expect(t.whole()).toContain(`class="am-tabs"`);
-    t.el.focusOwner = undefined;
-    t.call("setFocus", CHEN);
-    expect(t.whole()).not.toContain(`class="am-tabs"`);
-    t.call("setView", "cards");
-    t.el.focusOwner = undefined;
+    expect(t.whole()).toContain("See the menus Chen Watch uses");
+    press(t.call("render"), "See the menus Chen Watch uses");
+    expect(went).toEqual([CHEN]);
   });
 
-  it("draws a card per menu with its name and its devices as dots, and no Devices, Link or Same as", async () => {
+  it("draws a card per menu in two groups, with its name, its slots and the devices that use it", async () => {
     const t = tab();
     show(t);
     await t.ready();
     const text = t.whole();
-    expect(text).toContain("4 menus in your home.");
-    expect(text).toContain(`<b class="ap-name">Home menu</b>`);
-    expect(text).toContain(`<b class="ap-name">Chen's menu</b>`);
-    expect(text).toContain("Anywhere menus");
-    expect(text).toContain("Entity quick menus");
-    // The devices as dots and a word, pressed open into a list on the card.
-    expect(text).toContain(`<span class="md-dots"`);
-    expect(text).toContain(`class="am-on `);
-    expect(text).toContain("Not on a device");
-    expect(text).not.toContain("Used by");
-    expect(text).not.toContain(" rd ");
-    expect(text).toContain("New menu");
-    expect(text).toContain("Search by menu or device");
-    expect(text).not.toContain("Multi select");
-    for (const gone of ["ap-dev-open", ">Devices<", "Link", "Same as", "Not linked"]) expect(text).not.toContain(gone);
-    // Delete on every card's name row, as a Complications card has it.
-    expect(text.split(`class=ap-del`).length - 1).toBe(4);
+    expect(text).toMatch(/Anywhere menus <small>2<\/small><em>open on any screen</);
+    expect(text).toMatch(/Entity quick menus <small>2<\/small><em>open over a tile</);
+    expect(text).toContain(`<b class="ap-name">Home menu</b><small class="ap-detail">0 slots</small>`);
+    expect(cardOf(text, CHEN_MENU)).toContain(`<span class="ap-on-t">Chen Watch</span>`);
+    expect(cardOf(text, HOME_MENU)).toContain(`<span class="ap-on-t">2 devices</span>`);
+    expect(cardOf(text, SPARE)).toContain(`<span class="ap-on-t">Not on a device</span>`);
+    // Pressed, the words open the list, a box per device.
+    expect(text).not.toContain("md-row");
+    t.el.devicesOpen = HOME_MENU;
+    expect(cardOf(t.whole(), HOME_MENU)).toContain("md-row");
+    expect(cardOf(t.whole(), CHEN_MENU)).not.toContain("md-row");
+  });
+
+  it("keeps Open, Duplicate and Delete in a card's ···, and Duplicate only for a shared menu", async () => {
+    const t = tab();
+    show(t);
+    await t.ready();
+    expect(t.whole()).not.toContain("ap-more-pop");
+    t.el.cardMenu = HOME_MENU;
+    const shared = cardOf(t.whole(), HOME_MENU);
+    for (const item of ["Open", "Duplicate for Jesse Apple Watch", "Duplicate for iPhone 15 Pro", "Delete…"]) expect(shared).toContain(item);
+    t.el.cardMenu = SPARE;
+    expect(cardOf(t.whole(), SPARE)).toContain("Delete…");
+    expect(cardOf(t.whole(), SPARE)).not.toContain("Duplicate");
   });
 
   it("asks before a delete, and says how to free a menu a device uses", async () => {
@@ -289,7 +274,7 @@ describe("the Menus tab", () => {
     expect(t.sentOf("watch_config/save")).toEqual([]);
   });
 
-  it("opens every menu in the one editor, the library's, whichever devices use it, with the focused device", async () => {
+  it("opens every menu in the one editor, the library's, whichever devices use it", async () => {
     const t = tab();
     show(t);
     await t.ready();
@@ -297,12 +282,6 @@ describe("the Menus tab", () => {
     t.call("open", t.libNow().menus.find((m) => m.id === SPARE));
     expect(t.opened).toHaveLength(0);
     expect(t.library).toEqual([QUICK, SPARE]);
-    expect(t.whole()).not.toContain(" in the library");
-    expect(t.whole()).not.toContain(" on Chen Watch\"");
-    show(t, "board", CHEN);
-    await t.ready();
-    t.call("open", t.libNow().menus.find((m) => m.id === QUICK));
-    expect(t.library.at(-1)).toEqual([QUICK, CHEN]);
   });
 
   it("has one New menu, in the tab's head, and none in the sections", async () => {
@@ -311,7 +290,7 @@ describe("the Menus tab", () => {
     await t.ready();
     const text = t.whole();
     expect(text.split("<span>New menu</span>").length - 1).toBe(1);
-    const head = text.slice(text.indexOf(`<div class="ap-head am-head">`), text.indexOf(`class="am-surface`));
+    const head = text.slice(text.indexOf(`<div class="ap-head">`), text.indexOf(`class="am-surface`));
     expect(head).toContain("<span>New menu</span>");
   });
 
@@ -352,7 +331,7 @@ describe("the Menus tab", () => {
     const text = t.whole();
     expect(text).not.toContain("Made Kitchen menu.");
     // The library was read again: the new card is there, with no device ticked.
-    const card = text.slice(text.indexOf(`data-card=${made[0]}`));
+    const card = cardOf(text, made[0]);
     expect(card).toContain(`<b class="ap-name">Kitchen menu</b>`);
     expect(t.libNow().menus.find((m) => m.id === made[0])?.owners).toEqual([]);
   });
@@ -388,17 +367,15 @@ describe("the Menus tab", () => {
     t.home.held.delete(`${owner}/menus`);
   }
 
-  it("makes a focused device's first menu for someone who is not an administrator", async () => {
+  it("makes a device's first menu for someone who is not an administrator, asked for on its own page", async () => {
     const t = tab(false);
     withoutMenus(t, CHEN);
-    show(t, "cards", CHEN);
+    show(t);
     await t.ready();
     const name = DEVICES.find((d) => d.ownerId === CHEN)!.name;
-    const before = t.whole();
-    expect(before).toContain(`Make a menu for ${name}`);
-    expect(before).not.toContain(newMenuAdminText());
-    expect(before).toContain("Use New menu to make one.");
-    t.call("toggleNew");
+    askOn(t, CHEN);
+    expect(newPageAsked("menus")).toBeUndefined();
+    expect(t.whole()).toContain(`Make a menu for ${name}`);
     expect(t.whole()).toContain(`an Anywhere menu on ${name}.`);
     await t.call("makeMenu");
     const [sent] = t.sentOf("library/menus/create");
@@ -409,14 +386,37 @@ describe("the Menus tab", () => {
     expect(t.library).toEqual([[made[0], CHEN]]);
   });
 
-  it("leaves a kind of menu a focused device already uses alone", async () => {
-    const t = tab(false);
-    show(t, "cards", CHEN);
+  it("leaves a device that uses both kinds alone", async () => {
+    const other = tab(false);
+    show(other);
+    await other.ready();
+    askOn(other, CHEN);
+    expect(other.el.newForm).toBeUndefined();
+    expect(other.sentOf("library/menus/create")).toEqual([]);
+    // An administrator gets a menu no device uses yet.
+    const t = tab();
+    show(t);
     await t.ready();
-    const name = DEVICES.find((d) => d.ownerId === CHEN)!.name;
-    expect(t.whole()).toContain(newMenuFullText(name));
-    t.call("toggleNew");
-    expect((t.el.newForm as { usedUnits: string[] }).usedUnits).toEqual(["anywhere", "entity"]);
+    askOn(t, CHEN);
+    expect(t.whole()).toContain("an Anywhere menu on no device yet.");
+  });
+
+  it("forgets the device once the form is closed: the next New menu is for none", async () => {
+    for (const close of ["Escape", "Cancel"] as const) {
+      const t = tab();
+      withoutMenus(t, CHEN);
+      show(t);
+      await t.ready();
+      askOn(t, CHEN);
+      expect(t.whole()).toContain("an Anywhere menu on Chen Watch.");
+      if (close === "Escape") (t.el.onKeyDown as (e: unknown) => void)({ key: "Escape", preventDefault: () => undefined });
+      else t.call("closeNew");
+      expect(t.el.newForm).toBeUndefined();
+      t.call("toggleNew");
+      expect(t.whole()).toContain("an Anywhere menu on no device yet.");
+      await t.call("makeMenu");
+      expect(t.sentOf("library/menus/create")[0]).not.toHaveProperty("owner_id");
+    }
   });
 
   it("puts a new menu on a device with a tick", async () => {
@@ -486,37 +486,5 @@ describe("the Menus tab", () => {
     expect(t.libNow().menus.some((m) => m.id === SPARE)).toBe(true);
     expect(laterToast()).toBeUndefined();
     expect(t.sentOf("library/delete")).toEqual([]);
-  });
-
-  it("shows a focused device's two menus first, then the rest dimmed", async () => {
-    const t = tab();
-    show(t, "board", CHEN);
-    await t.ready();
-    const text = t.whole();
-    expect(text).toContain("<b>Showing Chen Watch first</b>");
-    expect(text).toContain(">Show every device<");
-    expect(text).toContain("uses Chen's menu and Entity quick menu");
-    expect(text).toContain("On Chen Watch");
-    expect(text).toContain("Not on Chen Watch");
-    expect(text).toContain("Tick its box under Chen Watch to use it there.");
-    expect(text).toMatch(/class=bd-row dim/);
-    expect(text.indexOf(`data-row=${CHEN_MENU}`)).toBeLessThan(text.indexOf(`data-row=${HOME_MENU}`));
-    expect(text).toContain("Pick which menu this watch uses. Click a menu to edit it.");
-  });
-});
-
-describe("opening a card in the menu editor", () => {
-
-  it("shows the menu on its own settings, letting go of a picked slot", () => {
-    const slotId = (DEFAULTS.quickAction as { slots: { id: string }[] }).slots[0]!.id;
-    const page = "5A17E000-0000-4000-8000-000000000001";
-    const uiState = new Map<string, unknown>([["me:menu", "switcher"], ["me:sel:anywhere", slotId], ["me:sel:domain:light", "x"], ["me:sw:page", page]]);
-    expect(selectedMenuSlot({ uiState, document: DEFAULTS }, { list: "anywhere" })).toBeDefined();
-    const host = { uiState, requestUpdate: () => undefined };
-    showMenuSettings(host, "anywhere");
-    expect(shownMenu(host)).toBe("anywhere");
-    expect(uiState.has("me:sw:page")).toBe(false);
-    expect(uiState.has("me:sel:domain:light")).toBe(false);
-    expect(selectedMenuSlot({ uiState, document: DEFAULTS }, { list: "anywhere" })).toBeUndefined();
   });
 });

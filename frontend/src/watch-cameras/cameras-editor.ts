@@ -28,7 +28,7 @@ import { property, state } from "lit/decorators.js";
 import { chromeTokens, inspectorStyles, topBarStyles } from "../editor-chrome.js";
 import { formStyles } from "../form-styles.js";
 import { HeadBar, headBarStyles, renderHeadStatus } from "../head-bar.js";
-import { SHARED_PATH, navigatePanel } from "../shell.js";
+import { navigatePanel } from "../shell.js";
 import { WATCH_HTTP_ACTIONS_PATH } from "../watch-http-actions/hook.js";
 import { pageFrameStyles, renderSaveState } from "../watch-pages/page-frame.js";
 import { type CameraFraming, type CameraViewport, type HassLike, fetchCameras, saveCameraFraming, sendCameraTest } from "../ha-api.js";
@@ -552,7 +552,7 @@ export class WaCamerasEditor extends LitElement {
 
   /**
    * The bar, the page editor's (the gaps board's screen 2). On the list:
-   * back to Shared, the name, how many are framed, ··· and Refresh pictures.
+   * the name, how many are framed, ··· and Refresh pictures.
    * With a camera open: back to every camera, its name, whether it is
    * framed, the save state, and ··· with Discard edits. ··· also opens the
    * other Shared screen, HTTP actions. In the panel's header the row there
@@ -578,10 +578,8 @@ export class WaCamerasEditor extends LitElement {
     return html`<div class="wa-bar ${look}" role="toolbar" aria-label="Camera framing">
       ${editing
         ? html`<button type="button" class="tb-btn tb-back pe-bar-back" ?disabled=${this.saving || this.testing} title="Back to every camera"
-            @click=${() => this.closeCamera()}>${uiIcon("left")}<span>Cameras</span></button>`
-        : html`<button type="button" class="tb-btn tb-back pe-bar-back" title="Back to Shared"
-            @click=${() => navigatePanel(undefined, SHARED_PATH)}>${uiIcon("left")}<span>Shared</span></button>`}
-      <span class="pe-bar-div" aria-hidden="true"></span>
+            @click=${() => this.closeCamera()}>${uiIcon("left")}<span>Cameras</span></button><span class="pe-bar-div" aria-hidden="true"></span>`
+        : nothing}
       <h2 class="cm-bar-name">${editing ? camera.name : "Camera framing"}</h2>
       ${editing ? html`<span class="pe-bar-meta cm-meta">${isFullFrame(draft.edit.viewport) ? "Full frame" : "Framed"}</span>` : this.renderMeta()}
       <span class="spacer"></span>

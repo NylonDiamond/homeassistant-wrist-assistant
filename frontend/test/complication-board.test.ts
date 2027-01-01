@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type CompCellFacts, COMP_VIEW_STORE_KEY, compCell, compGreyNote, compLeftOutText, compNoun, compRowOrder, compWhere, readCompView, saveCompView } from "../src/complication-board.js";
+import { type CompCellFacts, COMP_VIEW_STORE_KEY, compCell, compGreyNote, compNoun, compRowOrder, compWhere, readCompView, saveCompView } from "../src/complication-board.js";
 import { readFileSync } from "node:fs";
 
 const PANEL = readFileSync(new URL("../src/panel.ts", import.meta.url), "utf8");
@@ -83,12 +83,6 @@ describe("a focused device on the Complications board", () => {
     expect(compNoun("watch", 3)).toBe("complications");
     expect(compNoun("iphone", 2)).toBe("widgets");
   });
-
-  it("says how many of the other kind it leaves out, and nothing when none", () => {
-    expect(compLeftOutText("watch", 0)).toBeUndefined();
-    expect(compLeftOutText("watch", 1)).toBe("1 phone widget is not listed: a watch cannot show it.");
-    expect(compLeftOutText("iphone", 2)).toBe("2 watch complications are not listed: a phone cannot show them.");
-  });
 });
 
 describe("Board or Cards", () => {
@@ -104,40 +98,12 @@ describe("Board or Cards", () => {
 });
 
 describe("the panel's Complications board", () => {
-  it("draws the board on the list page unless Cards is picked, and always on a focused device", () => {
-    expect(PANEL).toContain(`const view = phoneView("complications", this.compView);`);
-    expect(PANEL).toContain(`const board = view === "board" || focusedOnBoard("complications", focus);`);
-    expect(PANEL).toContain(`board ? this.renderCompBoard(focus) : this.renderPickerSurface("page")`);
+  it("draws the board on the list page once Who has what is picked", () => {
+    expect(PANEL).toContain(`const board = page && phoneView("complications", this.compView) === "board";`);
   });
 
-  it("ticks through the cards' own writes, quietly, and says Saved when nothing went wrong", () => {
+  it("ticks through the cards' own writes, quietly", () => {
     expect(PANEL).toContain("if (on) await this.addRowTo(it.row, place.owner, true);");
     expect(PANEL).toContain("else await this.removeRowFrom(it.row, place, true);");
-    expect(PANEL).toContain("if (this.saveError === undefined && this.copyStatus === said) this.flashCompSaved();");
-  });
-
-  it("lists under a focused device only what could go on it: a box there, never a dash", () => {
-    expect(PANEL).toContain("const fits = (it: CompBoardItem) => it.locked === undefined && this.compBoardCell(it, device, false).chip !== undefined;");
-  });
-
-  it("moves a device's address to its tab on Cards, and keeps it for a kept Board or a column's Focus", () => {
-    const settle = PANEL.slice(PANEL.indexOf("  private settleCompFocus() {"), PANEL.indexOf("  /** A column's Focus: that device's column"));
-    expect(settle).toContain(`focusedOnBoard("complications", focus)) return;`);
-    expect(settle).toContain(`phoneView("complications", this.compView) === "board") return;`);
-    expect(settle).toContain("this.pickPickerTab(focus);");
-    expect(settle).toContain("this.goTo(COMPLICATIONS_PATH, true);");
-    expect(PANEL).toContain("    this.settleCompFocus();\n");
-    expect(PANEL.match(/onFocus: \(ownerId\) => this\.focusCompColumn\(ownerId\),/g)).toHaveLength(2);
-  });
-
-  it("carries the device between Cards and Board", () => {
-    const set = PANEL.slice(PANEL.indexOf("  private setCompView(view: CompListView) {"), PANEL.indexOf("  /** A device's address on Cards is only a way in"));
-    expect(set).toContain("this.pickPickerTab(focus);");
-    expect(set).toContain("this.goTo(listFocusPath(COMPLICATIONS_PATH, tab.ownerId));");
-  });
-
-  it("moves a watch's old Complications and Control Center addresses to its board column", () => {
-    expect(PANEL).toContain(`if (screen.id === "watch-complications" || screen.id === "control-center") {`);
-    expect(PANEL).toContain("return listFocusPath(COMPLICATIONS_PATH, this.sharedWatch);");
   });
 });

@@ -36,7 +36,7 @@ import { type ColumnWidths, beginColumnDrag, clampColumnWidth, loadColumnWidths,
 import { chromeTokens, columnStyles, inspectorStyles, topBarStyles } from "../editor-chrome.js";
 import { formStyles } from "../form-styles.js";
 import { HeadBar, headBarStyles } from "../head-bar.js";
-import { SHARED_PATH, navigatePanel } from "../shell.js";
+import { navigatePanel } from "../shell.js";
 import { WATCH_CAMERAS_PATH } from "../watch-cameras/hook.js";
 import { fitFoldStyles, fitFolds } from "../watch-pages/fit-folds.js";
 import { hintsOn, pageFrameStyles, renderHintsButton, renderSaveState, renderUndoRedo, setHintsOn } from "../watch-pages/page-frame.js";
@@ -643,8 +643,8 @@ export class WaHttpActionsEditor extends LitElement {
   }
 
   /**
-   * The bar, the page editor's (the gaps board's screen 1): back to Shared,
-   * the name, how many actions and the size, "Waiting for the watch" while a
+   * The bar, the page editor's (the gaps board's screen 1): the name,
+   how many actions and the size, "Waiting for the watch" while a
    * watch has still to collect the save, then Undo, Redo, the save state,
    * ··· and Hints. On a phone it keeps to one row: the way back without its
    * words, and Hints in the ··· menu. In the panel's header (`barHost`) the
@@ -666,9 +666,6 @@ export class WaHttpActionsEditor extends LitElement {
       </div>`;
     }
     return html`<div class="wa-bar ${look}" role="toolbar" aria-label="HTTP actions">
-      <button type="button" class="tb-btn tb-back pe-bar-back" title="Back to Shared"
-        @click=${() => this.goBack()}>${uiIcon("left")}<span>Shared</span></button>
-      <span class="pe-bar-div" aria-hidden="true"></span>
       <h2 class="ha-bar-name">HTTP actions</h2>
       ${this.renderBarMeta(draft)}
       ${this.renderWaitTag()}
@@ -678,10 +675,6 @@ export class WaHttpActionsEditor extends LitElement {
         ${right}
       </div>
     </div>`;
-  }
-
-  private goBack(): void {
-    navigatePanel(undefined, SHARED_PATH);
   }
 
   /** The ··· menu: what the bar has no room for. When the library was saved

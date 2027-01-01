@@ -18,12 +18,11 @@ import {
   moreDevicesText,
   renderBoard,
   renderDensitySwitch,
-  renderFocusBanner,
   resetBoardDensity,
   setBoardDensity,
 } from "../src/library/board.js";
 import type { TickChip } from "../src/library/ticks.js";
-import { ordinalText, peekWhereText, restHint, restTitle } from "../src/watch-pages/all-pages-model.js";
+import { ordinalText, peekWhereText } from "../src/watch-pages/all-pages-model.js";
 import type { LinkDevice } from "../src/watch-pages/devices.js";
 import { flat } from "./library-editor-home.js";
 
@@ -39,7 +38,7 @@ const chip = (over: Partial<TickChip> = {}): TickChip => ({
 });
 
 const input = (over: Partial<BoardInput> = {}): BoardInput => ({
-  label: "Pages on each device", thing: "Page", columns: [column(WATCH, 9), column(CHEN, 2)], onFocus: () => {}, focusTitle: (d) => `Show ${d.name}'s pages first`,
+  label: "Pages on each device", thing: "Page", columns: [column(WATCH, 9), column(CHEN, 2)], onDevice: () => {}, deviceTitle: (d) => `See ${d.name}'s pages`,
   sections: [{ key: "all", rows: [] }], density: "compact", ...over,
 });
 
@@ -98,15 +97,10 @@ describe("a board's column heads", () => {
     expect(boardStyles.cssText).toMatch(/\.bd-pin \{ position: sticky; top: var\(--bd-pin-top/);
   });
 
-  it("have one Focus pill each, with no chevron, and the focused one filled with a way out", () => {
-    const text = flat(renderBoard(input({ focus: "w1" })));
-    expect(text.match(/class="bd-focus-pill /g)).toHaveLength(2);
-    expect(text).toContain("<span>Focused</span>");
-    expect(text).toContain("aria-label=Stop focusing Apple Watch");
-    expect(text).toContain("aria-label=Focus Chen Watch");
-    expect(text).toContain("title=Show every device");
-    expect(text).toContain("title=Show Chen Watch's pages first");
-    expect(text).not.toContain("bd-col-go");
+  it("are one button each, which opens that device's own page", () => {
+    const text = flat(renderBoard(input()));
+    expect(text.match(/class="bd-dev"/g)).toHaveLength(2);
+    expect(text).toContain("See Chen Watch's pages");
   });
 
   it("say Update app on a device that cannot take any, with why", () => {
@@ -129,15 +123,13 @@ describe("a board's column heads", () => {
 });
 
 describe("a board's legend", () => {
-  it("says what the box, Focus and the eye do, quietly, under the heads and only when asked", () => {
+  it("says what the box and a column's head do, quietly, under the heads and only when asked", () => {
     expect(flat(renderBoard(input()))).not.toContain("bd-legend\"");
     const text = flat(renderBoard(input({
-      legend: { tick: "On that device", focus: "See a device's order and drag it", eye: "Hidden there, keeps its place", saves: "Saves at once, with Undo" },
+      legend: { tick: "On that device", device: "See a device's pages", saves: "Saves at once, with Undo" },
     })));
     expect(text).toContain("On that device");
-    expect(text).toContain("See a device's order and drag it");
-    expect(text).not.toContain("<b>Focus</b>");
-    expect(text).toContain("Hidden there, keeps its place");
+    expect(text).toContain("See a device's pages");
     expect(text).toContain("Saves at once, with Undo");
     expect(text.indexOf("bd-pin")).toBeLessThan(text.indexOf("bd-legend"));
     expect(text.indexOf("bd-legend")).toBeLessThan(text.indexOf(`class="bd-scroll"`));
@@ -165,14 +157,6 @@ describe("a board's boxes", () => {
     expect(text).toContain("aria-checked=true");
     expect(text).toContain("aria-label=New Page 3 on Chen Watch");
     expect(text).toContain("lt-tick");
-  });
-
-  it("number the focused column's ticks when the device keeps an order, and only there", () => {
-    const cells = [{ chip: chip({ ownerId: "w1", name: "Apple Watch", on: true, next: false }), order: 3 }, { chip: chip() }];
-    const text = flat(renderBoard(input({ focus: "w1", ordered: true, sections: [{ key: "all", rows: [row(cells)] }] })));
-    expect(text).toMatch(/bd-ord" title=Number 3 on Apple Watch>3</);
-    expect(text.match(/class="bd-ord"/g)).toHaveLength(1);
-    expect(flat(renderBoard(input({ focus: "w1", sections: [{ key: "all", rows: [row(cells)] }] })))).not.toContain("bd-ord");
   });
 
   it("draw a dash, or grey with no dash, and keep why as the tooltip", () => {
@@ -218,19 +202,6 @@ describe("a complication's box on the board", () => {
   });
 });
 
-describe("a focused device's banner", () => {
-  it("says it comes first, what it has, and the way back to every device", () => {
-    const text = flat(renderFocusBanner({ device: WATCH, color: "var(--wa-person-1)", text: "9 pages, in the order the watch shows them", onOwn: () => {}, onAll: () => {} }));
-    expect(text).toContain("<b>Showing Apple Watch first</b>");
-    expect(text).toContain("9 pages, in the order the watch shows them");
-    expect(text).toContain("Also on this watch:");
-    expect(text).toContain("<span>Show every device</span>");
-    expect(text).toContain("Voice");
-    const phone = flat(renderFocusBanner({ device: PHONE, color: undefined, text: "", onAll: () => {} }));
-    expect(phone).not.toContain("Also on this");
-  });
-});
-
 describe("the words about where a thing is", () => {
   const devices = [WATCH, CHEN, PHONE];
 
@@ -248,10 +219,5 @@ describe("the words about where a thing is", () => {
     expect(peekWhereText({ owners: [] }, devices)).toBe("On no device yet");
     const many: LinkDevice[] = ["a", "b", "c", "d"].map((id) => ({ ownerId: id, name: id.toUpperCase(), kind: "watch" }));
     expect(peekWhereText({ owners: ["a", "b", "c", "d"] }, many)).toBe("On A, B and 2 more");
-  });
-
-  it("name the device in the second heading and its line", () => {
-    expect(restTitle(WATCH)).toBe("Not on Apple Watch");
-    expect(restHint(WATCH)).toBe("Tick Apple Watch to add one to the end of its order.");
   });
 });

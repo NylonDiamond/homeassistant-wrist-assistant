@@ -3,7 +3,7 @@
 // on no device fold, and the device ticks an editor holds until Save.
 
 import { describe, expect, it } from "vitest";
-import { COMP_SEARCH_PLACEHOLDER, EMPTY_DESIGN_TEXT, cardDevicesWord, deleteEmptyAsk, deleteEmptyDone, designSearchText, designTextMatches, deviceStripNote, foldShelf, isEmptyDesign, queueAfterFailure, queueDeviceTick, queueOrder, shapeChoices, shapeHeadIcon, shapeHeadLine, shapeHue, shelfChipText, shelfFoldCount, splitPickerTabs } from "../src/complication-cards.js";
+import { COMP_SEARCH_PLACEHOLDER, EMPTY_DESIGN_TEXT, cardDevicesWord, deleteEmptyAsk, deleteEmptyDone, designSearchText, designTextMatches, deviceStripNote, foldShelf, isEmptyDesign, queueAfterFailure, queueDeviceTick, queueOrder, shapeChoices, shapeHeadIcon, shapeHue, shelfFoldCount, splitPickerTabs } from "../src/complication-cards.js";
 import { newConfig } from "../src/model.js";
 import type { PickerListRow, PickerTab } from "../src/pickerRows.js";
 import { LIBRARY_OWNER_ID } from "../src/version.js";
@@ -187,10 +187,6 @@ describe("the list page's look", () => {
     expect(shapeChoices("all", shapes, 3, 0)[0]).toEqual({ key: "all", label: "All", count: 3 });
   });
 
-  it("says how many are on no device in the amber chip", () => {
-    expect(shelfChipText(20)).toBe("20 not on a device");
-  });
-
   it("names the one device, counts several, and says when it is on none", () => {
     expect(cardDevicesWord([])).toBe("Not on a device");
     expect(cardDevicesWord(["Chen Watch"])).toBe("Chen Watch");
@@ -204,11 +200,5 @@ describe("the list page's look", () => {
     expect(shapeHeadIcon("rectangular")).toBe("shape");
     expect(shapeHeadIcon("circular")).toBe("clock");
     expect(shapeHeadIcon("whatever")).toBe("shape");
-  });
-
-  it("counts a shape head, then says where the shape goes", () => {
-    expect(shapeHeadLine(11, "Watch and iPhone Lock Screen")).toBe("11 · Watch and iPhone Lock Screen");
-    expect(shapeHeadLine(3, undefined)).toBe("3");
-    for (const line of [shelfChipText(2), cardDevicesWord([]), shapeHeadLine(2, "Watch")]) expect(line).not.toMatch(/ - |–|—/);
   });
 });

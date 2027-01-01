@@ -4,12 +4,9 @@
 // Only this file is in the panel's first download.
 //
 // The address is `/all-menus`, not `/menus`: that, with a device after it,
-// is the Watch app's menu editor (`hook.ts`), and marks Home. A device after
-// it (`/all-menus/<owner>`) focuses the board on that device, as on the
-// Pages tab (`listFocusOf` in `all-pages-hook.ts`).
+// is the Watch app's menu editor (`hook.ts`), and marks Devices.
 
 import { html, type TemplateResult } from "lit";
-import type { ListOwnScreen } from "../watch-pages/all-pages-hook.js";
 import type { HassLike, OwnerSummary } from "../ha-api.js";
 import type { IconProvider } from "../renderer.js";
 
@@ -42,18 +39,12 @@ export interface AllMenusViewInput {
   /** Bumped whenever `icons` has something new to draw. */
   iconsTick: number;
   /** Open a menu in the one editor, the menu editor's library mode
-   * (`library/item-mode.ts`), with the focused device when there is one;
+   * (`library/item-mode.ts`);
    * New menu opens the new one there too. */
   onOpenLibrary?: (menuId: string, from?: string) => void;
-  /** The device the address focuses. */
-  focusOwner?: string;
-  /** Focus a device, or every device with undefined: move to its address. */
-  onFocus: (ownerId: string | undefined) => void;
-  /** Open a device's Settings, Rooms or Voice. */
-  onOpenScreen: (ownerId: string, kind: "watch" | "iphone", screen: ListOwnScreen) => void;
-  /** Drawn inside Home's "All devices": the board alone, under the host's
-   * search (`searchText`). */
-  embedded?: boolean;
+  /** A click on a device in the list: its own page, where its own stand. */
+  onDevice: (ownerId: string) => void;
+  /** What the top bar's search box holds, filtering the list. */
   searchText?: string;
   /** Called once the chunk has loaded or failed, to draw again. */
   onLoaded: () => void;
@@ -69,6 +60,5 @@ export function renderAllMenusView(input: AllMenusViewInput): TemplateResult {
   }
   return html`<wa-all-menus .hass=${input.hass} .owners=${input.owners} .ownersReady=${input.ownersReady} .phones=${input.phones}
     .icons=${input.icons} .iconsTick=${input.iconsTick} .onOpenLibrary=${input.onOpenLibrary}
-    .focusOwner=${input.focusOwner} .onFocus=${input.onFocus} .onOpenScreen=${input.onOpenScreen}
-    ?embedded=${input.embedded === true} .searchText=${input.searchText ?? ""}></wa-all-menus>`;
+    .onDevice=${input.onDevice} .searchText=${input.searchText ?? ""}></wa-all-menus>`;
 }

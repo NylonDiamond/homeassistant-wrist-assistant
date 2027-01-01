@@ -7,47 +7,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("lit", async (original) => ({ ...await original<typeof import("lit")>(), render: () => undefined }));
 
-import { html } from "lit";
 
-import { WaBoardFrame, renderPlainBoard } from "../src/library/board.js";
+import { WaBoardFrame } from "../src/library/board.js";
 import type { LinkDevice } from "../src/watch-pages/devices.js";
-import { flat } from "./library-editor-home.js";
 
 const WATCH: LinkDevice = { ownerId: "w1", name: "Apple Watch", kind: "watch" };
 const PHONE: LinkDevice = { ownerId: "p1", name: "iPhone 17 Pro", kind: "iphone" };
 
-describe("a plain board", () => {
-  const drawn = flat(renderPlainBoard({
-    label: "Shared",
-    thing: "Thing",
-    columns: [{ device: WATCH, color: "var(--wa-person-1)" }, { device: PHONE, color: undefined }],
-    body: html`<tbody><tr class="bd-row"><th scope="row" class="bd-thing">HTTP actions</th></tr></tbody>`,
-  }));
-
-  it("sits in the frame that holds the column tracks, with a device count", () => {
-    expect(drawn).toContain("wa-board-frame");
-    expect(drawn).toContain("bd-frame");
-    expect(drawn).toContain("--bd-n:2");
-  });
-
-  it("draws the board's heads over a table whose own heads are for a screen reader", () => {
-    expect(drawn).toContain("bd-head-scroll");
-    expect(drawn).toContain("bd-hthing");
-    expect(drawn).toContain("Apple Watch");
-    expect(drawn).toContain("iPhone 17 Pro");
-    expect(drawn).toContain("bd-thead");
-    expect(drawn).toContain("bd-sr");
-  });
-
-  it("has nothing to focus and no count, which a board's head has", () => {
-    expect(drawn).not.toContain("bd-focus-pill");
-    expect(drawn).not.toContain("bd-col-sub");
-  });
-
-  it("draws the rows it was given", () => {
-    expect(drawn).toContain("HTTP actions");
-  });
-});
 
 describe("a popover's outside-press listener", () => {
   afterEach(() => vi.unstubAllGlobals());

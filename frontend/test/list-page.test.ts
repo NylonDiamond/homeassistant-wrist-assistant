@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  type TabMemory, browseAllTab, designAddressStep, listPageEscape, listPageLead, listPageShown, listPageState, listPageStyles,
+  type TabMemory, browseAllTab, designAddressStep, listPageEscape, listPageShown, listPageState, listPageStyles,
   listsReady, pickTab, pickerSurfaceClass, restoreTab,
 } from "../src/list-page.js";
 import { ALL_DEVICES } from "../src/pickerRows.js";
@@ -185,18 +185,6 @@ describe("listPageEscape", () => {
   });
 });
 
-describe("listPageLead", () => {
-  it("counts, and says a design can be on more than one device", () => {
-    expect(listPageLead(0)).toBe("0 complications and widgets. One design can be on more than one device.");
-    expect(listPageLead(1)).toBe("1 complication or widget. One design can be on more than one device.");
-    expect(listPageLead(46)).toBe("46 complications and widgets. One design can be on more than one device.");
-  });
-
-  it("uses no dash to break a sentence", () => {
-    expect(listPageLead(2)).not.toMatch(/[–—]| \x2d /);
-  });
-});
-
 describe("the list page's look", () => {
   const text = listPageStyles.cssText;
 
@@ -209,18 +197,12 @@ describe("the list page's look", () => {
     expect(text).not.toContain("[dark]");
   });
 
-  it("no purple, and no wash: a gradient only in the chips' fade, a shape head's line and a card's dotted ground", () => {
+  it("no purple, and no gradient", () => {
     expect(text).not.toContain("purple");
     const withGradient = text.split("}").filter((block) => block.includes("gradient")).map((block) => block.slice(0, block.indexOf("{")).trim().split("\n").at(-1)?.trim());
-    expect(withGradient).toEqual([".cl-chips", ".cl-ghead-line", ".pk-surface.pk-page .pk-card > .pk-card-pic"]);
+    expect(withGradient).toEqual([]);
     const page = text.slice(text.indexOf(".cl-page {"), text.indexOf("}", text.indexOf(".cl-page {")));
     expect(page).not.toContain("gradient");
-  });
-
-  it("draws every head button with a one pixel outline", () => {
-    const sel = "a.cl-btn, button.cl-btn {";
-    const rule = text.slice(text.indexOf(sel), text.indexOf("}", text.indexOf(sel)));
-    expect(rule).toContain("border: 1px solid var(--wa-line-strong)");
   });
 
   it("draws no box round the list, as on the Menus tab, and lets the page scroll rather than the grid", () => {
@@ -231,13 +213,6 @@ describe("the list page's look", () => {
     expect(text).toContain(".pk-page > .pk-body { flex: none; overflow: visible;");
   });
 
-  it("gives the shape and the device chips a line each on a phone, both scrolling sideways", () => {
-    const phone = text.slice(text.indexOf("@media (max-width: 640px)"));
-    expect(phone).toContain(".cl-shapes { order: 2; flex: 1 1 100%; }");
-    expect(phone).toContain(".cl-tabs { order: 3; flex: 1 1 100%; }");
-    expect(text).toContain("overflow-x: auto; scrollbar-width: none;");
-  });
-
   it("pins the tool row and the picking bar while the page scrolls, but not on a phone", () => {
     const sel = ".pk-page > .pk-pin {";
     const rule = text.slice(text.indexOf(sel), text.indexOf("}", text.indexOf(sel)));
@@ -246,15 +221,14 @@ describe("the list page's look", () => {
     expect(phone).toContain(".pk-page > .pk-pin { position: static; }");
   });
 
-  it("draws about six small cards to a row on a wide screen, two on a phone", () => {
-    expect(text).toContain(".pk-surface.pk-page .pk-grid { grid-template-columns: repeat(auto-fill, minmax(178px, 1fr));");
+  it("fits as many cards to a row as the page has room for, two on a phone", () => {
+    expect(text).toContain(".pk-surface.pk-page:not(.bare) .pk-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));");
     const phone = text.slice(text.indexOf("@media (max-width: 640px)"));
-    expect(phone).toContain(".pk-surface.pk-page .pk-grid { grid-template-columns: repeat(2, minmax(0, 1fr));");
+    expect(phone).toContain(".pk-surface.pk-page:not(.bare) .pk-grid { grid-template-columns: repeat(2, minmax(0, 1fr));");
   });
 
-  it("says Not on a device in amber, on a card and on its chip", () => {
+  it("says Not on a device in amber, on a card", () => {
     expect(text).toContain(".cl-on-t.none { color: var(--wa-amber); }");
-    expect(text).toContain(".cl-chip.amber { border-color: var(--wa-amber-line); color: var(--wa-amber); }");
   });
 
   it("sets no head in upper case", () => {

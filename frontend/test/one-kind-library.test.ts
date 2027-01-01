@@ -20,15 +20,14 @@ import {
   pageKindOf,
   pagesDocumentFor,
   pagesOfKind,
-  restFor,
 } from "../src/library/model.js";
 import { LibraryStore } from "../src/library/store.js";
 import { noteIpadPages } from "../src/page-kind.js";
 import { homeMapPageChoices } from "../src/home-map/page-step.js";
-import { newPageCrossesKind, newPageForm, newPageKinds, newPageSummary } from "../src/watch-pages/new-page-sheet.js";
+import { newPageCrossesKind, newPageForm, newPageKinds } from "../src/watch-pages/new-page-sheet.js";
 import { keepSlotsOf } from "../src/watch-pages/page-refs.js";
 import type { WatchPage } from "../src/watch-pages/model.js";
-import { CHEN, DEVICES, JESSE, LIGHTS, LONELY, PAGE1, PHONE, SMART, summary } from "./library-fixture.js";
+import { CHEN, DEVICES, JESSE, LIGHTS, PAGE1, PHONE, SMART, summary } from "./library-fixture.js";
 
 /** The library's key of the iPhone's half of New Page 1. */
 const PAGE1_PHONE = "DDDD0000-0000-4000-8000-000000000003";
@@ -76,9 +75,6 @@ describe("a page by its kind and page id", () => {
   it("lists one kind's pages, offers a device only those, and asks which devices a page can be on", () => {
     expect(pagesOfKind(lib, "iphone").map((p) => p.id)).toEqual([PAGE1_PHONE]);
     expect(pagesOfKind(lib, "watch").map((p) => p.id)).not.toContain(PAGE1_PHONE);
-    expect(restFor(lib, PHONE, "pages", { kind: "iphone" })).toEqual([]);
-    expect(restFor(lib, CHEN, "pages", { kind: "watch" }).map((p) => p.id)).toEqual(expect.arrayContaining([PAGE1, SMART, LONELY]));
-    expect(restFor(lib, CHEN, "pages", { kind: "watch" }).map((p) => p.id)).not.toContain(PAGE1_PHONE);
     expect(devicesForItem(pageForKind(lib, "iphone", PAGE1), DEVICES).map((d) => d.ownerId)).toEqual([PHONE]);
     expect(devicesForItem(pageForKind(lib, "watch", PAGE1), DEVICES).map((d) => d.ownerId)).toEqual([CHEN, JESSE]);
   });
@@ -210,7 +206,6 @@ describe("the pages New page makes", () => {
     expect(newPageKinds(form([CHEN, JESSE]), ctx, DEVICES)).toEqual(["watch"]);
     expect(newPageKinds(form([PHONE]), ctx, DEVICES)).toEqual(["iphone"]);
     expect(newPageKinds(form([PHONE, CHEN]), ctx, DEVICES)).toEqual(["watch", "iphone"]);
-    expect(newPageSummary(form([PHONE, CHEN]), ctx, DEVICES)).toBe("Garage, a page for the watch and one for the iPhone, on 2 devices.");
   });
 
   it("follows the page it starts from when no device is ticked, and else the home's first kind", () => {

@@ -76,14 +76,6 @@ export interface LaterToast {
   undo: boolean;
   done?: true;
   busy?: true;
-  /** A button beside the words of a write that has no Undo ("Open it"). */
-  action?: string;
-}
-
-/** What a toast's button does, and its words. */
-export interface LaterAction {
-  label: string;
-  run: () => void;
 }
 
 interface Waiting {
@@ -100,7 +92,7 @@ interface Waiting {
 
 let waiting: Waiting | undefined;
 const sending = new Set<LaterDelete>();
-let said: { text: string; timer: ReturnType<typeof setTimeout>; done?: true; action?: LaterAction } | undefined;
+let said: { text: string; timer: ReturnType<typeof setTimeout>; done?: true } | undefined;
 /** Whether an Undo of a saved write is out. */
 let undoing = false;
 const listeners = new Set<() => void>();
@@ -115,9 +107,9 @@ function changed(): void {
   for (const fn of [...listeners]) fn();
 }
 
-function say(text: string, done = false, action?: LaterAction): void {
+function say(text: string, done = false): void {
   if (said !== undefined) clearTimeout(said.timer);
-  said = { text, timer: setTimeout(() => { said = undefined; changed(); }, LATER_SAID_MS), ...(done ? { done: true as const } : {}), ...(action === undefined ? {} : { action }) };
+  said = { text, timer: setTimeout(() => { said = undefined; changed(); }, LATER_SAID_MS), ...(done ? { done: true as const } : {}) };
 }
 
 function arm(w: Waiting, ms: number): void {
@@ -158,20 +150,11 @@ export function offerUndo(write: DoneWrite): void {
 }
 
 /** Say what a write did when there is no way back from it: the toast's words
- * with a close button, for a moment. `action` is a button beside them, such as
- * Open it. A delete waiting is sent at once. */
-export function sayDone(text: string, action?: LaterAction): void {
+ * with a close button, for a moment. A delete waiting is sent at once. */
+export function sayDone(text: string): void {
   sendLaterNow();
-  say(text, true, action);
+  say(text, true);
   changed();
-}
-
-/** The toast's own button, pressed: the toast goes and it runs. */
-export function runLaterAction(): void {
-  const action = said?.action;
-  if (action === undefined) return;
-  dismissLater();
-  action.run();
 }
 
 /** Send the waiting delete now, if there is one. A saved write's toast just
@@ -261,7 +244,7 @@ export function laterWaiting(): boolean {
 export function laterToast(): LaterToast | undefined {
   if (waiting !== undefined) return { text: waiting.job.text, tone: "ok", undo: true, ...(waiting.done === undefined ? {} : { done: true as const }) };
   if (undoing) return { text: "Undoing…", tone: "ok", undo: false, busy: true };
-  if (said !== undefined) return said.done === true ? { text: said.text, tone: "ok", undo: false, done: true, ...(said.action === undefined ? {} : { action: said.action.label }) } : { text: said.text, tone: "err", undo: false };
+  if (said !== undefined) return said.done === true ? { text: said.text, tone: "ok", undo: false, done: true } : { text: said.text, tone: "err", undo: false };
   return undefined;
 }
 

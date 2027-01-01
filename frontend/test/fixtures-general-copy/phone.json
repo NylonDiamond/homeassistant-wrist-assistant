@@ -5,8 +5,6 @@
   "compGreyBoth": "Watch designs cannot go on a phone, nor phone designs on a watch.",
   "compGreyIphone": "Watch designs cannot go on a phone.",
   "compGreyWatch": "Phone designs cannot go on a watch.",
-  "compLeftOutWatch": "2 phone widgets are not listed: a watch cannot show them.",
-  "compLeftOutIphone": "1 watch complication is not listed: a phone cannot show it.",
   "getAppDone": "HouseLit is on the App Store and Google Play.",
   "getAppTodo": "Install it on the watch, the phone or both.",
   "helpHome": [
@@ -32,7 +30,6 @@
     "It is for the phone picked at the top."
   ],
   "pagesPhoneTiles": "A few tiles, like a map or a web card, are for the phone only. A watch skips them, and its chip on the card says how many.",
-  "homeLibraryLead": "Kept once for the whole home. Every watch and phone uses them.",
   "homeControlBlurb": "Buttons in Control Center (Quick Settings on Android), from your designs.",
   "previewLabelNone": "Phone · on no phone yet",
   "previewLabelSome": "Phone · Den",
@@ -77,7 +74,6 @@
   "notOnLine": "On no device yet. Tick a device over the preview to put it on a watch or a phone.",
   "notOnUnsaved": "On no device yet. Save it, then tick a device over the preview to put it on a watch or a phone.",
   "notOnHelp": "A design on no device is sent nowhere. Tick a device over the preview to put it on a watch or a phone.",
-  "tabIphone": "Phone app",
   "screenBlurbs": [
     "are the screens you swipe between on the watch: tiles for lights, scenes, cameras and more.",
     "are the quick menus on the watch: the Anywhere menu, a menu for each kind of entity and the page switcher.",
@@ -105,8 +101,8 @@
     "Remove the certificate for Anna? Their watch and phone stop sending it the next time they open the app."
   ],
   "httpShared": "Shared by every watch and phone.",
-  "menuAdmin": "To make a menu, press Focus on your watch or phone first. Only a Home Assistant administrator can make one with no device picked.",
-  "menuFirst": "Press Focus on your watch or phone, then use New menu to make its first one.",
+  "menuAdmin": "To make a menu, open your watch or phone under Devices. Only a Home Assistant administrator can make one with no device picked.",
+  "menuFirst": "Open your watch or phone under Devices, then use New menu to make its first one.",
   "menusEmpty": "No watch or phone has connected yet. Pair one on the Devices tab.",
   "noPhrases": "A phone has no voice phrases, so Speak Phrase does nothing there.",
   "webhookHelp": "How big the buttons are on webhook alerts, on your watch and your phone.",
@@ -115,10 +111,7 @@
     "Only the phone draws these. A watch's page cannot have them."
   ],
   "allPages": [
-    "Each watch and phone shows the pages ticked for it, and an edit shows everywhere.",
-    "3 pages in your home. Each watch and phone shows the pages ticked for it, and an edit shows everywhere.",
     "Make a page once, then tick each watch or phone that should show it.",
-    "Click a page to edit it. Tick a device to show the page there. A page is for the watch or for the phone.",
     "No watch or phone has connected yet. Pair one on the Devices tab."
   ],
   "oneLook": [

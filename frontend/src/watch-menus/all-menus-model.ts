@@ -9,45 +9,22 @@
 // no card: it is only the Anywhere menu's look, and goes with it. New menu
 // makes a menu no device uses yet; a tick then puts it on one.
 //
-// A focused device lists the two menus it uses, then "Not on this watch":
-// the rest of the library's menus, dimmed. This module is the pure part the tab draws from;
+// This module is the pure part the tab draws from;
 // the element is `all-menus.ts`, and the head and the tabs are the Pages
 // tab's (`watch-pages/all-pages-model.ts`).
 // Plan: app repo docs/one_library_plan_2026-10.md, step 2.
 
 import { MENU_UNITS, MENU_UNIT_SECTIONS, type MenuUnit } from "../library/client.js";
-import { type Library, type LibraryMenu, MENU_UNIT_TITLES, libraryMenus, menuDocument, otherMenus, sameId } from "../library/model.js";
+import { type Library, type LibraryMenu, MENU_UNIT_TITLES, libraryMenus, menuDocument, sameId } from "../library/model.js";
 import { matchesSearch } from "../watch-pages/all-pages-model.js";
-import { type LinkDevice, anyNeedsUpdate, deviceWordOf, joinWords, waitingEmptyText, waitingLibraryText, waitingPhoneMoves } from "../watch-pages/devices.js";
+import { type LinkDevice, anyNeedsUpdate, joinWords, waitingLibraryText, waitingPhoneMoves } from "../watch-pages/devices.js";
 import { type PhoneMoves, waitForIphoneText } from "../watch-settings.js";
 import { menuRowCount } from "./menu-view.js";
 import { type MenusDocument, watchMenusDefaults } from "./model.js";
 import { generalCopy } from "../device-platform.js";
 
-/** The second half of the line under the tab's title. */
-export const ALL_MENUS_LEAD = "Each device uses one Anywhere menu and one Entity quick menu.";
-
-/** The line under the tab's title (mock frame 1c). */
-export function allMenusLead(total: number): string {
-  return `${total} ${total === 1 ? "menu" : "menus"} in your home. ${ALL_MENUS_LEAD}`;
-}
-
-/** The surface's foot on Cards. */
-export const MENUS_FOOT = "Click a menu to edit it. Press the dots on a card to pick its devices: a device ticked uses this menu from now on, and unticked it goes back to the standard menu. New menu starts on no device yet.";
-
-/** The same, where New menu goes on the device in focus (`makesOn`). */
-export const MENUS_FOOT_ON_DEVICE = "Click a menu to edit it. Press the dots on a card to pick its devices: a device ticked uses this menu from now on, and unticked it goes back to the standard menu. New menu goes on this device.";
-
-/** The foot on the board. */
-export const MENUS_BOARD_FOOT = "Click a menu to edit it. Tick a box and that device uses this menu from now on; untick it and it goes back to the standard menu. Press Focus on a device to see its menus first.";
-
 /** The words at each board section's right: the rule a dot follows. */
 export const MENUS_BOARD_HINT = "Each device uses one of each kind. Untick one to go back to the standard menu.";
-
-/** The foot on a device's tab. */
-export function menusDeviceFoot(device: LinkDevice): string {
-  return `Pick which menu this ${deviceWordOf(device)} uses. Click a menu to edit it.`;
-}
 
 /** The heading over each section. */
 export const MENU_SECTION_TITLES: Readonly<Record<MenuUnit, string>> = {
@@ -79,7 +56,7 @@ export function menuDetail(menu: LibraryMenu): string {
 
 /** Whether a menu matches the search: its name, or the name of a device
  * that uses it. */
-export function menuMatches(menu: LibraryMenu, search: string, devices: readonly LinkDevice[]): boolean {
+export function menuMatches(menu: LibraryMenu, search: string, devices: readonly Pick<LinkDevice, "ownerId" | "name">[]): boolean {
   if (matchesSearch(menu.name, search)) return true;
   return devices.some((d) => menu.owners.some((o) => sameId(o, d.ownerId)) && matchesSearch(d.name, search) && search.trim() !== "");
 }
@@ -101,12 +78,6 @@ export function menuSections(shown: readonly LibraryMenu[]): { unit: MenuUnit; m
 export function openMenuDevice(menu: LibraryMenu, devices: readonly LinkDevice[]): LinkDevice | undefined {
   const users = devices.filter((d) => menu.owners.some((o) => sameId(o, d.ownerId)));
   return users.find((d) => d.kind === "watch") ?? users[0];
-}
-
-/** "Not on this watch": the library's menus a device does not use, under
- * the search, Anywhere menus first. */
-export function restMenus(library: Library, ownerId: string, search: string, devices: readonly LinkDevice[]): LibraryMenu[] {
-  return MENU_UNITS.flatMap((unit) => otherMenus(library, ownerId, unit)).filter((m) => menuMatches(m, search, devices));
 }
 
 /** The name New menu offers: "New menu", or for the Entity quick menu "New
@@ -137,13 +108,13 @@ export function newMenuMadeText(name: string): string {
 
 /** Why New menu is not offered to someone who is not an administrator. */
 export function newMenuAdminText(): string {
-  return `To make a menu, press Focus on your watch or ${generalCopy("iPhone", "phone")} first. Only a Home Assistant administrator can make one with no device picked.`;
+  return `To make a menu, open your watch or ${generalCopy("iPhone", "phone")} under Devices. Only a Home Assistant administrator can make one with no device picked.`;
 }
 
 /** How someone who is no administrator makes a first menu, in plain view,
  * since a greyed button's title never reaches a touch screen. */
 export function makeFirstMenuText(focused: boolean): string {
-  return focused ? "Use New menu to make one." : `Press Focus on your watch or ${generalCopy("iPhone", "phone")}, then use New menu to make its first one.`;
+  return focused ? "Use New menu to make one." : `Open your watch or ${generalCopy("iPhone", "phone")} under Devices, then use New menu to make its first one.`;
 }
 
 /** Why New menu is off for someone who is no administrator, on a device
@@ -170,13 +141,6 @@ export function menusEmptyText(devices: readonly LinkDevice[], search: string, w
   const phoneMoves = typeof waiting === "boolean" ? undefined : waitingPhoneMoves(devices, waiting);
   if (any) return `None yet. ${waitingLibraryText("menus", needsUpdate, phoneMoves)}`;
   return makeHint === undefined ? "None yet." : `None yet. ${makeHint}`;
-}
-
-/** What a focused device says while it uses no menu: that its iPhone's
- * move is still to come when it waits for one, else that it uses none. */
-export function noMenuText(device: LinkDevice, search: string, waiting: boolean): string {
-  if (search.trim() !== "") return `No menu ${device.name} uses has that name.`;
-  return waiting ? waitingEmptyText("menus", device.name, device.appVersion, device.phoneMoves) : `${device.name} uses no menu yet.`;
 }
 
 /** The Duplicate button's tooltip on a focused device's shared menu. */
