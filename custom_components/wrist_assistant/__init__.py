@@ -110,6 +110,7 @@ from .const import (
     PUSH_PAIRED_BY_USER_CAPABILITY,
     SEALED_CODE_PAIRING_CAPABILITY,
     STARTER_PAGE_CAPABILITY,
+    STARTER_PAGE_PAD_CAPABILITY,
     TIMED_ACTIONS_CAPABILITY,
     TIMED_ACTIONS_KINDS_CAPABILITY,
     COVER_FAVORITES_CAPABILITY,
@@ -1448,6 +1449,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # iPhone, and onto one of its user's watches when asked. The iPhone asks
     # only when it sees this.
     coordinator.register_capability(STARTER_PAGE_CAPABILITY)
+    # An iPad asks for the Home page that fills its screen.
+    coordinator.register_capability(STARTER_PAGE_PAD_CAPABILITY)
     # Timers (timed_actions.py): a device starts one with the signed
     # timed_action_start, Home Assistant turns the entity off or on when the
     # time is up, and the running timers ride every delta reply with a body

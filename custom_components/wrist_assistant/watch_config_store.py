@@ -5883,12 +5883,14 @@ class WatchConfigStore:
         document: Any,
         *,
         updated_by: str = WATCH_CONFIG_PANEL_WRITER,
+        device_kind: str | None = None,
     ) -> dict[str, Any]:
         """A new page made in the library and put on one device that holds
         no pages yet, which makes its first pages record of that page alone.
         The signed ``starter_page_make`` calls it for a new iPhone's starter
         page. The other side of :meth:`library_add_page`, which never makes
-        a first record.
+        a first record. ``device_kind`` ``ipad`` makes an iPad's page
+        (``wrong_kind`` where the device is none).
 
         An owner that already holds a pages record is refused
         ``has_pages`` and nothing changes. A pick that is refused takes the
@@ -5906,7 +5908,7 @@ class WatchConfigStore:
                 "has_pages", f"{owner_watch_id} holds pages already"
             )
         before = self._library
-        created = self.library_create_item("pages", document, self.page_kind_for(owner_watch_id))
+        created = self.library_create_item("pages", document, self.page_kind_for(owner_watch_id, device_kind))
         try:
             picked = self.library_pick(
                 owner_watch_id, "pages", created["id"], on=True, updated_by=updated_by

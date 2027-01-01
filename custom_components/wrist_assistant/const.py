@@ -812,6 +812,10 @@ DEVICE_PLATFORMS_CAPABILITY = "device_platforms"
 # library, picks it onto the iPhone as its first pages record, and onto one
 # of its user's watches when asked. The iPhone asks only when it sees this.
 STARTER_PAGE_CAPABILITY = "starter_page"
+# The same for an iPad (app repo docs/ipad_hub_plan_2027-01.md, section 4):
+# `starter_page_make` takes `device_kind: "ipad"` and makes the Home page that
+# fills an iPad. An iPad that does not see this gets an iPhone's page.
+STARTER_PAGE_PAD_CAPABILITY = "starter_page_pad"
 # Timers (timed_actions.py, app repo docs/just_for_a_while_plan_2026-11.md):
 # the signed `timed_action_start` and `timed_action_change` ops and `timers`
 # on the delta reply. The apps show the Timer menu slot only when they see
