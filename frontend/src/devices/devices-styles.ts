@@ -97,9 +97,18 @@ export const devicesStyles = css`
   .rt { min-width: 0; flex: 1; } .rt b { display: block; font-weight: 530; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rt small { font-size: 12.5px; color: var(--wa-muted); }
   .rm:hover { color: var(--error-color, #e5484d); background: color-mix(in srgb, var(--error-color, #e5484d) 14%, transparent); } .rm svg.ui-icon { width: 17px; height: 17px; }
   .row .rm { color: var(--wa-faint); opacity: .5; } .row:is(:hover, .on, :focus-within) .rm { opacity: 1; color: var(--wa-soft); } .row .rm:hover { color: var(--error-color, #e5484d); }
+  .rm.sure, .row:is(:hover, .on, :focus-within) .rm.sure { display: flex; align-items: center; gap: 5px; width: auto; height: 32px; padding: 0 11px 0 9px; border-radius: 16px; opacity: 1; background: #d92d33; color: #fff; font-size: 12.5px; font-weight: 600; white-space: nowrap; } .rm.sure:hover { filter: brightness(1.1); } .rm.sure svg.ui-icon { width: 15px; height: 15px; }
   .types { padding-bottom: 14px; } .types button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px 0 10px; border-radius: 11px; } .types button:hover { background: var(--wa-hover); } .types span { flex: 1; font-weight: 530; } .types small { color: var(--wa-muted); font-variant-numeric: tabular-nums; } .types i, .bt h3 i { display: grid; }
   .wide .rb { min-height: 86px; gap: 14px; } .wide .th { width: 54px; height: 72px; } .wide .rt b { font-size: 15px; } .wide .rt small { font-size: 13px; } .wide .ghost { min-height: 86px; } .wide .sh { padding-left: 22px; } .wide .rows { padding: 2px 12px 14px; }
-  .row.hid :is(.th, .rt b) { opacity: .5; } .held { opacity: .35; }
+  .row.hid :is(.th, .rt b) { opacity: .5; } 
+  /* A row in hand (row-drag.ts): .fly follows the pointer, .slot is the gap it
+     left, and the rest slide. */
+  .row { user-select: none; -webkit-user-select: none; } .row img { -webkit-user-drag: none; } .gr { touch-action: none; } .rows { overflow-anchor: none; }
+  .row.slides { will-change: transform; transition: transform .2s cubic-bezier(.2, .8, .2, 1); } .row.slides:hover:not(.on, .slot) { background: none; }
+  .row.slot { background: color-mix(in srgb, var(--mint) 9%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--mint) 40%, transparent); cursor: grabbing; } .row.slot > * { visibility: hidden; }
+  .fly { position: fixed; z-index: 70; pointer-events: none; will-change: transform; }
+  .fly .row { height: 100%; background: var(--wa-dv-fly, color-mix(in srgb, var(--wa-ink) 11%, var(--wa-bg))); box-shadow: 0 0 0 1px var(--wa-line-strong), 0 14px 34px rgba(0, 0, 0, .38); transition: transform .16s cubic-bezier(.2, .8, .2, 1), box-shadow .16s; }
+  .fly .row.up { transform: scale(1.02); } .fly .row.small { transform: translateY(46px) scale(.5); } .fly .row.down { transform: none; box-shadow: 0 0 0 1px var(--wa-line), 0 2px 8px rgba(0, 0, 0, .2); } .fly .gr { opacity: 1; color: var(--wa-ink); }
   .ghost { display: flex; align-items: center; gap: 12px; min-height: 70px; padding: 6px 6px 6px 4px; border-radius: 11px; background: var(--sel); box-shadow: inset 0 0 0 1.5px var(--mint); }
   .ghost .no { color: var(--mint); } .ghost > i { display: grid; place-items: center; align-content: start; flex: none; width: 44px; height: 58px; border-radius: 8px; overflow: hidden; color: var(--mint); background: color-mix(in srgb, var(--mint) 14%, transparent); } .ghost > i > svg { align-self: center; margin-top: 20px; } .ghost .lr-pic { box-shadow: none; }
   .ghost b { flex: 1; min-width: 0; font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ghost .ib { width: 26px; height: 34px; border-radius: 7px; } .ghost .ib + .ib { margin-left: -8px; }
@@ -134,7 +143,7 @@ export const devicesStyles = css`
   .br { display: grid; grid-template-columns: 162px minmax(110px, 1.1fr) minmax(0, 1fr) auto 34px; align-items: center; gap: 18px; min-height: 76px; padding: 8px 8px 8px 10px; border-bottom: 1px solid var(--wa-line); } .br:last-child { border-bottom: 0; } .br { scroll-margin: 60px 0 20px; } .br.can { cursor: pointer; } .br:hover { background: var(--wa-hover); } .br.on { background: var(--sel); }
   .bp { display: grid; justify-items: center; } .bn { min-width: 0; } .bn b { display: block; font-size: 15px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bn small, .bo { font-size: 13px; color: var(--wa-muted); } .br.hid :is(.bp, .bn b) { opacity: .5; }
   .be { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px 0 11px; border-radius: 17px; font-size: 13.5px; font-weight: 550; box-shadow: inset 0 0 0 1px var(--wa-line-strong); } .be svg.ui-icon { width: 14px; height: 14px; } .br:hover .be { background: var(--wa-primary-bg); color: var(--wa-primary-ink); box-shadow: none; }
-  .br .rm { grid-column: 5; }
+  .br .rm { grid-column: 5; } .br .rm.sure { justify-self: end; } .br:has(.sure) .be { visibility: hidden; }
 
   /* Edit is the thing to do here: the device points at it. */
   .edit { position: relative; display: flex; align-items: center; gap: 9px; flex: none; height: 46px; margin-left: 8px; padding: 0 22px 0 17px; border-radius: 23px; background: var(--wa-primary-bg); color: var(--wa-primary-ink); font-size: 15px; font-weight: 620; white-space: nowrap; box-shadow: 0 6px 18px -8px var(--wa-primary-bg); transition: transform .22s cubic-bezier(.2, 1.5, .4, 1), filter .2s, box-shadow .25s; }

@@ -57,9 +57,12 @@ import { type CompSpot, type PictureDevice, type PictureSources, deviceRatio, de
 import { devicesStyles } from "./devices-styles.js";
 import { DEVICE_LISTS, type DeviceListKind, type FrontDevice, type FrontPerson, type FrontPlace, allDevices, baseWidth, deviceById, frontFit, isQuiet, listWords, pagesWord, shortDeviceName, tinyNames, waitingDevices } from "./model.js";
 import { NewPageFlow, type NewPageHost, waitingLinks } from "./new-page.js";
+import { startRowDrag } from "./row-drag.js";
 
 /** Pictures are drawn again at most this often for a new `hass`. */
 const STATES_EVERY_MS = 2000;
+/** How long a trash can waits for its second press. */
+const TRASH_ASKS_MS = 4000;
 /** Narrower than this, the three columns stand one above the other. */
 export const NARROW_PX = 900;
 /** From here on the side columns have room for bigger pictures. */
@@ -171,8 +174,8 @@ export class WaDevices extends LitElement {
   @state() private placesH = 34;
   @state() private stripFit: "" | "short" | "tight" = "";
   @state() private pop?: Popover;
-  @state() private drag?: { kind: LibraryListKind; id: string; name: string; from: readonly string[]; order?: string[]; lifted: boolean };
-  @state() private over?: string;
+  /** The row whose trash can was pressed once. The second press takes it off. */
+  @state() private trashAsks?: string;
   @state() private orderAsked?: { owner: string; kind: LibraryListKind; ids: string[] };
   @state() private busy = false;
   @state() private ask?: UntickAsk;
@@ -189,6 +192,12 @@ export class WaDevices extends LitElement {
   private watching?: ResizeObserver;
   private moved?: { rect: DOMRect; owner: string; to: "page" | "front" };
   private turning?: { dir: number; old: HTMLElement | undefined };
+  private trashTimer?: number;
+  /** A row is in hand: nothing is drawn until `done`. */
+  private drag?: { done: Promise<void>; end: () => void };
+  private dropDrag?: () => void;
+  /** The save of the last order asked for, which the next one waits for. */
+  private moving?: Promise<void>;
   private flipFrom?: Map<string, DOMRect>;
   private settingsSeen?: { owner: string; hold: unknown; style: unknown; dots: unknown; title: unknown };
   private keepShown = true;
@@ -293,7 +302,7 @@ export class WaDevices extends LitElement {
       });
     }
     const moved = this.orderAsked;
-    const asked = (this.drag?.kind === list ? this.drag.order : undefined) ?? (moved?.kind === list && sameId(moved.owner, d.id) ? moved.ids : undefined);
+    const asked = moved?.kind === list && sameId(moved.owner, d.id) ? moved.ids : undefined;
     return inOrder(itemsFor(library, d.id, list), asked).map((pick) => ({
       id: pick.id, name: pick.entry.name, hidden: pick.hidden, entry: pick.entry,
       detail: [pick.entry.detail, d.pad && pick.entry.deviceKind !== undefined ? (pick.entry.deviceKind === "ipad" ? "iPad" : "iPhone") : undefined, pick.hidden ? "hidden" : undefined].filter((x) => x).join(", "),
@@ -552,7 +561,7 @@ export class WaDevices extends LitElement {
     const line = this.flow.open ? undefined : lines[at];
     return html`<div class="device ${this.flow.open ? "adding" : ""}">
       ${this.renderStrip(d)}
-      <section class="lst" aria-label=${`What is on ${d.name}`} @dragover=${(e: DragEvent) => { if (this.drag !== undefined) e.preventDefault(); }} @drop=${(e: DragEvent) => { if (this.drag !== undefined) { e.preventDefault(); this.dropLine(d); } }}>
+      <section class="lst" aria-label=${`What is on ${d.name}`}>
         ${this.stopped ? nothing : this.listsOf(d).map((k) => this.renderList(d, k, k === list ? lines : undefined, at))}</section>
       <section class="stage ${list === "complications" ? "tbl" : ""}">${this.renderStage(d, list, lines, at, line, narrow)}</section>
       <section class="insp ${this.stopped ? "off" : ""}">${this.flow.open ? this.renderNewPage(d) : nothing}<div class="sets" ?hidden=${this.flow.open}><slot name="settings"></slot></div></section>
@@ -560,21 +569,15 @@ export class WaDevices extends LitElement {
   }
 
   private renderStrip(here: FrontDevice): TemplateResult {
-    const held = this.drag;
-    const heldEntry = held === undefined || this.library === undefined ? undefined : libraryItem(this.library, held.kind, held.id);
     return html`<nav class="strip ${this.stripFit}" aria-label="Devices">
       <button type="button" class="all" @click=${() => this.home()}>${uiIcon("left")}<span>All devices</span></button>
       ${repeat(this.people.filter((p) => p.devices.some((d) => !isQuiet(d) || d === here)), (p) => p.key, (p) => {
         const tiny = tinyNames(p);
         return html`<div class="pb" role="group" aria-label=${p.name}><span class="pf" title=${p.name}>${this.face(p)}</span>${repeat(p.devices.filter((d) => !isQuiet(d) || d === here), (d) => d.id, (d) => {
           const waits = d.state === "waiting" || d.state === "rejected";
-          const can = heldEntry === undefined || d === here ? "" : this.takes(d, heldEntry) ? "can" : "cant";
-          return html`<button type="button" class="dv ${d === here ? "on" : ""} ${can} ${this.over === d.id && can === "can" ? "over" : ""} ${this.got === d.id ? "got" : ""}" data-owner=${d.id} data-name=${d.name}
+          return html`<button type="button" class="dv ${d === here ? "on" : ""} ${this.got === d.id ? "got" : ""}" data-owner=${d.id} data-name=${d.name}
             aria-current=${d === here ? "page" : "false"} title=${`${d.name}${waits ? `. ${d.why ?? "Changes waiting"}` : ""}`}
-            @click=${() => this.open(d)}
-            @dragover=${(e: DragEvent) => { if (can !== "can") return; e.preventDefault(); e.stopPropagation(); if (e.dataTransfer) e.dataTransfer.dropEffect = "copy"; if (this.over !== d.id) this.over = d.id; }}
-            @dragleave=${() => { if (this.over === d.id) this.over = undefined; }}
-            @drop=${(e: DragEvent) => { if (can !== "can" || held === undefined) return; e.preventDefault(); e.stopPropagation(); void this.give(d, held); }}>
+            @click=${() => this.open(d)}>
             ${deviceShape(d.kind, d.pad)}<span class="nf">${shortDeviceName(d.name)}</span><span class="ns">${tiny.get(d.id)}</span>${waits ? html`<i aria-label="Changes waiting"></i>` : nothing}</button>`;
         })}</div>`;
       })}
@@ -636,7 +639,7 @@ export class WaDevices extends LitElement {
       <span class="bn"><b>${line.name}</b>${line.detail === "" ? nothing : html`<small>${line.detail}</small>`}${tight && others !== "" ? html`<small>${others}</small>` : nothing}</span>
       ${tight ? nothing : html`<span class="bo">${others}</span>`}
       ${edit === undefined ? nothing : html`<button type="button" class="be" aria-label=${`Edit ${line.name}`} @click=${(e: Event) => { e.stopPropagation(); edit(); }}>${uiIcon("pencil")}<span>Edit</span></button>`}
-      ${comp.onRemove === undefined ? nothing : html`<button type="button" class="ib rm" title=${`Take off this ${d.noun}`} aria-label=${`Take ${line.name} off this ${d.noun}`} @click=${(e: Event) => { e.stopPropagation(); comp.onRemove!(); }}>${uiIcon("delete")}</button>`}
+      ${comp.onRemove === undefined ? nothing : this.renderTrash(d, line, () => comp.onRemove!(), false)}
     </div>`;
   }
 
@@ -665,17 +668,36 @@ export class WaDevices extends LitElement {
   private renderRow(d: FrontDevice, kind: DeviceListKind, line: Line, i: number, ids: readonly string[], on: boolean, no: number): TemplateResult {
     const pages = kind === "pages";
     const sorts = pages || kind === "status_pages";
-    const held = this.drag !== undefined && this.drag.lifted && sameId(this.drag.id, line.id);
     const edit = () => this.edit(d, line);
-    return html`<div class="row ${on ? "on" : ""} ${held ? "held" : ""} ${line.hidden ? "hid" : ""}" role="listitem" data-line=${line.id} draggable=${sorts && !this.busy && !this.flow.open ? "true" : "false"}
-      @dragstart=${(e: DragEvent) => this.lift(e, line, ids)} @dragover=${(e: DragEvent) => this.passOver(e, line, i, ids)} @dragend=${() => this.letGo()}>
+    return html`<div class="row ${on ? "on" : ""} ${line.hidden ? "hid" : ""}" role="listitem" data-line=${line.id}
+      @pointerdown=${sorts ? (e: PointerEvent) => this.press(e, d, line, ids) : nothing} @dragstart=${(e: DragEvent) => e.preventDefault()}>
       <button type="button" class="rb" aria-current=${on ? "true" : "false"} aria-label=${pages ? `${line.name}, page ${no}` : line.name} @click=${() => this.pick(d, kind, i)} @dblclick=${edit}
         @keydown=${(e: KeyboardEvent) => this.rowKey(e, d, kind, i, ids)}>
         <span class="no">${pages ? no : ""}</span>${this.thumb(d, line)}<span class="rt"><b>${line.name}</b><small>${line.detail}</small></span>
       </button>
-      ${line.entry === undefined ? nothing : html`<button type="button" class="ib rm" title=${`Take off this ${d.noun}`} aria-label=${`Take ${line.name} off this ${d.noun}`} ?disabled=${this.busy || this.flow.open} @click=${() => void this.takeOff(d, line.entry!.kind, line)}>${uiIcon("delete")}</button>`}
+      ${line.entry === undefined ? nothing : this.renderTrash(d, line, () => void this.takeOff(d, line.entry!.kind, line), (this.busy && this.moving === undefined) || this.flow.open)}
       ${sorts ? html`<span class="gr" title="Drag to change the order, or onto another device. Alt and the arrow keys move it too." aria-hidden="true">${uiIcon("grip")}</span>` : nothing}
     </div>`;
+  }
+
+  /** A row's trash can. One press asks and a second takes it off, in the same
+   * spot, so a stray press does nothing and a double one is enough. */
+  private renderTrash(d: FrontDevice, line: Line, act: () => void, off: boolean): TemplateResult {
+    const key = `${d.id}/${line.id}`;
+    const asks = this.trashAsks === key;
+    return html`<button type="button" class="ib rm ${asks ? "sure" : ""}" title=${asks ? "Press again to take it off" : `Take off this ${d.noun}`} ?disabled=${off}
+      aria-label=${asks ? `Press again to take ${line.name} off this ${d.noun}` : `Take ${line.name} off this ${d.noun}`}
+      @click=${(e: Event) => {
+        e.stopPropagation();
+        this.askTrash(asks ? undefined : key);
+        if (asks) act();
+      }}>${uiIcon("delete")}${asks ? html`<span>Take off?</span>` : nothing}</button>`;
+  }
+
+  private askTrash(key: string | undefined): void {
+    window.clearTimeout(this.trashTimer);
+    this.trashAsks = key;
+    if (key !== undefined) this.trashTimer = window.setTimeout(() => { this.trashAsks = undefined; }, TRASH_ASKS_MS);
   }
 
   private emptyWords(d: FrontDevice, kind: DeviceListKind): string {
@@ -974,15 +996,30 @@ export class WaDevices extends LitElement {
     return ok;
   }
 
-  private async move(d: FrontDevice, kind: LibraryListKind, change: { id: string; before: string | null }, ids: readonly string[]): Promise<void> {
-    if (this.busy || this.heldBack(d, kind)) return;
-    this.busy = true;
+  private async move(d: FrontDevice, kind: LibraryListKind, change: { id: string; before: string | null }, ids: readonly string[], dropped = false): Promise<void> {
+    if ((this.busy && this.moving === undefined) || this.heldBack(d, kind)) return;
+    const asked = { owner: d.id, kind, ids: movedOrder([...ids], change.id, change.before) };
     this.note = undefined;
-    this.flipFrom = this.linePlaces();
-    this.orderAsked = { owner: d.id, kind, ids: movedOrder([...ids], change.id, change.before) };
-    this.keepShown = true;
-    await this.change(d, kind, change, `Not moved on ${d.name}.`);
-    this.orderAsked = undefined;
+    // What is on show stays on show, also when it was only the first of the list.
+    const spot = this.spotOf(d);
+    if (spot.list === kind) spot.id ??= ids[spot.at];
+    // One that was dragged stands where it goes already.
+    if (!dropped) {
+      this.flipFrom = this.linePlaces();
+      this.keepShown = true;
+    }
+    this.orderAsked = asked;
+    const before = this.moving;
+    const mine = (async () => {
+      await before;
+      this.busy = true;
+      await this.change(d, kind, change, `Not moved on ${d.name}.`);
+    })();
+    this.moving = mine;
+    await mine;
+    if (this.orderAsked === asked) this.orderAsked = undefined;
+    if (this.moving !== mine) return;
+    this.moving = undefined;
     this.busy = false;
   }
 
@@ -1038,6 +1075,7 @@ export class WaDevices extends LitElement {
   }
 
   private async takeOff(d: FrontDevice, kind: LibraryListKind, line: Line): Promise<void> {
+    while (this.moving !== undefined) await this.moving;
     const store = this.lib.store;
     if (store === undefined || this.busy || this.heldBack(d, kind)) return;
     this.busy = true;
@@ -1135,55 +1173,62 @@ export class WaDevices extends LitElement {
 
   // ── dragging a page: in the list its order, on a device that device ────
 
-  private lift(e: DragEvent, line: Line, ids: readonly string[]): void {
-    if (this.busy || line.entry === undefined || this.flow.open) {
-      e.preventDefault();
-      return;
-    }
-    this.pop = undefined;
-    e.dataTransfer?.setData("text/plain", line.name);
-    if (e.dataTransfer) e.dataTransfer.effectAllowed = "copyMove";
-    const held = { kind: line.entry.kind, id: line.id, name: line.name, from: [...ids], lifted: false };
-    // After the browser drew the row it drags, so that picture is whole.
-    setTimeout(() => { this.drag = { ...held, lifted: true }; });
+  /** A press on a row: with the mouse anywhere on it, with a finger on its
+   * grip, so the rest of it still scrolls the list. */
+  private press(e: PointerEvent, d: FrontDevice, line: Line, ids: readonly string[]): void {
+    const entry = line.entry;
+    const from = e.target as HTMLElement;
+    if (entry === undefined || e.button !== 0 || !e.isPrimary || this.drag !== undefined || this.flow.open || (this.busy && this.moving === undefined)) return;
+    if (from.closest(".rm") !== null || (e.pointerType === "touch" && from.closest(".gr") === null)) return;
+    const row = e.currentTarget as HTMLElement;
+    const rows = [...row.parentElement!.querySelectorAll<HTMLElement>(":scope > .row")];
+    const layer = this.renderRoot.querySelector<HTMLElement>(".root");
+    if (layer === null) return;
+    const chips = [...this.renderRoot.querySelectorAll<HTMLElement>(".strip .dv")];
+    this.dropDrag?.();
+    this.dropDrag = startRowDrag(e, {
+      row, rows, layer, still: reducedMotion(),
+      onLift: () => {
+        let end = (): void => undefined;
+        const done = new Promise<void>((go) => { end = go; });
+        this.drag = { done, end };
+        this.pop = undefined;
+        for (const chip of chips) {
+          const to = deviceById(this.people, chip.dataset.owner);
+          if (to !== undefined && !sameId(to.id, d.id)) chip.classList.add(this.takes(to, entry) ? "can" : "cant");
+        }
+      },
+      target: (x, y) => {
+        const strip = this.renderRoot.querySelector(".strip")?.getBoundingClientRect();
+        if (strip === undefined || y < strip.top || y > strip.bottom) return undefined;
+        return chips.find((chip) => {
+          const r = chip.getBoundingClientRect();
+          return chip.classList.contains("can") && x >= r.left && x <= r.right;
+        }) ?? "none";
+      },
+      onEnd: ({ spot, target }) => {
+        for (const chip of chips) chip.classList.remove("can", "cant");
+        this.drag?.end();
+        this.drag = undefined;
+        this.dropDrag = undefined;
+        this.requestUpdate();
+        const to = deviceById(this.people, target?.dataset.owner);
+        if (to !== undefined) void this.give(to, { kind: entry.kind, id: line.id, name: line.name });
+        else if (spot !== undefined) void this.move(d, entry.kind, { id: line.id, before: ids.filter((id) => !sameId(id, line.id))[spot] ?? null }, ids, true);
+      },
+    });
   }
 
-  private passOver(e: DragEvent, line: Line, index: number, ids: readonly string[]): void {
-    const held = this.drag;
-    if (held === undefined) return;
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-    if (sameId(held.id, line.id)) return;
-    const at = ids.findIndex((id) => sameId(id, held.id));
-    if (at < 0) return;
-    // Past the row it is over going down, before it going up, so the two never
-    // swap back and forth under the pointer.
-    const order = movedOrder([...ids], held.id, at < index ? ids[index + 1] ?? null : line.id);
-    if (order.every((id, i) => id === ids[i])) return;
-    this.flipFrom = this.linePlaces();
-    this.drag = { ...held, order };
-  }
-
-  private letGo(): void {
-    this.over = undefined;
-    if (this.drag === undefined) return;
-    // Let go outside the list: the rows slide back.
-    this.flipFrom = this.linePlaces();
-    this.drag = undefined;
-  }
-
-  private dropLine(d: FrontDevice): void {
-    const held = this.drag;
-    this.drag = undefined;
-    this.over = undefined;
-    if (held?.order === undefined || held.order.every((id, i) => sameId(id, held.from[i]))) return;
-    const at = held.order.findIndex((id) => sameId(id, held.id));
-    void this.move(d, held.kind, { id: held.id, before: held.order[at + 1] ?? null }, held.from);
+  /** Nothing is drawn while a row is in hand: what came in meanwhile is drawn
+   * once it is let go. */
+  protected override async scheduleUpdate(): Promise<void> {
+    while (this.drag !== undefined) await this.drag.done;
+    super.scheduleUpdate();
   }
 
   /** A page dropped on another device goes there too. */
   private async give(to: FrontDevice, held: { kind: LibraryListKind; id: string; name: string }): Promise<void> {
-    this.letGo();
+    while (this.moving !== undefined) await this.moving;
     const store = this.lib.store;
     if (store === undefined || this.busy || !mayAddFirst(this.owners, this.library, to.id, held.kind)) return;
     this.busy = true;
@@ -1355,6 +1400,8 @@ export class WaDevices extends LitElement {
     super.disconnectedCallback();
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("pointerdown", this.onPointer, true);
+    this.dropDrag?.();
+    this.askTrash(undefined);
     this.watching?.disconnect();
     this.watching = undefined;
     this.leave();
@@ -1459,6 +1506,7 @@ export class WaDevices extends LitElement {
   }
 
   private readonly onPointer = (e: PointerEvent): void => {
+    if (this.trashAsks !== undefined && !e.composedPath().some((at) => at instanceof HTMLElement && at.classList.contains("sure"))) this.askTrash(undefined);
     if (this.pop === undefined) return;
     const path = e.composedPath();
     const menu = this.renderRoot.querySelector(".menu");
@@ -1471,6 +1519,10 @@ export class WaDevices extends LitElement {
   private readonly onKey = (e: KeyboardEvent): void => {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
     const from = e.composedPath()[0];
+    if (e.key === "Escape" && this.trashAsks !== undefined) {
+      e.preventDefault();
+      return this.askTrash(undefined);
+    }
     const typing = from instanceof HTMLElement && (from.isContentEditable || from.matches("input:not([type=checkbox]), textarea, select"));
     if (this.pop !== undefined) {
       if (e.key === "Escape") {

@@ -73,7 +73,7 @@ import{a as Bl}from"./chunks/stacks-chunk-BDIGSBWQ.js";import{e as _w,g as Hw,i 
     .wa-sync-n { display: inline; }
     .wa-sync-pop { position: fixed; top: 52px; left: 12px; right: 12px; width: auto; }
   }
-`;var Jv,hc=!1;function $$(){return Jv??=import("./chunks/stacks-devices-view-KM6VDWJG.js").then(()=>{},r=>{throw hc=!0,r}),Jv}function eb(r){let s=customElements.get("wa-devices")!==void 0;return!s&&!hc&&$$().then(r.onLoaded,r.onLoaded),s?c`<wa-devices .people=${r.people} .owners=${r.owners} .phones=${r.phones} .place=${r.place} .icons=${r.icons} .iconsTick=${r.iconsTick}
+`;var Jv,hc=!1;function $$(){return Jv??=import("./chunks/stacks-devices-view-IDCSVB25.js").then(()=>{},r=>{throw hc=!0,r}),Jv}function eb(r){let s=customElements.get("wa-devices")!==void 0;return!s&&!hc&&$$().then(r.onLoaded,r.onLoaded),s?c`<wa-devices .people=${r.people} .owners=${r.owners} .phones=${r.phones} .place=${r.place} .icons=${r.icons} .iconsTick=${r.iconsTick}
     .comps=${r.comps} .behaviorOf=${r.behaviorOf} .acts=${r.acts} .stopped=${r.stopped} .scope=${r.scope} .hass=${r.hass} @wa-devices-escape=${r.onEscape}>
     <div slot="settings" class="dvs">${r.settings}</div><div slot="notes" class="dvn">${r.notes}</div></wa-devices>`:c`<div class="dv-loading">${hc?"Your devices did not load. Reload the page to try again.":"Loading\u2026"}</div>`}var tb=F`
   .dv-loading { flex: 1 1 auto; padding: 24px 40px; color: var(--wa-muted); }
