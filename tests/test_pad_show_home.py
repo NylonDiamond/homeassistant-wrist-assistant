@@ -149,7 +149,7 @@ def test_what_each_action_sends(tmp_path, monkeypatch) -> None:
         assert await home.call("show_page", ["pad-kitchen", "pad-hall"], page="Home") == {"Kitchen iPad": "shown", "iPad": "busy"}
         assert (home.shown["pad-kitchen"]["page_id"], home.shown["pad-hall"]["page_id"]) == ("A1", "D4")
         await home.call("show_camera", "pad-hall", camera="camera.door")
-        assert {k: v for k, v in home.shown["pad-hall"].items() if k != "id"} == {"kind": "camera", "camera": "camera.door", "seconds": 60}
+        assert {k: v for k, v in home.shown["pad-hall"].items() if k != "id"} == {"kind": "camera", "camera": "camera.door", "title": "Front Door", "seconds": 60}
         await home.call("show_message", "pad-hall", message=" Dinner \n", title="", icon="mdi:food", seconds="15")
         assert {k: v for k, v in home.shown["pad-hall"].items() if k != "id"} == {"kind": "message", "message": "Dinner", "icon": "mdi:food", "seconds": 15}
         await home.call("show_message", "pad-hall", message="a" * 2000)

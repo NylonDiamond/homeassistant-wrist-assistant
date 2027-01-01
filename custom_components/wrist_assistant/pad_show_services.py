@@ -146,7 +146,8 @@ async def _camera(hass: HomeAssistant, data: Any, pad: str, name: str, call: Ser
         user = await hass.auth.async_get_user(user_id)
         if user is None or not user.is_active or not user.permissions.check_entity(camera, POLICY_READ):
             raise ServiceValidationError(f"{name} may not show {state.name}: the person who uses it has no access to that camera.")
-    return {"kind": "camera", "camera": camera, "seconds": call.data["seconds"]}
+    # An iPad without a tile for this camera does not know what it is called.
+    return {"kind": "camera", "camera": camera, "title": _cut(state.name, MOST_TITLE), "seconds": call.data["seconds"]}
 
 
 def _message(call: ServiceCall) -> dict[str, Any]:
