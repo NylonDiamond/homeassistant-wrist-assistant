@@ -176,10 +176,10 @@ def _handler(hass: HomeAssistant, pad_show: PadShow) -> Callable[[ServiceCall], 
         results = list(await asyncio.gather(*(pad_show.async_show(pad, item) for pad, item in zip(pads, items, strict=True))))
         if all(result == NOT_OPEN for result in results):
             names = and_list(list(pads.values()))
-            raise HomeAssistantError(
-                f"{names} did not answer. Open HouseLit on the iPad and leave it open. "
-                "An older HouseLit cannot do this yet: update it in the App Store."
-            )
+            # One that said how it is can do this, and is only not open now.
+            is_known = any(pad_show.report_of(pad) for pad in pads)
+            older = "" if is_known else " An older HouseLit cannot do this yet: update it in the App Store."
+            raise HomeAssistantError(f"{names} did not answer. Open HouseLit on the iPad and leave it open.{older}")
         return {"results": _named(pads, results)}
 
     return run
