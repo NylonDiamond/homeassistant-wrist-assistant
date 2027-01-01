@@ -61,7 +61,7 @@ export function folderWords(id: string): string {
   return (parts.length > 1 ? parts.slice(1) : parts).join(" / ");
 }
 
-const pictures = (count: number) => `${count.toLocaleString("en-US")} ${count === 1 ? "picture" : "pictures"}`;
+const pictures = (count: number) => `${count.toLocaleString("en-US")} ${count === 1 ? "photo" : "photos"}`;
 
 /** The folders as last asked. One for the page: every iPad picks from the same. */
 export class WallFolders {
@@ -96,9 +96,9 @@ export class WallFolders {
     const folders = this.folders ?? [];
     const isGone = value !== "" && this.folders !== undefined && !folders.some((f) => f.id === value);
     const note = this.failed ? "The folders could not be read."
-      : this.folders === undefined ? "Looking for folders with pictures"
-      : folders.length === 0 ? "No folder in Home Assistant's media has pictures yet. Put some there with Media in Home Assistant's sidebar, in a folder of their own."
-      : isGone ? "The folder you picked has no pictures now, or is gone. The clock shows its evening sky." : undefined;
+      : this.folders === undefined ? "Looking for folders with photos"
+      : folders.length === 0 ? "No folder in Home Assistant's media has photos yet. Put some there with Media in Home Assistant's sidebar, in a folder of their own."
+      : isGone ? "The folder you picked has no photos now, or is gone. The clock shows its evening sky." : undefined;
     const row = (f: PictureFolder) => {
       const depth = f.name.split(" / ").length - 1, on = f.id === value;
       return html`<button type="button" role="radio" class="wf-row ${on ? "on" : ""}" aria-checked=${on ? "true" : "false"} title=${f.name}

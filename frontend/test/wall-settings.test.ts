@@ -125,11 +125,11 @@ describe("the folder of pictures", () => {
     return { first, then, draws, asked };
   }
 
-  it("lists them with how many pictures, asked once", async () => {
+  it("lists them with how many photos, asked once", async () => {
     const got = await drawn({ folders: some }, id("/Photos"));
     expect(got.first).toContain("Looking for folders");
-    expect(got.then).toContain("1,240 pictures");
-    expect(got.then).toContain("1 picture<");
+    expect(got.then).toContain("1,240 photos");
+    expect(got.then).toContain("1 photo<");
     expect(got.then.match(/aria-checked=true/g)).toHaveLength(1);
     expect(got.then).not.toContain("is gone");
     expect(got.asked).toBe(1);
@@ -137,7 +137,7 @@ describe("the folder of pictures", () => {
   });
 
   it("says so without a folder, with one that is gone and when it cannot be read", async () => {
-    expect((await drawn({ folders: [] })).then).toContain("has pictures yet");
+    expect((await drawn({ folders: [] })).then).toContain("has photos yet");
     const gone = (await drawn({ folders: some }, id("/Trips/Snow"))).then;
     expect(gone).toContain("or is gone");
     expect(gone).toContain("Trips / Snow");
