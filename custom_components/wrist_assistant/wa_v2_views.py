@@ -2656,6 +2656,34 @@ async def _op_wall_get(ctx: _OpContext) -> Response:
     return ctx.signed_json({"ok": True, **choices, "doorbells": rings})
 
 
+async def _op_pad_shown(ctx: _OpContext) -> Response:
+    """What an iPad did with a ``pad_show`` of its poll (pad_show.py): ``{id,
+    result}``, one of ``shown``, ``busy``, ``locked``, ``off`` and
+    ``not_open``. Reply ``{"ok": true}``, also for one nobody waits for."""
+    return _pad_show_op(ctx, lambda pads: pads.shown(ctx.watch_id, ctx.payload.get("id"), ctx.payload.get("result")))
+
+
+async def _op_pad_report(ctx: _OpContext) -> Response:
+    """How an iPad is: ``{in_use, on_wall, page_id?, battery?, charging?}``.
+    Reply ``{"ok": true}``."""
+    return _pad_show_op(ctx, lambda pads: pads.report(ctx.watch_id, ctx.payload))
+
+
+def _pad_show_op(ctx: _OpContext, act: Callable[[Any], dict[str, Any]]) -> Response:
+    from .pad_show import PadShowError
+
+    pads = getattr(ctx.domain_data, "pad_show", None)
+    if pads is None:
+        return ctx.signed_json(
+            {"ok": False, "error": "unavailable", "message": "integration not ready"}, status=503
+        )
+    try:
+        reply = act(pads)
+    except PadShowError as err:
+        return ctx.signed_json({"ok": False, "error": err.code, "message": err.message}, status=400)
+    return ctx.signed_json({"ok": True, **reply})
+
+
 async def _op_doorbell_get(ctx: _OpContext) -> Response:
     """One doorbell from any of its entities: ``{entity_id}``. Reply ``{"ok":
     true, "doorbell": view}``; ``not_a_doorbell`` when its device has no
@@ -9081,6 +9109,9 @@ _OP_HANDLERS: dict[str, Any] = {
     "doorbell_list": _op_doorbell_list,
     # An iPad on the wall (wall.py).
     "wall_get": _op_wall_get,
+    # Home Assistant shows things on an iPad (pad_show.py).
+    "pad_shown": _op_pad_shown,
+    "pad_report": _op_pad_report,
     "doorbell_get": _op_doorbell_get,
     "doorbell_set": _op_doorbell_set,
     "doorbell_test": _op_doorbell_test,
