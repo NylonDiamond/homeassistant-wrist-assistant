@@ -39,7 +39,7 @@ import {
   watchAddUnavailable,
   watchPageRoom,
 } from "./add-tile-rooms.js";
-import { type AddMany, type AddOffer, type AddPlaceTab, type AddTileView, type AddTileViewHost, addMany, addOffer, addedHere, addedTileId, hideOffer, manyEvents, offerEvents, showOffer, takeOutAdded } from "./add-tile-visit.js";
+import { type AddMany, type AddOffer, type AddPlaceTab, type AddTileView, type AddTileViewHost, addMany, addOffer, addedHere, addedTileId, dropPeek, hideOffer, leavePeek, manyEvents, offerEvents, peekPlace, showOffer, takeOutAdded } from "./add-tile-visit.js";
 import { watchCameraRows, watchHiddenCameraIds } from "./camera-live.js";
 import { type AddTileHost, type TileSettingsHost, extendHost, hostDevice } from "./editor-host.js";
 import { liveFoundRoles } from "./live-home.js";
@@ -260,6 +260,21 @@ function rootOf(target: EventTarget | null): ShadowRoot | undefined {
   return typeof ShadowRoot !== "undefined" && root instanceof ShadowRoot ? root : undefined;
 }
 
+/** Bring the start of what a peek shows into view. Hands back the way to where
+ * the column was, for when the one picked shows again. */
+function peekStart(panel: HTMLElement): (() => void) | undefined {
+  const head = (panel.getRootNode() as ParentNode).querySelector(".at-bar");
+  let scroller = panel.parentElement;
+  while (scroller !== null && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+  if (head === null || scroller === null) return undefined;
+  const at = scroller.scrollTop, under = panel.getBoundingClientRect().top - head.getBoundingClientRect().bottom - 8;
+  if (under >= 0) return undefined;
+  const held = scroller;
+  held.scrollTop = at + under;
+  // Once it is drawn, and as tall again as it was.
+  return () => requestAnimationFrame(() => { held.scrollTop = at; });
+}
+
 /** What is found is read from its start, however far down the list was. */
 function toStart(root: ShadowRoot): void {
   requestAnimationFrame(() => {
@@ -371,8 +386,14 @@ export function renderAddPlaces(host: AddTileViewHost, view: AddTileView, groups
     view.place = view.tab === "kinds" ? own!.id : list[0]?.id;
   }
   const searching = view.query.trim() !== "";
+  if (searching && view.peek !== undefined) dropPeek(view);
+  const peeking = view.peek !== undefined;
+  // What the right side shows: the place under the pointer, from its start, or
+  // the one picked as it was left.
+  const at = peeking ? { place: view.peek, chip: undefined, shown: 0 } : { place: view.place, chip: view.chip, shown: view.shown };
   const go = (tab: AddPlaceTab, place: string | undefined, inside: boolean) => {
     hideOffer(host, view);
+    dropPeek(view);
     Object.assign(view, { tab, place, inside, chip: undefined, links: undefined, mapAsk: undefined, shown: 0, query: "", highlighted: undefined, asking: undefined });
     host.requestUpdate();
   };
@@ -381,7 +402,13 @@ export function renderAddPlaces(host: AddTileViewHost, view: AddTileView, groups
   const tab = (id: AddPlaceTab, word: string) => html`<button type="button" role="tab" class=${view.tab === id ? "on" : ""} aria-selected=${view.tab === id ? "true" : "false"} @click=${() => go(id, first[id], false)}>${word}</button>`;
   const line = (id: string, name: string, count: number) => {
     const on = !searching && view.place === id;
-    return html`<button type="button" class="tp-row ${on ? "on" : ""}" data-place=${id} aria-current=${on ? "true" : nothing} @click=${(e: Event) => { toTop(e); go(view.tab!, id, true); }}><span class="tp-n">${name}</span><span class="tp-v">${count === 0 ? "" : count}</span></button>`;
+    const rest = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" || e.buttons !== 0 || searching) return;
+      const panel = (e.currentTarget as HTMLElement).closest(".adp")?.querySelector<HTMLElement>(".adp-main");
+      // On a narrow screen the list stands alone.
+      if (panel != null && panel.getClientRects().length > 0) peekPlace(host, view, id, () => peekStart(panel));
+    };
+    return html`<button type="button" class="tp-row ${on ? "on" : ""} ${view.peek === id ? "peek" : ""}" data-place=${id} aria-current=${on ? "true" : nothing} @pointermove=${rest} @click=${(e: Event) => { toTop(e); go(view.tab!, id, true); }}><span class="tp-n">${name}</span><span class="tp-v">${count === 0 ? "" : count}</span></button>`;
   };
   // Beside a room stands how many things one can control there, not its sensors.
   const controls = (r: { id: string; rows: readonly WatchAddCandidate[] }) => rowsIn(r).filter((c) => MAIN.has(familyOf(host, c))).length;
@@ -391,7 +418,7 @@ export function renderAddPlaces(host: AddTileViewHost, view: AddTileView, groups
       ${rooms.none === undefined ? nothing : html`<h4 class="tp-g">Everywhere else</h4>${line("", rooms.none.name, controls(rooms.none))}`}`
     : view.tab === "kinds" ? kinds.map((k) => line(k.id, k.name, k.rows.length))
     : groups.map((g) => line(g.key, g.title, g.count));
-  const place = view.tab === "rooms" ? list.find((r) => r.id === view.place)?.name : view.tab === "kinds" ? view.place : groups.find((g) => g.key === view.place)?.title;
+  const place = view.tab === "rooms" ? list.find((r) => r.id === at.place)?.name : view.tab === "kinds" ? at.place : groups.find((g) => g.key === at.place)?.title;
 
   const deviceCard = (c: WatchAddCandidate, withRoom: boolean, twins: ReadonlySet<string>): TemplateResult => {
     const name = rowName(c);
@@ -459,32 +486,32 @@ export function renderAddPlaces(host: AddTileViewHost, view: AddTileView, groups
     const special = found.other === nothing ? nothing : html`<div class="adp-found">${found.other}</div>`;
     main = html`${found.none === "" ? nothing : html`<div class="at-empty">${found.none}</div>`}${part(true)}${special}${part(false)}${columns([{ rows: away }], true)}
       ${found.rows.length <= most ? nothing : html`<button type="button" class="adp-more" @click=${() => { view.shown = most + FOUND_MORE; host.requestUpdate(); }}>Show more (${found.rows.length - most} left)</button>`}`;
-  } else if (view.tab === "other") main = html`<div class="adp-h"><h3>${place}</h3></div><div class="at-other adp-other">${drawGroup(view.place ?? "")}</div>`;
+  } else if (view.tab === "other") main = html`<div class="adp-h"><h3>${place}</h3></div><div class="at-other adp-other">${drawGroup(at.place ?? "")}</div>`;
   else if (view.tab === "kinds") {
-    const k = kinds.find((x) => x.id === view.place);
+    const k = kinds.find((x) => x.id === at.place);
     const rows = [...(k?.rows ?? [])].sort((x, y) => Number(areaOf(x) === "") - Number(areaOf(y) === "") || areaOf(x).localeCompare(areaOf(y)));
     // Hundreds of sensors: the rooms first, one opens at a time.
     const closed = rows.length > 120;
-    const most = closed ? rows.length : view.shown || 180;
+    const most = closed ? rows.length : at.shown || 180;
     const by = new Map<string, WatchAddCandidate[]>();
     for (const c of rows.slice(0, most)) by.set(areaOf(c), [...(by.get(areaOf(c)) ?? []), c]);
     const order = [...by].sort(([a], [b]) => Number(a === "") - Number(b === "") || a.localeCompare(b));
     main = html`<div class="adp-h"><h3>${k?.name}</h3><span>${rows.length}</span></div>
-      ${closed ? html`<div class="adp-rooms">${order.map(([area, some]) => { const on = view.chip === `r:${area}`; return html`<button type="button" class="adp-room ${on ? "on" : ""}" aria-expanded=${on ? "true" : "false"} @click=${() => { view.chip = on ? undefined : `r:${area}`; host.requestUpdate(); }}><span>${area === "" ? "In no room" : area}</span><i>${some.length}</i>${uiIcon("right")}</button>${on ? html`<div class="adp-in">${columns([{ rows: some }])}</div>` : nothing}`; })}</div>` : columns(order.map(([area, some]) => ({ title: area === "" ? "In no room" : area, rows: some })))}
+      ${closed ? html`<div class="adp-rooms">${order.map(([area, some]) => { const on = at.chip === `r:${area}`; return html`<button type="button" class="adp-room ${on ? "on" : ""}" aria-expanded=${on ? "true" : "false"} @click=${() => { view.chip = on ? undefined : `r:${area}`; host.requestUpdate(); }}><span>${area === "" ? "In no room" : area}</span><i>${some.length}</i>${uiIcon("right")}</button>${on ? html`<div class="adp-in">${columns([{ rows: some }])}</div>` : nothing}`; })}</div>` : columns(order.map(([area, some]) => ({ title: area === "" ? "In no room" : area, rows: some })))}
       ${rows.length <= most ? nothing : html`<button type="button" class="adp-more" @click=${() => { view.shown = most + 120; host.requestUpdate(); }}>Show more (${rows.length - most} left)</button>`}`;
   } else if (list.length === 0) main = html`<div class="at-empty">${watchAddEmptyText("", "", pool.candidates.length, hostDevice(host))}</div>`;
   else {
-    const room = list.find((r) => r.id === view.place) ?? list[0];
+    const room = list.find((r) => r.id === at.place) ?? list[0];
     const rows = rowsIn(room);
     const fams = TITLES.map((title) => ({ title, rows: rows.filter((c) => familyOf(host, c) === title) })).filter((f) => f.rows.length > 0);
     const main1 = fams.filter((f) => MAIN.has(f.title));
-    const chips = fams.length < 2 ? [] : [...(main1.length > 0 ? [MAIN_WORD] : []), ...fams.map((f) => f.title).filter((one) => one !== SETUP || view.chip === SETUP), ...(main1.length === 0 || view.chip === ALL ? [ALL] : [])];
-    const chip = view.chip ?? (main1.length > 0 ? MAIN_WORD : ALL);
+    const chips = fams.length < 2 ? [] : [...(main1.length > 0 ? [MAIN_WORD] : []), ...fams.map((f) => f.title).filter((one) => one !== SETUP || at.chip === SETUP), ...(main1.length === 0 || at.chip === ALL ? [ALL] : [])];
+    const chip = at.chip ?? (main1.length > 0 ? MAIN_WORD : ALL);
     const shown = chip === MAIN_WORD ? main1 : chip === ALL ? fams : fams.filter((f) => f.title === chip);
     const count = (one: string) => (one === MAIN_WORD ? main1.reduce((n, f) => n + f.rows.length, 0) : one === ALL ? rows.length : fams.find((f) => f.title === one)?.rows.length ?? 0);
     const left = chip === MAIN_WORD ? rows.length - count(MAIN_WORD) : 0;
     // A home without rooms has everything in one list.
-    const most = view.shown || 180;
+    const most = at.shown || 180;
     const all = shown.reduce((n, f) => n + f.rows.length, 0);
     let free = most;
     const cut = shown.map((f) => { const some = f.rows.slice(0, Math.max(0, free)); free -= f.rows.length; return { title: shown.length > 1 ? f.title : undefined, rows: some }; });
@@ -500,7 +527,7 @@ export function renderAddPlaces(host: AddTileViewHost, view: AddTileView, groups
   return html`<div class="adp" data-at=${inPlace ? "in" : "list"}>
     <aside class="adp-side">
       <div class="adp-tabs" role="tablist" aria-label="Where to look">${tab("rooms", "Rooms")}${tab("kinds", "Kinds")}${tab("other", "Special tiles")}</div>
-      <nav class="adp-list" aria-label="Places">${side}</nav>
+      <nav class="adp-list" aria-label="Places" @pointerleave=${() => leavePeek(host, view)}>${side}</nav>
       ${leftOut === undefined || view.tab === "other" ? nothing : html`<p class="adp-left">${leftOut}</p>`}
     </aside>
     <section class="adp-main" id=${searching ? "at-listbox" : nothing} role=${searching ? "listbox" : nothing} aria-multiselectable=${searching ? "true" : nothing} aria-label=${searching ? WATCH_ADD_VIEW_WORDS.devices : nothing}>${out}${main}</section>
@@ -518,6 +545,7 @@ export const addPlacesStyles = css`
   .adp-tabs button:hover { color: var(--wa-ink); }
   .adp-tabs button.on { background: light-dark(#d2eee7, #28443f); color: light-dark(#14594a, #b7f6e4); }
   .adp-list { display: flex; flex-direction: column; gap: 1px; margin-top: 8px; }
+  .adp-list button.tp-row.peek { background: var(--wa-hover); }
   .adp-list h4.tp-g:first-child { margin-top: 2px; }
   .adp-h { display: flex; align-items: center; gap: 12px; min-height: 34px; margin-bottom: 10px; }
   .adp-h h3 { margin: 0; text-transform: none; font: 620 19px/1.2 var(--wa-font); letter-spacing: -.015em; color: var(--wa-ink); }

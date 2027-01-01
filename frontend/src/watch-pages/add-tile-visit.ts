@@ -82,6 +82,14 @@ export interface AddTileView {
   tab: AddPlaceTab | undefined;
   /** The place picked there: a room's id, a kind, a group of special tiles. */
   place: string | undefined;
+  /** The place the pointer rests on in the list: what is in it shows until the
+   * pointer leaves, and the one picked stays picked. */
+  peek: string | undefined;
+  /** The one the wait is for. */
+  peekNext: string | undefined;
+  peekWait: ReturnType<typeof setTimeout> | undefined;
+  /** Puts the column back where it was before the first peek. */
+  peekBack: (() => void) | undefined;
   /** The kind picked over a room's devices. */
   chip: string | undefined;
   /** On a narrow screen: what is in the place shows, not the list of them. */
@@ -130,6 +138,9 @@ const ENDED_KEY = "addTile:ended";
 const newVisit = () => ({
   shown: 0,
   inside: false,
+  peek: undefined,
+  peekNext: undefined,
+  peekBack: undefined,
   away: false,
   pageRoom: undefined,
   highlighted: undefined,
@@ -151,7 +162,7 @@ const newVisit = () => ({
 export function addTileView(host: AddTileHost): AddTileView {
   let view = host.uiState.get(ADD_VIEW_KEY) as AddTileView | undefined;
   if (view === undefined || view.pageId !== host.pageId) {
-    view = { pageId: host.pageId, query: "", tab: undefined, place: undefined, chip: undefined, samples: new Map(), wait: undefined, cache: view?.cache ?? new WatchAddListCache(), ...newVisit() };
+    view = { pageId: host.pageId, query: "", tab: undefined, place: undefined, chip: undefined, samples: new Map(), wait: undefined, peekWait: undefined, cache: view?.cache ?? new WatchAddListCache(), ...newVisit() };
     host.uiState.set(ADD_VIEW_KEY, view);
   } else if (host.uiState.get(ENDED_KEY) === true) {
     Object.assign(view, newVisit(), { query: "" });
@@ -176,7 +187,9 @@ class VisitWatch extends AsyncDirective {
     if (host === undefined) return;
     host.uiState.set(ENDED_KEY, true);
     const view = host.uiState.get(ADD_VIEW_KEY) as AddTileView | undefined;
-    if (view !== undefined) hideOffer(host, view);
+    if (view === undefined) return;
+    hideOffer(host, view);
+    dropPeek(view);
   }
 
   protected override reconnected(): void {
@@ -205,6 +218,57 @@ export function addedTileId(host: AddTileHost, view: AddTileView, entityId: stri
 export function sayWhy(host: AddTileHost, view: AddTileView, text: string): void {
   view.note = { text, document: host.document };
   host.requestUpdate();
+}
+
+// ── a place under the pointer ─────────────────────────────────────────────
+
+/** How long the pointer rests on a place before what is in it shows, ms, how
+ * long on the next one, and how long it stays once the pointer left the list. */
+const PEEK_REST_MS = 70;
+const PEEK_NEXT_MS = 30;
+const PEEK_HIDE_MS = 110;
+
+/** Show what is in `place` while the pointer is on it. `toStart` brings its
+ * start into view and hands back the way to where the column was. */
+export function peekPlace(host: AddTileHost, view: AddTileView, place: string, toStart: () => (() => void) | undefined): void {
+  // A pointer that moves about on one row does not start the wait again.
+  if (view.peekNext === place) return;
+  const next = place === view.place ? undefined : place;
+  clearTimeout(view.peekWait);
+  view.peekWait = undefined;
+  view.peekNext = undefined;
+  if (view.peek === next) return;
+  view.peekNext = place;
+  view.peekWait = setTimeout(() => {
+    view.peekWait = undefined;
+    view.peekNext = undefined;
+    if (view.query.trim() !== "") return;
+    if (next === undefined) return endPeek(host, view);
+    view.peek = next;
+    view.peekBack ??= toStart();
+    host.requestUpdate();
+  }, view.peek === undefined ? PEEK_REST_MS : PEEK_NEXT_MS);
+}
+
+/** The pointer left the list: the place picked shows again. */
+export function leavePeek(host: AddTileHost, view: AddTileView): void {
+  clearTimeout(view.peekWait);
+  view.peekNext = undefined;
+  view.peekWait = view.peek === undefined ? undefined : setTimeout(() => endPeek(host, view), PEEK_HIDE_MS);
+}
+
+function endPeek(host: AddTileHost, view: AddTileView): void {
+  const back = view.peekBack;
+  dropPeek(view);
+  host.requestUpdate();
+  back?.();
+}
+
+/** Forget it, and stay where the column is: a place was picked, or the view
+ * closed. */
+export function dropPeek(view: AddTileView): void {
+  clearTimeout(view.peekWait);
+  Object.assign(view, { peek: undefined, peekNext: undefined, peekWait: undefined, peekBack: undefined });
 }
 
 // ── one device or kind ───────────────────────────────────────────────────
