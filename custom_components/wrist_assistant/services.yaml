@@ -253,3 +253,73 @@ send_notification:
               value: "active"
             - label: "Time Sensitive (breaks Focus)"
               value: "time-sensitive"
+
+# The words of these four are in strings.json, where they can be translated.
+show_page:
+  fields:
+    target: &pads
+      required: true
+      selector:
+        device:
+          multiple: true
+          filter:
+            - integration: wrist_assistant
+              model: iPad
+    page:
+      required: true
+      example: "Security"
+      selector:
+        text:
+
+show_camera:
+  fields:
+    target: *pads
+    camera:
+      required: true
+      example: "camera.front_door"
+      selector:
+        entity:
+          filter:
+            - domain: camera
+    seconds:
+      default: 60
+      example: 60
+      selector:
+        number:
+          min: 10
+          max: 600
+          step: 5
+          unit_of_measurement: seconds
+          mode: box
+
+show_message:
+  fields:
+    target: *pads
+    message:
+      required: true
+      example: "The laundry is done"
+      selector:
+        text:
+          multiline: true
+    title:
+      example: "Washing machine"
+      selector:
+        text:
+    icon:
+      example: "mdi:washing-machine"
+      selector:
+        icon:
+    seconds:
+      default: 60
+      example: 60
+      selector:
+        number:
+          min: 10
+          max: 3600
+          step: 5
+          unit_of_measurement: seconds
+          mode: box
+
+show_clock:
+  fields:
+    target: *pads
