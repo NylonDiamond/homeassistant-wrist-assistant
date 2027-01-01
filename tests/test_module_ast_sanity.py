@@ -447,6 +447,13 @@ def test_wall_mode_is_wired() -> None:
     assert '"wall_get": _op_wall_get,' in (_PKG / "wa_v2_views.py").read_text()
 
 
+def test_a_locked_ipads_doors_are_wired() -> None:
+    """Lock this iPad (pad_doors.py): the capability is advertised and its op is routed."""
+    setup = _function_source("__init__.py", "async_setup_entry")
+    assert "register_capability(PAD_DOORS_CAPABILITY)" in setup
+    assert '"pad_doors_get": _op_pad_doors_get,' in (_PKG / "wa_v2_views.py").read_text()
+
+
 def test_camera_controls_are_wired() -> None:
     """Camera full screen buttons (camera_controls.py): the capability is
     advertised, the three ops are routed, the clip view is registered and the

@@ -947,6 +947,11 @@ CAMERA_CONTROLS_CAPABILITY = "camera_controls"
 # word, so the app shows the settings only when it sees this.
 WALL_MODE_CAPABILITY = "wall_mode"
 
+# `pad_doors_get` (pad_doors.py): which scripts, scenes, buttons and covers may
+# open a door, for an iPad that is locked. An iPad asks for its PIN for all of
+# them without it.
+PAD_DOORS_CAPABILITY = "pad_doors"
+
 # Live Activities (live_activities.py, app repo
 # docs/live_activities_plan_2026-12.md): the signed `live_token_put`,
 # `live_set`, `live_list` and `live_action` ops, and Live Activity pushes for

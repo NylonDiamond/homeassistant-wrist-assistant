@@ -2636,6 +2636,24 @@ async def _op_doorbell_list(ctx: _OpContext) -> Response:
     return await _doorbell_op(ctx, run)
 
 
+async def _op_pad_doors_get(ctx: _OpContext) -> Response:
+    """What may open a door, for an iPad that is locked. Reply ``{"ok": true,
+    "doors": {entity_id: bool}}`` with every script, scene, button and cover
+    this user may read (pad_doors.py)."""
+    from homeassistant.auth.permissions.const import POLICY_READ
+
+    from .pad_doors import pad_doors
+    from .routine import _allows
+
+    user = await ctx.hass.auth.async_get_user(ctx.user_id) if ctx.user_id is not None else None
+    if ctx.user_id is not None and (user is None or not user.is_active):
+        return ctx.signed_json(
+            {"ok": False, "error": "not_permitted", "message": "This iPad's user may not read the home."},
+            status=NOT_PERMITTED_STATUS,
+        )
+    return ctx.signed_json({"ok": True, **pad_doors(ctx.hass, _allows(user, POLICY_READ))})
+
+
 async def _op_wall_get(ctx: _OpContext) -> Response:
     """What an iPad on the wall shows of the home (capability ``wall_mode``):
     ``{}``. Reply ``{"ok": true, "weather": <id> | null, "calendars",
@@ -9155,6 +9173,7 @@ _OP_HANDLERS: dict[str, Any] = {
     "doorbell_list": _op_doorbell_list,
     # An iPad on the wall (wall.py).
     "wall_get": _op_wall_get,
+    "pad_doors_get": _op_pad_doors_get,
     "doorbell_get": _op_doorbell_get,
     "doorbell_set": _op_doorbell_set,
     "doorbell_test": _op_doorbell_test,

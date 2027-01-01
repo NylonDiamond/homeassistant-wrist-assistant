@@ -95,6 +95,7 @@ from .const import (
     HTTP_ACTIONS_CAPABILITY,
     MOVE_FINISHED_CAPABILITY,
     LIBRARY_OWNER_ID,
+    PAD_DOORS_CAPABILITY,
     PAGE_IMAGES_CAPABILITY,
     PANEL_CONFIGURATION_URL,
     PHONE_COMPLICATIONS_WAKE_CAPABILITY,
@@ -1586,6 +1587,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     coordinator.register_capability(CAMERA_TALK_CAPABILITY)
     # Wall mode (wall.py): the op reads the registries when an iPad asks.
     coordinator.register_capability(WALL_MODE_CAPABILITY)
+    # A locked iPad (pad_doors.py): the op reads the scripts when it asks.
+    coordinator.register_capability(PAD_DOORS_CAPABILITY)
     # Camera full screen buttons (camera_controls.py): the parts are read
     # from the registries when a device asks; what it keeps is a siren to
     # turn off and the clips it downloaded, dropped on unload.
