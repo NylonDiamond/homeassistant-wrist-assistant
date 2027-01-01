@@ -561,6 +561,8 @@ def test_a_watch_row_gains_the_device_kind_field_and_nothing_else(env) -> None:
         # When it was paired, for the panel's This watch card.
         "last_provision": stamp,
         "screen_size": "208x248",
+        # The machine, null until its app has said.
+        "model": None,
         "complication_count": 1,
         "token": 1,
         "applied_token": 1,
@@ -650,6 +652,7 @@ def test_a_phone_is_an_owner_in_its_own_right(env) -> None:
             "paired_iphone_name": None,
             "paired_iphone_id": None,
             "screen_size": None,
+            "model": None,
             "app_version": "2.8.0",
             "app_build": "11",
             "last_provision": stamp,

@@ -639,6 +639,9 @@ async def ws_owners(
                     else None
                 ),
                 "screen_size": entry.screen_size,
+                # The machine, as an Apple app reports it ("Watch7,12"). The
+                # panel has the names. Null until the app has said.
+                "model": entry.model,
                 "complication_count": len(store.list(device_id)),
                 "token": store.owner_token(device_id),
                 # Null when this watch has never reported an applied token:

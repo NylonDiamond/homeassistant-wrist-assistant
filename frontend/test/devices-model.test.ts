@@ -12,7 +12,7 @@ import { CHEN, CHEN_MENU, DEVICES, JESSE, LIGHTS, LONELY, PHONE } from "./librar
 import { fakeHome } from "./library-tab-fake.js";
 
 const dev = (id: string, name: string, more: Partial<FrontDevice> = {}): FrontDevice => ({
-  id, name, kind: "iphone", pad: false, noun: "iPhone", state: "synced", status: "", waitsForIphone: false, phoneMoves: undefined, seedWaits: false, seedMayLand: false, ...more,
+  id, name, kind: "iphone", pad: false, noun: "iPhone", state: "synced", status: "", model: { name: "iPhone", sure: false }, waitsForIphone: false, phoneMoves: undefined, seedWaits: false, seedMayLand: false, ...more,
 });
 const person = (name: string, ...devices: FrontDevice[]): FrontPerson => ({ key: name, name, devices });
 

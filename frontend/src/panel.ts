@@ -153,6 +153,7 @@ import { asleepRowWords, isAsleep, renderSyncPill, syncPillDevices, syncPillStyl
 import type { CompSpot } from "./devices/device-picture.js";
 import type { CompLine, DevicesActs } from "./devices/devices-view.js";
 import { devicesHookStyles, renderDevicesView } from "./devices/hook.js";
+import { deviceModel } from "./devices/device-model.js";
 import type { FrontDevice, FrontPerson, FrontPlace } from "./devices/model.js";
 import { renderSettingsList, settingsListStyles } from "./devices/settings-list.js";
 import { homeChoiceArt, homeWatchArt } from "./home-art.js";
@@ -21389,6 +21390,8 @@ export class WristAssistantPanel extends LitElement {
       status: gone ? `${USER_GONE_TEXT}.` : asleep ? `Asleep. Not seen for ${days}.` : rejected ? `${attentionText(row, undefined)}.` : row.sync === "synced" ? `Up to date.${end}` : end.trim(),
       ...(waits ? { why: [attentionText(row, pendingWords(owner)), heard].filter(Boolean).join(". ") } : {}),
       ...(days === undefined ? {} : { asleepFor: days }),
+      model: deviceModel(owner ?? { device_name: null, screen_size: null, device_kind: row.kind }),
+      ...(this.deviceColorOf(row.id) === undefined ? {} : { color: this.deviceColorOf(row.id)! }),
       appVersion: gateVersion(owner) ?? null, screenSize: owner?.screen_size ?? null,
       ...(row.kind === "iphone" && phoneAwaitsUpdate(owner) ? { noPages: PHONE_PAGES_UPDATE_TEXT } : {}),
       ...(row.kind === "iphone" && !this.phonePages ? { widgetsOnly: true } : {}),
@@ -21401,12 +21404,14 @@ export class WristAssistantPanel extends LitElement {
   private frontCompLines(ownerId: string): CompLine[] {
     const owner = this.ownerOf(ownerId);
     const device = owner === undefined ? "the device" : ownerShortLabel(owner);
+    const order = shapeGroupOrder(deviceKindOf(owner));
     return rowsOnDevice(this.pickerRows(), ownerId)
       .map((r) => ({ row: r, copy: r.copies.find((c) => c.ownerId === ownerId)! }))
       .sort((a, b) => a.copy.slot - b.copy.slot)
-      .map(({ row: r, copy }): CompLine => {
+      .map(({ row: r, copy }): CompLine & { rank: number } => {
         const it = this.compBoardItem(r);
         const shape = cardShapeTitle(it.family, it.control);
+        const shapeKey = it.family ?? (it.control ? "control" : "none");
         const record = copy.item.kind === "record" ? copy.item.record : undefined;
         // Take it off this device, as unticking its box on the board does. A
         // locked copy (an app preset) has no place and no way off.
@@ -21414,15 +21419,18 @@ export class WristAssistantPanel extends LitElement {
         const well = shapeWell(it.family, this.cardDevice(deviceKindOf(owner), it.family)) ?? 1;
         const hidden = record !== undefined && this.rowHidden(record);
         return {
-          key: r.key, name: r.name,
-          detail: [shape, it.locked?.badge, hidden ? "hidden" : undefined].filter((x) => x).join(", "),
+          key: r.key, name: r.name, rank: shapeGroupRank(order, shapeKey),
+          type: { key: shapeKey, title: shape, color: shapeHue(shapeKey), icon: shapeHeadIcon(shapeKey) },
+          detail: [it.locked?.badge, hidden ? "hidden" : undefined].filter((x) => x).join(", "),
+          others: it.places.filter((p) => p.on && p.owner.ownerId !== ownerId && p.owner.kind !== "library").map((p) => p.owner.label),
           spot: compSpot(it.family, it.control, deviceKindOf(owner) === "iphone"),
           ...(hidden ? { hidden: true } : {}),
           picture: (width) => this.compBoardPicture(it, copy, well >= 1 ? width : Math.round(width * Math.max(well, 0.6))),
           ...(record === undefined ? {} : { onEdit: () => void this.openFromHome(r, copy) }),
           ...(place === undefined || record === undefined ? {} : { onRemove: () => void this.compOffFromHome(it, place, ownerId, r.name, device) }),
         };
-      });
+      })
+      .sort((a, b) => a.rank - b.rank);
   }
 
   /** Escape on a device's page: an open setting closes before the page does. */

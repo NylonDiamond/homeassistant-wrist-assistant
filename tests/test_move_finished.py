@@ -384,12 +384,12 @@ def test_the_stored_metadata_says_what_a_device_last_reported(env) -> None:
     assert secrets.stored_metadata("missing") is None
     # A watch that has not said gets null, and what it says comes back.
     secrets.get("w1").app_version = None
-    assert secrets.stored_metadata("w1") == {"app_version": "", "standard_settings": None}
+    assert secrets.stored_metadata("w1") == {"app_version": "", "standard_settings": None, "model": ""}
     secrets.update_metadata("w1", app_version="3.2.0", standard_settings=False)
-    assert secrets.stored_metadata("w1") == {"app_version": "3.2.0", "standard_settings": False}
+    assert secrets.stored_metadata("w1") == {"app_version": "3.2.0", "standard_settings": False, "model": ""}
     # An iPhone has no settings to report here.
     secrets.update_metadata("p1", app_version="3.2.0")
-    assert secrets.stored_metadata("p1") == {"app_version": "3.2.0"}
+    assert secrets.stored_metadata("p1") == {"app_version": "3.2.0", "model": ""}
 
 
 def test_a_watch_s_word_on_its_settings_outlives_a_restart_and_a_new_key(env) -> None:

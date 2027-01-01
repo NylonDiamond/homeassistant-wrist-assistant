@@ -119,6 +119,10 @@ export interface OwnerSummary {
   /** Screen size in points ("208x248"), reported by the watch app. Matches a
       renderer `WatchCase` so the preview dropdown defaults to this watch. */
   screen_size: string | null;
+  /** The machine, as an Apple app reports it ("Watch7,12", "iPhone18,1"); its
+      name is in `devices/device-model.ts`. Null until the app has said, absent
+      on an orphan, the Library and from integrations older than the field. */
+  model?: string | null;
   complication_count: number;
   token: number;
   /** The store token this watch last said it applied, null when it never has.

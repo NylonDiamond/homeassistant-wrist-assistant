@@ -31,6 +31,11 @@ export interface FrontDevice {
   why?: string;
   /** How long an asleep device was not seen: "15 days". */
   asleepFor?: string;
+  /** What exactly it is: "Apple Watch Ultra 3". Not `sure` when only its kind
+   * is known. */
+  model: { name: string; sure: boolean };
+  /** The device's own color, the one it has on every tab. */
+  color?: string;
   appVersion?: string | null;
   screenSize?: string | null;
   /** Its app is too old for pages of its own. */
@@ -147,11 +152,11 @@ export function frontFit(people: readonly FrontPerson[], width: number, height: 
     devices: p.devices.filter((d) => !isQuiet(d)),
     asleep: p.devices.some(isQuiet),
   }));
-  const wide = (d: FrontDevice, u: number) => Math.max(baseWidth(d) * u * (d.kind === "watch" ? 1.12 : 1.045), Math.min(170, shortDeviceName(d.name).length * 7.9));
+  const wide = (d: FrontDevice, u: number) => Math.max(baseWidth(d) * u * (d.kind === "watch" ? 1.12 : 1.045), Math.min(170, shortDeviceName(d.name).length * 7.9), d.model.name.length * 7.9);
   const rowWidth = (p: (typeof rows)[number], u: number) => Math.max(180, p.devices.reduce((a, d) => a + wide(d, u) + gap, -gap)) + 54;
   const rowHeight = (p: (typeof rows)[number], u: number) => {
     const tallest = Math.max(0, ...p.devices.map((d) => d.pad ? 190 : d.kind === "watch" ? 190 : 325));
-    return tallest * u + 176 + (p.asleep ? 54 : 0);
+    return tallest * u + 206 + (p.asleep ? 54 : 0);
   };
   const best = (fits: (u: number) => boolean): number => {
     for (let u = 1.75; u > 0.5; u -= 0.01) if (fits(u)) return u;

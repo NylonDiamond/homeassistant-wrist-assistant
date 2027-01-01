@@ -251,8 +251,8 @@ def test_stored_metadata_carries_the_platform_only_once_one_was_said(store) -> N
     store.register("wear-1", SECRET, "watch-code-pair", platform="wearos")
     store.register("pixel-1", SECRET, "iphone-self-provision", platform="android")
     # An Apple device's reply is the one it always was.
-    assert store.stored_metadata("aw-1") == {"app_version": "", "standard_settings": None}
-    assert store.stored_metadata("ip-1") == {"app_version": ""}
+    assert store.stored_metadata("aw-1") == {"app_version": "", "standard_settings": None, "model": ""}
+    assert store.stored_metadata("ip-1") == {"app_version": "", "model": ""}
     assert store.stored_metadata("wear-1") == {
         "app_version": "",
         "standard_settings": None,

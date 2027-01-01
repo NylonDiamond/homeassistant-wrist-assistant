@@ -4792,8 +4792,8 @@ async def _op_update_metadata(ctx: _OpContext) -> Response:
     """HMAC-signed metadata refresh for an already-registered watch.
 
     Body: `{app_version?, app_build?, device_name?, screen_size?,
-    standard_settings?, platform?, form?}`. The first four are optional strings; omitted/empty
-    fields are left unchanged. `standard_settings` is an optional boolean: the
+    model?, standard_settings?, platform?, form?}`. The first five are optional strings;
+    omitted/empty fields are left unchanged. `model` is the machine ("Watch7,12"). `standard_settings` is an optional boolean: the
     watch says whether it runs only the standard settings. Anything else there
     is ignored.
 
@@ -4834,7 +4834,7 @@ async def _op_update_metadata(ctx: _OpContext) -> Response:
 
     fields = {
         key: _clean(key)
-        for key in ("app_version", "app_build", "device_name", "screen_size")
+        for key in ("app_version", "app_build", "device_name", "screen_size", "model")
     }
     # The same cap, and the same refusal, as a pairing's fields get in
     # `validate_pair_fields`. These land in the secret store file, which is
@@ -4866,6 +4866,7 @@ async def _op_update_metadata(ctx: _OpContext) -> Response:
         # `ipad` from an iPad. An iPad that paired as an iPhone becomes an
         # iPad here. A word the store does not know leaves what is stored.
         form=ctx.payload.get("form"),
+        model=fields["model"],
     )
     if not ok:
         # Entry vanished between HMAC validation and dispatch (concurrent

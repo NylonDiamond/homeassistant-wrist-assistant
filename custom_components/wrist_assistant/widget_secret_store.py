@@ -62,7 +62,7 @@ DEVICE_KIND_WATCH = "watch"
 # label the one row it synthesizes, and so the panel has a name for it.
 DEVICE_KIND_LIBRARY = "library"
 
-# The longest app_version, app_build, device_name or screen_size
+# The longest app_version, app_build, device_name, screen_size or model
 # `update_metadata` stores. The same number as `REGISTER_TEXT_MAX_LEN` in
 # wa_pair_requests.py, the cap pairing enforces; kept here as well so this
 # module needs nothing from that one, and a test holds the two equal.
@@ -125,6 +125,12 @@ class WidgetSecretEntry:
     it against its watch-case table so the preview dropdown defaults to the
     selected watch's case. None for entries written by builds that predate
     this field — the panel keeps its 46 mm reference default."""
+
+    model: str | None = None
+    """What the machine calls itself, as an Apple app reports it ("Watch7,12",
+    "iPhone18,1"). The panel has the names ("Apple Watch Ultra 3") and shows
+    one over each device's picture. None until an app new enough has said: an
+    Android app never does, its device name is the model already."""
 
     user_id: str | None = None
     """Id of the Home Assistant user whose bearer token registered this
@@ -321,6 +327,7 @@ class WidgetSecretStore:
                     owner_iphone_id=entry.get("owner_iphone_id"),
                     device_name=entry.get("device_name"),
                     screen_size=entry.get("screen_size"),
+                    model=entry["model"] if isinstance(entry.get("model"), str) else None,
                     user_id=entry.get("user_id"),
                     main_house=entry.get("main_house") is not False,
                     phone_pages=entry.get("phone_pages") is True,
@@ -378,6 +385,7 @@ class WidgetSecretStore:
                     "owner_iphone_id": entry.owner_iphone_id,
                     "device_name": entry.device_name,
                     "screen_size": entry.screen_size,
+                    **({} if entry.model is None else {"model": entry.model}),
                     "user_id": entry.user_id,
                     # Only while False, so the file of a watch that never
                     # said otherwise is the one it always was.
@@ -510,6 +518,7 @@ class WidgetSecretStore:
             owner_iphone_id=owner_iphone_id,
             device_name=device_name,
             screen_size=screen_size,
+            model=existing.model if existing is not None else None,
             user_id=user_id,
             main_house=existing.main_house if existing is not None else True,
             phone_pages=existing.phone_pages if existing is not None else False,
@@ -564,6 +573,7 @@ class WidgetSecretStore:
         standard_settings: bool | None = None,
         platform: object = None,
         form: object = None,
+        model: str | None = None,
     ) -> bool:
         """Update diagnostic metadata on an existing entry without touching the
         secret material, algo, label, user or owner iPhone.
@@ -586,7 +596,7 @@ class WidgetSecretStore:
         kind is stored, anything else is ignored with a warning and the stored
         one kept. ``form`` is ``ipad`` from an iPad: this is how one that
         paired as an iPhone becomes an iPad. Anything else leaves what is
-        stored. Returns False when the
+        stored. ``model`` is the machine's own name for itself. Returns False when the
         watch_id has no entry — can only happen on a race with removal, since
         the op's HMAC validation already proved the entry existed.
         """
@@ -612,6 +622,7 @@ class WidgetSecretStore:
         app_build = _within_cap("app_build", app_build)
         device_name = _within_cap("device_name", device_name)
         screen_size = _within_cap("screen_size", screen_size)
+        model = _within_cap("model", model)
         try:
             platform = parse_platform(platform)
         except PlatformError:
@@ -638,6 +649,9 @@ class WidgetSecretStore:
             changed = True
         if screen_size is not None and entry.screen_size != screen_size:
             entry.screen_size = screen_size
+            changed = True
+        if model is not None and entry.model != model:
+            entry.model = model
             changed = True
         if standard_settings is not None and entry.standard_settings != standard_settings:
             entry.standard_settings = standard_settings
@@ -864,7 +878,11 @@ class WidgetSecretStore:
 
         An iPad gets its ``form`` and ``screen_size`` back in the same way: it
         may have said them to a version that did not know them, so one that
-        does not find them here says them again."""
+        does not find them here says them again.
+
+        An Apple device gets its ``model``, "" until it has said. An app that
+        knows the field reports again when it is another one; where the field
+        is missing, the version is too old to be told."""
         entry = self._secrets.get(watch_id)
         if entry is None:
             return None
@@ -873,6 +891,8 @@ class WidgetSecretStore:
             stored["standard_settings"] = entry.standard_settings
         if entry.platform is not None:
             stored["platform"] = entry.device_platform
+        else:
+            stored["model"] = entry.model or ""
         if entry.device_form is not None:
             stored["form"] = entry.device_form
             stored["screen_size"] = entry.screen_size

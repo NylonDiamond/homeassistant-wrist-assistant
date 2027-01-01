@@ -249,14 +249,34 @@ def test_stored_metadata_gives_an_ipad_its_form_and_size_back(store) -> None:
     store.register("ip-1", SECRET, IPHONE_LABEL, screen_size="402x874")
     store.register("pad-1", SECRET, IPHONE_LABEL)
     # Nothing new for an iPhone, and nothing for an iPad that has not said.
-    assert store.stored_metadata("ip-1") == {"app_version": ""}
-    assert store.stored_metadata("pad-1") == {"app_version": ""}
+    assert store.stored_metadata("ip-1") == {"app_version": "", "model": ""}
+    assert store.stored_metadata("pad-1") == {"app_version": "", "model": ""}
     store.update_metadata("pad-1", form="ipad", screen_size=SIZE)
     assert store.stored_metadata("pad-1") == {
         "app_version": "",
+        "model": "",
         "form": "ipad",
         "screen_size": SIZE,
     }
+
+
+def test_the_model_an_app_reports_is_kept_and_given_back(store) -> None:
+    meta_env = types.SimpleNamespace(store=store)
+    store.register("ip-1", SECRET, IPHONE_LABEL)
+    heard: list[bool] = []
+    store._listeners.append(lambda: heard.append(True))
+    assert _update_metadata(meta_env, "ip-1", {"model": " iPhone18,1 "}).status == 200
+    assert heard == [True]
+    assert store.stored_metadata("ip-1")["model"] == "iPhone18,1"
+    # Saying nothing leaves it, and so does a registration, which never says it.
+    _update_metadata(meta_env, "ip-1", {"app_version": "3.3.0", "model": ""})
+    store.register("ip-1", SECRET, IPHONE_LABEL, app_version="3.3.1")
+    assert store.get("ip-1").model == "iPhone18,1"
+    assert store._serialize()["secrets"]["ip-1"]["model"] == "iPhone18,1"
+    # The file of a device that has not said is the one it always was.
+    store.register("ip-2", SECRET, IPHONE_LABEL)
+    assert "model" not in store._serialize()["secrets"]["ip-2"]
+    assert _update_metadata(meta_env, "ip-1", {"model": "x" * 300}).status == 400
 
 
 # ── the device page ──────────────────────────────────────────────────────

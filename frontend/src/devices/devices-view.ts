@@ -15,28 +15,28 @@ import { LitElement, type PropertyValues, type TemplateResult, html, nothing } f
 import { property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { offerUndo, sayDone } from "../delete-later.js";
-import { deviceColor, deviceColorsCache } from "../device-colors.js";
+import { deviceColor, deviceColorAt, deviceColorsCache } from "../device-colors.js";
 import { deviceShape } from "../device-column.js";
 import { type HassLike, type OwnerSummary, fetchWatchConfig } from "../ha-api.js";
 import { type HomeMapDocument } from "../home-map/model.js";
 import { homeMapRead } from "../home-map/store.js";
 import { type DeviceKind, type LibraryKind, type LibraryListKind, MENU_UNITS } from "../library/client.js";
 import { newPageAsked, takeNewPageAsked } from "../library/device-tabs.js";
-import { type Library, type LibraryItem, type LibraryMenu, MENU_UNIT_TITLES, devicesFor, fitsDevice, hasItem, holdsRecord, itemsFor, libraryItem, libraryItems, menuFor, pageForKind, pagesDocumentFor, sameId } from "../library/model.js";
+import { type Library, type LibraryItem, type LibraryMenu, MENU_UNIT_TITLES, fitsDevice, hasItem, holdsRecord, itemsFor, libraryItem, libraryItems, menuFor, pageForKind, pagesDocumentFor, sameId } from "../library/model.js";
 import { renderMenuRowPicture, renderPageRowPicture, renderStatusRowPicture, rowPictureStyles } from "../library/row-picture.js";
 import { LibraryController } from "../library/store.js";
-import { libraryTicksStyles, renderTickAsk, tickChips } from "../library/ticks.js";
+import { type TickChip, libraryTicksStyles, renderTickAsk, tickChips } from "../library/ticks.js";
 import { newId } from "../model.js";
 import { mayAddFirst, mayMakeFirst, renderMoveWaitOut } from "../move-wait-out.js";
 import { ownPageKind } from "../page-kind.js";
 import { phoneDrawsLight, phoneFrameStyles } from "../phone-frame.js";
 import type { IconProvider } from "../renderer.js";
-import { uiIcon } from "../ui-icons.js";
+import { type UiIconName, uiIcon } from "../ui-icons.js";
 import { watchFrameStyles } from "../watch-frame.js";
 import { picksIO } from "../watch-pages/all-pages-io.js";
 import { inOrder, movedOrder } from "../watch-pages/all-pages-model.js";
 import { type PickChange, changeDevicePicks, onRecord, picksDirtyText } from "../watch-pages/all-pages-picks.js";
-import { type LinkDevice, devicesWaitText, linkDevicesOf, waitingEmptyText } from "../watch-pages/devices.js";
+import { type LinkDevice, devicesWaitText, joinWords, linkDevicesOf, waitingEmptyText } from "../watch-pages/devices.js";
 import { watchPageCopy } from "../watch-pages/edit.js";
 import { keptWatchPagesDraft } from "../watch-pages/kept.js";
 import { type UntickAsk, askUntick, tickItem } from "../watch-pages/library-editing-io.js";
@@ -62,17 +62,52 @@ import { NewPageFlow, type NewPageHost, waitingLinks } from "./new-page.js";
 const STATES_EVERY_MS = 2000;
 /** Narrower than this, the three columns stand one above the other. */
 export const NARROW_PX = 900;
+/** From here on the side columns have room for bigger pictures. */
+const WIDE_PX = 1640;
 
 /** One complication or widget of a device, as the panel has it. */
 export interface CompLine {
   key: string;
   name: string;
+  /** What is special about it: "hidden". */
   detail: string;
+  /** Its shape: the part of the table it is in. */
+  type: { key: string; title: string; color: string; icon: UiIconName };
+  /** The other devices that have it, by name. */
+  others: readonly string[];
   spot: CompSpot;
   hidden?: boolean;
   picture: (width: number) => unknown;
   onEdit?: () => void;
   onRemove?: () => void;
+}
+
+/** The color of a device's model: the device's own, but for the grey one,
+ * which would not stand out as a word. */
+function modelColor(d: FrontDevice): string {
+  return d.color === undefined || d.color === deviceColorAt(3) ? "light-dark(#4d7c0f, #a3e635)" : d.color;
+}
+
+/** What a tick puts on a device or takes off it. */
+interface TickItem {
+  kind: LibraryKind;
+  id: string;
+  name: string;
+}
+
+/** How wide a complication of each type is drawn in the table. */
+const COMP_WIDTHS: Readonly<Record<string, number>> = { circular: 62, corner: 84, small: 72, large: 92, control: 72 };
+
+/** A device's complications by their type, in the order they come. */
+function compGroups(lines: readonly Line[]): { type: CompLine["type"]; lines: Line[] }[] {
+  const groups = new Map<string, { type: CompLine["type"]; lines: Line[] }>();
+  for (const line of lines) {
+    if (line.comp === undefined) continue;
+    const group = groups.get(line.comp.type.key);
+    if (group === undefined) groups.set(line.comp.type.key, { type: line.comp.type, lines: [line] });
+    else group.lines.push(line);
+  }
+  return [...groups.values()];
 }
 
 /** What the page asks of the panel. */
@@ -132,6 +167,8 @@ export class WaDevices extends LitElement {
   /** The room for the device in the middle. */
   @state() private stageW = 0;
   @state() private stageH = 0;
+  /** How tall the boxes under it are: one row, or more where it is narrow. */
+  @state() private placesH = 34;
   @state() private stripFit: "" | "short" | "tight" = "";
   @state() private pop?: Popover;
   @state() private drag?: { kind: LibraryListKind; id: string; name: string; from: readonly string[]; order?: string[]; lifted: boolean };
@@ -351,7 +388,7 @@ export class WaDevices extends LitElement {
 
   private step(by: number): void {
     const d = this.device;
-    if (d === undefined || this.flow.open) return;
+    if (d === undefined || this.flow.open || this.spotOf(d).list === "complications") return;
     const list = this.spotOf(d).list;
     this.pick(d, list, this.at(d, this.linesOf(d, list)) + by);
   }
@@ -422,18 +459,18 @@ export class WaDevices extends LitElement {
   }
 
   private thumb(d: FrontDevice, line: Line): TemplateResult {
-    if (line.comp !== undefined) return html`<span class="th comp">${line.comp.picture(64)}</span>`;
+    const big = this.w >= WIDE_PX;
     if (line.menu !== undefined) {
       return html`<span class="th">${renderMenuRowPicture({
-        menu: line.menu, hass: this.hassNow, icons: this.icons, height: 54, tick: this.iconsTick, onReady: () => this.requestUpdate(),
+        menu: line.menu, hass: this.hassNow, icons: this.icons, height: big ? 66 : 54, tick: this.iconsTick, onReady: () => this.requestUpdate(),
         ...(line.menu.unit === "anywhere" && this.library !== undefined ? { pages: pagesDocumentFor(this.library, d.id) } : {}),
       })}</span>`;
     }
     if (line.entry?.kind === "status_pages") {
-      return html`<span class="th">${renderStatusRowPicture({ page: line.entry.item, hass: this.hassNow, width: 44, tick: this.iconsTick, ...(this.icons === undefined ? {} : { icons: this.icons }) })}</span>`;
+      return html`<span class="th">${renderStatusRowPicture({ page: line.entry.item, hass: this.hassNow, width: big ? 54 : 44, tick: this.iconsTick, ...(this.icons === undefined ? {} : { icons: this.icons }) })}</span>`;
     }
     const pad = line.entry?.deviceKind === "ipad";
-    return html`<span class="th ${pad ? "pad" : ""}">${this.pageThumb(d, line.entry!.item as WatchPage, pad ? 28 : 44, 58)}</span>`;
+    return html`<span class="th ${pad ? "pad" : ""}">${this.pageThumb(d, line.entry!.item as WatchPage, pad ? (big ? 34 : 28) : big ? 54 : 44, big ? 72 : 58)}</span>`;
   }
 
   /** What is on show, on the device, `width` wide. */
@@ -446,7 +483,6 @@ export class WaDevices extends LitElement {
       return renderPageOnDevice({ ...sources, device, width, page, pages: page === undefined ? pages : [...pages.slice(0, this.flow.at), page, ...pages.slice(this.flow.at)], scrolls: true, empty: this.flow.emptyText });
     }
     if (line === undefined) return renderEmptyDevice({ ...sources, device, width, empty: "Nothing here yet." });
-    if (line.comp !== undefined) return renderCompOnDevice({ ...sources, device, width, spot: line.comp.spot, picture: line.comp.picture });
     if (line.menu !== undefined) {
       return renderMenuOnDevice({ ...sources, device, width, menu: line.menu, onReady: () => this.requestUpdate(), ...(this.library === undefined ? {} : { pagesDocument: pagesDocumentFor(this.library, d.id) }) });
     }
@@ -459,7 +495,7 @@ export class WaDevices extends LitElement {
   protected override render(): TemplateResult {
     const d = this.device;
     const narrow = this.w > 0 && this.w < NARROW_PX;
-    return html`<div class="root ${narrow ? "narrow" : this.w <= 1040 ? "w1 w2 w3" : this.w <= 1244 ? "w1 w2" : this.w <= 1424 ? "w1" : ""}">${this.w === 0 ? nothing : d === undefined ? this.renderFront(narrow) : this.renderDevice(d, narrow)}</div>
+    return html`<div class="root ${narrow ? "narrow" : this.w <= 1040 ? "w1 w2 w3" : this.w <= 1244 ? "w1 w2" : this.w <= 1424 ? "w1" : this.w >= WIDE_PX ? "wide" : ""}">${this.w === 0 ? nothing : d === undefined ? this.renderFront(narrow) : this.renderDevice(d, narrow)}</div>
       ${this.renderPop(d)}`;
   }
 
@@ -496,8 +532,9 @@ export class WaDevices extends LitElement {
     const count = d.widgetsOnly === true || d.noPages !== undefined ? this.comps?.(d.id).length ?? 0 : this.library === undefined ? undefined : itemsFor(this.library, d.id, "pages").length;
     const small = d.state === "gone" ? { text: "No user", warn: true } : waits ? { text: d.state === "rejected" ? "Needs a look" : "Changes waiting", warn: true }
       : { text: count === undefined ? "" : d.widgetsOnly === true || d.noPages !== undefined ? `${count} ${count === 1 ? "widget" : "widgets"}` : pagesWord(count), warn: false };
-    return html`<button type="button" class="ob" data-owner=${d.id} aria-label=${`${d.name}. ${small.text}`} title=${d.why ?? nothing}
+    return html`<button type="button" class="ob" data-owner=${d.id} aria-label=${`${d.name}, ${d.model.name}. ${small.text}`} title=${d.why ?? nothing}
       @click=${(e: Event) => this.open(d, (e.currentTarget as HTMLElement).querySelector(".dp"))}>
+      <span class="md ${d.model.sure ? "" : "kind"}" style=${d.model.sure ? `color:${modelColor(d)}` : nothing}>${d.model.name}</span>
       <span class="fr" inert><span class="gl" aria-hidden="true">${first === undefined ? nothing : this.pageThumb(d, first, 60, 110)}</span>${first !== undefined
         ? renderPageOnDevice({ ...sources, device, width, page: first, pages })
         : comp !== undefined ? renderCompOnDevice({ ...sources, device, width, spot: comp.spot, picture: comp.picture })
@@ -517,7 +554,7 @@ export class WaDevices extends LitElement {
       ${this.renderStrip(d)}
       <section class="lst" aria-label=${`What is on ${d.name}`} @dragover=${(e: DragEvent) => { if (this.drag !== undefined) e.preventDefault(); }} @drop=${(e: DragEvent) => { if (this.drag !== undefined) { e.preventDefault(); this.dropLine(d); } }}>
         ${this.stopped ? nothing : this.listsOf(d).map((k) => this.renderList(d, k, k === list ? lines : undefined, at))}</section>
-      <section class="stage">${this.renderStage(d, list, lines, at, line, narrow)}</section>
+      <section class="stage ${list === "complications" ? "tbl" : ""}">${this.renderStage(d, list, lines, at, line, narrow)}</section>
       <section class="insp ${this.stopped ? "off" : ""}">${this.flow.open ? this.renderNewPage(d) : nothing}<div class="sets" ?hidden=${this.flow.open}><slot name="settings"></slot></div></section>
     </div>`;
   }
@@ -559,8 +596,48 @@ export class WaDevices extends LitElement {
       <div class="sh"><button type="button" aria-expanded=${on ? "true" : "false"} @click=${() => this.openList(d, kind)}><span>${words.title}</span><small>${kind !== "complications" && this.library === undefined ? "" : count}</small>${on ? nothing : html`<span class="ch">${uiIcon("right")}</span>`}</button>
         ${kind === "pages" ? html`<button type="button" class="go" ?disabled=${!may || this.flow.open} @click=${() => this.begin(d)}>${uiIcon("plus")}New page</button>`
           : html`<button type="button" class="ib" title=${`New ${words.one}`} aria-label=${`New ${words.one}`} ?disabled=${!may} @click=${() => this.startNew(d, kind)}>${uiIcon("plus")}</button>`}</div>
-      ${on ? html`<div class="rows" role="list">${this.renderRows(d, kind, open, at)}</div>` : nothing}
+      ${!on ? nothing : kind === "complications" ? this.renderTypes(open) : html`<div class="rows" role="list">${this.renderRows(d, kind, open, at)}</div>`}
     </section>`;
+  }
+
+  /** The types a device's complications are of, each a way to its part of the
+   * table. */
+  private renderTypes(lines: readonly Line[]): TemplateResult | typeof nothing {
+    const groups = compGroups(lines);
+    if (groups.length === 0) return nothing;
+    return html`<div class="rows types">${groups.map((g) => html`<button type="button" @click=${() => this.renderRoot.querySelector(`.bt[data-type="${g.type.key}"]`)?.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" })}>
+      <i style=${`color:${g.type.color}`}>${uiIcon(g.type.icon)}</i><span>${g.type.title}</span><small>${g.lines.length}</small></button>`)}</div>`;
+  }
+
+  /** Every complication or widget of a device in one table, a part per type. */
+  private renderTable(d: FrontDevice, lines: readonly Line[]): TemplateResult {
+    const words = listWords("complications", d);
+    const picked = this.spotOf(d).id;
+    return html`<div class="board">
+      <div class="bh"><h2>${words.title}</h2><small>${lines.length === 0 ? "" : lines.length}</small><button type="button" class="go" ?disabled=${this.busy} @click=${() => this.acts?.onNewComplication(d.id)}>${uiIcon("plus")}New ${words.one}</button></div>
+      ${lines.length === 0 ? html`<p class="empty">${this.emptyWords(d, "complications")}</p>` : compGroups(lines).map((g) => html`<section class="bt" data-type=${g.type.key} aria-label=${g.type.title}>
+        <h3><i style=${`color:${g.type.color}`}>${uiIcon(g.type.icon)}</i>${g.type.title}<small>${g.lines.length}</small></h3>
+        <div role="list">${repeat(g.lines, (l) => l.id, (l) => this.renderTableRow(d, l, picked !== undefined && sameId(picked, l.id)))}</div></section>`)}
+    </div>`;
+  }
+
+  private renderTableRow(d: FrontDevice, line: Line, on: boolean): TemplateResult {
+    const comp = line.comp!;
+    const edit = comp.onEdit === undefined ? undefined : () => {
+      // In the address, so the way back from the editor stands at it.
+      if (!this.show(d.id, "complications", line.id, true)) return;
+      comp.onEdit!();
+    };
+    const tight = this.w <= 1424;
+    const width = COMP_WIDTHS[comp.type.key] ?? 150;
+    const others = comp.others.length === 0 ? "" : `Also on ${joinWords(comp.others)}`;
+    return html`<div class="br ${tight ? "tight" : ""} ${on ? "on" : ""} ${line.hidden ? "hid" : ""} ${edit === undefined ? "" : "can"}" role="listitem" @click=${edit ?? nothing}>
+      <span class="bp">${comp.picture(tight ? Math.min(width, 104) : width)}</span>
+      <span class="bn"><b>${line.name}</b>${line.detail === "" ? nothing : html`<small>${line.detail}</small>`}${tight && others !== "" ? html`<small>${others}</small>` : nothing}</span>
+      ${tight ? nothing : html`<span class="bo">${others}</span>`}
+      ${edit === undefined ? nothing : html`<button type="button" class="be" aria-label=${`Edit ${line.name}`} @click=${(e: Event) => { e.stopPropagation(); edit(); }}>${uiIcon("pencil")}<span>Edit</span></button>`}
+      ${comp.onRemove === undefined ? nothing : html`<button type="button" class="ib rm" title=${`Take off this ${d.noun}`} aria-label=${`Take ${line.name} off this ${d.noun}`} @click=${(e: Event) => { e.stopPropagation(); comp.onRemove!(); }}>${uiIcon("delete")}</button>`}
+    </div>`;
   }
 
   private renderRows(d: FrontDevice, kind: DeviceListKind, lines: readonly Line[], at: number): TemplateResult | typeof nothing {
@@ -596,6 +673,7 @@ export class WaDevices extends LitElement {
         @keydown=${(e: KeyboardEvent) => this.rowKey(e, d, kind, i, ids)}>
         <span class="no">${pages ? no : ""}</span>${this.thumb(d, line)}<span class="rt"><b>${line.name}</b><small>${line.detail}</small></span>
       </button>
+      ${line.entry === undefined ? nothing : html`<button type="button" class="ib rm" title=${`Take off this ${d.noun}`} aria-label=${`Take ${line.name} off this ${d.noun}`} ?disabled=${this.busy || this.flow.open} @click=${() => void this.takeOff(d, line.entry!.kind, line)}>${uiIcon("delete")}</button>`}
       ${sorts ? html`<span class="gr" title="Drag to change the order, or onto another device. Alt and the arrow keys move it too." aria-hidden="true">${uiIcon("grip")}</span>` : nothing}
     </div>`;
   }
@@ -622,9 +700,9 @@ export class WaDevices extends LitElement {
   /** How wide the big device is, in the room it has. */
   private stageWidth(d: FrontDevice, narrow: boolean): number {
     const w = (this.stageW || this.w - 704) - (narrow ? 96 : 150);
-    const h = narrow ? 640 : Math.max(260, (this.stageH || this.h - 190) - 88);
+    const h = narrow ? 600 : Math.max(240, (this.stageH || this.h - 190) - 110 - this.placesH);
     const ratio = deviceRatio(this.pictureDevice(d));
-    const most = d.pad ? Math.min(w + 20, (h - 24) / ratio, 980) : d.kind === "watch" ? Math.min(w * 0.8, h / (ratio + 0.56), 400) : Math.min(w, (h - 20) / (ratio * 1.03), 500);
+    const most = d.pad ? Math.min(w + 20, (h - 24) / ratio, 760) : d.kind === "watch" ? Math.min(w * 0.7, h / (ratio + 0.56), 300) : Math.min(w, (h - 20) / (ratio * 1.03), 390);
     return Math.max(120, Math.floor(most));
   }
 
@@ -636,37 +714,51 @@ export class WaDevices extends LitElement {
     const glow = this.flow.open ? this.flow.preview : line?.entry?.kind === "pages" ? line.entry.item as WatchPage : undefined;
     return html`<div class="lit" aria-hidden="true">${glow === undefined ? nothing : this.pageThumb(d, glow, 72, 130)}</div>
       <div class="shead"><div><h1>${this.nameBox("device", d.id, d.name, (name) => this.renameDevice(d, name), "Clear it to use the name the device reports.")}</h1>
-        <p class=${d.state === "rejected" || d.state === "gone" ? "bad" : ""}>${d.state === "waiting" ? html`<span class="warn" title=${d.why ?? nothing}>Changes waiting.</span> Open HouseLit on it to send them over.` : d.status}</p></div>
+        <p class=${d.state === "rejected" || d.state === "gone" ? "bad" : ""}>${d.model.sure && d.model.name !== d.name ? html`<b class="md" style=${`color:${modelColor(d)}`}>${d.model.name}</b>` : nothing}${d.state === "waiting" ? html`<span class="warn" title=${d.why ?? nothing}>Changes waiting.</span> Open HouseLit on it to send them over.` : d.status}</p></div>
         <button type="button" class="ib" aria-haspopup="menu" aria-label=${`More for ${d.name}`} @click=${(e: Event) => this.openPop(e, { kind: "device" })}>${uiIcon("more")}</button></div>
       <slot name="notes"></slot>
       ${this.note !== undefined && sameId(this.note.owner, d.id) ? html`<p class="said ${this.note.tone}" role="alert">${this.note.text}<button type="button" class="ib" aria-label="Close" @click=${() => { this.note = undefined; }}>${uiIcon("close")}</button></p>` : nothing}
       ${this.ask === undefined ? nothing : renderTickAsk({ ownerId: this.ask.ownerId, text: this.ask.text, onRemove: () => void this.removeAsked(this.ask!), onCancel: () => { this.ask = undefined; } })}
-      ${this.stopped ? nothing : html`<div class="mid">
+      ${this.stopped ? nothing : list === "complications" && !this.flow.open ? this.renderTable(d, lines) : html`<div class="mid">
         <div class="hold"><button type="button" class="fl" aria-label="Before" ?disabled=${!many || (!loop && at === 0)} @click=${() => this.step(-1)}>${uiIcon("left")}</button>
           <div id="dv" class=${editable ? "ed" : ""} title=${editable ? `Edit ${line.name}` : nothing} @click=${editable ? () => this.edit(d, line) : nothing}><div class="dvi">${this.bigPicture(d, line, this.stageWidth(d, narrow))}</div></div>
           <button type="button" class="fl" aria-label="Next" ?disabled=${!many || (!loop && at >= lines.length - 1)} @click=${() => this.step(1)}>${uiIcon("right")}</button></div>
         <div class="foot">${this.flow.open ? html`<div class="ctr"><b>${this.flow.form?.name.trim() || "New page"}</b><small>This is how it will look. Nothing is saved yet.</small></div>`
           : line === undefined ? html`<div class="ctr"><small>${this.emptyWords(d, list)}</small></div>` : this.renderFoot(d, list, line, at, lines.length, words.one, editable)}</div>
+        ${this.flow.open || line === undefined ? nothing : this.renderPlaces(d, line)}
       </div>`}`;
   }
 
   private renderFoot(d: FrontDevice, list: DeviceListKind, line: Line, at: number, count: number, one: string, editable: boolean): TemplateResult {
-    const others = this.othersOn(d, line);
-    const named = line.comp === undefined;
-    return html`<div><span class="nl">${named ? html`${this.nameBox("line", line.id, line.name, (name) => this.renameLine(line, name))}<button type="button" class="pen" aria-label="Rename" title="Rename" @click=${() => this.editName("line")}>${uiIcon("pencil")}</button>` : html`<b class="name">${line.name}</b>`}</span>
-        <small>${list === "pages" ? `Page ${at + 1} of ${count}. ` : ""}${others === undefined ? line.detail : html`<button type="button" class="lk" aria-haspopup="dialog" @click=${(e: Event) => this.openTicks(e, line)}>${others}</button>`}</small></div>
+    return html`<div><span class="nl">${this.nameBox("line", line.id, line.name, (name) => this.renameLine(line, name))}<button type="button" class="pen" aria-label="Rename" title="Rename" @click=${() => this.editName("line")}>${uiIcon("pencil")}</button></span>
+        <small>${list === "pages" ? `Page ${at + 1} of ${count}. ` : ""}${line.detail}</small></div>
       <button type="button" class="ib" aria-haspopup="menu" aria-label=${`More for this ${one}`} @click=${(e: Event) => this.openPop(e, { kind: "page" })}>${uiIcon("more")}</button>
       ${editable ? html`<button type="button" class="edit" @click=${() => this.edit(d, line)}>${uiIcon("pencil")}Edit ${one}</button>` : nothing}`;
   }
 
-  /** "Also on 2 other devices", for what the library can put on more. */
-  private othersOn(d: FrontDevice, line: Line): string | undefined {
-    const library = this.library;
+  /** Under the device: every device that can have what is on show, ticked
+   * where it is. An asleep one without it waits behind a button. */
+  private renderPlaces(here: FrontDevice, line: Line): TemplateResult | typeof nothing {
     const kind = line.menu !== undefined ? "menus" : line.entry?.kind;
-    if (library === undefined || kind === undefined || this.links.length < 2) return undefined;
-    const here = this.links.map((l) => l.ownerId);
-    const n = devicesFor(library, kind, line.id).filter((o) => !sameId(o, d.id) && here.some((h) => sameId(h, o))).length;
-    return n === 0 ? "Only here, show it on others" : `Also on ${n} other ${n === 1 ? "device" : "devices"}`;
+    if (kind === undefined) return nothing;
+    const item: TickItem = { kind, id: line.id, name: line.name };
+    const all = this.chipsOf(item);
+    if (all.length < 2) return nothing;
+    const first = (c: TickChip) => sameId(c.ownerId, here.id);
+    const chips = [...all.filter(first), ...all.filter((c) => !first(c))];
+    const quiet = chips.filter((c) => !c.on && !c.busy && isQuiet(deviceById(this.people, c.ownerId) ?? here) && !first(c));
+    const refused = this.lib.store?.noteFor(kind, line.id);
+    // Two that are both "Apple Watch" say whose they are.
+    const short = (c: TickChip) => shortDeviceName(c.name);
+    const label = (c: TickChip) => all.some((o) => o !== c && short(o) === short(c)) ? c.name : short(c);
+    return html`<div class="pl" role="group" aria-label=${kind === "menus" ? "Used on" : "Shown on"}><span>${kind === "menus" ? "Used on" : "Shown on"}</span>
+      ${repeat(chips.filter((c) => !quiet.includes(c)), (c) => c.ownerId, (c) => {
+        const d = deviceById(this.people, c.ownerId);
+        return html`<button type="button" class="pc" role="checkbox" aria-checked=${c.on ? "true" : "false"} aria-disabled=${c.next === undefined ? "true" : "false"} title=${c.title} @click=${() => { if (c.next !== undefined) void this.tick(item, c.ownerId, c.next); }}>
+          <span class="ck">${uiIcon("check")}</span>${label(c)}${c.busy ? html`<small>Saving…</small>` : c.hidden ? html`<small>hidden</small>` : d !== undefined && isQuiet(d) ? html`<small>asleep</small>` : nothing}</button>`;
+      })}
+      ${quiet.length === 0 ? nothing : html`<button type="button" class="pc more" aria-haspopup="dialog" @click=${(e: Event) => this.openTicks(e, item)}>${quiet.length} asleep</button>`}
+      ${refused === undefined ? nothing : html`<p class="bad" role="alert">${refused}</p>`}</div>`;
   }
 
   private nameBox(key: string, of: string, name: string, save: (name: string) => void, hint?: string): TemplateResult {
@@ -720,11 +812,9 @@ export class WaDevices extends LitElement {
     this.pop = this.pop?.kind === pop.kind ? undefined : { ...pop, from: back.getBoundingClientRect(), back };
   }
 
-  private openTicks(e: Event | undefined, line: Line): void {
-    const kind = line.menu !== undefined ? "menus" : line.entry?.kind;
-    const back = (e?.currentTarget as HTMLElement | undefined) ?? this.renderRoot.querySelector<HTMLElement>(".foot .lk") ?? undefined;
-    if (kind === undefined || back === undefined) return;
-    this.pop = { kind: "ticks", from: back.getBoundingClientRect(), back, item: { kind, id: line.id, name: line.name } };
+  private openTicks(e: Event, item: TickItem): void {
+    const back = e.currentTarget as HTMLElement;
+    this.pop = this.pop?.kind === "ticks" ? undefined : { kind: "ticks", from: back.getBoundingClientRect(), back, item };
   }
 
   private closePop(focus = false): void {
@@ -750,24 +840,23 @@ export class WaDevices extends LitElement {
     const kind = line.entry?.kind;
     const sorts = kind !== undefined;
     return html`<div class="menu" role="menu">
-      ${line.comp === undefined ? act("Rename", () => this.editName("line")) : line.comp.onEdit === undefined ? nothing : act("Edit", line.comp.onEdit)}
+      ${act("Rename", () => this.editName("line"))}
       ${pages ? act("Duplicate", () => void this.duplicate(d, line, at, lines)) : nothing}
-      ${line.comp === undefined && this.links.length > 1 ? act("Show on other devices", () => this.openTicks(undefined, line)) : nothing}
       ${sorts && at > 0 ? act("Move to the front", () => void this.move(d, kind, { id: line.id, before: lines[0]!.id }, lines.map((l) => l.id))) : nothing}
       ${sorts && at < lines.length - 1 ? act("Move to the end", () => void this.move(d, kind, { id: line.id, before: null }, lines.map((l) => l.id))) : nothing}
       ${pages ? act(line.hidden ? `Show on this ${d.noun} again` : `Hide on this ${d.noun}`, () => void this.hide(d, line)) : nothing}
-      ${kind !== undefined ? html`<hr>${act(`Take off this ${d.noun}`, () => void this.takeOff(d, kind, line), "bad")}`
-        : line.comp?.onRemove !== undefined ? html`<hr>${act(`Take off this ${d.noun}`, line.comp.onRemove, "bad")}` : nothing}
+      ${kind !== undefined ? html`<hr>${act(`Take off this ${d.noun}`, () => void this.takeOff(d, kind, line), "bad")}` : nothing}
     </div>`;
   }
 
-  private renderTicksPop(item: { kind: LibraryKind; id: string; name: string }): TemplateResult | typeof nothing {
+  /** A box per device that can have a thing, ticked where it is. */
+  private chipsOf(item: TickItem): TickChip[] {
     const library = this.library;
     const store = this.lib.store;
-    if (library === undefined || store === undefined) return nothing;
+    if (library === undefined || store === undefined) return [];
     const entry = item.kind === "menus" ? undefined : libraryItem(library, item.kind, item.id);
     const waiting = waitingLinks(library, this.owners, this.links, item.kind);
-    const chips = tickChips({
+    return tickChips({
       library, kind: item.kind, itemId: item.id, devices: this.links, colorOf: (id) => this.colorOf(id), pending: store.pending,
       ...(this.hassNow?.user?.is_admin === undefined ? {} : { admin: this.hassNow.user.is_admin }),
       skips: item.kind === "pages" && entry !== undefined ? watchSkippedTileNames(entry.item as WatchPage) : [],
@@ -780,6 +869,14 @@ export class WaDevices extends LitElement {
         return dirty === true ? picksDirtyText(item.kind as LibraryListKind, this.links.find((l) => l.ownerId === ownerId)?.name ?? "it") : undefined;
       },
     });
+  }
+
+  private renderTicksPop(item: TickItem): TemplateResult | typeof nothing {
+    const library = this.library;
+    const store = this.lib.store;
+    if (library === undefined || store === undefined) return nothing;
+    const entry = item.kind === "menus" ? undefined : libraryItem(library, item.kind, item.id);
+    const chips = this.chipsOf(item);
     const kind: DeviceKind | undefined = entry?.deviceKind;
     const refused = store.noteFor(item.kind, item.id);
     return html`<div class="menu ticks" role="dialog" aria-label=${`Show ${item.name} on`}><p>${item.kind === "menus" ? `Use ${item.name} on` : `Show ${item.name} on`}</p>
@@ -968,7 +1065,7 @@ export class WaDevices extends LitElement {
   }
 
   /** A tick in "Show it on": it saves at once, with Undo in the toast. */
-  private async tick(item: { kind: LibraryKind; id: string; name: string }, ownerId: string, on: boolean): Promise<void> {
+  private async tick(item: TickItem, ownerId: string, on: boolean): Promise<void> {
     const store = this.lib.store;
     const library = this.library;
     if (store === undefined || library === undefined) return;
@@ -1294,9 +1391,10 @@ export class WaDevices extends LitElement {
     this.playSettings();
     this.placePop();
     if (this.keepShown && this.device !== undefined) {
-      this.keepShown = false;
-      const row = this.renderRoot.querySelector<HTMLElement>(".row.on, .ghost");
-      const rows = row?.closest<HTMLElement>(".rows");
+      const row = this.renderRoot.querySelector<HTMLElement>(".row.on, .ghost, .br.on");
+      // Nothing drawn yet: at the next draw.
+      if (row !== null) this.keepShown = false;
+      const rows = row?.closest<HTMLElement>(".rows, .board");
       if (row != null && rows != null && rows.scrollHeight > rows.clientHeight) row.scrollIntoView({ block: "nearest" });
     }
   }
@@ -1310,6 +1408,8 @@ export class WaDevices extends LitElement {
     if (mid !== null) {
       if (mid.clientWidth !== this.stageW) this.stageW = mid.clientWidth;
       if (mid.clientHeight !== this.stageH) this.stageH = mid.clientHeight;
+      const places = mid.querySelector<HTMLElement>(".pl")?.offsetHeight ?? 0;
+      if (places !== this.placesH) this.placesH = places;
     }
     this.fitStrip();
   }
