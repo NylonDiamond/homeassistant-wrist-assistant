@@ -817,6 +817,10 @@ DEVICE_PLATFORMS_CAPABILITY = "device_platforms"
 # library, picks it onto the iPhone as its first pages record, and onto one
 # of its user's watches when asked. The iPhone asks only when it sees this.
 STARTER_PAGE_CAPABILITY = "starter_page"
+# The same for an iPad (app repo docs/ipad_hub_plan_2027-01.md, section 4):
+# `starter_page_make` takes `device_kind: "ipad"` and makes the Home page that
+# fills an iPad. An iPad that does not see this gets an iPhone's page.
+STARTER_PAGE_PAD_CAPABILITY = "starter_page_pad"
 # Timers (timed_actions.py, app repo docs/just_for_a_while_plan_2026-11.md):
 # the signed `timed_action_start` and `timed_action_change` ops and `timers`
 # on the delta reply. The apps show the Timer menu slot only when they see
@@ -954,6 +958,11 @@ WALL_NEEDS_CAPABILITY = "wall_needs"
 # (frame_pictures.py): the signed `frame_folders`, `frame_list` and
 # `frame_picture` ops, and `frame_folders` for the panel.
 FRAME_PICTURES_CAPABILITY = "frame_pictures"
+
+# `pad_doors_get` (pad_doors.py): which scripts, scenes, buttons and covers may
+# open a door, for an iPad that is locked. An iPad asks for its PIN for all of
+# them without it.
+PAD_DOORS_CAPABILITY = "pad_doors"
 
 # Calendars by days (calendar_edit.py, app repo docs/ipad_hub_plan_2027-01.md
 # section 7): the signed `calendar_list`, `events_get`, `event_add`,

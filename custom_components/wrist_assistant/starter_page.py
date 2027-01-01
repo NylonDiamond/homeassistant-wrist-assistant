@@ -537,6 +537,43 @@ def tile_entity_ids(page: Mapping[str, Any]) -> list[str]:
     return out
 
 
+def named_entity_ids(page: Mapping[str, Any], known: Collection[str]) -> list[str]:
+    """Every entity of ``known`` that a page's tiles name, in order, each
+    once: the tile's own, and those a live tile holds in its other keys (a
+    room's lights, its cameras)."""
+    out: dict[str, None] = {}
+
+    def walk(value: Any) -> None:
+        if isinstance(value, str):
+            if value in known:
+                out.setdefault(value)
+        elif isinstance(value, Mapping):
+            for one in value.values():
+                walk(one)
+        elif isinstance(value, (list, tuple)):
+            for one in value:
+                walk(one)
+
+    walk(page.get("items"))
+    return list(out)
+
+
+# An iPad's first page with fewer tiles than this leaves most of the screen
+# empty: that home gets the page an iPhone gets.
+PAD_LEAST_TILES = 4
+
+
+def fills_pad(page: Mapping[str, Any]) -> bool:
+    """Whether a page made for an iPad has enough on it to be its first."""
+    items = page.get("items")
+    tiles = [
+        tile
+        for tile in (items if isinstance(items, list) else [])
+        if not str(tile.get("entityId", "")).startswith(("divider.", "spacer."))
+    ]
+    return len(tiles) >= PAD_LEAST_TILES
+
+
 # The attributes a tile reads, the only ones ``starter_page_make`` sends.
 TILE_ATTRIBUTES: tuple[str, ...] = (
     "friendly_name",
@@ -562,14 +599,28 @@ TILE_ATTRIBUTES: tuple[str, ...] = (
     "is_volume_muted",
     "icon",
 )
+# What the live tiles of an iPad's Home page read besides.
+PAD_TILE_ATTRIBUTES: tuple[str, ...] = (
+    *TILE_ATTRIBUTES,
+    "humidity",
+    "temperature_unit",
+    "wind_speed",
+    "message",
+    "start_time",
+    "end_time",
+    "all_day",
+    "next_rising",
+    "next_setting",
+)
 
 
-def tile_state(state: str, attributes: Mapping[str, Any]) -> dict[str, Any]:
-    """``{"state", "attributes"}`` with the attributes cut to
-    :data:`TILE_ATTRIBUTES`."""
+def tile_state(
+    state: str, attributes: Mapping[str, Any], keys: Iterable[str] = TILE_ATTRIBUTES
+) -> dict[str, Any]:
+    """``{"state", "attributes"}`` with the attributes cut to ``keys``."""
     return {
         "state": state,
         "attributes": {
-            key: attributes[key] for key in TILE_ATTRIBUTES if key in attributes
+            key: attributes[key] for key in keys if key in attributes
         },
     }

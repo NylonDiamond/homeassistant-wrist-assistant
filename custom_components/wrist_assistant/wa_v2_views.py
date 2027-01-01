@@ -188,7 +188,7 @@ from .home_map_store import (
 )
 from .http_actions_runner import HTTPActionRefusal, run_input_problem
 from .http_actions_store import HTTPActionsStoreError, HTTPActionsUnavailableError
-from .library import ONLY_IPADS, new_item_id
+from .library import ONLY_IPADS, is_pad_page, new_item_id
 from .logbook_events import (
     log_hmac_failure,
     log_push_token_registered,
@@ -248,7 +248,16 @@ from .ready_page import (
     device_draws_looks,
     device_draws_subjects,
 )
-from .starter_page import new_starter_page, starter_sections, tile_count, tile_entity_ids, tile_state
+from .starter_page import (
+    PAD_TILE_ATTRIBUTES,
+    fills_pad,
+    named_entity_ids,
+    new_starter_page,
+    starter_sections,
+    tile_count,
+    tile_entity_ids,
+    tile_state,
+)
 from .wa_pair_requests import (
     OFFER_STATE_EXPIRED,
     OFFER_STATE_OPEN,
@@ -2625,6 +2634,24 @@ async def _op_doorbell_list(ctx: _OpContext) -> Response:
         return {"doorbells": await doorbells.async_list(ctx.watch_id, ctx.user_id)}
 
     return await _doorbell_op(ctx, run)
+
+
+async def _op_pad_doors_get(ctx: _OpContext) -> Response:
+    """What may open a door, for an iPad that is locked. Reply ``{"ok": true,
+    "doors": {entity_id: bool}}`` with every script, scene, button and cover
+    this user may read (pad_doors.py)."""
+    from homeassistant.auth.permissions.const import POLICY_READ
+
+    from .pad_doors import pad_doors
+    from .routine import _allows
+
+    user = await ctx.hass.auth.async_get_user(ctx.user_id) if ctx.user_id is not None else None
+    if ctx.user_id is not None and (user is None or not user.is_active):
+        return ctx.signed_json(
+            {"ok": False, "error": "not_permitted", "message": "This iPad's user may not read the home."},
+            status=NOT_PERMITTED_STATUS,
+        )
+    return ctx.signed_json({"ok": True, **pad_doors(ctx.hass, _allows(user, POLICY_READ))})
 
 
 async def _op_wall_get(ctx: _OpContext) -> Response:
@@ -8534,6 +8561,7 @@ _STARTER_PAGE_STATUS = {
     "awaiting_move": 409,
     "not_reported": 409,
     "unknown_page": 409,
+    "wrong_kind": 409,
     "unavailable": 503,
 }
 
@@ -8607,8 +8635,15 @@ def _held_page(store: Any, owner: str, page_id: str) -> dict[str, Any] | None:
 
 def _starter_page_states(ctx: _OpContext, page: dict[str, Any]) -> dict[str, Any]:
     """Each tile's entity with a state: ``{"state", "attributes"}``, the
-    attributes cut to the ones a tile reads (``starter_page.tile_state``)."""
+    attributes cut to the ones a tile reads (``starter_page.tile_state``).
+    An iPad's page is of live tiles, which name more than one each."""
     out: dict[str, Any] = {}
+    if is_pad_page(page):
+        for entity_id in named_entity_ids(page, set(ctx.hass.states.async_entity_ids())):
+            state = ctx.hass.states.get(entity_id)
+            if state is not None:
+                out[entity_id] = tile_state(state.state, state.attributes, PAD_TILE_ATTRIBUTES)
+        return out
     for entity_id in tile_entity_ids(page):
         state = ctx.hass.states.get(entity_id)
         if state is not None:
@@ -8631,12 +8666,51 @@ def _starter_page_made(ctx: _OpContext, store: Any, owner: str, page: dict[str, 
     )
 
 
+def _starter_small_page(ctx: _OpContext) -> dict[str, Any] | None:
+    """The page an iPhone or a watch starts with, or None for a home with
+    nothing to show."""
+    sections = starter_sections(home_floors(ctx.hass), home_areas(ctx.hass), home_entities(ctx.hass))
+    if not sections:
+        return None
+    return new_starter_page(
+        new_item_id(),
+        sections,
+        [new_item_id() for _ in range(tile_count(sections))],
+        set(ctx.hass.states.async_entity_ids()),
+    )
+
+
+def _starter_pad_page(ctx: _OpContext, owner: str) -> dict[str, Any] | None:
+    """The Home page that fills an iPad, of this home's devices, or None for a
+    home with too little to fill it."""
+    entry = ctx.domain_data.widget_secret_store.get(owner)
+    try:
+        page = build_ready_page(
+            ctx.hass,
+            "home",
+            new_item_id(),
+            new_item_id,
+            device_kind="ipad",
+            # An app that asks for it draws live tiles.
+            live=True,
+            newer=True,
+            looks=True,
+            subjects=device_draws_subjects(entry, "iphone"),
+        )
+    except ReadyPageError:
+        return None
+    return page if fills_pad(page) else None
+
+
 async def _op_starter_page_make(ctx: _OpContext) -> Response:
     """A new iPhone's starter page (capability ``starter_page``), on the
     iPhone, or a copy of it on one of its user's watches.
 
     Body:  {} for the iPhone itself, or {"watch_id": <id>, "page_id": <the
-           page id the iPhone got>} for a watch.
+           page id the iPhone got>} for a watch. An iPad may say
+           {"device_kind": "ipad"} (capability ``starter_page_pad``): its
+           page is the Home page that fills an iPad, and the page an iPhone
+           gets in a home with too little for it.
     Reply, the iPhone: {"ok": true, "made": false, "reason": "has_pages" |
            "nothing_to_show"}, or {"ok": true, "made": true, "page_id",
            "revision": <the iPhone's pages record revision>, "page": <the
@@ -8654,7 +8728,8 @@ async def _op_starter_page_make(ctx: _OpContext) -> Response:
              (a watch not bound to the signer's Home Assistant user, or an
              iPhone's id), ``unknown_page`` 409 (the iPhone holds no library
              page with that id), ``awaiting_move`` 409 (the watch waits for an
-             iPhone to move its setup here), ``not_reported`` 409 (the watch
+             iPhone to move its setup here), ``wrong_kind`` 409 (an iPad's
+             page for no iPad), ``not_reported`` 409 (the watch
              has not said since it was paired whether it runs only the
              standard settings, ``standard_settings`` in its
              ``update_metadata``, within ``_STARTER_REPORT_WAIT_SECONDS`` of
@@ -8674,7 +8749,8 @@ async def _op_starter_page_make(ctx: _OpContext) -> Response:
 
     A watch: a copy of the page the iPhone got is put on the watch, under the
     same page id (``WatchConfigStore.library_give_page``; the two never follow
-    each other), its first pages record on disk before the 200.
+    each other), its first pages record on disk before the 200. Of an iPad's
+    page, which no watch can show, the watch gets a page of its own.
     A watch holding a pages record is answered ``has_pages``, or as made
     when that record holds the page already (asked again). The page goes
     only on a watch that said it has no setup of its own
@@ -8705,6 +8781,10 @@ async def _op_starter_page_make(ctx: _OpContext) -> Response:
     if "watch_id" in ctx.payload or "page_id" in ctx.payload:
         return await _starter_page_on_watch(ctx, store, secrets)
     owner = ctx.watch_id
+    try:
+        page_kind = store.page_kind_for(owner, ctx.payload.get("device_kind"))
+    except WatchConfigStoreError as err:
+        return _starter_page_store_refusal(ctx, err)
     made = ctx.domain_data.starter_pages.get(owner)
     if not store.holds_no_record(owner, "pages"):
         page = _held_page(store, owner, made) if made is not None else None
@@ -8713,18 +8793,15 @@ async def _op_starter_page_make(ctx: _OpContext) -> Response:
         if not await store.async_ensure_saved(owner):
             return _starter_page_unsaved(ctx)
         return _starter_page_made(ctx, store, owner, page)
-    sections = starter_sections(home_floors(ctx.hass), home_areas(ctx.hass), home_entities(ctx.hass))
-    if not sections:
-        return ctx.signed_json({"ok": True, "made": False, "reason": "nothing_to_show"})
-    page = new_starter_page(
-        new_item_id(),
-        sections,
-        [new_item_id() for _ in range(tile_count(sections))],
-        set(ctx.hass.states.async_entity_ids()),
-    )
+    page = _starter_pad_page(ctx, owner) if page_kind == "ipad" else None
+    if page is None:
+        page_kind = "iphone"
+        page = _starter_small_page(ctx)
+        if page is None:
+            return ctx.signed_json({"ok": True, "made": False, "reason": "nothing_to_show"})
     try:
         added = store.library_first_page(
-            owner, {"schemaVersion": 1, "pages": [page]}, updated_by=owner
+            owner, {"schemaVersion": 1, "pages": [page]}, updated_by=owner, device_kind=page_kind
         )
     except WatchConfigStoreError as err:
         if err.code == "has_pages":
@@ -8732,10 +8809,10 @@ async def _op_starter_page_make(ctx: _OpContext) -> Response:
         return _starter_page_store_refusal(ctx, err)
     ctx.domain_data.starter_pages[owner] = added["id"]
     _LOGGER.info(
-        "Made starter page %s of %d tiles in %d rooms for %s",
+        "Made starter page %s (%s) of %d tiles for %s",
         added["id"],
-        sum(len(section["rows"]) for section in sections),
-        len(sections),
+        page_kind,
+        len(page["items"]),
         owner,
     )
     if not await store.async_save_before_reply(owner):
@@ -8784,7 +8861,10 @@ async def _starter_page_on_watch(ctx: _OpContext, store: Any, secrets: Any) -> R
             )
     # Read again after the wait: the watch's own seed may have landed.
     if not store.holds_no_record(watch_id, "pages"):
-        if _held_page(store, watch_id, store.given_page_id(watch_id, page_id)) is None:
+        own = ctx.domain_data.starter_pages.get(watch_id)
+        if _held_page(store, watch_id, store.given_page_id(watch_id, page_id)) is None and (
+            own is None or _held_page(store, watch_id, own) is None
+        ):
             return ctx.signed_json({"ok": True, "made": False, "reason": "has_pages"})
         # Asked again: the page is on the watch already.
         if not await store.async_ensure_saved(watch_id):
@@ -8806,14 +8886,26 @@ async def _starter_page_on_watch(ctx: _OpContext, store: Any, secrets: Any) -> R
             "not_reported",
             "That watch has not told Home Assistant about its own setup yet. Ask again in a moment.",
         )
+    held = _held_page(store, ctx.watch_id, page_id)
     try:
-        store.library_give_page(
-            ctx.watch_id,
-            watch_id,
-            page_id,
-            updated_by=ctx.watch_id,
-            may_take=_own_items_only(ctx, secrets),
-        )
+        if held is not None and is_pad_page(held):
+            # A page as wide as an iPad is none for a watch: it gets the one
+            # an iPhone would have given it.
+            page = _starter_small_page(ctx)
+            if page is None:
+                return ctx.signed_json({"ok": True, "made": False, "reason": "nothing_to_show"})
+            added = store.library_first_page(
+                watch_id, {"schemaVersion": 1, "pages": [page]}, updated_by=ctx.watch_id
+            )
+            ctx.domain_data.starter_pages[watch_id] = added["id"]
+        else:
+            store.library_give_page(
+                ctx.watch_id,
+                watch_id,
+                page_id,
+                updated_by=ctx.watch_id,
+                may_take=_own_items_only(ctx, secrets),
+            )
     except WatchConfigStoreError as err:
         return _starter_page_store_refusal(ctx, err)
     _LOGGER.info("Put starter page %s on %s for %s", page_id, watch_id, ctx.watch_id)
@@ -9218,6 +9310,7 @@ _OP_HANDLERS: dict[str, Any] = {
     "frame_folders": _op_frame_folders,
     "frame_list": _op_frame_list,
     "frame_picture": _op_frame_picture,
+    "pad_doors_get": _op_pad_doors_get,
     # Calendars by days (calendar_edit.py).
     "calendar_list": _op_calendar_list,
     "events_get": _op_events_get,
