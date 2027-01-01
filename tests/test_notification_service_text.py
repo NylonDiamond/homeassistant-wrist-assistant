@@ -89,7 +89,7 @@ def _text(path: Path) -> str:
 # ── only words changed ───────────────────────────────────────────────────
 
 
-SERVICES_SHAPE = "118c59800085e9158b93adf0dbf0dc99a08e4fd1ea863a2c0af64b2411195cb1"
+SERVICES_SHAPE = "f5e86790a968bfed961a95d95f196445460e949792c20ad69bba7052b4c96f14"
 BLUEPRINT_SHAPE = "06f175695242db4bcbdcc6beb0dfcad1caf0bcd67fab84ceb68760f16a6ee76b"
 
 

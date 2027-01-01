@@ -151,6 +151,9 @@ class WristAssistantData:
     # Camera full screen buttons (camera_controls.py): the sirens to turn off
     # and the downloaded clips. None until setup makes it.
     camera_controls: Any = field(default=None)
+    # What the home shows on an iPad and how each iPad is (pad_show.py).
+    # Memory only. None until setup makes it.
+    pad_show: Any = field(default=None)
 
 
 type WristAssistantConfigEntry = ConfigEntry[WristAssistantData]
@@ -942,6 +945,13 @@ CAMERA_CONTROLS_CAPABILITY = "camera_controls"
 # settings kept in `behavior`. An older integration drops those keys without a
 # word, so the app shows the settings only when it sees this.
 WALL_MODE_CAPABILITY = "wall_mode"
+
+# Home Assistant shows things on an iPad (pad_show.py, app repo
+# docs/ipad_hub_plan_2027-01.md section 6): `pad_show` and `pad_report_wanted`
+# in the poll, the signed `pad_shown` and `pad_report` ops, and the actions
+# show_page, show_camera, show_message and show_clock. The app reports how the
+# iPad is and shows the setting `wallFromHome` only when it sees this.
+PAD_SHOW_CAPABILITY = "pad_show"
 
 # Live Activities (live_activities.py, app repo
 # docs/live_activities_plan_2026-12.md): the signed `live_token_put`,
