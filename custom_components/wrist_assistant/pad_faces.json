@@ -21,6 +21,32 @@
       "hold": "The full controls of the tile under the finger.",
       "gives": ["The room picked on the page's home map (homeMapLive), kept on the device and never saved; else the room in area", "Its tiles as the room face finds them"],
       "lacks": [{ "what": "No home map on the page", "instead": "The room in area" }, { "what": "More than fits", "instead": "Whole rows that fit; the name opens the rest" }]
+    },
+    {
+      "id": "weekboard",
+      "board": null,
+      "name": "Week board",
+      "for": "Everybody's week, or the whole month, with a color for each calendar.",
+      "icon": "calendar",
+      "color": "#ff9d42",
+      "feel": "clear",
+      "fits": [{ "domains": ["calendar"] }],
+      "with": [{ "role": "calendars", "label": "More calendars", "domains": ["calendar"], "many": true, "needed": false, "find": ["home"] }],
+      "set": [
+        { "key": "weekView", "label": "Show", "kind": "choice", "default": "week", "choices": [{ "value": "week", "label": "A week" }, { "value": "month", "label": "A month" }] },
+        { "key": "weekFrom", "label": "The week begins", "kind": "choice", "default": "today", "choices": [{ "value": "today", "label": "Today" }, { "value": "first", "label": "On its first day" }] }
+      ],
+      "size": {
+        "iphone": { "least": [[12, 8]], "first": [24, 13], "drawn": [[24, 13], [24, 21], [36, 21], [12, 13], [18, 21]] },
+        "watch": { "least": [[12, 8]], "first": [12, 11], "drawn": [[12, 11]] }
+      },
+      "y": null,
+      "x": null,
+      "tap": "A day opens it beside the tile, an event opens the event, the plus adds one. The arrows go to another week, and its name back to today.",
+      "hold": "The day under the finger.",
+      "gives": ["events_get {calendars, from, to} of this integration (calendar_edit.py), by the home's days", "Colors: the tile's calendarSourceColors, as the calendar tile has them"],
+      "lacks": [{ "what": "No calendar_edit in the home", "instead": "The calendar tile" }, { "what": "More events on a day than fit", "instead": "How many more; the day opens all of them" }],
+      "note": "The tile's own entity is the first calendar, and with none picked every other one of the home is on it, 12 at most. On an iPhone or a watch page it is the calendar tile."
     }
   ]
 }
