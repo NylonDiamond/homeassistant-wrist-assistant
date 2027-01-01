@@ -360,7 +360,7 @@ describe("the version note", () => {
 
 // ── Look: Colour or Clear ────────────────────────────────────────────────
 
-const lookOn = (text: string) => /aria-checked="?true"?[^>]*>\s*(Colour|Clear)</.exec(text)?.[1];
+const lookOn = (text: string) => /aria-checked="?true"?[^>]*>\s*(Color|Clear)</.exec(text)?.[1];
 
 describe("Look, Colour or Clear", () => {
   it("is an optional string key on a tile, with a note", () => {
@@ -376,7 +376,7 @@ describe("Look, Colour or Clear", () => {
     const { host } = await setup([tile(A, "light.desk", { iconPhotoId: LAMP })], [A]);
     const text = flat(renderIconPhoto(host));
     expect(text).toContain(">Look<");
-    expect(lookOn(text)).toBe("Colour");
+    expect(lookOn(text)).toBe("Color");
   });
 
   it("Clear writes \"clear\", Colour removes the key", async () => {
@@ -385,7 +385,7 @@ describe("Look, Colour or Clear", () => {
     expect(tileOf(A)!.iconPhotoLook).toBe("clear");
     expect(lookOn(flat(renderIconPhoto(host)))).toBe("Clear");
     expect(watchTileInspectorPartChanged(host, "icon")).toBe(true);
-    click(renderIconPhoto(host), "Colour");
+    click(renderIconPhoto(host), "Color");
     expect(Object.hasOwn(tileOf(A)!, "iconPhotoLook")).toBe(false);
   });
 

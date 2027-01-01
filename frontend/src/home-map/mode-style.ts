@@ -130,8 +130,8 @@ export class HomeStylePanel {
       autoWord: "Auto",
       presets,
       now: decor?.[part],
-      defaultTitle: "The style's own colour",
-      customTitle: "Any colour",
+      defaultTitle: "The style's own color",
+      customTitle: "Any color",
       customLabel: `Pick a colour: ${word}`,
       set: (color) => set({ [part]: color ?? null } as HomeDecorChange),
       preview: (color) => ctx.preview(color === undefined ? undefined : (d) => setHomeDecor(d, { [part]: color } as HomeDecorChange) ?? d),
@@ -148,15 +148,15 @@ export class HomeStylePanel {
           <span>${HOME_DECOR_STYLE_NAMES[s]}</span></button>`)}
       </div>
       ${ctx.showModel === undefined ? nothing : html`<div class="hme-r"><span class="hme-text dim">The style shows in 3D.</span><button type="button" class="hme-tb" @click=${() => ctx.showModel?.()}>Show the model</button></div>`}
-      ${hmeCard("Walls", html`${colours("walls", "Colour", HOME_DECOR_WALLS)}${everywhere("walls")}`)}
+      ${hmeCard("Walls", html`${colours("walls", "Color", HOME_DECOR_WALLS)}${everywhere("walls")}`)}
       ${hmeCard("Floors", html`
         <div class="hme-r top"><span class="hme-l">Made of</span><div class="hme-chips" role="group" aria-label="What the floors are made of">
           ${kind(undefined, "Auto")}${HOME_MAP_DECOR_FLOORS.map((f) => kind(f, HOME_DECOR_FLOOR_NAMES[f]))}</div></div>
-        ${colours("floorColor", "Colour", homeDecorFloorColors(decor))}
+        ${colours("floorColor", "Color", homeDecorFloorColors(decor))}
         <p class="hme-foot">Tiled rooms, like kitchens and baths, stay tiled.</p>
         ${everywhere("floors")}`)}
-      ${hmeCard("Sofas and Chairs", colours("fabric", "Colour", HOME_DECOR_FABRICS))}
-      <p class="hme-foot">Everyone in your home sees this style. A room or a piece with colours of its own keeps them.</p>`;
+      ${hmeCard("Sofas and Chairs", colours("fabric", "Color", HOME_DECOR_FABRICS))}
+      <p class="hme-foot">Everyone in your home sees this style. A room or a piece with colors of its own keeps them.</p>`;
   }
 
   // ── the map tiles ────────────────────────────────────────────────────────

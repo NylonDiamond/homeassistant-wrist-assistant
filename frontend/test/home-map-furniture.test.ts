@@ -520,19 +520,19 @@ describe("the Colours card", () => {
     const start = fixture();
     const desk = done(start, setObjectPiece(start, LIVING, 1, piece("desk")));
     const sofa = inspect(desk, 0).text;
-    expect(sofa).toContain(">Colours<");
-    expect(sofa.indexOf(">Model<")).toBeLessThan(sofa.indexOf(">Colours<"));
-    expect(sofa.indexOf(">Colours<")).toBeLessThan(sofa.indexOf(">Size<"));
+    expect(sofa).toContain(">Colors<");
+    expect(sofa.indexOf(">Model<")).toBeLessThan(sofa.indexOf(">Colors<"));
+    expect(sofa.indexOf(">Colors<")).toBeLessThan(sofa.indexOf(">Size<"));
     expect(sofa).toContain(">Fabric<");
     expect(sofa).toContain(">Wood<");
     for (const p of [...HOME_MAP_FABRIC_PRESETS, ...HOME_MAP_WOOD_PRESETS]) expect(sofa).toContain(p.hex);
     const deskText = inspect(desk, 1).text;
-    expect(deskText).toContain(">Colours<");
+    expect(deskText).toContain(">Colors<");
     expect(deskText).not.toContain(">Fabric<");
     expect(deskText).toContain(">Wood<");
     expect(deskText).not.toContain(HOME_MAP_FABRIC_PRESETS[0]!.hex);
     const tv = inspect(desk, 2).text;
-    expect(tv).not.toContain(">Colours<");
+    expect(tv).not.toContain(">Colors<");
     expect(tv).not.toContain(">Fabric<");
   });
 

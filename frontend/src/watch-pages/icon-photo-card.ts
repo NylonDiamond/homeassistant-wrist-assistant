@@ -127,10 +127,10 @@ function pick(host: TileSettingsHost, id: string | undefined): void {
  */
 export function renderIconPhotoLook(host: TileSettingsHost): TemplateResult | typeof nothing {
   if (!somePicked(host, () => watchTileIconPhotoId(host.tile) !== undefined)) return nothing;
-  return segField<WatchTileIconPhotoLook>("Look", watchTileIconPhotoLook(host.tile), [["colour", "Colour"], ["clear", "Clear"]], (v) => {
+  return segField<WatchTileIconPhotoLook>("Look", watchTileIconPhotoLook(host.tile), [["colour", "Color"], ["clear", "Clear"]], (v) => {
     host.endCoalesce();
     commit(host, "iconPhotoLook", (d) => setWatchTileIconPhotoLook(d, host.pageId, host.tileId, v));
-  }, { def: "colour", titles: { colour: "The photo on the tile's colour", clear: "The photo on a dark tile, glowing in the tile's colour when on" } });
+  }, { def: "colour", titles: { colour: "The photo on the tile's color", clear: "The photo on a dark tile, glowing in the tile's color when on" } });
 }
 
 async function addPhoto(host: TileSettingsHost, photos: PagePhotoStore, input: HTMLInputElement): Promise<void> {

@@ -1712,7 +1712,7 @@ export class ArrangeMode {
             @click=${() => ctx.select(homeMapToggleThing(ctx.selection, { roomId: t.room.id, object: t.index }))}>×</button></div>`)}
         <p class="hme-foot-hint">Cmd or Ctrl and a click on the plan or in 3D adds a thing or takes one away. The arrow keys move them all.</p>`, String(many.length))}
 
-      ${parts.length === 0 ? nothing : hmeCard("Colours", html`
+      ${parts.length === 0 ? nothing : hmeCard("Colors", html`
         ${parts.map((part) => this.manyColourRow(ctx, many, part))}
         <p class="hme-foot-hint">Set on every picked thing whose piece has that part. In the 3D view and on the iPhone.</p>`)}
 
@@ -1738,9 +1738,9 @@ export class ArrangeMode {
       presets: part === "fabric" ? HOME_MAP_FABRIC_PRESETS : HOME_MAP_WOOD_PRESETS,
       now: shared.mixed ? undefined : shared.value,
       mixed: shared.mixed,
-      defaultTitle: "Each model's own colour",
-      customTitle: `Any ${part} colour`,
-      customLabel: `Pick a ${part} colour for every picked thing`,
+      defaultTitle: "Each model's own color",
+      customTitle: `Any ${part} color`,
+      customLabel: `Pick a ${part} color for every picked thing`,
       set: (color) => ctx.apply((d) => setObjectsPart(d, refs, part, color)),
       preview: (color) => ctx.preview(color === undefined ? undefined : (d) => setObjectsPart(d, refs, part, color) ?? d),
     });
@@ -1772,9 +1772,9 @@ export class ArrangeMode {
   private coloursCard(ctx: HomeMapEditorContext, thing: ThingAt): TemplateResult | typeof nothing {
     const parts = homeMapColourParts(thing.object);
     if (parts.length === 0) return nothing;
-    return hmeCard("Colours", html`
+    return hmeCard("Colors", html`
       ${parts.map((part) => this.colourRow(ctx, thing, part))}
-      <p class="hme-foot-hint">In the 3D view and on the iPhone. The flat plan, the tiles and the furniture picker keep the model's own colours.</p>`);
+      <p class="hme-foot-hint">In the 3D view and on the iPhone. The flat plan, the tiles and the furniture picker keep the model's own colors.</p>`);
   }
 
   private colourRow(ctx: HomeMapEditorContext, thing: ThingAt, part: HomeMapPart): TemplateResult {
@@ -1785,7 +1785,7 @@ export class ArrangeMode {
       word,
       presets: part === "fabric" ? HOME_MAP_FABRIC_PRESETS : HOME_MAP_WOOD_PRESETS,
       now: object[part],
-      defaultTitle: "The model's own colour",
+      defaultTitle: "The model's own color",
       customTitle: `Any ${part} colour`,
       customLabel: `Pick a ${part} colour`,
       set: (color) => ctx.apply((d) => setObjectPart(d, id, index, part, color)),
@@ -1803,9 +1803,9 @@ export class ArrangeMode {
       word: floor ? "Floor" : "Walls",
       presets: floor ? HOME_MAP_FLOOR_COLOR_PRESETS[homeFloorKind(room)] : HOME_MAP_WALL_COLOR_PRESETS,
       now: room[part],
-      defaultTitle: floor ? "The finish's own colour" : "The look's own wall colour",
-      customTitle: floor ? "Any floor colour" : "Any wall colour",
-      customLabel: floor ? "Pick a floor colour" : "Pick a wall colour",
+      defaultTitle: floor ? "The finish's own color" : "The look's own wall color",
+      customTitle: floor ? "Any floor color" : "Any wall color",
+      customLabel: floor ? "Pick a floor color" : "Pick a wall color",
       set: (color) => ctx.apply((d) => setRoomColor(d, id, part, color)),
       preview: (color) => ctx.preview(color === undefined ? undefined : (d) => setRoomColor(d, id, part, color) ?? d),
     });

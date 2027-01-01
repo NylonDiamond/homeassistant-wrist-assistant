@@ -649,7 +649,7 @@ describe("the things part with several picked", () => {
     expect(flatten(mode.inspector(s.ctx))).toMatch(/class="hme-colour on" style=--c:#2E4A7D/);
     s.ctx.apply((d) => setObjectsPart(d, [LAMP_A], "fabric", "#C9A13B"));
     const mixed = flatten(mode.inspector(s.ctx));
-    expect(mixed).toContain("Mixed: their fabric colours differ");
+    expect(mixed).toContain("Mixed: their fabric colors differ");
     expect(mixed).not.toMatch(/class="hme-colour on"/);
   });
 
@@ -657,15 +657,15 @@ describe("the things part with several picked", () => {
     const s = shell({ kind: "objects", items: [LAMP_A, LAMP_B] }, undefined, lamps());
     const view = new ArrangeMode().inspector(s.ctx);
     const el = { value: "#112233" };
-    handler(view, "Pick a fabric colour for every picked thing", "@input=")({ target: el });
+    handler(view, "Pick a fabric color for every picked thing", "@input=")({ target: el });
     el.value = "#445566";
-    handler(view, "Pick a fabric colour for every picked thing", "@input=")({ target: el });
+    handler(view, "Pick a fabric color for every picked thing", "@input=")({ target: el });
     expect(s.log.previews).toBe(2);
     expect(s.log.applied).toBe(0);
     expect(thingOf({ ...s.doc, floors: [s.ctx.floor] }, LAMP_A).fabric).toBe("#445566");
     expect(thingOf({ ...s.doc, floors: [s.ctx.floor] }, LAMP_B).fabric).toBe("#445566");
     expect(thingOf(s.doc, LAMP_A).fabric).toBeUndefined();
-    handler(view, "Pick a fabric colour for every picked thing", "@change=")({ target: el });
+    handler(view, "Pick a fabric color for every picked thing", "@change=")({ target: el });
     expect(s.log.applied).toBe(1);
     expect(thingOf(s.doc, LAMP_A).fabric).toBe("#445566");
     expect(thingOf(s.doc, LAMP_B).fabric).toBe("#445566");

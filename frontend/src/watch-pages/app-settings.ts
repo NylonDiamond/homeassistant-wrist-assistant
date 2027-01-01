@@ -703,7 +703,7 @@ function mapMarkersField(host: TileSettingsHost): TemplateResult {
           @input=${(e: Event) => commit(host, "mapMarkers", (d) => setWatchMapMarkers(d, ...at(host), (e.target as HTMLTextAreaElement).value), { typing: true })}></textarea></label>
     </div>
     ${note === undefined ? nothing : html`<div class="hint ${note.warn ? "warn " : ""}ts-under" role="status">${note.text}</div>`}
-    <div class="hint ts-under">${phoneWordsFor(host, "One marker a line: Name | latitude | longitude, then an optional SF Symbol, colour and subtitle. A template works too, such as a for loop over a sensor's list of places; the iPhone moves the markers when it changes. On the iPhone, tap a marker full screen to open it in Maps.")}</div>`;
+    <div class="hint ts-under">${phoneWordsFor(host, "One marker a line: Name | latitude | longitude, then an optional SF Symbol, color and subtitle. A template works too, such as a for loop over a sensor's list of places; the iPhone moves the markers when it changes. On the iPhone, tap a marker full screen to open it in Maps.")}</div>`;
 }
 
 function renderChart(host: TileSettingsHost): TemplateResult {

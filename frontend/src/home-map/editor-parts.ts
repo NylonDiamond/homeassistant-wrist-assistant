@@ -335,7 +335,7 @@ export function hmeColourChoice(o: {
       <label class="hme-chip sel hme-pick ${custom ? "on" : ""}" title=${o.customTitle}>${custom ? html`<span class="hme-swatch" style=${`background:${now}`}></span>` : nothing}Custom
         ${hmeColourInput({ value: now ?? o.presets[0]!.hex, label: o.customLabel, preview: o.preview, set: o.set })}</label>
     </div></div>
-    ${mixed ? hmeHint(`Mixed: their ${o.word.toLowerCase()} colours differ. Pick one to set them all.`, true) : nothing}`;
+    ${mixed ? hmeHint(`Mixed: their ${o.word.toLowerCase()} colors differ. Pick one to set them all.`, true) : nothing}`;
 }
 
 /** Number fields side by side in equal columns. */

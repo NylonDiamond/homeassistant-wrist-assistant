@@ -544,7 +544,7 @@ export class HomeMapEditPage implements HomeMapPart {
     return html`<div class="hme-tips">
       <p class="hme-text">Click picks what is on top: a device, then a thing (a sofa, a TV, a desk), then the room under them. Drag it to move it.</p>
       <p class="hme-text dim">A dragged room locks to the doors of the rooms round it. Click an amber door, then the door it should meet. Drag the round handle above a room to turn it, or a square handle on its box to resize it. Click a wall, door or window to change it.</p>
-      <p class="hme-text dim">Shift, Cmd or Ctrl and a click picks several devices; Cmd or Ctrl and a click picks several things, to colour or hide them together. Pick a room to see its devices that wait: drag one from its tray onto the plan, or click it, then click its place.</p>
+      <p class="hme-text dim">Shift, Cmd or Ctrl and a click picks several devices; Cmd or Ctrl and a click picks several things, to color or hide them together. Pick a room to see its devices that wait: drag one from its tray onto the plan, or click it, then click its place.</p>
       <p class="hme-text dim">Press <kbd>?</kbd> or the ? button in the bar for every key.</p>
       <dl class="hme-keys">
         ${homeMapKeyGroups(homeMapOnMac()).filter((g) => g.title !== "Mouse")
