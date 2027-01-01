@@ -2656,6 +2656,67 @@ async def _op_wall_get(ctx: _OpContext) -> Response:
     return ctx.signed_json({"ok": True, **choices, "doorbells": rings})
 
 
+# Calendars by days (calendar_edit.py, capability ``calendar_edit``). Every
+# refusal is signed, never a 404.
+_CALENDAR_EDIT_STATUS = {
+    "invalid": 400,
+    "not_found": 409,
+    "not_supported": 409,
+    "failed": 502,
+    "not_permitted": NOT_PERMITTED_STATUS,
+}
+
+
+async def _calendar_edit_op(ctx: _OpContext, run: Any) -> Response:
+    from .calendar_edit import CalendarEditError
+
+    calendars = getattr(ctx.domain_data, "calendar_edit", None)
+    if calendars is None:
+        return ctx.signed_json(
+            {"ok": False, "error": "unavailable", "message": "The calendars are not ready"}, status=503
+        )
+    try:
+        reply = await run(calendars)
+    except CalendarEditError as err:
+        return ctx.signed_json(
+            {"ok": False, "error": err.code, "message": err.message},
+            status=_CALENDAR_EDIT_STATUS.get(err.code, 400),
+        )
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_calendar_list(ctx: _OpContext) -> Response:
+    """Every calendar this person may see: ``{}``. Reply ``{"ok": true,
+    "calendars": [{"id", "name", "can_add", "can_change", "can_remove"}],
+    "time_zone"}``."""
+    return await _calendar_edit_op(ctx, lambda c: c.async_list(ctx.user_id))
+
+
+async def _op_events_get(ctx: _OpContext) -> Response:
+    """What is in some calendars: ``{calendars, from, to}``, days, ``to`` the
+    one after the last. Reply ``{"ok": true, "events": [...], "failed": [id],
+    "time_zone"}`` (calendar_edit.py)."""
+    return await _calendar_edit_op(ctx, lambda c: c.async_events(ctx.payload, ctx.user_id))
+
+
+async def _op_event_add(ctx: _OpContext) -> Response:
+    """A new event: ``{calendar, title, start, end, all_day, place?, note?,
+    request}``. Reply ``{"ok": true}``, also for the same ``request`` again."""
+    return await _calendar_edit_op(ctx, lambda c: c.async_add(ctx.payload, ctx.user_id, ctx.new_context()))
+
+
+async def _op_event_change(ctx: _OpContext) -> Response:
+    """An event as it should be: ``{calendar, uid, recurrence_id?, range?}``
+    and the keys of ``event_add``. Reply ``{"ok": true}``."""
+    return await _calendar_edit_op(ctx, lambda c: c.async_change(ctx.payload, ctx.user_id, ctx.new_context()))
+
+
+async def _op_event_remove(ctx: _OpContext) -> Response:
+    """Takes an event away: ``{calendar, uid, recurrence_id?, range?}``. Reply
+    ``{"ok": true}``."""
+    return await _calendar_edit_op(ctx, lambda c: c.async_remove(ctx.payload, ctx.user_id, ctx.new_context()))
+
+
 async def _op_doorbell_get(ctx: _OpContext) -> Response:
     """One doorbell from any of its entities: ``{entity_id}``. Reply ``{"ok":
     true, "doorbell": view}``; ``not_a_doorbell`` when its device has no
@@ -9081,6 +9142,12 @@ _OP_HANDLERS: dict[str, Any] = {
     "doorbell_list": _op_doorbell_list,
     # An iPad on the wall (wall.py).
     "wall_get": _op_wall_get,
+    # Calendars by days (calendar_edit.py).
+    "calendar_list": _op_calendar_list,
+    "events_get": _op_events_get,
+    "event_add": _op_event_add,
+    "event_change": _op_event_change,
+    "event_remove": _op_event_remove,
     "doorbell_get": _op_doorbell_get,
     "doorbell_set": _op_doorbell_set,
     "doorbell_test": _op_doorbell_test,

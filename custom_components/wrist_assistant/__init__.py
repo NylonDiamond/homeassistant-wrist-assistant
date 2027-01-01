@@ -38,6 +38,7 @@ from .api import DeltaCoordinator
 from .apns_client import APNsClient
 from .audio_upload import CLEANUP_INTERVAL_SECONDS, async_cleanup_clips
 from .batch_snapshot_settings_store import BatchSnapshotSettingsStore
+from .calendar_edit import CalendarEdit
 from .camera_controls import CameraControls, async_register_clip_check
 from .camera_devices import resolve_stream_sibling
 from .camera_framing_ws import async_register_camera_framing_commands
@@ -71,6 +72,7 @@ from .const import (
     LIVE_WATTS_CAPABILITY,
     ROUTINE_RUN_CAPABILITY,
     WHOLE_ENTITIES_CAPABILITY,
+    CALENDAR_EDIT_CAPABILITY,
     COMFORT_CHART_CAPABILITY,
     VACUUM_VIEW_CAPABILITY,
     DOORBELL_CAPABILITY,
@@ -1583,6 +1585,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     coordinator.register_capability(CAMERA_TALK_CAPABILITY)
     # Wall mode (wall.py): the op reads the registries when an iPad asks.
     coordinator.register_capability(WALL_MODE_CAPABILITY)
+    # Calendars by days (calendar_edit.py): read, add, change and remove.
+    coordinator.register_capability(CALENDAR_EDIT_CAPABILITY)
     # Camera full screen buttons (camera_controls.py): the parts are read
     # from the registries when a device asks; what it keeps is a siren to
     # turn off and the clips it downloaded, dropped on unload.
@@ -1703,6 +1707,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     runtime_data.live_activities = live_activities
     runtime_data.live_watts = live_watts
     runtime_data.comfort = comfort
+    runtime_data.calendar_edit = CalendarEdit(hass)
     runtime_data.vacuum_view = vacuum_view
     runtime_data.camera_controls = camera_controls
     entry.runtime_data = runtime_data
