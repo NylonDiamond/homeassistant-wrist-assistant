@@ -11,12 +11,24 @@ import { narrow } from "./pad-narrow.js";
 
 /** The rows of a room's tile on a phone (`_ROOM_ROWS`). */
 const ROOM_ROWS = 5;
+/** And of the calendar there (`_CALENDAR_ROWS`). */
+const CALENDAR_ROWS = 8;
 
 /** A tile of an iPad's page as another device can draw it (`without_pad_parts`
  * in `pad_pages.py`): the live home map is the still one, and the pane of the
- * room picked on it is the tile of the room it starts with, which is lower. */
+ * room picked on it is the tile of the room it starts with, which is lower. The
+ * week board is the calendar tile, with the same calendars in their colors. */
 function withoutPadParts(tile: WatchPageTile): WatchPageTile {
   const { homeMapLive: _live, ...rest } = tile;
+  if (isJsonObject(rest.live) && rest.live.face === "weekboard") {
+    const { set, ...live } = rest.live;
+    const { weekView: _view, weekFrom: _from, ...options } = isJsonObject(set) ? set : {};
+    return {
+      ...rest,
+      live: { ...live, face: "calendar", ...(Object.keys(options).length === 0 ? {} : { set: options }) },
+      rowSpan: Math.min(typeof rest.rowSpan === "number" ? rest.rowSpan : CALENDAR_ROWS, CALENDAR_ROWS),
+    } as WatchPageTile;
+  }
   if (!isJsonObject(rest.live) || rest.live.face !== "roompane") return rest as WatchPageTile;
   const area = isJsonObject(rest.live.set) ? rest.live.set.area : undefined;
   return {

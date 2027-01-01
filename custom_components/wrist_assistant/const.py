@@ -146,6 +146,8 @@ class WristAssistantData:
     # Comfort (comfort.py): the paused thermostats and the watched doors.
     # None until setup loads it.
     comfort: Any = field(default=None)
+    # Calendars by days (calendar_edit.py): what was asked to be added lately.
+    calendar_edit: Any = field(default=None)
     # Vacuum view (vacuum_view.py): the cleans started by room.
     vacuum_view: Any = field(default=None)
     # Camera full screen buttons (camera_controls.py): the sirens to turn off
@@ -952,6 +954,12 @@ WALL_NEEDS_CAPABILITY = "wall_needs"
 # (frame_pictures.py): the signed `frame_folders`, `frame_list` and
 # `frame_picture` ops, and `frame_folders` for the panel.
 FRAME_PICTURES_CAPABILITY = "frame_pictures"
+
+# Calendars by days (calendar_edit.py, app repo docs/ipad_hub_plan_2027-01.md
+# section 7): the signed `calendar_list`, `events_get`, `event_add`,
+# `event_change` and `event_remove` ops. The app shows the family board of an
+# iPad and "New event" in a calendar's sheet only when it sees this.
+CALENDAR_EDIT_CAPABILITY = "calendar_edit"
 
 # Home Assistant shows things on an iPad (pad_show.py, app repo
 # docs/ipad_hub_plan_2027-01.md section 6): `pad_show` and `pad_report_wanted`

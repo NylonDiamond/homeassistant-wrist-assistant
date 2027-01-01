@@ -40,6 +40,7 @@ from .api import DeltaCoordinator
 from .apns_client import APNsClient
 from .audio_upload import CLEANUP_INTERVAL_SECONDS, async_cleanup_clips
 from .batch_snapshot_settings_store import BatchSnapshotSettingsStore
+from .calendar_edit import CalendarEdit
 from .camera_controls import CameraControls, async_register_clip_check
 from .camera_devices import resolve_stream_sibling
 from .camera_framing_ws import async_register_camera_framing_commands
@@ -74,6 +75,7 @@ from .const import (
     LIVE_WATTS_CAPABILITY,
     ROUTINE_RUN_CAPABILITY,
     WHOLE_ENTITIES_CAPABILITY,
+    CALENDAR_EDIT_CAPABILITY,
     COMFORT_CHART_CAPABILITY,
     VACUUM_VIEW_CAPABILITY,
     DOORBELL_CAPABILITY,
@@ -1615,6 +1617,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # The pictures behind its clock (frame_pictures.py), read from Home
     # Assistant's media folders when an iPad asks.
     coordinator.register_capability(FRAME_PICTURES_CAPABILITY)
+    # Calendars by days (calendar_edit.py): read, add, change and remove.
+    coordinator.register_capability(CALENDAR_EDIT_CAPABILITY)
     # The home shows things on an iPad (pad_show.py), and hears how it is.
     pad_show = PadShow(hass.loop, listens=_pad_listens(widget_secret_store, watch_config_store))
     coordinator.attach_pad_show(pad_show)
@@ -1752,6 +1756,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     runtime_data.live_activities = live_activities
     runtime_data.live_watts = live_watts
     runtime_data.comfort = comfort
+    runtime_data.calendar_edit = CalendarEdit(hass)
     runtime_data.vacuum_view = vacuum_view
     runtime_data.camera_controls = camera_controls
     runtime_data.pad_show = pad_show

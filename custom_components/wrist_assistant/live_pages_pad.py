@@ -1,5 +1,5 @@
 """The ready-made pages laid out by hand for an iPad: Home, House, Cameras,
-Living Room, Kitchen and Energy (app repo ``docs/ipad_plan_2026-12.md`` and its
+Family Board, Living Room, Kitchen and Energy (app repo ``docs/ipad_plan_2026-12.md`` and its
 mocks, whose places are the target). Every other page is the iPhone's, made to
 fill (``pad_fill.py``).
 
@@ -18,9 +18,9 @@ and then the column grows to the end of the screen. A home that cannot fill
 all three columns so gets the same tiles in columns of 18, as ``pad_fill.py``
 lays out any page.
 
-``house``, ``cameras`` and ``living`` are pages only an iPad has, with their
-words here (:data:`PAD_PAGES`), and the face ``roompane`` is one only an iPad
-page has (``pad_faces.json``). Neither is in ``live_tiles.json``, whose pages
+``house``, ``cameras``, ``familyboard`` and ``living`` are pages only an iPad
+has, with their words here (:data:`PAD_PAGES`), and the faces ``roompane`` and
+``weekboard`` are ones only an iPad page has (``pad_faces.json``). Neither are in ``live_tiles.json``, whose pages
 have an iPhone and a watch layout each.
 
 Pure, so it is tested without Home Assistant.
@@ -47,7 +47,7 @@ from .live_pages import (
     tv_parts,
 )
 from .live_rows import free, rows_of, settle
-from .live_tiles import ID_PREFIX, LIVE_CONTROL, LIVE_KEY, PAGES, face_fits
+from .live_tiles import FACES, ID_PREFIX, LIVE_CONTROL, LIVE_KEY, PAGES, face_fits
 from .map_page import _TILE_KEYS as _MAP_TILE_KEYS
 from .map_page import home_map_entity_id, map_floor_name
 from .pad_fill import PAD_COLUMNS, PAD_ROWS, face_of, pad_items, stretch
@@ -73,6 +73,12 @@ PAD_PAGES: dict[str, dict[str, str]] = {
         "icon": "video.fill",
         "line": "The front door large, every other camera under it, and the locks beside them.",
         "why": "No cameras yet",
+    },
+    "familyboard": {
+        "name": "Family Board",
+        "icon": "calendar",
+        "line": "Everybody's week, large, with the chores, who is home and the shopping list around it.",
+        "why": "No calendar yet",
     },
     "living": {
         "name": "Living Room",
@@ -127,6 +133,12 @@ def column(parts: Sequence[Part], rows: int) -> list[Band]:
             taken[at] = way
             left -= height(way)
     return [band for at in sorted(taken) for band in taken[at]]
+
+
+def _fills(parts: Sequence[Part], rows: int) -> bool:
+    """Whether the parts are enough for a column of ``rows``."""
+    places = stretch(_tiles_of(column(parts, rows))[1], rows)
+    return max((place["row"] + place["rowSpan"] for place in places), default=0) >= rows - _MAY_LACK
 
 
 # ── what several pages have ──────────────────────────────────────────────
@@ -336,6 +348,64 @@ def _cameras(m: Maker, _pick: str | None, _map: Any) -> Pad | None:
     return Pad(bands, narrow, left=[], mid=[], right=side)
 
 
+# The family and the chores under the week: two rows of two people.
+_FAMILY_ROWS = 8
+
+
+def _familyboard(m: Maker, _pick: str | None, _map: Any) -> Pad | None:
+    """Everybody's week, large. Under it the chores and who is home, beside it
+    the weather, the shopping list and the stars (app repo
+    ``docs/ipad_hub_plan_2027-01.md``, section 7). An app from before the week
+    board draws the calendar tile in its place."""
+    home = m.home
+    calendars = home.calendars()
+    if not calendars:
+        return None
+    week = m.entity("calendar", calendars[0])
+    week[LIVE_KEY] = {**week.get(LIVE_KEY, {}), "face": "weekboard"}
+    chores = m.free("chores", "Chores") if m.subjects and home.book is not None else None
+    stars = m.free("starchart", "Star Chart") if chores is not None and (home.book or {}).get("kids") else None
+    if stars is not None:
+        # The stars themselves: on the other pages the list of chores stands in
+        # for them, and here it is there already.
+        face = FACES["starchart"]
+        stars = {**stars, "icon": face["icon"], "color": face["color"].upper(), LIVE_KEY: {"face": "starchart"}}
+    people = [m.person(row) for row in home.people()[:4]]
+    who = spread(people, {1: 5, 2: 5, 3: 5}) if len(people) < 4 else [*pair(*people[:2], 4, 4, 4), *pair(*people[2:], 4, 4, 4)]
+    music = wide(m.player(home.speaker()), 5)
+    scenes = wide(m.scenes(None, "Whole Home"), 3)
+    climate = _climate_way(m, _next(home.climates()))[:1]
+    shopping = home.shopping()
+    lists = [m.entity("todo", row) for row in ([shopping, *(row for row in home.of("todo") if row["id"] != shopping["id"])] if shopping is not None else [])]
+    left = [
+        part(1, wide(chores, _FAMILY_ROWS)),
+        part(2, wide(lists[1], _FAMILY_ROWS) if len(lists) > 1 else []),
+        part(3, music),
+        part(4, scenes),
+    ]
+    mid = [
+        part(1, who),
+        part(2, pair(m.house("leaving"), m.house("lockup"), 2, 2, 2)),
+        part(3, scenes if chores is not None else []),
+    ]
+    right = [
+        part(1, wide(m.weather(), 7)),
+        part(2, wide(lists[0] if lists else None, 7)),
+        part(3, wide(stars, 7)),
+        part(4, music if chores is not None else []),
+        *(part(5, way) for way in climate),
+    ]
+    narrow = wide(week, 13)
+    if all(_fills(parts, rows) for parts, rows in ((left, _FAMILY_ROWS), (mid, _FAMILY_ROWS), (right, PAD_ROWS))):
+        return Pad([[(_WIDE, [(week, PAD_ROWS - _FAMILY_ROWS)])]], narrow, left, mid, right)
+    # Too little for under the week: it is as high as the page, and what there
+    # is stands beside it.
+    beside = [part(1, wide(m.weather(), 7)), part(2, wide(lists[0] if lists else None, 7)), part(3, wide(chores, 7)), part(4, who), part(5, music), part(6, scenes)]
+    if not any(one.ways for one in beside):
+        return Pad([[(PAD_COLUMNS, [(week, PAD_ROWS)])]], narrow, [], [], [])
+    return Pad([[(_WIDE, [(week, PAD_ROWS)])]], narrow, [], [], beside)
+
+
 def _living_room(home: Home, pick: str | None) -> str | None:
     rooms = home.rooms_of("living")
     with_tv = {row["area_id"] for row in home.tvs()}
@@ -463,6 +533,7 @@ PAD_LAYOUTS: dict[str, Callable[[Maker, str | None, Any], Pad | None]] = {
     "home": _home,
     "house": _house,
     "cameras": _cameras,
+    "familyboard": _familyboard,
     "living": _living,
     "kitchen": _kitchen,
     "energy": _energy,
@@ -506,7 +577,10 @@ def _lay(pad: Pad) -> list[tuple[Tile, dict[str, int]]] | None:
     out = list(zip(tiles, places))
     under = height(pad.wide)
     columns = [(24, 0, pad.right)]
-    if under < PAD_ROWS:
+    if pad.wide and sum(cols for cols, _ in pad.wide[0]) == PAD_COLUMNS:
+        # One thing over the whole page.
+        columns = []
+    elif under < PAD_ROWS:
         columns += [(0, under, pad.left), (12, under, pad.mid)]
     for col, top, parts in columns:
         rows = PAD_ROWS - top
