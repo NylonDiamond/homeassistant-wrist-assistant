@@ -43,7 +43,7 @@ class _Poll:
 
 
 def _run(monkeypatch, work, *, is_open=True, listens=lambda _pad: True, **times) -> None:
-    for name, seconds in {"ANSWER_S": 0.3, "COMING_S": 0.1, "AGAIN_S": 0.05, "KEPT_S": 1, **times}.items():
+    for name, seconds in {"ANSWER_S": 0.3, "COMING_S": 0.1, "SOON_S": 0.05, "AGAIN_S": 0.05, "KEPT_S": 1, **times}.items():
         monkeypatch.setattr(ps, name, seconds)
 
     async def run() -> None:

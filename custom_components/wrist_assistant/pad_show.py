@@ -37,7 +37,9 @@ KEPT_S = 30
 ANSWER_S = 6
 # And so long for one without a poll: the app may be coming back this moment.
 COMING_S = 2.5
-# Sent and not answered: the reply was lost.
+# Sent and not answered: the reply was lost. Once soon, as the app begins its
+# poll anew when another page comes, and then with more patience.
+SOON_S = 0.5
 AGAIN_S = 2
 SETTING = "wallFromHome"
 MOST_PAGE_ID = 64
@@ -103,6 +105,7 @@ class _Waiting:
     answer: asyncio.Future[str]
     # On a reply since it was last due.
     is_sent: bool = False
+    times: int = 0
     taken: asyncio.Event = field(default_factory=asyncio.Event)
     again: asyncio.TimerHandle | None = None
 
@@ -150,7 +153,8 @@ class PadShow:
             waiting.taken.set()
             if waiting.again is not None:
                 waiting.again.cancel()
-            waiting.again = self._loop.call_later(AGAIN_S, self._was_lost, device_id, waiting)
+            waiting.times += 1
+            waiting.again = self._loop.call_later(SOON_S if waiting.times == 1 else AGAIN_S, self._was_lost, device_id, waiting)
         if device_id not in self._reports and self._listens(device_id):
             body["pad_report_wanted"] = True
 
