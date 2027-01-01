@@ -43,7 +43,7 @@
       "y": null,
       "x": null,
       "tap": "A day opens it beside the tile, an event opens the event, the plus adds one. The arrows go to another week, and its name back to today.",
-      "hold": "The day under the finger.",
+      "hold": "Nothing opens: a hold, then a slide, turns to another week.",
       "gives": ["events_get {calendars, from, to} of this integration (calendar_edit.py), by the home's days", "Colors: the tile's calendarSourceColors, as the calendar tile has them"],
       "lacks": [{ "what": "No calendar_edit in the home", "instead": "The events by Home Assistant's own list, with nothing to add or change" }, { "what": "More events on a day than fit", "instead": "How many more; the day opens all of them" }],
       "note": "The tile's own entity is the first calendar, and with none picked every other one of the home is on it, 12 at most. On an iPhone or a watch page it is the calendar tile."
