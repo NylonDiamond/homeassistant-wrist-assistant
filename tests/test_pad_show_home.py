@@ -251,3 +251,51 @@ def test_the_entities(tmp_path, monkeypatch) -> None:
         assert len(added) == 10
 
     _run(tmp_path, monkeypatch, work)
+
+
+def test_the_two_blueprints_work_as_automations(tmp_path, monkeypatch) -> None:
+    from homeassistant.const import __version__
+    from homeassistant.helpers import condition, entity, template, trigger
+    from homeassistant.setup import async_setup_component
+
+    if tuple(int(part) for part in __version__.split(".")[:2]) < (2024, 10):
+        pytest.skip("the blueprints ask for 2024.10")
+    there = tmp_path / "blueprints" / "automation" / DOMAIN
+    there.mkdir(parents=True)
+    for name in ("ipad_camera_on_motion.yaml", "ipad_page_at_a_time.yaml"):
+        (there / name).write_text((_DIR / "blueprints" / "automation" / name).read_text("utf-8"), "utf-8")
+
+    async def work(home) -> None:
+        hass = home.hass
+        # What Home Assistant's start does before the first integration.
+        for helper in (entity, template, condition, trigger):
+            if hasattr(helper, "async_setup"):
+                done = helper.async_setup(hass)
+                if inspect.isawaitable(done):
+                    await done
+        home.answers = {"pad-hall": "shown"}
+        hass.states.async_set("binary_sensor.porch", "off")
+
+        def made(name: str, **given: Any) -> dict[str, Any]:
+            return {"id": name, "alias": name, "use_blueprint": {"path": f"{DOMAIN}/{name}.yaml", "input": given}}
+
+        # The second iPad is asleep: the one that is open is shown the camera all the same.
+        both = [home.ids["pad-hall"], home.ids["pad-kitchen"]]
+        assert await async_setup_component(hass, "automation", {"automation": [
+            made("ipad_camera_on_motion", motion=["binary_sensor.porch"], camera="camera.door", ipad=both, seconds=15),
+            made("ipad_page_at_a_time", time="07:00:00", ipad=[home.ids["pad-hall"]], page="home"),
+        ]})
+        await hass.async_start()
+        await hass.async_block_till_done()
+        assert {one.state for one in hass.states.async_all("automation")} == {"on"}
+
+        hass.states.async_set("binary_sensor.porch", "on")
+        await hass.async_block_till_done()
+        item = home.shown["pad-hall"]
+        assert (item["kind"], item["camera"], item["seconds"]) == ("camera", "camera.door", 15)
+
+        await hass.services.async_call("automation", "trigger", {"entity_id": "automation.ipad_page_at_a_time"}, blocking=True)
+        await hass.async_block_till_done()
+        assert (home.shown["pad-hall"]["kind"], home.shown["pad-hall"]["page_id"]) == ("page", "D4")
+
+    _run(tmp_path, monkeypatch, work)
