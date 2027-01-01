@@ -5,8 +5,9 @@
 /** What the app draws at most on one board. */
 export const WEEK_CALENDARS = 12;
 
-/** The calendar tile's six colors, and six more as far from them as can be. */
-export const WEEK_COLORS = ["#ff9d42", "#b98aff", "#38c98b", "#5aa2ff", "#ff6f91", "#4cc9d8", "#f2cf3b", "#e86ad0", "#9bd14b", "#8f9bff", "#c99a6b", "#9aa7b8"] as const;
+/** The calendar tile's seven colors in its own order, and five more that are far
+ * from them (`LiveWeekColors` in the app). */
+export const WEEK_COLORS = ["#ff9d42", "#5aa2ff", "#b98aff", "#38c98b", "#ff6f91", "#46c8d8", "#e8c547", "#e86ad0", "#9bd14b", "#8f9bff", "#c99a6b", "#9aa7b8"] as const;
 
 const rgbOf = (hex: string): readonly number[] => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
 /** How unlike two colors are, 0 to 765. */
