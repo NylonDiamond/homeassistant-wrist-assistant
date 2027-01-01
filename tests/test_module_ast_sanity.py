@@ -458,6 +458,19 @@ def test_calendar_edit_is_wired() -> None:
         assert f'"{op}": _op_{op},' in views
 
 
+def test_pad_show_is_wired() -> None:
+    """The home shows things on an iPad (pad_show.py): the capability is
+    advertised, the poll carries it, the actions are there and go on unload."""
+    setup = _function_source("__init__.py", "async_setup_entry")
+    assert "register_capability(PAD_SHOW_CAPABILITY)" in setup
+    assert "coordinator.attach_pad_show(pad_show)" in setup
+    assert "runtime_data.pad_show = pad_show" in setup
+    assert "entry.async_on_unload(async_register_pad_services(hass, pad_show))" in setup
+    views = (_PKG / "wa_v2_views.py").read_text()
+    for op in ("pad_shown", "pad_report"):
+        assert f'"{op}": _op_{op},' in views
+
+
 def test_camera_controls_are_wired() -> None:
     """Camera full screen buttons (camera_controls.py): the capability is
     advertised, the three ops are routed, the clip view is registered and the

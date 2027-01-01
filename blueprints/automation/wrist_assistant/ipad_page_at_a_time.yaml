@@ -1,0 +1,82 @@
+blueprint:
+  name: "Show a page on the iPad at a time"
+  author: "HouseLit"
+  homeassistant:
+    min_version: "2024.10.0"
+  source_url: "https://github.com/NylonDiamond/homeassistant-wrist-assistant/blob/main/blueprints/automation/wrist_assistant/ipad_page_at_a_time.yaml"
+  description: >
+    The iPad on the wall opens a page at the time you pick: the weather and the
+    calendar at breakfast, or the doors before bed. In wall mode the clock
+    comes back by itself.
+
+
+    HouseLit must be open on the iPad. When somebody is using it, their page
+    stays as it is.
+  domain: automation
+  input:
+    time:
+      name: Time
+      description: When the page comes up.
+      selector:
+        time:
+    days:
+      name: Days
+      description: The days on which it comes up.
+      default:
+        - mon
+        - tue
+        - wed
+        - thu
+        - fri
+        - sat
+        - sun
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Monday
+              value: mon
+            - label: Tuesday
+              value: tue
+            - label: Wednesday
+              value: wed
+            - label: Thursday
+              value: thu
+            - label: Friday
+              value: fri
+            - label: Saturday
+              value: sat
+            - label: Sunday
+              value: sun
+    ipad:
+      name: iPad
+      description: The iPad to show it on. You can pick more than one.
+      selector:
+        device:
+          multiple: true
+          filter:
+            - integration: wrist_assistant
+              model: iPad
+    page:
+      name: Page
+      description: The name of the page, as you see it on the iPad. Capital letters do not matter.
+      selector:
+        text:
+
+mode: single
+
+triggers:
+  - trigger: time
+    at: !input time
+
+conditions:
+  - condition: time
+    weekday: !input days
+
+actions:
+  - action: wrist_assistant.show_page
+    # An iPad that is off or has another app open is no fault of this automation.
+    continue_on_error: true
+    data:
+      target: !input ipad
+      page: !input page

@@ -32,6 +32,15 @@ from .widget_secret_store import (
 )
 
 
+@callback
+def _follow_pads(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
+    """An iPad's battery and page (pad_show.py). Imported here, as the tests
+    load this module without the rest."""
+    from .pad_show_entities import SENSORS, async_follow
+
+    async_follow(hass, entry, "sensor", SENSORS, async_add_entities)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: WristAssistantConfigEntry,
@@ -61,6 +70,8 @@ async def async_setup_entry(
         EventsPerMinuteSensor(coordinator, entry),
     ]
     async_add_entities(global_sensors)
+
+    _follow_pads(hass, entry, async_add_entities)
 
     # Track watch_ids we've already created watch-session sensors for. Driven
     # off the live coordinator so the sensors only exist once the watch has

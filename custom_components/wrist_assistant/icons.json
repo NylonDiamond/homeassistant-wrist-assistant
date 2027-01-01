@@ -1,0 +1,34 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "pad_in_use": {
+        "default": "mdi:gesture-tap"
+      }
+    },
+    "sensor": {
+      "pad_page": {
+        "default": "mdi:tablet"
+      }
+    }
+  },
+  "services": {
+    "force_resync": {
+      "service": "mdi:sync"
+    },
+    "send_notification": {
+      "service": "mdi:bell"
+    },
+    "show_page": {
+      "service": "mdi:tablet"
+    },
+    "show_camera": {
+      "service": "mdi:cctv"
+    },
+    "show_message": {
+      "service": "mdi:message-text"
+    },
+    "show_clock": {
+      "service": "mdi:clock-outline"
+    }
+  }
+}

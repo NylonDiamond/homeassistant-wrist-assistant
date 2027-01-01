@@ -18,6 +18,94 @@
           "off": "No",
           "on": "Yes"
         }
+      },
+      "pad_charging": {
+        "name": "Charging"
+      },
+      "pad_in_use": {
+        "name": "In use",
+        "state": {
+          "off": "No",
+          "on": "Yes"
+        }
+      }
+    },
+    "sensor": {
+      "pad_battery": {
+        "name": "Battery"
+      },
+      "pad_page": {
+        "name": "Page"
+      }
+    }
+  },
+  "services": {
+    "show_page": {
+      "name": "Show a page on an iPad",
+      "description": "Opens one of the iPad's HouseLit pages. In wall mode the page takes the place of the clock, and the clock comes back by itself. When somebody is using the iPad, their page stays as it is.",
+      "fields": {
+        "target": {
+          "name": "iPad",
+          "description": "The iPad to show it on. You can pick more than one. HouseLit must be open on it."
+        },
+        "page": {
+          "name": "Page",
+          "description": "The name of the page, as you see it on the iPad. Capital letters do not matter."
+        }
+      }
+    },
+    "show_camera": {
+      "name": "Show a camera on an iPad",
+      "description": "Shows the live picture of a camera, without a sound. When somebody is using the iPad, the camera comes up small in a corner instead.",
+      "fields": {
+        "target": {
+          "name": "iPad",
+          "description": "The iPad to show it on. You can pick more than one. HouseLit must be open on it."
+        },
+        "camera": {
+          "name": "Camera",
+          "description": "The camera to show."
+        },
+        "seconds": {
+          "name": "How long",
+          "description": "The camera closes by itself after this many seconds. A tap closes it sooner."
+        }
+      }
+    },
+    "show_message": {
+      "name": "Show a message on an iPad",
+      "description": "Shows your words in large letters, without a sound. When somebody is using the iPad, the message comes up small in a corner instead.",
+      "fields": {
+        "target": {
+          "name": "iPad",
+          "description": "The iPad to show it on. You can pick more than one. HouseLit must be open on it."
+        },
+        "message": {
+          "name": "Message",
+          "description": "What the iPad should say. Short words can be read from across the room."
+        },
+        "title": {
+          "name": "Title",
+          "description": "A short line above the message, such as where it comes from."
+        },
+        "icon": {
+          "name": "Icon",
+          "description": "A picture next to the title."
+        },
+        "seconds": {
+          "name": "How long",
+          "description": "The message goes away by itself after this many seconds. A tap closes it sooner."
+        }
+      }
+    },
+    "show_clock": {
+      "name": "Show the clock on an iPad",
+      "description": "Brings the clock of wall mode back right away, and closes a camera or a message that Home Assistant put there. Turn on wall mode in HouseLit's settings on the iPad first. When somebody is using the iPad, nothing changes.",
+      "fields": {
+        "target": {
+          "name": "iPad",
+          "description": "The iPad to show it on. You can pick more than one. HouseLit must be open on it."
+        }
       }
     }
   }
