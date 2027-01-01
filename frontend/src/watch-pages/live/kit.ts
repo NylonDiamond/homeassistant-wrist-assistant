@@ -92,6 +92,8 @@ export interface LiveDraw {
   /** The color a light's own tile keeps, whatever the light's is
    * (`light-color.ts`); undefined where it follows its light. */
   kept?: Rgb | undefined;
+  /** The colors a person gave the tile's calendars, by their id. */
+  calendarColors?: Readonly<Record<string, unknown>>;
   /** Nothing of the home stands behind the tile: draw good samples. */
   sample: boolean;
   /** Only a picture of the kind, as on the cards of Add tile. What is only in

@@ -129,7 +129,7 @@ describe("the looks of a device", () => {
 describe("the tiles for no single device", () => {
   it("each stand in one group of Add a tile", () => {
     const cards = WATCH_ADD_GROUPS.flatMap((g) => g.cards).filter((key) => key.startsWith("live:"));
-    expect([...cards].sort()).toEqual(liveFacesWithoutEntity().map((f) => `live:${f.id}`).sort());
+    expect([...cards].sort()).toEqual([...liveFacesWithoutEntity().map((f) => `live:${f.id}`), "live:weekboard"].sort());
   });
 
   it("take in what Home Assistant calls a setting or a reading, but nothing hidden", () => {
