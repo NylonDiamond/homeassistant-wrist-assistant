@@ -61,6 +61,7 @@ _NAMES = (
     "_starter_page_states",
     "_starter_page_made",
     "_starter_pad_page",
+    "_starter_small_page",
     "_op_starter_page_make",
     "_starter_page_on_watch",
     "_own_items_only",
@@ -1097,6 +1098,17 @@ def test_an_iphone_gets_no_ipads_page(env) -> None:
     reply = make(env, {"device_kind": "ipad"})
     assert (reply.status, reply.body["error"]) == (409, "wrong_kind")
     assert record(env) is None
+
+
+def test_a_watch_set_up_with_an_ipad_gets_a_page_it_can_show(env) -> None:
+    _pad(env, _pad_home(6))
+    page_id = make(env, {"device_kind": "ipad"}).body["page_id"]
+    ask = {"watch_id": WATCH, "page_id": page_id}
+    assert make(env, ask).body["made"] is True
+    page = record(env, WATCH).document["pages"][0]
+    assert "columns" not in page and _headers(page) == ["Living Room", "Other"]
+    again = make(env, ask)
+    assert again.body["made"] is True and len(record(env, WATCH).document["pages"]) == 1
 
 
 def test_an_ipad_with_pages_is_left_alone(env) -> None:
