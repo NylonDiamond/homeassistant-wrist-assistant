@@ -447,6 +447,17 @@ def test_wall_mode_is_wired() -> None:
     assert '"wall_get": _op_wall_get,' in (_PKG / "wa_v2_views.py").read_text()
 
 
+def test_calendar_edit_is_wired() -> None:
+    """Calendars by days (calendar_edit.py): the capability is advertised, the
+    one memory of what was asked is kept and the five ops are routed."""
+    setup = _function_source("__init__.py", "async_setup_entry")
+    assert "register_capability(CALENDAR_EDIT_CAPABILITY)" in setup
+    assert "runtime_data.calendar_edit = CalendarEdit(hass)" in setup
+    views = (_PKG / "wa_v2_views.py").read_text()
+    for op in ("calendar_list", "events_get", "event_add", "event_change", "event_remove"):
+        assert f'"{op}": _op_{op},' in views
+
+
 def test_pad_show_is_wired() -> None:
     """The home shows things on an iPad (pad_show.py): the capability is
     advertised, the poll carries it, the actions are there and go on unload."""

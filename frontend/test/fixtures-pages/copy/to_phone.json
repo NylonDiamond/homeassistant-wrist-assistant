@@ -48,5 +48,6 @@
 {"page":"upkeep","expected":[["live",0,0,12,8],["live",0,8,12,4],["live",0,12,6,9],["live",6,12,6,9],["live",0,21,6,10],["sensor",6,21,6,10],["binary_sensor",0,31,6,8],["binary_sensor",6,31,6,8],["button",0,39,12,5]]},
 {"page":"workout","expected":[["timer",0,0,12,10],["live",0,10,6,10],["live",6,10,6,10],["media_player",0,20,12,7],["climate",0,27,6,10],["fan",6,27,6,10],["light",0,37,12,4]]},
 {"page":"cameras","expected":[["camera",0,0,12,7],["camera",0,7,12,7],["camera",0,14,6,5],["camera",6,14,6,5],["camera",0,19,12,5],["camera",0,24,12,7],["camera",0,31,12,7],["live",0,38,12,5],["alarm_control_panel",0,43,12,2],["lock",0,45,6,4],["lock",6,45,6,4],["cover",0,49,12,4],["binary_sensor",0,53,6,4],["binary_sensor",6,53,6,4],["binary_sensor",0,57,12,2],["lock",0,59,4,4],["lock",4,59,4,4],["lock",8,59,4,4]]},
+{"page":"familyboard","expected":[["calendar",0,0,12,5],["live",0,5,12,8],["person",0,13,4,6],["person",4,13,4,6],["person",8,13,4,6],["house",0,19,6,2],["house",6,19,6,2],["weather",0,21,12,7],["todo",0,28,12,7],["live",0,35,12,7]]},
 {"page":"house","expected":[["home_map",0,0,12,12],["live",0,12,12,3],["live",0,15,12,5],["live",0,20,12,2],["climate",0,22,12,6],["live",0,28,12,3]]}
 ]

@@ -104,7 +104,7 @@ import {
 } from "./catalog.js";
 import { type AddTileHost, hostDevice, hostDeviceNoun, phoneWordsFor, watchLinkDocument } from "./editor-host.js";
 import { type LiveCar, liveAsksCar, liveAsksRoom, liveEntityOf, liveOffers } from "./live-home.js";
-import { type LiveFace, PAD_FACES, isLiveEntityId, isLiveTile, liveFaceOff, liveTileFace, readLive } from "./live-tiles.js";
+import { type LiveFace, PAD_FACES, isLiveEntityId, isLiveTile, liveFaceFits, liveFaceOff, liveTileFace, readLive } from "./live-tiles.js";
 import { type HomeMapFloor, homeMapFloorName } from "../home-map/model.js";
 import { WATCH_HOME_MAP_ADD_WORDS, watchHomeMapAddFloors, watchHomeMapAddedText } from "./home-map-tile.js";
 import { WATCH_MAP_PAGE_WORDS, makeWatchMapPage, watchMapPageAddRemovedCount } from "./map-page.js";
@@ -666,9 +666,18 @@ function otherTiles(host: AddTileViewHost, view: AddTileView, pool: WatchAddPool
    * home has several; the page's own room stands first. */
   const liveSpec = (key: WatchAddCardKey, face: LiveFace, found: (w: { label: string; hint: string }) => boolean): Spec | undefined => {
     const words = { label: face.name, hint: face.for };
-    if (!found(words) || !home.faces.has(face.id)) return undefined;
+    if (!found(words)) return undefined;
     // Beside the live map of an iPad page: no other device draws it.
     if (PAD_FACES.includes(face) && host.form !== "ipad") return undefined;
+    // One that stands on a device (the week board on a calendar) is added with
+    // the home's first; the others of its kind join it by themselves.
+    if (!face.fits.some((fit) => fit.none)) {
+      const first = pool.candidates.find((c) => liveFaceFits(face, liveEntityOf(host.hass, c.entityId)));
+      if (first === undefined) return undefined;
+      const why = liveFaceOff(host, face);
+      return { key, words, icon: face.icon, options: { does: { ...deviceOffer(host, first, liveLook(face)), said: `Added the ${face.name} tile.` }, disabled: why !== undefined, why, whyId: "at-live-off" } };
+    }
+    if (!home.faces.has(face.id)) return undefined;
     // A device of the page that does not draw it would show a button that does
     // nothing: the card stays, off, and says why.
     const why = liveFaceOff(host, face);
