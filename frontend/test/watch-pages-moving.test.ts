@@ -869,7 +869,14 @@ function adding(items: unknown[] = HALL, more: object = {}, kind: "watch" | "iph
   };
   const mouse = { pointerType: "mouse", buttons: 0 };
   const click = (name: string) => on(name, "click")(mouse);
-  const point = (name: string) => on(name, "pointermove")(mouse);
+  /** What a row or a card answers to, from its button to its name. */
+  const answers = (name: string) => {
+    const named = new RegExp(`class="(adp-n|at-kind-name)">${name}<`);
+    goToPlace(e.el.uiState as Map<string, unknown>, () => e.call("renderAddTileView"), named);
+    const { text, on: all } = view();
+    const label = text.search(named), from = text.lastIndexOf("<button", label);
+    return all.filter((h) => h.at > from && h.at < label).map((h) => h.event);
+  };
   const find = (query: string) => {
     const box = view().on.find((h) => h.event === "input")!;
     box.run({ target: { value: query } });
@@ -888,7 +895,7 @@ function adding(items: unknown[] = HALL, more: object = {}, kind: "watch" | "iph
   };
   /** The view leaves the page, as when it closes. */
   const uiEnd = () => (e.el.uiState as Map<string, unknown>).set("addTile:ended", true);
-  return { ...e, uiEnd, view, on, click, point, find, keyIn, names, checked, has, carry };
+  return { ...e, uiEnd, view, on, click, answers, find, keyIn, names, checked, has, carry };
 }
 
 describe("Add a tile", () => {
@@ -924,9 +931,6 @@ describe("Add a tile", () => {
     const before = e.boxes();
     const lamps = () => watchPageTiles(e.page()).filter((t) => t.entityId === "light.lamp").map((t) => String(t.id));
     const old = watchPageTiles(e.page())[0];
-    e.point("Lamp");
-    vi.advanceTimersByTime(100);
-    expect(e.body()).toContain("Previewing Lamp");
     e.click("Lamp");
     expect(lamps()).toHaveLength(2);
     expect(e.checked()).toEqual(["Lamp"]);
@@ -1023,27 +1027,29 @@ describe("Add a tile", () => {
     expect(e.checked()).toEqual([]);
   });
 
-  it("shows where a row would land while the pointer rests on it, with no step made, and that very tile is added", () => {
+  it("shows where a row would land for the arrow keys, with no step made, and that very tile is added", () => {
     const e = adding();
     const before = e.draft().document;
-    e.point("Shade");
+    e.find("shade");
+    e.keyIn("ArrowDown");
     expect(e.body()).not.toContain("maybe");
     vi.advanceTimersByTime(100);
     const shown = /class="pe-tile [^"]*\bmaybe\b[^"]*"\s+data-tile=(\S+)/.exec(e.body())?.[1];
     expect(shown).toBeDefined();
     expect(e.body()).toContain("Previewing Shade");
     expect(e.draft().document).toBe(before);
-    e.click("Shade");
+    e.keyIn("Enter");
     expect(e.boxes()[shown!]).toBeDefined();
     expect(e.body()).not.toContain("maybe");
-    // Off a row, the page is as it is.
-    e.on("Shade", "pointerleave")();
-    e.point("Spot");
-    vi.advanceTimersByTime(100);
-    expect(e.body()).toContain("maybe");
-    e.on("Spot", "pointerleave")();
-    vi.advanceTimersByTime(100);
-    expect(e.body()).not.toContain("maybe");
+  });
+
+  it("shows nothing on the page for a pointer on a row or a card: they answer to a press alone", () => {
+    const e = adding();
+    for (const name of ["Shade", "Lamp", "Space"]) {
+      const events = e.answers(name);
+      expect(events).toContain("click");
+      expect(events.filter((event) => /^(pointer(move|enter|over)|mouse)/.test(event))).toEqual([]);
+    }
   });
 
   it("carries a device onto the page with the move's own preview, and drops it between the rows", () => {

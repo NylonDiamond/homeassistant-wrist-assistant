@@ -1,8 +1,9 @@
 // One visit to Add a tile: what the view remembers while it is open, and the
 // one way a device or a kind gets onto the page. A click, the Enter key and a
-// drag onto the page all end in `addOffer`; the pointer resting on a row, or the
-// arrow keys on it, show the very tile that add would make, in the place it
-// would take (`showOffer`), without a step in the history.
+// drag onto the page all end in `addOffer`; the arrow keys on a row show the very
+// tile that add would make, in the place it would take (`showOffer`), without a
+// step in the history. The pointer on a row or a card shows nothing there: only
+// the list of places answers to it (`peekPlace`).
 //
 // What the visit added is read off the page: a tile taken back by Undo, by a
 // second click on its row or by Delete is not on it, and not counted. The rows
@@ -10,7 +11,7 @@
 
 import { nothing } from "lit";
 import { AsyncDirective, directive } from "lit/async-directive.js";
-import { WATCH_ADD_BUSY_TEXT, WATCH_ADD_FULL_TEXT, WATCH_ADD_MANY, WATCH_ADD_MANY_FULL_TEXT, WATCH_ADD_MAYBE_KEY, WatchAddListCache, watchAddRefusalText } from "./add-tile-list.js";
+import { WATCH_ADD_BUSY_TEXT, WATCH_ADD_FULL_TEXT, WATCH_ADD_MANY_FULL_TEXT, WATCH_ADD_MAYBE_KEY, WatchAddListCache, watchAddRefusalText } from "./add-tile-list.js";
 import type { WatchAddSample } from "./add-tile-samples.js";
 import type { WatchLibraryKind } from "./catalog.js";
 import { deleteWatchTile, findWatchPage, sameWatchId } from "./edit.js";
@@ -54,9 +55,6 @@ export interface AddTileViewHost extends AddTileHost {
   /** The document with `tile` where an add would put it now, or undefined when
    * the page has no room for it. */
   readonly landing?: (tile: WatchPageTile) => WatchPagesDocument | undefined;
-  /** `next`, the document with several new tiles, with each where an add would
-   * put it now, or undefined when the page has no room for them all. */
-  readonly landingAll?: (next: WatchPagesDocument, ids: readonly string[]) => WatchPagesDocument | undefined;
   /** Bring a tile the page only shows for now into view. */
   readonly reveal?: (tileId: string) => void;
   /** Take a tile off the page again. */
@@ -121,10 +119,10 @@ export interface AddTileView {
   madeAll: { key: string; offers: string; document: WatchPagesDocument; all: ManyTiles } | undefined;
   /** The Add all that asks first, by its key. */
   asking: string | undefined;
-  /** What the pointer is on, and the wait before the page shows it. */
+  /** What the keys are on, and the wait before the page shows it. */
   over: string | undefined;
   wait: ReturnType<typeof setTimeout> | undefined;
-  /** What was just clicked: it shows nothing until the pointer has left it. */
+  /** What was just added or taken out: the page does not show it again. */
   quiet: string | undefined;
   cache: WatchAddListCache;
 }
@@ -314,7 +312,6 @@ function tileOf(host: AddTileHost, view: AddTileView, offer: AddOffer): WatchPag
  * nothing was added. */
 export function addOffer(host: AddTileViewHost, view: AddTileView, offer: AddOffer): boolean {
   hideOffer(host, view);
-  // It shows its tile again once the pointer has been off it.
   view.quiet = offer.key;
   if (host.busy) {
     sayWhy(host, view, WATCH_ADD_BUSY_TEXT);
@@ -349,8 +346,6 @@ export function addOffer(host: AddTileViewHost, view: AddTileView, offer: AddOff
 export interface AddMany {
   key: string;
   offers: readonly AddOffer[];
-  /** The name on the stage's pill while the page only shows them. */
-  label: string;
 }
 
 interface ManyTiles {
@@ -360,8 +355,7 @@ interface ManyTiles {
   said: Map<string, string>;
 }
 
-/** The tiles an Add all makes, once for the page as it is: those shown are
- * those added. Each is made for the page with the ones before it. */
+/** The tiles an Add all makes, once for the page as it is. Each is made for the page with the ones before it. */
 function tilesOfMany(host: AddTileHost, view: AddTileView, many: AddMany): ManyTiles {
   const { document, pageId } = host;
   // The search has one key whatever is typed: the offers say which they are.
@@ -405,29 +399,6 @@ export function addMany(host: AddTileViewHost, view: AddTileView, many: AddMany)
   return true;
 }
 
-/** Draw the page as they would leave it, as `showOffer` does for one. More than
- * an add asks about first are not shown. */
-export function showMany(host: AddTileViewHost, view: AddTileView, many: AddMany): void {
-  const land = host.landingAll;
-  if (land === undefined || many.offers.length > WATCH_ADD_MANY) return;
-  restOn(host, view, many.key, many.label, () => {
-    const { next, ids } = tilesOfMany(host, view, many);
-    const placed = ids.length === 0 ? undefined : land(next, ids);
-    return placed === undefined ? undefined : { next: placed, ids };
-  });
-}
-
-/** The handlers of an Add all: `press` is the click. */
-export function manyEvents(host: AddTileViewHost, view: AddTileView, many: () => AddMany, press: () => void) {
-  return {
-    move: (e: PointerEvent) => {
-      if (e.pointerType === "mouse" && e.buttons === 0) showMany(host, view, many());
-    },
-    leave: () => leaveOffer(host, view),
-    click: press,
-  };
-}
-
 /** A press on a card whose tile a page holds once, while it is there: taken
  * out when this visit added it. One that was there before stays, with all that
  * is set on it: it is picked, so the person sees where it is. */
@@ -452,7 +423,7 @@ export function takeOutAdded(host: AddTileViewHost, view: AddTileView, id: strin
     sayWhy(host, view, WATCH_ADD_BUSY_TEXT);
     return;
   }
-  // Taken out is taken out: it is not shown again until the pointer comes back.
+  // Taken out is taken out: it is not shown again at once.
   view.quiet = key;
   view.note = undefined;
   if (host.takeOut !== undefined) host.takeOut(id);
@@ -465,14 +436,11 @@ export function takeOutAdded(host: AddTileViewHost, view: AddTileView, id: strin
 
 // ── shown before it is added ─────────────────────────────────────────────
 
-/** How long the pointer rests on a row before the page shows its tile, ms, and
- * how long once the page shows another's: reading down the list, each follows
- * at once. */
+/** How long the keys rest on a row before the page shows its tile, ms, and how
+ * long once the page shows another's: going down the list, each follows at
+ * once. */
 const SHOW_REST_MS = 90;
 const SHOW_NEXT_MS = 25;
-/** How long the tile stays once the pointer has left, ms: the gap to the next
- * row does not put the page back in between. */
-const HIDE_MS = 50;
 
 function showing(host: AddTileHost): boolean {
   return host.uiState.has(WATCH_ADD_MAYBE_KEY);
@@ -486,8 +454,8 @@ export function hideOffer(host: AddTileHost, view: AddTileView): void {
   if (host.uiState.delete(WATCH_ADD_MAYBE_KEY)) endPageTry(host);
 }
 
-/** Draw the page as adding it would leave it, once the pointer or the keys have
- * rested on it. A page with no room for it stays as it is. */
+/** Draw the page as adding it would leave it, once the keys have rested
+ * on it. A page with no room for it stays as it is. */
 export function showOffer(host: AddTileViewHost, view: AddTileView, offer: AddOffer): void {
   const landing = host.landing;
   if (landing === undefined) return;
@@ -499,7 +467,7 @@ export function showOffer(host: AddTileViewHost, view: AddTileView, offer: AddOf
   });
 }
 
-/** Show what `land` gives once the pointer or the keys have rested on `key`. */
+/** Show what `land` gives once the keys have rested on `key`. */
 function restOn(host: AddTileViewHost, view: AddTileView, key: string, label: string, land: () => { next: WatchPagesDocument; ids: readonly string[] } | undefined): void {
   if (view.over === key || view.quiet === key) return;
   view.quiet = undefined;
@@ -514,14 +482,6 @@ function restOn(host: AddTileViewHost, view: AddTileView, key: string, label: st
     tryPageEdit(host, () => landed.next, label);
     host.reveal?.(landed.ids[0]!);
   }, showing(host) ? SHOW_NEXT_MS : SHOW_REST_MS);
-}
-
-/** The pointer left it. */
-function leaveOffer(host: AddTileHost, view: AddTileView): void {
-  view.quiet = undefined;
-  view.over = undefined;
-  if (view.wait !== undefined) clearTimeout(view.wait);
-  view.wait = setTimeout(() => hideOffer(host, view), HIDE_MS);
 }
 
 /** The handlers of a row or a card that adds. `press` is the click itself: the
@@ -539,13 +499,6 @@ export function offerEvents(host: AddTileViewHost, view: AddTileView, offer: () 
         drop: () => { addOffer(host, view, offer()); },
       });
     },
-    // A move, not an enter: a row the list slid under a still pointer is not
-    // one the person pointed at.
-    move: (e: PointerEvent) => {
-      if (e.pointerType !== "mouse" || e.buttons !== 0 || there()) return;
-      showOffer(host, view, offer());
-    },
-    leave: () => leaveOffer(host, view),
     click: () => {
       if (host.dragged?.() === true) return;
       press();

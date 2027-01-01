@@ -9,7 +9,7 @@
 // link the name of a page. They are in the picture only; the tile an add
 // makes carries none of them. A spacer and a header stand between two
 // device tiles, since alone a spacer is nothing to look at. A device has no
-// picture here: the page itself shows its tile while the pointer is on it.
+// picture here: its row says what it is, and a click adds it.
 
 import type { HassEntityState } from "../ha-api.js";
 import type { HomeMapDocument } from "../home-map/model.js";

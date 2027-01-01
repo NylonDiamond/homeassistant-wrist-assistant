@@ -467,11 +467,11 @@ export function watchAddKindFirst(query: string, labels: readonly string[], resu
   return !results.some((c) => c.name.toLowerCase().startsWith(q));
 }
 
-/** How many tiles Add all adds, or shows, without asking first. */
+/** How many tiles Add all adds without asking first. */
 export const WATCH_ADD_MANY = 24;
 
-/** The tiles Add a tile only shows for now: what the row or the Add all under
- * the pointer or the keys would add. A set of ids in the editor's `uiState`. */
+/** The tiles Add a tile only shows for now: what the row the keys are
+ * on would add. A set of ids in the editor's `uiState`. */
 export const WATCH_ADD_MAYBE_KEY = "addTile:maybe";
 
 /** The view's own words: the bar, the search and the two parts' titles. */

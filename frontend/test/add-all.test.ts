@@ -28,7 +28,7 @@ describe("several at once", () => {
       apply: (next: WatchPagesDocument) => { if (takes) { document = next; steps++; } return takes; },
       selectTile: (id: string) => { selected = id; }, requestUpdate: () => {},
     } as unknown as AddTileViewHost;
-    const many: AddMany = { key: "all:k", label: "3 tiles", offers: ["light.a", "light.b", "light.c"].map((entityId) => ({
+    const many: AddMany = { key: "all:k", offers: ["light.a", "light.b", "light.c"].map((entityId) => ({
       key: entityId, label: entityId, said: `Added ${entityId}.`,
       // The name says how many tiles were there when it was made.
       add: (page) => ({ kind: "entity", entityId, friendlyName: `Lamp ${watchPageTiles(page!).length}` }),

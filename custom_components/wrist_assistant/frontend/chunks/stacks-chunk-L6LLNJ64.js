@@ -1,0 +1,24 @@
+import{i as G}from"./stacks-chunk-QTXZAUK6.js";import{f as A}from"./stacks-chunk-3ZIXXEOB.js";import{o as S}from"./stacks-chunk-7WXYN62W.js";import{$j as V,Dc as O,Uj as E,Vj as H,Wj as _,Xj as j,Yj as C,dk as D,fk as N,ok as U,qc as T,rc as W,tc as L,wk as z}from"./stacks-chunk-4IJKNWBO.js";import{Q as v}from"./stacks-chunk-HD53WGKN.js";import{g as M}from"./stacks-chunk-EEGWIMY5.js";import{Ha as I}from"./stacks-chunk-T22MHD6C.js";import{b as y,f as h}from"./stacks-chunk-HLU4S7DW.js";import{N as $,Q as x,m as f,qa as R}from"./stacks-chunk-347HX2DE.js";var P=56,X=40,Y=56,Z=1.57,p=v.screen;function B(e){return Math.round(e*p.height/p.width)}var F=new WeakMap;function J(e,o,n,r){let t=F.get(e);t===void 0&&(t=new Map,F.set(e,t));let a=t.get(o);if(a!==void 0&&a.stamp.length===n.length&&a.stamp.every((c,s)=>c===n[s]))return a.picture;let i=r();return t.set(o,{stamp:n,picture:i}),i}function fe(e){let o=e.iphone===!0,n=e.width??(o?X:P),r=o&&f(e.page)?Math.round(n*Z):n,t=[e.states,e.icons,e.tick,e.pages,e.photoTick,e.homeMap,e.templates,e.light===!0],a=e.look??"iphone",i=E({appVersion:e.appVersion})===void 0?"old":"one";return J(e.page,`page:${o?`p:${a}`:"w"}:${r}:${e.maxHeight??""}:${i}`,t,()=>ee(e,r,o,a))}function ee(e,o,n,r){let t=S(e.page),a=n&&f(t),i=n?W(a?O():void 0,{look:r,light:e.light===!0,titleRow:T(void 0,H(t))}):void 0,c=i===void 0?p:L(i),s=o/c.width,m=Math.min(Math.round(c.height*s),e.maxHeight??B(Math.max(o,P))),g=`width:${o}px;height:${m}px`;if($(t))return h`<span class="lr-pic lr-smart ${n?"ph":""}" style=${`${g};background:${D(t)}`} aria-hidden="true">${M("states")}</span>`;let l={page:t,pages:e.pages??[t],screen:c,scale:s,stateMode:"live",...e.states===void 0?{}:{states:e.states},...e.home===void 0?{}:{home:e.home},...e.icons===void 0?{}:{icons:e.icons},...e.templates===void 0?{}:{templates:e.templates},...i===void 0?{}:{phone:i},...e.appVersion===void 0?{}:{appVersion:e.appVersion},...e.photo===void 0?{}:{photo:e.photo},...e.photoSize===void 0?{}:{photoSize:e.photoSize},...e.photoGlow===void 0?{}:{photoGlow:e.photoGlow},...e.photoOn===void 0?{}:{photoOn:e.photoOn},...e.photoOnMask===void 0?{}:{photoOnMask:e.photoOnMask}};if(i!==void 0&&e.homeMap!==void 0&&x(t))return h`<span class="lr-pic ph" style=${g} aria-hidden="true">${z({...l,homeMap:e.homeMap},c.width,m/s,s)}</span>`;let b=R(t,n?"iphone":"watch"),u=C(a?V(b,e.states):b,c,{sideInset:_(l),topInset:j(l)}),Q=u.tiles.filter(d=>(u.topInset+d.y)*s<m),k=N(l,t,s,c,void 0);return h`<span class="lr-pic ${n?"ph":""}" style=${`${g};background:${k.background}`} aria-hidden="true">
+    ${k.layers}
+    ${Q.map(d=>h`<span class="lr-tile"
+      style=${`left:${d.x*s}px;top:${(u.topInset+d.y)*s}px;width:${d.width*s}px;height:${d.height*s}px`}>${U(d.tile,{width:d.width,height:d.height},l,u.unit)}</span>`)}
+  </span>`}function we(e){let o=e.width??P,n=B(o),r=`width:${o}px;height:${n}px`,t=e.hass;return t===void 0?h`<span class="lr-pic lr-status" style=${r} aria-hidden="true"></span>`:J(e.page,`status:${o}`,[t.states,e.icons,e.tick],()=>h`<span class="lr-pic lr-status" style=${r} aria-hidden="true">
+    ${G({page:e.page,hass:t,icons:e.icons??A,screen:p,scale:o/p.width})}
+  </span>`)}var K,w=!1;function te(e){return w||customElements.get("wa-menu-thumbs")!==void 0?(w=!0,!0):(K??=import("./stacks-menu-thumbs-QLZV476Q.js").then(()=>{w=!0}),K.then(e,()=>{}),!1)}var q=new WeakMap;function Pe(e){let o=e.height??Y,n=e.menu.unit;if(!te(e.onReady)||e.hass===void 0||e.icons===void 0)return h`<span class="lr-ring" style=${`width:${o}px;height:${o}px`} aria-hidden="true"></span>`;let r=q.get(e.menu);return r===void 0&&(r=I(e.menu),q.set(e.menu,r)),h`<wa-menu-thumbs class="lr-menu" .hass=${e.hass} .icons=${e.icons} .tick=${e.tick??0} .menus=${r}
+    .pages=${e.pages} .screen=${p} .height=${o} menu=${n}></wa-menu-thumbs>`}var be=y`
+  .lr-pic {
+    position: relative; display: block; flex: none; overflow: hidden; line-height: 0; pointer-events: none;
+    border-radius: 9px; box-shadow: 0 0 0 1px var(--wa-line-strong); background: #000;
+  }
+  /* An iPhone's page is a dark one in either skin, as in its frame
+     (\`.dark-page\`): the tiles are drawn for it. */
+  .lr-pic.ph { border-radius: 6px; --wa-phone-grouped: #0e0f11; }
+  .lr-tile { position: absolute; overflow: hidden; pointer-events: none; }
+  .lr-smart { display: grid; place-items: center; color: rgba(255, 255, 255, .7); }
+  .lr-smart svg { width: 16px; height: 16px; }
+  .lr-status .wa-watch { padding: 0; margin: 0; background: none; box-shadow: none; border-radius: 0; }
+  .lr-status .wa-watch::before, .lr-status .wa-watch::after { display: none; }
+  .lr-ring { display: block; flex: none; border-radius: 50%; border: 1px dashed var(--wa-line-strong); box-sizing: border-box; }
+  wa-menu-thumbs.lr-menu { flex: none; }
+  .hid .lr-pic, .hid .lr-ring, .hid wa-menu-thumbs.lr-menu { opacity: .45; }
+`;export{Z as a,fe as b,we as c,te as d,Pe as e,be as f};

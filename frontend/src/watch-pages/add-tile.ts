@@ -20,8 +20,8 @@
 // says why.
 //
 // Every row and card is added the same three ways (`add-tile-visit.ts`): a
-// click, Enter from the search, or a drag onto the page; the page shows it in
-// its place while the pointer rests on it. The view stays open, so a person can
+// click, Enter from the search, or a drag onto the page. The page shows one in
+// its place only while the arrow keys are on it, never for the pointer. The view stays open, so a person can
 // fill a page in one visit, each add an undo step of its own. It ends with
 // Done, Escape, the way back to the page, or a click on a tile in the preview,
 // which opens that tile's settings (`<wa-page-editor>` does that). A Designer
@@ -229,7 +229,7 @@ function offerButton(host: AddTileViewHost, view: AddTileView, offer: AddOffer, 
   const on = eventsOf(host, view, offer);
   const there = isThere(host, offer);
   return html`<button type="button" class="at-page ${there ? "on" : ""}" aria-pressed=${there ? "true" : nothing}
-    @pointerdown=${on.down} @pointermove=${on.move} @pointerleave=${on.leave} @click=${on.click}>
+    @pointerdown=${on.down} @click=${on.click}>
     <span class="at-page-name">${offer.label}</span>${tags}${there ? html`<span class="at-mark" aria-hidden="true">${uiIcon("check")}</span>` : nothing}
   </button>`;
 }
@@ -513,7 +513,7 @@ function card(host: AddTileViewHost, view: AddTileView, words: { label: string; 
     title=${o.why ?? nothing} aria-describedby=${o.why === undefined ? nothing : (o.whyId ?? nothing)}
     aria-expanded=${o.expanded === undefined ? nothing : o.expanded ? "true" : "false"}
     aria-controls=${o.expanded === true ? "at-links" : nothing} aria-pressed=${o.done === undefined ? nothing : "true"}
-    @pointerdown=${on?.down} @pointermove=${on?.move} @pointerleave=${on?.leave} @focusout=${on === undefined ? undefined : () => hideOffer(host, view)}
+    @pointerdown=${on?.down} @focusout=${on === undefined ? undefined : () => hideOffer(host, view)}
     @click=${o.disabled === true ? () => { if (o.why !== undefined) sayWhy(host, view, o.why); } : on === undefined ? does as () => void : on.click} @animationend=${settled}>
     <span class="at-well"><span class="at-art">${whenSeen(o.art.deps, o.art.draw)}</span><span class="at-plus" aria-hidden="true">${
       uiIcon(o.done !== undefined ? "check" : o.expanded !== undefined ? "chevron" : "plus")}</span></span>

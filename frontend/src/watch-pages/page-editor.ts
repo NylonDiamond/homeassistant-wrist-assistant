@@ -3866,11 +3866,6 @@ ${this.renderPageSlide(page, stored)}`;
       const there = this.moves.landing(tile);
       return there === undefined || !moveChanges(there.plan.result) ? undefined : shownDocument(there.document);
     };
-    const landingAll = (next: WatchPagesDocument, ids: readonly string[]) => {
-      const before = this.draft?.document;
-      const there = before === undefined ? undefined : this.moves.landingAll(storeShownEdit(before, next, { level: "held" }), ids);
-      return there === undefined ? undefined : shownDocument(there);
-    };
     const takeOut = (id: string) => this.moves.takeOut(id);
     const frame = (sample: WatchPage) => this.addPictureFrame(sample);
     const undo = () => this.undo();
@@ -3883,7 +3878,6 @@ ${this.renderPageSlide(page, stored)}`;
       undo: () => undo,
       sheet: () => this.stacked,
       landing: () => landing,
-      landingAll: () => landingAll,
       reveal: () => reveal,
       takeOut: () => takeOut,
       dragAdd: () => drag,

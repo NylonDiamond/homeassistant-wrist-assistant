@@ -39,7 +39,7 @@ import {
   watchAddUnavailable,
   watchPageRoom,
 } from "./add-tile-rooms.js";
-import { type AddMany, type AddOffer, type AddPlaceTab, type AddTileView, type AddTileViewHost, addMany, addOffer, addedHere, addedTileId, dropPeek, hideOffer, leavePeek, manyEvents, offerEvents, peekPlace, showOffer, takeOutAdded } from "./add-tile-visit.js";
+import { type AddMany, type AddOffer, type AddPlaceTab, type AddTileView, type AddTileViewHost, addMany, addOffer, addedHere, addedTileId, dropPeek, hideOffer, leavePeek, offerEvents, peekPlace, showOffer, takeOutAdded } from "./add-tile-visit.js";
 import { watchCameraRows, watchHiddenCameraIds } from "./camera-live.js";
 import { type AddTileHost, type TileSettingsHost, extendHost, hostDevice } from "./editor-host.js";
 import { liveFoundRoles } from "./live-home.js";
@@ -438,7 +438,7 @@ export function renderAddPlaces(host: AddTileViewHost, view: AddTileView, groups
     const said = [value, withRoom ? c.area : undefined, twin ? c.entityId.split(".")[1] : undefined, !there && onPage.has(c.entityId) ? WATCH_ADD_ON_PAGE_TEXT : undefined].filter(Boolean).join(" · ");
     return html`<button type="button" id=${optionId(c.entityId)} class="adp-row ${view.highlighted === optionId(c.entityId) ? "hl" : ""} ${there ? "added" : ""} ${gone ? "gone" : ""} ${isActiveState(state) ? "live" : ""}" title=${`${name}${c.area ? `, ${c.area}` : ""} (${c.entityId})`} data-e=${c.entityId}
       role=${searching ? "option" : nothing} aria-selected=${searching ? (there ? "true" : "false") : nothing} aria-pressed=${searching ? nothing : there ? "true" : "false"}
-      @pointerdown=${on.down} @pointermove=${on.move} @pointerleave=${on.leave} @click=${press}>
+      @pointerdown=${on.down} @click=${press}>
       ${entityChip(host.icons, host.hass.states, c.entityId, host.page)}
       <span class="adp-t"><span class="adp-n">${name}</span>${said === "" ? nothing : html`<span class="adp-s">${said}</span>`}</span>
       <span class="at-plus" aria-hidden="true" title=${there ? WATCH_ADD_VIEW_WORDS.takeOut : WATCH_ADD_VIEW_WORDS.addFirst}>${uiIcon(there ? "check" : "plus")}</span>
@@ -465,14 +465,13 @@ export function renderAddPlaces(host: AddTileViewHost, view: AddTileView, groups
 
   const addAllOf = (where: { id: string; name: string }, rows: readonly WatchAddCandidate[]) => {
     if (rows.length < 2) return nothing;
-    const many: AddMany = { key: `all:${where.id}`, label: `${rows.length} tiles`, offers: rows.map((c) => deviceOffer(host, c)) };
+    const many: AddMany = { key: `all:${where.id}`, offers: rows.map((c) => deviceOffer(host, c)) };
     const asking = view.asking === many.key;
     const press = () => {
       if (!asking && rows.length > WATCH_ADD_MANY) { view.asking = many.key; host.requestUpdate(); } else addMany(host, view, many);
     };
-    const on = manyEvents(host, view, () => many, press);
     return html`${asking ? html`<span class="adp-ask">${watchAddManyQuestion(rows.length)}</span><button type="button" class="adp-all" @click=${() => { view.asking = undefined; host.requestUpdate(); }}>Cancel</button>` : nothing}
-      <button type="button" class="adp-all" title="Every one that is not on the page yet" @pointermove=${on.move} @pointerleave=${on.leave} @click=${on.click}>${asking ? "Add" : `Add ${rows.length} devices`}</button>`;
+      <button type="button" class="adp-all" title="Every one that is not on the page yet" @click=${press}>${asking ? "Add" : `Add ${rows.length} devices`}</button>`;
   };
 
   const leftOut = watchLeftOutText(pool.leftOut, hostDevice(host));
