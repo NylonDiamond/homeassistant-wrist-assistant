@@ -107,6 +107,27 @@ def test_one_every_moment_never_piles_up(monkeypatch) -> None:
     _run(monkeypatch, work)
 
 
+def test_the_next_poll_has_it_once_more_at_once(monkeypatch) -> None:
+    """The app drops a poll whose page it just left, and the reply with it."""
+
+    async def work(pads, poll) -> None:
+        pads.poll_begins(PAD)
+        call = _call(pads)
+        await asyncio.sleep(0)
+        first = poll.reply()["pad_show"]
+        pads.poll_begins(PAD)
+        assert pads.is_due(PAD) and poll.reply()["pad_show"] == first
+        # Once: an iPad that does not answer is not asked without a pause.
+        pads.poll_begins(PAD)
+        assert not pads.is_due(PAD)
+        pads.shown(PAD, first["id"], "shown")
+        assert await call == "shown"
+        pads.poll_begins(PAD)
+        assert not pads.is_due(PAD)
+
+    _run(monkeypatch, work)
+
+
 def test_a_lost_reply_is_sent_again(monkeypatch) -> None:
     async def work(pads, poll) -> None:
         call = _call(pads)

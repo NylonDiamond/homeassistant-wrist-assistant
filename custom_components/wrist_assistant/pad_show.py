@@ -144,6 +144,13 @@ class PadShow:
         waiting = self._live(device_id)
         return waiting is not None and not waiting.is_sent
 
+    def poll_begins(self, device_id: str) -> None:
+        """A new poll while the answer is still owed: the app may have dropped
+        the one that carried it. Once more at once; the app does each once."""
+        waiting = self._live(device_id)
+        if waiting is not None and waiting.times == 1:
+            waiting.is_sent = False
+
     def stamp(self, device_id: str, body: dict[str, Any]) -> None:
         """Put what waits for this device on a reply that goes to it."""
         waiting = self._live(device_id)
@@ -154,7 +161,7 @@ class PadShow:
             if waiting.again is not None:
                 waiting.again.cancel()
             waiting.times += 1
-            waiting.again = self._loop.call_later(SOON_S if waiting.times == 1 else AGAIN_S, self._was_lost, device_id, waiting)
+            waiting.again = self._loop.call_later(SOON_S if waiting.times <= 2 else AGAIN_S, self._was_lost, device_id, waiting)
         if device_id not in self._reports and self._listens(device_id):
             body["pad_report_wanted"] = True
 

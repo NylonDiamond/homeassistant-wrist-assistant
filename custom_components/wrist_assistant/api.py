@@ -2044,6 +2044,8 @@ class DeltaCoordinator:
         holds and ``epoch`` the epoch its cursor came from; both are read
         only on a lean poll.
         """
+        if self._pad_show is not None:
+            self._pad_show.poll_begins(watch_id)
         # A device removed while its request was in flight: no session, no
         # stamps, no body.
         if self._device_known is not None and not self._device_known(watch_id):
