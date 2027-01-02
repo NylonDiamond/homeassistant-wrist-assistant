@@ -4500,7 +4500,7 @@ function renderPhotoPagePreview(input: WatchPagePreviewInput): TemplateResult {
   const s = input.scale ?? 1.5;
   const { page, screen } = input;
   return renderPreviewFrame(input, s, html`<div class="wp-screen" role="img" aria-label=${`Preview of ${watchPageName(page)}: a photo you can control`}
-    style=${`width:${screen.width * s}px;height:${screen.height * s}px;background:#101010`}>
+    style=${`width:${screen.width * s}px;height:${screen.height * s}px`}>
     ${renderPhotoPageArt(input, screen.width, screen.height, s)}
     ${renderPreviewPageTitle(input, page, s, watchPreviewTopInset(input))}
   </div>`);

@@ -83,12 +83,12 @@ export class WaPhotoStill extends LitElement {
     page: { attribute: false }, width: { attribute: false }, height: { attribute: false }, scale: { attribute: false },
   };
   static override styles = css`
-    :host { position: absolute; inset: 0; display: block; overflow: hidden; background: #101010; }
+    :host { position: absolute; inset: 0; display: block; overflow: hidden; }
     canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
     i { position: absolute; box-sizing: border-box; border-radius: 50%; transform: translate(-50%, -50%); background: rgba(255, 255, 255, 0.22); border: 1px solid rgba(255, 255, 255, 0.82); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
     i.on { background: #fff; border-color: #fff; }
     i.on.light { background: #ffbd45; }
-    p { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 6%; color: rgba(255, 255, 255, 0.65); }
+    p { position: absolute; inset: 0; margin: 0; background: #101010; display: flex; align-items: center; justify-content: center; text-align: center; padding: 6%; color: rgba(255, 255, 255, 0.65); }
   `;
 
   declare connection: Connection | undefined;
@@ -127,7 +127,10 @@ export class WaPhotoStill extends LitElement {
     }
     const frame = this.#frame(scene, this.width, this.height);
     const size = Math.min(13, Math.max(6, this.width / this.scale / 16)) * this.scale;
-    return html`<canvas></canvas>${scene.kind !== "room" ? nothing : scene.spots.map((spot) => {
+    // Of a page it is the picture alone, with round corners.
+    const [x, y] = [Math.max(0, frame.left), Math.max(0, frame.top)];
+    const cut = this.page === true && this.crop === undefined ? `clip-path:inset(${y}px ${x}px round ${18 * this.scale}px)` : "";
+    return html`<canvas style=${cut}></canvas>${scene.kind !== "room" ? nothing : scene.spots.map((spot) => {
       const state = spot.entity === undefined ? undefined : this.states?.[spot.entity]?.state;
       const light = spot.light !== undefined || spot.entity?.startsWith("light.") === true;
       const on = this.states === undefined ? light : ["on", "open", "playing", "unlocked"].includes(state ?? "");
@@ -177,7 +180,6 @@ export class WaPhotoStill extends LitElement {
     }
     const frame = this.#frame(scene, width, height);
     const pixels = (image: ImageBitmap) => {
-      context.fillRect(0, 0, width, height);
       context.drawImage(image, frame.left, frame.top, frame.width, frame.height);
       return context.getImageData(0, 0, width, height).data;
     };
