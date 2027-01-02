@@ -92,6 +92,29 @@ def test_smoke_and_gas_and_the_alarm(lib) -> None:
     assert got["alarms"] == ["alarm_control_panel.home"]
 
 
+def test_what_may_cry_is_there_before_its_integration_is(lib) -> None:
+    """While Home Assistant starts, and as long as Zigbee is not loaded."""
+    def asleep(entity_id: str, name: str, kind: str | None = None) -> Any:
+        row, state = thing(entity_id, name, "hall", "unavailable", device_class=kind)
+        state["attributes"] = {**state["attributes"], "restored": True}
+        return row, state
+
+    got = _of(
+        lib,
+        thing("binary_sensor.smoke", "Smoke", "hall", "off", device_class="smoke"),
+        asleep("binary_sensor.attic_smoke", "Attic Smoke", "smoke"),
+        asleep("binary_sensor.sink", "Sink", "moisture"),
+        asleep("binary_sensor.hall_motion", "Hall Motion", "motion"),
+        asleep("alarm_control_panel.home", "Alarm"),
+        asleep("lock.old", "Old Lock"),
+    )
+    # Those that answer come first: a big home is cut at the end.
+    assert got["smokes"] == ["binary_sensor.smoke", "binary_sensor.attic_smoke"]
+    assert got["leaks"] == ["binary_sensor.sink"] and got["alarms"] == ["alarm_control_panel.home"]
+    # The rest only tells what is there, and waits.
+    assert got["motions"] == [] and got["locks"] == []
+
+
 def test_the_machines_as_their_tile_reads_them(lib) -> None:
     rows, states = mock_home(())
     got = {one["name"]: one for one in lib.wall.wall_choices(lib.home.Home(rows, states, AREAS, FLOORS))["machines"]}
