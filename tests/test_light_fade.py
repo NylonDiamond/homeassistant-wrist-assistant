@@ -90,6 +90,7 @@ class House(FakeHooks):
             level = 0 if service == "turn_off" else data.get("brightness", lamp.memory)
 
             async def arrive(one: str = one, level: int = level) -> None:
+                self.lamps[one].attrs |= {key: value for key, value in data.items() if key != "brightness"}
                 self.set(one, level, by_hand=True)
 
             self.schedule(self.t + lamp.delay, arrive)
@@ -350,10 +351,38 @@ def test_a_level_set_during_a_restart_stays(house):
     home.start(10)
     home.run(300)
     home.timers.async_shutdown()
-    home.set(LAMP, 255)
+    home.set(LAMP, 180)
     home.restart()
     home.run(600)
-    assert home.level == 255 and home.reasons == ["changed"]
+    assert home.level == 180 and home.reasons == ["changed"]
+
+
+@pytest.mark.parametrize("is_late", [False, True])
+def test_a_lamp_at_full_after_a_restart_had_no_power_and_goes_on_out(house, is_late):
+    """Home Assistant and the lamp lose power: the lamp comes on as bright as can be,
+    before Home Assistant is back or after."""
+    home = house(100)
+    home.start(10)
+    home.run(300)
+    home.timers.async_shutdown()
+    lamp = home.lamps[LAMP]
+    if is_late:
+        lamp.away = True
+        home._write(LAMP)
+        home.restart()
+        home.run(20)
+        lamp.away = False
+    home.set(LAMP, 255)
+    if not is_late:
+        home.restart()
+    home.run(1)
+    assert home.level <= 52
+    home.run(300)
+    assert home.states[LAMP] == "off" and home.reasons == ["time_up"]
+    home.run(60)
+    home.call_by_hand("turn_on")
+    home.run(5)
+    assert home.level == 100
 
 
 @pytest.mark.parametrize("back", [60, 255])
@@ -459,6 +488,40 @@ def test_a_lamp_that_comes_on_without_a_call_is_left_as_it_is(house, seconds, le
     home.restart()
     home.run(300)
     assert home.level == level
+
+
+@pytest.mark.parametrize("seconds", [5, 100])
+@pytest.mark.parametrize("data", [{}, {"color_temp_kelvin": 2200}, {"rgb_color": [255, 0, 0]}])
+def test_a_lamp_that_is_on_and_faint_already_is_not_raised_by_a_call(house, seconds, data):
+    """On at the wall at three in the morning, and then only another color."""
+    home = house(200)
+    home.start(10)
+    home.run(601 + seconds)
+    home.set(LAMP, 3)
+    home.run(60)
+    home.call_by_hand("turn_on", **data)
+    home.run(60)
+    assert home.level == 3
+    # It was seen on, so that is how it is now.
+    home.call_by_hand("turn_off")
+    home.run(60)
+    home.call_by_hand("turn_on")
+    home.run(60)
+    assert home.level == 3
+
+
+def test_a_call_while_it_is_away_forgets_nothing_and_raises_nothing(house):
+    home = house(200)
+    _after_a_fade(home)
+    home.lamps[LAMP].away = True
+    home.say(LAMP)
+    home.timers.note_call("turn_on", {"entity_id": LAMP})
+    home.lamps[LAMP].away = False
+    home.say(LAMP)
+    home.run(5)
+    home.call_by_hand("turn_on")
+    home.run(5)
+    assert home.level == 200
 
 
 def test_a_call_long_before_it_comes_on_did_not_turn_it_on(house):
@@ -906,6 +969,328 @@ def test_a_lamp_that_is_off_at_the_end_is_called_but_not_one_somebody_turned_off
             home._write(B)
         home.run(5)
         assert home.lamps[A].level == 200 and home.lamps[B].level == (0 if by_hand else 200)
+
+
+# ── a lamp in two timers ──────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("delay", [0, 4, 9])
+@pytest.mark.parametrize("group_first", [True, False])
+def test_a_lamp_with_a_timer_of_its_own_follows_that_and_the_group_goes_on(house, group_first, delay):
+    home = house(lamps=_lamps(200, 200, delay=delay))
+    _groups(home)
+    for entity, minutes in ((ALL, 60), (A, 10)) if group_first else ((A, 10), (ALL, 60)):
+        home.start(minutes, entity=entity, fade=minutes)
+    home.run(300)
+    assert abs(home.lamps[A].level - 100) <= 8 and home.lamps[B].level >= 180
+    home.run(320)
+    assert home.states[A] == "off" and home.reasons == ["time_up"]
+    home.run(1180)
+    assert abs(home.lamps[B].level - 100) <= 5 and home.lamps[A].level == 0
+    home.run(1830)
+    assert home.states[A] == home.states[B] == "off" and home.reasons == ["time_up"] * 2
+    assert _never_rises(home, A, B)
+    home.call_by_hand("turn_on", ALL)
+    home.run(30)
+    assert home.lamps[A].level == home.lamps[B].level == 200
+
+
+def test_a_lamp_whose_own_fade_is_longer_goes_on_after_the_group_is_off(house):
+    home = house(lamps=_lamps(200, 200))
+    _groups(home)
+    home.start(60, entity=A, fade=60)
+    home.start(10, entity=ALL)
+    home.run(610)
+    assert home.states[B] == "off" and home.lamps[A].level >= 160
+    home.run(1190)
+    assert abs(home.lamps[A].level - 100) <= 4
+    home.run(1810)
+    assert home.states[A] == "off" and _never_rises(home, A, B)
+
+
+@pytest.mark.parametrize("group_first", [True, False])
+def test_cancelling_the_lamps_own_fade_gives_it_back_to_the_group(house, group_first):
+    home = house(lamps=_lamps(200, 200))
+    _groups(home)
+    for entity, minutes in ((ALL, 20), (A, 40)) if group_first else ((A, 40), (ALL, 20)):
+        home.start(minutes, entity=entity, fade=minutes)
+    home.run(600)
+    home.change(A, end="cancel")
+    home.run(300)
+    assert abs(home.lamps[A].level - 50) <= 6 and abs(home.lamps[B].level - 50) <= 4
+    home.run(310)
+    assert home.states[A] == home.states[B] == "off" and _never_rises(home, A, B)
+
+
+def test_cancelling_the_group_leaves_the_lamp_its_own_fade(house):
+    home = house(lamps=_lamps(200, 200))
+    _groups(home)
+    home.start(20, entity=ALL)
+    home.start(20, entity=A)
+    home.run(600)
+    home.change(ALL, end="cancel")
+    home.run(60)
+    assert home.lamps[B].level == 200 and home.lamps[A].level < 100
+    home.run(560)
+    assert home.states[A] == "off" and home.states[B] == "on" and _never_rises(home, A)
+
+
+@pytest.mark.parametrize("end", ["off", "on"])
+def test_an_ordinary_timer_on_one_lamp_leaves_the_group_going(house, end):
+    home = house(lamps=_lamps(200, 200))
+    _groups(home)
+    home.start(20, entity=ALL)
+    home.start(5, end, entity=A, fade=None)
+    home.run(320)
+    assert home.states[A] == end and abs(home.lamps[B].level - 147) <= 5
+    home.run(300)
+    assert abs(home.lamps[B].level - 97) <= 5
+    home.run(600)
+    assert home.states[A] == home.states[B] == "off" and home.reasons == ["time_up"] * 2
+
+
+def test_a_hand_on_the_lamp_with_its_own_fade_leaves_the_group_going(house):
+    home = house(lamps=_lamps(200, 200))
+    _groups(home)
+    home.start(20, entity=ALL)
+    home.start(20, entity=A)
+    home.run(300)
+    home.call_by_hand("turn_on", A, brightness=255)
+    home.run(300)
+    assert home.lamps[A].level == 255 and abs(home.lamps[B].level - 100) <= 4 and home.reasons == ["changed"]
+    home.run(610)
+    assert home.states[A] == home.states[B] == "off"
+
+
+def test_a_lamp_that_went_out_by_itself_does_not_come_up_with_the_group(house):
+    home = house(lamps=_lamps(0, 0))
+    home.last = {"brightness": 200}
+    _groups(home)
+    home.start(20, "on", entity=ALL, fade=20)
+    home.run(300)
+    home.start(5, entity=A)
+    home.run(1000)
+    assert home.states[A] == "off" and home.lamps[B].level == 200 and home.reasons == ["time_up"] * 2
+
+
+def test_two_timers_on_a_lamp_go_on_after_a_restart(house):
+    home = house(lamps=_lamps(200, 200))
+    _groups(home)
+    home.start(60, entity=ALL)
+    home.start(10, entity=A)
+    home.run(300)
+    home.restart()
+    home.run(310)
+    assert home.states[A] == "off" and home.reasons == ["time_up"]
+    home.restart()
+    home.run(1190)
+    assert abs(home.lamps[B].level - 100) <= 5 and home.lamps[A].level == 0
+
+
+# ── a lamp nobody can hear ────────────────────────────────────────────
+
+
+def test_a_lamp_that_says_no_level_is_only_turned_off(house):
+    home = house(200, rounds=lambda _level: None)
+    home.start(10)
+    home.run(599)
+    assert home.sent == [] and home.level == 200
+    home.run(1)
+    assert home.states[LAMP] == "off" and home.reasons == ["time_up"]
+
+
+def test_a_lamp_that_says_its_level_later_goes_from_there(house):
+    says = [None]
+    home = house(150, rounds=lambda level: level if says[0] else None)
+    home.start(10)
+    home.run(60)
+    says[0] = True
+    home.say(LAMP)
+    home.run(270)
+    assert abs(home.level - 75) <= 5 and _falls([level for _, _, level in home.sent])
+
+
+@pytest.mark.parametrize("fade", [10, None])
+@pytest.mark.parametrize("is_restarted", [False, True])
+@pytest.mark.parametrize("comes", [300, 1800])
+def test_a_lamp_of_a_group_that_was_away_at_the_end_goes_off_when_it_is_back(house, fade, is_restarted, comes):
+    home = house(lamps=_lamps(200, 150))
+    _groups(home)
+    home.start(10, entity=ALL, fade=fade)
+    home.run(300)
+    home.lamps[B].away = True
+    home.say(B)
+    home.run(comes)
+    if is_restarted:
+        home.restart()
+    home.lamps[B].away = False
+    home.set(B, 255)
+    home.run(5)
+    if comes > 300:
+        assert home.states[A] == home.states[B] == "off"
+    home.run(900)
+    assert home.states[A] == home.states[B] == "off" and home.reasons == ["time_up"]
+    # Once: what comes on later is somebody's.
+    home.set(B, 255)
+    home.run(3600)
+    assert home.lamps[B].level == 255
+
+
+def test_a_lamp_that_is_back_after_an_hour_or_wanted_on_stays(house):
+    for is_wanted in (False, True):
+        home = house(lamps=_lamps(200, 150))
+        _groups(home)
+        home.start(10, entity=ALL)
+        home.run(300)
+        home.lamps[B].away = True
+        home.say(B)
+        home.run(400 if is_wanted else 4000)
+        if is_wanted:
+            home.timers.note_call("turn_on", {"entity_id": ALL})
+        home.lamps[B].away = False
+        home.set(B, 255)
+        home.run(600)
+        assert home.lamps[B].level == 255
+
+
+@pytest.mark.parametrize("fade", [10, None])
+def test_a_lamp_of_a_group_that_missed_the_off_is_asked_again(house, fade):
+    home = house(lamps=_lamps(200, 150))
+    _groups(home)
+    home.start(10, entity=ALL, fade=fade)
+    home.run(598)
+    lost = home.lamps[B]
+    home.lamps[B] = Lamp(150)
+    home._write(B)
+
+    def misses(_entity: str) -> None:
+        home.at_call = None
+        lost.level = 20
+        home.lamps[B] = lost
+        home._write(B)
+        home.pending.clear()
+
+    home.at_call = misses
+    home.run(3)
+    assert home.states[B] == "on"
+    home.run(15)
+    assert home.states[B] == "off"
+
+
+@pytest.mark.parametrize("back", [3, 60])
+@pytest.mark.parametrize("after", [20, 1200])
+def test_a_lamp_that_is_away_at_the_end_keeps_its_level(house, back, after):
+    home = house(200)
+    home.start(10)
+    home.run(590)
+    home.lamps[LAMP].away = True
+    home.say(LAMP)
+    home.run(10 + after)
+    home.lamps[LAMP].away = False
+    home.set(LAMP, back)
+    home.run(400)
+    assert home.states[LAMP] == "off" and _highest_after(home, NOW + 601) <= back
+    home.call_by_hand("turn_on")
+    home.run(5)
+    assert home.level == 200
+
+
+# ── on slowly, and nothing ran at the time ────────────────────────────
+
+
+@pytest.mark.parametrize(
+    # How long after its time Home Assistant is back, and how long it then takes.
+    ("late", "takes"), [(20, 1180), (600, 600), (1000, 300), (1790, 300), (-60, 300)],
+)
+def test_a_light_whose_time_to_be_up_passed_still_comes_up_slowly(house, late, takes):
+    home = house(None)
+    home.last = {"brightness": 200}
+    home.start(60, "on", fade=20)
+    home.run(600)
+    home.timers.async_shutdown()
+    home.t += 3000 + late
+    home.restart()
+    home.run(1)
+    assert 0 < home.level <= 6
+    home.run(takes / 2)
+    assert abs(home.level - 100) <= 6
+    home.run(takes / 2 - 10)
+    assert home.level < 200 and LAMP in home.timers.snapshot()
+    home.run(12)
+    assert home.level == 200 and home.reasons == ["time_up"]
+
+
+@pytest.mark.parametrize("hours", [0.6, 5])
+def test_a_light_that_is_more_than_half_an_hour_late_stays_dark(house, hours):
+    home = house(None)
+    home.start(60, "on", fade=20)
+    home.run(600)
+    home.timers.async_shutdown()
+    home.t += 3000 + hours * 3600
+    home.restart()
+    home.run(7200)
+    assert home.states[LAMP] == "off" and home.sent == [] and home.timers.snapshot() == {} and home.reasons == ["failed"]
+
+
+def test_a_light_that_was_on_its_way_up_goes_on_from_where_it_is(house):
+    home = house(None)
+    home.last = {"brightness": 200}
+    home.start(20, "on", fade=20)
+    home.run(600)
+    was = home.level
+    home.timers.async_shutdown()
+    home.t += 660
+    home.restart()
+    home.run(1)
+    assert was <= home.level <= was + 4
+    home.run(1200)
+    assert home.level == 200
+
+
+def test_an_ordinary_timer_that_is_late_still_turns_it_on(house):
+    home = house(None)
+    home.start(60, "on", fade=None)
+    home.timers.async_shutdown()
+    home.t += 3 * 3600
+    home.restart()
+    home.run(1)
+    assert home.states[LAMP] == "on"
+
+
+# ── off now, and it does not work ─────────────────────────────────────
+
+
+@pytest.mark.parametrize("how", ["fails", "away"])
+def test_now_that_does_not_work_keeps_the_fade_and_the_level(house, how):
+    home = house(200)
+    home.start(10)
+    home.run(300)
+    home.fail_calls, home.lamps[LAMP].away = how == "fails", how == "away"
+    if how == "away":
+        home.say(LAMP)
+        home.run(1)
+    with pytest.raises(home.mod.TimedActionError):
+        home.change(end="now")
+    assert LAMP in home.timers.snapshot() and LAMP in FakeStore.files[KEY]["timers"] and home.reasons == []
+    home.fail_calls = home.lamps[LAMP].away = False
+    home.say(LAMP)
+    home.run(290)
+    assert 0 < home.level < 12
+    home.run(20)
+    assert home.states[LAMP] == "off" and home.reasons == ["time_up"]
+    home.call_by_hand("turn_on")
+    home.run(5)
+    assert home.level == 200
+
+
+def test_a_stop_of_home_assistant_while_it_is_ended_now_loses_nothing(house):
+    home = house(200)
+    home.start(10)
+    home.run(300)
+    seen = []
+    home.at_call = lambda _entity: seen.append(dict(FakeStore.files[KEY]["timers"]))
+    home.change(end="now")
+    assert LAMP in seen[0] and FakeStore.files[KEY]["timers"] == {} and home.reasons == ["ended_now"]
 
 
 # ── what is asked and stored ─────────────────────────────────────────

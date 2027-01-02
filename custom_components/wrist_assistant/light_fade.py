@@ -19,10 +19,12 @@ Home Assistant, so all of it can be tested with a clock of its own.
   from its own level, and has its own level and white back later.
 - **After it** a lamp would come on at one percent for ever, since most keep the
   last level they had. :class:`Kept` holds the level from before. It is given back
-  only when Home Assistant saw a call that turns the lamp on and names no level,
-  within :data:`ASKED_S`, and the lamp then says the faint level. A lamp that comes
-  on any other way stays as it is: a dim lamp harms nobody, a bright one at three in
-  the morning does.
+  only when Home Assistant saw a call that turns the lamp on and names no level, for
+  a lamp that was off, within :data:`ASKED_S`, and the lamp then says the faint level.
+  A lamp that comes on any other way stays as it is, and the level is forgotten: a dim
+  lamp harms nobody, a bright one at three in the morning does.
+- **A lamp at full after a restart** had no power meanwhile. It goes back to where it
+  should be by now. Any other level off its way is somebody's.
 """
 
 from __future__ import annotations
@@ -52,6 +54,10 @@ COLOR_FROM = 26
 KELVIN_SLACK = 0.1
 # How long a lamp that is told to come up may say first how it was last.
 SETTLES_S = 10.0
+# A light whose time to be up passed while nothing ran: how late it may still come up,
+# and the least it takes then.
+TOO_LATE_S = 30 * 60
+LEAST_UP_S = 5 * 60
 # How long after a call a lamp that comes on did so because of it.
 ASKED_S = 10.0
 
@@ -113,14 +119,32 @@ class Fade:
     is_fresh: bool = False
     # When a light on its way up was sent on.
     sent_on_at: float | None = None
+    # When a light on its way up was read from disk and has not moved since.
+    is_read: bool = False
+    # Until when any level is the fade's own: another timer has just moved the lamp.
+    trusts_until: float = 0.0
+    # The last level the lamp said.
+    said: float | None = None
     # Somebody turned the lamp off meanwhile: it is not called any more.
     is_left: bool = False
+    # Another timer took the lamp over for good.
+    is_taken: bool = False
     # The real lamps of a group, each on its own way. Empty for a lamp.
     lamps: dict[str, Fade] = field(default_factory=dict)
 
     def parts(self, entity_id: str) -> dict[str, Fade]:
         """Each lamp that goes slowly, of the light the timer is on."""
         return self.lamps or {entity_id: self}
+
+    @property
+    def is_done_with(self) -> bool:
+        """Whether the lamp is not this fade's any more."""
+        return self.is_left or self.is_taken
+
+    def after_another(self, now: float) -> None:
+        """Another timer moved the lamp: what it says now is nobody's, and it is sent
+        on at the next step."""
+        self.last, self.told, self.trusts_until = None, [], now + LATE_S
 
     @property
     def is_out(self) -> bool:
@@ -139,6 +163,8 @@ class Fade:
             out["white"] = self.white
         if self.is_left:
             out["left"] = True
+        if self.is_taken:
+            out["taken"] = True
         if self.lamps:
             out["lamps"] = {one: part.as_dict() for one, part in self.lamps.items()}
         return out
@@ -158,7 +184,8 @@ class Fade:
         white = number(raw.get("white"))
         fade.white = None if white is None else int(white)
         fade.is_fresh = fade.is_under_way
-        fade.is_left = raw.get("left") is True
+        fade.is_read = not fade.is_out
+        fade.is_left, fade.is_taken = raw.get("left") is True, raw.get("taken") is True
         lamps = raw.get("lamps")
         for one, held in lamps.items() if isinstance(lamps, dict) else ():
             part = cls.from_dict(held, end)
@@ -240,14 +267,17 @@ class Fade:
 
     def is_own(self, now: float, level: float) -> bool:
         """Whether the fade may have brought the light to ``level``."""
+        if now < self.trusts_until:
+            return True
         newest = max((when for when, _ in self.told), default=now)
         own = [one for when, one in self.told if when > now - LATE_S or when == newest]
         return not own or min(own) - SLACK <= level <= max(own) + SLACK
 
     def was_left_alone(self, now: float, ends_at: float, level: float) -> bool:
-        """After a restart: whether the light is somewhere on its way still."""
+        """After a restart: whether the light is somewhere on its way still, or at
+        full, as a lamp is that had no power."""
         goal = self.level_at(now, ends_at)
-        if goal is None or self.level is None:
+        if goal is None or self.level is None or level >= FULL - SLACK / 2:
             return True
         return min(goal, self.level) - SLACK <= level <= max(goal, self.level) + SLACK
 
