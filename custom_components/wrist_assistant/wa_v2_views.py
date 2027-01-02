@@ -380,6 +380,7 @@ class _OpContext:
         body: dict[str, Any],
         *,
         status: int = 200,
+        compress: bool = True,
     ) -> Response:
         """Serialize JSON, sign it, return with X-WA-Ts/X-WA-Sig headers.
 
@@ -391,13 +392,15 @@ class _OpContext:
         Response is gzipped when the client supports it and the body is large
         enough to benefit. Signing happens against the un-gzipped JSON bytes
         because watchOS URLSession decompresses transparently before the watch
-        verifies; signing the wire bytes would never verify.
+        verifies; signing the wire bytes would never verify. ``compress=False``
+        is for a picture: it gets little smaller, and that would hold up Home
+        Assistant for a tenth of a second and more.
         """
         json_bytes = orjson.dumps(
             body, default=str, option=orjson.OPT_NON_STR_KEYS
         )
         accept_encoding = self.request.headers.get("Accept-Encoding", "")
-        gzip_ok = "gzip" in accept_encoding and len(json_bytes) > 256
+        gzip_ok = compress and "gzip" in accept_encoding and len(json_bytes) > 256
 
         ts = int(time.time())
         sig = sign_response(
@@ -2703,7 +2706,7 @@ async def _frame_op(ctx: _OpContext, run: Any) -> Response:
         return ctx.signed_json(
             {"ok": False, "error": err.code, "message": err.message}, status=_FRAME_STATUS.get(err.code, 400)
         )
-    return ctx.signed_json({"ok": True, **reply})
+    return ctx.signed_json({"ok": True, **reply}, compress="jpeg" not in reply)
 
 
 async def _op_frame_folders(ctx: _OpContext) -> Response:

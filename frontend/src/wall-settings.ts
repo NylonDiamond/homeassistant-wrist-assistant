@@ -53,6 +53,8 @@ export interface PictureFolder {
   count: number;
 }
 
+/** Home Assistant names no more than these (`MAX_FOLDERS` in frame_pictures.py). */
+const MOST_FOLDERS = 200;
 const PREFIX = "media-source://media_source/";
 
 /** "Photos / 2024" of a folder that is not in the list. */
@@ -77,7 +79,7 @@ export class WallFolders {
     this.asking = true;
     if (anew) this.changed();
     try {
-      const reply = await hass.connection.sendMessagePromise<{ folders: PictureFolder[] }>({ type: "wrist_assistant/frame_folders" });
+      const reply = await hass.connection.sendMessagePromise<{ folders: PictureFolder[] }>({ type: "wrist_assistant/frame_folders", ...(anew ? { anew } : {}) });
       this.folders = reply.folders;
       this.failed = false;
     } catch {
@@ -98,6 +100,7 @@ export class WallFolders {
     const note = this.failed ? "The folders could not be read."
       : this.folders === undefined ? "Looking for folders with photos"
       : folders.length === 0 ? "No folder in Home Assistant's media has photos yet. Put some there with Media in Home Assistant's sidebar, in a folder of their own."
+      : isGone && folders.length >= MOST_FOLDERS ? "There are more folders than this list shows. The one you picked is not in it."
       : isGone ? "The folder you picked has no photos now, or is gone. The clock shows its evening sky." : undefined;
     const row = (f: PictureFolder) => {
       const depth = f.name.split(" / ").length - 1, on = f.id === value;

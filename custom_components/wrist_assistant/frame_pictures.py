@@ -5,7 +5,8 @@ the wall (app repo ``docs/ipad_hub_plan_2027-01.md``, section 5; capability
 Three signed ops, and ``frame_folders`` over the panel's WebSocket:
 
 * ``frame_folders`` ``{}``: ``{"folders": [{"id", "name", "count"}]}``, every
-  folder with a picture in it or below it, at most :data:`MAX_FOLDERS`. An id is
+  folder with a picture in it or below it, at most :data:`MAX_FOLDERS`, those
+  nearest to the top first when there are more. An id is
   the folder's ``media-source://media_source/...``, what the setting keeps.
 * ``frame_list`` ``{source}``: ``{"rev", "pictures": [{"id"}]}``, those of the
   folder and of the folders in it, the newest file first, at most
@@ -26,7 +27,8 @@ file that is opened is not a link. Hidden files, and the small copies a NAS
 keeps beside its pictures, are left out.
 
 Files and pictures are read in worker threads, one picture at a time for each
-device and two at a time in all.
+device and one at a time in all: a large one takes a few hundred megabytes, and
+Home Assistant may run on a small computer.
 """
 
 from __future__ import annotations
@@ -67,9 +69,15 @@ FRESH_FOR = 30.0
 MAX_SIDE = 2400
 MIN_SIDE = 200
 MAX_BYTES = 40 * 1024 * 1024
-# A JPEG is read at half its size or less, the others whole.
+# A JPEG is read at half its size or less. One that comes in passes
+# (progressive) is held whole while it is read, and so is every other kind. With
+# these limits none took over 300 MB when it was measured.
 MAX_JPEG_PIXELS = 110_000_000
+MAX_PROGRESSIVE_PIXELS = 50_000_000
+MAX_PRINT_PIXELS = 24_000_000
 MAX_PIXELS = 42_000_000
+MAX_OTHER_PIXELS = 25_000_000
+MAX_WEBP_PIXELS = 14_000_000
 QUALITY = 85
 
 # What is remembered: the lists of so many people, so many for each.
@@ -181,7 +189,9 @@ class _Look:
                             continue
             except OSError:
                 continue
-            stack += sorted(deeper, reverse=True)
+            # The last name is looked at first: folders are mostly named by year
+            # or day, and a look that ends early has the newest then.
+            stack += sorted(deeper)
 
 
 def find_folders(media_dirs: Mapping[str, str]) -> list[dict[str, Any]]:
@@ -189,6 +199,7 @@ def find_folders(media_dirs: Mapping[str, str]) -> list[dict[str, Any]]:
     have. Runs in a worker thread."""
     look = _Look()
     out: list[dict[str, Any]] = []
+    depths: list[int] = []
     for name, base in media_dirs.items():
         if "/" in name or not isinstance(base, str):
             continue
@@ -204,7 +215,13 @@ def find_folders(media_dirs: Mapping[str, str]) -> list[dict[str, Any]]:
                 "name": " / ".join(parts) if parts else whole,
                 "count": count,
             })
-    return out[:MAX_FOLDERS]
+            depths.append(len(parts))
+    if len(out) <= MAX_FOLDERS:
+        return out
+    # A folder for each day must not leave out the other years, or the next
+    # media folder: those at the top are kept.
+    kept = sorted(range(len(out)), key=depths.__getitem__)[:MAX_FOLDERS]
+    return [out[at] for at in sorted(kept)]
 
 
 def find_pictures(source: Any, media_dirs: Mapping[str, str]) -> list[Found]:
@@ -283,7 +300,13 @@ def draw(data: bytes, side: int) -> tuple[bytes, str | None]:
         with Image.open(io.BytesIO(data), formats=FORMATS) as opened:
             # A second picture in the same file (an iPhone's depth) is not read.
             is_jpeg = opened.format in ("JPEG", "MPO")
-            if opened.width * opened.height > (MAX_JPEG_PIXELS if is_jpeg else MAX_PIXELS):
+            most = MAX_WEBP_PIXELS if opened.format == "WEBP" else MAX_OTHER_PIXELS
+            if is_jpeg:
+                most = MAX_JPEG_PIXELS
+                if opened.info.get("progressive"):
+                    # Made for print it has four colors, each as large as the picture.
+                    most = MAX_PRINT_PIXELS if opened.mode == "CMYK" else MAX_PROGRESSIVE_PIXELS
+            if opened.width * opened.height > most:
                 raise FrameError("no_picture", "this picture is too large")
             exif = opened.getexif()
             at, turned = _taken(exif), exif.get(0x0112)
@@ -357,7 +380,7 @@ class FramePictures:
         self._lists: dict[str, tuple[float, list[Found]]] = {}
         self._folders: tuple[float, list[dict[str, Any]]] | None = None
         self._looks = asyncio.Lock()
-        self._drawing = asyncio.Semaphore(2)
+        self._drawing = asyncio.Semaphore(1)
         self._turns: dict[str, asyncio.Lock] = {}
         self._waiting: dict[str, int] = {}
 
@@ -365,10 +388,11 @@ class FramePictures:
         if not await self._may_see(user_id):
             raise FrameError("not_permitted", "this user may not see the home's pictures")
 
-    async def async_folders(self, user_id: str | None) -> dict[str, Any]:
+    async def async_folders(self, user_id: str | None, anew: bool = False) -> dict[str, Any]:
+        """``anew``: somebody just put pictures there and asks for another look."""
         await self._checked(user_id)
         async with self._looks:
-            if self._folders is None or self._now() - self._folders[0] > FRESH_FOR:
+            if anew or self._folders is None or self._now() - self._folders[0] > FRESH_FOR:
                 found = await self._in_thread(find_folders, dict(self._media_dirs()))
                 self._folders = (self._now(), found)
             return {"folders": self._folders[1]}

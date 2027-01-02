@@ -84,6 +84,27 @@ def test_every_folder_with_pictures_and_how_many(frame, media) -> None:
     ]
 
 
+def test_many_folders_keep_every_year_and_the_next_media_folder(frame, media, tmp_path) -> None:
+    for year in range(2017, 2027):
+        for day in range(1, 31):
+            _picture(media / f"{year}/{year}-01-{day:02}/a.jpg", (4, 4))
+    _picture(tmp_path / "nas" / "Trip" / "a.jpg")
+    got = [one["id"].removeprefix(frame.PREFIX) for one in frame.find_folders({"local": str(media), "nas": str(tmp_path / "nas")})]
+    assert len(got) == frame.MAX_FOLDERS
+    assert {f"local/{year}" for year in range(2017, 2027)} | {"local", "nas", "nas/Trip"} <= set(got)
+    # Each one still stands under the folder it is in.
+    assert got.index("local/2017") < got.index("local/2017/2017-01-01") < got.index("local/2018") < got.index("nas")
+
+
+def test_look_again_looks_again(frame, media) -> None:
+    home = _home(frame, media)
+    assert asyncio.run(home.async_folders(None))["folders"] == []
+    _picture(media / "Photos/a.jpg")
+    assert asyncio.run(home.async_folders(None))["folders"] == []
+    assert len(asyncio.run(home.async_folders(None, anew=True))["folders"]) == 2
+    assert len(asyncio.run(home.async_folders(None))["folders"]) == 2
+
+
 def test_no_media_folder_and_an_empty_one(frame, media, tmp_path) -> None:
     assert asyncio.run(_home(frame, media).async_folders(None)) == {"folders": []}
     assert asyncio.run(_home(frame, tmp_path / "gone").async_folders(None)) == {"folders": []}
@@ -117,6 +138,17 @@ def test_at_most_500(frame, media) -> None:
         os.link(media / "Photos/one.jpg", media / f"Photos/{n}.jpg")
     got = asyncio.run(_home(frame, media).async_list(PHOTOS, None))
     assert len(got["pictures"]) == frame.MAX_PICTURES
+
+
+def test_a_look_that_ends_early_has_the_newest_years(frame, media, monkeypatch) -> None:
+    for year in range(2017, 2027):
+        for n in range(10):
+            _picture(media / f"Photos/{year}/{n}.jpg", (4, 4), at=year * 1000 + n)
+    monkeypatch.setattr(frame, "MAX_ENTRIES", 45)
+    home = _home(frame, media)
+    got = asyncio.run(home.async_list(PHOTOS, None))["pictures"]
+    first = home._given[None][PHOTOS][got[0]["id"]]
+    assert first.path.endswith("/2026/9.jpg") and len(got) < 100
 
 
 def test_an_empty_folder_has_no_pictures_and_a_missing_one_is_not_found(frame, media) -> None:
@@ -280,11 +312,21 @@ def test_huge_ones(frame, media, monkeypatch) -> None:
     _picture(media / "Photos/a.png", (400, 400))
     home = _home(frame, media)
     one = asyncio.run(home.async_list(PHOTOS, None))["pictures"][0]["id"]
-    monkeypatch.setattr(frame, "MAX_PIXELS", 400 * 399)
+    monkeypatch.setattr(frame, "MAX_OTHER_PIXELS", 400 * 399)
     assert _refused(frame, home.async_picture(one, None, None, "PAD")) == "no_picture"
     monkeypatch.undo()
     monkeypatch.setattr(frame, "MAX_BYTES", 50)
     assert _refused(frame, home.async_picture(one, None, None, "PAD")) == "no_picture"
+
+
+def test_one_that_comes_in_passes_has_a_limit_of_its_own(frame, media, monkeypatch) -> None:
+    _picture(media / "Photos/a.jpg", (400, 400), at=2000, progressive=True)
+    _picture(media / "Photos/b.jpg", (400, 400), at=1000)
+    home = _home(frame, media)
+    passes, plain = (one["id"] for one in asyncio.run(home.async_list(PHOTOS, None))["pictures"])
+    monkeypatch.setattr(frame, "MAX_PROGRESSIVE_PIXELS", 400 * 399)
+    assert _refused(frame, home.async_picture(passes, None, None, "PAD")) == "no_picture"
+    assert "jpeg" in asyncio.run(home.async_picture(plain, None, None, "PAD"))
 
 
 def test_a_file_that_became_a_link_or_went(frame, media) -> None:
@@ -382,9 +424,15 @@ def test_the_signed_ops(frame, media, monkeypatch) -> None:
     monkeypatch.setattr(frame, "frame_pictures", lambda _hass: home)
     ops = _ops(frame, home)
 
+    compressed: list[bool] = []
+
+    def signed(body, status=200, compress=True):
+        compressed.append(compress)
+        return body, status
+
     def ask(op: str, user: str = "alex", **payload: Any) -> tuple[dict[str, Any], int]:
         ctx = types.SimpleNamespace(
-            hass=None, user_id=user, watch_id="PAD", payload=payload, signed_json=lambda body, status=200: (body, status)
+            hass=None, user_id=user, watch_id="PAD", payload=payload, signed_json=signed
         )
         return asyncio.run(ops[f"_op_{op}"](ctx))
 
@@ -393,6 +441,7 @@ def test_the_signed_ops(frame, media, monkeypatch) -> None:
     assert (status, body["ok"], len(body["pictures"])) == (200, True, 1)
     body, status = ask("frame_picture", id=body["pictures"][0]["id"], width=1200)
     assert status == 200 and body["ok"] and set(body) == {"ok", "jpeg"}
+    assert compressed == [True, True, False]
     body, status = ask("frame_picture", id="x")
     assert (status, body["ok"], body["error"]) == (409, False, "not_found")
     assert ask("frame_folders", user="sam")[0]["error"] == "not_permitted"
