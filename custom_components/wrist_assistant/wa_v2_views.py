@@ -2611,6 +2611,7 @@ _REWIND_STATUS = {
     "invalid": 400,
     "no_history": 409,
     "failed": 409,
+    "replaced": 409,
     "not_permitted": NOT_PERMITTED_STATUS,
 }
 
@@ -2623,7 +2624,7 @@ async def _op_rewind_get(ctx: _OpContext) -> Response:
     from .rewind import RewindError, async_rewind
 
     try:
-        reply = await async_rewind(ctx.hass, ctx.payload, ctx.user_id)
+        reply = await async_rewind(ctx.hass, ctx.payload, ctx.user_id, ctx.watch_id)
     except RewindError as err:
         return ctx.signed_json(
             {"ok": False, "error": err.code, "message": str(err)},

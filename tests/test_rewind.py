@@ -4,11 +4,13 @@ draws, thinning, marks and where people were.
 
 from __future__ import annotations
 
+import asyncio
 import importlib
 import sys
 import types
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -127,12 +129,12 @@ def test_a_thing_drawn_the_same_all_day_has_one_row() -> None:
 
 def test_a_busy_thing_is_thinned_over_the_whole_day() -> None:
     rows = rw.build_rows("sensor.w", [(n * 10, str(n), {}) for n in range(DAY // 10)], 0, DAY)
-    thinned = rw.fit({"sensor.w": rows}, 0, DAY)["sensor.w"]
+    thinned = rw.thin_one(rows, 0, DAY)
     assert thinned[0] == rows[0] and thinned[-1] == rows[-1]
     assert 90 <= len(thinned) <= rw.MAX_READINGS
     assert max(b[0] - a[0] for a, b in zip(thinned, thinned[1:])) < 2000
     doors = rw.build_rows("binary_sensor.d", [(n * 20, "on" if n % 2 else "off", {}) for n in range(4000)], 0, DAY)
-    thinned = rw.fit({"binary_sensor.d": doors}, 0, DAY)["binary_sensor.d"]
+    thinned = rw.thin_one(doors, 0, DAY)
     assert len(thinned) <= rw.MAX_ROWS and thinned[-1][1] == doors[-1][1]
     # Each row still says something new.
     assert all(a[1] != b[1] for a, b in zip(thinned, thinned[1:]))
@@ -142,7 +144,7 @@ def test_a_house_of_200_busy_things_stays_small() -> None:
     import gzip
     import json
 
-    rows = [(n * 60, "on" if n % 2 else "off", None) for n in range(1440)]
+    rows = rw.thin_one([(n * 60, "on" if n % 2 else "off", None) for n in range(1440)], 0, DAY)
     quiet = [(0, "off", None), (500, "on", None)]
     fitted = rw.fit({**{f"light.n{n}": rows for n in range(199)}, "lock.quiet": quiet}, 0, DAY)
     assert sum(map(len, fitted.values())) <= rw.MAX_TOTAL
@@ -216,6 +218,133 @@ def test_a_room_counts_only_at_home() -> None:
         [0, "Kitchen", "kitchen"], [50, "Living Room", "living_room"], [100, "away"], [300, "Kitchen", "kitchen"], [350, "home"],
     ]
     assert rw.spans([], rooms, AREAS, 500) == []
+
+
+# ── reading the recorder ──────────────────────────────────────────────
+
+START = datetime(2026, 12, 30, 7, 0, tzinfo=UTC)
+
+
+class _Recorder:
+    """A recorder whose things all change every two minutes, and that counts
+    what is asked of it."""
+
+    def __init__(self, monkeypatch) -> None:
+        self.batches: list[list[str]] = []
+        self.running = self.most = 0
+        monkeypatch.setattr(rw, "_states", self.states)
+
+    @staticmethod
+    def changes(item: str) -> list[tuple[float, str, dict]]:
+        def state(n: int) -> str:
+            if item.startswith("sensor."):
+                return f"{n % 50}.5"
+            if item.startswith("person."):
+                return "home" if n // 90 % 2 else "not_home"
+            return "on" if n % 2 else "off"
+
+        # The first is from before the day.
+        return [(START.timestamp() + 120 * n - 60, state(n), {"brightness": n % 255}) for n in range(720)]
+
+    def states(self, _hass, _start, _end, entity_ids, attributes):
+        self.batches.append(list(entity_ids))
+        assert all((rw.domain_of(item) in rw.ATTRIBUTE_DOMAINS) is attributes for item in entity_ids)
+        return {
+            item: [
+                SimpleNamespace(last_updated=datetime.fromtimestamp(at, UTC), state=state, attributes=found)
+                for at, state, found in self.changes(item)
+            ]
+            for item in entity_ids if item != "lock.silent"
+        }
+
+    async def run(self, function, *args):
+        self.running += 1
+        self.most = max(self.most, self.running)
+        await asyncio.sleep(0)
+        try:
+            return function(*args)
+        finally:
+            self.running -= 1
+
+
+def _asked(count: int = 45) -> rw.DayAsked:
+    things = [f"{kind}.n{n}" for n in range(count) for kind in ("sensor", "light", "binary_sensor")]
+    return rw.DayAsked(
+        START, START + timedelta(days=1), [*things, "lock.silent"], {"sensor.n3"}, ["person.ann", "sensor.n1"],
+        {**{item: (item, "door") for item in things}, "person.ann": ("Ann", None)},
+    )
+
+
+def test_a_day_read_in_parts_is_the_day_read_at_once(monkeypatch) -> None:
+    recorder, asked = _Recorder(monkeypatch), _asked()
+    read = asyncio.run(rw.Reads().read(recorder.run, None, asked, "phone"))
+    assert max(map(len, recorder.batches)) == rw.BATCH
+    assert sorted(item for batch in recorder.batches for item in batch) == sorted({*asked.entity_ids, *asked.tracks})
+
+    first, last = asked.start.timestamp(), asked.end.timestamp()
+    rows = {
+        item: rw.build_rows(
+            item, [(at, state, found if item.startswith("light.") else {}) for at, state, found in recorder.changes(item)],
+            first, last, item in asked.still,
+        )
+        for item in [*asked.entity_ids, "person.ann"] if item != "lock.silent"
+    }
+    # Each thing keeps no more than its own limit, and says what it said whole.
+    assert read.things == {item: rw.thin_one(rows[item], first, last) for item in asked.entity_ids if item in rows}
+    assert max(map(len, read.things.values())) <= rw.MAX_ROWS < len(rows["light.n0"])
+    assert read.tracks == {item: rw.thin(rows[item], rw.MAX_ROWS, first, last) for item in asked.tracks}
+    # Marks come from every change, also one that thinning leaves out.
+    marks = [mark for item, (name, kind) in asked.names.items() for mark in rw.thing_marks(item, name, kind, rows[item])]
+    assert marks and rw.pick_marks(read.marks) == rw.pick_marks(marks)
+
+
+def test_one_day_is_read_at_a_time(monkeypatch) -> None:
+    recorder = _Recorder(monkeypatch)
+
+    async def three():
+        reads = rw.Reads()
+        # Two requests with no device known never end each other.
+        return await asyncio.gather(*(reads.read(recorder.run, None, _asked(8), device) for device in ("phone", None, None)))
+
+    assert [len(read.things) for read in asyncio.run(three())] == [24, 24, 24]
+    assert recorder.most == 1
+
+
+def test_a_newer_request_of_a_device_ends_its_older_ones(monkeypatch) -> None:
+    recorder = _Recorder(monkeypatch)
+    reads = rw.Reads()
+
+    async def quick():
+        started = asyncio.create_task(reads.read(recorder.run, None, _asked(), "phone"))
+        while not recorder.batches:
+            await asyncio.sleep(0)
+        # The day before, twice more, and an iPad beside it.
+        return await asyncio.gather(
+            started, *(reads.read(recorder.run, None, _asked(8), device) for device in ("phone", "pad", "phone")),
+            return_exceptions=True,
+        )
+
+    first, second, pad, newest = asyncio.run(quick())
+    assert [first.code, second.code] == ["replaced", "replaced"]
+    assert len(pad.things) == len(newest.things) == 24
+    # The first stopped part way, the second read nothing.
+    assert len(recorder.batches) < len(_asked().batches()) + 2 * len(_asked(8).batches())
+    assert recorder.most == 1 and not reads._newest
+
+
+def test_a_read_that_fails_lets_the_next_one_in(monkeypatch) -> None:
+    recorder = _Recorder(monkeypatch)
+    reads = rw.Reads()
+
+    async def broken(*_args):
+        raise OSError("no database")
+
+    async def both():
+        with pytest.raises(OSError):
+            await reads.read(broken, None, _asked(8), "phone")
+        return await reads.read(recorder.run, None, _asked(8), "phone")
+
+    assert len(asyncio.run(both()).things) == 24
 
 
 # ── the sun ───────────────────────────────────────────────────────────

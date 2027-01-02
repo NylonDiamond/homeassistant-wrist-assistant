@@ -27,22 +27,31 @@ watch says so (Bermuda and the like: a sensor of the same device as one of the
 person's trackers, whose state is an area): ``where`` is then the area's name,
 with its ``area_id``.
 
-The history is the recorder's, read in the recorder's own executor. Only what
-the user of the device may read is answered.
+The history is the recorder's, read in the recorder's own executor: one day at
+a time for the whole home, ``BATCH`` things at once, each batch thinned before
+the next is read, so a busy home never has a whole day in memory (``Reads``). A
+device that asks for another day no longer waits for the one before, which is
+then refused with ``replaced``. Only what the user of the device may read is
+answered.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
-from functools import partial
 from typing import Any
 
 _LOGGER = logging.getLogger(__name__)
 
+DATA_KEY = "wrist_assistant_rewind"
+
 MAX_ENTITIES = 200
+# So many things are read from the recorder at once.
+BATCH = 20
 # A day is at most 25 hours long.
 MAX_HOURS = 25
 # The rows one thing may have, one whose state is a number, and all together.
@@ -262,13 +271,15 @@ def is_reading(rows: Iterable[Row]) -> bool:
     return bool(known) and all(short_reading(state)[1] for state in known)
 
 
+def thin_one(rows: list[Row], start: float, end: float) -> list[Row]:
+    """A thing within its own limit."""
+    return thin(rows, MAX_READINGS if is_reading(rows) else MAX_ROWS, start, end)
+
+
 def fit(things: Mapping[str, list[Row]], start: float, end: float, total: int = MAX_TOTAL) -> dict[str, list[Row]]:
-    """Every thing within its own limit, and all within ``total``: the busiest
-    give way first."""
-    out = {
-        entity_id: thin(rows, MAX_READINGS if is_reading(rows) else MAX_ROWS, start, end)
-        for entity_id, rows in things.items()
-    }
+    """All things, each within its own limit already (``thin_one``), within
+    ``total`` together: the busiest give way first."""
+    out = dict(things)
     limit = MAX_ROWS
     while limit > 1 and sum(len(rows) for rows in out.values()) > total:
         limit = limit * 3 // 4
@@ -391,14 +402,11 @@ def spans(rows: Iterable[Row], room_rows: Iterable[Row], areas: Mapping[str, tup
 # ── on a real Home Assistant ──────────────────────────────────────────
 
 
-def _states(hass: Any, start: datetime, end: datetime, entity_ids: list[str], attributes: bool) -> dict[str, list[tuple[float, str, Mapping[str, Any]]]]:
-    """Each thing's recorded states with their times. Runs in the recorder's
-    executor."""
+def _states(hass: Any, start: datetime, end: datetime, entity_ids: list[str], attributes: bool) -> dict[str, list[Any]]:
+    """Each thing's recorded states. Runs in the recorder's executor."""
     from homeassistant.components.recorder.history import get_significant_states
 
-    if not entity_ids:
-        return {}
-    found = get_significant_states(
+    return dict(get_significant_states(
         hass,
         start,
         end,
@@ -407,11 +415,7 @@ def _states(hass: Any, start: datetime, end: datetime, entity_ids: list[str], at
         significant_changes_only=not attributes,
         minimal_response=False,
         no_attributes=not attributes,
-    )
-    return {
-        entity_id: [(state.last_updated.timestamp(), state.state, state.attributes if attributes else {}) for state in states]
-        for entity_id, states in found.items()
-    }
+    ))
 
 
 def _sun(place: Callable[[datetime], tuple[float, float]] | None, start: float, end: float) -> list[list[float]]:
@@ -430,33 +434,97 @@ def _sun(place: Callable[[datetime], tuple[float, float]] | None, start: float, 
         at = min(at + SUN_STEP, end)
 
 
-def _read(
-    hass: Any,
-    start: datetime,
-    end: datetime,
-    entity_ids: list[str],
-    still: set[str],
-    extra: list[str],
-    sun_place: Callable[[datetime], tuple[float, float]] | None,
-    day_end: datetime,
-) -> tuple[dict[str, list[Row]], list[list[float]]]:
-    """Everything that takes time, in the recorder's executor."""
-    both = list(dict.fromkeys([*entity_ids, *extra]))
-    rich = [item for item in both if domain_of(item) in ATTRIBUTE_DOMAINS]
-    plain = [item for item in both if domain_of(item) not in ATTRIBUTE_DOMAINS]
-    found = {**_states(hass, start, end, rich, True), **_states(hass, start, end, plain, False)}
-    first, last = start.timestamp(), end.timestamp()
-    rows = {
-        entity_id: build_rows(entity_id, found[entity_id], first, last, entity_id in still)
-        for entity_id in both
-        if found.get(entity_id)
-    }
+def _sun_or_none(place: Callable[[datetime], tuple[float, float]] | None, start: float, end: float) -> list[list[float]]:
     try:
-        sun = _sun(sun_place, first, day_end.timestamp())
+        return _sun(place, start, end)
     except Exception as err:  # noqa: BLE001 (near the poles the sun's hours do not exist)
         _LOGGER.debug("No sun for the day: %s", err)
-        sun = []
-    return rows, sun
+        return []
+
+
+@dataclass(frozen=True)
+class DayAsked:
+    """What to read of a day. ``names`` has the name and the device class of
+    each thing that can have marks, ``tracks`` the people and their room
+    sensors."""
+
+    start: datetime
+    end: datetime
+    entity_ids: list[str]
+    still: set[str]
+    tracks: list[str]
+    names: dict[str, tuple[str, Any]]
+
+    def batches(self) -> list[tuple[list[str], bool]]:
+        """The things in parts, and whether a part's attributes are read."""
+        every = list(dict.fromkeys([*self.entity_ids, *self.tracks]))
+        out: list[tuple[list[str], bool]] = []
+        for rich in (True, False):
+            part = [item for item in every if (domain_of(item) in ATTRIBUTE_DOMAINS) is rich]
+            out.extend((part[at:at + BATCH], rich) for at in range(0, len(part), BATCH))
+        return out
+
+
+@dataclass
+class DayRead:
+    """What is kept of a day: rows within each thing's own limit, and every
+    mark, which is made from all the rows."""
+
+    things: dict[str, list[Row]] = field(default_factory=dict)
+    tracks: dict[str, list[Row]] = field(default_factory=dict)
+    marks: list[tuple[int, dict[str, Any]]] = field(default_factory=list)
+
+
+def _read_batch(hass: Any, asked: DayAsked, entity_ids: list[str], attributes: bool) -> DayRead:
+    """One part of a day, thinned. Runs in the recorder's executor."""
+    found = _states(hass, asked.start, asked.end, entity_ids, attributes)
+    first, last = asked.start.timestamp(), asked.end.timestamp()
+    wanted, tracks = set(asked.entity_ids), set(asked.tracks)
+    read = DayRead()
+    for item in entity_ids:
+        states = found.pop(item, None)
+        if not states:
+            continue
+        changes = (
+            (state.last_updated.timestamp(), state.state, state.attributes if attributes else {}) for state in states
+        )
+        rows = build_rows(item, changes, first, last, item in asked.still)
+        if item in asked.names:
+            read.marks.extend(thing_marks(item, *asked.names[item], rows))
+        if item in wanted:
+            read.things[item] = thin_one(rows, first, last)
+        if item in tracks:
+            read.tracks[item] = thin(rows, MAX_ROWS, first, last)
+    return read
+
+
+class Reads:
+    """One day is read at a time for the whole home. A device plays one day,
+    so its newest request ends the ones before it, waiting or half read."""
+
+    def __init__(self) -> None:
+        self._lock = asyncio.Lock()
+        self._newest: dict[str, object] = {}
+
+    async def read(self, run: Callable[..., Awaitable[DayRead]], hass: Any, asked: DayAsked, device_id: str | None) -> DayRead:
+        """``run`` runs a function in the recorder's executor."""
+        turn = object()
+        if device_id is not None:
+            self._newest[device_id] = turn
+        whole = DayRead()
+        try:
+            async with self._lock:
+                for entity_ids, attributes in asked.batches():
+                    if device_id is not None and self._newest.get(device_id) is not turn:
+                        raise RewindError("replaced", "This device asked for another day.")
+                    part = await run(_read_batch, hass, asked, entity_ids, attributes)
+                    whole.things.update(part.things)
+                    whole.tracks.update(part.tracks)
+                    whole.marks.extend(part.marks)
+        finally:
+            if device_id is not None and self._newest.get(device_id) is turn:
+                del self._newest[device_id]
+        return whole
 
 
 def _room_sensors(hass: Any, person: Any, areas: Mapping[str, tuple[str, str]], may_read: Callable[[str], bool]) -> list[str]:
@@ -523,7 +591,9 @@ def _name(hass: Any, entity_id: str) -> str:
     return name if isinstance(name, str) and name.strip() else entity_id
 
 
-async def async_rewind(hass: Any, payload: Mapping[str, Any], user_id: str | None) -> dict[str, Any]:
+async def async_rewind(
+    hass: Any, payload: Mapping[str, Any], user_id: str | None, device_id: str | None = None
+) -> dict[str, Any]:
     """The ``rewind_get`` reply's fields beside ``ok``."""
     from homeassistant.auth.permissions.const import POLICY_READ
     from homeassistant.util import dt as dt_util
@@ -558,32 +628,34 @@ async def async_rewind(hass: Any, payload: Mapping[str, Any], user_id: str | Non
     # A room sensor has no unit, and each of its changes counts.
     still.difference_update(extra)
 
+    names = {
+        item: (_name(hass, item), attributes[item].get("device_class") if item in attributes else None)
+        for item in dict.fromkeys([*entity_ids, *(person.entity_id for person in people)])
+    }
+    asked_for = DayAsked(start, min(end, now), entity_ids, still, extra, names)
+
     try:
         from homeassistant.components.recorder import get_instance
 
         recorder = get_instance(hass)
-        rows, sun = await recorder.async_add_executor_job(
-            partial(_read, hass, start, min(end, now), entity_ids, still, extra, _sun_place(hass), end)
-        )
+        reads = hass.data.setdefault(DATA_KEY, Reads())
+        read = await reads.read(recorder.async_add_executor_job, hass, asked_for, device_id)
+        sun = await recorder.async_add_executor_job(_sun_or_none, _sun_place(hass), start.timestamp(), end.timestamp())
+    except RewindError:
+        raise
     except Exception as err:  # noqa: BLE001 (the recorder's inner API may move)
         _LOGGER.warning("Could not read a day of history: %s", err)
         raise RewindError("failed", "Home Assistant could not read its history.") from err
 
-    marks: list[tuple[int, dict[str, Any]]] = []
-    for item in dict.fromkeys([*entity_ids, *(person.entity_id for person in people)]):
-        if item in rows:
-            device_class = attributes[item].get("device_class") if item in attributes else None
-            marks.extend(thing_marks(item, _name(hass, item), device_class, rows[item]))
-
     first, last = start.timestamp(), min(end, now).timestamp()
-    things = fit({item: rows[item] for item in entity_ids if item in rows}, first, last)
+    things = fit({item: read.things[item] for item in entity_ids if item in read.things}, first, last)
     faces = []
     for person in people:
-        room = [row for item in rooms[person.entity_id] for row in rows.get(item, [])]
+        room = [row for item in rooms[person.entity_id] for row in read.tracks.get(item, [])]
         face: dict[str, Any] = {
             "entity_id": person.entity_id,
             "name": _name(hass, person.entity_id),
-            "spans": spans(thin(rows.get(person.entity_id, []), MAX_ROWS, first, last), thin(room, MAX_ROWS, first, last), areas, last),
+            "spans": spans(read.tracks.get(person.entity_id, []), room, areas, last),
         }
         picture = person.attributes.get("entity_picture")
         if isinstance(picture, str) and picture:
@@ -597,7 +669,7 @@ async def async_rewind(hass: Any, payload: Mapping[str, Any], user_id: str | Non
         "now": int(now.timestamp()),
         "oldest": _oldest(recorder, now),
         "things": {item: [wire(row) for row in found] for item, found in things.items()},
-        "marks": pick_marks(marks),
+        "marks": pick_marks(read.marks),
         "people": faces,
         "sun": sun,
     }
