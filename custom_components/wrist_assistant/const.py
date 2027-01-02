@@ -139,6 +139,10 @@ class WristAssistantData:
     activity_contexts: Any = field(default=None)
     # Put it back (put_back.py): how things were before each signed change.
     put_back: Any = field(default=None)
+    # A photo you can control (photo_scene.py), and the lamps one at a time
+    # while a phone looks at them (photo_lamps.py).
+    photo_scenes: Any = field(default=None)
+    photo_lamps: Any = field(default=None)
     # Habits (habits_book.py): the days kept once an admin turned it on.
     habit_book: Any = field(default=None)
     # Doorbell (doorbell.py): who gets each doorbell's ring. None until setup
@@ -921,6 +925,10 @@ REWIND_CAPABILITY = "rewind"
 # An automation's last runs in plain words (automation_runs.py): the signed
 # `automation_runs` op. The apps show Last Runs only when they see this.
 AUTOMATION_RUNS_CAPABILITY = "automation_runs"
+# A photo you can control (photo_scene.py, app repo docs/night_plan_2027-01.md,
+# section 5): the signed `photo_scene_*` and `photo_lamps` ops. The apps offer to
+# make one only when they see this.
+PHOTO_SCENE_CAPABILITY = "photo_scene"
 # A routine tile's steps, run here (routine.py): the signed `routine_run`,
 # `routine_get` and `routine_undo` ops. Without it the device sends each step.
 ROUTINE_RUN_CAPABILITY = "routine_run"

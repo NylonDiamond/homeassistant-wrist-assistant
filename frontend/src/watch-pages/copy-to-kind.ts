@@ -519,7 +519,7 @@ export function shownOnText(owners: readonly string[], devices: readonly LinkDev
  * that fills itself has no tiles to add to, and a map page draws none. */
 export function tileTargets(library: Library, kind: DeviceKind, tiles: readonly WatchPageTile[], devices: readonly LinkDevice[]): TileTarget[] {
   return pagesOfKind(library, kind)
-    .filter((p) => !isJsonObject((p.item as WatchPage).dynamicConfig) && (p.item as WatchPage).mapPage !== true)
+    .filter((p) => !isJsonObject((p.item as WatchPage).dynamicConfig) && (p.item as WatchPage).mapPage !== true && (p.item as WatchPage).photoPage !== true)
     .map((p) => {
       const has = tiles.length > 0 && tiles.every((t) => watchOnceTile(p.item as WatchPage, tileEntityId(t)) !== undefined);
       return { itemId: p.id, name: p.name, off: has, where: has ? "Already there" : shownOnText(p.owners, devices) };

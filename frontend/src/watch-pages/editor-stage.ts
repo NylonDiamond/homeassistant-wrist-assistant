@@ -26,6 +26,8 @@ import {
   type WatchPage,
   type WatchPageTile,
   isMapWatchPage,
+  isPhotoWatchPage,
+  isPictureWatchPage,
   isSmartWatchPage,
   isVirtualTileKind,
   type WatchScreen,
@@ -40,6 +42,7 @@ import {
   watchPagesOf,
 } from "./model.js";
 import { WATCH_MAP_PAGE_WORDS } from "./map-page.js";
+import { WATCH_PHOTO_PAGE_WORDS } from "./photo-page.js";
 import { fitDrawnTile, fitPageRows, fitSmallestTile, fitsOnScreen, layoutOnFitRows } from "./fit-rows.js";
 import {
   type WatchPagePreviewInput,
@@ -189,7 +192,7 @@ export function renderStage(host: EditorStageHost, page: WatchPage, pages: reado
   const smart = isSmartWatchPage(page);
   // A map page is drawn, never edited, on the stage: its one tile moves
   // nowhere and is changed in the page's Map card.
-  const map = !smart && isMapWatchPage(page);
+  const map = !smart && isPictureWatchPage(page);
   const tiles = watchPageTiles(page).length;
   const config = readSmartConfig(page);
   const states = host.previewStates();
@@ -244,7 +247,7 @@ export function renderStage(host: EditorStageHost, page: WatchPage, pages: reado
   // while Help is on (the inspector's switch, `helpOn`).
   const status = upright ? UPRIGHT_TEXT
     : smart ? undefined
-    : map ? WATCH_MAP_PAGE_WORDS.stage
+    : map ? (isPhotoWatchPage(page) ? WATCH_PHOTO_PAGE_WORDS.stage : WATCH_MAP_PAGE_WORDS.stage)
     : asOnWatch ? `Shown as the ${phone ? host.phoneWord : "watch"} draws it: headers close up the rows below them. Turn off ${host.viewName} to edit.`
     : empty ? NO_TILES_TEXT
     : undefined;
@@ -424,7 +427,7 @@ function onDeviceClick(host: EditorStageHost, e: MouseEvent): void {
  * instead. */
 function renderScreenSettings(host: EditorStageHost, page: WatchPage, input: WatchPagePreviewInput, screen: WatchScreen): TemplateResult {
   const title = host.screenNames().join(", ") || atStart(screen === "watch" ? "watch" : host.phoneWord);
-  const status = isMapWatchPage(page) ? (screen === "watch" ? WATCH_MAP_PAGE_WORDS.watchDifference : WATCH_MAP_PAGE_WORDS.phoneDifference) : undefined;
+  const status = isPhotoWatchPage(page) ? WATCH_PHOTO_PAGE_WORDS.difference : isMapWatchPage(page) ? (screen === "watch" ? WATCH_MAP_PAGE_WORDS.watchDifference : WATCH_MAP_PAGE_WORDS.phoneDifference) : undefined;
   const fit = host.renderFitState(page, input, screen);
   const gap = host.renderTileGapChoice(page, screen);
   const options = status !== undefined || fit !== nothing || gap !== nothing;
@@ -617,13 +620,13 @@ export function editStage(host: EditorStageHost, page: WatchPage, input: WatchPa
 /** The dashed spots to add a tile in (`openSpots`). None where a tile cannot be
  * added: a smart page, a map page, or Watch view on. */
 function stageSpots(host: EditorStageHost, page: WatchPage): OpenSpot[] {
-  if (isSmartWatchPage(page) || isMapWatchPage(page) || host.editingOff(page)) return [];
+  if (isSmartWatchPage(page) || isPictureWatchPage(page) || host.editingOff(page)) return [];
   return openSpots(host.movePage(page), WATCH_EDITOR_MAX_ROWS);
 }
 
 /** The empty places with a minus: none where a tile cannot be moved. */
 function stageClosing(host: EditorStageHost, page: WatchPage): ClosingSpot[] {
-  if (isSmartWatchPage(page) || isMapWatchPage(page) || host.editingOff(page)) return [];
+  if (isSmartWatchPage(page) || isPictureWatchPage(page) || host.editingOff(page)) return [];
   return closingSpots(host.movePage(page));
 }
 

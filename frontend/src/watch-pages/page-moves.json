@@ -9,7 +9,7 @@
   "tallForBeside": { "iphone": 4, "watch": 5 },
   "kinds": {
     "divider": "header", "spacer": "spacer", "designer": "designer", "light": "light", "camera": "camera", "multicam": "camera",
-    "template": "template", "map": "map", "web": "map", "chart": "chart", "text_field": "text", "home_map": "homeMap"
+    "template": "template", "map": "map", "web": "map", "chart": "chart", "text_field": "text", "home_map": "homeMap", "photo_scene": "homeMap"
   },
   "controls": { "slider": "slider", "speaker": "slider", "steps": "steps", "player": "player", "search": "search", "favorites": "favorites" },
   "kindControls": { "climate.steps": "climate", "water_heater.steps": "climate", "humidifier.steps": "climate", "music_hub.player": "music" },

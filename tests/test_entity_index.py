@@ -95,3 +95,26 @@ def test_only_a_thing_that_came_went_or_was_renamed_drops_the_list(index):
     assert index.says_new_list(lamp, None)
     assert index.says_new_list(lamp, state("light.a", "Reading Lamp"))
     assert not index.says_new_list(lamp, state("light.a", "Lamp", brightness=3))
+
+
+def test_who_may_read_only_some_things_gets_only_their_areas(index):
+    found = run(
+        index,
+        [state("light.a", "Lamp"), state("light.b", "Desk"), state("scene.c", "Evening")],
+        {"light.a": entry(area_id="kitchen"), "light.b": entry(area_id="office")},
+    )
+    mine = index.readable(found, {"light.a", "scene.c"}.__contains__)
+    assert [row[0] for row in mine["entities"]] == ["scene.c", "light.a"]
+    assert mine["areas"] == [{"id": "kitchen", "name": "Kitchen", "floor": "Ground Floor"}]
+    assert index.readable(found, lambda _: False) == {"areas": [], "entities": []}
+    # The held list stays whole for the next one who asks.
+    assert len(found["areas"]) == 3 and len(found["entities"]) == 3
+
+
+def test_what_is_on_now(index):
+    states = {
+        "light.a": "on", "light.c": "off", "switch.a": "on", "cover.a": "open", "cover.b": "closed", "cover.c": "opening",
+        "lock.a": "locked", "lock.b": "unlocked", "lock.c": "jammed", "fan.a": "unavailable", "sensor.a": "on", "light.hidden": "on",
+    }
+    found = run(index, [state(one, one) for one in [*states, "light.gone"]], {"light.hidden": entry(hidden_by="user")})
+    assert index.on_now(found, states.get) == ["cover.a", "cover.c", "light.a", "lock.b", "lock.c", "switch.a"]
