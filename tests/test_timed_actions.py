@@ -1588,11 +1588,205 @@ def test_the_speakers_that_play_along_go_softer_too(env, is_restarted):
     if is_restarted:
         env.hooks.scheduled.clear()
         env.timers = env.new_timers()
-    _walk_to(env, NOW + 604)
+    _walk_to(env, NOW + 607)
     hall = _volumes_of(env, "media_player.hall")
     assert min(hall) < 0.06 and hall[-1] == 0.3 and _volumes_of(env, PLAYER)[-1] == 0.5
     assert env.hooks.attrs["media_player.bath"]["volume_level"] == 1.0
     assert "media_player.gone" not in {call[0] for call in env.hooks.data_calls}
+
+
+HALL = "media_player.hall"
+
+
+def _group(env, **start) -> None:
+    """A timer of 10 minutes on a player with the hall in its group. No volume may
+    go up on a speaker that plays."""
+    _player(env, volume_level=0.5, group_members=[PLAYER, HALL], media_title="Rain")
+    env.hooks.states[HALL] = "playing"
+    env.hooks.attrs[HALL] = {**env.hooks.attrs[PLAYER], "volume_level": 0.4}
+    env.hooks.ups = []
+    sends = env.hooks.call_with
+
+    async def send(entity_id, service, data, user_id):
+        is_up = data["volume_level"] > env.hooks.attrs[entity_id]["volume_level"]
+        if is_up and env.hooks.states[entity_id] == "playing":
+            env.hooks.ups.append(entity_id)
+        await sends(entity_id, service, data, user_id)
+
+    env.hooks.call_with = send
+    env.start(PLAYER, 10, "off", **start)
+    env.hooks.t = NOW + 479
+
+
+def _volume(env, entity: str = HALL) -> float:
+    return env.hooks.attrs[entity]["volume_level"]
+
+
+def _stops(env) -> list[str]:
+    return [entity for entity, _, _ in env.hooks.calls]
+
+
+@pytest.mark.parametrize("softer", [True, False])
+@pytest.mark.parametrize("now", [True, False])
+def test_a_speaker_of_the_group_that_plays_on_is_stopped_too(env, softer, now):
+    _group(env, softer=softer)
+    if now:
+        _walk_to(env, NOW + 560)
+        env.change(PLAYER, end="now")
+        end = NOW + 560
+    else:
+        end = NOW + 600
+    _walk_to(env, end + 2)
+    assert _stops(env) == [PLAYER]
+    _walk_to(env, end + 3)
+    assert env.hooks.calls[1:] == [(HALL, "media_stop", "u1")]
+    assert _volume(env) == 0.4 if not softer else _volume(env) < 0.3
+    _walk_to(env, end + 7)
+    assert _volume(env) == 0.4 and _volume(env, PLAYER) == 0.5
+    _walk_to(env, end + 500)
+    assert _stops(env) == [PLAYER, HALL] and env.hooks.ups == [] and not env.timers.follows(HALL)
+
+
+def test_a_speaker_that_can_only_pause_or_go_off(env):
+    _group(env)
+    env.hooks.attrs[HALL]["supported_features"] = TURN_OFF | VOLUME
+    _walk_to(env, NOW + 604)
+    assert env.hooks.calls[1:] == [(HALL, "turn_off", "u1")]
+
+
+def test_a_speaker_that_stops_with_its_group_is_not_stopped_again(env):
+    _group(env, softer=True)
+    _walk_to(env, NOW + 601)
+    _note(env, HALL, "paused")
+    _walk_to(env, NOW + 604)
+    assert _stops(env) == [PLAYER] and _volume(env) == 0.4
+
+
+def test_the_next_song_of_the_group_changes_nothing(env):
+    _group(env, softer=True)
+    _walk_to(env, NOW + 550)
+    for one in (PLAYER, HALL):
+        env.hooks.attrs[one]["media_title"] = "Wind"
+    _walk_to(env, NOW + 607)
+    assert _stops(env) == [PLAYER, HALL]
+
+
+@pytest.mark.parametrize("softer", [True, False])
+@pytest.mark.parametrize("how", ["out", "own group", "else", "by hand"])
+def test_a_speaker_somebody_took_is_left_alone(env, how, softer):
+    _group(env, softer=softer)
+    _walk_to(env, NOW + 541)
+    if how == "out":
+        env.hooks.attrs[PLAYER]["group_members"] = [PLAYER]
+    elif how == "own group":
+        env.hooks.attrs[HALL]["group_members"] = [HALL, "media_player.bath"]
+    elif how == "else" and softer:
+        env.hooks.attrs[HALL]["media_title"] = "News"
+    else:
+        # It stops with its group, and somebody starts it at once.
+        _walk_to(env, NOW + 601)
+        _note(env, HALL, "idle")
+        env.note(HALL, "playing", "idle", by_hand=True)
+    _walk_to(env, NOW + 1200)
+    assert _stops(env) == [PLAYER] and env.hooks.ups == []
+    if not softer:
+        assert _volume(env) == 0.4
+        return
+    assert _volume(env) < 0.3
+    # Its volume comes back at rest, also after a restart.
+    env.hooks.scheduled.clear()
+    env.timers = env.new_timers()
+    _walk_to(env, NOW + 1300)
+    assert _volume(env) < 0.3 and env.timers.follows(HALL)
+    _note(env, HALL, "idle")
+    _walk_to(env, NOW + 1305)
+    _note(env, HALL, "playing")
+    _walk_to(env, NOW + 1320)
+    assert _volume(env) < 0.3
+    _note(env, HALL, "idle")
+    _walk_to(env, NOW + 1331)
+    assert _volume(env) == 0.4 and env.hooks.ups == [] and not env.timers.follows(HALL)
+    assert "players" not in FakeStore.files[KEY]
+
+
+def test_a_speaker_that_will_not_stop_stays_soft(env):
+    _group(env, softer=True)
+    calls = env.hooks.call
+
+    async def deaf(entity_id, service, user_id):
+        await calls(entity_id, service, user_id)
+        if entity_id == HALL:
+            env.hooks.states[HALL] = "playing"
+
+    env.hooks.call = deaf
+    _walk_to(env, NOW + 2000)
+    assert _stops(env).count(HALL) == 4 and _volume(env) < 0.1 and env.hooks.ups == []
+    _note(env, HALL, "paused")
+    _walk_to(env, NOW + 2004)
+    assert _volume(env) == 0.4
+
+
+def test_what_plays_after_its_stop_is_somebodys(env):
+    _group(env, softer=True)
+    _walk_to(env, NOW + 603)
+    _note(env, HALL, "idle", "playing")
+    _note(env, HALL, "playing")
+    _walk_to(env, NOW + 2000)
+    assert _stops(env) == [PLAYER, HALL] and env.hooks.ups == []
+
+
+def test_a_speaker_that_is_away_is_stopped_when_it_is_back(env):
+    _group(env, softer=True)
+    _walk_to(env, NOW + 590)
+    env.hooks.states[HALL] = "unavailable"
+    _walk_to(env, NOW + 608)
+    _note(env, HALL, "playing")
+    _walk_to(env, NOW + 620)
+    _note(env, HALL, "idle", "playing")
+    _walk_to(env, NOW + 630)
+    assert _stops(env) == [PLAYER, HALL] and _volume(env) == 0.4 and env.hooks.ups == []
+
+
+def test_nobody_gets_louder_when_the_player_is_turned_down_or_paused(env):
+    _group(env, softer=True)
+    _walk_to(env, NOW + 541)
+    env.hooks.attrs[PLAYER]["volume_level"] = 0.01
+    _walk_to(env, NOW + 599)
+    assert _volume(env) < 0.3 and env.hooks.ups == []
+    _walk_to(env, NOW + 607)
+    assert _volume(env) == 0.4 and _volume(env, PLAYER) == 0.01 and env.hooks.ups == []
+
+
+def test_a_player_paused_by_hand_leaves_the_others_as_they_are(env):
+    _group(env, softer=True)
+    _walk_to(env, NOW + 541)
+    _note(env, PLAYER, "paused")
+    _walk_to(env, NOW + 700)
+    assert _stops(env) == [] and env.hooks.ups == [] and _volume(env) < 0.3 and _volume(env, PLAYER) == 0.5
+
+
+def test_a_volume_somebody_sets_after_the_end_stays(env):
+    _group(env, softer=True)
+    env.hooks.attrs[HALL]["supported_features"] = VOLUME
+    _walk_to(env, NOW + 700)
+    for level in (_volume(env), 0.2):
+        attrs = {**env.hooks.attrs[HALL], "volume_level": level}
+        env.hooks.attrs[HALL] = attrs
+        env.note(HALL, "playing", "playing", attrs=attrs)
+    _note(env, HALL, "paused")
+    _walk_to(env, NOW + 720)
+    assert _volume(env) == 0.2
+
+
+def test_the_next_timer_knows_the_full_volume_of_a_soft_speaker(env):
+    _group(env, softer=True)
+    _walk_to(env, NOW + 541)
+    _note(env, PLAYER, "paused")
+    _walk_to(env, NOW + 560)
+    _note(env, PLAYER, "playing")
+    env.start(PLAYER, 10, "off", softer=True)
+    _walk_to(env, NOW + 560 + 607)
+    assert _stops(env) == [PLAYER, HALL] and _volume(env) == 0.4 and env.hooks.ups == []
 
 
 def test_a_volume_somebody_set_meanwhile_stays(env):

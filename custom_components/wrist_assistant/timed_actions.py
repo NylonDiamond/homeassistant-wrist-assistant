@@ -84,7 +84,12 @@ comes to rest before that, ten seconds after for a player that is only idle
 (:data:`IDLE_S`, songs have a gap between them), so it never ends what
 something else started later. With ``softer`` its volume goes down over the last
 two minutes, and comes back once it has stopped; so do the speakers that play
-along with it (``others``), each from its own volume. A sound of the night goes round
+along with it (``others``), each from its own volume. The speakers of its group
+stop with it: each one that still plays a moment after it is stopped too, but not
+one that somebody took out of the group or started on something else (``After``).
+No volume goes up on a speaker that plays: one that plays on stays soft, and gets
+its volume back when it comes to rest, also after a restart. Only a timer that is
+cancelled or moved gives it back at once. A sound of the night goes round
 on repeat, which the app sets once it plays: a start with ``sound`` puts that
 back to off after the stop, so the next song does not go round too.
 
@@ -267,6 +272,8 @@ SOFTER_S = 120
 SOFTER_STEP_S = 10
 SOFTER_LEFT = 0.1
 VOLUME_BACK_S = 3
+# How long after each stop of a speaker of the group it is looked at again.
+_GROUP_WAITS = (VOLUME_BACK_S, *END_RETRY_DELAYS)
 # How far a volume may be from what was sent, for players that round it.
 _VOLUME_SLACK = 0.03
 # How long the context of a person's call rides on what the light says next, which
@@ -356,6 +363,10 @@ class Timer:
     # The same of the speakers that play along with it.
     others: dict[str, float] = field(default_factory=dict)
     others_sent: dict[str, float] = field(default_factory=dict)
+    # What each of them played at the last step, and which speakers stop with the
+    # player, found before its own stop. Not stored.
+    others_play: dict[str, Any] = field(default_factory=dict)
+    along: list[str] | None = None
     # A player that plays a sound of the night, and was not on repeat before it:
     # what goes round now does so for that sound.
     sound: bool = False
@@ -409,6 +420,22 @@ class Timer:
         it is as bright as it should be."""
         comes_up = self.fade is not None and not self.fade.is_out and self.fade.is_under_way
         return not comes_up and _is_at(self.entity_id, self.end, state)
+
+
+@dataclass
+class After:
+    """A player whose timer is over: one of the group that has to stop too, or one
+    that is softer than it was and waits until it no longer plays."""
+
+    user_id: str | None
+    # Its volume from before, None with nothing to give back, and the last one sent.
+    volume: float | None = None
+    sent: float | None = None
+    # Not stored. ``stops``: it is stopped if it still plays. ``said``: it said the
+    # last volume sent, so any other is somebody's.
+    stops: bool = False
+    tries: int = 0
+    said: bool = False
 
 
 def _domain(entity_id: str) -> str:
@@ -667,6 +694,9 @@ class TimedActions:
         # Players that are idle, and the next step of a softer end.
         self._idles: dict[str, Callable[[], None]] = {}
         self._fades: dict[str, Callable[[], None]] = {}
+        # Players with something to come after their timer, and the next look at each.
+        self._after: dict[str, After] = {}
+        self._looks: dict[str, Callable[[], None]] = {}
         # Lights a fade left faint, until they come on again, and the contexts of
         # the calls that asked a light for a level.
         self._kept: dict[str, Kept] = {}
@@ -687,6 +717,7 @@ class TimedActions:
             _LOGGER.warning("Could not read the timers; starting with none")
             data = None
         self._load_kept(data.get("lamps") if isinstance(data, dict) else None)
+        self._load_after(data.get("players") if isinstance(data, dict) else None)
         timers = data.get("timers") if isinstance(data, dict) else None
         if not isinstance(timers, dict):
             return
@@ -750,7 +781,7 @@ class TimedActions:
     def async_shutdown(self) -> None:
         """Cancel the scheduled endings; the timers stay on disk."""
         self._closed = True
-        for cancels in (self._cancels, self._retries, self._idles, self._fades):
+        for cancels in (self._cancels, self._retries, self._idles, self._fades, self._looks):
             for cancel in cancels.values():
                 cancel()
             cancels.clear()
@@ -787,8 +818,9 @@ class TimedActions:
     def follows(self, entity_id: str) -> bool:
         """Whether a change of the entity matters here: a timer runs on it,
         its end action runs, one that failed waits for its next try, or a fade
-        left it faint."""
-        return entity_id in self._timers or entity_id in self._kept or self._unfinished(entity_id) is not None
+        or a softer end left it faint."""
+        held = (self._timers, self._kept, self._after)
+        return any(entity_id in one for one in held) or self._unfinished(entity_id) is not None
 
     def _unfinished(self, entity_id: str) -> Timer | None:
         """The timer whose time is up and whose end is not done yet."""
@@ -882,6 +914,10 @@ class TimedActions:
                     self._timers[entity_id] = old
                     self._schedule(entity_id)
                 raise
+        if _domain(entity_id) == "media_player":
+            # What plays now has an end of its own.
+            for one in (entity_id, *(self._members(entity_id) or ())):
+                self._play_on(one)
         now = self._hooks.now()
         if ends_at is None:
             ends_at = float(round(now + minutes * 60))
@@ -1130,6 +1166,8 @@ class TimedActions:
         timer = self._timers.get(entity_id)
         if entity_id in self._kept:
             await self._note_kept(entity_id, state, before, attrs or {}, context_id, by_hand=by_hand)
+        if entity_id in self._after:
+            await self._note_after(entity_id, state, before, attrs or {}, attrs_before or {}, by_hand)
         fading = timer or self._unfinished(entity_id)
         if fading is not None and fading.fade is not None:
             if await self._note_fade(fading, state, before, attrs or {}, attrs_before or {}, by_hand):
@@ -1363,6 +1401,8 @@ class TimedActions:
             timer.fade.note(self._hooks.now(), timer.fade.end_look["brightness"])
             await self._light(entity_id, timer.fade.end_look, user_id)
             return
+        if timer.along is None:
+            timer.along = self._stops_along(timer)
         attrs = self._hooks.attributes_of(entity_id) or {}
         goes_round = timer.sound and attrs.get("repeat") == "one" and bool(_features(attrs) & _CAN_REPEAT)
         await self._hooks.call(entity_id, self._service(timer), user_id)
@@ -1413,22 +1453,63 @@ class TimedActions:
         least = whole * SOFTER_LEFT if sent is None else sent
         return least - _VOLUME_SLACK <= now <= whole + _VOLUME_SLACK
 
-    def _along(self, entity_id: str) -> dict[str, float]:
-        """The speakers that play along with a player, with their volumes."""
+    def _members(self, entity_id: str) -> list[str] | None:
+        """The speakers that play along with a player, None when it says nothing
+        of a group."""
         held = (self._hooks.attributes_of(entity_id) or {}).get("group_members")
-        members = held if isinstance(held, (list, tuple)) else ()
-        found = {one: self._volume(one) for one in members if isinstance(one, str) and one != entity_id}
-        return {one: volume for one, volume in found.items() if volume}
+        if not isinstance(held, (list, tuple)):
+            return None
+        return [one for one in held if isinstance(one, str) and one != entity_id and _domain(one) == "media_player"]
+
+    def _whole(self, entity_id: str) -> float | None:
+        """A player's volume before it goes softer. One that is soft from a timer
+        before has the volume it had then."""
+        now, after = self._volume(entity_id), self._after.get(entity_id)
+        if now is not None and after is not None and after.volume is not None:
+            self._forget_after(entity_id)
+            if self._is_own_volume(entity_id, after.volume, after.sent):
+                return after.volume
+        return now
+
+    def _plays(self, entity_id: str) -> Any:
+        attrs = self._hooks.attributes_of(entity_id) or {}
+        return attrs.get("media_title") or attrs.get("media_content_id")
+
+    def _is_out(self, timer: Timer, one: str) -> bool:
+        """Whether somebody took a speaker out of the timer's group, or started it
+        on something else. A song that changed changed on the whole group."""
+        members = self._members(timer.entity_id)
+        own = self._members(one)
+        if (members is not None and one not in members) or (own and timer.entity_id not in own):
+            return True
+        now, had = self._plays(one), timer.others_play.get(one)
+        return bool(now and had) and now not in (had, self._plays(timer.entity_id))
+
+    def _stops_along(self, timer: Timer) -> list[str]:
+        """The speakers that stop with the timer's player."""
+        if _domain(timer.entity_id) != "media_player":
+            return []
+        members = self._members(timer.entity_id)
+        return [one for one in (timer.others if members is None else members) if not self._is_out(timer, one)]
+
+    def _softer_level(self, entity_id: str, whole: float, share: float) -> float:
+        """One that is soft already does not get louder first."""
+        level, now = round(whole * share, 3), self._volume(entity_id)
+        return level if now is None else min(level, now)
 
     async def _soften_others(self, timer: Timer, share: float, is_over: Callable[[], bool]) -> None:
         for one, whole in list(timer.others.items()):
             if is_over():
                 return
+            if self._is_out(timer, one):
+                self._wait_for_rest(timer, [one])
+                continue
+            timer.others_play[one] = self._plays(one)
             if not self._is_own_volume(one, whole, timer.others_sent.get(one)):
                 # Somebody set another: it stays.
                 timer.others.pop(one, None)
                 continue
-            level = round(whole * share, 3)
+            level = self._softer_level(one, whole, share)
             try:
                 await self._hooks.call_with(one, "volume_set", {"volume_level": level}, timer.user_id)
                 timer.others_sent[one] = level
@@ -1450,11 +1531,12 @@ class TimedActions:
             return
         if not _is_at(entity_id, timer.end, self._hooks.state_of(entity_id)):
             if timer.volume is None:
-                timer.volume = self._volume(entity_id)
+                timer.volume = self._whole(entity_id)
                 if not timer.volume:
                     timer.volume, timer.softer = None, False
                     return
-                timer.others = self._along(entity_id)
+                found = {one: self._whole(one) for one in self._members(entity_id) or ()}
+                timer.others = {one: volume for one, volume in found.items() if volume}
                 # On disk, so a restart now still gives it back.
                 await self._save()
                 if is_over():
@@ -1462,11 +1544,11 @@ class TimedActions:
             elif not self._is_ours(timer):
                 # Somebody set another: it stays.
                 timer.volume, timer.sent, timer.softer = None, None, False
-                self._others_back(timer, 0)
+                self._wait_for_rest(timer, list(timer.others))
                 await self._save()
                 return
             share = max(SOFTER_LEFT, min(1.0, (left - SOFTER_STEP_S) / SOFTER_S))
-            level = round(timer.volume * share, 3)
+            level = self._softer_level(entity_id, timer.volume, share)
             try:
                 await self._hooks.call_with(entity_id, "volume_set", {"volume_level": level}, timer.user_id)
                 if not is_over():
@@ -1496,45 +1578,164 @@ class TimedActions:
                 new.others, new.others_sent = old.others, {}
                 return
             old.volume = None
-        self._volume_back(old, at_once=True)
+        self._volume_back(old, 0)
 
-    def _volume_back(self, timer: Timer, *, at_once: bool = False) -> None:
-        """Gives a player its volume back, a moment after it stopped so
-        nobody hears it."""
-        whole, entity_id = timer.volume, timer.entity_id
-        self._others_back(timer, 0 if at_once else VOLUME_BACK_S)
-        if whole is None:
-            return
-        ours = self._is_ours(timer)
-        timer.volume, timer.sent = None, None
-        if not ours:
-            return
-
-        async def back() -> None:
-            try:
-                await self._hooks.call_with(entity_id, "volume_set", {"volume_level": whole}, timer.user_id)
-            except TimedActionError:
-                _LOGGER.debug("The volume of %s could not go back", entity_id)
-
-        self._hooks.schedule(self._hooks.now() + (0 if at_once else VOLUME_BACK_S), back)
-
-    def _others_back(self, timer: Timer, wait: float) -> None:
+    def _volume_back(self, timer: Timer, wait: float) -> None:
+        """Gives a player and those that play along their volume back, also while
+        they play: somebody cancelled or moved the timer."""
         whole = {
-            one: volume for one, volume in timer.others.items()
-            if self._is_own_volume(one, volume, timer.others_sent.get(one))
+            one: volume for one, (volume, sent) in self._softened(timer).items()
+            if self._is_own_volume(one, volume, sent)
         }
-        timer.others, timer.others_sent = {}, {}
+        timer.volume, timer.sent, timer.others, timer.others_sent = None, None, {}, {}
         if not whole:
             return
 
         async def back() -> None:
             for one, volume in whole.items():
-                try:
-                    await self._hooks.call_with(one, "volume_set", {"volume_level": volume}, timer.user_id)
-                except TimedActionError:
-                    _LOGGER.debug("The volume of %s could not go back", one)
+                await self._send_volume(one, volume, timer.user_id)
 
         self._hooks.schedule(self._hooks.now() + wait, back)
+
+    async def _send_volume(self, entity_id: str, volume: float, user_id: str | None) -> None:
+        try:
+            await self._hooks.call_with(entity_id, "volume_set", {"volume_level": volume}, user_id)
+        except TimedActionError:
+            _LOGGER.debug("The volume of %s could not go back", entity_id)
+
+    @staticmethod
+    def _softened(timer: Timer) -> dict[str, tuple[float, float | None]]:
+        """Each player the timer made softer: its volume from before, and the last
+        one sent."""
+        out = {one: (volume, timer.others_sent.get(one)) for one, volume in timer.others.items()}
+        if timer.volume is not None:
+            out[timer.entity_id] = (timer.volume, timer.sent)
+        return out
+
+    # ── players after their timer ─────────────────────────────────────
+
+    def _wind_down(self, timer: Timer, reason: str) -> None:
+        """A player's timer is over. The speakers of its group stop too, unless it
+        came to rest before its time, and every volume goes back at rest."""
+        is_up = reason != REASON_ALREADY_THERE or self._hooks.now() >= timer.ends_at
+        stops = (self._stops_along(timer) if timer.along is None else timer.along) if is_up else []
+        self._wait_for_rest(timer, list(self._softened(timer)))
+        for one in stops:
+            self._after.setdefault(one, After(timer.user_id)).stops = True
+            self._look_at(one, VOLUME_BACK_S)
+
+    def _wait_for_rest(self, timer: Timer, players: list[str]) -> None:
+        """These get their volume back once they no longer play."""
+        softened = self._softened(timer)
+        for one in players:
+            volume, sent = softened[one]
+            if one == timer.entity_id:
+                timer.volume, timer.sent = None, None
+            else:
+                timer.others.pop(one, None)
+                timer.others_sent.pop(one, None)
+            if self._is_own_volume(one, volume, sent):
+                now = self._volume(one)
+                said = now is not None and sent is not None and abs(now - sent) <= _VOLUME_SLACK
+                self._after[one] = After(timer.user_id, volume, sent, said=said)
+                self._look_at(one, VOLUME_BACK_S)
+
+    def _look_at(self, entity_id: str, wait: float) -> None:
+        cancel = self._looks.pop(entity_id, None)
+        if cancel is not None:
+            cancel()
+        if self._closed:
+            return
+
+        async def look() -> None:
+            self._looks.pop(entity_id, None)
+            await self._look(entity_id)
+
+        self._looks[entity_id] = self._hooks.schedule(self._hooks.now() + wait, look)
+
+    async def _look(self, entity_id: str) -> None:
+        """At rest it gets its volume back. One that still plays is stopped, and
+        looked at again."""
+        after = self._after.get(entity_id)
+        if after is None:
+            return
+        state = self._hooks.state_of(entity_id)
+        is_away = state is None or state in _AWAY
+        if not is_away and _is_at(entity_id, "off", state):
+            self._forget_after(entity_id)
+            if after.volume is not None and self._is_own_volume(entity_id, after.volume, after.sent):
+                await self._send_volume(entity_id, after.volume, after.user_id)
+        elif after.stops and after.tries < len(_GROUP_WAITS):
+            after.tries += 1
+            service = _player_service(self._hooks.attributes_of(entity_id) or {})
+            if service is not None and not is_away:
+                try:
+                    await self._hooks.call(entity_id, service, after.user_id)
+                except TimedActionError as err:
+                    _LOGGER.info("%s could not stop with its group: %s", entity_id, err.message)
+            if self._after.get(entity_id) is after and after.stops:
+                self._look_at(entity_id, _GROUP_WAITS[after.tries - 1])
+        else:
+            self._play_on(entity_id)
+        await self._save()
+
+    async def _note_after(
+        self, entity_id: str, state: str | None, before: str | None, attrs: dict[str, Any], attrs_before: dict[str, Any],
+        by_hand: bool,
+    ) -> None:
+        """A player whose timer is over says something."""
+        after = self._after[entity_id]
+        if state is None or state in _AWAY:
+            return
+        now = _number(attrs.get("volume_level"))
+        if after.volume is not None and now is not None:
+            is_sent = after.sent is not None and abs(now - after.sent) <= _VOLUME_SLACK
+            if not is_sent and (after.said or not self._is_own_volume(entity_id, after.volume, after.sent)):
+                # Somebody set another: it stays.
+                after.volume = None
+                if not after.stops:
+                    self._forget_after(entity_id)
+                await self._save()
+                if not after.stops:
+                    return
+            after.said = after.said or is_sent
+        was_at = before is not None and _is_at(entity_id, "off", before)
+        if _is_at(entity_id, "off", state):
+            if state == before:
+                return
+            if after.tries:
+                # It stopped: what plays on it later is somebody's.
+                after.stops = False
+            if after.tries or not after.stops:
+                # Between two songs it is idle as well.
+                self._look_at(entity_id, VOLUME_BACK_S if after.tries or state != "idle" else IDLE_S)
+        elif after.stops and before in _AWAY:
+            self._look_at(entity_id, VOLUME_BACK_S)
+        elif by_hand and (was_at or attrs.get("media_title") != attrs_before.get("media_title")):
+            self._play_on(entity_id)
+
+    def _play_on(self, entity_id: str) -> None:
+        """It is not stopped any more. Still soft, it waits until it is at rest."""
+        after = self._after.get(entity_id)
+        if after is not None:
+            after.stops = False
+            if after.volume is None:
+                self._forget_after(entity_id)
+
+    def _forget_after(self, entity_id: str) -> None:
+        self._after.pop(entity_id, None)
+        cancel = self._looks.pop(entity_id, None)
+        if cancel is not None:
+            cancel()
+
+    def _load_after(self, players: Any) -> None:
+        for entity_id, raw in players.items() if isinstance(players, dict) else ():
+            volume = _number(raw.get("volume")) if isinstance(raw, dict) else None
+            if volume is None or _domain(entity_id) != "media_player":
+                continue
+            user_id = raw.get("user_id") if isinstance(raw.get("user_id"), str) else None
+            self._after[entity_id] = After(user_id, volume, _number(raw.get("sent")))
+            self._look_at(entity_id, IDLE_S)
 
     # ── a light that goes slowly (light_fade.py) ─────────────────────
 
@@ -1827,9 +2028,11 @@ class TimedActions:
         self._timers.pop(entity_id, None)
 
     def _ended(self, timer: Timer, reason: str) -> None:
-        # One that would not stop stays soft.
-        if reason != REASON_FAILED:
-            self._volume_back(timer)
+        if _domain(timer.entity_id) == "media_player":
+            if reason == REASON_CANCELLED:
+                self._volume_back(timer, VOLUME_BACK_S)
+            else:
+                self._wind_down(timer, reason)
         self._fade_over(timer, reason)
         self._hooks.fire_event({"entity_id": timer.entity_id, "end": timer.end, "reason": reason})
         for listener in list(self._end_listeners):
@@ -1844,6 +2047,11 @@ class TimedActions:
         }
         if self._kept:
             data["lamps"] = {entity_id: kept.as_dict() for entity_id, kept in sorted(self._kept.items())}
+        soft = {one: after for one, after in sorted(self._after.items()) if after.volume is not None}
+        if soft:
+            data["players"] = {
+                one: {"volume": after.volume, "sent": after.sent, "user_id": after.user_id} for one, after in soft.items()
+            }
         await self._store.async_save(data)
 
     async def _changed(self) -> None:
