@@ -435,6 +435,8 @@ def test_put_back_is_wired() -> None:
     for op in ("put_back_get", "put_back_do", "room_remember", "room_remembered", "room_put_back", "room_forget"):
         assert f'"{op}": _op_{op},' in views, op
     assert "put_back.note_context(context.id, self.user_id, self.watch_id)" in views
+    assert "put_back.drop_user(user_id)" in setup
+    assert "put_back.drop_device(watch_id)" in _function_source("__init__.py", "async_remove_config_entry_device")
 
 
 def test_home_check_is_wired() -> None:

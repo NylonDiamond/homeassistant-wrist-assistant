@@ -346,6 +346,16 @@ _NO_WAY_BACK = frozenset(
     }
 )
 _RUNS = frozenset({"script", "automation"})
+# What these do changes nothing in the home, or only tells somebody something.
+_TELLING = frozenset(
+    {
+        "notify", "tts", "persistent_notification", "assist_satellite", "logbook", "system_log", "logger", "recorder",
+        "todo", "shopping_list", "calendar", "weather", "conversation", "homeassistant", "group", "backup", "update",
+        "camera", "image", "history", "person", "zone", "frontend", "wrist_assistant",
+    }
+)
+# An integration's own action that only reads.
+_READS = ("get_", "search", "browse", "list_", "refresh", "update_entity")
 _STOPS = frozenset({"stop_cover", "stop_cover_tilt"})
 _GOALS: dict[tuple[str, str], Any] = {
     ("lock", "lock"): True, ("lock", "unlock"): False, ("lock", "open"): False,
@@ -357,8 +367,9 @@ def kind_of(domain: str, service: str) -> str | None:
     """What a service call is: ``note`` (its things are noted), ``scene``,
     ``any`` (on or off for things of any kind),
     ``run`` (a script or an automation: what it does is not noted),
-    ``blank`` (it changes something nothing takes back), ``stop`` (a cover
-    stands still where it is) or None (it changes nothing here)."""
+    ``blank`` (it changes something nothing takes back, as an integration's own
+    action may), ``stop`` (a cover stands still where it is) or None (it changes
+    nothing here)."""
     if service == "reload":
         return None
     if domain in ("homeassistant", "group"):
@@ -373,7 +384,9 @@ def kind_of(domain: str, service: str) -> str | None:
         return "stop"
     if domain == "media_player":
         return "note" if service in _MEDIA_NOTED else None if service in _MEDIA_ASKS else "blank"
-    return "note" if domain in DOMAINS else None
+    if domain in DOMAINS:
+        return "note"
+    return None if domain in _TELLING or service.startswith(_READS) else "blank"
 
 
 def goal_of(domain: str, service: str, data: Mapping[str, Any], was: Mapping[str, Any]) -> Any:
@@ -393,6 +406,47 @@ def goal_of(domain: str, service: str, data: Mapping[str, Any], was: Mapping[str
     if service == "turn_off":
         return False
     return not was.get("on") if service == "toggle" else None
+
+
+def wanted_of(domain: str, service: str, data: Mapping[str, Any]) -> Values:
+    """The values the call asks for, beside on and off. Empty when it only says
+    a step or a direction."""
+    out: Values = {}
+
+    def take(names: Mapping[str, str]) -> None:
+        for name, key in names.items():
+            if data.get(name) is not None:
+                out[key] = data[name]
+
+    if domain == "light" and service == "turn_on":
+        take({"brightness": "brightness", "effect": "effect"})
+        if (percent := _number(data.get("brightness_pct"))) is not None:
+            out["brightness"] = percent * 2.55
+        for name in _COLOR_SLACK:
+            if data.get(name) is not None and name != "white":
+                raw = data[name]
+                out["color"] = [name, list(raw) if isinstance(raw, (list, tuple)) else raw]
+    elif domain == "climate":
+        take({
+            "temperature": "temperature", "target_temp_low": "low", "target_temp_high": "high", "hvac_mode": "mode",
+            "fan_mode": "fan_mode", "preset_mode": "preset_mode", "swing_mode": "swing_mode", "humidity": "humidity",
+        })
+    elif domain == "media_player":
+        take({"volume_level": "volume", "is_volume_muted": "muted"})
+    elif domain == "cover":
+        take({"position": "position", "tilt_position": "tilt"})
+    elif domain == "fan":
+        take({key: key for key in ("percentage", "preset_mode", "oscillating", "direction")})
+    elif domain == "humidifier":
+        take({"humidity": "humidity", "mode": "mode"})
+    return out
+
+
+def has_reached(wanted: Mapping[str, Any], values: Mapping[str, Any]) -> bool:
+    """Whether the thing says what the call asked for."""
+    return bool(wanted) and wanted.keys() <= values.keys() and not any(
+        not _same(key, value, values[key]) for key, value in wanted.items()
+    )
 
 
 def changes_nothing(service: str, data: Mapping[str, Any], goal: Any, was: Mapping[str, Any]) -> bool:

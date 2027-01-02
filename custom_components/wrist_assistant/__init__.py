@@ -1571,6 +1571,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
 
     entry.async_on_unload(hass.bus.async_listen(EVENT_CALL_SERVICE, _note_before_call))
     entry.async_on_unload(hass.bus.async_listen(EVENT_STATE_CHANGED, _note_after_call))
+
+    @callback
+    def _put_back_user_removed(event: Event) -> None:
+        user_id = event.data.get("user_id")
+        if isinstance(user_id, str):
+            hass.async_create_task(put_back.drop_user(user_id))
+
+    entry.async_on_unload(hass.bus.async_listen("user_removed", _put_back_user_removed))
     coordinator.register_capability(PUT_BACK_CAPABILITY)
     # Rewind (rewind.py): reads the recorder when a map asks.
     coordinator.register_capability(REWIND_CAPABILITY)
@@ -2306,6 +2314,10 @@ async def async_remove_config_entry_device(
         live_activities = getattr(domain_data, "live_activities", None)
         if live_activities is not None:
             live_activities.drop_device(watch_id)
+        # And the rooms it had remembered, when it belongs to no user.
+        put_back = getattr(domain_data, "put_back", None)
+        if put_back is not None:
+            await put_back.drop_device(watch_id)
         # And what it chose for arriving home.
         from .arrival import arrivals
 
