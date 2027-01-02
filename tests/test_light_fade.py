@@ -17,9 +17,6 @@ from test_http_actions_store import FakeStore
 from test_timed_actions import KEY, NOW, FakeHooks, loaded_module
 
 LAMP = "light.bedroom"
-MINE = "ctx-timer"
-
-
 class Lamp:
     def __init__(self, level: int | None, **kw: Any) -> None:
         # What it gives now, and what it comes on with.
@@ -61,7 +58,7 @@ class House(FakeHooks):
         self.states[entity_id], self.attrs[entity_id] = state, attrs
         return state, attrs
 
-    def say(self, entity_id: str, *, by_hand: bool = False, context: str | None = None) -> None:
+    def say(self, entity_id: str, *, by_hand: bool = False) -> None:
         """The lamp reports how it is now."""
         before, attrs_before = self.states.get(entity_id), self.attrs.get(entity_id)
         state, attrs = self._write(entity_id)
@@ -69,7 +66,7 @@ class House(FakeHooks):
             self.levels[entity_id].append((self.t, self.lamps[entity_id].level))
             self.pending.append(
                 lambda: self.timers.async_note_state(
-                    entity_id, state, before, by_hand=by_hand, attrs=attrs, attrs_before=attrs_before, context_id=context
+                    entity_id, state, before, by_hand=by_hand, attrs=attrs, attrs_before=attrs_before
                 )
             )
 
@@ -81,11 +78,28 @@ class House(FakeHooks):
         lamp.level = level
         self.say(entity_id, **kw)
 
+    def _real(self, entity_id: str) -> list[str]:
+        held = self.attrs[entity_id].get("entity_id")
+        return [entity_id] if held is None else [lamp for one in held for lamp in self._real(one)]
+
+    def call_by_hand(self, service: str, entity_id: str = LAMP, **data: Any) -> None:
+        """Somebody calls it at Home Assistant: each lamp does it in its own time."""
+        self.timers.note_call(service, {**data, "entity_id": [entity_id]})
+        for one in self._real(entity_id):
+            lamp = self.lamps[one]
+            level = 0 if service == "turn_off" else data.get("brightness", lamp.memory)
+
+            async def arrive(one: str = one, level: int = level) -> None:
+                self.set(one, level, by_hand=True)
+
+            self.schedule(self.t + lamp.delay, arrive)
+
     async def _do(self, entity_id: str, service: str, data: dict[str, Any]) -> None:
         if self.fail_calls:
             raise self.mod.TimedActionError("failed", "no answer")
+        self.timers.note_call(service, {**data, "entity_id": entity_id}, is_timers=True)
         self.sent.append((self.t, entity_id, data.get("brightness") if service == "turn_on" else "off"))
-        for one in self.attrs[entity_id].get("entity_id", [entity_id]):
+        for one in self._real(entity_id):
             lamp = self.lamps[one]
             if lamp.away:
                 continue
@@ -94,12 +108,14 @@ class House(FakeHooks):
             async def arrive(one: str = one, level: int = level) -> None:
                 if "color_temp_kelvin" in data:
                     self.lamps[one].attrs |= {"color_temp_kelvin": data["color_temp_kelvin"], "color_mode": "color_temp"}
-                self.set(one, level, context=MINE)
+                self.set(one, level)
 
             if lamp.delay:
                 self.schedule(self.t + lamp.delay, arrive)
             else:
                 await arrive()
+        if self.at_call is not None:
+            self.at_call(entity_id)
 
     async def call(self, entity_id: str, service: str, user_id: str | None) -> None:
         await self._do(entity_id, service, {})
@@ -108,7 +124,7 @@ class House(FakeHooks):
         await self._do(entity_id, service, data)
 
     async def last_light(self, entity_id: str) -> dict[str, Any]:
-        return self.last
+        return self.last.get(entity_id, self.last)
 
     # The clock
 
@@ -290,7 +306,7 @@ def test_turned_off_by_hand_it_keeps_its_level_for_the_next_time(house):
     home.set(LAMP, 0, by_hand=True)
     home.run(900)
     assert home.reasons == ["already_there"] and home.states[LAMP] == "off"
-    home.set(LAMP, home.lamps[LAMP].memory)
+    home.call_by_hand("turn_on")
     home.run(5)
     assert home.level == 200
 
@@ -310,7 +326,7 @@ def test_after_a_restart_it_goes_on_where_it_should_be(house):
     home.run(199)
     assert home.states[LAMP] == "off" and home.reasons == ["time_up"]
     home.run(60)
-    home.set(LAMP, 3)
+    home.call_by_hand("turn_on")
     home.run(5)
     assert home.level == 200
 
@@ -319,13 +335,12 @@ def test_a_time_that_was_up_during_a_restart_turns_it_off_and_keeps_the_level(ho
     home = house(200)
     home.start(10)
     home.run(300)
-    faint = home.level
     home.timers.async_shutdown()
     home.t += 900
     home.restart()
     home.run(60)
     assert home.states[LAMP] == "off"
-    home.set(LAMP, faint)
+    home.call_by_hand("turn_on")
     home.run(5)
     assert home.level == 200
 
@@ -394,7 +409,7 @@ def _after_a_fade(home) -> None:
 def test_the_next_time_it_comes_on_as_bright_as_it_was(house):
     home = house(200)
     _after_a_fade(home)
-    home.set(LAMP, home.lamps[LAMP].memory)
+    home.call_by_hand("turn_on")
     home.run(5)
     assert home.level == 200
     assert "lamps" not in FakeStore.files[KEY]
@@ -412,7 +427,7 @@ def test_it_comes_on_as_bright_as_it_was_also_after_a_restart(house):
     home.restart()
     home.run(60)
     assert home.states[LAMP] == "off"
-    home.set(LAMP, 3)
+    home.call_by_hand("toggle")
     home.run(5)
     assert home.level == 200
 
@@ -420,18 +435,78 @@ def test_it_comes_on_as_bright_as_it_was_also_after_a_restart(house):
 def test_a_level_somebody_asks_for_stays_however_faint(house):
     home = house(200)
     _after_a_fade(home)
-    home.timers.note_call("turn_on", {"entity_id": [LAMP], "brightness_pct": 1}, "ctx-app")
-    home.set(LAMP, 3, by_hand=True, context="ctx-app")
+    home.call_by_hand("turn_on", brightness=3)
+    home.run(60)
+    assert home.level == 3
+    # And the next time, as it is theirs now.
+    home.call_by_hand("turn_off")
+    home.run(60)
+    home.call_by_hand("turn_on")
     home.run(60)
     assert home.level == 3
 
 
-def test_a_tap_on_its_tile_asks_for_no_level(house):
+@pytest.mark.parametrize("seconds", [0, 40])
+@pytest.mark.parametrize("level", [3, 8])
+def test_a_lamp_that_comes_on_without_a_call_is_left_as_it_is(house, seconds, level):
+    """A late word, a poll, the switch at the wall, a scene of the bridge."""
+    home = house(200)
+    home.start(10)
+    home.run(601 + seconds)
+    home.set(LAMP, level, by_hand=bool(seconds))
+    home.run(300)
+    assert home.level == level and home.sent[-1][2] == "off"
+    home.restart()
+    home.run(300)
+    assert home.level == level
+
+
+def test_a_call_long_before_it_comes_on_did_not_turn_it_on(house):
     home = house(200)
     _after_a_fade(home)
-    home.timers.note_call("turn_on", {"entity_id": [LAMP]}, "ctx-app")
-    home.set(LAMP, 3, by_hand=True, context="ctx-app")
+    home.timers.note_call("turn_on", {"entity_id": LAMP})
+    home.run(30)
+    home.set(LAMP, 3)
+    home.run(60)
+    assert home.level == 3
+
+
+def test_a_toggle_that_turns_it_off_asks_for_nothing(house):
+    home = house(200)
+    _after_a_fade(home)
+    home.set(LAMP, 3)
+    home.timers.note_call("toggle", {"entity_id": [LAMP]})
+    home.set(LAMP, 0)
     home.run(1)
+    home.set(LAMP, 3)
+    home.run(60)
+    assert home.level == 3
+
+
+def test_a_color_somebody_asks_for_is_not_undone(house):
+    home = house(200, modes=["color_temp"], attrs={"color_mode": "color_temp", "color_temp_kelvin": 4000})
+    _after_a_fade(home)
+    home.call_by_hand("turn_on", color_temp_kelvin=2200)
+    home.lamps[LAMP].attrs["color_temp_kelvin"] = 2200
+    home.run(5)
+    assert home.level == 200 and home.attrs[LAMP]["color_temp_kelvin"] == 2200
+
+
+def _highest_after(home, at: float, lamp: str = LAMP) -> int:
+    return max((level for when, level in home.levels[lamp] if when > at), default=0)
+
+
+@pytest.mark.parametrize("delay", [0, 4, 20])
+def test_on_at_seven_set_while_it_goes_out_leaves_the_night_dark(house, delay):
+    home = house(200, delay=delay)
+    home.start(60)
+    home.run(1800)
+    was = home.level
+    home.start(480, "on", fade=30)
+    at = home.t
+    home.run(450 * 60 - 5)
+    assert home.states[LAMP] == "off" and _highest_after(home, at) <= was
+    home.run(1805 + delay)
     assert home.level == 200
 
 
@@ -502,7 +577,7 @@ def test_now_turns_it_off_and_keeps_the_level(house):
     home.change(end="now")
     home.run(60)
     assert home.states[LAMP] == "off"
-    home.set(LAMP, home.lamps[LAMP].memory)
+    home.call_by_hand("turn_on")
     home.run(5)
     assert home.level == 200
 
@@ -576,11 +651,10 @@ def test_turned_off_while_it_comes_up_it_stays_off_and_is_itself_the_next_time(h
     home.last = {"brightness": 200}
     home.start(10, "on", fade=10)
     home.run(300)
-    faint = home.level
     home.set(LAMP, 0)
     home.run(600)
     assert home.states[LAMP] == "off" and home.reasons == ["changed"]
-    home.set(LAMP, faint)
+    home.call_by_hand("turn_on")
     home.run(5)
     assert home.level == 200
 
@@ -652,52 +726,186 @@ def test_a_short_time_is_all_of_the_way(house):
 # ── a group ───────────────────────────────────────────────────────────
 
 
-def _group(home) -> None:
+ALL, A, B = "light.all", "light.a", "light.b"
+
+
+def _groups(home) -> None:
     """A group's own state from its lamps, as Home Assistant makes it."""
-    plain = home._write
+    plain, say = home._write, home.say
+    groups = [one for one, lamp in home.lamps.items() if "entity_id" in lamp.attrs]
 
     def write(entity_id: str):
-        lit = [one for one in ("light.a", "light.b") if home.lamps[one].level > 0]
-        home.lamps["light.all"].level = round(sum(home.lamps[one].level for one in lit) / len(lit)) if lit else 0
+        if entity_id in groups:
+            lit = [home.lamps[one].level for one in home._real(entity_id) if home.lamps[one].level > 0]
+            home.lamps[entity_id].level = round(sum(lit) / len(lit)) if lit else 0
         return plain(entity_id)
-
-    home._write = write
-    say = home.say
 
     def both(entity_id: str, **kw: Any) -> None:
         say(entity_id, **kw)
-        if entity_id != "light.all":
-            say("light.all", **kw)
+        for one in groups if entity_id not in groups else ():
+            say(one, **kw)
 
-    home.say = both
-    home.say("light.all")
+    home._write, home.say = write, both
+    for one in groups:
+        home.say(one)
 
 
 def _lamps(a: int, b: int, **kw: Any) -> dict[str, Lamp]:
-    return {
-        "light.a": Lamp(a, **kw),
-        "light.b": Lamp(b),
-        "light.all": Lamp(0, attrs={"entity_id": ["light.a", "light.b"]}),
-    }
+    return {A: Lamp(a, **kw), B: Lamp(b, **kw), ALL: Lamp(0, attrs={"entity_id": [A, B]})}
 
 
-def test_a_group_is_called_as_one(house):
-    home = house(lamps=_lamps(200, 60, delay=4))
-    _group(home)
-    home.start(5, entity="light.all")
+def _never_rises(home, *lamps: str) -> bool:
+    return all(_falls([level for _, level in home.levels[one]]) for one in lamps)
+
+
+@pytest.mark.parametrize("delay", [0, 4])
+@pytest.mark.parametrize("is_restarted", [False, True])
+def test_each_lamp_of_a_group_goes_out_from_its_own_level_and_has_it_back(house, delay, is_restarted):
+    home = house(lamps=_lamps(248, 26, delay=delay))
+    _groups(home)
+    home.start(10, entity=ALL)
+    home.run(300)
+    assert abs(home.lamps[A].level - 124) <= 6 and abs(home.lamps[B].level - 13) <= 3
+    if is_restarted:
+        home.restart()
     home.run(310)
-    assert {one for _, one, _ in home.sent} == {"light.all"}
-    assert home.states["light.a"] == home.states["light.b"] == "off" and home.reasons == ["time_up"]
+    assert home.states[A] == home.states[B] == "off" and home.reasons == ["time_up"]
+    assert _never_rises(home, A, B) and home.levels[B][0][1] <= 26
+    # One by itself, and then the other: each has its own.
+    home.call_by_hand("turn_on", B)
+    home.run(60)
+    assert home.lamps[B].level == 26 and home.lamps[A].level == 0
+    home.call_by_hand("turn_off", ALL)
+    home.run(60)
+    home.call_by_hand("turn_on", ALL)
+    home.run(60)
+    assert home.lamps[A].level == 248 and home.lamps[B].level == 26
+
+
+def test_each_lamp_of_a_group_has_its_own_white_back(house):
+    home = house(lamps=_lamps(200, 100, modes=["color_temp"]))
+    for one, white in ((A, 4000), (B, 2700)):
+        home.lamps[one].attrs |= {"color_mode": "color_temp", "color_temp_kelvin": white}
+        home._write(one)
+    _groups(home)
+    home.start(10, entity=ALL)
+    home.run(300)
+    home.change(ALL, end="cancel")
+    home.run(20)
+    assert [(home.lamps[one].level, home.attrs[one]["color_temp_kelvin"]) for one in (A, B)] == [(200, 4000), (100, 2700)]
 
 
 def test_a_group_with_a_lamp_off_does_not_turn_that_on(house):
     home = house(lamps=_lamps(200, 0))
-    _group(home)
-    home.start(5, entity="light.all")
+    _groups(home)
+    home.start(5, entity=ALL)
     home.run(299)
-    assert home.levels["light.b"] == []
+    assert home.levels[B] == []
     home.run(1)
-    assert home.states["light.a"] == "off"
+    assert home.states[A] == "off"
+
+
+def test_a_group_in_a_group_is_its_real_lamps(house):
+    inner = Lamp(0, attrs={"entity_id": [A, B, "light.house"]})
+    home = house(lamps={A: Lamp(200), B: Lamp(0), "light.c": Lamp(100), "light.inner": inner, "light.house": Lamp(0)})
+    home.lamps["light.house"].attrs["entity_id"] = ["light.inner", "light.c", A]
+    home._real = lambda one: {"light.house": [A, B, "light.c"], "light.inner": [A, B]}.get(one, [one])
+    _groups(home)
+    home.start(5, entity="light.house")
+    home.run(295)
+    assert home.levels[B] == [] and {one for _, one, _ in home.sent} == {A, "light.c"}
+    home.run(10)
+    assert home.states[A] == home.states["light.c"] == "off"
+
+
+@pytest.mark.parametrize("delay", [0, 3])
+@pytest.mark.parametrize("entity", [ALL, LAMP])
+def test_off_in_the_middle_of_a_step_turns_nothing_on_again(house, delay, entity):
+    home = house(lamps=_lamps(200, 150, delay=delay) | {LAMP: Lamp(200, delay=delay)})
+    _groups(home)
+    home.start(10, entity=entity)
+    home.run(300)
+    calls = []
+
+    def off(one: str) -> None:
+        home.at_call = None
+        calls.append(one)
+        home.call_by_hand("turn_off", entity)
+
+    home.at_call = off
+    home.run(60)
+    at = home.t - 40
+    assert calls and home.reasons == ["already_there"]
+    assert all(home.states[one] == "off" and _highest_after(home, at, one) == 0 for one in home._real(entity))
+
+
+def test_a_group_that_comes_on_first_has_each_lamp_at_its_own_level(house):
+    home = house(lamps=_lamps(200, 40))
+    _groups(home)
+    home.start(10, entity=ALL)
+    home.run(700)
+    home.start(10, entity=ALL)
+    home.run(1)
+    assert home.lamps[A].level == 200 and home.lamps[B].level == 40
+    home.run(300)
+    assert abs(home.lamps[A].level - 100) <= 6 and abs(home.lamps[B].level - 20) <= 4
+    home.run(700)
+    home.call_by_hand("turn_on", ALL)
+    home.run(5)
+    assert home.lamps[A].level == 200 and home.lamps[B].level == 40
+
+
+def test_a_lamp_somebody_turns_off_leaves_the_others_their_way(house):
+    home = house(lamps=_lamps(200, 150))
+    _groups(home)
+    home.start(10, entity=ALL)
+    home.run(300)
+    home.call_by_hand("turn_off", B)
+    home.run(150)
+    assert home.states[B] == "off" and abs(home.lamps[A].level - 50) <= 5
+    home.run(160)
+    assert home.states[A] == "off" and home.reasons == ["time_up"]
+
+
+def test_a_level_somebody_gives_one_lamp_ends_it_for_the_group(house):
+    home = house(lamps=_lamps(200, 150))
+    _groups(home)
+    home.start(10, entity=ALL)
+    home.run(300)
+    home.call_by_hand("turn_on", B, brightness=255)
+    home.run(600)
+    assert home.lamps[B].level == 255 and 80 < home.lamps[A].level < 110 and home.reasons == ["changed"]
+
+
+def test_a_lamp_that_misses_its_first_on_comes_up_with_the_rest(house):
+    home = house(lamps=_lamps(0, 0))
+    home.last = {A: {"brightness": 200}, B: {"brightness": 60}}
+    _groups(home)
+    home.start(10, "on", entity=ALL, fade=10)
+    home.lamps[B].away = True
+    home.run(30)
+    home.lamps[B].away = False
+    home.run(270)
+    assert abs(home.lamps[A].level - 100) <= 5 and abs(home.lamps[B].level - 30) <= 4
+    home.run(301)
+    assert home.lamps[A].level == 200 and home.lamps[B].level == 60 and home.reasons == ["time_up"]
+
+
+def test_a_lamp_that_is_off_at_the_end_is_called_but_not_one_somebody_turned_off(house):
+    for by_hand in (False, True):
+        home = house(lamps=_lamps(0, 0))
+        home.last = {"brightness": 200}
+        _groups(home)
+        home.start(10, "on", entity=ALL, fade=10)
+        home.run(597)
+        if by_hand:
+            home.call_by_hand("turn_off", B)
+        else:
+            # It never took one of the calls.
+            home.lamps[B].level = 0
+            home._write(B)
+        home.run(5)
+        assert home.lamps[A].level == 200 and home.lamps[B].level == (0 if by_hand else 200)
 
 
 # ── what is asked and stored ─────────────────────────────────────────

@@ -15,9 +15,14 @@ Home Assistant, so all of it can be tested with a clock of its own.
   None of these is a person. So every level that was sent, or that the lamp said
   when it was sent one, is the fade's own for :data:`LATE_S`, give or take
   :data:`SLACK`. Any other level is somebody's.
+- **A group** is its real lamps, each with a fade of its own (``lamps``): each goes
+  from its own level, and has its own level and white back later.
 - **After it** a lamp would come on at one percent for ever, since most keep the
-  last level they had. :class:`Kept` holds the level from before until the lamp
-  comes on again.
+  last level they had. :class:`Kept` holds the level from before. It is given back
+  only when Home Assistant saw a call that turns the lamp on and names no level,
+  within :data:`ASKED_S`, and the lamp then says the faint level. A lamp that comes
+  on any other way stays as it is: a dim lamp harms nobody, a bright one at three in
+  the morning does.
 """
 
 from __future__ import annotations
@@ -45,8 +50,10 @@ USUAL_KELVIN = 2700
 COLOR_SLACK = 0.05
 COLOR_FROM = 26
 KELVIN_SLACK = 0.1
-# How long after it came on a lamp may take to say at what level.
+# How long a lamp that is told to come up may say first how it was last.
 SETTLES_S = 10.0
+# How long after a call a lamp that comes on did so because of it.
+ASKED_S = 10.0
 
 # The color modes that only go on and off, and those with a color of their own.
 _NO_LEVEL = frozenset({"onoff", "unknown"})
@@ -106,6 +113,14 @@ class Fade:
     is_fresh: bool = False
     # When a light on its way up was sent on.
     sent_on_at: float | None = None
+    # Somebody turned the lamp off meanwhile: it is not called any more.
+    is_left: bool = False
+    # The real lamps of a group, each on its own way. Empty for a lamp.
+    lamps: dict[str, Fade] = field(default_factory=dict)
+
+    def parts(self, entity_id: str) -> dict[str, Fade]:
+        """Each lamp that goes slowly, of the light the timer is on."""
+        return self.lamps or {entity_id: self}
 
     @property
     def is_out(self) -> bool:
@@ -122,6 +137,10 @@ class Fade:
             out["kelvin"] = list(self.kelvin)
         if self.white is not None:
             out["white"] = self.white
+        if self.is_left:
+            out["left"] = True
+        if self.lamps:
+            out["lamps"] = {one: part.as_dict() for one, part in self.lamps.items()}
         return out
 
     @classmethod
@@ -139,6 +158,12 @@ class Fade:
         white = number(raw.get("white"))
         fade.white = None if white is None else int(white)
         fade.is_fresh = fade.is_under_way
+        fade.is_left = raw.get("left") is True
+        lamps = raw.get("lamps")
+        for one, held in lamps.items() if isinstance(lamps, dict) else ():
+            part = cls.from_dict(held, end)
+            if part is not None:
+                fade.lamps[one] = part
         return fade
 
     @property
@@ -165,6 +190,8 @@ class Fade:
 
     def turn_to(self, now: float, ended_at: float) -> None:
         """Its time was changed: it goes on from where it is now."""
+        for part in self.lamps.values():
+            part.turn_to(now, ended_at)
         if self.since is None:
             return
         level, white = self.level_at(now, ended_at), self.kelvin_at(now, ended_at)
@@ -260,10 +287,9 @@ class Kept:
     last: int
     kelvin: int | None = None
     user_id: str | None = None
-    # When it went out, and when it came on and had not said its level yet. Not
-    # stored.
+    # When it went out, and when a call turned it on and named no level. Not stored.
     out_at: float | None = None
-    lit_at: float | None = None
+    asked_at: float | None = None
 
     def as_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"whole": self.whole, "last": self.last, "user_id": self.user_id}
