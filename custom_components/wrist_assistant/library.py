@@ -727,6 +727,11 @@ def is_pad_page(page: Mapping[str, Any]) -> bool:
     return _whole(page.get(COLUMNS_KEY)) == PAD_COLUMNS
 
 
+def is_one_picture(page: Mapping[str, Any]) -> bool:
+    """A page that is one map or one photo, with no place for tiles."""
+    return page.get("mapPage") is True or page.get("photoPage") is True
+
+
 def _with_columns(page: dict[str, Any], device_kind: str) -> dict[str, Any]:
     """``page`` with ``columns`` as a page of ``device_kind`` has it."""
     if device_kind == IPAD_KIND:
@@ -3586,7 +3591,7 @@ def _filled(page: dict[str, Any]) -> dict[str, Any]:
 
     items = page["items"]
     page = {**page, **PAD_LOOK}
-    if page.get("mapPage") is True or page.get("photoPage") is True:
+    if is_one_picture(page):
         whole = {"col": 0, "row": 0, "colSpan": PAD_COLUMNS, "rowSpan": _PAD_ROWS}
         return {**page, "items": [_set_geometry(tile, whole) for tile in items[:1]] + items[1:]}
     return {**page, "items": pad_items([_with_place(tile) for tile in items])}

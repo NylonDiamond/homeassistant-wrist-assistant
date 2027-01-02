@@ -7,9 +7,10 @@ What a scene is, is in ``photo_scene.py``; the lamps one at a time in
 - ``photo_scene_list {}``: ``{"scenes": [{"id", "name", "kind", "rev", "mine",
   "lit", "dark"?, "size", "shown"}]}``, the person's own and those on a page of
   the device. ``shown`` says whether any page has it.
-- ``photo_scene_get {"id", "have"?}``: ``{"scene", "rev", "mine"}``, or
-  ``{"unchanged": true, "rev"}`` when ``have`` is that revision.
-- ``photo_scene_put {"scene", "base"}``: ``{"rev"}``; ``conflict`` names the
+- ``photo_scene_get {"id", "have"?, "mark"?}``: ``{"scene", "rev", "mark",
+  "mine"}``, or ``{"unchanged": true, "rev"}`` when ``have`` is that revision and
+  ``mark`` the one that came with it.
+- ``photo_scene_put {"scene", "base"}``: ``{"rev", "mark"}``; ``conflict`` names the
   ``rev`` there is, ``no_picture`` the ``pictures`` that did not arrive.
 - ``photo_scene_picture {"id", "picture"}``: the JPEG's bytes.
 - ``photo_scene_picture_put {"id", "data", "light"?: true}``: ``{"picture"}``, its
@@ -42,7 +43,7 @@ from homeassistant.components.websocket_api import ActiveConnection
 from homeassistant.core import HomeAssistant, callback
 
 from .const import DOMAIN
-from .library import PAD_LOOK, new_item_id
+from .library import PAD_LOOK, is_one_picture, new_item_id
 from .map_page import _PAGE_KEYS as _MAP_PAGE_KEYS
 from .page_editor_ops import _Call, _Refused
 from .page_keys import with_required
@@ -52,6 +53,7 @@ from .photo_scene import (
     check_crop,
     entities_of,
     holds,
+    mark_of,
     new_tile,
     next_row,
     tile_entity_id,
@@ -153,13 +155,14 @@ async def op_get(ctx: Any) -> dict[str, Any]:
     from homeassistant.auth.permissions.const import POLICY_READ
 
     row = _readable(ctx, ctx.payload.get("id"))
-    if ctx.payload.get("have") == row["rev"]:
-        return {"unchanged": True, "rev": row["rev"]}
     scene, mine = row["scene"], row["owner"] == _me(ctx)
     if not mine:
         may_read = _may(await _user(ctx), POLICY_READ)
         scene = {**scene, "spots": [spot for spot in scene["spots"] if all(map(may_read, entities_of(spot)))]}
-    return {"scene": scene, "rev": row["rev"], "mine": mine}
+    mark = mark_of(scene)
+    if ctx.payload.get("have") == row["rev"] and ctx.payload.get("mark") == mark:
+        return {"unchanged": True, "rev": row["rev"]}
+    return {"scene": scene, "rev": row["rev"], "mark": mark, "mine": mine}
 
 
 @_op
@@ -168,7 +171,7 @@ async def op_put(ctx: Any) -> dict[str, Any]:
 
     may_read = _may(await _user(ctx), POLICY_READ)
     row = await _part(ctx, "photo_scenes").async_put(ctx.payload.get("scene"), ctx.payload.get("base"), _me(ctx), may_read)
-    return {"rev": row["rev"]}
+    return {"rev": row["rev"], "mark": mark_of(row["scene"])}
 
 
 @_op
@@ -223,7 +226,7 @@ def _tile_on(call: _Call, scene: dict[str, Any], crop: list[float] | None) -> tu
     page = held["page"]
     if crop is None and holds(page, scene["id"]):
         return page["id"], True
-    if page.get("photoPage") is True or page.get("mapPage") is True:
+    if is_one_picture(page):
         raise _Refused("not_for_tiles", "That page is one picture. Pick another page.")
     _edit(call, held, {"add": [new_tile(scene, new_item_id(), held["device_kind"], next_row(page), crop)]})
     return page["id"], False

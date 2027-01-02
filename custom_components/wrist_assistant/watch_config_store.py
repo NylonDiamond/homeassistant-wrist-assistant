@@ -254,6 +254,7 @@ from .library import (
     give_pages,
     held_renames,
     hold_renames,
+    is_one_picture,
     is_pad_page,
     item_revision,
     kind_shown,
@@ -5231,7 +5232,8 @@ class WatchConfigStore:
     def device_pages(self, owner_watch_id: str) -> list[dict[str, Any]]:
         """The library pages of one device, in its order: ``{"item_id",
         "page_id", "device_kind", "name", "icon", "hidden", "revision",
-        "tiles": <how many>, "owners": [every device that has it]}``. Its
+        "tiles": <how many>, "one_picture": <a map or a photo, no place for
+        tiles>, "owners": [every device that has it]}``. Its
         system pages are no library pages."""
         self._check_library()
         self._check_available(owner_watch_id)
@@ -5251,6 +5253,7 @@ class WatchConfigStore:
                     "hidden": pick.get(HIDDEN_KEY) is True,
                     "revision": item_revision(self._library, "pages", pick["id"]),
                     "tiles": len(_tiles_by_id(page)),
+                    "one_picture": is_one_picture(page),
                     "owners": who[pick["id"]],
                 }
             )

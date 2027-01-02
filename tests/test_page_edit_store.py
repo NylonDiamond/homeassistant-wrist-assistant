@@ -317,11 +317,11 @@ def test_the_pages_of_a_device(env) -> None:
     assert env.store.device_pages(WATCH) == [
         {
             "item_id": HOME, "page_id": HOME, "device_kind": "watch", "name": "Home", "icon": None, "hidden": False,
-            "revision": 1, "tiles": 1, "owners": [WATCH],
+            "revision": 1, "tiles": 1, "one_picture": False, "owners": [WATCH],
         },
         {
             "item_id": DEN, "page_id": DEN, "device_kind": "watch", "name": "Den", "icon": None, "hidden": True,
-            "revision": 1, "tiles": 2, "owners": [WATCH, WATCH_2],
+            "revision": 1, "tiles": 2, "one_picture": False, "owners": [WATCH, WATCH_2],
         },
     ]
     assert env.store.device_pages(WATCH_3) == []

@@ -7,6 +7,10 @@ before the first one is touched, and they go back to it at the end, at Stop,
 :data:`SILENCE_S` after the phone was last heard of, when the integration
 unloads, and after a restart of Home Assistant that came in between.
 
+A slow lamp may still say "off" when it was told to come on, and come on later.
+So each one told to is noted, told to go off whatever it says, and owed until it
+came on and is as it was, or for :data:`LATE_S`.
+
 ``photo_lamps`` with a ``step``:
 
 - ``start`` with ``entity_ids``: notes them and turns them all off. Gives
@@ -51,6 +55,10 @@ OFF_S = 4.0
 ON_S = 3.0
 LEVEL_S = 1.5
 CALL_S = 6.0
+# A lamp told to come on that never said so may still do it this long after.
+LATE_S = 30.0
+# And one that came on late this long after: it was told twice, its level too.
+LATE_AGAIN_S = 3.0
 # A lamp that did not go back is asked again after these; one that cannot be
 # reached for as long as the last ones take.
 AGAIN_S = (2.0, 5.0, 15.0, 60.0, 300.0, 600.0, 1200.0, 1500.0)
@@ -78,6 +86,8 @@ class PhotoLamps:
         self._was: dict[str, Values] = {}
         # The level an off lamp came on with, until it has it again.
         self._level: dict[str, Values] = {}
+        # When each lamp was last told to come on, until it said it is.
+        self._told: dict[str, float] = {}
         self._watch: asyncio.Task[None] | None = None
         self._again: asyncio.Task[None] | None = None
 
@@ -194,15 +204,20 @@ class PhotoLamps:
             if device is not None:
                 if self._device is None:
                     # Home Assistant was first: it did it, or is still at it.
-                    return {"back": 0, "failed": [self._name(lamp) for lamp in self._was]}
+                    return {"back": 0, "failed": self._not_back()}
                 self._mine(device)
             count = len(self._was)
             self._device, self._parts = None, {}
             self._stop_watch()
             await self._put_back(list(self._was), context)
-            failed = [self._name(lamp) for lamp in self._was]
+            failed = self._not_back()
             self._go_on()
             return {"back": count - len(failed), "failed": failed}
+
+    def _not_back(self) -> list[str]:
+        """What says something else than it was. One that only may come on yet
+        is looked after without a word."""
+        return [self._name(lamp) for lamp in self._was if not self._is_back(lamp)]
 
     def _ids(self, raw: Any) -> list[str]:
         if raw is None:
@@ -222,34 +237,51 @@ class PhotoLamps:
         dark = sorted({lamp for held in self._parts.values() for lamp in held} - lit)
         await asyncio.gather(self._off(dark, context), self._on(sorted(lit), context))
 
+    def _is_on(self, lamp: str) -> bool:
+        return bool((self._values(lamp) or {}).get("on"))
+
+    def _hear_late(self) -> None:
+        """Of the lamps that had not said they came on, which say so now."""
+        for lamp, told in self._told.items():
+            if self._is_on(lamp):
+                self._told[lamp] = min(told, self._now() - LATE_S + LATE_AGAIN_S)
+
+    def _late(self, lamp: str) -> float:
+        """For how many seconds it may still come on; 0 when it will not."""
+        told = self._told.get(lamp)
+        return 0.0 if told is None else max(0.0, told + LATE_S - self._now())
+
     async def _off(self, lamps: list[str], context: Any) -> None:
-        on = [lamp for lamp in lamps if (self._values(lamp) or {}).get("on")]
+        on = [lamp for lamp in lamps if self._is_on(lamp) or self._late(lamp)]
         # First the level it comes on with next time.
-        levels = [lamp for lamp in on if lamp in self._level]
+        levels = [lamp for lamp in on if lamp in self._level and self._is_on(lamp)]
         await self._call([call for lamp in levels for call in self._level_back(lamp)], context)
         for lamp in levels:
             self._level.pop(lamp, None)
         await self._call([self._turn_off(lamp) for lamp in on], context)
-        await self._until(lambda: not any((self._values(lamp) or {}).get("on") for lamp in on), on, OFF_S)
+        await self._until(lambda: not any(map(self._is_on, on)), on, OFF_S)
         if levels:
             await self._save()
 
     async def _on(self, lamps: list[str], context: Any) -> None:
+        self._told.update(dict.fromkeys(lamps, self._now()))
         unknown = [
             lamp for lamp in lamps
             if lamp.startswith("light.") and not self._was.get(lamp, {}).get("on") and lamp not in self._level
-            and not (self._values(lamp) or {}).get("on")
+            and not self._is_on(lamp)
         ]
         if unknown:
             await self._call([("light", "turn_on", {"entity_id": lamp}) for lamp in unknown], context)
-            await self._until(lambda: all((self._values(lamp) or {}).get("on") for lamp in unknown), unknown, LEVEL_S)
+            await self._until(lambda: all(map(self._is_on, unknown)), unknown, LEVEL_S)
             for lamp in unknown:
                 values = self._values(lamp)
                 if values and values.get("on") and len(values) > 1:
                     self._level[lamp] = values
             await self._save()
         await self._call([self._full(lamp) for lamp in lamps], context)
-        await self._until(lambda: all((self._values(lamp) or {}).get("on") for lamp in lamps), lamps, ON_S)
+        await self._until(lambda: all(map(self._is_on, lamps)), lamps, ON_S)
+        for lamp in filter(self._is_on, lamps):
+            self._told.pop(lamp, None)
 
     def _full(self, lamp: str) -> tuple[str, str, dict[str, Any]]:
         domain = lamp.split(".", 1)[0]
@@ -273,7 +305,9 @@ class PhotoLamps:
     # ── the way back ──────────────────────────────────────────────────
 
     async def _put_back(self, lamps: list[str], context: Any) -> None:
-        """Each lamp as it was. What says it is so again is no longer owed."""
+        """Each lamp as it was. What says it is so again is no longer owed,
+        unless it may still come on."""
+        self._hear_late()
         there = [lamp for lamp in lamps if self._values(lamp) is not None]
         off = [lamp for lamp in there if not self._was[lamp].get("on")]
         on = [lamp for lamp in there if self._was[lamp].get("on")]
@@ -288,11 +322,14 @@ class PhotoLamps:
             ),
         )
         await self._until(lambda: all(self._is_back(lamp) for lamp in there), there, ON_S)
-        for lamp in there:
-            if self._is_back(lamp):
-                self._was.pop(lamp, None)
-                self._level.pop(lamp, None)
+        self._hear_late()
+        self._settle(there)
         await self._save()
+
+    def _settle(self, lamps: Iterable[str]) -> None:
+        for lamp in list(lamps):
+            if lamp in self._was and self._is_back(lamp) and not self._late(lamp):
+                self._forget(lamp)
 
     def _is_back(self, lamp: str) -> bool:
         now = self._values(lamp)
@@ -312,10 +349,12 @@ class PhotoLamps:
     async def _keep_trying(self) -> None:
         tries: dict[str, int] = {}
         for wait in AGAIN_S:
-            await asyncio.sleep(wait)
+            await self._wait(wait)
             async with self._lock:
                 if self._device is not None:
                     return
+                if not self._was:
+                    return await self._save()
                 for lamp in list(self._was):
                     if self._hass.states.get(lamp) is None:
                         # Renamed or removed.
@@ -323,7 +362,7 @@ class PhotoLamps:
                     elif self._values(lamp) is not None:
                         tries[lamp] = tries.get(lamp, 0) + 1
                 await self._put_back(list(self._was), self._context())
-                for lamp in [one for one, count in tries.items() if count >= TRIES_THERE]:
+                for lamp in [one for one, count in tries.items() if count >= TRIES_THERE and not self._late(one)]:
                     # It is there and says something else: that is its own doing.
                     self._forget(lamp)
                 await self._save()
@@ -332,12 +371,29 @@ class PhotoLamps:
         async with self._lock:
             if self._device is None:
                 _LOGGER.warning("These lamps could not be put back: %s", ", ".join(sorted(self._was)))
-                self._was, self._level = {}, {}
+                self._was, self._level, self._told = {}, {}, {}
                 await self._save()
 
+    async def _wait(self, seconds: float) -> None:
+        """Until the next try. A lamp that comes on late meanwhile goes back at
+        once, and one that did not for long enough is no longer owed."""
+        end = time.monotonic() + seconds
+        while (left := end - time.monotonic()) > 0:
+            self._settle(self._was)
+            late = {lamp: self._late(lamp) for lamp in self._was if self._late(lamp)}
+            if not late:
+                if self._was:
+                    await asyncio.sleep(left)
+                return
+            if await self._until(lambda: any(map(self._is_on, late)), late, min(left, *late.values()) + 0.01):
+                async with self._lock:
+                    if self._device is not None:
+                        return
+                    await self._put_back([lamp for lamp in late if lamp in self._was and self._is_on(lamp)], self._context())
+
     def _forget(self, lamp: str) -> None:
-        self._was.pop(lamp, None)
-        self._level.pop(lamp, None)
+        for held in (self._was, self._level, self._told):
+            held.pop(lamp, None)
 
     def _stop_again(self) -> None:
         if self._again is not None and self._again is not asyncio.current_task():
@@ -370,15 +426,16 @@ class PhotoLamps:
         else:
             await self._store.async_save({})
 
-    async def async_started(self) -> None:
-        """Home Assistant is up: what a restart cut off is put back now."""
+    async def async_load(self) -> None:
+        """Reads what a restart cut off, before a phone can start anew: the dark
+        room it left is not how the lamps were."""
         try:
             held = await self._store.async_load()
         except Exception:
             _LOGGER.exception("The lamps that were being looked at cannot be read")
             return
         was = held.get("was") if isinstance(held, dict) else None
-        if not isinstance(was, dict) or not was or self._was:
+        if not isinstance(was, dict) or not was:
             return
         if self._now() - float(held.get("at") or 0) > STALE_S:
             await self._store.async_save({})
@@ -386,7 +443,14 @@ class PhotoLamps:
         self._was = {lamp: dict(values) for lamp, values in was.items() if isinstance(values, dict)}
         self._level = {lamp: dict(values) for lamp, values in (held.get("level") or {}).items() if lamp in self._was}
         self._user_id = held.get("user_id")
-        await self.stop(None, self._context())
+        # Any of them may have been told to come on just before.
+        self._told = dict.fromkeys(self._was, self._now())
+
+    async def async_started(self) -> None:
+        """Home Assistant is up, and the lamps with it: they go back now. Not
+        under a phone that looks again already; its own end does it."""
+        if self._was and self._device is None:
+            await self.stop(None, self._context())
 
     async def async_unload(self) -> None:
         """The integration goes: the lamps first."""
@@ -397,7 +461,7 @@ class PhotoLamps:
 
     def renamed(self, old: str, new: str) -> None:
         """A lamp got a new id while it is looked at."""
-        for held in (self._was, self._level):
+        for held in (self._was, self._level, self._told):
             if old in held:
                 held[new] = held.pop(old)
         self._parts = {new if one == old else one: [new if lamp == old else lamp for lamp in held] for one, held in self._parts.items()}

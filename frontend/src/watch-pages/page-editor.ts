@@ -154,6 +154,7 @@ import {
   asWatchPagesDocument,
   isMapWatchPage,
   isPhotoWatchPage,
+  watchPhotoPageTile,
   isPictureWatchPage,
   isSmartWatchPage,
   isSystemWatchPage,
@@ -3355,7 +3356,14 @@ ${this.renderPageSlide(page, stored)}`;
       <div class="pe-ow-back"><button type="button" class="ghost ts-reset-btn" ?disabled=${this.busy}
         title=${photo ? WATCH_PHOTO_PAGE_WORDS.back : map ? "Make it a page of tiles again. Undo brings the map back." : "Make it a page of tiles again. Its rules go; undo brings them back."}
         @click=${back}>Make it a normal page</button></div>
+      ${photo ? this.renderPhotoRemove(watchPhotoPageTile(page)) : nothing}
     </div>`);
+  }
+
+  /** Under a photo you can control: takes it out of Home Assistant. */
+  private renderPhotoRemove(tile: WatchPageTile | undefined): TemplateResult | typeof nothing {
+    if (tile === undefined || tileKind(tileEntityId(tile)) !== "photo_scene") return nothing;
+    return html`<div class="pe-ow-back"><wa-photo-remove .connection=${this.hass?.connection} .sceneId=${tileEntityId(tile).slice("photo_scene.".length)}></wa-photo-remove></div>`;
   }
 
   /**
@@ -3612,6 +3620,7 @@ ${this.renderPageSlide(page, stored)}`;
         pane,
       })}
       ${this.gestures.renderResizeLoss(tile)}
+      ${this.renderPhotoRemove(tile)}
     </div>`;
   }
 

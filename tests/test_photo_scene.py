@@ -243,6 +243,27 @@ def test_only_who_made_it_changes_it(mods, tmp_path) -> None:
     run(go())
 
 
+def test_the_photos_of_a_removed_user_go_and_a_device_that_gets_a_user_keeps_its_own(mods, tmp_path) -> None:
+    async def go():
+        _, store, lit = await filled(mods, tmp_path)
+        await store.async_put(scene(lit=lit), 0, "jesse")
+        other, third = ROOM.replace("1", "2"), ROOM.replace("1", "3")
+        for one, owner in ((other, "device:phone"), (third, "device:tablet")):
+            await store.async_put_picture(one, b64(jpeg(1200, 800)), False, owner)
+            await store.async_put(scene(id=one, lit=lit), 0, owner)
+        await store.async_drop_person("jesse")
+        with pytest.raises(mods.scene.PhotoSceneError):
+            store.row(ROOM)
+        assert not (tmp_path / ".storage" / mods.scene.FOLDER / ROOM).exists()
+        await store.async_sync_owners({"phone": "ann", "laptop": "bob"}.get)
+        assert store.row(other)["owner"] == "ann" and store.row(third)["owner"] == "device:tablet"
+        again = mods.scene.PhotoScenes(Hass(tmp_path))
+        await again.async_load()
+        assert again.row(other)["owner"] == "ann"
+
+    run(go())
+
+
 def test_a_scene_whose_picture_did_not_arrive_or_whose_lamp_one_may_not_read_is_refused(mods, tmp_path) -> None:
     async def go():
         _, store, lit = await filled(mods, tmp_path)
@@ -381,11 +402,13 @@ def test_home_assistant_that_restarts_in_between_puts_them_back(mods, tmp_path) 
         quick(mods)
         await mods.lamps.PhotoLamps(hass).start("phone", "u1", PICKED, None, lambda _one: True)
         again = mods.lamps.PhotoLamps(hass)
+        await again.async_load()
         await again.async_started()
         assert hass.held["light.left"].attributes["brightness"] == 102 and hass.held["light.right"].state == "off"
         # Long after, somebody has put the room right by hand.
         await mods.lamps.PhotoLamps(hass).start("phone", "u1", PICKED, None, lambda _one: True)
         late = mods.lamps.PhotoLamps(hass, lambda: __import__("time").time() + 7200)
+        await late.async_load()
         await late.async_started()
         assert hass.held["light.left"].state == "off"
 
@@ -423,6 +446,98 @@ def test_a_lamp_that_does_not_answer_is_asked_again(mods, tmp_path) -> None:
         await asyncio.sleep(0.4)
         assert hass.held["light.left"].state == "on"
         assert FakeStore.files[mods.lamps.STORE_KEY] == {}
+
+    run(go())
+
+
+def slow(hass: Hass, lamp: str, seconds: float) -> None:
+    """The lamp does what it is told, but comes on only so much later."""
+    told = hass.call
+
+    async def call(domain, service, data, blocking=False, context=None):
+        if data["entity_id"] != lamp or service == "turn_off":
+            return await told(domain, service, data)
+        hass.calls.append((lamp, "told on", {}))
+        asyncio.get_running_loop().call_later(seconds, lambda: hass.set(lamp, "on", brightness=255))
+
+    hass.services.async_call = call
+
+
+def test_a_lamp_that_comes_on_after_the_stop_goes_off_again(mods, tmp_path) -> None:
+    async def go():
+        hass = bedroom(tmp_path)
+        quick(mods)
+        mods.lamps.LATE_AGAIN_S = 0.3
+        slow(hass, "light.right", 0.4)
+        lamps = mods.lamps.PhotoLamps(hass)
+        await lamps.start("phone", "u1", PICKED, None, lambda _one: True)
+        assert (await lamps.only("phone", ["light.right"], None))["on"] == []
+        hass.calls.clear()
+        # It says "off" as it did before, and is told all the same.
+        assert await lamps.stop("phone", None) == {"back": 3, "failed": []}
+        assert ("light.right", "turn_off", {}) in hass.calls
+        assert list(FakeStore.files[mods.lamps.STORE_KEY]["was"]) == ["light.right"]
+        await asyncio.sleep(1)
+        assert hass.held["light.right"].state == "off"
+        assert FakeStore.files[mods.lamps.STORE_KEY] == {}
+        # From here on it is the person's.
+        hass.set("light.right", "on", brightness=80)
+        await asyncio.sleep(0.1)
+        assert hass.held["light.right"].state == "on"
+
+    run(go())
+
+
+def test_a_lamp_that_never_comes_on_is_let_go_after_a_while(mods, tmp_path) -> None:
+    async def go():
+        hass = bedroom(tmp_path)
+        quick(mods)
+        mods.lamps.LATE_S = 0.5
+        slow(hass, "light.right", 3600)
+        lamps = mods.lamps.PhotoLamps(hass)
+        await lamps.start("phone", "u1", PICKED, None, lambda _one: True)
+        await lamps.only("phone", ["light.right"], None)
+        await lamps.stop("phone", None)
+        await asyncio.sleep(0.6)
+        assert FakeStore.files[mods.lamps.STORE_KEY] == {}
+        hass.set("light.right", "on", brightness=80)
+        await asyncio.sleep(0.1)
+        assert hass.held["light.right"].state == "on"
+
+    run(go())
+
+
+def test_a_slow_lamp_does_not_come_on_in_the_next_lamps_picture(mods, tmp_path) -> None:
+    async def go():
+        hass = bedroom(tmp_path)
+        quick(mods)
+        slow(hass, "light.right", 3600)
+        lamps = mods.lamps.PhotoLamps(hass)
+        await lamps.start("phone", "u1", PICKED, None, lambda _one: True)
+        await lamps.only("phone", ["light.right"], None)
+        hass.calls.clear()
+        await lamps.only("phone", ["light.left"], None)
+        assert ("light.right", "turn_off", {}) in hass.calls
+        await lamps.stop("phone", None)
+
+    run(go())
+
+
+def test_a_start_right_after_a_restart_keeps_how_the_lamps_were(mods, tmp_path) -> None:
+    async def go():
+        hass = bedroom(tmp_path)
+        quick(mods)
+        await mods.lamps.PhotoLamps(hass).start("phone", "u1", PICKED, None, lambda _one: True)
+        assert hass.held["light.left"].state == "off"
+        # Home Assistant comes up again: the phone is sooner than "started".
+        again = mods.lamps.PhotoLamps(hass)
+        await again.async_load()
+        await again.start("phone", "u1", PICKED, None, lambda _one: True)
+        await again.async_started()
+        assert hass.held["light.left"].state == "off"
+        await again.stop("phone", None)
+        assert hass.held["light.left"].attributes["brightness"] == 102
+        assert hass.held["switch.plug"].state == "on" and hass.held["light.right"].state == "off"
 
     run(go())
 

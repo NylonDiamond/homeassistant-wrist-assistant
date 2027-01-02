@@ -1,6 +1,7 @@
 // A photo you can control in the panel: the light it draws (the same numbers
 // as the app's `PhotoSceneTests`), where its picture stands, and a photo page.
 
+import { photoRemoveAsk, photoScenes, removePhoto } from "../src/watch-pages/photo-still.js";
 import { describe, expect, it } from "vitest";
 
 import type { HassEntityState } from "../src/ha-api.js";
@@ -83,4 +84,34 @@ describe("a photo page", () => {
     const { photoPage: _gone, ...rest } = page;
     expect(leavePhotoPage({ pages: [page] } as never, "p").pages).toEqual([rest]);
   });
+});
+
+describe("removing a photo", () => {
+  const scene = { id: "AB", name: "Bedroom", kind: "room", size: [3, 2], lit: "x", spots: [] };
+  const home = (remove: () => Promise<unknown>) => {
+    const asked: string[] = [];
+    const sendMessagePromise = async (message: { type: string; scene_id?: string }) => {
+      asked.push(`${message.type.split("/").pop()} ${message.scene_id ?? ""}`.trim());
+      return message.type.endsWith("/get") ? { scenes: [{ scene }] } : remove();
+    };
+    return { asked, connection: { sendMessagePromise } as never };
+  };
+  const read = (connection: never) => new Promise<void>((done) => { if (photoScenes(connection, done) !== undefined) done(); });
+
+  it("takes it out of what is drawn once Home Assistant did it", async () => {
+    const { asked, connection } = home(async () => ({}));
+    await read(connection);
+    expect(await removePhoto(connection, "AB")).toBeUndefined();
+    expect(asked).toEqual(["get", "remove AB"]);
+    expect(photoScenes(connection, () => undefined)?.size).toBe(0);
+  });
+
+  it("keeps it and says why when that failed", async () => {
+    const { connection } = home(async () => { throw { code: "unavailable", message: "Not now." }; });
+    await read(connection);
+    expect(await removePhoto(connection, "AB")).toBe("Not now.");
+    expect(photoScenes(connection, () => undefined)?.size).toBe(1);
+  });
+
+  it("asks with its name", () => expect(photoRemoveAsk(scene as never)).toContain("Remove Bedroom from Home Assistant"));
 });
