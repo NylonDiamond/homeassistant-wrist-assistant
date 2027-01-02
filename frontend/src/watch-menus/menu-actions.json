@@ -723,6 +723,15 @@
       "description": "Name the last change you made, with a button that takes it back"
     },
     {
+      "raw": "find",
+      "label": "Find",
+      "category": "quickAction",
+      "icon": "magnifyingglass",
+      "color": "#0A84FF",
+      "requiresPremium": false,
+      "description": "Find any device, room or scene by its name, also one that is on no page"
+    },
+    {
       "raw": "remoteTogglePower",
       "label": "Power Toggle",
       "category": "remote",
@@ -1054,7 +1063,7 @@
     },
     {
       "category": "quickAction",
-      "actions": ["assist", "ttsMenu", "speakMessage", "broadcast", "leaving", "hush", "lockUp", "putBack", "triggerEntity", "runHTTPAction"]
+      "actions": ["assist", "ttsMenu", "speakMessage", "broadcast", "leaving", "hush", "lockUp", "putBack", "find", "triggerEntity", "runHTTPAction"]
     },
     {
       "category": "information",

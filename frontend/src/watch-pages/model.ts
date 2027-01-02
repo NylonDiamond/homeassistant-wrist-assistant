@@ -202,6 +202,7 @@ export const VIRTUAL_TILE_KINDS: Readonly<Record<string, string>> = {
   assist: "Assist",
   speak_message: "Speak",
   house: "House",
+  find: "Find",
   webhook_inbox: "Webhook inbox",
   divider: "Header",
   map: "Map",
@@ -396,7 +397,7 @@ export function watchInboxFallbackLabel(entityId: string): string {
 
 /** The app kinds the watch draws with no second line under the name (no
  * kind, no state): a template draws only its text. */
-const NO_KIND_LINE: ReadonlySet<string> = new Set(["assist", "speak_message", "house", "point_control", "template", "designer", "live"]);
+const NO_KIND_LINE: ReadonlySet<string> = new Set(["assist", "speak_message", "house", "find", "point_control", "template", "designer", "live"]);
 
 /** Whether the preview draws a virtual kind's name as a second line under
  * the tile's name, as the watch does for a page link and the like. */
@@ -655,7 +656,7 @@ export function tileLabel(
     if (page) return watchPageName(page);
   }
   if (kind === "webhook_inbox") return watchInboxFallbackLabel(entityId);
-  if (kind === "house" && Object.hasOwn(WATCH_HOUSE_TILES, entityId)) return WATCH_HOUSE_TILES[entityId]!.customLabel;
+  if (Object.hasOwn(WATCH_HOUSE_TILES, entityId)) return WATCH_HOUSE_TILES[entityId]!.customLabel;
   if (isVirtualTileKind(kind)) return WATCH_KIND_FALLBACK_LABELS[kind] ?? tileKindLabel(kind);
   if (isWatchRemovedTileKind(kind)) return REMOVED_TILE_KINDS[kind]!;
   const name =states?.[entityId]?.attributes?.friendly_name;

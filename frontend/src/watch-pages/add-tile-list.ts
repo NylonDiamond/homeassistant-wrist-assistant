@@ -228,7 +228,7 @@ function appNameOf(kind: string): string {
 }
 
 /** The app tile buttons the dialog shows. */
-export type WatchAppAddKey = "musicHub" | "template" | "assist" | "speak" | "pointControl" | "leaving" | "hush" | "lockup" | "check";
+export type WatchAppAddKey = "musicHub" | "template" | "assist" | "speak" | "pointControl" | "leaving" | "hush" | "lockup" | "check" | "find";
 
 export interface WatchAppAddButton {
   key: WatchAppAddKey;
@@ -252,8 +252,8 @@ const appName = (kind: string): string => VIRTUAL_TILE_KINDS[kind] ?? kind;
 const entityIcon = (entityId: string): string | undefined => watchEntityDefaults({ entityId }, undefined).icon;
 
 /** The app tile buttons in the dialog's order: Music (the phone's Media
- * chip), then Template, Assist, Speak, Point control, Leaving, Hush, Lock Up
- * and Home Check (its Others chip). No Webhook inbox: on the phone that add is
+ * chip), then Template, Assist, Speak, Point control, Leaving, Hush, Lock Up,
+ * Home Check and Find (its Others chip). No Webhook inbox: on the phone that add is
  * Debug only. A new Speak tile has no speakers yet, so its line says where to
  * pick them. Leaving, Hush, Lock Up and Home Check are named by their own tile
  * (`tile-app.json` `house`), not by their kind, and each may be on a page
@@ -299,6 +299,11 @@ export const WATCH_APP_ADD_BUTTONS: readonly WatchAppAddButton[] = [
     key: "check", label: WATCH_TILE_APP.house.add.check.customLabel, chip: "Others", icon: WATCH_TILE_APP.house.add.check.icon,
     hint: "Low batteries, offline devices, updates, backups",
     done: `Added the ${WATCH_TILE_APP.house.add.check.customLabel} tile.`,
+  },
+  {
+    key: "find", label: WATCH_TILE_APP.house.add.find.customLabel, chip: "Others", icon: WATCH_TILE_APP.house.add.find.icon,
+    hint: "Finds any device, room or scene by its name",
+    done: `Added the ${WATCH_TILE_APP.house.add.find.customLabel} tile.`,
   },
 ];
 
@@ -429,7 +434,7 @@ export const WATCH_ADD_GROUPS: readonly { key: WatchAddGroupKey; cards: readonly
   ...liveGroups(),
   { key: "go", cards: ["pageLink", "peekLink", "statusPage"] },
   { key: "layout", cards: ["spacer", "header"] },
-  { key: "house", cards: ["leaving", "hush", "lockup", "check"] },
+  { key: "house", cards: ["leaving", "hush", "lockup", "check", "find"] },
   { key: "do", cards: ["assist", "speak", "httpAction", "pointControl"] },
   { key: "show", cards: ["musicHub", "template", "homeMap", "mapPage", "designer"] },
 ];
@@ -526,6 +531,7 @@ export function watchAppAdd(key: WatchAppAddKey, hass: Pick<WatchHassView, "stat
     case "hush":
     case "lockup":
     case "check":
+    case "find":
       return { kind: "entity", entityId: WATCH_HOUSE_ENTITY_IDS[key] };
   }
 }
