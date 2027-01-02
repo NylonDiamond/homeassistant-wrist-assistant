@@ -134,6 +134,8 @@ class WristAssistantData:
     # Activity (activity.py): which HouseLit device each recent context came
     # from, for the Activity tab's "on iPhone". Memory only.
     activity_contexts: Any = field(default=None)
+    # Put it back (put_back.py): how things were before each signed change.
+    put_back: Any = field(default=None)
     # Doorbell (doorbell.py): who gets each doorbell's ring. None until setup
     # loads it.
     doorbells: Any = field(default=None)
@@ -870,6 +872,12 @@ HOUSE_SWEEP_CAPABILITY = "house_sweep"
 # `lockup_skip` and `lockup_add`. The apps show the Lock Up tile and menu
 # icons only when they see this.
 HOUSE_LOCKUP_CAPABILITY = "house_lockup"
+# Put it back (put_back.py, app repo docs/magic_plan_2027-01.md, section 4): the
+# signed `put_back_get` and `put_back_do` ops take back a person's last change,
+# and `room_remember`, `room_remembered`, `room_put_back` and `room_forget` keep
+# a room as it is. The apps show Put Back and Remember This Room only when they
+# see this.
+PUT_BACK_CAPABILITY = "put_back"
 # A routine tile's steps, run here (routine.py): the signed `routine_run`,
 # `routine_get` and `routine_undo` ops. Without it the device sends each step.
 ROUTINE_RUN_CAPABILITY = "routine_run"

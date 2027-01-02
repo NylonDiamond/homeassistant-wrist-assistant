@@ -12,7 +12,7 @@ import voluptuous as vol
 
 from homeassistant import loader
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.const import EVENT_HOMEASSISTANT_STOP, EVENT_STATE_CHANGED
+from homeassistant.const import EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STOP, EVENT_STATE_CHANGED
 from homeassistant.core import (
     Event,
     HomeAssistant,
@@ -65,6 +65,7 @@ from .const import (
     ANNOUNCE_CAPABILITY,
     REPORTED_CAPABILITY,
     HOUSE_LOCKUP_CAPABILITY,
+    PUT_BACK_CAPABILITY,
     HOME_CHECK_CAPABILITY,
     LIGHT_COLOR_CAPABILITY,
     LIVE_PAGES_CAPABILITY,
@@ -174,6 +175,7 @@ from .page_images_store import PageImagesStore
 from .page_images_ws import async_register_page_images_commands
 from .pairing_ws import async_register_pairing_commands
 from .parts_store import PartsStore
+from .put_back import PutBack
 from .snapshot_aspect_store import SnapshotAspectStore
 from .snapshot_crop_store import SnapshotCropStore
 from .snapshot_stream_store import SnapshotStreamStore
@@ -1512,6 +1514,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # Lock Up (house.py): rides the house replies, and its check lists live
     # in the same Store.
     coordinator.register_capability(HOUSE_LOCKUP_CAPABILITY)
+    # Put it back (put_back.py): every signed op's context is noted, and the
+    # bus says each service call just before it runs, so how its things were is
+    # noted in one place, whatever made the change.
+    put_back = PutBack(hass)
+
+    @callback
+    def _note_before_call(event: Event) -> None:
+        put_back.async_call_service(event)
+
+    @callback
+    def _note_after_call(event: Event) -> None:
+        put_back.async_state_changed(event)
+
+    entry.async_on_unload(hass.bus.async_listen(EVENT_CALL_SERVICE, _note_before_call))
+    entry.async_on_unload(hass.bus.async_listen(EVENT_STATE_CHANGED, _note_after_call))
+    coordinator.register_capability(PUT_BACK_CAPABILITY)
     # Routines (routine.py): a run lives in memory from its first request on.
     coordinator.register_capability(ROUTINE_RUN_CAPABILITY)
     # Home Check (home_check.py): reads the registries, the recorder and the
@@ -1699,6 +1717,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     runtime_data.family_book = family_book
     runtime_data.tell_me_when = tell_me_when
     runtime_data.activity_contexts = activity_contexts
+    runtime_data.put_back = put_back
     runtime_data.doorbells = doorbells
     runtime_data.live_activities = live_activities
     runtime_data.live_watts = live_watts
