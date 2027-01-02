@@ -3348,7 +3348,7 @@ def copy_page(
 
 # What a page holds one of each: the tiles about the whole house, and a floor's
 # map (``ONCE_KINDS`` in the panel's ``tile-new.ts``).
-_ONCE_KINDS = frozenset({"house", "home_map"})
+_ONCE_KINDS = frozenset({"house", "find", "home_map"})
 
 
 def join_pages(

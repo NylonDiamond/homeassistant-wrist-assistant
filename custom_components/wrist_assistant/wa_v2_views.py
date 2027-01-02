@@ -2612,6 +2612,19 @@ async def _op_room_clues(ctx: _OpContext) -> Response:
     return ctx.signed_json({"ok": True, **reply})
 
 
+async def _op_entity_index(ctx: _OpContext) -> Response:
+    """Every thing of the home for Find: ``{hash?}``. Reply ``{"ok": true, "hash",
+    "areas", "entities"}`` or ``{"ok": true, "unchanged": true}`` (entity_index.py)."""
+    from .entity_index import async_entity_index
+    from .house import HouseError
+
+    try:
+        reply = await async_entity_index(ctx.hass, ctx.payload.get("hash"), ctx.user_id)
+    except HouseError as err:
+        return _house_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
 async def _op_music_here(ctx: _OpContext) -> Response:
     """What plays elsewhere and could go on in an area: ``{area_id}``. Reply
     ``{"ok": true, "from", "to"}`` (music_bring.py)."""
@@ -9564,6 +9577,8 @@ _OP_HANDLERS: dict[str, Any] = {
     "house_rules_set": _op_house_rules_set,
     # Lock Up (house.py).
     "house_lock_up": _op_house_lock_up,
+    # Find (entity_index.py).
+    "entity_index": _op_entity_index,
     # Which room (room_clues.py) and Bring It Here (music_bring.py).
     "room_clues": _op_room_clues,
     "music_here": _op_music_here,

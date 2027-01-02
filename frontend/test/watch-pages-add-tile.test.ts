@@ -367,17 +367,18 @@ describe("the app tile buttons", () => {
     return (doc.pages as WatchPage[])[0]!.items as WatchPageTile[];
   }
 
-  it("lists Music, then Template, Assist, Speak, Point control, Leaving, Hush, Lock Up and Home Check, and no Webhook inbox", () => {
-    expect(WATCH_APP_ADD_BUTTONS.map((b) => b.label)).toEqual(["Music", "Template", "Assist", "Speak", "Point control", "Leaving", "Hush", "Lock Up", "Home Check"]);
+  it("lists Music, then Template, Assist, Speak, Point control, Leaving, Hush, Lock Up, Home Check and Find, and no Webhook inbox", () => {
+    expect(WATCH_APP_ADD_BUTTONS.map((b) => b.label)).toEqual(["Music", "Template", "Assist", "Speak", "Point control", "Leaving", "Hush", "Lock Up", "Home Check", "Find"]);
     // The kind's one name, the one the tile list shows; Leaving and Hush are
     // named by their own tile, as the tile list names them.
     const kindOf = { musicHub: "music_hub", template: "template", assist: "assist", speak: "speak_message", pointControl: "point_control" } as const;
     for (const btn of WATCH_APP_ADD_BUTTONS) {
       if (btn.key === "leaving" || btn.key === "hush" || btn.key === "lockup" || btn.key === "check") expect(btn.label).toBe(tileLabel({ entityId: `house.${btn.key}` }));
+      else if (btn.key === "find") expect(btn.label).toBe(tileLabel({ entityId: "find.home" }));
       else expect(btn.label).toBe(tileKindLabel(kindOf[btn.key]));
     }
     expect(WATCH_APP_ADD_BUTTONS.find((x) => x.key === "speak")?.done).toBe("Added a Speak tile. Pick its speakers in the tile's settings before saving.");
-    expect(WATCH_APP_ADD_BUTTONS.map((b) => b.chip)).toEqual(["Media", "Others", "Others", "Others", "Others", "Others", "Others", "Others", "Others"]);
+    expect(WATCH_APP_ADD_BUTTONS.map((b) => b.chip)).toEqual(["Media", "Others", "Others", "Others", "Others", "Others", "Others", "Others", "Others", "Others"]);
     expect(WATCH_APP_ADD_BUTTONS.some((b) => /inbox|webhook/i.test(b.label))).toBe(false);
   });
 
@@ -391,6 +392,14 @@ describe("the app tile buttons", () => {
     expect(watchAppAdd("hush", hass)).toEqual({ kind: "entity", entityId: "house.hush" });
     expect(watchAppAdd("lockup", hass)).toEqual({ kind: "entity", entityId: "house.lockup" });
     expect(watchAppAdd("check", hass)).toEqual({ kind: "entity", entityId: "house.check" });
+    expect(watchAppAdd("find", hass)).toEqual({ kind: "entity", entityId: "find.home" });
+  });
+
+  it("adds Find once per page, with a tap an older app does nothing for", () => {
+    const add = watchAppAdd("find", { states: {} });
+    const first = addNewWatchTile(document(), "P1", add, { newId: () => "f" });
+    expect(first.tile).toMatchObject({ entityId: "find.home", customLabel: "Find", icon: "magnifyingglass", color: "#0A84FF", singleTapAction: "openControl" });
+    expect(addNewWatchTile(first.document, "P1", add, { newId: () => "g" }).refusal).toBe("onPage");
   });
 
   it("adds Leaving, Hush, Lock Up and Home Check once each per page, with their own name, icon and color", () => {
@@ -459,10 +468,10 @@ describe("the app tile buttons", () => {
     }
   });
 
-  it("adds every app tile but Leaving, Hush, Lock Up and Home Check more than once to the same page", () => {
+  it("adds every app tile but Leaving, Hush, Lock Up, Home Check and Find more than once to the same page", () => {
     let doc = document();
     let n = 0;
-    for (const b of WATCH_APP_ADD_BUTTONS.filter((x) => x.key !== "leaving" && x.key !== "hush" && x.key !== "lockup" && x.key !== "check")) {
+    for (const b of WATCH_APP_ADD_BUTTONS.filter((x) => x.key !== "leaving" && x.key !== "hush" && x.key !== "lockup" && x.key !== "check" && x.key !== "find")) {
       for (let i = 0; i < 2; i += 1) {
         const result = addNewWatchTile(doc, "P1", watchAppAdd(b.key, { states: MUSIC_HOME }), { newId: () => `n-${n++}` });
         expect(result.refusal, b.key).toBeUndefined();
@@ -490,7 +499,7 @@ describe("the app tile buttons", () => {
   it("gives each button its tile's icon and one short line", () => {
     expect(WATCH_APP_ADD_BUTTONS.map((b) => b.icon)).toEqual([
       "music.note.house", "chevron.left.forwardslash.chevron.right", "waveform.and.mic", "message.and.waveform", "hand.point.up.left",
-      "figure.walk.departure", "speaker.slash.fill", "lock.fill", "exclamationmark.shield.fill",
+      "figure.walk.departure", "speaker.slash.fill", "lock.fill", "exclamationmark.shield.fill", "magnifyingglass",
     ]);
     for (const b of WATCH_APP_ADD_BUTTONS) expect(b.hint.length, b.key).toBeLessThanOrEqual(48);
   });
@@ -530,7 +539,7 @@ describe("the view's groups", () => {
     ]);
     expect(WATCH_ADD_GROUPS.find((g) => g.key === "go")?.cards).toEqual(["pageLink", "peekLink", "statusPage"]);
     expect(WATCH_ADD_GROUPS.find((g) => g.key === "layout")?.cards).toEqual(["spacer", "header"]);
-    expect(WATCH_ADD_GROUPS.find((g) => g.key === "house")?.cards).toEqual(["leaving", "hush", "lockup", "check"]);
+    expect(WATCH_ADD_GROUPS.find((g) => g.key === "house")?.cards).toEqual(["leaving", "hush", "lockup", "check", "find"]);
   });
 
   it("say plain words, with no dash", () => {

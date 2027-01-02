@@ -577,6 +577,26 @@
         "httpAction": "Run HTTP Action"
       }
     },
+    "find": {
+      "tapPicker": true,
+      "holdSlidePicker": true,
+      "tapActions": ["openControl", "none"],
+      "defaultTap": "openControl",
+      "absentTap": "openControl",
+      "holdSlideActions": ["openControl", "triggerEntity", "httpAction", "none"],
+      "holdSlideDefaults": {},
+      "defaultRequiresConfirmation": false,
+      "dimWhenOff": false,
+      "activeIconAnimation": false,
+      "activeIconAnimationDefault": false,
+      "skipConditions": false,
+      "labels": {
+        "openControl": "Open Find",
+        "none": "None",
+        "triggerEntity": "Trigger Entity",
+        "httpAction": "Run HTTP Action"
+      }
+    },
     "house": {
       "tapPicker": true,
       "holdSlidePicker": true,

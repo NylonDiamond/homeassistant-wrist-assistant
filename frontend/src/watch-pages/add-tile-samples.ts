@@ -254,6 +254,7 @@ function sceneOf(key: WatchAddCardKey, homeMap: HomeMapDocument | null | undefin
     case "hush":
     case "lockup":
     case "check":
+    case "find":
       return { adds: [watchAppAdd(key, hass)], subject: 0 };
     case "designer":
       return { adds: [{ kind: "designer", size: { ...DESIGNER_SIZE_PRESETS[0]! } }], subject: 0, dress: () => ({ [DESIGNER_KEY]: designerDesign() }) };

@@ -154,6 +154,7 @@
       "hush",
       "lockUp",
       "putBack",
+      "find",
       "remoteTogglePower",
       "remoteDpad",
       "remoteUp",

@@ -353,7 +353,7 @@ describe("the Add a tile view's order", () => {
     inOrder(first, ['id="at-search"', "Special tiles", ...groups.map(([title]) => `>${title}<`)]);
     for (const [, kinds] of groups) if (kinds.length > 0) inOrder(goToPlace(host.uiState, () => renderAddTile(host), name(kinds[0]!), ["other"]), kinds.map(name));
     const text = everyPlace(host.uiState, () => renderAddTile(host), ["other"]);
-    expect(WATCH_APP_ADD_BUTTONS.map((b) => b.label)).toEqual(["Music", "Template", "Assist", "Speak", "Point control", "Leaving", "Hush", "Lock Up", "Home Check"]);
+    expect(WATCH_APP_ADD_BUTTONS.map((b) => b.label)).toEqual(["Music", "Template", "Assist", "Speak", "Point control", "Leaving", "Hush", "Lock Up", "Home Check", "Find"]);
     // Every kind says what it does.
     for (const words of [WATCH_ADD_KIND_WORDS.spacer, WATCH_ADD_KIND_WORDS.header, WATCH_ADD_KIND_WORDS.pageLink, WATCH_ADD_KIND_WORDS.peekLink, ...WATCH_APP_ADD_BUTTONS]) {
       expect(text).toContain(`<span class="at-kind-hint">${words.hint}</span>`);
