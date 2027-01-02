@@ -1382,6 +1382,20 @@ def test_a_water_heater_high_demand_goes_back_to_eco(env):
     assert env.hooks.data_calls[-1] == (entity, "set_operation_mode", {"operation_mode": "eco"}, "u1")
 
 
+def test_end_now_that_fails_keeps_the_boost_and_what_was_before(env):
+    entity = _thermostat(env)
+    env.start(entity, 60, "restore", values={"temperature": 72})
+    env.hooks.fail_calls = True
+    with pytest.raises(env.mod.TimedActionError):
+        env.change(entity, end="now")
+    assert env.timers.snapshot()[entity]["back"] == env.timers.get(entity).back and env.hooks.events == []
+    assert entity in FakeStore.files[KEY]["timers"]
+    env.hooks.fail_calls = False
+    env.change(entity, end="now")
+    assert env.hooks.data_calls[-1][2] == {"temperature": 66.0}
+    assert FakeStore.files[KEY]["timers"] == {} and [one["reason"] for one in env.hooks.events] == ["ended_now"]
+
+
 def test_a_humidifier_that_was_off_turns_on_for_its_boost_and_off_after(env):
     entity = "humidifier.bedroom"
     env.hooks.states[entity] = "off"
@@ -1723,6 +1737,39 @@ def test_a_speaker_that_will_not_stop_stays_soft(env):
     assert _stops(env).count(HALL) == 4 and _volume(env) < 0.1 and env.hooks.ups == []
     _note(env, HALL, "paused")
     _walk_to(env, NOW + 2004)
+    assert _volume(env) == 0.4
+
+
+@pytest.mark.parametrize("how", ["out", "the volume of the first", "the first stops early", "the end"])
+@pytest.mark.parametrize("at", range(-4, 14))
+def test_a_speaker_between_two_songs_does_not_get_loud(env, how, at):
+    """Idle for five seconds, whenever that is, and then it plays on."""
+    _group(env, softer=True)
+    _walk_to(env, NOW + 541)
+    since = NOW + 549
+    if how == "out":
+        env.hooks.attrs[PLAYER]["group_members"] = [PLAYER]
+    elif how == "the volume of the first":
+        env.hooks.attrs[PLAYER]["volume_level"] = 0.9
+    elif how == "the first stops early":
+        _note(env, PLAYER, "paused", "playing")
+        since = NOW + 541
+    else:
+        _walk_to(env, NOW + 600)
+        since = NOW + 600
+    _walk_to(env, since + at)
+    if env.hooks.states[HALL] == "playing":
+        _note(env, HALL, "idle", "playing")
+        _walk_to(env, since + at + 5)
+        if HALL not in _stops(env):
+            _note(env, HALL, "playing", "idle")
+    _walk_to(env, since + 60)
+    assert env.hooks.ups == []
+    if env.hooks.states[HALL] == "playing":
+        assert how != "the end" and _volume(env) < 0.3
+        # Its volume comes back once it is quiet.
+        _note(env, HALL, "paused", "playing")
+        _walk_to(env, since + 80)
     assert _volume(env) == 0.4
 
 
