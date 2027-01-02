@@ -74,6 +74,7 @@ from .const import (
     MUSIC_BRING_CAPABILITY,
     PUT_BACK_CAPABILITY,
     REWIND_CAPABILITY,
+    AUTOMATION_RUNS_CAPABILITY,
     HOME_CHECK_CAPABILITY,
     LIGHT_COLOR_CAPABILITY,
     LIVE_PAGES_CAPABILITY,
@@ -127,6 +128,7 @@ from .const import (
     TIMED_ACTIONS_CAPABILITY,
     TIMED_ACTIONS_KINDS_CAPABILITY,
     COVER_FAVORITES_CAPABILITY,
+    LIGHT_FADE_CAPABILITY,
     LIGHT_FAVORITES_CAPABILITY,
     MEDIA_FAVORITES_CAPABILITY,
     TELL_ME_WHEN_CAPABILITY,
@@ -1524,12 +1526,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
                 None if new_state is None else new_state.state,
                 None if old_state is None else old_state.state,
                 by_hand=is_by_hand(event.context, activity_contexts.source_of(event.context.id)),
+                attrs=None if new_state is None else dict(new_state.attributes),
+                attrs_before=None if old_state is None else dict(old_state.attributes),
+                context_id=event.context.id,
             )
         )
 
     entry.async_on_unload(hass.bus.async_listen(EVENT_STATE_CHANGED, _timer_entity_changed))
+
+    @callback
+    def _light_called(event: Event) -> None:
+        if event.data.get("domain") == "light":
+            timed_actions.note_call(event.data.get("service"), event.data.get("service_data"), event.context.id)
+
+    entry.async_on_unload(hass.bus.async_listen(EVENT_CALL_SERVICE, _light_called))
     coordinator.register_capability(TIMED_ACTIONS_CAPABILITY)
     coordinator.register_capability(TIMED_ACTIONS_KINDS_CAPABILITY)
+    # Slow fades (light_fade.py): a light's timer takes `fade`.
+    coordinator.register_capability(LIGHT_FADE_CAPABILITY)
     # Boosts (docs/boost_plan_2026-12.md in the app repo): a timer that
     # changes a climate, water heater, humidifier or fan now and puts it back.
     coordinator.register_capability(BOOSTS_CAPABILITY)
@@ -1592,6 +1606,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     entry.async_on_unload(habit_book.async_start())
     # Rewind (rewind.py): reads the recorder when a map asks.
     coordinator.register_capability(REWIND_CAPABILITY)
+    # Last Runs (automation_runs.py): reads Home Assistant's traces when asked.
+    coordinator.register_capability(AUTOMATION_RUNS_CAPABILITY)
     # Routines (routine.py): a run lives in memory from its first request on.
     coordinator.register_capability(ROUTINE_RUN_CAPABILITY)
     # Home Check (home_check.py): reads the registries, the recorder and the

@@ -76,6 +76,7 @@ def loaded_modules():
         _load_into_pkg("const")
         _load_into_pkg("device_platform")
         _load_into_pkg("notifications")
+        _load_into_pkg("light_fade")
         timed = _load_into_pkg("timed_actions")
         yield timed, _load_into_pkg("live_activities")
     finally:

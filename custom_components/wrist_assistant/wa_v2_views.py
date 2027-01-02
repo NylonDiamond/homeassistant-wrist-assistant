@@ -1811,6 +1811,9 @@ async def _op_timed_action_start(ctx: _OpContext) -> Response:
     A siren and a media player take ``off``, a button ``press`` and a script
     ``run``, those two only with ``until`` and never for a thing that opens or
     unlocks. ``softer`` turns a player down over its last two minutes.
+    With the capability ``light_fade`` a light that dims takes ``fade``, how many
+    minutes it takes to come up; with ``end`` ``off`` it goes out over the whole
+    time, whatever the number.
 
     The entity is set to the other state now if it is not there yet, as the
     bound user, and to ``end`` when the time is up. Reply
@@ -1832,6 +1835,7 @@ async def _op_timed_action_start(ctx: _OpContext) -> Response:
                 until=ctx.payload.get("until"),
                 values=ctx.payload.get("set"),
                 softer=ctx.payload.get("softer") is True,
+                fade=ctx.payload.get("fade"),
             )
     except TimedActionError as err:
         return _timed_action_refusal(ctx, err.code, err.message)
@@ -2630,6 +2634,19 @@ async def _op_rewind_get(ctx: _OpContext) -> Response:
             {"ok": False, "error": err.code, "message": str(err)},
             status=_REWIND_STATUS.get(err.code, 400),
         )
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_automation_runs(ctx: _OpContext) -> Response:
+    """An automation's last runs in plain words: ``{entity_id}``. Reply
+    ``{"ok": true, "runs", "last_triggered"?}`` (automation_runs.py)."""
+    from .automation_runs import async_automation_runs
+    from .house import HouseError
+
+    try:
+        reply = await async_automation_runs(ctx.hass, ctx.payload.get("entity_id"), ctx.user_id)
+    except HouseError as err:
+        return _house_refused(ctx, err)
     return ctx.signed_json({"ok": True, **reply})
 
 
@@ -9512,6 +9529,7 @@ _OP_HANDLERS: dict[str, Any] = {
     "vacuum_part_reset": _op_vacuum_part_reset,
     "vacuum_map": _op_vacuum_map,
     # Leaving and Hush (house.py).
+    "automation_runs": _op_automation_runs,
     "house_get": _op_house_get,
     "house_leave": _op_house_leave,
     "house_undo": _op_house_undo,
