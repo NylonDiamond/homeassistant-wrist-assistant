@@ -355,11 +355,14 @@ _GOALS: dict[tuple[str, str], Any] = {
 
 def kind_of(domain: str, service: str) -> str | None:
     """What a service call is: ``note`` (its things are noted), ``scene``,
+    ``any`` (on or off for things of any kind),
     ``run`` (a script or an automation: what it does is not noted),
     ``blank`` (it changes something nothing takes back), ``stop`` (a cover
     stands still where it is) or None (it changes nothing here)."""
     if service == "reload":
         return None
+    if domain in ("homeassistant", "group"):
+        return "any" if service in ("turn_on", "turn_off", "toggle") else None
     if domain == "scene":
         return "scene" if service in ("turn_on", "apply") else None
     if domain in _RUNS:

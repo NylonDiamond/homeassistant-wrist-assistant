@@ -85,7 +85,7 @@ class Home:
         self.back = pb.PutBack(self, now=lambda: self.now)
 
     def async_create_task(self, coro, name=None):
-        return asyncio.get_running_loop().create_task(coro)
+        return asyncio.get_running_loop().create_task(coro, name=name)
 
     def set(self, entity_id: str, state: str, context: Context | None = None, **attributes: Any) -> None:
         old = self.table[entity_id]
@@ -152,7 +152,10 @@ class Home:
         context = context or Context(user)
         self.back.note_context(context.id, user, device)
         try:
-            await self._call(domain, service, {"entity_id": entity_id, **data}, context=context)
+            # Each thing in a task of its own, as the ops do.
+            await asyncio.create_task(
+                self._call(domain, service, {"entity_id": entity_id, **data}, context=context), name=f"wrist_assistant_{entity_id}"
+            )
         except RuntimeError:
             pass
         return context
@@ -188,7 +191,9 @@ def stubbed():
     sys.modules["homeassistant.auth.permissions.const"] = consts
     registry = types.ModuleType("homeassistant.helpers.entity_registry")
     registry.async_get = lambda hass: types.SimpleNamespace(async_get=hass.entries.get, entities=hass.entries)
-    registry.async_entries_for_device = lambda *_: []
+    registry.async_entries_for_device = lambda held, device: [
+        one for one in held.entities.values() if one.device_id == device
+    ]
     devices = types.ModuleType("homeassistant.helpers.device_registry")
     devices.async_get = lambda hass: types.SimpleNamespace(async_get=lambda _: None)
     areas = types.ModuleType("homeassistant.helpers.area_registry")
@@ -536,7 +541,67 @@ def test_an_op_with_contexts_of_its_own_and_what_it_plans_for_later() -> None:
     run(story)
 
 
+def test_an_op_s_own_tasks_are_noted_and_what_they_set_off_is_not() -> None:
+    """Lock Up, Leaving and the Room page call each thing in a task of its own."""
+    async def story(home):
+        context = Context("ann")
+        home.back.note_context(context.id, "ann", "phone")
+        inner = home._do
+
+        def do(one, service, data, ctx):
+            inner(one, service, data, ctx)
+            if one == "lock.front":
+                # A lock made of a switch.
+                home.back.async_call_service(types.SimpleNamespace(
+                    data={"domain": "switch", "service": "turn_on", "service_data": {"entity_id": "switch.fan"}}, context=ctx
+                ))
+                inner("switch.fan", "turn_on", {}, ctx)
+
+        home._do = do
+        await asyncio.gather(*(
+            asyncio.create_task(home._call(*call, context=context), name=f"wrist_assistant_lock_up_{call[2]['entity_id']}")
+            for call in (
+                ("light", "turn_off", {"entity_id": "light.hall"}), ("lock", "lock", {"entity_id": "lock.front"}),
+                ("cover", "close_cover", {"entity_id": "cover.garage"}),
+            )
+        ))
+        last = await home.last()
+        assert [one["entity_id"] for one in last["things"]] == ["light.hall", "lock.front", "cover.garage"]
+        reply = await home.do(last)
+        assert len(reply["ask"]) == 2 and opened(home) == []
+
+    run(story)
+
+
+def test_what_was_said_to_assist_is_noted_by_its_kind() -> None:
+    async def story(home):
+        context = await home.tap("conversation", "process", "conversation.home")
+        for domain, service, entity_id in (
+            ("light", "turn_off", "light.hall"), ("light", "turn_on", "light.porch"), ("switch", "turn_on", "switch.fan"),
+        ):
+            await home._call(domain, service, {"entity_id": entity_id}, context=context)
+        assert [one["entity_id"] for one in (await home.last())["things"]] == ["light.hall", "light.porch"]
+
+    run(story)
+
+
 # ── locks and doors ───────────────────────────────────────────────────
+
+
+def test_a_switch_of_a_door_asks_whichever_way_it_turns() -> None:
+    async def story(home):
+        home.set("switch.gate", "off")
+        await home.tap("switch", "turn_on", "switch.gate")
+        assert (await home.do(await home.last()))["ask"][0]["entity_id"] == "switch.gate"
+        # By its name or by the lock its device has.
+        home.now += 5
+        home.entries["switch.fan"].device_id = home.entries["lock.back"].device_id = "bolt"
+        await home.tap("switch", "turn_on", "switch.fan")
+        assert (await home.do(await home.last()))["ask"][0]["entity_id"] == "switch.fan"
+        assert home.calls == []
+
+    run(story)
+
 
 
 @pytest.mark.parametrize(
@@ -723,6 +788,11 @@ def test_no_values_make_an_opening_call_that_is_not_seen_as_one() -> None:
 def test_a_room_is_remembered_put_back_and_forgotten() -> None:
     async def story(home):
         back = home.back
+        # What a lock is made of is not remembered beside the lock.
+        home.entries["switch.hidden"] = types.SimpleNamespace(**{
+            **vars(home.entries["switch.fan"]), "entity_id": "switch.hidden", "hidden_by": "integration",
+        })
+        home.table["switch.hidden"] = types.SimpleNamespace(entity_id="switch.hidden", state="on", attributes={})
         reply = await back.async_remember("kitchen", "ann", "phone")
         room = reply["rooms"][0]
         # The group as its two lamps, and never the alarm.
@@ -739,6 +809,7 @@ def test_a_room_is_remembered_put_back_and_forgotten() -> None:
         home.set("lock.back", "unlocked")
         home.set("media_player.tv", "off")
         home.now += 9 * 3600
+        assert "switch.hidden" not in saved
         # After a restart it is read from the disk.
         back = home.back = pb.PutBack(home, now=lambda: home.now)
         room = (await back.async_remembered("kitchen", "ann", "phone"))["rooms"][0]

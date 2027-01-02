@@ -10,6 +10,12 @@ notification's button, the Room page, Leaving, Lock Up, Hush, a scene, a
 routine. It notes how the things are before the call and never holds it up: it
 reads states in memory, and whatever goes wrong in it is logged and dropped.
 
+Only what the op itself calls is noted, never what an entity calls to do it: a
+lock made of a switch calls that switch in the same context, and the switch put
+back by itself would open the door with no question. An op's calls are the first
+of a context and the first of each task an op starts, which are all named
+``wrist_assistant_...`` (:meth:`PutBack._is_direct`).
+
 Changes are kept in memory, per person, the last ``KEEP`` for ``KEEP_S``. Calls
 within ``JOIN_S`` of each other from one device are one change, and so are all
 calls of one op: a slider goes back to before its first. A group is one thing,
@@ -50,6 +56,7 @@ import asyncio
 import logging
 import secrets
 import time
+import weakref
 from collections import OrderedDict
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
@@ -153,6 +160,12 @@ class _Op:
 _RUNNING: ContextVar[_Op | None] = ContextVar("wrist_assistant_put_back_op", default=None)
 
 
+def _remember(held: OrderedDict[str, Any], key: str, value: Any) -> None:
+    held[key] = value
+    while len(held) > MAX_CONTEXTS:
+        held.popitem(last=False)
+
+
 def person_of(user_id: str | None, device_id: str) -> str:
     """Whose change it is. A device paired before users were bound is its own."""
     return user_id or f"device:{device_id}"
@@ -180,6 +193,11 @@ class PutBack:
         self._now = now
         # context id -> (person, device).
         self._contexts: OrderedDict[str, tuple[str, str]] = OrderedDict()
+        # Contexts that made a call, and the ops' tasks that did.
+        self._called: OrderedDict[str, None] = OrderedDict()
+        self._tasks: weakref.WeakSet[Any] = weakref.WeakSet()
+        # Contexts of something said to Assist -> the first domain it changed.
+        self._said: OrderedDict[str, str | None] = OrderedDict()
         # Contexts of a script, and of Put Back itself: not noted.
         self._quiet: OrderedDict[str, None] = OrderedDict()
         self._changes: dict[str, list[Change]] = {}
@@ -193,15 +211,11 @@ class PutBack:
 
     def note_context(self, context_id: str, user_id: str | None, device_id: str) -> None:
         """A device's op runs in this context."""
-        self._contexts[context_id] = (person_of(user_id, device_id), device_id)
-        while len(self._contexts) > MAX_CONTEXTS:
-            self._contexts.popitem(last=False)
+        _remember(self._contexts, context_id, (person_of(user_id, device_id), device_id))
 
     def keep_quiet(self, context_id: str) -> None:
         """Nothing in this context is noted."""
-        self._quiet[context_id] = None
-        while len(self._quiet) > MAX_CONTEXTS:
-            self._quiet.popitem(last=False)
+        _remember(self._quiet, context_id, None)
 
     def async_call_service(self, event: Any) -> None:
         """A service is about to be called. Never raises."""
@@ -217,9 +231,29 @@ class PutBack:
             if context.id in self._quiet:
                 return
             data = event.data
-            self._note(who, (together, context.id), data["domain"], data["service"], data.get("service_data") or {})
+            domain, service = data["domain"], data["service"]
+            direct = self._is_direct(context.id, domain)
+            self._note(who, (together, context.id), domain, service, data.get("service_data") or {}, direct)
         except Exception:
             _LOGGER.debug("Could not note a change", exc_info=True)
+
+    def _is_direct(self, context_id: str, domain: str) -> bool:
+        """Whether the op made this call itself."""
+        task = asyncio.current_task()
+        fresh = task is not None and task not in self._tasks and task.get_name().startswith("wrist_assistant_")
+        if task is not None:
+            self._tasks.add(task)
+        first = context_id not in self._called
+        _remember(self._called, context_id, None)
+        if domain == "conversation":
+            # What Assist understood follows, a call for each thing. Only of one
+            # kind, so what a thing calls by itself is not taken for one.
+            _remember(self._said, context_id, None)
+            return True
+        if context_id in self._said:
+            held = self._said[context_id] = self._said[context_id] or domain
+            return held == domain
+        return first or fresh
 
     def async_state_changed(self, event: Any) -> None:
         """Learns how a change left its things. Never raises."""
@@ -289,9 +323,12 @@ class PutBack:
             if self._follows.get(part.entity_id) is part:
                 del self._follows[part.entity_id]
 
-    def _note(self, who: tuple[str, str], ids: tuple[str, str], domain: str, service: str, data: Mapping[str, Any]) -> None:
+    def _note(self, who: tuple[str, str], ids: tuple[str, str], domain: str, service: str, data: Mapping[str, Any], direct: bool) -> None:
         kind = kind_of(domain, service)
         if kind is None:
+            return
+        if not direct:
+            self._note_inside(ids, domain, service, data)
             return
         if kind in ("run", "blank"):
             self._change(who, ids, blank=True)
@@ -317,6 +354,12 @@ class PutBack:
             for one in things[:MAX_THINGS]:
                 self._note_thing(change, one)
             return
+        if kind == "any":
+            things = [one for one in self._any_targets(data) if domain_of(one) in DOMAINS]
+            change = self._change(who, ids, blank=not things)
+            for one in things[:MAX_THINGS]:
+                self._note_thing(change, one, domain_of(one), service, data)
+            return
         # Lock on a locked lock is no change.
         todo = []
         for one in targets[:MAX_THINGS]:
@@ -329,6 +372,17 @@ class PutBack:
         change = self._change(who, ids)
         for one in todo:
             self._note_thing(change, one, domain, service, data)
+
+    def _note_inside(self, ids: tuple[str, str], domain: str, service: str, data: Mapping[str, Any]) -> None:
+        """What a noted thing calls: a group its lamps, a scene its things. It
+        says where those go; nothing new is noted."""
+        for one in self._targets(domain, data):
+            part = self._follows.get(one)
+            if part is not None and ids[0] in part.change.contexts:
+                part.asked_at = self._now()
+                part.called = True
+                part.reached = False
+                part.goal = goal_of(domain, service, data, self._values(one) or part.before)
 
     def _is_group(self, entity_id: str) -> bool:
         return members_of(entity_id, self._attributes) != [entity_id]
@@ -362,6 +416,24 @@ class PutBack:
         if fresh and ids and entity_id not in change.things:
             change.things[entity_id] = Thing(entity_id, self._values(entity_id), ids)
 
+    def _any_targets(self, data: Mapping[str, Any]) -> list[str]:
+        """The things of any kind a call names, a mixed group as what is in it."""
+        held = data.get("entity_id")
+        todo = [one.strip() for one in held.split(",")] if isinstance(held, str) else list(held or ())
+        todo += self._wide_targets(data)
+        out: dict[str, None] = {}
+        seen: set[str] = set()
+        while todo:
+            one = todo.pop(0)
+            if not isinstance(one, str) or one in seen:
+                continue
+            seen.add(one)
+            if domain_of(one) == "group":
+                todo += list((self._attributes(one) or {}).get("entity_id") or ())
+            else:
+                out[one] = None
+        return list(out)
+
     def _targets(self, domain: str, data: Mapping[str, Any]) -> list[str]:
         """The things of ``domain`` a call names."""
         held = data.get("entity_id")
@@ -370,11 +442,13 @@ class PutBack:
         )
         if "all" in ids:
             ids = [state.entity_id for state in self._hass.states.async_all(domain)]
-        if any(data.get(key) for key in ("area_id", "device_id", "label_id", "floor_id")):
-            ids += self._wide_targets(data)
+        ids += self._wide_targets(data)
         return [one for one in dict.fromkeys(ids) if domain_of(one) == domain]
 
     def _wide_targets(self, data: Mapping[str, Any]) -> list[str]:
+        """The things of the rooms, devices and labels a call names."""
+        if not any(data.get(key) for key in ("area_id", "device_id", "label_id", "floor_id")):
+            return []
         try:
             from homeassistant.helpers import target
 
@@ -550,16 +624,32 @@ class PutBack:
         domain = domain_of(entity_id)
         if domain in ("lock", "cover"):
             return door_kind(entity_id, self._class_of(entity_id)) if opens(calls, now) else None
-        if domain in ("switch", "input_boolean") and was.get("on") and not now.get("on"):
-            # A plug that a gate or a strike hangs on.
+        if domain in ("switch", "input_boolean") and was.get("on") != now.get("on"):
+            # A switch that a gate, a strike or a lock hangs on. Some open when
+            # they turn off, so either way asks.
             try:
-                from .unattended import opens_in
-
-                return "door" if opens_in(self._hass, entity_id) else None
+                return "door" if self._moves_a_door(entity_id) else None
             except Exception:
                 _LOGGER.debug("Could not tell whether %s opens", entity_id, exc_info=True)
                 return "door"
         return None
+
+    def _moves_a_door(self, entity_id: str) -> bool:
+        """Whether a switch says so by its name, or its device has a lock or a door."""
+        from homeassistant.helpers import entity_registry as er
+
+        from .unattended import opens_in
+
+        if opens_in(self._hass, entity_id):
+            return True
+        registry = er.async_get(self._hass)
+        entry = registry.async_get(entity_id)
+        if entry is None or not entry.device_id:
+            return False
+        return any(
+            domain_of(one.entity_id) in ("lock", "cover") and door_kind(one.entity_id, self._class_of(one.entity_id))
+            for one in er.async_entries_for_device(registry, entry.device_id)
+        )
 
     def _wants_code(self, entity_id: str) -> bool:
         """Whether a lock takes a code that Home Assistant does not keep."""
@@ -676,8 +766,10 @@ class PutBack:
         for item in er.async_get(self._hass).entities.values():
             if domain_of(item.entity_id) not in DOMAINS or item.disabled_by is not None or item.entity_category is not None:
                 continue
-            # A group hides its members: those stay, as on the Room page.
-            if getattr(item.hidden_by, "value", item.hidden_by) == "user":
+            # A group hides its lamps: those stay, as on the Room page. A hidden
+            # switch is what a lock or a door is made of, and that one counts.
+            hidden = getattr(item.hidden_by, "value", item.hidden_by)
+            if hidden == "user" or hidden is not None and domain_of(item.entity_id) != "light":
                 continue
             area = item.area_id or (
                 effective_area_id(devices, devices.async_get(item.device_id)) if item.device_id else None
