@@ -880,6 +880,10 @@ def ws_forget_device(
     tell_me_when = getattr(domain_data, "tell_me_when", None)
     if tell_me_when is not None:
         tell_me_when.async_drop_owner(watch_id)
+    # And who used it.
+    who = getattr(domain_data, "who", None)
+    if who is not None:
+        hass.async_create_task(who.drop_device(watch_id))
 
     # Removing the store entry strips the device's entities on the next
     # listener pass, but the device registry record itself would linger as an
