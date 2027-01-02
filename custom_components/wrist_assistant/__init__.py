@@ -72,6 +72,7 @@ from .const import (
     HOUSE_LOCKUP_CAPABILITY,
     ROOM_FINDER_CAPABILITY,
     MUSIC_BRING_CAPABILITY,
+    ENTITY_INDEX_CAPABILITY,
     PUT_BACK_CAPABILITY,
     REWIND_CAPABILITY,
     AUTOMATION_RUNS_CAPABILITY,
@@ -164,6 +165,7 @@ from .const import (
 from .control_center_move import ControlCenterMover
 from .device_lookup import paired_device_name
 from .device_platform import general_words, is_ipad_entry
+from .entity_index import async_follow as async_follow_entity_index
 from .habits_book import HabitBook, async_register_habits_commands
 from .home_map_store import HomeMapStore
 from .home_map_ws import async_register_home_map_commands
@@ -1577,6 +1579,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     entry.async_on_unload(async_follow_room_clues(hass))
     coordinator.register_capability(ROOM_FINDER_CAPABILITY)
     coordinator.register_capability(MUSIC_BRING_CAPABILITY)
+    # Find (entity_index.py): the list of the home is made when a device asks and
+    # dropped when the home changes.
+    entry.async_on_unload(async_follow_entity_index(hass))
+    coordinator.register_capability(ENTITY_INDEX_CAPABILITY)
     # Put it back (put_back.py): every signed op's context is noted, and the
     # bus says each service call just before it runs, so how its things were is
     # noted in one place, whatever made the change.

@@ -390,6 +390,14 @@ def test_which_room_and_bring_it_here_are_wired() -> None:
         assert f'"{op}": _op_{op},' in views
 
 
+def test_find_is_wired() -> None:
+    """entity_index.py: followed, advertised and routed."""
+    setup = _function_source("__init__.py", "async_setup_entry")
+    assert "entry.async_on_unload(async_follow_entity_index(hass))" in setup
+    assert "register_capability(ENTITY_INDEX_CAPABILITY)" in setup
+    assert '"entity_index": _op_entity_index,' in (_PKG / "wa_v2_views.py").read_text()
+
+
 def test_house_sweep_is_wired() -> None:
     """Leaving and Hush (house.py): the capability is advertised and every
     op is routed."""

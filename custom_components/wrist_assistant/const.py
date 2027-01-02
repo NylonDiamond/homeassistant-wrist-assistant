@@ -904,6 +904,10 @@ ROOM_FINDER_CAPABILITY = "room_finder"
 # Bring It Here (music_bring.py, same plan): the signed `music_here` and
 # `music_bring` ops. The apps show Bring It Here only when they see this.
 MUSIC_BRING_CAPABILITY = "music_bring"
+# Find (entity_index.py, app repo docs/night_plan_2027-01.md, section 3): the
+# signed `entity_index` op, every thing of the home in a short list. The apps show
+# Find only when they see this.
+ENTITY_INDEX_CAPABILITY = "entity_index"
 # Put it back (put_back.py, app repo docs/magic_plan_2027-01.md, section 4): the
 # signed `put_back_get` and `put_back_do` ops take back a person's last change,
 # and `room_remember`, `room_remembered`, `room_put_back` and `room_forget` keep

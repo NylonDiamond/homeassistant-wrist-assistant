@@ -70,7 +70,7 @@ const WORD_GROUPS = [
 const NEVER_OFF_GROUPS = [
   ...READ_GROUPS, "lock", "shade", "button", "input_button", "scene", "script", "select", "input_select", "text", "input_text",
   "date", "time", "datetime", "input_datetime", "calendar", "todo", "device_tracker", "lawn_mower", "update", "event",
-  "page", "show_page", "status_page", "http_action", "webhook_inbox", "house", "assist", "speak_message",
+  "page", "show_page", "status_page", "http_action", "webhook_inbox", "house", "find", "assist", "speak_message",
 ] as const;
 const isNeverOff = (group: string | undefined): boolean => (NEVER_OFF_GROUPS as readonly string[]).includes(group ?? "");
 const isRead = (group: string | undefined): boolean => (READ_GROUPS as readonly string[]).includes(group ?? "");

@@ -15,6 +15,7 @@
     "speak_message": ["watch", "iphone"],
     "webhook_inbox": ["watch", "iphone"],
     "house": ["watch", "iphone"],
+    "find": ["watch", "iphone"],
     "divider": ["watch", "iphone"],
     "light": ["watch", "iphone"],
     "switch": ["watch", "iphone"],

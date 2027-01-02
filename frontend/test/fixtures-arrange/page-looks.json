@@ -986,6 +986,18 @@
         "borderAnimationSize": null,
         "borderActiveOnly": null
        },
+       "find": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
        "assist": {
         "borderStyle": null,
         "borderThickness": null,
@@ -2811,6 +2823,18 @@
         "borderAnimationSize": null,
         "borderActiveOnly": null
        },
+       "find": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
        "assist": {
         "borderStyle": null,
         "borderThickness": null,
@@ -3819,6 +3843,18 @@
         "borderAnimationSize": null,
         "borderActiveOnly": null
        },
+       "find": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
        "assist": {
         "borderStyle": null,
         "borderThickness": null,
@@ -4595,6 +4631,18 @@
         "borderActiveOnly": null
        },
        "house": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "find": {
         "borderStyle": null,
         "borderThickness": null,
         "borderLineStyle": null,
@@ -5581,6 +5629,18 @@
         "borderAnimationSize": null,
         "borderActiveOnly": null
        },
+       "find": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
        "assist": {
         "borderStyle": null,
         "borderThickness": null,
@@ -6329,6 +6389,18 @@
         "borderActiveOnly": null
        },
        "house": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "find": {
         "borderStyle": null,
         "borderThickness": null,
         "borderLineStyle": null,
@@ -7354,6 +7426,18 @@
         "borderActiveOnly": null
        },
        "house": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "find": {
         "borderStyle": null,
         "borderThickness": null,
         "borderLineStyle": null,
@@ -8430,6 +8514,18 @@
         "borderActiveOnly": null
        },
        "house": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "find": {
         "borderStyle": null,
         "borderThickness": null,
         "borderLineStyle": null,
@@ -9541,6 +9637,18 @@
         "borderAnimationSize": null,
         "borderActiveOnly": null
        },
+       "find": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
        "assist": {
         "borderStyle": null,
         "borderThickness": null,
@@ -10249,6 +10357,18 @@
         "borderAnimationSize": null,
         "borderActiveOnly": null
        },
+       "find": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
        "assist": {
         "borderStyle": null,
         "borderThickness": null,
@@ -10717,6 +10837,18 @@
         "borderActiveOnly": null
        },
        "house": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "find": {
         "borderStyle": null,
         "borderThickness": null,
         "borderLineStyle": null,
@@ -11201,6 +11333,18 @@
         "borderActiveOnly": null
        },
        "house": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "find": {
         "borderStyle": null,
         "borderThickness": null,
         "borderLineStyle": null,
@@ -12307,6 +12451,18 @@
         "borderAnimationSize": null,
         "borderActiveOnly": null
        },
+       "find": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
        "assist": {
         "borderStyle": null,
         "borderThickness": null,
@@ -12902,6 +13058,18 @@
         "borderActiveOnly": null
        },
        "house": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "find": {
         "borderStyle": null,
         "borderThickness": null,
         "borderLineStyle": null,
@@ -14129,6 +14297,18 @@
         "borderActiveOnly": null
        },
        "house": {
+        "borderStyle": null,
+        "borderThickness": null,
+        "borderLineStyle": null,
+        "borderColor": null,
+        "borderGlow": null,
+        "borderAnimation": null,
+        "borderAnimationSpeed": null,
+        "borderAnimationIntensity": null,
+        "borderAnimationSize": null,
+        "borderActiveOnly": null
+       },
+       "find": {
         "borderStyle": null,
         "borderThickness": null,
         "borderLineStyle": null,

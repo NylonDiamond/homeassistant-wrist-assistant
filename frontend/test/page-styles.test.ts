@@ -75,7 +75,7 @@ describe("what the tiles of a kind are called", () => {
   });
 
   it("is short, plain and never a name of Home Assistant's own", () => {
-    for (const group of groups) expect(styleGroupWord(group), group).toMatch(/^(HTTP |Point Control |Assist |Speak )?[a-z][a-z/ -]{2,17}$/);
+    for (const group of groups) expect(styleGroupWord(group), group).toMatch(/^(HTTP |Point Control |Assist |Speak |Find )?[a-z][a-z/ -]{2,17}$/);
     expect(["binary_sensor", "climate", "shade", "device_tracker", "page"].map(styleGroupWord)).toEqual(["on/off sensors", "thermostats", "shades", "trackers", "page links"]);
     expect(styleGroupWord("new_thing")).toBe("new thing tiles");
   });
