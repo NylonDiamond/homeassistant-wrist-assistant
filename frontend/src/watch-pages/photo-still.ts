@@ -59,6 +59,22 @@ export function photoScenes(connection: Connection, onLoad: () => void): Map<str
   return home.scenes;
 }
 
+/** Every photo that is drawn now, to draw again when one is removed. */
+const stills = new Set<WaPhotoStill>();
+
+/** Removes a photo from Home Assistant. Undefined when it went, else why not. */
+export async function removePhoto(connection: Connection, sceneId: string): Promise<string | undefined> {
+  try {
+    await connection.sendMessagePromise({ type: "wrist_assistant/photo_scenes/remove", scene_id: sceneId });
+  } catch (error) {
+    // One that somebody else removed meanwhile is gone too.
+    if ((error as { code?: string } | undefined)?.code !== "not_found") return (error as { message?: string } | undefined)?.message || "Home Assistant did not remove it.";
+  }
+  homes.get(connection)?.scenes?.delete(sceneId.toUpperCase());
+  for (const still of stills) still.requestUpdate();
+  return undefined;
+}
+
 function picture(connection: Connection, scene: PhotoScene, name: string): Promise<ImageBitmap | undefined> {
   const pictures = homes.get(connection)!.pictures;
   const key = `${scene.id}:${name}`;
@@ -105,6 +121,16 @@ export class WaPhotoStill extends LitElement {
   #painter: PhotoPainter | undefined;
   #made = "";
   #drawn = "";
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    stills.add(this);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    stills.delete(this);
+  }
 
   #scenes(): Map<string, PhotoScene> | undefined {
     return this.connection === undefined ? undefined : photoScenes(this.connection, () => this.requestUpdate());
@@ -189,3 +215,54 @@ export class WaPhotoStill extends LitElement {
 }
 
 if (typeof customElements !== "undefined" && !customElements.get("wa-photo-still")) customElements.define("wa-photo-still", WaPhotoStill);
+
+/** `<wa-photo-remove>`: takes a photo out of Home Assistant, after a question.
+ * Nothing while there is no such photo. In the page's own styles. */
+export class WaPhotoRemove extends LitElement {
+  static override properties = { connection: { attribute: false }, sceneId: { attribute: false }, asks: { state: true }, problem: { state: true } };
+
+  declare connection: Connection | undefined;
+  declare sceneId: string;
+  declare asks: "" | "asking" | "removing";
+  declare problem: string;
+
+  constructor() {
+    super();
+    this.asks = "";
+    this.problem = "";
+  }
+
+  protected override createRenderRoot(): this {
+    return this;
+  }
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has("sceneId")) (this.asks = "", this.problem = "");
+  }
+
+  protected override render(): TemplateResult | typeof nothing {
+    const scene = this.connection === undefined ? undefined : photoScenes(this.connection, () => this.requestUpdate())?.get(this.sceneId.toUpperCase());
+    if (scene === undefined) return nothing;
+    const busy = this.asks === "removing";
+    return html`${this.asks === ""
+      ? html`<button type="button" class="ghost ts-reset-btn" @click=${() => { this.asks = "asking"; }}>Remove this photo</button>`
+      : html`<div class="ts-ph-ask" role="alert">
+        <span>${photoRemoveAsk(scene)}</span>
+        <button type="button" class="small danger" ?disabled=${busy} @click=${() => void this.#remove()}>Remove</button>
+        <button type="button" class="small" ?disabled=${busy} @click=${() => { this.asks = ""; }}>Keep</button>
+      </div>`}${this.problem === "" ? nothing : html`<div class="hint warn" role="status">${this.problem}</div>`}`;
+  }
+
+  async #remove(): Promise<void> {
+    this.asks = "removing";
+    this.problem = await removePhoto(this.connection!, this.sceneId) ?? "";
+    this.asks = "";
+  }
+}
+
+/** The question before a photo goes. */
+export function photoRemoveAsk(scene: PhotoScene): string {
+  return `Remove ${scene.name || "this photo"} from Home Assistant, whoever made it? A page that shows it then says the photo is gone. This cannot be undone.`;
+}
+
+if (typeof customElements !== "undefined" && !customElements.get("wa-photo-remove")) customElements.define("wa-photo-remove", WaPhotoRemove);
