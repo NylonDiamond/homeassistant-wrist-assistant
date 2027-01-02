@@ -35,7 +35,7 @@ CHANGES = frozenset({
 # Looked at one by one in :func:`may_open`.
 DOORS = frozenset({
     "service", "live_action", "timed_action_start", "timed_action_change", "http_action_run", "fire_event", "vacuum_clean",
-    "camera_act", "house_lock_up", "put_back_do", "room_put_back",
+    "camera_act", "house_lock_up", "put_back_do", "room_put_back", "remote_command",
 })
 
 # Settings that an app saves, and a new watch's pairing: looked at in ``who.py``,
@@ -65,7 +65,7 @@ _DEEDS = frozenset({
     "alert_cancel", "alert_subscribe", "announce", "audio_upload", "baby_add", "baby_change", "baby_remove", "camera_say",
     "chore_check", "chore_done", "comfort_pause", "comfort_resume", "doorbell_say", "doorbell_test", "house_hush",
     "house_leave", "house_undo", "light_favorite_apply", "mass_play_queue_item", "media_pick_start", "medicine_take",
-    "music_bring", "phone_ring", "remote_command", "reward_take", "reward_undo", "routine_run", "routine_undo",
+    "music_bring", "phone_ring", "reward_take", "reward_undo", "routine_run", "routine_undo",
     "stream_close", "stream_open", "stream_update", "tile_mark_set", "vacuum_part_reset", "webrtc_candidates",
     "webrtc_close", "webrtc_keepalive", "webrtc_offer", "who_unlock",
 })
@@ -89,6 +89,11 @@ _PLAIN = frozenset({
     "input_select", "select", "input_text", "text", "input_datetime", "date", "time", "datetime", "counter", "timer",
     "schedule", "todo", "shopping_list", "tts", "notify", "persistent_notification", "music_assistant", "sonos", "image",
     "weather",
+})
+# Of those, what an automation may wait for: a list set to "Arrived" that opens the gate.
+_HELPERS = frozenset({
+    "input_number", "number", "input_select", "select", "input_text", "text", "input_datetime", "date", "time", "datetime",
+    "counter", "timer",
 })
 _TO_ZERO = {
     "cover.set_cover_position": "position", "cover.set_cover_tilt_position": "tilt_position", "valve.set_valve_position": "position",
@@ -145,6 +150,8 @@ def may_open(op: str, body: Mapping[str, Any], gate: Gate) -> bool:
         return _changes_timer(entity_id, end if isinstance(end, str) else None, gate)
     if op == "vacuum_clean":
         return gate.asks(entity_id or "vacuum.")
+    if op == "remote_command":
+        return body.get("action") != "hold_stop" and gate.is_door(entity_id)
     if op == "camera_act":
         return body.get("action") not in ("siren_off", "light_on", "light_off", "preset", "move")
     if op == "house_lock_up":
@@ -205,7 +212,7 @@ def _service_opens(body: Mapping[str, Any], gate: Gate) -> bool:
         return unclear or any(gate.is_door(one) for one in ids)
     if domain == "camera":
         return service not in ("turn_on", "snapshot", "record", "play_stream", "enable_motion_detection")
-    return domain not in _PLAIN or any(gate.is_door(one) for one in ids)
+    return domain not in _PLAIN or unclear and domain in _HELPERS or any(gate.is_door(one) for one in ids)
 
 
 def _is_safe_off(entity_id: str, gate: Gate) -> bool:

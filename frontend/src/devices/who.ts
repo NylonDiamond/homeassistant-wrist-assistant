@@ -93,10 +93,10 @@ export class WaWho extends LitElement {
         <div class="list" role="group" aria-label="Pages">${device.choices.map((page) => {
           const on = device.open.includes(page.id), after = pagesAfter(device, page.id);
           return html`<button type="button" role="checkbox" class="tick" aria-checked=${on ? "true" : "false"} aria-disabled=${after === undefined ? "true" : "false"} title=${after === undefined ? "One page always stays" : ""}
-            @click=${() => { if (after !== undefined) this.change(device, { pages: after }); }}><i class="ck">${uiIcon("check")}</i><span>${page.name}</span>${page.hidden ? html`<small>hidden</small>` : nothing}</button>`;
+            @click=${() => { if (after !== undefined) this.change(device, { pages: after, for_way: device.way }); }}><i class="ck">${uiIcon("check")}</i><span>${page.name}</span>${page.hidden ? html`<small>hidden</small>` : nothing}</button>`;
         })}${device.choices.length === 0 ? html`<p>This ${noun} has no pages yet.</p>` : nothing}</div>
         <label class="doors"><span>Opens Doors<small>Locks, garage doors, gates and the alarm. Closing and locking always work.</small></span>
-          <input type="checkbox" role="switch" .checked=${live(device.opens_doors)} @change=${(e: Event) => this.change(device, { opens_doors: (e.target as HTMLInputElement).checked })} /></label>
+          <input type="checkbox" role="switch" .checked=${live(device.opens_doors)} @change=${(e: Event) => this.change(device, { opens_doors: (e.target as HTMLInputElement).checked, for_way: device.way })} /></label>
         ${this.renderPin()}`}
       ${this.problem === undefined ? nothing : html`<p class="bad" role="alert">${this.problem}</p>`}</section>`;
   }

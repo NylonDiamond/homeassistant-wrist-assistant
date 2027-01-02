@@ -36,7 +36,9 @@ export interface WhoReply {
   devices: WhoDevice[];
 }
 
-export type WhoChange = { way?: Way; pages?: string[]; opens_doors?: boolean };
+/** `for_way`: the way that pages or doors were picked for. Home Assistant refuses
+ * them when somebody set another one meanwhile. */
+export type WhoChange = { way?: Way; pages?: string[]; opens_doors?: boolean; for_way?: Way };
 
 let known = false;
 
@@ -71,7 +73,7 @@ export function pagesAfter(device: WhoDevice, pageId: string): string[] | undefi
 }
 
 /** `device` as it will be, until Home Assistant has answered. */
-export function withChange(device: WhoDevice, change: WhoChange): WhoDevice {
+export function withChange(device: WhoDevice, { for_way: _, ...change }: WhoChange): WhoDevice {
   return { ...device, ...change, ...(change.pages === undefined ? {} : { open: change.pages.filter((id) => device.choices.some((c) => c.id === id)) }) };
 }
 

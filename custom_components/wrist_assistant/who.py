@@ -16,8 +16,9 @@ lock of its own and is not in this.
 Signed ops: ``who_get {}`` gives ``{"may_set", "pin", "devices": [{"id", "name",
 "kind", "is_me", "way", "pages", "opens_doors", "open", "choices", "knows"}]}``,
 where ``open`` is the pages that are open now and ``pages`` null until somebody
-picked. ``who_set {"device_id", "way"?, "pages"?, "opens_doors"?}`` and
-``who_pin_set {"pin"}`` answer the same. ``who_unlock {"pin"}`` gives
+picked. ``who_set {"device_id", "way"?, "pages"?, "opens_doors"?, "for_way"?}`` and
+``who_pin_set {"pin"}`` answer the same. ``for_way`` is the way that pages or doors
+were picked for: ``changed`` when it is no longer the way of now. ``who_unlock {"pin"}`` gives
 ``{"open_for": seconds}``, ``wrong_pin`` or ``wait`` with ``seconds``. While it is
 open, ``who_unlock {"stay": true}`` says that somebody still touches the device, and
 ``{"stay": false}`` shuts it now. The panel has the first three as websocket
@@ -122,8 +123,9 @@ class WhoBook:
         self._clock = clock
         self._store = Store(hass, STORE_VERSION, STORE_KEY)
         self._pin: dict[str, Any] | None = None
-        # device id → {"way", "rules": {way: {"pages", "opens_doors"}}, "knows", "wrong", "at"}.
-        # What each way had stays, so going back to it brings it back.
+        # device id → {"way", "rules": {way: {"pages", "opens_doors", "first"}}, "knows", "wrong", "at"}.
+        # What each way had stays, so going back to it brings it back. "first": the
+        # pages that were found by their names, while nobody picked (:meth:`_find_first`).
         self._devices: dict[str, dict[str, Any]] = {}
         # device id → until when the PIN opens it. Shut again by a restart.
         self._open: dict[str, float] = {}
@@ -161,14 +163,15 @@ class WhoBook:
         return self._pin is not None
 
     def _entry(self, device_id: str) -> Any:
-        """Its pairing, when it is a device that can have a way."""
+        """Its pairing, when it is a device that can have a way. One that has one keeps
+        it, whatever its app says it is: else it would set itself free."""
         from .device_platform import FCM_PLATFORMS, is_ipad_entry
 
         secrets = getattr(self._hass.data.get(DOMAIN), "widget_secret_store", None)
         entry = secrets.get(device_id) if secrets is not None and device_id != LIBRARY_OWNER_ID else None
-        if entry is None or is_ipad_entry(entry) or getattr(entry, "platform", None) in FCM_PLATFORMS:
-            return None
-        return entry
+        if entry is None or self._devices.get(device_id, {}).get("way", EVERYONE) != EVERYONE:
+            return entry
+        return None if is_ipad_entry(entry) or getattr(entry, "platform", None) in FCM_PLATFORMS else entry
 
     def way(self, device_id: str) -> str:
         held = self._devices.get(device_id)
@@ -183,6 +186,34 @@ class WhoBook:
         pages = held.get("pages")
         return (pages if isinstance(pages, list) else None), held.get("opens_doors") is True
 
+    def _wanted(self, device_id: str) -> list[str] | None:
+        """The ids of its pages: picked, or found by their names. None: none was found yet."""
+        pages = self._rules(device_id)[0]
+        if pages is not None or (way := self.way(device_id)) == EVERYONE:
+            return pages
+        return self._devices[device_id]["rules"].get(way, {}).get("first") or None
+
+    def _find_first(self, device_id: str) -> bool:
+        """While nobody picked, the pages named for the way of now are kept by their
+        ids: one stays the child's under a new name, and one made later is found.
+        Whether there is a new one."""
+        way = self.way(device_id)
+        if way == EVERYONE or self._rules(device_id)[0] is not None:
+            return False
+        rules = self._devices[device_id]["rules"].setdefault(way, {"pages": None, "opens_doors": False})
+        held = rules.get("first") or []
+        new = [page["id"] for page in self._choices(device_id) if page["name"].strip().lower() in FIRST_PAGES[way] and page["id"] not in held]
+        if new:
+            rules["first"] = held + new
+        return bool(new)
+
+    @callback
+    def pages_changed(self, change: Any) -> None:
+        """A device's pages are others now, or have other names."""
+        if change.kind == "pages" and self._find_first(change.owner_watch_id):
+            self._hass.async_create_task(self._save())
+            self._changed()
+
     def is_open(self, device_id: str) -> bool:
         return self._clock() < self._open.get(device_id, 0)
 
@@ -191,8 +222,8 @@ class WhoBook:
         holds. None for an iPad and an Android device."""
         if self._entry(device_id) is None:
             return None
-        pages, opens_doors = self._rules(device_id)
-        out = {"way": self.way(device_id), "pages": pages, "opens_doors": opens_doors, "digits": self._pin["digits"] if self._pin else 0}
+        opens_doors = self._rules(device_id)[1]
+        out = {"way": self.way(device_id), "pages": self._wanted(device_id), "opens_doors": opens_doors, "digits": self._pin["digits"] if self._pin else 0}
         return {**out, "hash": hashlib.sha256(repr(sorted(out.items())).encode()).hexdigest()[:16]}
 
     async def async_note_knows(self, device_id: str) -> None:
@@ -249,14 +280,14 @@ class WhoBook:
                 "way": self.way(device_id),
                 "pages": pages,
                 "opens_doors": opens_doors,
-                "open": open_pages(self.way(device_id), pages, choices),
+                "open": open_pages(self.way(device_id), self._wanted(device_id), choices),
                 "choices": choices,
                 "knows": self.knows(device_id),
             })
         devices.sort(key=lambda row: (not row["is_me"], row["name"].casefold(), row["id"]))
         return {"may_set": may_set, "pin": self.has_pin, "devices": devices}
 
-    async def async_set(self, device_id: Any, way: Any, pages: Any, opens_doors: Any) -> None:
+    async def async_set(self, device_id: Any, way: Any, pages: Any, opens_doors: Any, for_way: Any = None) -> None:
         if not isinstance(device_id, str) or self._entry(device_id) is None:
             raise WhoError("not_found", "no such iPhone or watch")
         if way is not None and way not in WAYS:
@@ -265,6 +296,9 @@ class WhoBook:
             raise WhoError("invalid", "opens_doors must be true or false")
         if pages is not None and not (isinstance(pages, list) and len(pages) <= MAX_PAGES and all(isinstance(one, str) for one in pages)):
             raise WhoError("invalid", "pages must be a list of page ids")
+        if for_way is not None and for_way != self.way(device_id):
+            # A page picked for a child must not open for the guest of now.
+            raise WhoError("changed", "Somebody else just changed who uses it. Look again.")
         way = way or self.way(device_id)
         if way == EVERYONE and (pages is not None or opens_doors is not None):
             raise WhoError("invalid", "everyone has every page and every door")
@@ -276,6 +310,7 @@ class WhoBook:
         if opens_doors is not None:
             rules["opens_doors"] = opens_doors
         held["way"] = way
+        self._find_first(device_id)
         # Handed over: what the PIN opened is shut.
         self._open.pop(device_id, None)
         await self._save()
@@ -356,11 +391,11 @@ class WhoBook:
     def _changes_what_is_there(self, device_id: str, op: str, body: Mapping[str, Any]) -> bool:
         data = self._hass.data[DOMAIN]
         if op == "pair_confirm":
-            # A watch that pairs again keeps its way. A new one would be everyone's.
+            # A child's watch that pairs again keeps its way. Any other is everyone's.
             code = body.get("code")
             store = getattr(data, "pair_request_store", None)
             request = store.get(code) if store is not None and isinstance(code, str) else None
-            return request is not None and data.widget_secret_store.get(request.watch_id) is None
+            return request is not None and self.way(request.watch_id) == EVERYONE
         # Its first record is the app's own, and so is how a watch connects.
         kind, owner = body.get("kind"), body.get("owner_watch_id")
         if owner is not None and owner != device_id:
@@ -393,7 +428,7 @@ def book_of(hass: Any) -> WhoBook | None:
 # ── the signed ops ────────────────────────────────────────────────────
 
 # Every refusal is {"ok": false, "error", "message"}, signed.
-_STATUS = {"invalid": 400, "not_found": 404, "not_permitted": 409, "wrong_pin": 409, "wait": 409, "no_pin": 409, "unavailable": 503}
+_STATUS = {"invalid": 400, "not_found": 404, "not_permitted": 409, "changed": 409, "wrong_pin": 409, "wait": 409, "no_pin": 409, "unavailable": 503}
 
 
 def _signed(run: Callable[[Any, WhoBook], Any]) -> Callable[[Any], Any]:
@@ -435,10 +470,10 @@ async def _get(ctx: Any, book: WhoBook) -> dict[str, Any]:
 
 
 async def _set(ctx: Any, book: WhoBook) -> dict[str, Any]:
-    """Sets one device: ``{device_id, way?, pages?, opens_doors?}``."""
+    """Sets one device: ``{device_id, way?, pages?, opens_doors?, for_way?}``."""
     await _need_to_set(ctx, book)
     asked = ctx.payload
-    await book.async_set(asked.get("device_id"), asked.get("way"), asked.get("pages"), asked.get("opens_doors"))
+    await book.async_set(asked.get("device_id"), asked.get("way"), asked.get("pages"), asked.get("opens_doors"), asked.get("for_way"))
     return await _asked_reply(ctx, book)
 
 
@@ -494,11 +529,14 @@ async def ws_who_get(hass: HomeAssistant, connection: ActiveConnection, msg: dic
     vol.Optional("way"): str,
     vol.Optional("pages"): [str],
     vol.Optional("opens_doors"): bool,
+    vol.Optional("for_way"): str,
 })
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_who_set(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
-    await _panel(hass, connection, msg, lambda book: book.async_set(msg["device_id"], msg.get("way"), msg.get("pages"), msg.get("opens_doors")))
+    await _panel(
+        hass, connection, msg, lambda book: book.async_set(msg["device_id"], msg.get("way"), msg.get("pages"), msg.get("opens_doors"), msg.get("for_way")),
+    )
 
 
 @websocket_api.websocket_command({
