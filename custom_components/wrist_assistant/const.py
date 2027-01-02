@@ -887,8 +887,9 @@ HOUSE_SWEEP_CAPABILITY = "house_sweep"
 # icons only when they see this.
 HOUSE_LOCKUP_CAPABILITY = "house_lockup"
 # Which room (room_clues.py, app repo docs/magic_plan_2027-01.md): the signed
-# `room_clues` op, the areas somebody moved in a moment ago. The apps tell the
-# room without it; they ask only when they see this.
+# `room_clues` op, the areas somebody moved in a moment ago. The devices
+# tell the room themselves and this only helps them; the apps show Which Room in
+# Settings only when they see this.
 ROOM_FINDER_CAPABILITY = "room_finder"
 # Bring It Here (music_bring.py, same plan): the signed `music_here` and
 # `music_bring` ops. The apps show Bring It Here only when they see this.

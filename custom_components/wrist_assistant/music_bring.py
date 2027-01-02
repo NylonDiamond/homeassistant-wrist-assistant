@@ -163,8 +163,10 @@ def _players(hass: Any, user: Any) -> list[dict[str, Any]]:
     return out
 
 
-async def _until(hass: Any, entity_ids: Iterable[str], test: Callable[[], bool], seconds: float) -> bool:
-    """Waits until ``test`` is true, following the state changes."""
+async def _until(
+    hass: Any, entity_ids: Iterable[str], test: Callable[[], bool], seconds: float, call: asyncio.Task[bool] | None = None
+) -> bool:
+    """Waits until ``test`` is true, following the state changes and the end of ``call``."""
     from homeassistant.core import callback
     from homeassistant.helpers.event import async_track_state_change_event
 
@@ -178,6 +180,8 @@ async def _until(hass: Any, entity_ids: Iterable[str], test: Callable[[], bool],
             wake.set()
 
     unsub = async_track_state_change_event(hass, list(entity_ids), changed)
+    if call is not None:
+        call.add_done_callback(changed)
     try:
         await asyncio.wait_for(wake.wait(), seconds)
         return True
@@ -185,6 +189,8 @@ async def _until(hass: Any, entity_ids: Iterable[str], test: Callable[[], bool],
         return test()
     finally:
         unsub()
+        if call is not None:
+            call.remove_done_callback(changed)
 
 
 async def async_music_here(hass: Any, area_id: Any, user_id: str | None) -> dict[str, Any]:
@@ -228,7 +234,19 @@ async def _bring(hass: Any, source: Mapping[str, Any], target: Mapping[str, Any]
 
     def is_here() -> bool:
         found = hass.states.get(target_id)
-        return found is not None and arrived(found.state, found.attributes, way, source_id, title, was_playing)
+        if found is None:
+            return False
+        if arrived(found.state, found.attributes, way, source_id, title, was_playing):
+            return True
+        # A stream with no title, or a song that ended on the way: the queue went over,
+        # the old player is quiet and this one plays.
+        moved = way == "queue" and running.done() and not running.cancelled() and running.result()
+        return moved and found.state == "playing" and not plays(source_id)
+
+    def together() -> bool:
+        """Whether the target is still in a group with the old player."""
+        found = hass.states.get(target_id)
+        return found is not None and source_id in (found.attributes.get("group_members") or ())
 
     async def call(domain: str, service: str, entity_id: str, **data: Any) -> bool:
         try:
@@ -255,25 +273,27 @@ async def _bring(hass: Any, source: Mapping[str, Any], target: Mapping[str, Any]
         group = [one for one in _members(source) if one != source_id] + [target_id]
         running = start("media_player", "join", source_id, group_members=group)
     # The call may answer late or not at all: whether it plays here decides.
-    here = await _until(hass, both, is_here, ARRIVE_S)
+    here = await _until(hass, both, is_here, ARRIVE_S, running)
     if not running.done():
         await asyncio.wait({running}, timeout=LEAVE_S)
 
+    parted = True
     if here and way == "join":
-        await start("media_player", "unjoin", source_id)
+        parted = await start("media_player", "unjoin", source_id)
+        if parted:
+            await _until(hass, both, lambda: not together() and not plays(source_id), LEAVE_S)
         # Without its leader a group of some makers goes quiet.
-        await _until(hass, both, lambda: not plays(source_id), LEAVE_S)
         here = await _until(hass, both, lambda: plays(target_id), LEAVE_S)
     if here:
-        if plays(source_id):
+        # A pause of the one that leads the group would stop this room too: then both play on.
+        if parted and not together() and plays(source_id):
             await start("media_player", "media_pause", source_id)
         return True
 
     # It did not play here: the old player goes on.
     if way == "join":
         # Out of the group again, when it got in: its own group stays as it was.
-        found = hass.states.get(target_id)
-        if found is not None and source_id in (found.attributes.get("group_members") or ()):
+        if together():
             await start("media_player", "unjoin", target_id)
     elif not plays(source_id):
         await start(MUSIC_ASSISTANT, "transfer_queue", source_id, source_player=target_id, auto_play=True)

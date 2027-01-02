@@ -189,6 +189,7 @@ from .page_images_ws import async_register_page_images_commands
 from .pairing_ws import async_register_pairing_commands
 from .parts_store import PartsStore
 from .put_back import PutBack
+from .room_clues import async_follow as async_follow_room_clues
 from .snapshot_aspect_store import SnapshotAspectStore
 from .snapshot_crop_store import SnapshotCropStore
 from .snapshot_stream_store import SnapshotStreamStore
@@ -1553,7 +1554,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # in the same Store.
     coordinator.register_capability(HOUSE_LOCKUP_CAPABILITY)
     # Which room (room_clues.py) and Bring It Here (music_bring.py): read the
-    # registries and the states when a device asks.
+    # registries and the states when a device asks. When a motion sensor went off
+    # is followed here: its state does not tell that from coming back.
+    entry.async_on_unload(async_follow_room_clues(hass))
     coordinator.register_capability(ROOM_FINDER_CAPABILITY)
     coordinator.register_capability(MUSIC_BRING_CAPABILITY)
     # Put it back (put_back.py): every signed op's context is noted, and the
