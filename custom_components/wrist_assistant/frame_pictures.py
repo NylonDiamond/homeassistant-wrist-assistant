@@ -71,7 +71,7 @@ MIN_SIDE = 200
 MAX_BYTES = 40 * 1024 * 1024
 # A JPEG is read at half its size or less. One that comes in passes
 # (progressive) is held whole while it is read, and so is every other kind. With
-# these limits none took over 300 MB when it was measured.
+# these limits the worst of each took about 300 MB when it was measured.
 MAX_JPEG_PIXELS = 110_000_000
 MAX_PROGRESSIVE_PIXELS = 36_000_000
 MAX_PRINT_PIXELS = 24_000_000
