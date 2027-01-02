@@ -2452,6 +2452,45 @@ async def _op_house_lock_up(ctx: _OpContext) -> Response:
     return ctx.signed_json({"ok": True, **reply})
 
 
+async def _op_room_clues(ctx: _OpContext) -> Response:
+    """The areas somebody moved in a moment ago: ``{}``. Reply ``{"ok": true,
+    "areas": [{"area_id", "name", "ago"}]}`` (room_clues.py)."""
+    from .house import HouseError
+    from .room_clues import async_room_clues
+
+    try:
+        reply = await async_room_clues(ctx.hass, ctx.user_id)
+    except HouseError as err:
+        return _house_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_music_here(ctx: _OpContext) -> Response:
+    """What plays elsewhere and could go on in an area: ``{area_id}``. Reply
+    ``{"ok": true, "from", "to"}`` (music_bring.py)."""
+    from .house import HouseError
+    from .music_bring import async_music_here
+
+    try:
+        reply = await async_music_here(ctx.hass, ctx.payload.get("area_id"), ctx.user_id)
+    except HouseError as err:
+        return _house_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_music_bring(ctx: _OpContext) -> Response:
+    """Bring It Here: ``{from, to}``. Reply ``{"ok": true, "playing"}``."""
+    from .house import HouseError
+    from .music_bring import async_music_bring
+
+    p = ctx.payload
+    try:
+        reply = await async_music_bring(ctx.hass, p.get("from"), p.get("to"), ctx.user_id, ctx.new_context())
+    except HouseError as err:
+        return _house_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
 async def _op_routine_run(ctx: _OpContext) -> Response:
     """Runs a routine tile's steps here: ``{run, type?, skip?, heat?, with?,
     wait?}``. Reply ``{"ok": true, "run", "type", "rev", "done", "undone",
@@ -9068,6 +9107,10 @@ _OP_HANDLERS: dict[str, Any] = {
     "house_rules_set": _op_house_rules_set,
     # Lock Up (house.py).
     "house_lock_up": _op_house_lock_up,
+    # Which room (room_clues.py) and Bring It Here (music_bring.py).
+    "room_clues": _op_room_clues,
+    "music_here": _op_music_here,
+    "music_bring": _op_music_bring,
     "routine_run": _op_routine_run,
     "routine_get": _op_routine_get,
     "routine_undo": _op_routine_undo,

@@ -870,6 +870,13 @@ HOUSE_SWEEP_CAPABILITY = "house_sweep"
 # `lockup_skip` and `lockup_add`. The apps show the Lock Up tile and menu
 # icons only when they see this.
 HOUSE_LOCKUP_CAPABILITY = "house_lockup"
+# Which room (room_clues.py, app repo docs/magic_plan_2027-01.md): the signed
+# `room_clues` op, the areas somebody moved in a moment ago. The apps tell the
+# room without it; they ask only when they see this.
+ROOM_FINDER_CAPABILITY = "room_finder"
+# Bring It Here (music_bring.py, same plan): the signed `music_here` and
+# `music_bring` ops. The apps show Bring It Here only when they see this.
+MUSIC_BRING_CAPABILITY = "music_bring"
 # A routine tile's steps, run here (routine.py): the signed `routine_run`,
 # `routine_get` and `routine_undo` ops. Without it the device sends each step.
 ROUTINE_RUN_CAPABILITY = "routine_run"

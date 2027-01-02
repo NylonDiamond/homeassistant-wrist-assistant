@@ -379,6 +379,16 @@ def test_room_tab_is_wired() -> None:
     assert '"room_get": _op_room_get,' in views
     assert '"room_set": _op_room_set,' in views
 
+def test_which_room_and_bring_it_here_are_wired() -> None:
+    """room_clues.py and music_bring.py: advertised and routed."""
+    setup = _function_source("__init__.py", "async_setup_entry")
+    assert "register_capability(ROOM_FINDER_CAPABILITY)" in setup
+    assert "register_capability(MUSIC_BRING_CAPABILITY)" in setup
+    views = (_PKG / "wa_v2_views.py").read_text()
+    for op in ("room_clues", "music_here", "music_bring"):
+        assert f'"{op}": _op_{op},' in views
+
+
 def test_house_sweep_is_wired() -> None:
     """Leaving and Hush (house.py): the capability is advertised and every
     op is routed."""
