@@ -878,6 +878,10 @@ HOUSE_LOCKUP_CAPABILITY = "house_lockup"
 # a room as it is. The apps show Put Back and Remember This Room only when they
 # see this.
 PUT_BACK_CAPABILITY = "put_back"
+# Rewind (rewind.py, app repo docs/magic_plan_2027-01.md): the signed
+# `rewind_get` op, how the things on the Home Map were over one day. The apps
+# show the map's clock button only when they see this.
+REWIND_CAPABILITY = "rewind"
 # A routine tile's steps, run here (routine.py): the signed `routine_run`,
 # `routine_get` and `routine_undo` ops. Without it the device sends each step.
 ROUTINE_RUN_CAPABILITY = "routine_run"

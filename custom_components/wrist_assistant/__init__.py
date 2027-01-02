@@ -66,6 +66,7 @@ from .const import (
     REPORTED_CAPABILITY,
     HOUSE_LOCKUP_CAPABILITY,
     PUT_BACK_CAPABILITY,
+    REWIND_CAPABILITY,
     HOME_CHECK_CAPABILITY,
     LIGHT_COLOR_CAPABILITY,
     LIVE_PAGES_CAPABILITY,
@@ -1530,6 +1531,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     entry.async_on_unload(hass.bus.async_listen(EVENT_CALL_SERVICE, _note_before_call))
     entry.async_on_unload(hass.bus.async_listen(EVENT_STATE_CHANGED, _note_after_call))
     coordinator.register_capability(PUT_BACK_CAPABILITY)
+    # Rewind (rewind.py): reads the recorder when a map asks.
+    coordinator.register_capability(REWIND_CAPABILITY)
     # Routines (routine.py): a run lives in memory from its first request on.
     coordinator.register_capability(ROUTINE_RUN_CAPABILITY)
     # Home Check (home_check.py): reads the registries, the recorder and the
