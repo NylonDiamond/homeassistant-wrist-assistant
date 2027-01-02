@@ -27,8 +27,15 @@ A scene belongs to the person who made it, or to the device for one paired
 before users were bound. ``rev`` goes up with each save, and a save names the
 one it was made from: another one since is a ``conflict``. An entity that is
 renamed is followed; one that is removed stays, for the person to see. The
-photos of a Home Assistant user who is removed go with them, and those of a
-device that had none become its user's when it gets one.
+photos of a Home Assistant user who is removed go with them, but for one on a
+page of somebody else's device: that one stays and is nobody's, so only an
+administrator removes it. Those of a device that had no user become its user's
+when it gets one.
+
+Home Assistant answers with nothing at all when the list itself is broken. With
+pictures there, that is a lost list and not a home without photos (``lost``): no
+picture is swept, and a photo it does not know "cannot be read right now", so no
+device drops its own copy. New ones are made as ever.
 
 ``mark`` names what is in a scene: after a restored backup of Home Assistant the
 same ``rev`` can be another scene.
@@ -48,7 +55,7 @@ import os
 import re
 import shutil
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from pathlib import Path
 from typing import Any
 
@@ -63,6 +70,8 @@ FOLDER = "wrist_assistant.photo_scene_pictures"
 ENTITY_PREFIX = "photo_scene."
 # An owner that is a device (put_back.person_of).
 DEVICE_PREFIX = "device:"
+# The owner of a photo whose user was removed and that somebody else still shows.
+NOBODY = ""
 
 KINDS = ("room", "remote")
 MAX_SCENES = 60
@@ -255,12 +264,17 @@ class PhotoScenes:
         self._scenes: dict[str, dict[str, Any]] = {}
         # A file that cannot be read is left alone, and nothing is saved over it.
         self._is_readable = False
+        # The list got lost, its pictures did not.
+        self._is_lost = False
+        self._has_saved = False
         self._lock = asyncio.Lock()
 
     async def async_load(self) -> None:
         try:
             data = await self._store.async_load()
-            held = data.get("scenes") if isinstance(data, dict) else {}
+            held = data.get("scenes") if isinstance(data, dict) else None
+            self._has_saved = held is not None
+            self._is_lost = data.get("lost") is True if self._has_saved else await self._hass.async_add_executor_job(self._has_folders)
             for scene_id, row in (held or {}).items():
                 try:
                     scene = check_scene(row["scene"])
@@ -273,14 +287,24 @@ class PhotoScenes:
             self._scenes = {}
             return
         self._is_readable = True
+        if self._is_lost:
+            _LOGGER.error("The list of photo scenes is gone, its pictures are there: they are kept. A backup brings the list back")
+            return
         await self._hass.async_add_executor_job(self._sweep_folders, set(self._scenes))
 
     def _check(self) -> None:
         if not self._is_readable:
             raise PhotoSceneError("unavailable", "The photos cannot be read right now.")
 
+    def _missing(self) -> PhotoSceneError:
+        """What to say of a photo that is not in the list."""
+        if self._is_lost:
+            return PhotoSceneError("unavailable", "This photo cannot be read right now.")
+        return PhotoSceneError("not_found", "That photo is not there any more.")
+
     async def _save(self) -> None:
-        await self._store.async_save({"scenes": self._scenes})
+        await self._store.async_save({"scenes": self._scenes, **({"lost": True} if self._is_lost else {})})
+        self._has_saved = True
 
     # Reading.
 
@@ -288,7 +312,7 @@ class PhotoScenes:
         self._check()
         row = self._scenes.get(scene_id_of(scene_id))
         if row is None:
-            raise PhotoSceneError("not_found", "That photo is not there any more.")
+            raise self._missing()
         return row
 
     def rows(self) -> list[dict[str, Any]]:
@@ -336,8 +360,11 @@ class PhotoScenes:
             folder.mkdir(parents=True, exist_ok=True)
             target = folder / f"{name}.jpg"
             if not target.exists():
-                if sum(1 for _ in folder.iterdir()) >= MAX_PICTURES:
-                    return False
+                if len(files := list(folder.iterdir())) >= MAX_PICTURES:
+                    row = self._scenes.get(scene_id)
+                    self._tidy(files, pictures_of(row["scene"]) if row is not None else set())
+                    if sum(1 for _ in folder.iterdir()) >= MAX_PICTURES:
+                        return False
                 partial = folder / f"{name}.part"
                 partial.write_bytes(data)
                 os.replace(partial, target)
@@ -348,6 +375,10 @@ class PhotoScenes:
         async with self._lock:
             if scene_id not in self._scenes and len(self._scenes) >= MAX_SCENES:
                 raise PhotoSceneError("full", f"A home keeps at most {MAX_SCENES} photos.")
+            if not self._has_saved:
+                # From the first picture on there is a list, so that one that is
+                # gone is known to be lost.
+                await self._save()
             if not await self._hass.async_add_executor_job(write):
                 raise PhotoSceneError("full", "This photo has too many pictures. Try again tomorrow.")
         return name
@@ -367,6 +398,8 @@ class PhotoScenes:
             if row is not None and row["scene"] == scene:
                 return row
             rev = row["rev"] if row is not None else 0
+            if row is None and base and self._is_lost:
+                raise self._missing()
             if rev != base:
                 raise PhotoSceneError("conflict", "This photo was changed on another device.", rev=rev)
             if row is None and len(self._scenes) >= MAX_SCENES:
@@ -389,15 +422,24 @@ class PhotoScenes:
         scene_id = scene_id_of(scene_id)
         async with self._lock:
             if self._owned(scene_id, person) is None:
+                if self._is_lost:
+                    raise self._missing()
                 return
             del self._scenes[scene_id]
             await self._save()
             await self._hass.async_add_executor_job(lambda: shutil.rmtree(self._dir / scene_id, ignore_errors=True))
 
-    async def async_drop_person(self, person: str) -> None:
-        """A Home Assistant user was removed: their photos go."""
+    async def async_drop_person(self, person: str, is_shown: Callable[[str], bool] = lambda _scene_id: False) -> None:
+        """A Home Assistant user was removed: their photos go, but those that
+        ``is_shown`` says somebody else's device shows. They are nobody's then."""
         for scene_id in [one for one, row in self._scenes.items() if row["owner"] == person]:
-            await self.async_remove(scene_id, person)
+            if not is_shown(scene_id):
+                await self.async_remove(scene_id, person)
+                continue
+            async with self._lock:
+                if (row := self._owned(scene_id, person)) is not None:
+                    row["owner"] = NOBODY
+                    await self._save()
 
     async def async_sync_owners(self, user_of: Callable[[str], str | None]) -> None:
         """A device that had no Home Assistant user has one: its photos are that
@@ -427,7 +469,7 @@ class PhotoScenes:
     def _settle(self, scene_id: str, named: set[str], dropped: set[str]) -> set[str]:
         """Which of ``named`` are not there. Takes away what nothing has named for
         a day, counted from when it was dropped."""
-        folder, now = self._dir / scene_id, self._now()
+        folder = self._dir / scene_id
         try:
             files = list(folder.iterdir())
         except FileNotFoundError:
@@ -435,6 +477,11 @@ class PhotoScenes:
         missing = named - {path.stem for path in files if path.suffix == ".jpg"}
         if missing:
             return missing
+        self._tidy(files, named, dropped)
+        return set()
+
+    def _tidy(self, files: list[Path], named: set[str], dropped: Collection[str] = ()) -> None:
+        now = self._now()
         for path in files:
             try:
                 if path.stem in dropped:
@@ -443,7 +490,12 @@ class PhotoScenes:
                     path.unlink()
             except OSError:
                 _LOGGER.debug("Could not tidy %s", path, exc_info=True)
-        return set()
+
+    def _has_folders(self) -> bool:
+        try:
+            return any(path.is_dir() for path in self._dir.iterdir())
+        except FileNotFoundError:
+            return False
 
     def _sweep_folders(self, known: set[str]) -> None:
         """Folders of scenes that were never saved."""

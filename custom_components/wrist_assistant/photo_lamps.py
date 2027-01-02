@@ -53,7 +53,8 @@ STALE_S = 3600.0
 # How long a step waits for the lamps to say they did it.
 OFF_S = 4.0
 ON_S = 3.0
-LEVEL_S = 1.5
+# For its own level, before it is made bright: as long as both, for the slow ones.
+LEVEL_S = 4.5
 CALL_S = 6.0
 # A lamp told to come on that never said so may still do it this long after.
 LATE_S = 30.0
@@ -160,9 +161,7 @@ class PhotoLamps:
             # What an earlier look has not put back yet counts as it was then.
             owed = dict(self._was)
             lamps = dict.fromkeys(lamp for held in parts.values() for lamp in held)
-            for lamp in lamps:
-                if lamp not in owed and (values := self._values(lamp)) is not None:
-                    self._was[lamp] = values
+            self._note(lamps)
             self._device, self._user_id, self._heard, self._parts = device, user_id, self._now(), parts
             # Before the first lamp is touched.
             await self._save()
@@ -182,7 +181,7 @@ class PhotoLamps:
                 raise PhotoSceneError("invalid", "only a lamp of the start can be turned on")
             await self._only(ids, context)
             self._heard = self._now()
-            on = [one for one in ids if any((self._values(lamp) or {}).get("on") for lamp in self._parts[one])]
+            on = [one for one in ids if any(map(self._is_on, self._parts.get(one, ())))]
             colors = {}
             for one in on:
                 color = self._attributes(one).get("rgb_color")
@@ -232,9 +231,19 @@ class PhotoLamps:
 
     # ── on and off ────────────────────────────────────────────────────
 
+    def _note(self, lamps: Iterable[str]) -> bool:
+        """Writes down how those are that are not noted yet. Whether there were any."""
+        new = {lamp: values for lamp in lamps if lamp not in self._was and (values := self._values(lamp)) is not None}
+        self._was.update(new)
+        return bool(new)
+
     async def _only(self, ids: list[str], context: Any) -> None:
-        lit = {lamp for one in ids for lamp in self._parts[one]}
-        dark = sorted({lamp for held in self._parts.values() for lamp in held} - lit)
+        # One of a group that could not be reached before is there now. One that
+        # still is not is left alone: nobody knows how it was.
+        if self._note(lamp for held in self._parts.values() for lamp in held):
+            await self._save()
+        lit = {lamp for one in ids for lamp in self._parts.get(one, ()) if lamp in self._was}
+        dark = sorted({lamp for held in self._parts.values() for lamp in held if lamp in self._was} - lit)
         await asyncio.gather(self._off(dark, context), self._on(sorted(lit), context))
 
     def _is_on(self, lamp: str) -> bool:
@@ -268,16 +277,17 @@ class PhotoLamps:
         unknown = [
             lamp for lamp in lamps
             if lamp.startswith("light.") and not self._was.get(lamp, {}).get("on") and lamp not in self._level
-            and not self._is_on(lamp)
         ]
         if unknown:
-            await self._call([("light", "turn_on", {"entity_id": lamp}) for lamp in unknown], context)
+            await self._call([("light", "turn_on", {"entity_id": lamp}) for lamp in unknown if not self._is_on(lamp)], context)
             await self._until(lambda: all(map(self._is_on, unknown)), unknown, LEVEL_S)
             for lamp in unknown:
                 values = self._values(lamp)
                 if values and values.get("on") and len(values) > 1:
                     self._level[lamp] = values
             await self._save()
+            # One that says nothing yet is not made bright: its level would be lost.
+            lamps = [lamp for lamp in lamps if lamp not in unknown or self._is_on(lamp)]
         await self._call([self._full(lamp) for lamp in lamps], context)
         await self._until(lambda: all(map(self._is_on, lamps)), lamps, ON_S)
         for lamp in filter(self._is_on, lamps):
@@ -308,7 +318,8 @@ class PhotoLamps:
         """Each lamp as it was. What says it is so again is no longer owed,
         unless it may still come on."""
         self._hear_late()
-        there = [lamp for lamp in lamps if self._values(lamp) is not None]
+        # One that was renamed meanwhile is asked again under its new name.
+        there = [lamp for lamp in lamps if lamp in self._was and self._values(lamp) is not None]
         off = [lamp for lamp in there if not self._was[lamp].get("on")]
         on = [lamp for lamp in there if self._was[lamp].get("on")]
         await asyncio.gather(
@@ -332,8 +343,13 @@ class PhotoLamps:
                 self._forget(lamp)
 
     def _is_back(self, lamp: str) -> bool:
-        now = self._values(lamp)
-        return now is not None and not differs(self._was[lamp], now)
+        was, now = self._was.get(lamp), self._values(lamp)
+        return was is not None and now is not None and not differs(was, now)
+
+    def _came(self, lamp: str) -> bool:
+        """It came on late: on, and not as it was. One that was on, and is as it
+        was again, did not."""
+        return lamp in self._was and self._is_on(lamp) and not self._is_back(lamp)
 
     def _context(self) -> Any:
         from homeassistant.core import Context
@@ -385,11 +401,11 @@ class PhotoLamps:
                 if self._was:
                     await asyncio.sleep(left)
                 return
-            if await self._until(lambda: any(map(self._is_on, late)), late, min(left, *late.values()) + 0.01):
+            if await self._until(lambda: any(map(self._came, late)), late, min(left, *late.values()) + 0.01):
                 async with self._lock:
                     if self._device is not None:
                         return
-                    await self._put_back([lamp for lamp in late if lamp in self._was and self._is_on(lamp)], self._context())
+                    await self._put_back([lamp for lamp in late if self._came(lamp)], self._context())
 
     def _forget(self, lamp: str) -> None:
         for held in (self._was, self._level, self._told):

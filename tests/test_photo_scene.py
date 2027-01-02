@@ -315,6 +315,96 @@ def test_a_renamed_lamp_is_followed_by_its_id_and_a_namesake_is_not(mods, tmp_pa
     run(go())
 
 
+def test_a_list_that_got_lost_takes_no_picture_with_it(mods, tmp_path) -> None:
+    async def go():
+        now = [10_000.0]
+        hass, store, lit = await filled(mods, tmp_path, lambda: now[0])
+        await store.async_put(scene(lit=lit), 0, "jesse")
+        folder = tmp_path / ".storage" / mods.scene.FOLDER / ROOM
+        os.utime(folder, (0, 0))
+        # Home Assistant puts a broken file aside and says there is none.
+        good = FakeStore.files.pop(mods.scene.STORE_KEY)
+        lost = mods.scene.PhotoScenes(hass, lambda: now[0])
+        for _ in range(2):
+            await lost.async_load()
+            assert (folder / f"{lit}.jpg").exists()
+            for job in (lost.async_remove(ROOM, "jesse"), lost.async_put(scene(lit=lit), 1, "jesse")):
+                with pytest.raises(mods.scene.PhotoSceneError) as refused:
+                    await job
+                assert refused.value.code == "unavailable"
+            with pytest.raises(mods.scene.PhotoSceneError) as refused:
+                lost.row(ROOM)
+            assert refused.value.code == "unavailable"
+            # A new one can be made, and the list is no less lost after it.
+            other = ROOM.replace("1", "2")
+            await lost.async_put_picture(other, b64(jpeg(1200, 800)), False, "jesse")
+            await lost.async_put(scene(id=other, lit=lit), 0, "jesse")
+            lost = mods.scene.PhotoScenes(hass, lambda: now[0])
+        # A backup brings it back.
+        FakeStore.files[mods.scene.STORE_KEY] = good
+        again = mods.scene.PhotoScenes(hass, lambda: now[0])
+        await again.async_load()
+        assert await again.async_read(again.row(ROOM)["scene"]["id"], lit) == jpeg(1200, 800)
+
+    run(go())
+
+
+def test_a_photo_that_was_never_saved_is_no_lost_list(mods, tmp_path) -> None:
+    async def go():
+        hass, _, _ = await filled(mods, tmp_path, lambda: 10_000.0)
+        folder = tmp_path / ".storage" / mods.scene.FOLDER / ROOM
+        os.utime(folder, (0, 0))
+        again = mods.scene.PhotoScenes(hass, lambda: 200_000.0)
+        await again.async_load()
+        assert not folder.exists()
+        with pytest.raises(mods.scene.PhotoSceneError) as refused:
+            again.row(ROOM)
+        assert refused.value.code == "not_found"
+
+    run(go())
+
+
+def test_a_photo_somebody_else_shows_stays_and_is_nobodys(mods, tmp_path) -> None:
+    async def go():
+        hass, store, lit = await filled(mods, tmp_path)
+        await store.async_put(scene(lit=lit), 0, "jesse")
+        await store.async_drop_person("jesse", lambda one: one == ROOM)
+        again = mods.scene.PhotoScenes(hass)
+        await again.async_load()
+        for one in (store, again):
+            assert one.row(ROOM)["owner"] == mods.scene.NOBODY
+        for person in ("jesse", "chen", "device:phone"):
+            with pytest.raises(mods.scene.PhotoSceneError) as refused:
+                await again.async_remove(ROOM, person)
+            assert refused.value.code == "not_yours"
+        # As the panel does it, for an administrator.
+        await again.async_remove(ROOM, again.row(ROOM)["owner"])
+        assert again.rows() == []
+
+    run(go())
+
+
+def test_a_full_folder_makes_room_for_a_new_picture(mods, tmp_path) -> None:
+    async def go():
+        now = [10_000.0]
+        _, store, lit = await filled(mods, tmp_path, lambda: now[0])
+        await store.async_put(scene(lit=lit), 0, "jesse")
+        mods.scene.MAX_PICTURES = 5
+        folder = tmp_path / ".storage" / mods.scene.FOLDER / ROOM
+        for at in range(4):
+            await store.async_put_picture(ROOM, b64(jpeg(1000, 100 + at)), False, "jesse")
+        for file in folder.iterdir():
+            os.utime(file, (now[0], now[0]))
+        with pytest.raises(mods.scene.PhotoSceneError) as refused:
+            await store.async_put_picture(ROOM, b64(jpeg(1000, 200)), False, "jesse")
+        assert refused.value.code == "full"
+        now[0] += 2 * 24 * 3600
+        new = await store.async_put_picture(ROOM, b64(jpeg(1000, 200)), False, "jesse")
+        assert {file.stem for file in folder.iterdir()} == {lit, new}
+
+    run(go())
+
+
 def test_a_file_that_cannot_be_read_is_left_alone(mods, tmp_path) -> None:
     async def go():
         hass = Hass(tmp_path)
@@ -572,5 +662,147 @@ def test_a_group_goes_back_lamp_by_lamp(mods, tmp_path) -> None:
         await lamps.only("phone", ["light.both"], None)
         await lamps.stop("phone", None)
         assert hass.held["light.left"].attributes["brightness"] == 102 and hass.held["light.right"].state == "off"
+
+    run(go())
+
+
+def counted(hass: Hass) -> None:
+    hass.calls.clear()
+    FakeStore.writes.clear()
+
+
+def test_lamps_that_are_rightly_back_on_are_not_called_again(mods, tmp_path) -> None:
+    """After a restart every lamp may still come on late. One that was on and is
+    so again is no late one: it kept the wait from waiting."""
+    async def go():
+        hass = bedroom(tmp_path)
+        quick(mods)
+        await mods.lamps.PhotoLamps(hass).start("phone", "u1", PICKED, None, lambda _one: True)
+        mods.lamps.LATE_AGAIN_S = 0.3
+        mods.lamps.LATE_S = 0.6
+        again = mods.lamps.PhotoLamps(hass)
+        await again.async_load()
+        counted(hass)
+        await again.async_started()
+        calls, saves = len(hass.calls), len(FakeStore.writes)
+        assert hass.held["light.left"].state == hass.held["switch.plug"].state == "on"
+        await asyncio.sleep(0.15)
+        assert (len(hass.calls), len(FakeStore.writes)) == (calls, saves)
+        await asyncio.sleep(0.9)
+        # One more save, when nothing is owed.
+        assert calls <= 6 and saves <= 3 and len(hass.calls) == calls and len(FakeStore.writes) <= saves + 1
+        assert FakeStore.files[mods.lamps.STORE_KEY] == {}
+
+    run(go())
+
+
+def test_a_late_bright_lamp_that_was_on_gets_its_level_back_once(mods, tmp_path) -> None:
+    async def go():
+        hass = bedroom(tmp_path)
+        quick(mods)
+        mods.lamps.LATE_S = 1.0
+        mods.lamps.LATE_AGAIN_S = 0.6
+        lamps = mods.lamps.PhotoLamps(hass)
+        await lamps.start("phone", "u1", PICKED, None, lambda _one: True)
+        lamps._told["light.left"] = lamps._now()
+        await lamps.stop("phone", None)
+        assert hass.held["light.left"].attributes["brightness"] == 102
+        counted(hass)
+        # What it was told for its picture comes through only now.
+        hass.set("light.left", "on", brightness=255, color_temp_kelvin=2700, color_mode="color_temp")
+        await asyncio.sleep(0.2)
+        assert hass.held["light.left"].attributes["brightness"] == 102
+        assert len([call for call in hass.calls if call[0] == "light.left"]) <= 2 and len(FakeStore.writes) <= 2
+
+    run(go())
+
+
+def test_a_slow_lamp_keeps_the_level_it_comes_on_with(mods, tmp_path) -> None:
+    """It says "on" later than another: it is not made bright before its own
+    level was seen."""
+    async def go():
+        hass = bedroom(tmp_path)
+        quick(mods)
+        mods.lamps.LATE_AGAIN_S = 0.3
+        told = hass.call
+
+        async def call(domain, service, data, blocking=False, context=None):
+            if data["entity_id"] == "light.right" and service == "turn_on" and hass.held["light.right"].state == "off":
+                hass.calls.append(("light.right", "told on", dict(data)))
+                level = {**hass.last["light.right"], **{key: data[key] for key in ("brightness", "color_temp_kelvin") if key in data}}
+                hass.last["light.right"] = level
+                asyncio.get_running_loop().call_later(0.15, lambda: hass.set("light.right", "on", **level))
+                return
+            await told(domain, service, data)
+
+        hass.services.async_call = call
+        lamps = mods.lamps.PhotoLamps(hass)
+        await lamps.start("phone", "u1", PICKED, None, lambda _one: True)
+        # Too slow for its picture, and it comes on as it always does.
+        assert (await lamps.only("phone", ["light.right"], None))["on"] == []
+        await asyncio.sleep(0.2)
+        assert (hass.held["light.right"].state, hass.held["light.right"].attributes["brightness"]) == ("on", 30)
+        mods.lamps.LEVEL_S = 0.3
+        # Lit already, or in time: bright, and then as it was.
+        for _ in range(2):
+            assert (await lamps.only("phone", ["light.right"], None))["on"] == ["light.right"]
+            assert hass.held["light.right"].attributes["brightness"] == 255
+            await lamps.only("phone", [], None)
+            assert hass.held["light.right"].state == "off"
+        await lamps.stop("phone", None)
+        assert hass.held["light.right"].state == "off"
+        assert (hass.last["light.right"]["brightness"], hass.last["light.right"]["color_temp_kelvin"]) == (30, 3000)
+
+    run(go())
+
+
+def test_a_lamp_of_a_group_that_returns_during_the_look_goes_back_too(mods, tmp_path) -> None:
+    async def go():
+        hass = bedroom(tmp_path)
+        quick(mods)
+        both = {"entity_id": ["light.left", "light.right"], "friendly_name": "Both"}
+        hass.held["light.both"] = types.SimpleNamespace(entity_id="light.both", state="on", attributes=both)
+        hass.set("light.right", "unavailable")
+        hass.calls.clear()
+        lamps = mods.lamps.PhotoLamps(hass)
+        await lamps.start("phone", "u1", ["light.both"], None, lambda _one: True)
+        await lamps.only("phone", ["light.both"], None)
+        # Nobody knows how it was: it is left alone.
+        assert {call[0] for call in hass.calls} == {"light.left"}
+        hass.set("light.right", "on", brightness=77, color_temp_kelvin=3000, color_mode="color_temp")
+        await lamps.only("phone", [], None)
+        assert hass.held["light.right"].state == "off"
+        assert FakeStore.files[mods.lamps.STORE_KEY]["was"]["light.right"]["brightness"] == 77
+        await lamps.stop("phone", None)
+        assert (hass.held["light.right"].state, hass.held["light.right"].attributes["brightness"]) == ("on", 77)
+        assert hass.held["light.left"].attributes["brightness"] == 102
+
+    run(go())
+
+
+def test_a_lamp_renamed_during_the_way_back_still_goes_back(mods, tmp_path) -> None:
+    async def go():
+        hass = bedroom(tmp_path)
+        quick(mods)
+        mods.lamps.AGAIN_S = (0.05, 0.05)
+        lamps = mods.lamps.PhotoLamps(hass)
+        await lamps.start("phone", "u1", PICKED, None, lambda _one: True)
+        told, old = hass.call, "light.left"
+
+        async def call(domain, service, data, blocking=False, context=None):
+            if data["entity_id"] == old:
+                # The old name is still there for a moment.
+                hass.held["light.bed"] = hass.held[old]
+                lamps.renamed(old, "light.bed")
+                raise RuntimeError("no such lamp")
+            await told(domain, service, data)
+
+        hass.services.async_call = call
+        reply = await lamps.stop("phone", None)
+        assert hass.held["switch.plug"].state == "on" and hass.held["light.right"].state == "off"
+        assert reply == {"back": 2, "failed": ["Lamp"]}
+        await asyncio.sleep(0.3)
+        assert (hass.held["light.bed"].state, hass.held["light.bed"].attributes["brightness"]) == ("on", 102)
+        assert FakeStore.files[mods.lamps.STORE_KEY] == {}
 
     run(go())

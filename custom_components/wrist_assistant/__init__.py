@@ -198,7 +198,7 @@ from .pairing_ws import async_register_pairing_commands
 from .parts_store import PartsStore
 from .photo_lamps import PhotoLamps
 from .photo_scene import PhotoScenes
-from .photo_scene_ops import async_register_photo_scene_commands
+from .photo_scene_ops import async_register_photo_scene_commands, is_shown_to_others
 from .put_back import PutBack
 from .room_clues import async_follow as async_follow_room_clues
 from .snapshot_aspect_store import SnapshotAspectStore
@@ -1632,7 +1632,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     def _photo_user_removed(event: Event) -> None:
         user_id = event.data.get("user_id")
         if isinstance(user_id, str):
-            hass.async_create_task(photo_scenes.async_drop_person(user_id))
+            hass.async_create_task(photo_scenes.async_drop_person(user_id, lambda scene_id: is_shown_to_others(hass, scene_id, user_id)))
 
     entry.async_on_unload(widget_secret_store.async_add_listener(_photo_owners_changed))
     entry.async_on_unload(hass.bus.async_listen("user_removed", _photo_user_removed))
