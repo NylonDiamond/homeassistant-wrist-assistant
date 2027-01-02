@@ -91,8 +91,9 @@ MAX_CONFIRMED = 100
 # long Put Back waits for it.
 PENDING_S = 3.0
 SETTLE_S = 2.0
-# How long it waits for its calls before it answers; they run on.
-CALL_TIMEOUT_S = 10.0
+# How long it waits for its calls before it answers; they run on. With the
+# wait above it stays under the 10 s the apps give an op.
+CALL_TIMEOUT_S = 6.0
 # How long after a call what the device says by itself is still that call.
 _WINDOW_S = {"cover": 90.0, "lock": 30.0, "climate": 30.0}
 _WINDOW_ELSE_S = 10.0

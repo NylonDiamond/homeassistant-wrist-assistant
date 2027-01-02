@@ -403,13 +403,14 @@ describe("style", () => {
 });
 
 describe("the house actions", () => {
-  it("offers Leaving, Hush and Lock Up in the Anywhere menu, in that order, Lock Up green", () => {
+  it("offers Leaving, Hush, Lock Up and Put Back in the Anywhere menu, in that order", () => {
     const quick = watchMenuOfferedActions(ANYWHERE).find((g) => g.category === "quickAction")!.actions;
     const at = quick.indexOf("hush");
-    expect(quick.slice(at - 1, at + 2)).toEqual(["leaving", "hush", "lockUp"]);
+    expect(quick.slice(at - 1, at + 3)).toEqual(["leaving", "hush", "lockUp", "putBack"]);
     const spec = MENU_ACTIONS.actions.find((a) => a.raw === "lockUp")!;
     expect([spec.label, spec.icon, spec.color, spec.category, spec.requiresPremium]).toEqual(["Lock Up", "lock.fill", "#30D158", "quickAction", false]);
     expect(newWatchMenuAction("lockUp")).toEqual({ type: "lockUp" });
+    expect(newWatchMenuAction("putBack")).toEqual({ type: "putBack" });
   });
 });
 
