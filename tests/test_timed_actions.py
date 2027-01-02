@@ -1563,6 +1563,7 @@ def test_a_softer_end_goes_down_and_gives_the_volume_back(env):
     env.start(PLAYER, 10, "off", softer=True)
     env.hooks.run_due(NOW + 479)
     assert env.hooks.data_calls == []
+    assert env.timers.snapshot()[PLAYER]["softer"] is True
     sent = _walk_to(env, NOW + 600)
     assert sent == sorted(sent, reverse=True) and 0.05 <= sent[-1] < 0.1 and len(sent) >= 10
     assert env.hooks.calls == [(PLAYER, "media_stop", "u1")]

@@ -773,6 +773,8 @@ class TimedActions:
             if timer.set is not None:
                 one["set"] = dict(timer.set)
                 one["back"] = dict(timer.back or {})
+            if timer.softer:
+                one["softer"] = True
             if timer.fade is not None:
                 since = timer.fade.since if timer.fade.is_out else None
                 one["fade"] = timer.fade.minutes if since is None else max(1, round((timer.ends_at - since) / 60))
