@@ -313,6 +313,7 @@ def _pages_list(call: _Call) -> dict[str, Any]:
                     key: held[key]
                     for key in ("page_id", "device_kind", "name", "icon", "hidden", "revision", "tiles")
                 },
+                **({"one_picture": True} if held["one_picture"] else {}),
                 "editable": not call.others(owners),
                 "shared_with": call.names(others),
                 "slides_off": call.names([owner for owner in others if not _draws_slides(call.secrets.get(owner))]),

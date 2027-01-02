@@ -7,6 +7,7 @@ import asyncio
 import json
 import sys
 import types
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -96,7 +97,10 @@ def test_a_scene_goes_up_and_comes_back(photo) -> None:
     lit = saved(photo)
     body = ok(photo, "photo_scene_get", id=ROOM)
     assert body["rev"] == 1 and body["mine"] is True and len(body["scene"]["spots"]) == 2
-    assert ok(photo, "photo_scene_get", id=ROOM, have=1) == {"ok": True, "unchanged": True, "rev": 1}
+    assert ok(photo, "photo_scene_get", id=ROOM, have=1, mark=body["mark"]) == {"ok": True, "unchanged": True, "rev": 1}
+    # The same number of another scene, as after a restored backup.
+    assert ok(photo, "photo_scene_get", id=ROOM, have=1, mark="0" * 16)["scene"] == body["scene"]
+    assert ok(photo, "photo_scene_get", id=ROOM, have=7, mark=body["mark"])["rev"] == 1
     assert ask(photo, "photo_scene_picture", id=ROOM, picture=lit).body == jpeg(1200, 800)
     assert refused(photo, "photo_scene_put", scene=scene(lit=lit), base=0) == "conflict"
     row = ok(photo, "photo_scene_list")["scenes"][0]
@@ -159,6 +163,8 @@ def test_what_cannot_be_placed(photo) -> None:
     assert refused(photo, "photo_scene_place", id=ROOM, owner_watch_id=BOBS, **{"as": "page"}) != ""
     page = ok(photo, "photo_scene_place", id=ROOM, **{"as": "page"})["page_id"]
     assert refused(photo, "photo_scene_place", id=ROOM, page_id=page, crop=[0, 0, 0.5, 0.5], **{"as": "tile"}) == "not_for_tiles"
+    # The list says so first.
+    assert {one["page_id"]: one["one_picture"] for one in photo.store.device_pages(PHONE)} == {MINE: False, page: True}
 
 
 def test_it_is_removed_and_its_tile_finds_nothing(photo) -> None:
@@ -167,3 +173,12 @@ def test_it_is_removed_and_its_tile_finds_nothing(photo) -> None:
     ok(photo, "photo_scene_remove", id=ROOM)
     assert refused(photo, "photo_scene_get", id=ROOM) == "not_found"
     assert ok(photo, "photo_scene_list")["scenes"] == []
+
+
+def test_setup_reads_the_lamps_first_and_listens_to_who_goes() -> None:
+    """Before an op can come: a phone that starts at once would take the dark
+    room a restart left for how it was."""
+    setup = (Path(__file__).resolve().parents[1] / "custom_components" / "wrist_assistant" / "__init__.py").read_text()
+    assert setup.index("await photo_lamps.async_load()") < setup.index("photo_lamps.async_started()") < setup.index("runtime_data.photo_lamps = photo_lamps")
+    assert 'async_listen("user_removed", _photo_user_removed)' in setup
+    assert "async_add_listener(_photo_owners_changed)" in setup

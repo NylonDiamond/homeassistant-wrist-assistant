@@ -1615,7 +1615,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # a restart or a reload cut off are put back as soon as Home Assistant is up.
     photo_scenes = PhotoScenes(hass)
     await photo_scenes.async_load()
+
+    def _photo_user_of(device_id: str) -> str | None:
+        return getattr(widget_secret_store.get(device_id), "user_id", None)
+
+    await photo_scenes.async_sync_owners(_photo_user_of)
+
+    @callback
+    def _photo_owners_changed() -> None:
+        hass.async_create_task(photo_scenes.async_sync_owners(_photo_user_of))
+
+    @callback
+    def _photo_user_removed(event: Event) -> None:
+        user_id = event.data.get("user_id")
+        if isinstance(user_id, str):
+            hass.async_create_task(photo_scenes.async_drop_person(user_id))
+
+    entry.async_on_unload(widget_secret_store.async_add_listener(_photo_owners_changed))
+    entry.async_on_unload(hass.bus.async_listen("user_removed", _photo_user_removed))
     photo_lamps = PhotoLamps(hass)
+    await photo_lamps.async_load()
 
     async def _photo_lamps_back(_hass: HomeAssistant) -> None:
         await photo_lamps.async_started()

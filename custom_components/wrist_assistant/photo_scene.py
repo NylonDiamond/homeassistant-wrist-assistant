@@ -26,7 +26,12 @@ names any more goes a day later.
 A scene belongs to the person who made it, or to the device for one paired
 before users were bound. ``rev`` goes up with each save, and a save names the
 one it was made from: another one since is a ``conflict``. An entity that is
-renamed is followed; one that is removed stays, for the person to see.
+renamed is followed; one that is removed stays, for the person to see. The
+photos of a Home Assistant user who is removed go with them, and those of a
+device that had none become its user's when it gets one.
+
+``mark`` names what is in a scene: after a restored backup of Home Assistant the
+same ``rev`` can be another scene.
 """
 
 from __future__ import annotations
@@ -56,6 +61,8 @@ STORE_VERSION = 1
 # Not the store's name: that is a file in the same place.
 FOLDER = "wrist_assistant.photo_scene_pictures"
 ENTITY_PREFIX = "photo_scene."
+# An owner that is a device (put_back.person_of).
+DEVICE_PREFIX = "device:"
 
 KINDS = ("room", "remote")
 MAX_SCENES = 60
@@ -193,6 +200,11 @@ def pictures_of(scene: dict[str, Any]) -> set[str]:
     """Every picture a scene names."""
     named = {scene.get("dark"), scene.get("lit")} | {spot["light"]["picture"] for spot in scene["spots"] if "light" in spot}
     return {name for name in named if name}
+
+
+def mark_of(scene: dict[str, Any]) -> str:
+    """A short name for exactly this scene."""
+    return hashlib.sha256(json.dumps(scene, sort_keys=True).encode()).hexdigest()[:16]
 
 
 def entities_of(spot: dict[str, Any]) -> set[str]:
@@ -381,6 +393,22 @@ class PhotoScenes:
             del self._scenes[scene_id]
             await self._save()
             await self._hass.async_add_executor_job(lambda: shutil.rmtree(self._dir / scene_id, ignore_errors=True))
+
+    async def async_drop_person(self, person: str) -> None:
+        """A Home Assistant user was removed: their photos go."""
+        for scene_id in [one for one, row in self._scenes.items() if row["owner"] == person]:
+            await self.async_remove(scene_id, person)
+
+    async def async_sync_owners(self, user_of: Callable[[str], str | None]) -> None:
+        """A device that had no Home Assistant user has one: its photos are that
+        user's. Known by the id it pairs with, as its pages are."""
+        async with self._lock:
+            moved = False
+            for row in self._scenes.values():
+                if row["owner"].startswith(DEVICE_PREFIX) and (user := user_of(row["owner"][len(DEVICE_PREFIX):])):
+                    row["owner"], moved = user, True
+            if moved:
+                await self._save()
 
     async def async_rename_entity(self, old: str, new: str) -> None:
         """An entity has a new id: the spots keep to it."""
