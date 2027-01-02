@@ -76,6 +76,7 @@ import type { SavedPart } from "./parts.js";
 import { type DevicePlatform, noteHomeDevices } from "./device-platform.js";
 import { notePageVersions } from "./library/client.js";
 import { knowsIpad, noteIpadPages } from "./page-kind.js";
+import { noteWall } from "./wall-settings.js";
 import type { DeviceKind } from "./version.js";
 
 export interface OwnerSummary {
@@ -325,6 +326,7 @@ export async function fetchOwners(hass: HassLike) {
   noteHomeDevices(reply);
   notePageVersions(reply.capabilities);
   noteIpadPages(reply.capabilities);
+  noteWall(reply.capabilities);
   return reply;
 }
 

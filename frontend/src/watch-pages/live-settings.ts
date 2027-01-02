@@ -46,6 +46,7 @@ import { keepTap } from "./tile-touch.js";
 import { watchLinkTargetPages } from "./tile-new.js";
 import { type TileLook, type TileLooks, liveLook, tileInLook, tileLookKey, tileLookSize, tileLookSizesInstead, tileLooksFor, tileLooksNote, withTileLook } from "./tile-looks.js";
 import { renderLookCards } from "./tile-look-cards.js";
+import { renderWeekColors } from "./week-board.js";
 import { bareKey, lookGroups, recommended, sizeOnPage, wearsLook, withLookDress } from "./look-groups.js";
 
 export const LIVE_WORDS = {
@@ -429,7 +430,7 @@ function doesAsSet(host: TileSettingsHost, entityId: string, look: TileLook, isN
 /** The looks the tile's device has, with the one the tile has when it fits no
  * more: offline, say. */
 function looksOf(host: TileSettingsHost): TileLooks {
-  const every = tileLooksFor(host.hass, tileEntityId(host.tile), host.looksOff === undefined, host.subjectsOff === undefined);
+  const every = tileLooksFor(host.hass, tileEntityId(host.tile), host.looksOff === undefined, host.subjectsOff === undefined, host.form === "ipad");
   const looks = onePlain(host.hass, tileEntityId(host.tile), every);
   const now = hostLiveFace(host);
   return now === undefined || looks.live.some((look) => look.face === now) ? looks : { ...looks, live: [liveLook(now), ...looks.live] };
@@ -507,7 +508,8 @@ export function renderLive(host: TileSettingsHost): TemplateResult {
     ${face === undefined ? nothing : html`
       ${face.set.filter((option) => WHOSE.includes(option.kind)).map((option) => renderOption(host, face, option))}
       ${face.set.filter((option) => !WHOSE.includes(option.kind)).map((option) => renderOption(host, face, option))}
-      ${face.with.map((role) => renderRole(host, face, role))}`}
+      ${face.with.map((role) => renderRole(host, face, role))}
+      ${face.id === "weekboard" ? renderWeekColors(host, face) : nothing}`}
   </div>`;
 }
 

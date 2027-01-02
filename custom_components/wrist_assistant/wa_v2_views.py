@@ -188,7 +188,7 @@ from .home_map_store import (
 )
 from .http_actions_runner import HTTPActionRefusal, run_input_problem
 from .http_actions_store import HTTPActionsStoreError, HTTPActionsUnavailableError
-from .library import ONLY_IPADS, new_item_id
+from .library import ONLY_IPADS, is_pad_page, new_item_id
 from .logbook_events import (
     log_hmac_failure,
     log_push_token_registered,
@@ -248,7 +248,16 @@ from .ready_page import (
     device_draws_looks,
     device_draws_subjects,
 )
-from .starter_page import new_starter_page, starter_sections, tile_count, tile_entity_ids, tile_state
+from .starter_page import (
+    PAD_TILE_ATTRIBUTES,
+    fills_pad,
+    named_entity_ids,
+    new_starter_page,
+    starter_sections,
+    tile_count,
+    tile_entity_ids,
+    tile_state,
+)
 from .wa_pair_requests import (
     OFFER_STATE_EXPIRED,
     OFFER_STATE_OPEN,
@@ -364,6 +373,18 @@ class _OpContext:
         contexts = getattr(self.domain_data, "activity_contexts", None)
         if contexts is not None:
             contexts.note_context(context.id, self.watch_id)
+        put_back = getattr(self.domain_data, "put_back", None)
+        if put_back is not None:
+            put_back.note_context(context.id, self.user_id, self.watch_id)
+        return context
+
+    def undo_context(self) -> Context:
+        """A context for an op that puts things back: what it changes is not a
+        change Put Back takes back (`put_back.py`)."""
+        context = self.new_context()
+        put_back = getattr(self.domain_data, "put_back", None)
+        if put_back is not None:
+            put_back.keep_quiet(context.id)
         return context
 
     def signed_json(
@@ -371,6 +392,7 @@ class _OpContext:
         body: dict[str, Any],
         *,
         status: int = 200,
+        compress: bool = True,
     ) -> Response:
         """Serialize JSON, sign it, return with X-WA-Ts/X-WA-Sig headers.
 
@@ -382,13 +404,15 @@ class _OpContext:
         Response is gzipped when the client supports it and the body is large
         enough to benefit. Signing happens against the un-gzipped JSON bytes
         because watchOS URLSession decompresses transparently before the watch
-        verifies; signing the wire bytes would never verify.
+        verifies; signing the wire bytes would never verify. ``compress=False``
+        is for a picture: it gets little smaller, and that would hold up Home
+        Assistant for a tenth of a second and more.
         """
         json_bytes = orjson.dumps(
             body, default=str, option=orjson.OPT_NON_STR_KEYS
         )
         accept_encoding = self.request.headers.get("Accept-Encoding", "")
-        gzip_ok = "gzip" in accept_encoding and len(json_bytes) > 256
+        gzip_ok = compress and "gzip" in accept_encoding and len(json_bytes) > 256
 
         ts = int(time.time())
         sig = sign_response(
@@ -1468,6 +1492,19 @@ def _would_start_by_a_tap(ctx: _OpContext, domain: str, service: str, data: dict
     return record is not None and any(slides_to_start(record.document, entity_id) for entity_id in switches)
 
 
+def _starts_with_a_slide(ctx: _OpContext, entity_id: str) -> bool:
+    """Whether the device's pages have a tile of this switch that starts it only
+    with a slide: Put Back does not start it either."""
+    config = getattr(ctx.domain_data, "watch_config_store", None)
+    if config is None:
+        return False
+    try:
+        record = config.get(ctx.watch_id, "pages")
+    except WatchConfigUnavailableError:
+        return False
+    return record is not None and slides_to_start(record.document, entity_id)
+
+
 async def _op_service(ctx: _OpContext) -> Response:
     """Generic service call. Optionally returns the service response.
 
@@ -1749,12 +1786,15 @@ async def _op_light_favorite_delete(ctx: _OpContext) -> Response:
 
 async def _op_light_favorite_apply(ctx: _OpContext) -> Response:
     """Bring a favorite back: ``{entity_id, id}``, as the bound user."""
+    from .put_back import device_op
+
     p = ctx.payload
-    return await _light_favorite_op(
-        ctx, lambda f: f.async_apply(
-            p.get("entity_id"), p.get("id"), ctx.user_id, hub=p.get("hub") is True, speakers=p.get("speakers")
+    with device_op(ctx.user_id, ctx.watch_id):
+        return await _light_favorite_op(
+            ctx, lambda f: f.async_apply(
+                p.get("entity_id"), p.get("id"), ctx.user_id, hub=p.get("hub") is True, speakers=p.get("speakers")
+            )
         )
-    )
 
 
 async def _op_timed_action_start(ctx: _OpContext) -> Response:
@@ -1776,21 +1816,23 @@ async def _op_timed_action_start(ctx: _OpContext) -> Response:
     bound user, and to ``end`` when the time is up. Reply
     ``{"ok": true, "ends_at": epoch seconds}``.
     """
+    from .put_back import device_op
     from .timed_actions import TimedActionError
 
     timers = getattr(ctx.domain_data, "timed_actions", None)
     if timers is None:
         return _timed_action_refusal(ctx, "unavailable", "timers are not ready")
     try:
-        ends_at = await timers.async_start(
-            ctx.payload.get("entity_id"),
-            ctx.payload.get("minutes"),
-            ctx.payload.get("end"),
-            ctx.user_id,
-            until=ctx.payload.get("until"),
-            values=ctx.payload.get("set"),
-            softer=ctx.payload.get("softer") is True,
-        )
+        with device_op(ctx.user_id, ctx.watch_id):
+            ends_at = await timers.async_start(
+                ctx.payload.get("entity_id"),
+                ctx.payload.get("minutes"),
+                ctx.payload.get("end"),
+                ctx.user_id,
+                until=ctx.payload.get("until"),
+                values=ctx.payload.get("set"),
+                softer=ctx.payload.get("softer") is True,
+            )
     except TimedActionError as err:
         return _timed_action_refusal(ctx, err.code, err.message)
     return ctx.signed_json({"ok": True, "ends_at": ends_at})
@@ -1803,19 +1845,21 @@ async def _op_timed_action_change(ctx: _OpContext) -> Response:
     ``{entity_id, until}`` sets a new end time. Reply
     ``{"ok": true, "ends_at"}`` or ``{"ok": true, "ended": true}``.
     """
+    from .put_back import device_op
     from .timed_actions import TimedActionError
 
     timers = getattr(ctx.domain_data, "timed_actions", None)
     if timers is None:
         return _timed_action_refusal(ctx, "unavailable", "timers are not ready")
     try:
-        ends_at = await timers.async_change(
-            ctx.payload.get("entity_id"),
-            ctx.user_id,
-            minutes=ctx.payload.get("minutes"),
-            end=ctx.payload.get("end"),
-            until=ctx.payload.get("until"),
-        )
+        with device_op(ctx.user_id, ctx.watch_id):
+            ends_at = await timers.async_change(
+                ctx.payload.get("entity_id"),
+                ctx.user_id,
+                minutes=ctx.payload.get("minutes"),
+                end=ctx.payload.get("end"),
+                until=ctx.payload.get("until"),
+            )
     except TimedActionError as err:
         return _timed_action_refusal(ctx, err.code, err.message)
     if ends_at is None:
@@ -2369,6 +2413,78 @@ def _house_refused(ctx: _OpContext, err: Exception) -> Response:
     )
 
 
+async def _put_back_op(ctx: _OpContext, run: Any) -> Response:
+    """Runs one op of put_back.py: ``run(put_back)`` gives the reply's fields
+    beside ``ok``, or raises ``HouseError``."""
+    from .house import HouseError
+
+    put_back = getattr(ctx.domain_data, "put_back", None)
+    if put_back is None:
+        return ctx.signed_json(
+            {"ok": False, "error": "unavailable", "message": "Put Back is not ready."}, status=503
+        )
+    try:
+        reply = await run(put_back)
+    except HouseError as err:
+        return _house_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_put_back_get(ctx: _OpContext) -> Response:
+    """This person's last change that can be put back: ``{}``. Reply ``{"ok":
+    true, "last": {"id", "at", "things": [{"entity_id", "name", "domain",
+    "from", "to"}]} | null}`` (put_back.py)."""
+    return await _put_back_op(ctx, lambda p: p.async_get(ctx.user_id, ctx.watch_id))
+
+
+async def _op_put_back_do(ctx: _OpContext) -> Response:
+    """Puts it back: ``{id, confirmed?}``. Reply ``{"ok": true, "changed",
+    "ask": [{"entity_id", "name", "kind"}], "skipped", "code", "failed"}``.
+    Nothing unlocks or opens that is not in ``confirmed``."""
+    return await _put_back_op(
+        ctx, lambda p: p.async_do(
+            ctx.payload.get("id"), ctx.payload.get("confirmed"), ctx.user_id, ctx.watch_id, ctx.undo_context(),
+            may_start=lambda one: not _starts_with_a_slide(ctx, one),
+        )
+    )
+
+
+async def _op_room_remember(ctx: _OpContext) -> Response:
+    """Keeps a room as it is now: ``{area_id}``. Reply as
+    ``room_remembered``."""
+    return await _put_back_op(
+        ctx, lambda p: p.async_remember(ctx.payload.get("area_id"), ctx.user_id, ctx.watch_id)
+    )
+
+
+async def _op_room_remembered(ctx: _OpContext) -> Response:
+    """The remembered rooms: ``{area_id?}``. Reply ``{"ok": true, "rooms":
+    [{"area_id", "name", "at", "count", "things"?}]}``, ``things`` what
+    differs now, with ``area_id``."""
+    return await _put_back_op(
+        ctx, lambda p: p.async_remembered(ctx.payload.get("area_id"), ctx.user_id, ctx.watch_id)
+    )
+
+
+async def _op_room_put_back(ctx: _OpContext) -> Response:
+    """Puts a remembered room back: ``{area_id, confirmed?}``. Reply as
+    ``put_back_do``."""
+    return await _put_back_op(
+        ctx, lambda p: p.async_room_put_back(
+            ctx.payload.get("area_id"), ctx.payload.get("confirmed"), ctx.user_id, ctx.watch_id, ctx.new_context(),
+            may_start=lambda one: not _starts_with_a_slide(ctx, one),
+        )
+    )
+
+
+async def _op_room_forget(ctx: _OpContext) -> Response:
+    """Forgets a remembered room: ``{area_id}``. Reply ``{"ok": true,
+    "rooms"}``, the ones left."""
+    return await _put_back_op(
+        ctx, lambda p: p.async_forget(ctx.payload.get("area_id"), ctx.user_id, ctx.watch_id)
+    )
+
+
 async def _op_house_get(ctx: _OpContext) -> Response:
     """Leaving and Hush as the house is now: ``{full?}``. Reply ``{"ok": true,
     "leave", "kept", "playing", "hushed", "undo", "all"?, "lockup"}``
@@ -2400,7 +2516,7 @@ async def _op_house_undo(ctx: _OpContext) -> Response:
     from .house import HouseError, async_house_undo
 
     try:
-        reply = await async_house_undo(ctx.hass, ctx.user_id, ctx.new_context())
+        reply = await async_house_undo(ctx.hass, ctx.user_id, ctx.undo_context())
     except HouseError as err:
         return _house_refused(ctx, err)
     return ctx.signed_json({"ok": True, **reply})
@@ -2452,6 +2568,31 @@ async def _op_house_lock_up(ctx: _OpContext) -> Response:
     return ctx.signed_json({"ok": True, **reply})
 
 
+_REWIND_STATUS = {
+    "invalid": 400,
+    "no_history": 409,
+    "failed": 409,
+    "not_permitted": NOT_PERMITTED_STATUS,
+}
+
+
+async def _op_rewind_get(ctx: _OpContext) -> Response:
+    """How the things on the map were over one day: ``{entity_ids, day?}`` or
+    ``{entity_ids, start, end}``. Reply ``{"ok": true, "day", "time_zone",
+    "start", "end", "now", "oldest", "things", "marks", "people", "sun"}``
+    (rewind.py)."""
+    from .rewind import RewindError, async_rewind
+
+    try:
+        reply = await async_rewind(ctx.hass, ctx.payload, ctx.user_id)
+    except RewindError as err:
+        return ctx.signed_json(
+            {"ok": False, "error": err.code, "message": str(err)},
+            status=_REWIND_STATUS.get(err.code, 400),
+        )
+    return ctx.signed_json({"ok": True, **reply})
+
+
 async def _op_routine_run(ctx: _OpContext) -> Response:
     """Runs a routine tile's steps here: ``{run, type?, skip?, heat?, with?,
     wait?}``. Reply ``{"ok": true, "run", "type", "rev", "done", "undone",
@@ -2487,7 +2628,7 @@ async def _op_routine_undo(ctx: _OpContext) -> Response:
     from .routine import async_routine_undo
 
     try:
-        reply = await async_routine_undo(ctx.hass, ctx.payload, ctx.user_id, ctx.new_context)
+        reply = await async_routine_undo(ctx.hass, ctx.payload, ctx.user_id, ctx.undo_context)
     except HouseError as err:
         return _house_refused(ctx, err)
     return ctx.signed_json({"ok": True, **reply})
@@ -2627,12 +2768,31 @@ async def _op_doorbell_list(ctx: _OpContext) -> Response:
     return await _doorbell_op(ctx, run)
 
 
+async def _op_pad_doors_get(ctx: _OpContext) -> Response:
+    """What may open a door, for an iPad that is locked. Reply ``{"ok": true,
+    "doors": {entity_id: bool}}`` with every script, scene, button and cover
+    this user may read (pad_doors.py)."""
+    from homeassistant.auth.permissions.const import POLICY_READ
+
+    from .pad_doors import pad_doors
+    from .routine import _allows
+
+    user = await ctx.hass.auth.async_get_user(ctx.user_id) if ctx.user_id is not None else None
+    if ctx.user_id is not None and (user is None or not user.is_active):
+        return ctx.signed_json(
+            {"ok": False, "error": "not_permitted", "message": "This iPad's user may not read the home."},
+            status=NOT_PERMITTED_STATUS,
+        )
+    return ctx.signed_json({"ok": True, **pad_doors(ctx.hass, _allows(user, POLICY_READ))})
+
+
 async def _op_wall_get(ctx: _OpContext) -> Response:
     """What an iPad on the wall shows of the home (capability ``wall_mode``):
     ``{}``. Reply ``{"ok": true, "weather": <id> | null, "calendars",
     "people", "openings", "locks", "leaks", "motions", "doorbells": [id]}``,
     the doorbells by their camera, and only what the device's user may read
-    (``wall.py``)."""
+    (``wall.py``). With the capability ``wall_needs`` also ``"smokes",
+    "alarms", "timers": [id]`` and ``"machines": [{"id", "name", "live"}]``."""
     from homeassistant.auth.permissions.const import POLICY_READ
 
     from .doorbell import DoorbellError
@@ -2654,6 +2814,139 @@ async def _op_wall_get(ctx: _OpContext) -> Response:
         except DoorbellError as err:
             _LOGGER.debug("no doorbells for the wall: %s", err)
     return ctx.signed_json({"ok": True, **choices, "doorbells": rings})
+
+
+_FRAME_STATUS = {
+    "not_found": 409,
+    "no_picture": 409,
+    "too_many": 429,
+    "not_permitted": NOT_PERMITTED_STATUS,
+}
+
+
+async def _frame_op(ctx: _OpContext, run: Any) -> Response:
+    """Run an op of frame_pictures.py: a refusal is a signed ``{"ok": false,
+    "error", "message"}`` whose code the app reads."""
+    from .frame_pictures import FrameError, frame_pictures
+
+    try:
+        reply = await run(frame_pictures(ctx.hass))
+    except FrameError as err:
+        return ctx.signed_json(
+            {"ok": False, "error": err.code, "message": err.message}, status=_FRAME_STATUS.get(err.code, 400)
+        )
+    return ctx.signed_json({"ok": True, **reply}, compress="jpeg" not in reply)
+
+
+async def _op_frame_folders(ctx: _OpContext) -> Response:
+    """The folders of pictures in Home Assistant's media: ``{}``. Reply
+    ``{"ok": true, "folders": [{"id", "name", "count"}]}``."""
+    return await _frame_op(ctx, lambda pictures: pictures.async_folders(ctx.user_id))
+
+
+async def _op_frame_list(ctx: _OpContext) -> Response:
+    """The pictures of one, the newest first: ``{source}``. Reply ``{"ok":
+    true, "rev", "pictures": [{"id"}]}``, at most 500."""
+    return await _frame_op(ctx, lambda pictures: pictures.async_list(ctx.payload.get("source"), ctx.user_id))
+
+
+async def _op_frame_picture(ctx: _OpContext) -> Response:
+    """A picture of a list this user was given: ``{id, width?}``, ``width``
+    the most pixels on its long side. Reply ``{"ok": true, "jpeg": base64,
+    "at"?}``."""
+    p = ctx.payload
+    return await _frame_op(
+        ctx, lambda pictures: pictures.async_picture(p.get("id"), p.get("width"), ctx.user_id, ctx.watch_id)
+    )
+
+
+# Calendars by days (calendar_edit.py, capability ``calendar_edit``). Every
+# refusal is signed, never a 404.
+_CALENDAR_EDIT_STATUS = {
+    "invalid": 400,
+    "not_found": 409,
+    "not_supported": 409,
+    "failed": 502,
+    "not_permitted": NOT_PERMITTED_STATUS,
+}
+
+
+async def _calendar_edit_op(ctx: _OpContext, run: Any) -> Response:
+    from .calendar_edit import CalendarEditError
+
+    calendars = getattr(ctx.domain_data, "calendar_edit", None)
+    if calendars is None:
+        return ctx.signed_json(
+            {"ok": False, "error": "unavailable", "message": "The calendars are not ready"}, status=503
+        )
+    try:
+        reply = await run(calendars)
+    except CalendarEditError as err:
+        return ctx.signed_json(
+            {"ok": False, "error": err.code, "message": err.message},
+            status=_CALENDAR_EDIT_STATUS.get(err.code, 400),
+        )
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_calendar_list(ctx: _OpContext) -> Response:
+    """Every calendar this person may see: ``{}``. Reply ``{"ok": true,
+    "calendars": [{"id", "name", "can_add", "can_change", "can_remove"}],
+    "time_zone"}``."""
+    return await _calendar_edit_op(ctx, lambda c: c.async_list(ctx.user_id))
+
+
+async def _op_events_get(ctx: _OpContext) -> Response:
+    """What is in some calendars: ``{calendars, from, to}``, days, ``to`` the
+    one after the last. Reply ``{"ok": true, "events": [...], "failed": [id],
+    "time_zone"}`` (calendar_edit.py)."""
+    return await _calendar_edit_op(ctx, lambda c: c.async_events(ctx.payload, ctx.user_id))
+
+
+async def _op_event_add(ctx: _OpContext) -> Response:
+    """A new event: ``{calendar, title, start, end, all_day, place?, note?,
+    request}``. Reply ``{"ok": true}``, also for the same ``request`` again."""
+    return await _calendar_edit_op(ctx, lambda c: c.async_add(ctx.payload, ctx.user_id, ctx.new_context()))
+
+
+async def _op_event_change(ctx: _OpContext) -> Response:
+    """An event as it should be: ``{calendar, uid, recurrence_id?, range?}``
+    and the keys of ``event_add``. Reply ``{"ok": true}``."""
+    return await _calendar_edit_op(ctx, lambda c: c.async_change(ctx.payload, ctx.user_id, ctx.new_context()))
+
+
+async def _op_event_remove(ctx: _OpContext) -> Response:
+    """Takes an event away: ``{calendar, uid, recurrence_id?, range?}``. Reply
+    ``{"ok": true}``."""
+    return await _calendar_edit_op(ctx, lambda c: c.async_remove(ctx.payload, ctx.user_id, ctx.new_context()))
+
+
+async def _op_pad_shown(ctx: _OpContext) -> Response:
+    """What an iPad did with a ``pad_show`` of its poll (pad_show.py): ``{id,
+    result}``, one of ``shown``, ``busy``, ``locked``, ``off`` and
+    ``not_open``. Reply ``{"ok": true}``, also for one nobody waits for."""
+    return _pad_show_op(ctx, lambda pads: pads.shown(ctx.watch_id, ctx.payload.get("id"), ctx.payload.get("result")))
+
+
+async def _op_pad_report(ctx: _OpContext) -> Response:
+    """How an iPad is: ``{in_use, on_wall, page_id?, battery?, charging?}``.
+    Reply ``{"ok": true}``."""
+    return _pad_show_op(ctx, lambda pads: pads.report(ctx.watch_id, ctx.payload))
+
+
+def _pad_show_op(ctx: _OpContext, act: Callable[[Any], dict[str, Any]]) -> Response:
+    from .pad_show import PadShowError
+
+    pads = getattr(ctx.domain_data, "pad_show", None)
+    if pads is None:
+        return ctx.signed_json(
+            {"ok": False, "error": "unavailable", "message": "integration not ready"}, status=503
+        )
+    try:
+        reply = act(pads)
+    except PadShowError as err:
+        return ctx.signed_json({"ok": False, "error": err.code, "message": err.message}, status=400)
+    return ctx.signed_json({"ok": True, **reply})
 
 
 async def _op_doorbell_get(ctx: _OpContext) -> Response:
@@ -8453,6 +8746,7 @@ _STARTER_PAGE_STATUS = {
     "awaiting_move": 409,
     "not_reported": 409,
     "unknown_page": 409,
+    "wrong_kind": 409,
     "unavailable": 503,
 }
 
@@ -8526,8 +8820,15 @@ def _held_page(store: Any, owner: str, page_id: str) -> dict[str, Any] | None:
 
 def _starter_page_states(ctx: _OpContext, page: dict[str, Any]) -> dict[str, Any]:
     """Each tile's entity with a state: ``{"state", "attributes"}``, the
-    attributes cut to the ones a tile reads (``starter_page.tile_state``)."""
+    attributes cut to the ones a tile reads (``starter_page.tile_state``).
+    An iPad's page is of live tiles, which name more than one each."""
     out: dict[str, Any] = {}
+    if is_pad_page(page):
+        for entity_id in named_entity_ids(page, set(ctx.hass.states.async_entity_ids())):
+            state = ctx.hass.states.get(entity_id)
+            if state is not None:
+                out[entity_id] = tile_state(state.state, state.attributes, PAD_TILE_ATTRIBUTES)
+        return out
     for entity_id in tile_entity_ids(page):
         state = ctx.hass.states.get(entity_id)
         if state is not None:
@@ -8550,12 +8851,51 @@ def _starter_page_made(ctx: _OpContext, store: Any, owner: str, page: dict[str, 
     )
 
 
+def _starter_small_page(ctx: _OpContext) -> dict[str, Any] | None:
+    """The page an iPhone or a watch starts with, or None for a home with
+    nothing to show."""
+    sections = starter_sections(home_floors(ctx.hass), home_areas(ctx.hass), home_entities(ctx.hass))
+    if not sections:
+        return None
+    return new_starter_page(
+        new_item_id(),
+        sections,
+        [new_item_id() for _ in range(tile_count(sections))],
+        set(ctx.hass.states.async_entity_ids()),
+    )
+
+
+def _starter_pad_page(ctx: _OpContext, owner: str) -> dict[str, Any] | None:
+    """The Home page that fills an iPad, of this home's devices, or None for a
+    home with too little to fill it."""
+    entry = ctx.domain_data.widget_secret_store.get(owner)
+    try:
+        page = build_ready_page(
+            ctx.hass,
+            "home",
+            new_item_id(),
+            new_item_id,
+            device_kind="ipad",
+            # An app that asks for it draws live tiles.
+            live=True,
+            newer=True,
+            looks=True,
+            subjects=device_draws_subjects(entry, "iphone"),
+        )
+    except ReadyPageError:
+        return None
+    return page if fills_pad(page) else None
+
+
 async def _op_starter_page_make(ctx: _OpContext) -> Response:
     """A new iPhone's starter page (capability ``starter_page``), on the
     iPhone, or a copy of it on one of its user's watches.
 
     Body:  {} for the iPhone itself, or {"watch_id": <id>, "page_id": <the
-           page id the iPhone got>} for a watch.
+           page id the iPhone got>} for a watch. An iPad may say
+           {"device_kind": "ipad"} (capability ``starter_page_pad``): its
+           page is the Home page that fills an iPad, and the page an iPhone
+           gets in a home with too little for it.
     Reply, the iPhone: {"ok": true, "made": false, "reason": "has_pages" |
            "nothing_to_show"}, or {"ok": true, "made": true, "page_id",
            "revision": <the iPhone's pages record revision>, "page": <the
@@ -8573,7 +8913,8 @@ async def _op_starter_page_make(ctx: _OpContext) -> Response:
              (a watch not bound to the signer's Home Assistant user, or an
              iPhone's id), ``unknown_page`` 409 (the iPhone holds no library
              page with that id), ``awaiting_move`` 409 (the watch waits for an
-             iPhone to move its setup here), ``not_reported`` 409 (the watch
+             iPhone to move its setup here), ``wrong_kind`` 409 (an iPad's
+             page for no iPad), ``not_reported`` 409 (the watch
              has not said since it was paired whether it runs only the
              standard settings, ``standard_settings`` in its
              ``update_metadata``, within ``_STARTER_REPORT_WAIT_SECONDS`` of
@@ -8593,7 +8934,8 @@ async def _op_starter_page_make(ctx: _OpContext) -> Response:
 
     A watch: a copy of the page the iPhone got is put on the watch, under the
     same page id (``WatchConfigStore.library_give_page``; the two never follow
-    each other), its first pages record on disk before the 200.
+    each other), its first pages record on disk before the 200. Of an iPad's
+    page, which no watch can show, the watch gets a page of its own.
     A watch holding a pages record is answered ``has_pages``, or as made
     when that record holds the page already (asked again). The page goes
     only on a watch that said it has no setup of its own
@@ -8624,6 +8966,10 @@ async def _op_starter_page_make(ctx: _OpContext) -> Response:
     if "watch_id" in ctx.payload or "page_id" in ctx.payload:
         return await _starter_page_on_watch(ctx, store, secrets)
     owner = ctx.watch_id
+    try:
+        page_kind = store.page_kind_for(owner, ctx.payload.get("device_kind"))
+    except WatchConfigStoreError as err:
+        return _starter_page_store_refusal(ctx, err)
     made = ctx.domain_data.starter_pages.get(owner)
     if not store.holds_no_record(owner, "pages"):
         page = _held_page(store, owner, made) if made is not None else None
@@ -8632,18 +8978,15 @@ async def _op_starter_page_make(ctx: _OpContext) -> Response:
         if not await store.async_ensure_saved(owner):
             return _starter_page_unsaved(ctx)
         return _starter_page_made(ctx, store, owner, page)
-    sections = starter_sections(home_floors(ctx.hass), home_areas(ctx.hass), home_entities(ctx.hass))
-    if not sections:
-        return ctx.signed_json({"ok": True, "made": False, "reason": "nothing_to_show"})
-    page = new_starter_page(
-        new_item_id(),
-        sections,
-        [new_item_id() for _ in range(tile_count(sections))],
-        set(ctx.hass.states.async_entity_ids()),
-    )
+    page = _starter_pad_page(ctx, owner) if page_kind == "ipad" else None
+    if page is None:
+        page_kind = "iphone"
+        page = _starter_small_page(ctx)
+        if page is None:
+            return ctx.signed_json({"ok": True, "made": False, "reason": "nothing_to_show"})
     try:
         added = store.library_first_page(
-            owner, {"schemaVersion": 1, "pages": [page]}, updated_by=owner
+            owner, {"schemaVersion": 1, "pages": [page]}, updated_by=owner, device_kind=page_kind
         )
     except WatchConfigStoreError as err:
         if err.code == "has_pages":
@@ -8651,10 +8994,10 @@ async def _op_starter_page_make(ctx: _OpContext) -> Response:
         return _starter_page_store_refusal(ctx, err)
     ctx.domain_data.starter_pages[owner] = added["id"]
     _LOGGER.info(
-        "Made starter page %s of %d tiles in %d rooms for %s",
+        "Made starter page %s (%s) of %d tiles for %s",
         added["id"],
-        sum(len(section["rows"]) for section in sections),
-        len(sections),
+        page_kind,
+        len(page["items"]),
         owner,
     )
     if not await store.async_save_before_reply(owner):
@@ -8703,7 +9046,10 @@ async def _starter_page_on_watch(ctx: _OpContext, store: Any, secrets: Any) -> R
             )
     # Read again after the wait: the watch's own seed may have landed.
     if not store.holds_no_record(watch_id, "pages"):
-        if _held_page(store, watch_id, store.given_page_id(watch_id, page_id)) is None:
+        own = ctx.domain_data.starter_pages.get(watch_id)
+        if _held_page(store, watch_id, store.given_page_id(watch_id, page_id)) is None and (
+            own is None or _held_page(store, watch_id, own) is None
+        ):
             return ctx.signed_json({"ok": True, "made": False, "reason": "has_pages"})
         # Asked again: the page is on the watch already.
         if not await store.async_ensure_saved(watch_id):
@@ -8725,14 +9071,26 @@ async def _starter_page_on_watch(ctx: _OpContext, store: Any, secrets: Any) -> R
             "not_reported",
             "That watch has not told Home Assistant about its own setup yet. Ask again in a moment.",
         )
+    held = _held_page(store, ctx.watch_id, page_id)
     try:
-        store.library_give_page(
-            ctx.watch_id,
-            watch_id,
-            page_id,
-            updated_by=ctx.watch_id,
-            may_take=_own_items_only(ctx, secrets),
-        )
+        if held is not None and is_pad_page(held):
+            # A page as wide as an iPad is none for a watch: it gets the one
+            # an iPhone would have given it.
+            page = _starter_small_page(ctx)
+            if page is None:
+                return ctx.signed_json({"ok": True, "made": False, "reason": "nothing_to_show"})
+            added = store.library_first_page(
+                watch_id, {"schemaVersion": 1, "pages": [page]}, updated_by=ctx.watch_id
+            )
+            ctx.domain_data.starter_pages[watch_id] = added["id"]
+        else:
+            store.library_give_page(
+                ctx.watch_id,
+                watch_id,
+                page_id,
+                updated_by=ctx.watch_id,
+                may_take=_own_items_only(ctx, secrets),
+            )
     except WatchConfigStoreError as err:
         return _starter_page_store_refusal(ctx, err)
     _LOGGER.info("Put starter page %s on %s for %s", page_id, watch_id, ctx.watch_id)
@@ -9121,6 +9479,15 @@ _OP_HANDLERS: dict[str, Any] = {
     "house_rules_set": _op_house_rules_set,
     # Lock Up (house.py).
     "house_lock_up": _op_house_lock_up,
+    # Put it back and Remember This Room (put_back.py).
+    "put_back_get": _op_put_back_get,
+    "put_back_do": _op_put_back_do,
+    "room_remember": _op_room_remember,
+    "room_remembered": _op_room_remembered,
+    "room_put_back": _op_room_put_back,
+    "room_forget": _op_room_forget,
+    # Rewind (rewind.py).
+    "rewind_get": _op_rewind_get,
     "routine_run": _op_routine_run,
     "routine_get": _op_routine_get,
     "routine_undo": _op_routine_undo,
@@ -9134,6 +9501,19 @@ _OP_HANDLERS: dict[str, Any] = {
     "doorbell_list": _op_doorbell_list,
     # An iPad on the wall (wall.py).
     "wall_get": _op_wall_get,
+    "frame_folders": _op_frame_folders,
+    "frame_list": _op_frame_list,
+    "frame_picture": _op_frame_picture,
+    "pad_doors_get": _op_pad_doors_get,
+    # Calendars by days (calendar_edit.py).
+    "calendar_list": _op_calendar_list,
+    "events_get": _op_events_get,
+    "event_add": _op_event_add,
+    "event_change": _op_event_change,
+    "event_remove": _op_event_remove,
+    # Home Assistant shows things on an iPad (pad_show.py).
+    "pad_shown": _op_pad_shown,
+    "pad_report": _op_pad_report,
     "doorbell_get": _op_doorbell_get,
     "doorbell_set": _op_doorbell_set,
     "doorbell_test": _op_doorbell_test,

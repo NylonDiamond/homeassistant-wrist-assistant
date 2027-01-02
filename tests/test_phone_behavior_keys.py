@@ -64,7 +64,7 @@ IPHONE_ONLY = {"phonePageLook"}
 
 def test_every_catalog_setting_says_which_devices_read_it() -> None:
     settings = _catalog_settings()
-    assert len(settings) == 58
+    assert len(settings) == 63
     for setting in settings:
         assert setting.get("devices") in (
             ["watch"],
@@ -122,7 +122,7 @@ def test_the_ipad_s_keys_are_the_catalog_s_ipad_keys() -> None:
         if setting["devices"] == ["ipad"]:
             from_catalog |= _document_keys(setting)
     assert _const_set("PAD_BEHAVIOR_KEYS") == from_catalog
-    assert len(from_catalog) == 12
+    assert len(from_catalog) == 17
     assert not from_catalog & _const_set("PHONE_BEHAVIOR_KEYS")
 
 

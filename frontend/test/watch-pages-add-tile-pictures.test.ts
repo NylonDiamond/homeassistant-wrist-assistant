@@ -30,6 +30,7 @@ describe("the kinds the Add a tile view offers", () => {
       "mapPage",
       "designer",
       ...liveFacesWithoutEntity().map((face) => `live:${face.id}`),
+      "live:weekboard",
     ];
     expect([...keys].sort()).toEqual([...all].sort());
     // The iPhone's kinds are a group of their own, after the others.
