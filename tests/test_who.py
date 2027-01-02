@@ -108,7 +108,7 @@ class Home:
             return work(*args)
 
         self.data = types.SimpleNamespace(widget_secret_store=self.secrets, watch_config_store=self.pages, timed_actions=None, pair_request_store=None)
-        self.hass = types.SimpleNamespace(data={"wrist_assistant": self.data}, auth=types.SimpleNamespace(async_get_user=get_user), async_add_executor_job=in_executor)
+        self.hass = types.SimpleNamespace(data={"wrist_assistant": self.data}, auth=types.SimpleNamespace(async_get_user=get_user), async_add_executor_job=in_executor, async_create_task=asyncio.run)
         self.book = self.load()
 
     def load(self):
@@ -119,6 +119,9 @@ class Home:
 
     def set(self, device=KID_PHONE, way=None, pages=None, opens_doors=None):
         asyncio.run(self.book.async_set(device, way, pages, opens_doors))
+
+    def pages_changed(self, device=KID_PHONE, kind="pages"):
+        self.book.pages_changed(types.SimpleNamespace(owner_watch_id=device, kind=kind))
 
     def pin(self, pin):
         asyncio.run(self.book.async_set_pin(pin))
@@ -191,6 +194,41 @@ def test_a_page_under_a_new_name_stays_and_one_that_comes_back_is_open_again(hom
     assert home.row(KID_PHONE)["open"] == ["P2"]
 
 
+def test_a_first_page_stays_open_under_a_new_name(home) -> None:
+    home.set(way="kids")
+    told = []
+    home.book.async_add_listener(lambda: told.append(1))
+    home.pages.of[KID_PHONE][1]["name"] = "Zoe"
+    home.pages_changed()
+    # Nothing to tell: the phone has its id, and nobody picked.
+    assert told == [] and home.row(KID_PHONE)["pages"] is None
+    for _ in range(2):
+        assert home.row(KID_PHONE)["open"] == ["P1"] and home.book.wire(KID_PHONE)["pages"] == ["P1"]
+        home.load()
+
+
+def test_a_page_with_the_name_that_is_made_later_is_found(home) -> None:
+    kids = home.pages.of[KID_PHONE].pop(1)
+    home.set(way="kids")
+    assert home.row(KID_PHONE)["open"] == ["P0"] and home.book.wire(KID_PHONE)["pages"] is None
+    told = []
+    home.book.async_add_listener(lambda: told.append(home.book.wire(KID_PHONE)["pages"]))
+    home.pages.of[KID_PHONE].append(kids)
+    home.pages_changed(kind="menus")
+    home.pages_changed(WATCH)
+    assert told == []
+    home.pages_changed()
+    kids["name"] = "Zoe"
+    home.pages.of[KID_PHONE].append({"page_id": "P9", "name": " chores ", "hidden": False})
+    home.pages_changed()
+    assert told == [["P1"], ["P1", "P9"]] and home.load().wire(KID_PHONE)["pages"] == ["P1", "P9"]
+    # Once somebody picked, a name opens nothing more.
+    home.set(pages=["P2"])
+    home.pages.of[KID_PHONE].append({"page_id": "P10", "name": "Kids", "hidden": False})
+    home.pages_changed()
+    assert home.row(KID_PHONE)["open"] == ["P2"]
+
+
 def test_each_way_keeps_its_own_pages(home) -> None:
     home.set(way="kids", pages=["P2"], opens_doors=True)
     home.set(way="guest")
@@ -210,6 +248,19 @@ def test_two_parents_at_once_do_not_undo_each_other(home) -> None:
     asyncio.run(both())
     row = home.row(KID_PHONE)
     assert row["pages"] == ["P2"] and row["opens_doors"] is True
+
+
+def test_a_pick_for_a_child_does_not_land_on_a_guest(home) -> None:
+    home.set(way="kids")
+    home.set(way="guest")
+    for change in ({"pages": ["P2"]}, {"opens_doors": True}):
+        reply = home.call("who_set", PHONE, {"device_id": KID_PHONE, "for_way": "kids", **change})
+        assert reply.status == 409 and reply.body["error"] == "changed"
+    row = home.row(KID_PHONE)
+    assert row["way"] == "guest" and row["pages"] is None and row["opens_doors"] is False
+    assert home.call("who_set", PHONE, {"device_id": KID_PHONE, "for_way": "guest", "pages": ["P2"]}).status == 200
+    home.set(way="kids")
+    assert home.row(KID_PHONE)["pages"] is None
 
 
 # ── who may set it ────────────────────────────────────────────────────
@@ -388,11 +439,13 @@ def test_settings_it_saves(home) -> None:
     assert put(KID_PHONE, "pages")
 
 
-def test_it_pairs_a_watch_again_but_no_new_one(home) -> None:
+def test_it_pairs_a_child_s_watch_again_but_no_new_one_and_no_parent_s(home) -> None:
     home.set(way="kids")
     codes = {"OLD": types.SimpleNamespace(watch_id=WATCH), "NEW": types.SimpleNamespace(watch_id="watch-2")}
     home.data.pair_request_store = types.SimpleNamespace(get=codes.get)
-    assert not home.book.stops(KID_PHONE, "pair_confirm", {"code": "OLD"}) and home.book.stops(KID_PHONE, "pair_confirm", {"code": "NEW"})
+    assert home.book.stops(KID_PHONE, "pair_confirm", {"code": "OLD"}) and home.book.stops(KID_PHONE, "pair_confirm", {"code": "NEW"})
+    home.set(WATCH, "guest")
+    assert not home.book.stops(KID_PHONE, "pair_confirm", {"code": "OLD"})
     # An unknown code is answered as ever.
     assert not home.book.stops(KID_PHONE, "pair_confirm", {"code": "X"}) and not home.book.stops(KID_PHONE, "pair_confirm", {})
 
@@ -411,7 +464,7 @@ def test_what_rides_the_poll(home) -> None:
     stop()
     home.set(way="guest")
     assert len({before["hash"], *told}) == 3
-    assert {k: v for k, v in home.book.wire(KID_PHONE).items() if k != "hash"} == {"way": "guest", "pages": None, "opens_doors": False, "digits": 6}
+    assert {k: v for k, v in home.book.wire(KID_PHONE).items() if k != "hash"} == {"way": "guest", "pages": ["P0", "P3"], "opens_doors": False, "digits": 6}
 
 
 def test_it_holds_after_a_restart_and_a_new_pairing_and_not_after_a_removal(home) -> None:
@@ -427,10 +480,16 @@ def test_it_holds_after_a_restart_and_a_new_pairing_and_not_after_a_removal(home
     assert home.book.wire(KID_PHONE)["way"] == "everyone" and home.load().way(KID_PHONE) == "everyone"
 
 
-def test_an_iphone_s_record_says_nothing_of_an_ipad(home) -> None:
+@pytest.mark.parametrize("says", [{"form": "ipad"}, {"platform": "android"}])
+def test_a_device_does_not_free_itself_by_what_it_says_it_is(home, says) -> None:
     home.set(way="kids")
-    home.secrets[KID_PHONE].form = "ipad"
-    assert home.book.way(KID_PHONE) == "everyone" and not home.book.stops(KID_PHONE, "service", UNLOCK)
+    vars(home.secrets[KID_PHONE]).update(says)
+    assert home.book.stops(KID_PHONE, "service", UNLOCK) and home.book.wire(KID_PHONE)["way"] == "kids"
+    assert home.call("who_set", KID_PHONE, {"device_id": KID_PHONE, "way": "everyone"}).body["error"] == "not_permitted"
+    # A parent still sees it and sets it free. Then it is an iPad, with a lock of its own.
+    assert home.row(KID_PHONE)["way"] == "kids"
+    home.set(way="everyone")
+    assert home.book.wire(KID_PHONE) is None and KID_PHONE not in [row["id"] for row in home.call("who_get", PHONE).body["devices"]]
 
 
 def test_junk_on_disk_is_left_out(home) -> None:
