@@ -10,8 +10,10 @@ whether one may, from:
 * what the script does, step by step, with the scripts, automations, scenes
   and buttons it starts;
 * the automations that name a button, since a press may be what they wait for;
-* for a switch or a helper switch, its name (not when it is a light's), and what
-  the automations do that hear it change.
+* for a locked iPad alone (``for_guests``, pad_doors.py): a switch or a helper
+  switch by its name, not when it is a light's, and by what the automations do
+  that hear it change. It asks for a PIN then. A timer does without, as it would
+  refuse a good night that somebody planned for a guess about its helper.
 
 A step that cannot be read (its action or its target is a template) counts as
 opening when it could be one. Better a refusal too many than an open door.
@@ -77,7 +79,9 @@ class Home:
         steps_of: Callable[[str], Any],
         entity_of: Callable[[str], str | None],
         heard_by: Callable[[str], Iterable[str]] = lambda _: (),
+        for_guests: bool = False,
     ) -> None:
+        self.for_guests = for_guests
         self.name_of = name_of
         self.class_of = class_of
         # The entities a scene or a group sets.
@@ -102,7 +106,7 @@ def _says_so(text: str) -> bool:
 
 def _named(home: Home, entity_id: str) -> bool:
     text = f"{home.name_of(entity_id)} {entity_id}"
-    return _says_so(text) and not (_domain(entity_id) in SWITCHES and has_word(text, _LIGHT_WORDS))
+    return _says_so(text) and not (home.for_guests and _domain(entity_id) in SWITCHES and has_word(text, _LIGHT_WORDS))
 
 
 def _is_guard(home: Home, entity_id: str) -> bool:
@@ -132,11 +136,11 @@ def opens(home: Home, entity_id: str, _seen: frozenset[str] = frozenset()) -> bo
         return (
             any(_is_guard(home, one) for one in home.siblings_of(entity_id))
             or any(opens(home, one, seen) for one in home.heard_by(entity_id))
-            or _walk(home, home.steps_of(entity_id), seen)
+            or home.for_guests and _walk(home, home.steps_of(entity_id), seen)
         )
     if domain in ("script", "automation"):
         return _walk(home, home.steps_of(entity_id), seen)
-    return domain in SWITCHES and sets_off(home, entity_id, seen)
+    return home.for_guests and domain in SWITCHES and sets_off(home, entity_id, seen)
 
 
 def sets_off(home: Home, entity_id: str, _seen: frozenset[str] = frozenset()) -> bool:
@@ -274,7 +278,7 @@ def _device_step(home: Home, step: Mapping[str, Any], seen: frozenset[str]) -> b
 # ── on a real Home Assistant ──────────────────────────────────────────
 
 
-def home_of(hass: Any) -> Home:
+def home_of(hass: Any, for_guests: bool = False) -> Home:
     from homeassistant.helpers import entity_registry as er
 
     registry = er.async_get(hass)
@@ -351,7 +355,7 @@ def home_of(hass: Any) -> Home:
         except Exception:  # noqa: BLE001 (a home without automations)
             return []
 
-    return Home(name_of, class_of, members_of, siblings_of, steps_of, entity_of, heard_by)
+    return Home(name_of, class_of, members_of, siblings_of, steps_of, entity_of, heard_by, for_guests)
 
 
 def opens_in(hass: Any, entity_id: str) -> bool:

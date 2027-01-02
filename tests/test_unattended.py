@@ -38,11 +38,11 @@ class Template:
         self.template = template
 
 
-def _opens(entity_id: str, steps: dict | None = None, name: str = "") -> bool:
+def _opens(entity_id: str, steps: dict | None = None, name: str = "", for_guests: bool = False) -> bool:
     home = un.Home(
         lambda one: name if one == entity_id else "", lambda one: CLASSES.get(one, ""), lambda one: MEMBERS.get(one, []),
         lambda one: SIBLINGS.get(one, []), lambda one: (steps or {}).get(one), lambda one: one if "." in one else None,
-        lambda one: HEARD.get(one, []),
+        lambda one: HEARD.get(one, []), for_guests,
     )
     return un.opens(home, entity_id)
 
@@ -168,17 +168,21 @@ def test_a_helper_an_automation_hears() -> None:
             {"action": f"{domain}.turn_on", "target": {"entity_id": helper}},
             {"action": "homeassistant.toggle", "target": {"entity_id": helper}},
         ):
-            assert _opens("script.x", {**home_steps, "script.x": [step]}) is is_heard, (helper, step)
+            steps = {**home_steps, "script.x": [step]}
+            assert _opens("script.x", steps, for_guests=True) is is_heard, (helper, step)
+            # A timer runs what somebody planned: a good night that turns on a
+            # helper, which ends the alarm only when it goes off in the morning.
+            assert not _opens("script.x", steps), (helper, step)
 
 
 def test_two_that_hear_each_other_end_the_walk() -> None:
     steps = {"automation.loop": [{"action": "input_boolean.turn_on", "target": {"entity_id": "input_boolean.loop"}}]}
-    assert not _opens("input_boolean.loop", steps)
+    assert not _opens("input_boolean.loop", steps, for_guests=True)
 
 
 def test_a_light_at_a_door_is_a_light() -> None:
     def turns_on(switch: str) -> bool:
-        return _opens("script.x", {"script.x": [{"action": "switch.turn_on", "target": {"entity_id": switch}}]})
+        return _opens("script.x", {"script.x": [{"action": "switch.turn_on", "target": {"entity_id": switch}}]}, for_guests=True)
 
     assert turns_on("switch.garage_door") and turns_on("switch.front_gate")
     assert not turns_on("switch.garage_light") and not turns_on("switch.garage_licht")

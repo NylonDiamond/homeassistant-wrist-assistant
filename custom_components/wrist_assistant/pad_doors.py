@@ -3,8 +3,8 @@
 Lock this iPad (app repo ``docs/ipad_hub_plan_2027-01.md``, section 8) keeps
 guests and children from the locks, the garage and the alarm. The iPad stops
 such a call before it sends it, and it cannot see by itself what a script or a
-scene does: ``pad_doors_get`` tells it, read with the same rules that keep a
-timer from opening a door (``unattended.py``).
+scene does: ``pad_doors_get`` tells it, read with the rules that keep a timer
+from opening a door (``unattended.py``), and stricter ones for a switch.
 
 The answer names every thing that was looked at, with whether it opens
 something. The iPad asks for its PIN for one that is missing, so a script made
@@ -74,4 +74,4 @@ def doors(home: Home, entity_ids: Iterable[str]) -> dict[str, bool]:
 
 def pad_doors(hass: Any, may_read: Callable[[str], bool]) -> dict[str, Any]:
     """The reply of ``pad_doors_get``."""
-    return {"doors": doors(home_of(hass), (one for one in hass.states.async_entity_ids() if may_read(one)))}
+    return {"doors": doors(home_of(hass, for_guests=True), (one for one in hass.states.async_entity_ids() if may_read(one)))}

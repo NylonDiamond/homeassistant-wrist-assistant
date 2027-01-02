@@ -45,7 +45,7 @@ def _home() -> object:
     return un.Home(
         lambda _: "", lambda one: CLASSES.get(one, ""), lambda one: MEMBERS.get(one, []),
         lambda one: ["lock.back"] if one == "button.identify" else [], STEPS.get, lambda one: one,
-        lambda one: HEARD.get(one, []),
+        lambda one: HEARD.get(one, []), True,
     )
 
 
@@ -112,12 +112,12 @@ def test_the_triggers_of_a_real_home(monkeypatch) -> None:
             "switch": _Component(_Entity("switch.made", _action_scripts={"turn_on": opens})),
         },
     )
-    home = un.home_of(hass)
+    home = un.home_of(hass, for_guests=True)
     assert all(pad.is_door(home, one) for one in ("input_boolean.guest", "input_select.mode", "switch.by_id", "switch.made"))
     assert not pad.is_door(home, "switch.fan") and not pad.is_door(home, "input_boolean.other")
 
 
 def test_what_the_user_may_not_read_is_left_out(monkeypatch) -> None:
-    monkeypatch.setattr(pad, "home_of", lambda _: _home())
+    monkeypatch.setattr(pad, "home_of", lambda _, for_guests: _home())
     hass = types.SimpleNamespace(states=types.SimpleNamespace(async_entity_ids=lambda: ["lock.back", "script.night"]))
     assert pad.pad_doors(hass, lambda one: one != "lock.back") == {"doors": {"script.night": False}}
