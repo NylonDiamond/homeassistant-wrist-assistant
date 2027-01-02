@@ -48,7 +48,7 @@ import {
   type WatchPagesDocument,
   isJsonObject,
   isHiddenWatchPage,
-  isMapWatchPage,
+  isPictureWatchPage,
   isSmartWatchPage,
   isSystemWatchPage,
   tileEntityId,
@@ -1271,7 +1271,7 @@ export function watchAddRefusal(document: WatchPagesDocument, pageId: string, en
   const page = (document.pages as unknown[])[index] as WatchPage;
   if (isSystemWatchPage(page)) return "systemPage";
   if (isSmartWatchPage(page)) return "smartPage";
-  if (isMapWatchPage(page)) return "mapPage";
+  if (isPictureWatchPage(page)) return "mapPage";
   if (page.items !== undefined && !Array.isArray(page.items)) return "badItems";
   return watchOnceTile(page, entityId) === undefined ? undefined : "onPage";
 }

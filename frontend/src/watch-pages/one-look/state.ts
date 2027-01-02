@@ -768,7 +768,7 @@ export interface OneLookTileStateOptions {
 }
 
 /** The kinds that keep their own face under One Look. */
-const OWN_FACE_KINDS: ReadonlySet<string> = new Set(["divider", "spacer", "template", "designer", "chart", "map", "web", "text_field", "home_map"]);
+const OWN_FACE_KINDS: ReadonlySet<string> = new Set(["divider", "spacer", "template", "designer", "chart", "map", "web", "text_field", "home_map", "photo_scene"]);
 
 /** The kinds the app draws with its sensor tile. */
 const SENSOR_TILE_KINDS: ReadonlySet<string> = new Set([

@@ -25,7 +25,7 @@ import {
   type WatchPage,
   type WatchPageTile,
   isHiddenWatchPage,
-  isMapWatchPage,
+  isPictureWatchPage,
   isSmartWatchPage,
   isSystemWatchPage,
   pageAsKind,
@@ -270,7 +270,7 @@ export function renderTopMenu(host: EditorTopHost, draft: WatchPagesDraft | unde
   // Select all needs two tiles to make a pick of several, and a page drawn
   // to edit.
   const page = open ? host.currentPage() : undefined;
-  const selectable = page === undefined || isSmartWatchPage(page) || isMapWatchPage(page) || host.editingOff(page) ? 0 : host.readingIds(page).length;
+  const selectable = page === undefined || isSmartWatchPage(page) || isPictureWatchPage(page) || host.editingOff(page) ? 0 : host.readingIds(page).length;
   const tile = page === undefined || host.selectedTileId === undefined ? undefined : host.tileOn(page, host.selectedTileId);
   const owner = host.pictureOwnerOf(host.previewKind);
   const facts = page === undefined ? undefined : pageFacts(host, page, owner);

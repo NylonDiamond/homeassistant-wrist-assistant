@@ -3428,7 +3428,7 @@ def _joined(
         columns.append((title, [_with_place(tile) for tile in page["items"]]))
     first = resolve_page({**library["pages"][stored[0]], "items": []})
     page = {
-        key: value for key, value in first.items() if key not in ("mapPage", "slideRightAway", "watchFitToScreen")
+        key: value for key, value in first.items() if key not in ("mapPage", "photoPage", "slideRightAway", "watchFitToScreen")
     }
     page = _with_new_tile_ids({**page, "items": beside(columns, new_item_id)})
     page.update(groups=groups, name=first["name"] if name is None else _check_name(name))
@@ -3579,13 +3579,14 @@ _PAD_ROWS = 21
 
 def _filled(page: dict[str, Any]) -> dict[str, Any]:
     """A page of 12 columns with its tiles made to fill an iPad's screen
-    (:func:`pad_fill.pad_items`). A map page is its one map over the whole page. A
+    (:func:`pad_fill.pad_items`). A map page is its one map over the whole page,
+    and a photo page its one photo. A
     smart page makes its own tiles, so it has none to place."""
     from .pad_fill import pad_items
 
     items = page["items"]
     page = {**page, **PAD_LOOK}
-    if page.get("mapPage") is True:
+    if page.get("mapPage") is True or page.get("photoPage") is True:
         whole = {"col": 0, "row": 0, "colSpan": PAD_COLUMNS, "rowSpan": _PAD_ROWS}
         return {**page, "items": [_set_geometry(tile, whole) for tile in items[:1]] + items[1:]}
     return {**page, "items": pad_items([_with_place(tile) for tile in items])}

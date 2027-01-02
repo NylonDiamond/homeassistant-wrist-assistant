@@ -27,7 +27,7 @@ import {
   type WatchPagesDocument,
   WATCH_GRID_COLUMNS,
   isJsonObject,
-  isMapWatchPage,
+  isPictureWatchPage,
   isSmartWatchPage,
   isSystemWatchPage,
   tileEntityId,
@@ -116,7 +116,7 @@ function listedSlot(document: WatchPagesDocument, pageId: string): PageSlot | un
  * card, and never moved, resized or removed). */
 function tileSlot(document: WatchPagesDocument, pageId: string): PageSlot | undefined {
   const slot = listedSlot(document, pageId);
-  return slot === undefined || isSmartWatchPage(slot.page) || isMapWatchPage(slot.page) ? undefined : slot;
+  return slot === undefined || isSmartWatchPage(slot.page) || isPictureWatchPage(slot.page) ? undefined : slot;
 }
 
 /** The document with one page replaced, or the document itself when the

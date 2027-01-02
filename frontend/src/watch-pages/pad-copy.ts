@@ -56,10 +56,10 @@ export function pageFromPad(page: WatchPage): WatchPage {
 
 /** A page of 12 columns with its tiles made to fill an iPad's screen, which a
  * new iPad page fits until somebody says otherwise. A map page is its one map
- * over the whole page. */
+ * over the whole page, a photo page its one photo. */
 export function pageFilledForPad(page: WatchPage): WatchPage {
   const tiles = watchPageTiles(page);
-  const items = page.mapPage === true
+  const items = page.mapPage === true || page.photoPage === true
     ? tiles.map((tile, i) => (i === 0 ? { ...tile, gridCol: 0, gridRow: 0, colSpan: PAD_COLUMNS, rowSpan: PAD_ROWS } : tile))
     : padTiles(tiles);
   return withKindColumns({ ...page, ...PAD_LOOK, items }, "ipad");

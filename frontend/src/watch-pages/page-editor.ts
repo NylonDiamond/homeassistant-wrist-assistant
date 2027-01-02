@@ -153,6 +153,8 @@ import {
   type WatchPagesDocument,
   asWatchPagesDocument,
   isMapWatchPage,
+  isPhotoWatchPage,
+  isPictureWatchPage,
   isSmartWatchPage,
   isSystemWatchPage,
   isVirtualTileKind,
@@ -169,12 +171,14 @@ import {
   watchPagesOf,
 } from "./model.js";
 import { WATCH_MAP_PAGE_WORDS, setWatchMapPage } from "./map-page.js";
+import { WATCH_PHOTO_PAGE_WORDS, leavePhotoPage } from "./photo-page.js";
 import { setWatchPageDress, SLIDE_RIGHT_AWAY_WORDS, setWatchPageSlideRightAway, setWatchPageTileGap, watchPageSlidesRightAway } from "./page-settings-model.js";
 import { phoneTileGapOfPage } from "./one-look/metrics.js";
 import { fitsOnScreen, fitStateWords, fitTileNote, type FitRows } from "./fit-rows.js";
 import {
   type WatchPagePreviewInput,
   renderMapPageArt,
+  renderPhotoPageArt,
   watchFitState,
   watchTileSquashed,
   renderWatchTileFace,
@@ -985,7 +989,7 @@ export class WaPageEditor extends LitElement {
       // The page the dialog adds to went away, or turned into a smart page
       // or a map page, in a merge from another save.
       const page = this.currentPage();
-      if (page === undefined || isSmartWatchPage(page) || isMapWatchPage(page)) this.closeAsk();
+      if (page === undefined || isSmartWatchPage(page) || isPictureWatchPage(page)) this.closeAsk();
     }
   }
 
@@ -1046,7 +1050,7 @@ export class WaPageEditor extends LitElement {
       this.selectedTileId = undefined;
     }
     // A map page's tile is never selected: the page's Map card holds it.
-    if (this.selectedTileId !== undefined && (page === undefined || isMapWatchPage(page) || this.tileOn(page, this.selectedTileId) === undefined)) {
+    if (this.selectedTileId !== undefined && (page === undefined || isPictureWatchPage(page) || this.tileOn(page, this.selectedTileId) === undefined)) {
       this.selectedTileId = undefined;
     }
     // A page just opened shows its first tile's settings (Jesse, 2026-12-20:
@@ -1062,7 +1066,7 @@ export class WaPageEditor extends LitElement {
         }
       }
     }
-    if (page !== undefined && isMapWatchPage(page) && this.multi.size > 0) this.multi = new Set();
+    if (page !== undefined && isPictureWatchPage(page) && this.multi.size > 0) this.multi = new Set();
     this.reconcilePick(page);
     // A tile that goes away (a delete, an undo) takes its pointerleave with it.
     if (this.stageHoverTileId !== undefined && (page === undefined || this.tileOn(page, this.stageHoverTileId) === undefined)) {
@@ -2666,6 +2670,7 @@ export class WaPageEditor extends LitElement {
   private renderNoTileCard(page: WatchPage): TemplateResult {
     const empty = !isSmartWatchPage(page) && watchPageTiles(page).length === 0;
     const text = isSmartWatchPage(page) ? "Click a tile to pick its rule."
+      : isPhotoWatchPage(page) ? WATCH_PHOTO_PAGE_WORDS.stage
       : isMapWatchPage(page) ? WATCH_MAP_PAGE_WORDS.stage
       : empty ? NO_TILES_TEXT
       : "Click a tile to edit it.";
@@ -2678,7 +2683,7 @@ export class WaPageEditor extends LitElement {
 
   /** Whether the page holds manually placed tiles we can edit here. */
   editableTilePage(page: WatchPage): boolean {
-    return !isSmartWatchPage(page) && !isMapWatchPage(page) && !this.editingOff(page);
+    return !isSmartWatchPage(page) && !isPictureWatchPage(page) && !this.editingOff(page);
   }
 
   /** An empty page's Add a tile in the inspector, beside the line saying
@@ -2802,6 +2807,7 @@ export class WaPageEditor extends LitElement {
       // A map page on an iPhone: the map is the whole picture.
       return html`<span class="pe-pic" style=${box} aria-hidden="true">${renderMapPageArt(input, screen.width, height / s, s)}</span>`;
     }
+    if (isPhotoWatchPage(page)) return html`<span class="pe-pic" style=${box} aria-hidden="true">${renderPhotoPageArt(input, screen.width, height / s, s)}</span>`;
     const layout = watchPreviewLayout(page, screen, { sideInset: watchPreviewSideInset(input), topInset: watchPreviewTopInset(input) });
     // Only what reaches onto the picture: a long page costs no more than a short one.
     const shown = layout.tiles.filter((t) => (layout.topInset + t.y) * s < height);
@@ -3209,7 +3215,7 @@ export class WaPageEditor extends LitElement {
         ${host === undefined ? nothing : block("Page title", set("title"))}
         ${block("On each device", devices)}
         ${host === undefined ? nothing : block("Page switcher", this.renderSwitcherRow(host))}
-        ${block(isSmartWatchPage(page) ? "Auto page options" : WATCH_MAP_PAGE_WORDS.kind, this.renderOnWatchCard(page, host))}
+        ${block(isSmartWatchPage(page) ? "Auto page options" : isPhotoWatchPage(page) ? WATCH_PHOTO_PAGE_WORDS.kind : WATCH_MAP_PAGE_WORDS.kind, this.renderOnWatchCard(page, host))}
         <div class="pb-end" role="group" aria-label="The whole page">
           ${!this.hasVersions ? nothing : html`<button type="button" class="ghost pe-versions" title=${PAGE_VERSIONS_WORDS.hint} @click=${() => this.openVersions()}>${PAGE_VERSIONS_WORDS.title}</button>`}
           ${host === undefined ? nothing : renderPageReset(host)}
@@ -3333,20 +3339,21 @@ ${this.renderPageSlide(page, stored)}`;
    */
   private renderOnWatchCard(page: WatchPage, host: WatchPagesEditorHost | undefined): TemplateResult | typeof nothing {
     const { module, section } = PAGE_WATCH_FOLD;
-    const map = isMapWatchPage(page);
+    const photo = isPhotoWatchPage(page);
+    const map = isPictureWatchPage(page);
     if (host === undefined || (!map && !isSmartWatchPage(page))) return nothing;
     const back = map
       ? () => this.leaveMapPage(page)
       : () => smartSwitchPressed(host, false);
     return pageCard({
-      title: map ? WATCH_MAP_PAGE_WORDS.kind : AUTO_PAGE_WORDS.kind,
+      title: photo ? WATCH_PHOTO_PAGE_WORDS.kind : map ? WATCH_MAP_PAGE_WORDS.kind : AUTO_PAGE_WORDS.kind,
       group: "watch",
       dot: watchPageSectionChanged(page, "page"),
       id: `${module}:${section}`,
     }, html`<div class="pe-ow">
       ${map ? nothing : renderSmartPageBody(host)}
       <div class="pe-ow-back"><button type="button" class="ghost ts-reset-btn" ?disabled=${this.busy}
-        title=${map ? "Make it a page of tiles again. Undo brings the map back." : "Make it a page of tiles again. Its rules go; undo brings them back."}
+        title=${photo ? WATCH_PHOTO_PAGE_WORDS.back : map ? "Make it a page of tiles again. Undo brings the map back." : "Make it a page of tiles again. Its rules go; undo brings them back."}
         @click=${back}>Make it a normal page</button></div>
     </div>`);
   }
@@ -3402,7 +3409,8 @@ ${this.renderPageSlide(page, stored)}`;
    * step. */
   private leaveMapPage(page: WatchPage): void {
     const document = this.draft?.document;
-    if (document !== undefined && !this.busy) this.edit(setWatchMapPage(document, watchPageId(page), false));
+    if (document === undefined || this.busy) return;
+    this.edit(isPhotoWatchPage(page) ? leavePhotoPage(document, watchPageId(page)) : setWatchMapPage(document, watchPageId(page), false));
   }
 
   /**
