@@ -254,6 +254,8 @@ def read_file(found: Found) -> bytes:
         if not _is_inside(os.path.realpath(found.path), found.root) or os.path.realpath(found.path) != found.path:
             raise missing
         handle = os.open(found.path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0))
+    except PermissionError as err:
+        raise FrameError("no_picture", "Home Assistant may not open this file") from err
     except (OSError, ValueError) as err:
         raise missing from err
     with os.fdopen(handle, "rb") as file:

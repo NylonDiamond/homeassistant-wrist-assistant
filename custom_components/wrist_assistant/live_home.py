@@ -287,6 +287,21 @@ class Home:
             found.sort(key=lambda one: one[0])
         return [row for _, row in found]
 
+    def guards(self, domain: str, classes: Collection[str] | None = None) -> list[Row]:
+        """:meth:`of`, for what may cry for help: also those whose
+        integration is not loaded yet, as while Home Assistant starts. They
+        come last, and never a car's."""
+        cars = {car["device"] for car in self.cars}
+        asleep = [
+            row
+            for row in self.all
+            if row["attributes"].get("restored") is True
+            and _kind(row, (domain,))
+            and (classes is None or (row["device_class"] or "") in classes)
+            and row.get("device_id") not in cars
+        ]
+        return [*self.of(domain, classes=classes), *sorted(asleep, key=lambda row: (row["name"].casefold(), row["id"]))]
+
     def by_room(self, rows: Iterable[Row]) -> list[Row]:
         """The rows of the busiest room first, those in no room last."""
         place = {area_id: at for at, area_id in enumerate(self.rooms)}

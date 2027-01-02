@@ -346,6 +346,15 @@ def test_a_file_that_became_a_link_or_went(frame, media) -> None:
 # ── who may ──────────────────────────────────────────────────────────────
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root may open everything")
+def test_a_file_home_assistant_may_not_open(frame, media) -> None:
+    path = _picture(media / "Photos/a.jpg")
+    home = _home(frame, media)
+    one = asyncio.run(home.async_list(PHOTOS, None))["pictures"][0]["id"]
+    path.chmod(0)
+    assert _refused(frame, home.async_picture(one, None, None, "PAD")) == "no_picture"
+
+
 def test_an_id_is_good_only_for_who_was_given_it(frame, media) -> None:
     _picture(media / "Photos/a.jpg")
     home = _home(frame, media, alex=True, sam=True, gone=False)
