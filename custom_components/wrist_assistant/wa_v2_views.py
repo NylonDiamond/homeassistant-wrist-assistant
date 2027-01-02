@@ -364,6 +364,18 @@ class _OpContext:
         contexts = getattr(self.domain_data, "activity_contexts", None)
         if contexts is not None:
             contexts.note_context(context.id, self.watch_id)
+        put_back = getattr(self.domain_data, "put_back", None)
+        if put_back is not None:
+            put_back.note_context(context.id, self.user_id, self.watch_id)
+        return context
+
+    def undo_context(self) -> Context:
+        """A context for an op that puts things back: what it changes is not a
+        change Put Back takes back (`put_back.py`)."""
+        context = self.new_context()
+        put_back = getattr(self.domain_data, "put_back", None)
+        if put_back is not None:
+            put_back.keep_quiet(context.id)
         return context
 
     def signed_json(
@@ -1468,6 +1480,19 @@ def _would_start_by_a_tap(ctx: _OpContext, domain: str, service: str, data: dict
     return record is not None and any(slides_to_start(record.document, entity_id) for entity_id in switches)
 
 
+def _starts_with_a_slide(ctx: _OpContext, entity_id: str) -> bool:
+    """Whether the device's pages have a tile of this switch that starts it only
+    with a slide: Put Back does not start it either."""
+    config = getattr(ctx.domain_data, "watch_config_store", None)
+    if config is None:
+        return False
+    try:
+        record = config.get(ctx.watch_id, "pages")
+    except WatchConfigUnavailableError:
+        return False
+    return record is not None and slides_to_start(record.document, entity_id)
+
+
 async def _op_service(ctx: _OpContext) -> Response:
     """Generic service call. Optionally returns the service response.
 
@@ -1749,12 +1774,15 @@ async def _op_light_favorite_delete(ctx: _OpContext) -> Response:
 
 async def _op_light_favorite_apply(ctx: _OpContext) -> Response:
     """Bring a favorite back: ``{entity_id, id}``, as the bound user."""
+    from .put_back import device_op
+
     p = ctx.payload
-    return await _light_favorite_op(
-        ctx, lambda f: f.async_apply(
-            p.get("entity_id"), p.get("id"), ctx.user_id, hub=p.get("hub") is True, speakers=p.get("speakers")
+    with device_op(ctx.user_id, ctx.watch_id):
+        return await _light_favorite_op(
+            ctx, lambda f: f.async_apply(
+                p.get("entity_id"), p.get("id"), ctx.user_id, hub=p.get("hub") is True, speakers=p.get("speakers")
+            )
         )
-    )
 
 
 async def _op_timed_action_start(ctx: _OpContext) -> Response:
@@ -1776,21 +1804,23 @@ async def _op_timed_action_start(ctx: _OpContext) -> Response:
     bound user, and to ``end`` when the time is up. Reply
     ``{"ok": true, "ends_at": epoch seconds}``.
     """
+    from .put_back import device_op
     from .timed_actions import TimedActionError
 
     timers = getattr(ctx.domain_data, "timed_actions", None)
     if timers is None:
         return _timed_action_refusal(ctx, "unavailable", "timers are not ready")
     try:
-        ends_at = await timers.async_start(
-            ctx.payload.get("entity_id"),
-            ctx.payload.get("minutes"),
-            ctx.payload.get("end"),
-            ctx.user_id,
-            until=ctx.payload.get("until"),
-            values=ctx.payload.get("set"),
-            softer=ctx.payload.get("softer") is True,
-        )
+        with device_op(ctx.user_id, ctx.watch_id):
+            ends_at = await timers.async_start(
+                ctx.payload.get("entity_id"),
+                ctx.payload.get("minutes"),
+                ctx.payload.get("end"),
+                ctx.user_id,
+                until=ctx.payload.get("until"),
+                values=ctx.payload.get("set"),
+                softer=ctx.payload.get("softer") is True,
+            )
     except TimedActionError as err:
         return _timed_action_refusal(ctx, err.code, err.message)
     return ctx.signed_json({"ok": True, "ends_at": ends_at})
@@ -1803,19 +1833,21 @@ async def _op_timed_action_change(ctx: _OpContext) -> Response:
     ``{entity_id, until}`` sets a new end time. Reply
     ``{"ok": true, "ends_at"}`` or ``{"ok": true, "ended": true}``.
     """
+    from .put_back import device_op
     from .timed_actions import TimedActionError
 
     timers = getattr(ctx.domain_data, "timed_actions", None)
     if timers is None:
         return _timed_action_refusal(ctx, "unavailable", "timers are not ready")
     try:
-        ends_at = await timers.async_change(
-            ctx.payload.get("entity_id"),
-            ctx.user_id,
-            minutes=ctx.payload.get("minutes"),
-            end=ctx.payload.get("end"),
-            until=ctx.payload.get("until"),
-        )
+        with device_op(ctx.user_id, ctx.watch_id):
+            ends_at = await timers.async_change(
+                ctx.payload.get("entity_id"),
+                ctx.user_id,
+                minutes=ctx.payload.get("minutes"),
+                end=ctx.payload.get("end"),
+                until=ctx.payload.get("until"),
+            )
     except TimedActionError as err:
         return _timed_action_refusal(ctx, err.code, err.message)
     if ends_at is None:
@@ -2369,6 +2401,78 @@ def _house_refused(ctx: _OpContext, err: Exception) -> Response:
     )
 
 
+async def _put_back_op(ctx: _OpContext, run: Any) -> Response:
+    """Runs one op of put_back.py: ``run(put_back)`` gives the reply's fields
+    beside ``ok``, or raises ``HouseError``."""
+    from .house import HouseError
+
+    put_back = getattr(ctx.domain_data, "put_back", None)
+    if put_back is None:
+        return ctx.signed_json(
+            {"ok": False, "error": "unavailable", "message": "Put Back is not ready."}, status=503
+        )
+    try:
+        reply = await run(put_back)
+    except HouseError as err:
+        return _house_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_put_back_get(ctx: _OpContext) -> Response:
+    """This person's last change that can be put back: ``{}``. Reply ``{"ok":
+    true, "last": {"id", "at", "things": [{"entity_id", "name", "domain",
+    "from", "to"}]} | null}`` (put_back.py)."""
+    return await _put_back_op(ctx, lambda p: p.async_get(ctx.user_id, ctx.watch_id))
+
+
+async def _op_put_back_do(ctx: _OpContext) -> Response:
+    """Puts it back: ``{id, confirmed?}``. Reply ``{"ok": true, "changed",
+    "ask": [{"entity_id", "name", "kind"}], "skipped", "code", "failed"}``.
+    Nothing unlocks or opens that is not in ``confirmed``."""
+    return await _put_back_op(
+        ctx, lambda p: p.async_do(
+            ctx.payload.get("id"), ctx.payload.get("confirmed"), ctx.user_id, ctx.watch_id, ctx.undo_context(),
+            may_start=lambda one: not _starts_with_a_slide(ctx, one),
+        )
+    )
+
+
+async def _op_room_remember(ctx: _OpContext) -> Response:
+    """Keeps a room as it is now: ``{area_id}``. Reply as
+    ``room_remembered``."""
+    return await _put_back_op(
+        ctx, lambda p: p.async_remember(ctx.payload.get("area_id"), ctx.user_id, ctx.watch_id)
+    )
+
+
+async def _op_room_remembered(ctx: _OpContext) -> Response:
+    """The remembered rooms: ``{area_id?}``. Reply ``{"ok": true, "rooms":
+    [{"area_id", "name", "at", "count", "things"?}]}``, ``things`` what
+    differs now, with ``area_id``."""
+    return await _put_back_op(
+        ctx, lambda p: p.async_remembered(ctx.payload.get("area_id"), ctx.user_id, ctx.watch_id)
+    )
+
+
+async def _op_room_put_back(ctx: _OpContext) -> Response:
+    """Puts a remembered room back: ``{area_id, confirmed?}``. Reply as
+    ``put_back_do``."""
+    return await _put_back_op(
+        ctx, lambda p: p.async_room_put_back(
+            ctx.payload.get("area_id"), ctx.payload.get("confirmed"), ctx.user_id, ctx.watch_id, ctx.new_context(),
+            may_start=lambda one: not _starts_with_a_slide(ctx, one),
+        )
+    )
+
+
+async def _op_room_forget(ctx: _OpContext) -> Response:
+    """Forgets a remembered room: ``{area_id}``. Reply ``{"ok": true,
+    "rooms"}``, the ones left."""
+    return await _put_back_op(
+        ctx, lambda p: p.async_forget(ctx.payload.get("area_id"), ctx.user_id, ctx.watch_id)
+    )
+
+
 async def _op_house_get(ctx: _OpContext) -> Response:
     """Leaving and Hush as the house is now: ``{full?}``. Reply ``{"ok": true,
     "leave", "kept", "playing", "hushed", "undo", "all"?, "lockup"}``
@@ -2400,7 +2504,7 @@ async def _op_house_undo(ctx: _OpContext) -> Response:
     from .house import HouseError, async_house_undo
 
     try:
-        reply = await async_house_undo(ctx.hass, ctx.user_id, ctx.new_context())
+        reply = await async_house_undo(ctx.hass, ctx.user_id, ctx.undo_context())
     except HouseError as err:
         return _house_refused(ctx, err)
     return ctx.signed_json({"ok": True, **reply})
@@ -2487,7 +2591,7 @@ async def _op_routine_undo(ctx: _OpContext) -> Response:
     from .routine import async_routine_undo
 
     try:
-        reply = await async_routine_undo(ctx.hass, ctx.payload, ctx.user_id, ctx.new_context)
+        reply = await async_routine_undo(ctx.hass, ctx.payload, ctx.user_id, ctx.undo_context)
     except HouseError as err:
         return _house_refused(ctx, err)
     return ctx.signed_json({"ok": True, **reply})
@@ -9068,6 +9172,13 @@ _OP_HANDLERS: dict[str, Any] = {
     "house_rules_set": _op_house_rules_set,
     # Lock Up (house.py).
     "house_lock_up": _op_house_lock_up,
+    # Put it back and Remember This Room (put_back.py).
+    "put_back_get": _op_put_back_get,
+    "put_back_do": _op_put_back_do,
+    "room_remember": _op_room_remember,
+    "room_remembered": _op_room_remembered,
+    "room_put_back": _op_room_put_back,
+    "room_forget": _op_room_forget,
     "routine_run": _op_routine_run,
     "routine_get": _op_routine_get,
     "routine_undo": _op_routine_undo,

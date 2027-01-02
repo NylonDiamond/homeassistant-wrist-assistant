@@ -414,6 +414,19 @@ def test_house_lockup_is_wired() -> None:
     assert '"house_lock_up": _op_house_lock_up,' in views
 
 
+def test_put_back_is_wired() -> None:
+    """Put it back (put_back.py): the capability is advertised, every op is
+    routed, each op's context is noted, and both bus listeners are there."""
+    setup = _function_source("__init__.py", "async_setup_entry")
+    assert "register_capability(PUT_BACK_CAPABILITY)" in setup
+    assert "async_listen(EVENT_CALL_SERVICE, _note_before_call)" in setup
+    assert "async_listen(EVENT_STATE_CHANGED, _note_after_call)" in setup
+    views = (_PKG / "wa_v2_views.py").read_text()
+    for op in ("put_back_get", "put_back_do", "room_remember", "room_remembered", "room_put_back", "room_forget"):
+        assert f'"{op}": _op_{op},' in views, op
+    assert "put_back.note_context(context.id, self.user_id, self.watch_id)" in views
+
+
 def test_home_check_is_wired() -> None:
     """Home Check (home_check.py): the capability is advertised, its six ops
     are routed, and an update's percent rides the slim attributes."""
