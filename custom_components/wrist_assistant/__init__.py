@@ -1742,6 +1742,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     await who.async_load()
     coordinator.attach_who(who.wire)
     entry.async_on_unload(who.async_add_listener(coordinator.who_changed))
+    entry.async_on_unload(watch_config_store.async_add_listener(who.pages_changed))
     coordinator.register_capability(WHO_CAPABILITY)
     # Favorites (light_favorites.py): each light's saved looks, made and
     # brought back with the signed light_favorite_* ops, ride every delta

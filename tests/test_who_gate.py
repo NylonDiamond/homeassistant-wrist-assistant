@@ -17,7 +17,7 @@ _spec.loader.exec_module(gate)
 SWIFT = Path(__file__).resolve().parents[2] / "wrist-assistant-app" / "Shared" / "Pad" / "PadLockGate.swift"
 LISTS = {"changes": gate.CHANGES, "doors": gate.DOORS, "looked at": gate.LOOKED_AT, "reads": gate._READS, "deeds": gate._DEEDS, "upkeep": gate._UPKEEP}
 
-OPENS = {"lock.front", "alarm_control_panel.house", "valve.garden", "cover.garage", "script.welcome", "scene.home", "button.gate", "input_select.mode"}
+OPENS = {"lock.front", "alarm_control_panel.house", "valve.garden", "cover.garage", "script.welcome", "scene.home", "button.gate", "input_select.mode", "remote.gate"}
 TIMERS = {"lock.front": "lock", "cover.garage": "open", "valve.garden": "off", "switch.pool_valve": "off"}
 
 
@@ -82,6 +82,10 @@ def test_the_app_shuts_what_home_assistant_shuts() -> None:
     _service("calendar.create_event", "calendar.family"), _service("input_select.select_option", "input_select.mode"),
     _service("cover.set_cover_position", "cover.garage", service_data={"position": 50}), _service("cover.set_cover_position", "cover.garage"),
     _service("light.turn_on", "lock.front"), _service("light.turn_on", ["light.a", "lock.front"]),
+    # Which helper it is, nobody can tell.
+    *(_service(call, target={"area_id": "hall"}) for call in ("input_select.select_option", "select.select_option", "input_number.set_value", "number.set_value", "input_text.set_value", "text.set_value", "timer.start")),
+    _service("input_select.select_next", target={"label_id": "mode"}), _service("input_select.select_option", service_data={"device_id": "x"}), _service("input_text.set_value"),
+    _service("remote.send_command", "remote.gate"),
     # Odd input.
     {}, {"domain": "light"}, {"domain": None, "service": "turn_on"}, _service("switch.turn_on", "{{ states.lock }}"),
     _service("switch.turn_on", {"a": 1}), _service("LOCK.UNLOCK", "LOCK.FRONT"), _service("switch.turn_on", "switch.a, cover.garage"),
@@ -98,7 +102,7 @@ def test_a_service_that_waits_for_the_pin(body) -> None:
     _service("cover.open_cover", "cover.blind"), _service("script.turn_on", "script.night"), _service("scene.turn_on", "scene.film"),
     _service("media_player.play_media", "media_player.tv"), _service("climate.set_temperature", "climate.hall"), _service("calendar.get_events", "calendar.family"),
     _service("siren.turn_off", "siren.house"), _service("switch.turn_off", "switch.pool_valve"), _service("vacuum.return_to_base", "vacuum.robo"),
-    _service("todo.add_item", "todo.shopping"),
+    _service("todo.add_item", "todo.shopping"), _service("input_select.select_option", "input_select.film"), _service("climate.set_temperature", target={"area_id": "hall"}),
 ])
 def test_a_service_that_goes(body) -> None:
     assert not _opens("service", body)
@@ -112,6 +116,8 @@ def test_what_a_tile_asks_about_waits_too() -> None:
     start = _service("vacuum.start", "vacuum.robo")
     assert _opens("service", start) and not _opens("service", start, {"vacuum.robo": False})
     assert _opens("vacuum_clean", {"entity_id": "vacuum.robo"}) and not _opens("vacuum_clean", {"entity_id": "vacuum.robo"}, {"vacuum.robo": False})
+    hold = {"entity_id": "remote.tv", "action": "hold_start", "command": "open"}
+    assert _opens("remote_command", hold, {"remote.tv": True}) and not _opens("remote_command", {**hold, "action": "hold_stop"}, {"remote.tv": True})
     # No tile's word opens a lock.
     assert _opens("service", _service("lock.unlock", "lock.front"), {"lock.front": False})
 
@@ -154,6 +160,10 @@ def test_what_the_tiles_ask_about_is_read_from_its_pages() -> None:
     ("camera_act", {"action": "light_on"}, False),
     ("camera_act", {"action": "siren_on"}, True),
     ("http_action_run", {"id": "x"}, True),
+    ("remote_command", {"entity_id": "remote.tv", "action": "hold_start", "command": "up"}, False),
+    ("remote_command", {"entity_id": "remote.gate", "action": "hold_start", "command": "up"}, True),
+    ("remote_command", {"entity_id": "REMOTE.GATE", "action": "hold_start", "command": "up"}, True),
+    ("remote_command", {"entity_id": "remote.gate", "action": "hold_stop"}, False),
     ("fire_event", {"event_type": "x"}, True),
     ("room_put_back", {}, True),
     ("an_op_of_next_year", {}, True),

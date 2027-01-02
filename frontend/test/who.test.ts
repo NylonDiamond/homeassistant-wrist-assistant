@@ -48,8 +48,9 @@ describe("a change", () => {
   it("shows before the answer is there, and sends only what was touched", async () => {
     expect(withChange(device(), { pages: ["A", "OLD"] })).toMatchObject({ pages: ["A", "OLD"], open: ["A"], opens_doors: false });
     const sendMessagePromise = vi.fn(async () => ({}));
-    await setWho({ connection: { sendMessagePromise } } as unknown as HassLike, "w", { opens_doors: true });
-    expect(sendMessagePromise).toHaveBeenCalledWith({ type: "wrist_assistant/who_set", device_id: "w", opens_doors: true });
+    expect(withChange(device(), { opens_doors: true, for_way: "kids" })).toEqual(device({ opens_doors: true }));
+    await setWho({ connection: { sendMessagePromise } } as unknown as HassLike, "w", { opens_doors: true, for_way: "kids" });
+    expect(sendMessagePromise).toHaveBeenCalledWith({ type: "wrist_assistant/who_set", device_id: "w", opens_doors: true, for_way: "kids" });
   });
 });
 
