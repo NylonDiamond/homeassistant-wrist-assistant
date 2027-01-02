@@ -164,10 +164,12 @@ class Home:
         return asyncio.get_running_loop().create_task(coro, name=name)
 
 
+def _bring_in(music, home, source="den", target="kitchen"):
+    return music.async_music_bring(home, f"media_player.{source}", f"media_player.{target}", None, "the op's")
+
+
 def bring(music, home, source="den", target="kitchen"):
-    return asyncio.run(
-        music.async_music_bring(home, f"media_player.{source}", f"media_player.{target}", None, "the op's")
-    )
+    return asyncio.run(_bring_in(music, home, source, target))
 
 
 def test_a_queue_goes_over_and_the_old_one_stops(music, monkeypatch):
@@ -247,6 +249,64 @@ def test_one_that_joined_and_stayed_quiet_leaves_again(music, monkeypatch):
     home = Home(music, monkeypatch, [player("den", "den", "playing"), player("kitchen", "kitchen")], act)
     assert bring(music, home) == {"playing": False}
     assert home.calls == [("join", "den"), ("unjoin", "kitchen")]
+
+
+@pytest.mark.parametrize("fails", [True, False])
+def test_one_that_still_leads_the_group_is_not_paused(music, monkeypatch, fails):
+    """A pause of the leader would stop this room too: both play on."""
+
+    def act(home, service, name):
+        if service == "join":
+            home.set("kitchen", "playing", group_members=["media_player.den", "media_player.kitchen"])
+        elif service == "unjoin" and fails:
+            raise RuntimeError("no")
+
+    home = Home(music, monkeypatch, [player("den", "den", "playing"), player("kitchen", "kitchen")], act)
+    assert bring(music, home) == {"playing": True}
+    assert home.calls == [("join", "den"), ("unjoin", "den")]
+
+
+def test_one_that_left_and_plays_on_alone_is_paused(music, monkeypatch):
+    def act(home, service, name):
+        if service == "join":
+            home.set("kitchen", "playing", group_members=["media_player.den", "media_player.kitchen"])
+        elif service == "unjoin":
+            home.set("kitchen", group_members=["media_player.kitchen"])
+
+    home = Home(music, monkeypatch, [player("den", "den", "playing"), player("kitchen", "kitchen")], act)
+    assert bring(music, home) == {"playing": True}
+    assert home.calls[-1] == ("media_pause", "den")
+
+
+@pytest.mark.parametrize("titles", [({}, {}), ({"media_title": "Old"}, {"media_title": "Next"})])
+def test_a_queue_over_one_that_played_counts_without_its_title(music, monkeypatch, titles):
+    """A stream with no title, or a song that ended on the way."""
+    before, after = titles
+
+    def act(home, service, name):
+        if service == "transfer_queue":
+            home.set("den", "idle")
+            home.set("kitchen", "playing", **after)
+
+    players = [
+        player("den", "den", "playing", "music_assistant", **before),
+        player("kitchen", "kitchen", "playing", "music_assistant", media_title="Mine"),
+    ]
+    home = Home(music, monkeypatch, players, act)
+    # The end of the call is what tells it, so nothing may wait for the time to run out.
+    monkeypatch.setattr(music, "ARRIVE_S", 30)
+    assert asyncio.run(asyncio.wait_for(_bring_in(music, home), 5)) == {"playing": True}
+    assert home.calls == [("transfer_queue", "kitchen")]
+
+
+def test_a_queue_that_stayed_with_the_old_one_is_not_here(music, monkeypatch):
+    players = [
+        player("den", "den", "playing", "music_assistant"),
+        player("kitchen", "kitchen", "playing", "music_assistant", media_title="Mine"),
+    ]
+    home = Home(music, monkeypatch, players, lambda *_: None)
+    assert bring(music, home) == {"playing": False}
+    assert home.calls == [("transfer_queue", "kitchen")]
 
 
 def test_refusals(music, monkeypatch):

@@ -383,6 +383,7 @@ def test_which_room_and_bring_it_here_are_wired() -> None:
     """room_clues.py and music_bring.py: advertised and routed."""
     setup = _function_source("__init__.py", "async_setup_entry")
     assert "register_capability(ROOM_FINDER_CAPABILITY)" in setup
+    assert "entry.async_on_unload(async_follow_room_clues(hass))" in setup
     assert "register_capability(MUSIC_BRING_CAPABILITY)" in setup
     views = (_PKG / "wa_v2_views.py").read_text()
     for op in ("room_clues", "music_here", "music_bring"):
