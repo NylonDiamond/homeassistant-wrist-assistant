@@ -2614,7 +2614,8 @@ async def _op_room_clues(ctx: _OpContext) -> Response:
 
 async def _op_entity_index(ctx: _OpContext) -> Response:
     """Every thing of the home for Find: ``{hash?}``. Reply ``{"ok": true, "hash",
-    "areas", "entities"}`` or ``{"ok": true, "unchanged": true}`` (entity_index.py)."""
+    "areas", "entities", "on"}`` or ``{"ok": true, "unchanged": true, "on"}``
+    (entity_index.py)."""
     from .entity_index import async_entity_index
     from .house import HouseError
 
