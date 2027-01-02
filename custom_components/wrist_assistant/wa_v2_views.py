@@ -2471,11 +2471,14 @@ async def _op_put_back_get(ctx: _OpContext) -> Response:
 async def _op_put_back_do(ctx: _OpContext) -> Response:
     """Puts it back: ``{id, confirmed?}``. Reply ``{"ok": true, "changed",
     "ask": [{"entity_id", "name", "kind"}], "skipped", "code", "failed"}``.
-    Nothing unlocks or opens that is not in ``confirmed``."""
+    Nothing unlocks or opens that is not in ``confirmed``, nor does a Kids or
+    Guest device move what its own tiles ask about."""
+    who = getattr(ctx.hass.data[DOMAIN], "who", None)
+    asks = who.asks_first(ctx.watch_id) if who is not None else lambda _: False
     return await _put_back_op(
         ctx, lambda p: p.async_do(
             ctx.payload.get("id"), ctx.payload.get("confirmed"), ctx.user_id, ctx.watch_id, ctx.undo_context(),
-            may_start=lambda one: not _starts_with_a_slide(ctx, one),
+            may_start=lambda one: not _starts_with_a_slide(ctx, one), asks=asks,
         )
     )
 

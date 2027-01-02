@@ -15,7 +15,7 @@ Pure, so it is tested without Home Assistant.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 # Changes how the home, its pages or its settings are. Refused on every Kids and
@@ -35,7 +35,7 @@ CHANGES = frozenset({
 # Looked at one by one in :func:`may_open`.
 DOORS = frozenset({
     "service", "live_action", "timed_action_start", "timed_action_change", "http_action_run", "fire_event", "vacuum_clean",
-    "camera_act", "house_lock_up", "put_back_do", "room_put_back", "remote_command",
+    "camera_act", "house_lock_up", "put_back_do", "room_put_back", "remote_command", "light_favorite_apply",
 })
 
 # Settings that an app saves, and a new watch's pairing: looked at in ``who.py``,
@@ -64,7 +64,7 @@ _READS = frozenset({
 _DEEDS = frozenset({
     "alert_cancel", "alert_subscribe", "announce", "audio_upload", "baby_add", "baby_change", "baby_remove", "camera_say",
     "chore_check", "chore_done", "comfort_pause", "comfort_resume", "doorbell_say", "doorbell_test", "house_hush",
-    "house_leave", "house_undo", "light_favorite_apply", "mass_play_queue_item", "media_pick_start", "medicine_take",
+    "house_leave", "house_undo", "mass_play_queue_item", "media_pick_start", "medicine_take",
     "music_bring", "phone_ring", "reward_take", "reward_undo", "routine_run", "routine_undo",
     "stream_close", "stream_open", "stream_update", "tile_mark_set", "vacuum_part_reset", "webrtc_candidates",
     "webrtc_close", "webrtc_keepalive", "webrtc_offer", "who_unlock",
@@ -84,7 +84,7 @@ _SHUTS = frozenset({
     "vacuum.return_to_base", "vacuum.stop", "vacuum.pause", "lawn_mower.dock", "lawn_mower.pause",
 })
 # Services that touch only what is theirs. One that is not here may do anything.
-_PLAIN = frozenset({
+PLAIN = frozenset({
     "light", "fan", "climate", "humidifier", "water_heater", "media_player", "remote", "input_number", "number",
     "input_select", "select", "input_text", "text", "input_datetime", "date", "time", "datetime", "counter", "timer",
     "schedule", "todo", "shopping_list", "tts", "notify", "persistent_notification", "music_assistant", "sonos", "image",
@@ -95,6 +95,18 @@ _HELPERS = frozenset({
     "input_number", "number", "input_select", "select", "input_text", "text", "input_datetime", "date", "time", "datetime",
     "counter", "timer",
 })
+# The few services of Home Assistant itself that move things. The rest restart it,
+# load it again or change what a group or a scene is.
+_MOVES = {
+    "homeassistant": frozenset({"turn_on", "turn_off", "toggle", "update_entity"}), "group": frozenset(), "scene": frozenset({"turn_on"}),
+}
+# Judged here by what they are for, not by their words (``unattended.py``).
+JUDGED = PLAIN - {"remote", "number", "select", "input_select"} | {
+    "lock", "alarm_control_panel", "valve", "siren", "cover", "homeassistant", "group", "scene", "script", "automation", "button",
+    "input_button", "switch", "input_boolean", "vacuum", "lawn_mower",
+}
+# An Alexa does what these say, like "open the garage".
+_SPOKEN = frozenset({"custom", "routine", "skill"})
 _TO_ZERO = {
     "cover.set_cover_position": "position", "cover.set_cover_tilt_position": "tilt_position", "valve.set_valve_position": "position",
 }
@@ -104,23 +116,30 @@ _ENTITY_ID = re.compile(r"[a-z0-9_]+\.[a-z0-9_]+")
 
 class Gate:
     """One locked device: what opens a door in its home, what the tiles of its
-    pages ask about first, and what a running timer does at its end."""
+    pages ask about first, what a running timer does at its end, what is in a
+    room, and whether a word says door."""
 
     def __init__(
         self,
         opens: Callable[[str], bool],
         asked: Callable[[], Mapping[str, bool]] = dict,
         timer_end: Callable[[str], str | None] = lambda _: None,
+        things: Callable[[Mapping[str, Any]], Iterable[str] | None] = lambda _: None,
+        sounds: Callable[[str], bool] = lambda _: True,
+        by_kind: frozenset[str] = _ASK_BY_KIND,
     ) -> None:
         self._opens = opens
         self._read_asked = asked
         self._asked: Mapping[str, bool] | None = None
         self.timer_end = timer_end
+        self.things = things
+        self.sounds = sounds
+        self._by_kind = by_kind
 
     def asks(self, entity_id: str) -> bool:
         if self._asked is None:
             self._asked = self._read_asked()
-        return self._asked.get(entity_id, _domain(entity_id) in _ASK_BY_KIND)
+        return self._asked.get(entity_id, _domain(entity_id) in self._by_kind)
 
     def is_door(self, entity_id: str) -> bool:
         return self.asks(entity_id) or self._opens(entity_id)
@@ -136,8 +155,11 @@ def may_open(op: str, body: Mapping[str, Any], gate: Gate) -> bool:
         return _service_opens(body, gate)
     if op == "live_action":
         action = body.get("action")
-        if action in ("close", "dock", "stop", "pause", "resume", "dismiss", "done"):
+        if action in ("close", "dock", "stop", "pause", "dismiss", "done"):
             return False
+        if action == "resume":
+            # An automation may wait for the end of a helper timer.
+            return "." not in entity_id or gate.is_door(entity_id)
         if action in ("end", "plus15"):
             return _changes_timer(entity_id, "now" if action == "end" else None, gate)
         # A light of the card of coming home.
@@ -151,7 +173,10 @@ def may_open(op: str, body: Mapping[str, Any], gate: Gate) -> bool:
     if op == "vacuum_clean":
         return gate.asks(entity_id or "vacuum.")
     if op == "remote_command":
-        return body.get("action") != "hold_stop" and gate.is_door(entity_id)
+        return body.get("action") != "hold_stop" and ("." not in entity_id or gate.is_door(entity_id) or _says_door(body, gate))
+    if op == "light_favorite_apply":
+        # It moves a cover too.
+        return "." not in entity_id or gate.is_door(entity_id)
     if op == "camera_act":
         return body.get("action") not in ("siren_off", "light_on", "light_off", "preset", "move")
     if op == "house_lock_up":
@@ -185,16 +210,15 @@ def _service_opens(body: Mapping[str, Any], gate: Gate) -> bool:
     if not domain or not service:
         return True
     call = f"{domain}.{service}"
-    ids, has_others = _targets(body)
+    ids, unclear = _targets(body, gate)
     if call in _SHUTS or _sets_shut(call, body):
         return False
-    if call in ("switch.turn_off", "homeassistant.turn_off") and ids and not has_others and all(_is_safe_off(one, gate) for one in ids):
+    if call in ("switch.turn_off", "homeassistant.turn_off") and ids and not unclear and all(_is_safe_off(one, gate) for one in ids):
         return False
     if domain == "script" and service not in ("turn_on", "turn_off", "toggle", "reload"):
         return gate.is_door(f"script.{service}")
     if any(gate.asks(one) for one in ids):
         return True
-    unclear = has_others or not ids
     if domain in ("lock", "alarm_control_panel", "valve"):
         return True
     if domain == "calendar":
@@ -206,13 +230,34 @@ def _service_opens(body: Mapping[str, Any], gate: Gate) -> bool:
     if domain == "automation":
         # One that is turned off may be the one that locks up at night.
         return service not in ("trigger", "turn_on") or unclear or any(gate.is_door(one) for one in ids)
-    if domain in ("homeassistant", "group"):
+    if domain in _MOVES and service not in _MOVES[domain]:
+        return True
+    if domain == "homeassistant":
         return unclear or any(gate.is_door(one) or one.startswith("automation.") for one in ids)
     if domain in ("cover", "script", "scene", "button", "input_button", "switch", "input_boolean"):
         return unclear or any(gate.is_door(one) for one in ids)
     if domain == "camera":
         return service not in ("turn_on", "snapshot", "record", "play_stream", "enable_motion_detection")
-    return domain not in _PLAIN or unclear and domain in _HELPERS or any(gate.is_door(one) for one in ids)
+    data = body.get("service_data")
+    data = data if isinstance(data, Mapping) else {}
+    if domain == "remote" and _says_door(data, gate):
+        return True
+    if domain in ("select", "input_select") and isinstance(data.get("option"), str) and gate.sounds(data["option"]):
+        return True
+    if service == "play_media" and str(data.get("media_content_type") or "").lower() in _SPOKEN:
+        return True
+    # A lamp's service that names no lamp does nothing.
+    return domain not in PLAIN or unclear and (domain in _HELPERS or _names_any(body)) or any(gate.is_door(one) for one in ids)
+
+
+def _says_door(data: Mapping[str, Any], gate: Gate) -> bool:
+    """A remote can send a garage's code. Its words say what for; a code that was
+    never given a name says nothing."""
+    words: list[str] = []
+    for key in ("device", "command", "activity"):
+        held = data.get(key)
+        words += [str(one) for one in held] if isinstance(held, list | tuple) else [str(held)] if held is not None else []
+    return any(one.lower().startswith("b64:") for one in words) or gate.sounds(" ".join(words))
 
 
 def _is_safe_off(entity_id: str, gate: Gate) -> bool:
@@ -239,27 +284,52 @@ def _sets_shut(call: str, body: Mapping[str, Any]) -> bool:
     return bool(named) and all(isinstance(one, int | float) and not isinstance(one, bool) and one == 0 for one in named)
 
 
-def _targets(body: Mapping[str, Any]) -> tuple[list[str], bool]:
-    """The entities a call names, and whether it names something else: an area, a
-    device, a template."""
+_WIDE = ("area_id", "device_id", "floor_id", "label_id")
+
+
+def _parts(body: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     data = body.get("service_data")
     data = data if isinstance(data, Mapping) else {}
+    return [one for one in (body, body.get("target"), data, data.get("target")) if isinstance(one, Mapping)]
+
+
+def _names_any(body: Mapping[str, Any]) -> bool:
+    return any(part.get(key) is not None for part in _parts(body) for key in ("entity_id", *_WIDE))
+
+
+def _targets(body: Mapping[str, Any], gate: Gate) -> tuple[list[str], bool]:
+    """The entities a call reaches, and whether that is not clear: it names none,
+    or a template. An area, a floor, a device and a label count as what is in them."""
     ids: list[str] = []
-    has_others = False
-    for part in (body, body.get("target"), data, data.get("target")):
-        if not isinstance(part, Mapping):
-            continue
+    wide: dict[str, list[str]] = {}
+    unclear = False
+    for part in _parts(body):
         held = part.get("entity_id")
         if isinstance(held, str):
-            ids += [one.strip() for one in held.split(",")] if held else []
+            ids += [one.strip().lower() for one in held.split(",")] if held else []
         elif isinstance(held, list) and all(isinstance(one, str) for one in held):
-            ids += held
+            ids += [one.strip().lower() for one in held]
         elif held is not None:
-            has_others = True
-        has_others = has_others or any(part.get(key) is not None for key in ("area_id", "device_id", "floor_id", "label_id"))
-    ids = [one.lower() for one in ids]
-    known = [one for one in ids if _ENTITY_ID.fullmatch(one)]
-    return known, has_others or len(known) != len(ids)
+            unclear = True
+        for key in _WIDE:
+            held = part.get(key)
+            if isinstance(held, str):
+                wide.setdefault(key, []).append(held)
+            elif isinstance(held, list) and all(isinstance(one, str) for one in held):
+                wide.setdefault(key, []).extend(held)
+            elif held is not None:
+                unclear = True
+    unclear = unclear or not ids and not wide or any(one != "all" and not _ENTITY_ID.fullmatch(one) for one in ids)
+    known = [one for one in ids if one != "all"]
+    domain = str(body.get("domain") or "").lower()
+    for target in [{"entity_id": "all"}] * ("all" in ids) + [wide] * bool(wide):
+        found = gate.things(target)
+        if found is None:
+            unclear = True
+        else:
+            # A lamp's service reaches the lamps of a room.
+            known += [one for one in found if domain == "homeassistant" or _domain(one) == domain]
+    return [one for one in known if _ENTITY_ID.fullmatch(one)], unclear
 
 
 def asked_of(document: Any) -> dict[str, bool]:

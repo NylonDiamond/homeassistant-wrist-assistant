@@ -408,6 +408,15 @@ def test_doors_changes_and_what_goes_on(home) -> None:
     assert stops("page_edit") and stops("an_op_of_next_year")
 
 
+def test_what_its_tiles_ask_about(home, monkeypatch) -> None:
+    monkeypatch.setattr(type(home.book), "_gate", lambda _self, _device: home.who.who_gate.Gate(lambda _: False, lambda: {"switch.heater": True}))
+    assert not home.book.asks_first(KID_PHONE)("switch.heater")
+    home.set(way="kids")
+    assert home.book.asks_first(KID_PHONE)("switch.heater") and not home.book.asks_first(KID_PHONE)("switch.fan")
+    home.set(opens_doors=True)
+    assert not home.book.asks_first(KID_PHONE)("switch.heater")
+
+
 def test_what_cannot_be_read_stays_shut(home, monkeypatch) -> None:
     home.set(way="kids")
 
