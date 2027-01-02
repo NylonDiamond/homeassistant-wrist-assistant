@@ -260,10 +260,14 @@ def test_changing_and_removing(ce) -> None:
     kind, uid, held, one, reach = family.told[0]
     # A place taken away is said, a note that was not sent is left alone.
     assert (kind, uid, one, reach, held["location"], "description" in held) == ("change", "u", None, None, "", False)
-    asyncio.run(calendars.async_change({**change, "uid": "u", "recurrence_id": "20270105", "range": "THISANDFUTURE"}, "mum"))
-    assert family.told[1][3:] == ("20270105", "THISANDFUTURE")
     asyncio.run(calendars.async_remove({"calendar": FAMILY, "uid": "u", "recurrence_id": "20270105", "range": ""}, "mum"))
-    assert family.told[2] == ("remove", "u", "20270105", None)
+    assert family.told[1] == ("remove", "u", "20270105", None)
+    # This and all after it: only where nothing can get lost by it
+    # (test_calendar_series_home.py), and a calendar that is not is never asked.
+    later = {"uid": "u", "recurrence_id": "20270105", "range": "THISANDFUTURE"}
+    assert refused(ce, calendars.async_change({**change, **later}, "mum")) == "not_supported"
+    assert refused(ce, calendars.async_remove({"calendar": FAMILY, **later}, "mum")) == "not_supported"
+    assert len(family.told) == 2 and not any(row["can_all_after"] for row in asyncio.run(calendars.async_list("mum"))["calendars"])
     for wrong in ({"uid": ""}, {"uid": None}, {"range": "ALL"}, {"range": "THISANDFUTURE"}, {"recurrence_id": 5}):
         assert refused(ce, calendars.async_remove({"calendar": FAMILY, "uid": "u", **wrong}, "mum")) == "invalid"
 
