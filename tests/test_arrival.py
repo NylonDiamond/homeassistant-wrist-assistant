@@ -279,6 +279,23 @@ def test_try_it_now_always_shows_one(home) -> None:
     home.no(lambda: home.here(test="x"), "invalid")
 
 
+def test_the_end_of_the_card_before_does_not_end_the_new_one(home) -> None:
+    home.arrive()
+    home.here(test=True)
+    # Two tokens, so their order does not matter.
+    assert sorted(live["event"] for *_rest, live in home.hooks.sent) == ["end", "start"]
+    home.put(PHONE, kind="update", entity_id=home.card, activity_id="act-1", token=None)
+    home.put(PHONE, kind="update", entity_id=home.card, activity_id="act-2", token="dd" * 32)
+    home.hooks.sent.clear()
+    home.hooks.set_state(PORCH, "on")
+    assert [(token, live["event"]) for _d, token, _e, _r, _p, live in home.hooks.sent] == [("dd" * 32, "update")]
+    # Its own end counts.
+    home.put(PHONE, kind="update", entity_id=home.card, activity_id="act-2", token=None)
+    home.hooks.sent.clear()
+    home.hooks.set_state(PORCH, "off")
+    assert home.hooks.sent == []
+
+
 def test_a_notification_when_no_live_activity_can_start(home) -> None:
     home.set(on=True)
     reply = home.here()
@@ -396,6 +413,23 @@ def test_the_question_is_not_pushed_back_but_its_end_is(home) -> None:
     (*_rest, live), = home.hooks.sent
     assert live["event"] == "update"
     assert "ask" not in live["content_state"]
+
+
+def test_a_change_while_it_asks_keeps_the_question_short(home) -> None:
+    home.arrive()
+    home.press("ask", GARAGE)
+    home.hooks.set_state(PORCH, "on")
+    live = home.hooks.sent[-1][-1]
+    assert live["content_state"]["ask"] == GARAGE
+    assert live["stale_date"] == home.clock.t + 5
+
+
+def test_another_button_takes_the_question_back(home) -> None:
+    home.arrive()
+    home.press("ask", GARAGE)
+    home.press("turn_on", PORCH)
+    assert "ask" not in home.live.run_of(home.card)["content"]
+    home.refused(lambda: home.press("open", GARAGE), "ask_first")
 
 
 def test_a_change_goes_to_the_card_at_once(home) -> None:

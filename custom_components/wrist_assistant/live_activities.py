@@ -190,6 +190,7 @@ ARRIVAL_CLOSED_S = 60
 # seconds; the rest is for the way here. A notification's second button is a
 # notification of its own, so it gets longer.
 ASK_S = 10
+ASK_SHOWN_S = 5
 ASK_ALERT_S = 60
 # How long the iPhone waits to hear whether its card could be started.
 ARRIVAL_SEND_S = 8
@@ -1150,6 +1151,9 @@ class LiveActivities:
             raise LiveError("invalid", "entity_id is required")
         run = self._runs.get(entity_id)
         if token is None:
+            if run is not None and run["kind"] == KIND_ARRIVAL and payload.get("activity_id") == run.get("replaces"):
+                # The card before this one ended, not this one.
+                return
             if device_id in self._devices:
                 self._devices[device_id]["updates"].pop(entity_id, None)
             if run is not None and run["content"].get("state") != STATE_DONE:
@@ -1366,10 +1370,11 @@ class LiveActivities:
         shows a notification with the same buttons."""
         card = arrival_id(device_id)
         now = self._hooks.now()
+        device = self._devices.get(device_id)
+        held = device["updates"].get(card) if device is not None else None
         if card in self._runs:
             self._close_now(card)
         # A card left from before, with its token: this one starts anew.
-        device = self._devices.get(device_id)
         if device is not None:
             device["updates"].pop(card, None)
         for by_entity in self._sent.values():
@@ -1391,6 +1396,8 @@ class LiveActivities:
             "user_id": user_id,
             "device_id": device_id,
             "alert": False,
+            # The activity this one takes the place of: its end comes later.
+            "replaces": held["activity_id"] if held is not None else "",
             "attributes": {
                 "entity_id": card,
                 "kind": KIND_ARRIVAL,
@@ -1528,7 +1535,7 @@ class LiveActivities:
         if action == "ask":
             until = now + (ASK_ALERT_S if run.get("alert") else ASK_S)
             run["ask"] = {"thing": entity_id, "until": until}
-            run["content"] = {**run["content"], "ask": entity_id, "ask_until": _seconds(until)}
+            run["content"] = {**run["content"], "ask": entity_id, "ask_until": _seconds(now + ASK_SHOWN_S)}
             # The iPhone turned its button before it sent this, so the card
             # there has these facts.
             rec = self._rec(owner, card, run)
@@ -1536,10 +1543,10 @@ class LiveActivities:
                 rec["content"] = dict(run["content"])
             self._at(("ask", card), until, lambda: self._ask_over(card))
             return
+        # One yes for one question, and any other button takes it back.
+        ask = run.get("ask")
+        self._ask_over(card)
         if action == "open":
-            ask = run.get("ask")
-            # One yes for one question.
-            self._ask_over(card)
             if not isinstance(ask, dict) or ask.get("thing") != entity_id or now > float(ask["until"]):
                 raise LiveError("ask_first", "opening needs a second tap")
         run.setdefault("pressed", {})[entity_id] = row["state"]
@@ -2490,6 +2497,9 @@ class LiveActivities:
         ends_at = _number(content.get("ends_at"))
         if event != "end" and ends_at is not None:
             live["stale_date"] = _seconds(ends_at + STALE_AFTER_S)
+            # A card that asks "Open?" stops asking by itself.
+            if content.get("ask") and content.get("ask_until"):
+                live["stale_date"] = content["ask_until"]
         if event == "end":
             when = dismissal if dismissal is not None else run.get("dismiss_at")
             live["dismissal_date"] = _seconds(when if when is not None else now)
