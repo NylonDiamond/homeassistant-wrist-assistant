@@ -1247,6 +1247,18 @@ def test_a_light_that_was_on_its_way_up_goes_on_from_where_it_is(house):
     assert home.level == 200
 
 
+def test_a_restart_before_it_begins_changes_nothing(house):
+    home = house(None)
+    home.last = {"brightness": 200}
+    home.start(60, "on", fade=2)
+    home.run(600)
+    home.restart()
+    home.run(2990)
+    assert 170 <= home.level < 200
+    home.run(11)
+    assert home.level == 200 and home.reasons == ["time_up"]
+
+
 def test_an_ordinary_timer_that_is_late_still_turns_it_on(house):
     home = house(None)
     home.start(60, "on", fade=None)

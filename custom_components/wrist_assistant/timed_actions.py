@@ -2019,7 +2019,8 @@ class TimedActions:
 
         if fade is None or is_over() or now >= timer.ends_at:
             return
-        if fade.is_read and not fade.is_under_way and timer.ends_at - now < LEAST_UP_S:
+        is_late = now - (timer.ends_at - fade.minutes * 60) > 2 * STEP_S
+        if fade.is_read and is_late and not fade.is_under_way and timer.ends_at - now < LEAST_UP_S:
             # Home Assistant was down when it had to begin.
             self._begin_up(timer, now, LEAST_UP_S)
             self._schedule(entity_id)
