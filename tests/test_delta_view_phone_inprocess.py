@@ -349,6 +349,21 @@ def test_a_phone_s_poll_hands_on_the_addresses_hash_it_holds(delta) -> None:
     assert (watch["watch_id"], watch["held"].addresses) == (WATCH, "b" * 16)
 
 
+def test_a_poll_hands_on_the_way_it_holds_and_an_older_app_s_hands_on_none(delta) -> None:
+    """``who`` is "" before an app holds its first way. Junk reads as that, so it
+    is told again. Asking at all says that its app knows ways (who.py)."""
+    noted: list[str] = []
+
+    async def note(watch_id: str) -> None:
+        noted.append(watch_id)
+
+    delta.view._hass.data[DOMAIN].who = types.SimpleNamespace(async_note_knows=note)
+    for fields in ({"who": ""}, {"who": "a" * 16}, {"who": 7}, {}):
+        _poll(delta, PHONE, **fields)
+    assert [poll["held"].who for poll in delta.coordinator.polls] == ["", "a" * 16, "", None]
+    assert noted == [PHONE] * 3
+
+
 def test_a_stranger_s_poll_is_refused_before_its_body_is_read(delta) -> None:
     """The header checks run first, as for v2/action, so a client that knows
     no paired watch never makes Home Assistant read a body of up to 3.5 MB."""

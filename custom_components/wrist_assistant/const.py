@@ -123,6 +123,9 @@ class WristAssistantData:
     timed_actions: Any = field(default=None)
     # The lights' saved looks (light_favorites.py). None until setup loads them.
     light_favorites: Any = field(default=None)
+    # Who uses each iPhone and watch, and the PIN (who.py). None until setup
+    # loads it.
+    who: Any = field(default=None)
     # The counts and "done" marks of tiles (tile_marks.py). None until setup
     # loads them.
     tile_marks: TileMarks | None = field(default=None)
@@ -1023,6 +1026,10 @@ LIVE_ACTIVITIES_FCM_CAPABILITY = "live_activities_fcm"
 # Activity kind `arrival` with its buttons in `live_action`. The iPhone shows
 # the setting, and watches for its person coming home, only when it sees this.
 ARRIVAL_CAPABILITY = "arrival"
+# Who uses an iPhone or a watch (who.py, app repo docs/night_plan_2027-01.md
+# section 1): the signed `who_*` ops, `who` on the poll, and the refusal
+# `locked_way`. The apps show nothing of it until they see this.
+WHO_CAPABILITY = "who"
 # The longest Show tile template a device sends in a delta poll, in code
 # points (Python `len`): `DELTA_MAX_TEMPLATE_CHARS` in wa_v2_views.py, and the
 # app's `TemplateCondition.subscribable`. A longer one is never sent, so the

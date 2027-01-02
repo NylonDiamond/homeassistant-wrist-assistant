@@ -157,6 +157,7 @@ from .const import (
     WATCH_LOGS_CAPABILITY,
     WATCH_PAIRING_CAPABILITY,
     WATCH_VOICES_CAPABILITY,
+    WHO_CAPABILITY,
     WristAssistantConfigEntry,
     WristAssistantData,
 )
@@ -242,6 +243,7 @@ from .watch_config_store import WatchConfigChange, WatchConfigStore, WatchConfig
 from .watch_config_ws import async_register_watch_config_commands
 from .watch_logs_store import WatchLogsStore
 from .watch_voices_store import WatchVoicesStore
+from .who import WhoBook, async_register_who_commands
 from .widget_hmac import WANonceCache
 from .widget_secret_store import WidgetSecretStore
 
@@ -1734,6 +1736,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # Arriving home (arrival.py): each iPhone's switch and things are read
     # from disk when it asks; its card is a Live Activity.
     coordinator.register_capability(ARRIVAL_CAPABILITY)
+    # Who uses each iPhone and watch (who.py): its way rides the poll, and the
+    # signed calls of a Kids or Guest device are looked at first.
+    who = WhoBook(hass)
+    await who.async_load()
+    coordinator.attach_who(who.wire)
+    entry.async_on_unload(who.async_add_listener(coordinator.who_changed))
+    coordinator.register_capability(WHO_CAPABILITY)
     # Favorites (light_favorites.py): each light's saved looks, made and
     # brought back with the signed light_favorite_* ops, ride every delta
     # reply with a body as `light_favorites`. The apps show the Favorites tab
@@ -1819,6 +1828,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         coordinator.register_capability("camera_webrtc")
     runtime_data.timed_actions = timed_actions
     runtime_data.light_favorites = light_favorites
+    runtime_data.who = who
     runtime_data.tile_marks = tile_marks
     runtime_data.family_book = family_book
     runtime_data.tell_me_when = tell_me_when
@@ -1891,6 +1901,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         async_register_subjects_commands(hass)
         # What people here do by hand at about the same time (admin only).
         async_register_habits_commands(hass)
+        # Who uses each iPhone and watch, and the PIN (admin only).
+        async_register_who_commands(hass)
         # A check of a camera's recordings, step by step (admin only).
         async_register_clip_check(hass)
         # The panel's client certificate import: status, put, delete, each
@@ -2349,6 +2361,9 @@ async def async_remove_config_entry_device(
             await put_back.drop_device(watch_id)
         # And what it chose for arriving home.
         await arrivals(hass).drop_device(watch_id)
+        # And who used it.
+        if domain_data.who is not None:
+            await domain_data.who.drop_device(watch_id)
 
     return True
 

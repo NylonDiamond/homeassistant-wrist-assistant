@@ -123,6 +123,7 @@ def _domain_data(journal: list[tuple[str, str]]) -> types.SimpleNamespace:
         http_actions_store=_Recorder(journal, "http_actions"),
         put_back=_AwaitedRecorder(journal, "put_back"),
         arrivals=_AwaitedRecorder(journal, "arrivals"),
+        who=_AwaitedRecorder(journal, "who"),
     )
 
 
@@ -213,6 +214,7 @@ def test_removing_a_device_closes_its_session_before_its_secret_goes(remove_devi
         "http_actions.forget",
         "put_back.drop_device",
         "arrivals.drop_device",
+        "who.drop_device",
     }
     assert {watch_id for _, watch_id in journal} == {"w1"}
 

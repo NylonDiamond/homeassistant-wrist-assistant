@@ -152,6 +152,9 @@ class HeldConfig:
     http_actions: int | None = None
     client_certificate: int | None = None
     addresses: str | None = None
+    # The hash of its way (who.py), "" before its first. None from an app that
+    # does not know ways, which gets none.
+    who: str | None = None
 
     def watch_config_lags(self, current: dict[str, int]) -> bool:
         """Whether a kind the device reported differs from the current
@@ -798,6 +801,9 @@ class DeltaCoordinator:
         # watch_id → the addresses hash its last reply with a body carried,
         # kept like _http_actions_sent.
         self._addresses_sent: dict[str, str] = {}
+        # Who uses the device (who.py), on the poll as `who`. None until setup
+        # attaches it (attach_who).
+        self._who_of: Callable[[str], dict[str, Any] | None] | None = None
         # Whether a watch's iPhone may still move its setup here rides the
         # poll as `may_await_move`: ``_move_wait_of(watch_id)`` gives it, None
         # for an iPhone or an unknown id. None until setup attaches it
@@ -1217,6 +1223,7 @@ class DeltaCoordinator:
             or (self._live_watts is not None and self._live_watts.wake_due(watch_id))
             or self._client_certificate_behind(watch_id, held)
             or self._addresses_behind(watch_id, held)
+            or self._who_behind(watch_id, held)
             or self._move_wait_behind(watch_id)
         )
 
@@ -1575,6 +1582,32 @@ class DeltaCoordinator:
             held.addresses is not None and held.addresses != current,
             current,
         )
+
+    # ── who uses the device, on the poll ──────────────────────────────
+
+    @callback
+    def attach_who(self, who_of: Callable[[str], dict[str, Any] | None]) -> None:
+        """Wire in ``who_of(watch_id)``: its way with a ``hash``, or None for a
+        device that has none (``WhoBook.wire``)."""
+        self._who_of = who_of
+
+    @callback
+    def who_changed(self) -> None:
+        for carried in self._held_repeated.values():
+            carried.pop("who", None)
+        for watch_id in list(self._waiters):
+            self.wake_watch(watch_id)
+
+    def _who(self, watch_id: str, held: HeldConfig | None) -> dict[str, Any] | None:
+        """What a poll that holds another way is to get."""
+        if self._who_of is None or held is None or held.who is None:
+            return None
+        current = self._who_of(watch_id)
+        return current if current is not None and current["hash"] != held.who else None
+
+    def _who_behind(self, watch_id: str, held: HeldConfig | None) -> bool:
+        current = self._who(watch_id, held)
+        return current is not None and self._held_behind(watch_id, "who", True, current["hash"])
 
     # ── the wait for the iPhone's move on the poll ───────────────────
 
@@ -2205,6 +2238,10 @@ class DeltaCoordinator:
                 reported.addresses is not None and reported.addresses != addresses,
                 addresses,
             )
+        who = self._who(watch_id, reported)
+        if who is not None:
+            body["who"] = who
+            self._note_held(watch_id, "who", True, who["hash"])
         waits = self.may_await_move(watch_id)
         if waits is not None:
             body["may_await_move"] = waits

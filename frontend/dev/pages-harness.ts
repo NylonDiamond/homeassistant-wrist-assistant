@@ -52,6 +52,7 @@ import { LIVE_PAGES } from "../src/watch-pages/live-tiles.js";
 import { FLOORS, EXTRA_STATES, type HomeRegistries, StandInIcons, homeRegistries } from "./harness-home.js";
 import { forPanel, mountPanel } from "./harness-panel.js";
 import { type HarnessPage, HarnessLibrary, type Json, type WsError, clone, fail, isObject, pagesOf, sortedJson } from "./harness-library.js";
+import { whoAnswer } from "./harness-who.js";
 import { SHOW_STATES, showPages } from "./harness-show.js";
 import { MISSING_PHOTO_ID, PAGE_IMAGES, SEEDED_PHOTO_ID, answerPagePhotos, seedPagePhotos } from "./harness-photos.js";
 // @ts-expect-error A module the harness build makes from the page fixtures.
@@ -1312,11 +1313,13 @@ function onlyPages(message: Json): void {
 
 /** The server: one answer per command, by type. Throws a `WsError`. */
 function answer(message: Json): unknown {
+  const who = whoAnswer(message, OWNERS);
+  if (who !== undefined) return who;
   checkMessage(message);
   const owner = message.owner_watch_id as string;
   switch (message.type) {
     case CMD.owners:
-      return { owners: clone(OWNERS), max_schema_version: 10, token: 0, capabilities: ["phone_pages", "page_versions", ...(withPad ? ["ipad_pages"] : [])] };
+      return { owners: clone(OWNERS), max_schema_version: 10, token: 0, capabilities: ["phone_pages", "page_versions", "who", ...(withPad ? ["ipad_pages"] : [])] };
     case `${LIB}/summary`:
       return library.summary();
     case `${LIB}/item`:
