@@ -223,6 +223,8 @@ def _tile_on(call: _Call, scene: dict[str, Any], crop: list[float] | None) -> tu
     page = held["page"]
     if crop is None and holds(page, scene["id"]):
         return page["id"], True
+    if page.get("photoPage") is True or page.get("mapPage") is True:
+        raise _Refused("not_for_tiles", "That page is one picture. Pick another page.")
     _edit(call, held, {"add": [new_tile(scene, new_item_id(), held["device_kind"], next_row(page), crop)]})
     return page["id"], False
 

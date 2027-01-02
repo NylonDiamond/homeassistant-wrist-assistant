@@ -157,6 +157,8 @@ def test_what_cannot_be_placed(photo) -> None:
     assert refused(photo, "photo_scene_place", signer=WATCH, id=ROOM, **{"as": "page"}) == "not_an_iphone"
     assert refused(photo, "photo_scene_place", signer=BOBS_PHONE, id=ROOM, **{"as": "page"}) == "not_found"
     assert refused(photo, "photo_scene_place", id=ROOM, owner_watch_id=BOBS, **{"as": "page"}) != ""
+    page = ok(photo, "photo_scene_place", id=ROOM, **{"as": "page"})["page_id"]
+    assert refused(photo, "photo_scene_place", id=ROOM, page_id=page, crop=[0, 0, 0.5, 0.5], **{"as": "tile"}) == "not_for_tiles"
 
 
 def test_it_is_removed_and_its_tile_finds_nothing(photo) -> None:
