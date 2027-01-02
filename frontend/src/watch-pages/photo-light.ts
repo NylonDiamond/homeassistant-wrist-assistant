@@ -159,3 +159,21 @@ export function photoFrame(aspect: number, part: ReturnType<typeof photoPart>, w
     width: w, height: scale,
   };
 }
+
+/** The same on a page with no part picked: filled, unless that would leave a
+ * thing outside. Then as large as it can be with all of them in sight. */
+export function photoPageFrame(aspect: number, spots: readonly PhotoSpot[], width: number, height: number, margin: number): ReturnType<typeof photoFrame> {
+  const ends = (of: (spot: PhotoSpot) => number): [number, number] => (spots.length === 0 ? [0.5, 0.5] : [Math.min(...spots.map(of)), Math.max(...spots.map(of))]);
+  const [left, right] = ends((spot) => spot.x);
+  const [top, bottom] = ends((spot) => spot.y);
+  const scale = Math.max(Math.min(width / aspect, height), Math.min(
+    Math.max(width / aspect, height),
+    (width - margin * 2) / Math.max(0.001, (right - left) * aspect),
+    (height - margin * 2) / Math.max(0.001, bottom - top),
+  ));
+  const start = (low: number, high: number, room: number, size: number): number => {
+    const middle = (room - size) / 2;
+    return size <= room ? middle : Math.min(0, Math.max(room - size, Math.min(Math.max(middle, margin - low * size), room - margin - high * size)));
+  };
+  return { left: start(left, right, width, aspect * scale), top: start(top, bottom, height, scale), width: aspect * scale, height: scale };
+}

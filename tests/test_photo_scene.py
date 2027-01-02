@@ -206,6 +206,10 @@ def test_a_scene_is_saved_with_its_pictures_and_read_again_after_a_restart(mods,
     run(go())
 
 
+def test_the_pictures_do_not_lie_where_the_store_writes_its_file(mods) -> None:
+    assert mods.scene.FOLDER != mods.scene.STORE_KEY
+
+
 def test_two_devices_that_save_at_once_do_not_undo_each_other(mods, tmp_path) -> None:
     async def go():
         _, store, lit = await filled(mods, tmp_path)

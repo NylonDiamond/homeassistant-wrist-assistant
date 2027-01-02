@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import type { HassEntityState } from "../src/ha-api.js";
 import { type WatchPage, isPhotoWatchPage, isPictureWatchPage } from "../src/watch-pages/model.js";
-import { PhotoPainter, type PhotoScene, lightMatrix, linearLight, photoFrame, photoMatrices, photoPart } from "../src/watch-pages/photo-light.js";
+import { PhotoPainter, type PhotoScene, lightMatrix, linearLight, photoFrame, photoMatrices, photoPageFrame, photoPart } from "../src/watch-pages/photo-light.js";
 import { leavePhotoPage } from "../src/watch-pages/photo-page.js";
 import { watchAddRefusal } from "../src/watch-pages/tile-new.js";
 
@@ -52,6 +52,16 @@ describe("the picture", () => {
     const held = photoFrame(1.5, photoPart([0.8, 0, 0.2, 0.3]), 100, 100);
     expect(held.left + held.width).toBeCloseTo(100);
     expect(held.top).toBeCloseTo(0);
+  });
+
+  it("keeps every thing of a page in sight, as the app does", () => {
+    const at = (x: number, y: number) => ({ id: "s", x, y, w: 0.1, h: 0.1 });
+    expect(photoPageFrame(1.5, [at(0.5, 0.5)], 390, 700, 18).height).toBe(700);
+    const moved = photoPageFrame(1.5, [at(0.1, 0.5), at(0.2, 0.5)], 390, 700, 18);
+    expect(moved.left + 0.1 * moved.width).toBeCloseTo(18);
+    const both = photoPageFrame(1.5, [at(0.15, 0.5), at(0.85, 0.5)], 390, 700, 18);
+    expect([both.left + 0.15 * both.width, both.left + 0.85 * both.width].map(Math.round)).toEqual([18, 372]);
+    expect(photoPageFrame(1.5, [at(0, 0), at(1, 1)], 390, 700, 18).width).toBeCloseTo(390);
   });
 
   it("reads a part that makes no sense as all of it", () => {

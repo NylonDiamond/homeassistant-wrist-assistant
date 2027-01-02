@@ -5,7 +5,7 @@
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 
 import type { HassEntityState, HassLike } from "../ha-api.js";
-import { PhotoPainter, type PhotoScene, photoFrame, photoLamps, photoMatrices, photoPart } from "./photo-light.js";
+import { PhotoPainter, type PhotoScene, photoFrame, photoLamps, photoMatrices, photoPageFrame, photoPart } from "./photo-light.js";
 
 type Connection = HassLike["connection"];
 
@@ -41,8 +41,8 @@ export function photoScenes(connection: Connection, onLoad: () => void): Map<str
     const done = (scenes?: Map<string, PhotoScene>) => {
       home.loading = false;
       home.at = Date.now();
-      // A failed read leaves what was there.
-      home.scenes = scenes ?? home.scenes ?? new Map();
+      // A failed read leaves what was there, and is tried again at a later look.
+      home.scenes = scenes ?? home.scenes;
       const waiting = [...home.waiting];
       home.waiting.clear();
       for (const tell of waiting) tell();
@@ -80,7 +80,7 @@ function picture(connection: Connection, scene: PhotoScene, name: string): Promi
 export class WaPhotoStill extends LitElement {
   static override properties = {
     connection: { attribute: false }, sceneId: { attribute: false }, crop: { attribute: false }, states: { attribute: false },
-    width: { attribute: false }, height: { attribute: false }, scale: { attribute: false },
+    page: { attribute: false }, width: { attribute: false }, height: { attribute: false }, scale: { attribute: false },
   };
   static override styles = css`
     :host { position: absolute; inset: 0; display: block; overflow: hidden; background: #101010; }
@@ -94,6 +94,8 @@ export class WaPhotoStill extends LitElement {
   declare connection: Connection | undefined;
   declare sceneId: string;
   declare crop: unknown;
+  /** An iPhone's or iPad's whole page, which keeps every thing in sight. */
+  declare page: boolean;
   /** Undefined draws every lamp full on. */
   declare states: Record<string, HassEntityState> | undefined;
   declare width: number;
@@ -108,6 +110,14 @@ export class WaPhotoStill extends LitElement {
     return this.connection === undefined ? undefined : photoScenes(this.connection, () => this.requestUpdate());
   }
 
+  #frame(scene: PhotoScene, width: number, height: number): ReturnType<typeof photoFrame> {
+    const aspect = scene.size[0] / scene.size[1];
+    if (this.page !== true || this.crop !== undefined) return photoFrame(aspect, photoPart(this.crop), width, height);
+    // A remote is always whole.
+    const spots = scene.kind === "room" ? scene.spots : [{ x: 0, y: 0 }, { x: 1, y: 1 }] as PhotoScene["spots"];
+    return photoPageFrame(aspect, spots, width, height, 18 * this.scale * (width / this.width));
+  }
+
   protected override render(): TemplateResult {
     const scenes = this.#scenes();
     const scene = scenes?.get(this.sceneId.toUpperCase());
@@ -115,7 +125,7 @@ export class WaPhotoStill extends LitElement {
       const words = this.connection === undefined ? "Photo" : scenes === undefined ? "Getting the photo" : "This photo is gone";
       return html`<p style=${`font-size:${12 * this.scale}px`}>${words}</p>`;
     }
-    const frame = photoFrame(scene.size[0] / scene.size[1], photoPart(this.crop), this.width, this.height);
+    const frame = this.#frame(scene, this.width, this.height);
     const size = Math.min(13, Math.max(6, this.width / this.scale / 16)) * this.scale;
     return html`<canvas></canvas>${scene.kind !== "room" ? nothing : scene.spots.map((spot) => {
       const state = spot.entity === undefined ? undefined : this.states?.[spot.entity]?.state;
@@ -132,7 +142,7 @@ export class WaPhotoStill extends LitElement {
     const sharp = Math.min(window.devicePixelRatio || 1, 900 / Math.max(this.width, this.height));
     const [width, height] = [Math.max(1, Math.round(this.width * sharp)), Math.max(1, Math.round(this.height * sharp))];
     const lamps = photoLamps(scene);
-    const made = JSON.stringify([scene.id, scene.dark, scene.lit, lamps.map((l) => l.light), this.crop, width, height]);
+    const made = JSON.stringify([scene.id, scene.dark, scene.lit, lamps.map((l) => l.light), this.page === true && scene.spots.map((l) => [l.x, l.y]), this.crop, width, height]);
     if (made !== this.#made) {
       this.#made = made;
       this.#painter = undefined;
@@ -165,8 +175,9 @@ export class WaPhotoStill extends LitElement {
       this.#made = "";
       return;
     }
-    const frame = photoFrame(scene.size[0] / scene.size[1], photoPart(this.crop), width, height);
+    const frame = this.#frame(scene, width, height);
     const pixels = (image: ImageBitmap) => {
+      context.fillRect(0, 0, width, height);
       context.drawImage(image, frame.left, frame.top, frame.width, frame.height);
       return context.getImageData(0, 0, width, height).data;
     };

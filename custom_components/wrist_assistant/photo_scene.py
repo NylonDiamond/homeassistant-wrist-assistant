@@ -53,7 +53,8 @@ _LOGGER = logging.getLogger(__name__)
 
 STORE_KEY = "wrist_assistant.photo_scenes"
 STORE_VERSION = 1
-FOLDER = "wrist_assistant.photo_scenes"
+# Not the store's name: that is a file in the same place.
+FOLDER = "wrist_assistant.photo_scene_pictures"
 ENTITY_PREFIX = "photo_scene."
 
 KINDS = ("room", "remote")

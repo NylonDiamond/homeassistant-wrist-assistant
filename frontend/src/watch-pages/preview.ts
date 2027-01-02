@@ -3899,15 +3899,15 @@ function designerFace(tile: WatchPageTile, width: number, height: number, box: s
 const NO_DESIGNER_ICONS: IconProvider = { render: () => undefined, available: () => false, names: () => [] };
 
 /** A photo you can control, its room lit as the lamps are. */
-function photoStill(tile: WatchPageTile, input: WatchPagePreviewInput, width: number, height: number, s: number): TemplateResult {
+function photoStill(tile: WatchPageTile, input: WatchPagePreviewInput, width: number, height: number, s: number, page = false): TemplateResult {
   return html`<wa-photo-still .connection=${input.home?.connection} .sceneId=${tileEntityId(tile).slice("photo_scene.".length)}
     .crop=${(tile as Record<string, unknown>).photoCrop} .states=${input.stateMode === "all-on" ? undefined : input.states}
-    .width=${width * s} .height=${height * s} .scale=${s}></wa-photo-still>`;
+    .page=${page} .width=${width * s} .height=${height * s} .scale=${s}></wa-photo-still>`;
 }
 
 /** A photo page, in a box `width` by `height` points at `s` pixels a point. */
 export function renderPhotoPageArt(input: WatchPagePreviewInput, width: number, height: number, s: number): TemplateResult {
-  return html`<div class="wp-photo-page" style=${`position:absolute;left:0;top:0;width:${width * s}px;height:${height * s}px`}>${photoStill(watchPhotoPageTile(input.page)!, input, width, height, s)}</div>`;
+  return html`<div class="wp-photo-page" style=${`position:absolute;left:0;top:0;width:${width * s}px;height:${height * s}px`}>${photoStill(watchPhotoPageTile(input.page)!, input, width, height, s, input.phone !== undefined)}</div>`;
 }
 
 function homeMapFace(tile: WatchPageTile, width: number, height: number, box: string, input: WatchPagePreviewInput, s: number, hint: string | undefined, cell = { width, height }, unit?: number): TemplateResult {
