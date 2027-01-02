@@ -133,7 +133,7 @@ export class WaPhotoStill extends LitElement {
     return html`<canvas style=${cut}></canvas>${scene.kind !== "room" ? nothing : scene.spots.map((spot) => {
       const state = spot.entity === undefined ? undefined : this.states?.[spot.entity]?.state;
       const light = spot.light !== undefined || spot.entity?.startsWith("light.") === true;
-      const on = this.states === undefined ? light : ["on", "open", "playing", "unlocked"].includes(state ?? "");
+      const on = this.states === undefined ? light : ["on", "open", "opening", "playing", "unlocked", "unlocking", "heat", "cool", "heat_cool", "auto", "dry", "fan_only"].includes(state ?? "");
       return html`<i class=${`${on ? "on" : ""} ${light ? "light" : ""}`} style=${`left:${frame.left + spot.x * frame.width}px;top:${frame.top + spot.y * frame.height}px;width:${size}px;height:${size}px`}></i>`;
     })}`;
   }

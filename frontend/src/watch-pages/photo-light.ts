@@ -2,7 +2,7 @@
 // section 5): the dark room plus each lamp's own light, as strong and as
 // colored as the lamp is now, added in linear light.
 //
-// The same sum as the app's `PhotoLight.swift` and `PhotoLight.metal`. Keep
+// The same sum as the app's `PhotoRoomLight.swift` and `PhotoRoomLight.metal`. Keep
 // the three the same: their tests share the numbers.
 
 import type { HassEntityState } from "../ha-api.js";
