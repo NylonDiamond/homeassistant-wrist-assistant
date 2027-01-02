@@ -911,6 +911,9 @@ PUT_BACK_CAPABILITY = "put_back"
 # `rewind_get` op, how the things on the Home Map were over one day. The apps
 # show the map's clock button only when they see this.
 REWIND_CAPABILITY = "rewind"
+# An automation's last runs in plain words (automation_runs.py): the signed
+# `automation_runs` op. The apps show Last Runs only when they see this.
+AUTOMATION_RUNS_CAPABILITY = "automation_runs"
 # A routine tile's steps, run here (routine.py): the signed `routine_run`,
 # `routine_get` and `routine_undo` ops. Without it the device sends each step.
 ROUTINE_RUN_CAPABILITY = "routine_run"

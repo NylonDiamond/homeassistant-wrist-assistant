@@ -1,0 +1,2850 @@
+[
+ {
+  "last_step": "action/2",
+  "run_id": "9a0e8e435355fa3010991f8fb004dd38",
+  "state": "stopped",
+  "script_execution": "finished",
+  "timestamp": {
+   "start": "2027-01-02T08:54:37.302587+00:00",
+   "finish": "2027-01-02T08:54:38.308427+00:00"
+  },
+  "domain": "automation",
+  "item_id": "night_motion",
+  "trigger": "state of binary_sensor.movement_backyard",
+  "trace": {
+   "trigger/0": [
+    {
+     "path": "trigger/0",
+     "timestamp": "2027-01-02T08:54:37.302694+00:00",
+     "changed_variables": {
+      "trigger": {
+       "id": "0",
+       "idx": "0",
+       "alias": null,
+       "platform": "state",
+       "entity_id": "binary_sensor.movement_backyard",
+       "from_state": {
+        "entity_id": "binary_sensor.movement_backyard",
+        "state": "off",
+        "attributes": {
+         "friendly_name": "Hallway Motion",
+         "device_class": "motion"
+        },
+        "last_changed": "2027-01-02T08:54:37.296653+00:00",
+        "last_reported": "2027-01-02T08:54:37.296653+00:00",
+        "last_updated": "2027-01-02T08:54:37.296653+00:00",
+        "context": {
+         "id": "01MBASQ9FGSSW6PKQGKSNRWRAT",
+         "parent_id": null,
+         "user_id": "6546e838973f4558bd9d4d4cb2f6844b"
+        }
+       },
+       "to_state": {
+        "entity_id": "binary_sensor.movement_backyard",
+        "state": "on",
+        "attributes": {
+         "friendly_name": "Hallway Motion",
+         "device_class": "motion"
+        },
+        "last_changed": "2027-01-02T08:54:37.302356+00:00",
+        "last_reported": "2027-01-02T08:54:37.302356+00:00",
+        "last_updated": "2027-01-02T08:54:37.302356+00:00",
+        "context": {
+         "id": "01MBASQ9FPYNK5SPSAX0ZW9CF7",
+         "parent_id": null,
+         "user_id": "6546e838973f4558bd9d4d4cb2f6844b"
+        }
+       },
+       "for": null,
+       "attribute": null,
+       "description": "state of binary_sensor.movement_backyard"
+      }
+     }
+    }
+   ],
+   "action/0": [
+    {
+     "path": "action/0",
+     "timestamp": "2027-01-02T08:54:37.303255+00:00",
+     "changed_variables": {
+      "context": {
+       "id": "01MBASQ9FPA73VZN754JQW38J3",
+       "parent_id": "01MBASQ9FPYNK5SPSAX0ZW9CF7",
+       "user_id": null
+      }
+     },
+     "result": {
+      "params": {
+       "domain": "light",
+       "service": "turn_on",
+       "service_data": {
+        "brightness_pct": 40,
+        "entity_id": [
+         "light.kitchen_lights"
+        ]
+       },
+       "target": {
+        "entity_id": [
+         "light.kitchen_lights"
+        ]
+       }
+      },
+      "running_script": false
+     }
+    }
+   ],
+   "action/1": [
+    {
+     "path": "action/1",
+     "timestamp": "2027-01-02T08:54:37.304285+00:00",
+     "result": {
+      "delay": 1.0,
+      "done": true
+     }
+    }
+   ],
+   "action/2": [
+    {
+     "path": "action/2",
+     "timestamp": "2027-01-02T08:54:38.307121+00:00",
+     "result": {
+      "params": {
+       "domain": "light",
+       "service": "turn_off",
+       "service_data": {},
+       "target": {
+        "entity_id": [
+         "light.kitchen_lights",
+         "light.ceiling_lights"
+        ]
+       }
+      },
+      "running_script": false
+     }
+    }
+   ]
+  },
+  "config": {
+   "id": "night_motion",
+   "alias": "Hallway Light When Someone Comes By",
+   "triggers": [
+    {
+     "trigger": "state",
+     "entity_id": "binary_sensor.movement_backyard",
+     "to": "on"
+    }
+   ],
+   "actions": [
+    {
+     "action": "light.turn_on",
+     "target": {
+      "entity_id": "light.kitchen_lights"
+     },
+     "data": {
+      "brightness_pct": 40
+     }
+    },
+    {
+     "delay": {
+      "seconds": 1
+     }
+    },
+    {
+     "action": "light.turn_off",
+     "target": {
+      "entity_id": [
+       "light.kitchen_lights",
+       "light.ceiling_lights"
+      ]
+     }
+    }
+   ]
+  },
+  "blueprint_inputs": null,
+  "context": {
+   "id": "01MBASQ9FPA73VZN754JQW38J3",
+   "parent_id": "01MBASQ9FPYNK5SPSAX0ZW9CF7",
+   "user_id": null
+  }
+ },
+ {
+  "last_step": "action/2",
+  "run_id": "aa1c769ad2eb361afcd61d8881a591c8",
+  "state": "stopped",
+  "script_execution": "finished",
+  "timestamp": {
+   "start": "2027-01-02T08:54:46.336298+00:00",
+   "finish": "2027-01-02T08:54:47.342592+00:00"
+  },
+  "domain": "automation",
+  "item_id": "night_motion",
+  "trigger": null,
+  "trace": {
+   "trigger": [
+    {
+     "path": "trigger",
+     "timestamp": "2027-01-02T08:54:46.336411+00:00",
+     "changed_variables": {
+      "trigger": {
+       "platform": null
+      }
+     }
+    }
+   ],
+   "action/0": [
+    {
+     "path": "action/0",
+     "timestamp": "2027-01-02T08:54:46.336927+00:00",
+     "child_id": {
+      "domain": "automation",
+      "item_id": "night_clock",
+      "run_id": "fb6ee198ec2560ea7d3185231f1e3a6b"
+     },
+     "changed_variables": {
+      "context": {
+       "id": "01MBASQJA0ND2PXA03N3Z3A3GW",
+       "parent_id": "01MBASQJ9ZFDCH31N061P06DDV",
+       "user_id": null
+      }
+     },
+     "result": {
+      "params": {
+       "domain": "light",
+       "service": "turn_on",
+       "service_data": {
+        "brightness_pct": 40,
+        "entity_id": [
+         "light.kitchen_lights"
+        ]
+       },
+       "target": {
+        "entity_id": [
+         "light.kitchen_lights"
+        ]
+       }
+      },
+      "running_script": false
+     }
+    }
+   ],
+   "action/1": [
+    {
+     "path": "action/1",
+     "timestamp": "2027-01-02T08:54:46.340466+00:00",
+     "result": {
+      "delay": 1.0,
+      "done": true
+     }
+    }
+   ],
+   "action/2": [
+    {
+     "path": "action/2",
+     "timestamp": "2027-01-02T08:54:47.341124+00:00",
+     "result": {
+      "params": {
+       "domain": "light",
+       "service": "turn_off",
+       "service_data": {},
+       "target": {
+        "entity_id": [
+         "light.kitchen_lights",
+         "light.ceiling_lights"
+        ]
+       }
+      },
+      "running_script": false
+     }
+    }
+   ]
+  },
+  "config": {
+   "id": "night_motion",
+   "alias": "Hallway Light When Someone Comes By",
+   "triggers": [
+    {
+     "trigger": "state",
+     "entity_id": "binary_sensor.movement_backyard",
+     "to": "on"
+    }
+   ],
+   "actions": [
+    {
+     "action": "light.turn_on",
+     "target": {
+      "entity_id": "light.kitchen_lights"
+     },
+     "data": {
+      "brightness_pct": 40
+     }
+    },
+    {
+     "delay": {
+      "seconds": 1
+     }
+    },
+    {
+     "action": "light.turn_off",
+     "target": {
+      "entity_id": [
+       "light.kitchen_lights",
+       "light.ceiling_lights"
+      ]
+     }
+    }
+   ]
+  },
+  "blueprint_inputs": null,
+  "context": {
+   "id": "01MBASQJA0ND2PXA03N3Z3A3GW",
+   "parent_id": "01MBASQJ9ZFDCH31N061P06DDV",
+   "user_id": null
+  }
+ },
+ {
+  "last_step": "action/1",
+  "run_id": "113dede2aea5e2c9d827039f86e58775",
+  "state": "stopped",
+  "script_execution": "finished",
+  "timestamp": {
+   "start": "2027-01-02T08:54:37.358713+00:00",
+   "finish": "2027-01-02T08:54:37.359043+00:00"
+  },
+  "domain": "automation",
+  "item_id": "night_clock",
+  "trigger": "light.bed_light via template",
+  "trace": {
+   "trigger/4": [
+    {
+     "path": "trigger/4",
+     "timestamp": "2027-01-02T08:54:37.358733+00:00",
+     "changed_variables": {
+      "trigger": {
+       "platform": "template",
+       "entity_id": "light.bed_light",
+       "from_state": {
+        "entity_id": "light.bed_light",
+        "state": "off",
+        "attributes": {
+         "min_color_temp_kelvin": 2000,
+         "max_color_temp_kelvin": 6535,
+         "effect_list": [
+          "rainbow",
+          "off"
+         ],
+         "supported_color_modes": [
+          "color_temp",
+          "hs"
+         ],
+         "effect": null,
+         "color_mode": null,
+         "brightness": null,
+         "color_temp_kelvin": null,
+         "hs_color": null,
+         "rgb_color": null,
+         "xy_color": null,
+         "friendly_name": "Bed Light",
+         "supported_features": 4
+        },
+        "last_changed": "2027-01-02T08:54:37.358326+00:00",
+        "last_reported": "2027-01-02T08:54:37.358326+00:00",
+        "last_updated": "2027-01-02T08:54:37.358326+00:00",
+        "context": {
+         "id": "01MBASQ9HE56WP2RWM6KNEJGRJ",
+         "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+         "user_id": null
+        }
+       },
+       "to_state": {
+        "entity_id": "light.bed_light",
+        "state": "on",
+        "attributes": {
+         "min_color_temp_kelvin": 2000,
+         "max_color_temp_kelvin": 6535,
+         "effect_list": [
+          "rainbow",
+          "off"
+         ],
+         "supported_color_modes": [
+          "color_temp",
+          "hs"
+         ],
+         "effect": "rainbow",
+         "color_mode": "color_temp",
+         "brightness": 180,
+         "color_temp_kelvin": 2631,
+         "hs_color": [
+          28.55,
+          67.974
+         ],
+         "rgb_color": [
+          255,
+          164,
+          82
+         ],
+         "xy_color": [
+          0.532,
+          0.388
+         ],
+         "friendly_name": "Bed Light",
+         "supported_features": 4
+        },
+        "last_changed": "2027-01-02T08:54:37.358648+00:00",
+        "last_reported": "2027-01-02T08:54:37.358648+00:00",
+        "last_updated": "2027-01-02T08:54:37.358648+00:00",
+        "context": {
+         "id": "01MBASQ9H2MQ6TV3RSGTHF7AVC",
+         "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+         "user_id": null
+        }
+       },
+       "id": "4",
+       "idx": "4",
+       "alias": null,
+       "for": null,
+       "description": "light.bed_light via template"
+      }
+     }
+    }
+   ],
+   "action/0": [
+    {
+     "path": "action/0",
+     "timestamp": "2027-01-02T08:54:37.358814+00:00",
+     "child_id": {
+      "domain": "script",
+      "item_id": "wa_night",
+      "run_id": "df86de1187fdc79f1df2515f1ef14751"
+     },
+     "changed_variables": {
+      "context": {
+       "id": "01MBASQ9HEVYPDEPG7X03PXFRG",
+       "parent_id": "01MBASQ9H2MQ6TV3RSGTHF7AVC",
+       "user_id": null
+      }
+     },
+     "result": {
+      "params": {
+       "domain": "script",
+       "service": "turn_on",
+       "service_data": {},
+       "target": {
+        "entity_id": [
+         "script.wa_night"
+        ]
+       }
+      },
+      "running_script": true
+     }
+    }
+   ],
+   "action/1": [
+    {
+     "path": "action/1",
+     "timestamp": "2027-01-02T08:54:37.358944+00:00",
+     "child_id": {
+      "domain": "script",
+      "item_id": "wa_night",
+      "run_id": "fcd2f0d6a14b470c920f25519baa9252"
+     },
+     "result": {
+      "params": {
+       "domain": "script",
+       "service": "wa_night",
+       "service_data": {},
+       "target": {}
+      },
+      "running_script": true
+     }
+    }
+   ]
+  },
+  "config": {
+   "id": "night_clock",
+   "alias": "On the Clock",
+   "triggers": [
+    {
+     "trigger": "time",
+     "at": "07:00:00"
+    },
+    {
+     "trigger": "time_pattern",
+     "minutes": "/2"
+    },
+    {
+     "trigger": "numeric_state",
+     "entity_id": "light.kitchen_lights",
+     "attribute": "brightness",
+     "above": 10
+    },
+    {
+     "trigger": "sun",
+     "event": "sunset",
+     "offset": "-00:30:00"
+    },
+    {
+     "trigger": "template",
+     "value_template": "{{ is_state('light.bed_light','on') and 'hunter2tpl' != '' }}"
+    },
+    {
+     "trigger": "light.turned_on",
+     "target": {
+      "entity_id": "light.ceiling_lights"
+     }
+    }
+   ],
+   "actions": [
+    {
+     "action": "script.turn_on",
+     "target": {
+      "entity_id": "script.wa_night"
+     }
+    },
+    {
+     "action": "script.wa_night"
+    }
+   ]
+  },
+  "blueprint_inputs": null,
+  "context": {
+   "id": "01MBASQ9HEVYPDEPG7X03PXFRG",
+   "parent_id": "01MBASQ9H2MQ6TV3RSGTHF7AVC",
+   "user_id": null
+  }
+ },
+ {
+  "last_step": "action/1",
+  "run_id": "026db52a323a601862b98a7a87105430",
+  "state": "stopped",
+  "script_execution": "finished",
+  "timestamp": {
+   "start": "2027-01-02T08:54:42.333391+00:00",
+   "finish": "2027-01-02T08:54:42.336302+00:00"
+  },
+  "domain": "automation",
+  "item_id": "night_clock",
+  "trigger": "state of light.ceiling_lights",
+  "trace": {
+   "trigger/5": [
+    {
+     "path": "trigger/5",
+     "timestamp": "2027-01-02T08:54:42.333483+00:00",
+     "changed_variables": {
+      "trigger": {
+       "id": "5",
+       "idx": "5",
+       "alias": null,
+       "platform": "light.turned_on",
+       "description": "state of light.ceiling_lights",
+       "entity_id": "light.ceiling_lights",
+       "from_state": {
+        "entity_id": "light.ceiling_lights",
+        "state": "off",
+        "attributes": {
+         "min_color_temp_kelvin": 2000,
+         "max_color_temp_kelvin": 6535,
+         "supported_color_modes": [
+          "color_temp",
+          "hs"
+         ],
+         "color_mode": null,
+         "brightness": null,
+         "color_temp_kelvin": null,
+         "hs_color": null,
+         "rgb_color": null,
+         "xy_color": null,
+         "friendly_name": "Ceiling Lights",
+         "supported_features": 0
+        },
+        "last_changed": "2027-01-02T08:54:37.353440+00:00",
+        "last_reported": "2027-01-02T08:54:39.349900+00:00",
+        "last_updated": "2027-01-02T08:54:37.353440+00:00",
+        "context": {
+         "id": "01MBASQ9H2MQ6TV3RSGTHF7AVC",
+         "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+         "user_id": null
+        }
+       },
+       "to_state": {
+        "entity_id": "light.ceiling_lights",
+        "state": "on",
+        "attributes": {
+         "min_color_temp_kelvin": 2000,
+         "max_color_temp_kelvin": 6535,
+         "supported_color_modes": [
+          "color_temp",
+          "hs"
+         ],
+         "color_mode": "color_temp",
+         "brightness": 180,
+         "color_temp_kelvin": 2631,
+         "hs_color": [
+          28.55,
+          67.974
+         ],
+         "rgb_color": [
+          255,
+          164,
+          82
+         ],
+         "xy_color": [
+          0.532,
+          0.388
+         ],
+         "friendly_name": "Ceiling Lights",
+         "supported_features": 0
+        },
+        "last_changed": "2027-01-02T08:54:42.333212+00:00",
+        "last_reported": "2027-01-02T08:54:42.344258+00:00",
+        "last_updated": "2027-01-02T08:54:42.333212+00:00",
+        "context": {
+         "id": "01MBASQECV9ARJTE1SNXNP8MAA",
+         "parent_id": "01MBASQECSHA8WAS7Q0ED81E0G",
+         "user_id": null
+        }
+       },
+       "for": null
+      }
+     }
+    }
+   ],
+   "action/0": [
+    {
+     "path": "action/0",
+     "timestamp": "2027-01-02T08:54:42.333820+00:00",
+     "child_id": {
+      "domain": "script",
+      "item_id": "wa_night",
+      "run_id": "2792a878c43435a6a4fe7fda1a699bad"
+     },
+     "changed_variables": {
+      "context": {
+       "id": "01MBASQECXKANXQKMZM6NJ51YX",
+       "parent_id": "01MBASQECV9ARJTE1SNXNP8MAA",
+       "user_id": null
+      }
+     },
+     "result": {
+      "params": {
+       "domain": "script",
+       "service": "turn_on",
+       "service_data": {},
+       "target": {
+        "entity_id": [
+         "script.wa_night"
+        ]
+       }
+      },
+      "running_script": true
+     }
+    }
+   ],
+   "action/1": [
+    {
+     "path": "action/1",
+     "timestamp": "2027-01-02T08:54:42.335048+00:00",
+     "child_id": {
+      "domain": "script",
+      "item_id": "wa_night",
+      "run_id": "ae1d3a63861177676594996fef5630ea"
+     },
+     "result": {
+      "params": {
+       "domain": "script",
+       "service": "wa_night",
+       "service_data": {},
+       "target": {}
+      },
+      "running_script": true
+     }
+    }
+   ]
+  },
+  "config": {
+   "id": "night_clock",
+   "alias": "On the Clock",
+   "triggers": [
+    {
+     "trigger": "time",
+     "at": "07:00:00"
+    },
+    {
+     "trigger": "time_pattern",
+     "minutes": "/2"
+    },
+    {
+     "trigger": "numeric_state",
+     "entity_id": "light.kitchen_lights",
+     "attribute": "brightness",
+     "above": 10
+    },
+    {
+     "trigger": "sun",
+     "event": "sunset",
+     "offset": "-00:30:00"
+    },
+    {
+     "trigger": "template",
+     "value_template": "{{ is_state('light.bed_light','on') and 'hunter2tpl' != '' }}"
+    },
+    {
+     "trigger": "light.turned_on",
+     "target": {
+      "entity_id": "light.ceiling_lights"
+     }
+    }
+   ],
+   "actions": [
+    {
+     "action": "script.turn_on",
+     "target": {
+      "entity_id": "script.wa_night"
+     }
+    },
+    {
+     "action": "script.wa_night"
+    }
+   ]
+  },
+  "blueprint_inputs": null,
+  "context": {
+   "id": "01MBASQECXKANXQKMZM6NJ51YX",
+   "parent_id": "01MBASQECV9ARJTE1SNXNP8MAA",
+   "user_id": null
+  }
+ },
+ {
+  "last_step": "action/1",
+  "run_id": "fb6ee198ec2560ea7d3185231f1e3a6b",
+  "state": "stopped",
+  "script_execution": "finished",
+  "timestamp": {
+   "start": "2027-01-02T08:54:46.337844+00:00",
+   "finish": "2027-01-02T08:54:46.340141+00:00"
+  },
+  "domain": "automation",
+  "item_id": "night_clock",
+  "trigger": "numeric state of light.kitchen_lights",
+  "trace": {
+   "trigger/2": [
+    {
+     "path": "trigger/2",
+     "timestamp": "2027-01-02T08:54:46.337956+00:00",
+     "changed_variables": {
+      "trigger": {
+       "id": "2",
+       "idx": "2",
+       "alias": null,
+       "platform": "numeric_state",
+       "entity_id": "light.kitchen_lights",
+       "below": null,
+       "above": 10.0,
+       "from_state": {
+        "entity_id": "light.kitchen_lights",
+        "state": "off",
+        "attributes": {
+         "min_color_temp_kelvin": 2000,
+         "max_color_temp_kelvin": 6535,
+         "supported_color_modes": [
+          "color_temp",
+          "hs"
+         ],
+         "color_mode": null,
+         "brightness": null,
+         "color_temp_kelvin": null,
+         "hs_color": null,
+         "rgb_color": null,
+         "xy_color": null,
+         "friendly_name": "Kitchen Lights",
+         "supported_features": 0
+        },
+        "last_changed": "2027-01-02T08:54:37.349709+00:00",
+        "last_reported": "2027-01-02T08:54:38.307715+00:00",
+        "last_updated": "2027-01-02T08:54:37.349709+00:00",
+        "context": {
+         "id": "01MBASQ9H2MQ6TV3RSGTHF7AVC",
+         "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+         "user_id": null
+        }
+       },
+       "to_state": {
+        "entity_id": "light.kitchen_lights",
+        "state": "on",
+        "attributes": {
+         "min_color_temp_kelvin": 2000,
+         "max_color_temp_kelvin": 6535,
+         "supported_color_modes": [
+          "color_temp",
+          "hs"
+         ],
+         "color_mode": "hs",
+         "brightness": 102,
+         "color_temp_kelvin": null,
+         "hs_color": [
+          345,
+          75
+         ],
+         "rgb_color": [
+          255,
+          64,
+          112
+         ],
+         "xy_color": [
+          0.588,
+          0.274
+         ],
+         "friendly_name": "Kitchen Lights",
+         "supported_features": 0
+        },
+        "last_changed": "2027-01-02T08:54:46.337659+00:00",
+        "last_reported": "2027-01-02T08:54:46.337659+00:00",
+        "last_updated": "2027-01-02T08:54:46.337659+00:00",
+        "context": {
+         "id": "01MBASQJA0ND2PXA03N3Z3A3GW",
+         "parent_id": "01MBASQJ9ZFDCH31N061P06DDV",
+         "user_id": null
+        }
+       },
+       "for": null,
+       "description": "numeric state of light.kitchen_lights"
+      }
+     }
+    }
+   ],
+   "action/0": [
+    {
+     "path": "action/0",
+     "timestamp": "2027-01-02T08:54:46.338293+00:00",
+     "child_id": {
+      "domain": "script",
+      "item_id": "wa_night",
+      "run_id": "08e1de913d321d1433ff2ec78b1a77bb"
+     },
+     "changed_variables": {
+      "context": {
+       "id": "01MBASQJA13S01M32K825DWWHK",
+       "parent_id": "01MBASQJA0ND2PXA03N3Z3A3GW",
+       "user_id": null
+      }
+     },
+     "result": {
+      "params": {
+       "domain": "script",
+       "service": "turn_on",
+       "service_data": {},
+       "target": {
+        "entity_id": [
+         "script.wa_night"
+        ]
+       }
+      },
+      "running_script": true
+     }
+    }
+   ],
+   "action/1": [
+    {
+     "path": "action/1",
+     "timestamp": "2027-01-02T08:54:46.339474+00:00",
+     "child_id": {
+      "domain": "script",
+      "item_id": "wa_night",
+      "run_id": "eff50a21c478286ea52455197ae461d9"
+     },
+     "result": {
+      "params": {
+       "domain": "script",
+       "service": "wa_night",
+       "service_data": {},
+       "target": {}
+      },
+      "running_script": true
+     }
+    }
+   ]
+  },
+  "config": {
+   "id": "night_clock",
+   "alias": "On the Clock",
+   "triggers": [
+    {
+     "trigger": "time",
+     "at": "07:00:00"
+    },
+    {
+     "trigger": "time_pattern",
+     "minutes": "/2"
+    },
+    {
+     "trigger": "numeric_state",
+     "entity_id": "light.kitchen_lights",
+     "attribute": "brightness",
+     "above": 10
+    },
+    {
+     "trigger": "sun",
+     "event": "sunset",
+     "offset": "-00:30:00"
+    },
+    {
+     "trigger": "template",
+     "value_template": "{{ is_state('light.bed_light','on') and 'hunter2tpl' != '' }}"
+    },
+    {
+     "trigger": "light.turned_on",
+     "target": {
+      "entity_id": "light.ceiling_lights"
+     }
+    }
+   ],
+   "actions": [
+    {
+     "action": "script.turn_on",
+     "target": {
+      "entity_id": "script.wa_night"
+     }
+    },
+    {
+     "action": "script.wa_night"
+    }
+   ]
+  },
+  "blueprint_inputs": null,
+  "context": {
+   "id": "01MBASQJA13S01M32K825DWWHK",
+   "parent_id": "01MBASQJA0ND2PXA03N3Z3A3GW",
+   "user_id": null
+  }
+ },
+ {
+  "last_step": "condition/0/entity_id/0",
+  "run_id": "da81ca100070844d4767da3c9ef00518",
+  "state": "stopped",
+  "script_execution": "failed_conditions",
+  "timestamp": {
+   "start": "2027-01-02T08:54:37.312965+00:00",
+   "finish": "2027-01-02T08:54:37.313079+00:00"
+  },
+  "domain": "automation",
+  "item_id": "night_home",
+  "trigger": "event 'wa_night'",
+  "trace": {
+   "trigger/0": [
+    {
+     "path": "trigger/0",
+     "timestamp": "2027-01-02T08:54:37.312978+00:00",
+     "changed_variables": {
+      "trigger": {
+       "id": "0",
+       "idx": "0",
+       "alias": null,
+       "platform": "event",
+       "event": {
+        "event_type": "wa_night",
+        "data": {},
+        "origin": "REMOTE",
+        "time_fired": "2027-01-02T08:54:37.312522+00:00",
+        "context": {
+         "id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+         "parent_id": null,
+         "user_id": "6546e838973f4558bd9d4d4cb2f6844b"
+        }
+       },
+       "description": "event 'wa_night'"
+      }
+     }
+    }
+   ],
+   "condition/0": [
+    {
+     "path": "condition/0",
+     "timestamp": "2027-01-02T08:54:37.312989+00:00",
+     "error": "In 'state':\n  In 'state' condition: unknown entity person.nobody_here"
+    }
+   ],
+   "condition/0/entity_id/0": [
+    {
+     "path": "condition/0/entity_id/0",
+     "timestamp": "2027-01-02T08:54:37.312999+00:00",
+     "error": "In 'state' condition: unknown entity person.nobody_here"
+    }
+   ]
+  },
+  "config": {
+   "id": "night_home",
+   "alias": "Porch Light Only When Home",
+   "triggers": [
+    {
+     "trigger": "event",
+     "event_type": "wa_night"
+    }
+   ],
+   "conditions": [
+    {
+     "condition": "state",
+     "entity_id": "person.nobody_here",
+     "state": "home"
+    }
+   ],
+   "actions": [
+    {
+     "action": "light.turn_on",
+     "target": {
+      "entity_id": "light.ceiling_lights"
+     }
+    }
+   ]
+  },
+  "blueprint_inputs": null,
+  "context": {
+   "id": "01MBASQ9G0CVWT8Z71XY1RJ5AX",
+   "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+   "user_id": null
+  }
+ },
+ {
+  "last_step": "condition/0/entity_id/0",
+  "run_id": "f74f8f839b39c223a8c8b126103496b1",
+  "state": "stopped",
+  "script_execution": "failed_conditions",
+  "timestamp": {
+   "start": "2027-01-02T08:54:47.347202+00:00",
+   "finish": "2027-01-02T08:54:47.347764+00:00"
+  },
+  "domain": "automation",
+  "item_id": "night_home",
+  "trigger": null,
+  "trace": {
+   "trigger": [
+    {
+     "path": "trigger",
+     "timestamp": "2027-01-02T08:54:47.347261+00:00",
+     "changed_variables": {
+      "trigger": {
+       "platform": null
+      }
+     }
+    }
+   ],
+   "condition/0": [
+    {
+     "path": "condition/0",
+     "timestamp": "2027-01-02T08:54:47.347309+00:00",
+     "error": "In 'state':\n  In 'state' condition: unknown entity person.nobody_here"
+    }
+   ],
+   "condition/0/entity_id/0": [
+    {
+     "path": "condition/0/entity_id/0",
+     "timestamp": "2027-01-02T08:54:47.347344+00:00",
+     "error": "In 'state' condition: unknown entity person.nobody_here"
+    }
+   ]
+  },
+  "config": {
+   "id": "night_home",
+   "alias": "Porch Light Only When Home",
+   "triggers": [
+    {
+     "trigger": "event",
+     "event_type": "wa_night"
+    }
+   ],
+   "conditions": [
+    {
+     "condition": "state",
+     "entity_id": "person.nobody_here",
+     "state": "home"
+    }
+   ],
+   "actions": [
+    {
+     "action": "light.turn_on",
+     "target": {
+      "entity_id": "light.ceiling_lights"
+     }
+    }
+   ]
+  },
+  "blueprint_inputs": null,
+  "context": {
+   "id": "01MBASQK9K2WFHKYJPTWKMX1H8",
+   "parent_id": "01MBASQK9JJGFMN6B3A7NXJ0VZ",
+   "user_id": null
+  }
+ },
+ {
+  "last_step": "condition/0/conditions/1/entity_id/0",
+  "run_id": "1760797ea5a75b044fa86bfb6c3b3c07",
+  "state": "stopped",
+  "script_execution": "failed_conditions",
+  "timestamp": {
+   "start": "2027-01-02T08:54:37.313100+00:00",
+   "finish": "2027-01-02T08:54:37.313179+00:00"
+  },
+  "domain": "automation",
+  "item_id": "night_zone",
+  "trigger": "event 'wa_night'",
+  "trace": {
+   "trigger/0": [
+    {
+     "path": "trigger/0",
+     "timestamp": "2027-01-02T08:54:37.313110+00:00",
+     "changed_variables": {
+      "trigger": {
+       "id": "0",
+       "idx": "0",
+       "alias": null,
+       "platform": "event",
+       "event": {
+        "event_type": "wa_night",
+        "data": {},
+        "origin": "REMOTE",
+        "time_fired": "2027-01-02T08:54:37.312522+00:00",
+        "context": {
+         "id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+         "parent_id": null,
+         "user_id": "6546e838973f4558bd9d4d4cb2f6844b"
+        }
+       },
+       "description": "event 'wa_night'"
+      }
+     }
+    }
+   ],
+   "condition/0": [
+    {
+     "path": "condition/0",
+     "timestamp": "2027-01-02T08:54:37.313118+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0": [
+    {
+     "path": "condition/0/conditions/0",
+     "timestamp": "2027-01-02T08:54:37.313124+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/0/entity_id/0": [
+    {
+     "path": "condition/0/conditions/0/entity_id/0",
+     "timestamp": "2027-01-02T08:54:37.313129+00:00",
+     "result": {
+      "result": false,
+      "state": 0.0,
+      "wanted_state_above": 3.0
+     }
+    }
+   ],
+   "condition/0/conditions/1": [
+    {
+     "path": "condition/0/conditions/1",
+     "timestamp": "2027-01-02T08:54:37.313142+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "condition/0/conditions/1/entity_id/0": [
+    {
+     "path": "condition/0/conditions/1/entity_id/0",
+     "timestamp": "2027-01-02T08:54:37.313147+00:00",
+     "result": {
+      "result": false,
+      "state": "on",
+      "duration": "2027-01-02T07:54:37.313168+00:00"
+     }
+    }
+   ]
+  },
+  "config": {
+   "id": "night_zone",
+   "alias": "Lamp When Somebody Is Home",
+   "triggers": [
+    {
+     "trigger": "event",
+     "event_type": "wa_night"
+    }
+   ],
+   "conditions": [
+    {
+     "condition": "or",
+     "conditions": [
+      {
+       "condition": "numeric_state",
+       "entity_id": "zone.home",
+       "above": 3
+      },
+      {
+       "condition": "state",
+       "entity_id": "light.kitchen_lights",
+       "state": "on",
+       "for": "01:00:00"
+      }
+     ]
+    },
+    {
+     "condition": "time",
+     "after": "00:00:00"
+    }
+   ],
+   "actions": [
+    {
+     "action": "light.turn_on",
+     "target": {
+      "entity_id": "light.ceiling_lights"
+     }
+    }
+   ]
+  },
+  "blueprint_inputs": null,
+  "context": {
+   "id": "01MBASQ9G1GY3V4NS6SP3C5WNY",
+   "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+   "user_id": null
+  }
+ },
+ {
+  "last_step": "condition/0",
+  "run_id": "d945ed1c4a261ccaf8cbb6593f0ec715",
+  "state": "stopped",
+  "script_execution": "failed_conditions",
+  "timestamp": {
+   "start": "2027-01-02T08:54:37.313195+00:00",
+   "finish": "2027-01-02T08:54:37.313262+00:00"
+  },
+  "domain": "automation",
+  "item_id": "night_template",
+  "trigger": "event 'wa_night'",
+  "trace": {
+   "trigger/0": [
+    {
+     "path": "trigger/0",
+     "timestamp": "2027-01-02T08:54:37.313205+00:00",
+     "changed_variables": {
+      "trigger": {
+       "id": "0",
+       "idx": "0",
+       "alias": null,
+       "platform": "event",
+       "event": {
+        "event_type": "wa_night",
+        "data": {},
+        "origin": "REMOTE",
+        "time_fired": "2027-01-02T08:54:37.312522+00:00",
+        "context": {
+         "id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+         "parent_id": null,
+         "user_id": "6546e838973f4558bd9d4d4cb2f6844b"
+        }
+       },
+       "description": "event 'wa_night'"
+      }
+     }
+    }
+   ],
+   "condition/0": [
+    {
+     "path": "condition/0",
+     "timestamp": "2027-01-02T08:54:37.313210+00:00",
+     "result": {
+      "result": false,
+      "entities": []
+     }
+    }
+   ]
+  },
+  "config": {
+   "id": "night_template",
+   "alias": "Secret Check",
+   "triggers": [
+    {
+     "trigger": "event",
+     "event_type": "wa_night"
+    }
+   ],
+   "conditions": "{{ 'hunter2tpl' == 'x' }}",
+   "actions": [
+    {
+     "action": "light.turn_on",
+     "target": {
+      "entity_id": "light.ceiling_lights"
+     }
+    }
+   ]
+  },
+  "blueprint_inputs": null,
+  "context": {
+   "id": "01MBASQ9G10M4AY3BGVMNE9MYD",
+   "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+   "user_id": null
+  }
+ },
+ {
+  "last_step": "action/1",
+  "run_id": "ee9dfdceb3d34ff88034c098270bcd9c",
+  "state": "stopped",
+  "script_execution": "error",
+  "timestamp": {
+   "start": "2027-01-02T08:54:37.313278+00:00",
+   "finish": "2027-01-02T08:54:37.314116+00:00"
+  },
+  "domain": "automation",
+  "item_id": "night_noservice",
+  "error": "Action notify.not_there not found",
+  "trigger": "event 'wa_night'",
+  "trace": {
+   "trigger/0": [
+    {
+     "path": "trigger/0",
+     "timestamp": "2027-01-02T08:54:37.313287+00:00",
+     "changed_variables": {
+      "trigger": {
+       "id": "0",
+       "idx": "0",
+       "alias": null,
+       "platform": "event",
+       "event": {
+        "event_type": "wa_night",
+        "data": {},
+        "origin": "REMOTE",
+        "time_fired": "2027-01-02T08:54:37.312522+00:00",
+        "context": {
+         "id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+         "parent_id": null,
+         "user_id": "6546e838973f4558bd9d4d4cb2f6844b"
+        }
+       },
+       "description": "event 'wa_night'"
+      }
+     }
+    }
+   ],
+   "action/0": [
+    {
+     "path": "action/0",
+     "timestamp": "2027-01-02T08:54:37.313370+00:00",
+     "child_id": {
+      "domain": "automation",
+      "item_id": "night_clock",
+      "run_id": "c878171c51804f0a4b9c52b87b665b28"
+     },
+     "changed_variables": {
+      "context": {
+       "id": "01MBASQ9G1W2H8AP8XE8KH0V8P",
+       "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+       "user_id": null
+      }
+     },
+     "result": {
+      "params": {
+       "domain": "light",
+       "service": "turn_on",
+       "service_data": {},
+       "target": {
+        "entity_id": [
+         "light.ceiling_lights"
+        ]
+       }
+      },
+      "running_script": false
+     }
+    }
+   ],
+   "action/1": [
+    {
+     "path": "action/1",
+     "timestamp": "2027-01-02T08:54:37.313926+00:00",
+     "error": "Action notify.not_there not found",
+     "result": {
+      "params": {
+       "domain": "notify",
+       "service": "not_there",
+       "service_data": {
+        "message": "hunter2secret"
+       },
+       "target": {}
+      },
+      "running_script": false
+     }
+    }
+   ]
+  },
+  "config": {
+   "id": "night_noservice",
+   "alias": "Calls a Missing Service",
+   "triggers": [
+    {
+     "trigger": "event",
+     "event_type": "wa_night"
+    }
+   ],
+   "actions": [
+    {
+     "action": "light.turn_on",
+     "target": {
+      "entity_id": "light.ceiling_lights"
+     }
+    },
+    {
+     "action": "notify.not_there",
+     "data": {
+      "message": "hunter2secret"
+     }
+    },
+    {
+     "action": "light.turn_off",
+     "target": {
+      "entity_id": "light.ceiling_lights"
+     }
+    }
+   ]
+  },
+  "blueprint_inputs": null,
+  "context": {
+   "id": "01MBASQ9G1W2H8AP8XE8KH0V8P",
+   "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+   "user_id": null
+  }
+ },
+ {
+  "last_step": "action/0",
+  "run_id": "d11802387b6d718773818c9185a03291",
+  "state": "stopped",
+  "script_execution": "error",
+  "timestamp": {
+   "start": "2027-01-02T08:54:37.314136+00:00",
+   "finish": "2027-01-02T08:54:37.314434+00:00"
+  },
+  "domain": "automation",
+  "item_id": "night_badvalue",
+  "error": "expected int at 'brightness'",
+  "trigger": "event 'wa_night'",
+  "trace": {
+   "trigger/0": [
+    {
+     "path": "trigger/0",
+     "timestamp": "2027-01-02T08:54:37.314147+00:00",
+     "changed_variables": {
+      "trigger": {
+       "id": "0",
+       "idx": "0",
+       "alias": null,
+       "platform": "event",
+       "event": {
+        "event_type": "wa_night",
+        "data": {},
+        "origin": "REMOTE",
+        "time_fired": "2027-01-02T08:54:37.312522+00:00",
+        "context": {
+         "id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+         "parent_id": null,
+         "user_id": "6546e838973f4558bd9d4d4cb2f6844b"
+        }
+       },
+       "description": "event 'wa_night'"
+      }
+     }
+    }
+   ],
+   "action/0": [
+    {
+     "path": "action/0",
+     "timestamp": "2027-01-02T08:54:37.314217+00:00",
+     "changed_variables": {
+      "context": {
+       "id": "01MBASQ9G2BYSV4FV82N3HB65N",
+       "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+       "user_id": null
+      }
+     },
+     "error": "expected int at 'brightness'",
+     "result": {
+      "params": {
+       "domain": "light",
+       "service": "turn_on",
+       "service_data": {
+        "brightness": "hunter2secret",
+        "entity_id": [
+         "light.ceiling_lights"
+        ]
+       },
+       "target": {
+        "entity_id": [
+         "light.ceiling_lights"
+        ]
+       }
+      },
+      "running_script": false
+     }
+    }
+   ]
+  },
+  "config": {
+   "id": "night_badvalue",
+   "alias": "Sends a Bad Value",
+   "triggers": [
+    {
+     "trigger": "event",
+     "event_type": "wa_night"
+    }
+   ],
+   "actions": [
+    {
+     "action": "light.turn_on",
+     "target": {
+      "entity_id": "light.ceiling_lights"
+     },
+     "data": {
+      "brightness": "hunter2secret"
+     }
+    }
+   ]
+  },
+  "blueprint_inputs": null,
+  "context": {
+   "id": "01MBASQ9G2BYSV4FV82N3HB65N",
+   "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+   "user_id": null
+  }
+ },
+ {
+  "last_step": "action/0",
+  "run_id": "9986cea19ac6c3dfb966f320a574e9d7",
+  "state": "stopped",
+  "script_execution": "error",
+  "timestamp": {
+   "start": "2027-01-02T08:54:37.314460+00:00",
+   "finish": "2027-01-02T08:54:37.345218+00:00"
+  },
+  "domain": "automation",
+  "item_id": "night_badtemplate",
+  "error": "Error rendering data template: ValueError: Template error: float got invalid input 'hunter2tpl' when rendering template '{{ 'hunter2tpl' | float + nothing.here }}' but no default was specified",
+  "trigger": "event 'wa_night'",
+  "trace": {
+   "trigger/0": [
+    {
+     "path": "trigger/0",
+     "timestamp": "2027-01-02T08:54:37.314470+00:00",
+     "changed_variables": {
+      "trigger": {
+       "id": "0",
+       "idx": "0",
+       "alias": null,
+       "platform": "event",
+       "event": {
+        "event_type": "wa_night",
+        "data": {},
+        "origin": "REMOTE",
+        "time_fired": "2027-01-02T08:54:37.312522+00:00",
+        "context": {
+         "id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+         "parent_id": null,
+         "user_id": "6546e838973f4558bd9d4d4cb2f6844b"
+        }
+       },
+       "description": "event 'wa_night'"
+      }
+     }
+    }
+   ],
+   "action/0": [
+    {
+     "path": "action/0",
+     "timestamp": "2027-01-02T08:54:37.314545+00:00",
+     "changed_variables": {
+      "context": {
+       "id": "01MBASQ9G2TZJRTQKJMY37GCR0",
+       "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+       "user_id": null
+      }
+     },
+     "error": "Error rendering data template: ValueError: Template error: float got invalid input 'hunter2tpl' when rendering template '{{ 'hunter2tpl' | float + nothing.here }}' but no default was specified"
+    }
+   ]
+  },
+  "config": {
+   "id": "night_badtemplate",
+   "alias": "Breaks in a Template",
+   "triggers": [
+    {
+     "trigger": "event",
+     "event_type": "wa_night"
+    }
+   ],
+   "actions": [
+    {
+     "action": "light.turn_on",
+     "target": {
+      "entity_id": "light.ceiling_lights"
+     },
+     "data": {
+      "brightness": "{{ 'hunter2tpl' | float + nothing.here }}"
+     }
+    }
+   ]
+  },
+  "blueprint_inputs": null,
+  "context": {
+   "id": "01MBASQ9G2TZJRTQKJMY37GCR0",
+   "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+   "user_id": null
+  }
+ },
+ {
+  "last_step": "action/2",
+  "run_id": "8c75550d71b87a773cd73bc0b543847d",
+  "state": "stopped",
+  "script_execution": "finished",
+  "timestamp": {
+   "start": "2027-01-02T08:54:37.345350+00:00",
+   "finish": "2027-01-02T08:54:39.350294+00:00"
+  },
+  "domain": "automation",
+  "item_id": "night_goeson",
+  "trigger": "event 'wa_night'",
+  "trace": {
+   "trigger/0": [
+    {
+     "path": "trigger/0",
+     "timestamp": "2027-01-02T08:54:37.345415+00:00",
+     "changed_variables": {
+      "trigger": {
+       "id": "0",
+       "idx": "0",
+       "alias": null,
+       "platform": "event",
+       "event": {
+        "event_type": "wa_night",
+        "data": {},
+        "origin": "REMOTE",
+        "time_fired": "2027-01-02T08:54:37.312522+00:00",
+        "context": {
+         "id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+         "parent_id": null,
+         "user_id": "6546e838973f4558bd9d4d4cb2f6844b"
+        }
+       },
+       "description": "event 'wa_night'"
+      }
+     }
+    }
+   ],
+   "action/0": [
+    {
+     "path": "action/0",
+     "timestamp": "2027-01-02T08:54:37.345868+00:00",
+     "changed_variables": {
+      "context": {
+       "id": "01MBASQ9H1GD0XF3NPNC1PXEQJ",
+       "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+       "user_id": null
+      }
+     },
+     "result": {
+      "params": {
+       "domain": "lock",
+       "service": "unlock",
+       "service_data": {
+        "code": "hunter2secret",
+        "entity_id": [
+         "lock.openable_lock"
+        ]
+       },
+       "target": {
+        "entity_id": [
+         "lock.openable_lock"
+        ]
+       }
+      },
+      "running_script": false
+     }
+    }
+   ],
+   "action/1": [
+    {
+     "path": "action/1",
+     "timestamp": "2027-01-02T08:54:39.348219+00:00",
+     "error": "Provided temperature 900.0 is not valid. Accepted range is 7.0 to 35.0",
+     "result": {
+      "params": {
+       "domain": "climate",
+       "service": "set_temperature",
+       "service_data": {
+        "temperature": 900,
+        "entity_id": [
+         "climate.heatpump"
+        ]
+       },
+       "target": {
+        "entity_id": [
+         "climate.heatpump"
+        ]
+       }
+      },
+      "running_script": false
+     }
+    }
+   ],
+   "action/2": [
+    {
+     "path": "action/2",
+     "timestamp": "2027-01-02T08:54:39.349444+00:00",
+     "result": {
+      "params": {
+       "domain": "light",
+       "service": "turn_off",
+       "service_data": {},
+       "target": {
+        "entity_id": [
+         "light.ceiling_lights"
+        ]
+       }
+      },
+      "running_script": false
+     }
+    }
+   ]
+  },
+  "config": {
+   "id": "night_goeson",
+   "alias": "Goes On After a Failed Step",
+   "triggers": [
+    {
+     "trigger": "event",
+     "event_type": "wa_night"
+    }
+   ],
+   "actions": [
+    {
+     "action": "lock.unlock",
+     "continue_on_error": true,
+     "target": {
+      "entity_id": "lock.openable_lock"
+     },
+     "data": {
+      "code": "hunter2secret"
+     }
+    },
+    {
+     "action": "climate.set_temperature",
+     "continue_on_error": true,
+     "target": {
+      "entity_id": "climate.heatpump"
+     },
+     "data": {
+      "temperature": 900
+     }
+    },
+    {
+     "action": "light.turn_off",
+     "target": {
+      "entity_id": "light.ceiling_lights"
+     }
+    }
+   ]
+  },
+  "blueprint_inputs": null,
+  "context": {
+   "id": "01MBASQ9H1GD0XF3NPNC1PXEQJ",
+   "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+   "user_id": null
+  }
+ },
+ {
+  "last_step": "action/3/parallel/1/sequence/1",
+  "run_id": "71bb8ebb27606671a0195b3234fe10d1",
+  "state": "stopped",
+  "script_execution": "finished",
+  "timestamp": {
+   "start": "2027-01-02T08:54:37.346672+00:00",
+   "finish": "2027-01-02T08:54:38.362009+00:00"
+  },
+  "domain": "automation",
+  "item_id": "night_choose",
+  "trigger": "event 'wa_night'",
+  "trace": {
+   "trigger/0": [
+    {
+     "path": "trigger/0",
+     "timestamp": "2027-01-02T08:54:37.346736+00:00",
+     "changed_variables": {
+      "trigger": {
+       "id": "0",
+       "idx": "0",
+       "alias": null,
+       "platform": "event",
+       "event": {
+        "event_type": "wa_night",
+        "data": {},
+        "origin": "REMOTE",
+        "time_fired": "2027-01-02T08:54:37.312522+00:00",
+        "context": {
+         "id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+         "parent_id": null,
+         "user_id": "6546e838973f4558bd9d4d4cb2f6844b"
+        }
+       },
+       "description": "event 'wa_night'"
+      }
+     }
+    }
+   ],
+   "action/0": [
+    {
+     "path": "action/0",
+     "timestamp": "2027-01-02T08:54:37.347158+00:00",
+     "changed_variables": {
+      "context": {
+       "id": "01MBASQ9H2MQ6TV3RSGTHF7AVC",
+       "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+       "user_id": null
+      }
+     },
+     "result": {
+      "choice": 0
+     }
+    }
+   ],
+   "action/0/choose/0": [
+    {
+     "path": "action/0/choose/0",
+     "timestamp": "2027-01-02T08:54:37.347512+00:00",
+     "result": {
+      "result": true
+     }
+    }
+   ],
+   "action/0/choose/0/conditions/0": [
+    {
+     "path": "action/0/choose/0/conditions/0",
+     "timestamp": "2027-01-02T08:54:37.347578+00:00",
+     "result": {
+      "result": true
+     }
+    }
+   ],
+   "action/0/choose/0/conditions/0/entity_id/0": [
+    {
+     "path": "action/0/choose/0/conditions/0/entity_id/0",
+     "timestamp": "2027-01-02T08:54:37.348940+00:00",
+     "result": {
+      "result": true,
+      "state": "on",
+      "wanted_state": "on"
+     }
+    }
+   ],
+   "action/0/choose/0/sequence/0": [
+    {
+     "path": "action/0/choose/0/sequence/0",
+     "timestamp": "2027-01-02T08:54:37.349248+00:00",
+     "result": {
+      "params": {
+       "domain": "light",
+       "service": "turn_off",
+       "service_data": {},
+       "target": {
+        "entity_id": [
+         "light.kitchen_lights"
+        ]
+       }
+      },
+      "running_script": false
+     }
+    }
+   ],
+   "action/1": [
+    {
+     "path": "action/1",
+     "timestamp": "2027-01-02T08:54:37.352400+00:00",
+     "result": {
+      "choice": "else"
+     }
+    }
+   ],
+   "action/1/if": [
+    {
+     "path": "action/1/if",
+     "timestamp": "2027-01-02T08:54:37.352609+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "action/1/if/condition/0": [
+    {
+     "path": "action/1/if/condition/0",
+     "timestamp": "2027-01-02T08:54:37.352681+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "action/1/if/condition/0/entity_id/0": [
+    {
+     "path": "action/1/if/condition/0/entity_id/0",
+     "timestamp": "2027-01-02T08:54:37.352743+00:00",
+     "result": {
+      "result": false,
+      "state": "locked",
+      "wanted_state": "unlocked"
+     }
+    }
+   ],
+   "action/1/else/0": [
+    {
+     "path": "action/1/else/0",
+     "timestamp": "2027-01-02T08:54:37.353020+00:00",
+     "result": {
+      "params": {
+       "domain": "light",
+       "service": "turn_off",
+       "service_data": {},
+       "target": {
+        "entity_id": [
+         "light.ceiling_lights"
+        ]
+       }
+      },
+      "running_script": false
+     }
+    }
+   ],
+   "action/2": [
+    {
+     "path": "action/2",
+     "timestamp": "2027-01-02T08:54:37.353707+00:00"
+    }
+   ],
+   "action/2/repeat/sequence/0": [
+    {
+     "path": "action/2/repeat/sequence/0",
+     "timestamp": "2027-01-02T08:54:37.353961+00:00",
+     "changed_variables": {
+      "repeat": {
+       "first": true,
+       "index": 1,
+       "last": false
+      }
+     },
+     "result": {
+      "event": "wa_inside",
+      "event_data": {
+       "secret": "hunter2secret"
+      }
+     }
+    },
+    {
+     "path": "action/2/repeat/sequence/0",
+     "timestamp": "2027-01-02T08:54:37.354230+00:00",
+     "changed_variables": {
+      "repeat": {
+       "first": false,
+       "index": 2,
+       "last": true
+      }
+     },
+     "result": {
+      "event": "wa_inside",
+      "event_data": {
+       "secret": "hunter2secret"
+      }
+     }
+    }
+   ],
+   "action/3": [
+    {
+     "path": "action/3",
+     "timestamp": "2027-01-02T08:54:37.354405+00:00"
+    }
+   ],
+   "action/3/parallel/0/sequence/0": [
+    {
+     "path": "action/3/parallel/0/sequence/0",
+     "timestamp": "2027-01-02T08:54:37.358511+00:00",
+     "child_id": {
+      "domain": "automation",
+      "item_id": "night_clock",
+      "run_id": "113dede2aea5e2c9d827039f86e58775"
+     },
+     "result": {
+      "params": {
+       "domain": "light",
+       "service": "turn_on",
+       "service_data": {},
+       "target": {
+        "entity_id": [
+         "light.bed_light"
+        ]
+       }
+      },
+      "running_script": false
+     }
+    }
+   ],
+   "action/3/parallel/1/sequence/0": [
+    {
+     "path": "action/3/parallel/1/sequence/0",
+     "timestamp": "2027-01-02T08:54:37.359134+00:00",
+     "result": {
+      "delay": 1.0,
+      "done": true
+     }
+    }
+   ],
+   "action/3/parallel/1/sequence/1": [
+    {
+     "path": "action/3/parallel/1/sequence/1",
+     "timestamp": "2027-01-02T08:54:38.360396+00:00",
+     "result": {
+      "params": {
+       "domain": "light",
+       "service": "turn_off",
+       "service_data": {},
+       "target": {
+        "entity_id": [
+         "light.bed_light"
+        ]
+       }
+      },
+      "running_script": false
+     }
+    }
+   ]
+  },
+  "config": {
+   "id": "night_choose",
+   "alias": "Movie or Not",
+   "triggers": [
+    {
+     "trigger": "event",
+     "event_type": "wa_night"
+    }
+   ],
+   "actions": [
+    {
+     "choose": [
+      {
+       "alias": "The kitchen light is on",
+       "conditions": [
+        {
+         "condition": "state",
+         "entity_id": "light.kitchen_lights",
+         "state": "on"
+        }
+       ],
+       "sequence": [
+        {
+         "action": "light.turn_off",
+         "target": {
+          "entity_id": "light.kitchen_lights"
+         }
+        }
+       ]
+      },
+      {
+       "conditions": [
+        {
+         "condition": "state",
+         "entity_id": "light.kitchen_lights",
+         "state": "off"
+        }
+       ],
+       "sequence": [
+        {
+         "action": "light.turn_on",
+         "target": {
+          "entity_id": "light.ceiling_lights"
+         }
+        },
+        {
+         "scene": "scene.romantic_lights"
+        }
+       ]
+      }
+     ],
+     "default": [
+      {
+       "action": "light.toggle",
+       "target": {
+        "entity_id": "light.ceiling_lights"
+       }
+      }
+     ]
+    },
+    {
+     "if": [
+      {
+       "condition": "state",
+       "entity_id": "lock.front_door",
+       "state": "unlocked"
+      }
+     ],
+     "then": [
+      {
+       "action": "lock.lock",
+       "target": {
+        "entity_id": "lock.front_door"
+       }
+      }
+     ],
+     "else": [
+      {
+       "action": "light.turn_off",
+       "target": {
+        "entity_id": "light.ceiling_lights"
+       }
+      }
+     ]
+    },
+    {
+     "repeat": {
+      "count": 2,
+      "sequence": [
+       {
+        "event": "wa_inside",
+        "event_data": {
+         "secret": "hunter2secret"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "parallel": [
+      {
+       "action": "light.turn_on",
+       "target": {
+        "entity_id": "light.bed_light"
+       }
+      },
+      {
+       "sequence": [
+        {
+         "delay": "00:00:01"
+        },
+        {
+         "action": "light.turn_off",
+         "target": {
+          "entity_id": "light.bed_light"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "blueprint_inputs": null,
+  "context": {
+   "id": "01MBASQ9H2MQ6TV3RSGTHF7AVC",
+   "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+   "user_id": null
+  }
+ },
+ {
+  "last_step": "action/2/entity_id/0",
+  "run_id": "d2215730580c1d8c2d1c0b07fa6f5440",
+  "state": "stopped",
+  "script_execution": "aborted",
+  "timestamp": {
+   "start": "2027-01-02T08:54:37.354702+00:00",
+   "finish": "2027-01-02T08:54:37.356779+00:00"
+  },
+  "domain": "automation",
+  "item_id": "night_midstop",
+  "trigger": "event 'wa_night'",
+  "trace": {
+   "trigger/0": [
+    {
+     "path": "trigger/0",
+     "timestamp": "2027-01-02T08:54:37.354755+00:00",
+     "changed_variables": {
+      "trigger": {
+       "id": "0",
+       "idx": "0",
+       "alias": null,
+       "platform": "event",
+       "event": {
+        "event_type": "wa_night",
+        "data": {},
+        "origin": "REMOTE",
+        "time_fired": "2027-01-02T08:54:37.312522+00:00",
+        "context": {
+         "id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+         "parent_id": null,
+         "user_id": "6546e838973f4558bd9d4d4cb2f6844b"
+        }
+       },
+       "description": "event 'wa_night'"
+      }
+     }
+    }
+   ],
+   "action/0": [
+    {
+     "path": "action/0",
+     "timestamp": "2027-01-02T08:54:37.355097+00:00",
+     "changed_variables": {
+      "context": {
+       "id": "01MBASQ9HAJ92MP69EPPY096E9",
+       "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+       "user_id": null
+      },
+      "secret_word": "hunter2secret"
+     }
+    }
+   ],
+   "action/1": [
+    {
+     "path": "action/1",
+     "timestamp": "2027-01-02T08:54:37.355856+00:00",
+     "child_id": {
+      "domain": "automation",
+      "item_id": "night_clock",
+      "run_id": "0e468cd7a12dceba3b2c88ca0bf5f229"
+     },
+     "result": {
+      "params": {
+       "domain": "light",
+       "service": "turn_on",
+       "service_data": {},
+       "target": {
+        "entity_id": [
+         "light.bed_light"
+        ]
+       }
+      },
+      "running_script": false
+     }
+    }
+   ],
+   "action/2": [
+    {
+     "path": "action/2",
+     "timestamp": "2027-01-02T08:54:37.356689+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "action/2/entity_id/0": [
+    {
+     "path": "action/2/entity_id/0",
+     "timestamp": "2027-01-02T08:54:37.356720+00:00",
+     "result": {
+      "result": false,
+      "state": "locked",
+      "wanted_state": "unlocked"
+     }
+    }
+   ]
+  },
+  "config": {
+   "id": "night_midstop",
+   "alias": "Stops in the Middle",
+   "triggers": [
+    {
+     "trigger": "event",
+     "event_type": "wa_night"
+    }
+   ],
+   "actions": [
+    {
+     "variables": {
+      "secret_word": "hunter2secret"
+     }
+    },
+    {
+     "action": "light.turn_on",
+     "target": {
+      "entity_id": "light.bed_light"
+     }
+    },
+    {
+     "condition": "state",
+     "entity_id": "lock.front_door",
+     "state": "unlocked"
+    },
+    {
+     "action": "light.turn_off",
+     "target": {
+      "entity_id": "light.bed_light"
+     }
+    }
+   ]
+  },
+  "blueprint_inputs": null,
+  "context": {
+   "id": "01MBASQ9HAJ92MP69EPPY096E9",
+   "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+   "user_id": null
+  }
+ },
+ {
+  "last_step": "action/1",
+  "run_id": "98303f30c8985ee7836c6706e1d781f2",
+  "state": "stopped",
+  "script_execution": "finished",
+  "timestamp": {
+   "start": "2027-01-02T08:54:37.356800+00:00",
+   "finish": "2027-01-02T08:54:37.357561+00:00"
+  },
+  "domain": "automation",
+  "item_id": "night_stop",
+  "trigger": "event 'wa_night'",
+  "trace": {
+   "trigger/0": [
+    {
+     "path": "trigger/0",
+     "timestamp": "2027-01-02T08:54:37.356812+00:00",
+     "changed_variables": {
+      "trigger": {
+       "id": "0",
+       "idx": "0",
+       "alias": null,
+       "platform": "event",
+       "event": {
+        "event_type": "wa_night",
+        "data": {},
+        "origin": "REMOTE",
+        "time_fired": "2027-01-02T08:54:37.312522+00:00",
+        "context": {
+         "id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+         "parent_id": null,
+         "user_id": "6546e838973f4558bd9d4d4cb2f6844b"
+        }
+       },
+       "description": "event 'wa_night'"
+      }
+     }
+    }
+   ],
+   "action/0": [
+    {
+     "path": "action/0",
+     "timestamp": "2027-01-02T08:54:37.356889+00:00",
+     "changed_variables": {
+      "context": {
+       "id": "01MBASQ9HCXJN7N25J77JJE85D",
+       "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+       "user_id": null
+      }
+     }
+    }
+   ],
+   "action/0/if": [
+    {
+     "path": "action/0/if",
+     "timestamp": "2027-01-02T08:54:37.356927+00:00",
+     "result": {
+      "result": false
+     }
+    }
+   ],
+   "action/0/if/condition/0": [
+    {
+     "path": "action/0/if/condition/0",
+     "timestamp": "2027-01-02T08:54:37.356940+00:00",
+     "result": {
+      "result": false,
+      "entities": []
+     }
+    }
+   ],
+   "action/1": [
+    {
+     "path": "action/1",
+     "timestamp": "2027-01-02T08:54:37.357471+00:00",
+     "result": {
+      "stop": "All done here",
+      "error": false
+     }
+    }
+   ]
+  },
+  "config": {
+   "id": "night_stop",
+   "alias": "Stop and Error",
+   "triggers": [
+    {
+     "trigger": "event",
+     "event_type": "wa_night"
+    }
+   ],
+   "actions": [
+    {
+     "if": "{{ trigger.event.data.bad | default(false) }}",
+     "then": [
+      {
+       "stop": "The garage is open",
+       "error": true
+      }
+     ]
+    },
+    {
+     "stop": "All done here"
+    },
+    {
+     "action": "light.turn_off",
+     "target": {
+      "entity_id": "light.bed_light"
+     }
+    }
+   ]
+  },
+  "blueprint_inputs": null,
+  "context": {
+   "id": "01MBASQ9HCXJN7N25J77JJE85D",
+   "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+   "user_id": null
+  }
+ },
+ {
+  "last_step": "action/0/then/0",
+  "run_id": "ce5d78395b2ac8cfee123a1ea68a50f2",
+  "state": "stopped",
+  "script_execution": "aborted",
+  "timestamp": {
+   "start": "2027-01-02T08:54:42.351580+00:00",
+   "finish": "2027-01-02T08:54:42.352300+00:00"
+  },
+  "domain": "automation",
+  "item_id": "night_stop",
+  "trigger": "event 'wa_night'",
+  "trace": {
+   "trigger/0": [
+    {
+     "path": "trigger/0",
+     "timestamp": "2027-01-02T08:54:42.351624+00:00",
+     "changed_variables": {
+      "trigger": {
+       "id": "0",
+       "idx": "0",
+       "alias": null,
+       "platform": "event",
+       "event": {
+        "event_type": "wa_night",
+        "data": {
+         "bad": true
+        },
+        "origin": "REMOTE",
+        "time_fired": "2027-01-02T08:54:42.329340+00:00",
+        "context": {
+         "id": "01MBASQECSHA8WAS7Q0ED81E0G",
+         "parent_id": null,
+         "user_id": "6546e838973f4558bd9d4d4cb2f6844b"
+        }
+       },
+       "description": "event 'wa_night'"
+      }
+     }
+    }
+   ],
+   "action/0": [
+    {
+     "path": "action/0",
+     "timestamp": "2027-01-02T08:54:42.351795+00:00",
+     "changed_variables": {
+      "context": {
+       "id": "01MBASQEDF8EJCRVCTYMY25CBV",
+       "parent_id": "01MBASQECSHA8WAS7Q0ED81E0G",
+       "user_id": null
+      }
+     },
+     "error": "The garage is open",
+     "result": {
+      "choice": "then"
+     }
+    }
+   ],
+   "action/0/if": [
+    {
+     "path": "action/0/if",
+     "timestamp": "2027-01-02T08:54:42.351841+00:00",
+     "result": {
+      "result": true
+     }
+    }
+   ],
+   "action/0/if/condition/0": [
+    {
+     "path": "action/0/if/condition/0",
+     "timestamp": "2027-01-02T08:54:42.351865+00:00",
+     "result": {
+      "result": true,
+      "entities": []
+     }
+    }
+   ],
+   "action/0/then/0": [
+    {
+     "path": "action/0/then/0",
+     "timestamp": "2027-01-02T08:54:42.352071+00:00",
+     "error": "The garage is open",
+     "result": {
+      "stop": "The garage is open",
+      "error": true
+     }
+    }
+   ]
+  },
+  "config": {
+   "id": "night_stop",
+   "alias": "Stop and Error",
+   "triggers": [
+    {
+     "trigger": "event",
+     "event_type": "wa_night"
+    }
+   ],
+   "actions": [
+    {
+     "if": "{{ trigger.event.data.bad | default(false) }}",
+     "then": [
+      {
+       "stop": "The garage is open",
+       "error": true
+      }
+     ]
+    },
+    {
+     "stop": "All done here"
+    },
+    {
+     "action": "light.turn_off",
+     "target": {
+      "entity_id": "light.bed_light"
+     }
+    }
+   ]
+  },
+  "blueprint_inputs": null,
+  "context": {
+   "id": "01MBASQEDF8EJCRVCTYMY25CBV",
+   "parent_id": "01MBASQECSHA8WAS7Q0ED81E0G",
+   "user_id": null
+  }
+ },
+ {
+  "last_step": "action/1",
+  "run_id": "2794d8da9163ac22f945f4ed2770bc99",
+  "state": "stopped",
+  "script_execution": "aborted",
+  "timestamp": {
+   "start": "2027-01-02T08:54:37.357582+00:00",
+   "finish": "2027-01-02T08:54:39.361215+00:00"
+  },
+  "domain": "automation",
+  "item_id": "night_wait",
+  "trigger": "event 'wa_night'",
+  "trace": {
+   "trigger/0": [
+    {
+     "path": "trigger/0",
+     "timestamp": "2027-01-02T08:54:37.357593+00:00",
+     "changed_variables": {
+      "trigger": {
+       "id": "0",
+       "idx": "0",
+       "alias": null,
+       "platform": "event",
+       "event": {
+        "event_type": "wa_night",
+        "data": {},
+        "origin": "REMOTE",
+        "time_fired": "2027-01-02T08:54:37.312522+00:00",
+        "context": {
+         "id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+         "parent_id": null,
+         "user_id": "6546e838973f4558bd9d4d4cb2f6844b"
+        }
+       },
+       "description": "event 'wa_night'"
+      }
+     }
+    }
+   ],
+   "action/0": [
+    {
+     "path": "action/0",
+     "timestamp": "2027-01-02T08:54:37.357660+00:00",
+     "changed_variables": {
+      "context": {
+       "id": "01MBASQ9HDE5Y38C213NDH8F1V",
+       "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+       "user_id": null
+      },
+      "wait": {
+       "remaining": 0.0,
+       "completed": false
+      }
+     },
+     "result": {
+      "wait": {
+       "remaining": 0.0,
+       "completed": false
+      }
+     }
+    }
+   ],
+   "action/1": [
+    {
+     "path": "action/1",
+     "timestamp": "2027-01-02T08:54:38.358837+00:00",
+     "changed_variables": {
+      "wait": {
+       "remaining": 0.0,
+       "completed": false,
+       "trigger": null
+      }
+     },
+     "error": "TimeoutError",
+     "result": {
+      "wait": {
+       "remaining": 0.0,
+       "completed": false,
+       "trigger": null
+      },
+      "timeout": true
+     }
+    }
+   ]
+  },
+  "config": {
+   "id": "night_wait",
+   "alias": "Waits for the Door",
+   "triggers": [
+    {
+     "trigger": "event",
+     "event_type": "wa_night"
+    }
+   ],
+   "actions": [
+    {
+     "wait_template": "{{ is_state('lock.front_door', 'hunter2tpl') }}",
+     "timeout": 1
+    },
+    {
+     "wait_for_trigger": [
+      {
+       "trigger": "state",
+       "entity_id": "lock.front_door",
+       "to": "unlocked"
+      }
+     ],
+     "timeout": 1,
+     "continue_on_timeout": false
+    },
+    {
+     "action": "light.turn_off",
+     "target": {
+      "entity_id": "light.bed_light"
+     }
+    }
+   ]
+  },
+  "blueprint_inputs": null,
+  "context": {
+   "id": "01MBASQ9HDE5Y38C213NDH8F1V",
+   "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+   "user_id": null
+  }
+ },
+ {
+  "last_step": "action/1",
+  "run_id": "36c3f5a976fb50cd720b6ee28c1f228f",
+  "state": "running",
+  "script_execution": null,
+  "timestamp": {
+   "start": "2027-01-02T08:54:37.357910+00:00",
+   "finish": null
+  },
+  "domain": "automation",
+  "item_id": "night_long",
+  "trigger": "event 'wa_night'",
+  "trace": {
+   "trigger/0": [
+    {
+     "path": "trigger/0",
+     "timestamp": "2027-01-02T08:54:37.357920+00:00",
+     "changed_variables": {
+      "trigger": {
+       "id": "0",
+       "idx": "0",
+       "alias": null,
+       "platform": "event",
+       "event": {
+        "event_type": "wa_night",
+        "data": {},
+        "origin": "REMOTE",
+        "time_fired": "2027-01-02T08:54:37.312522+00:00",
+        "context": {
+         "id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+         "parent_id": null,
+         "user_id": "6546e838973f4558bd9d4d4cb2f6844b"
+        }
+       },
+       "description": "event 'wa_night'"
+      }
+     }
+    }
+   ],
+   "action/0": [
+    {
+     "path": "action/0",
+     "timestamp": "2027-01-02T08:54:37.357995+00:00",
+     "changed_variables": {
+      "context": {
+       "id": "01MBASQ9HDY1690MT7AW103DV9",
+       "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+       "user_id": null
+      }
+     },
+     "result": {
+      "params": {
+       "domain": "light",
+       "service": "turn_on",
+       "service_data": {},
+       "target": {
+        "area_id": [
+         "living_room"
+        ]
+       }
+      },
+      "running_script": false
+     }
+    }
+   ],
+   "action/1": [
+    {
+     "path": "action/1",
+     "timestamp": "2027-01-02T08:54:37.358101+00:00",
+     "result": {
+      "delay": 3600.0,
+      "done": false
+     }
+    }
+   ]
+  },
+  "config": {
+   "id": "night_long",
+   "alias": "Takes an Hour",
+   "triggers": [
+    {
+     "trigger": "event",
+     "event_type": "wa_night"
+    }
+   ],
+   "actions": [
+    {
+     "action": "light.turn_on",
+     "target": {
+      "area_id": "living_room"
+     }
+    },
+    {
+     "delay": {
+      "hours": 1
+     }
+    },
+    {
+     "action": "light.turn_off",
+     "target": {
+      "entity_id": "light.bed_light"
+     }
+    }
+   ]
+  },
+  "blueprint_inputs": null,
+  "context": {
+   "id": "01MBASQ9HDY1690MT7AW103DV9",
+   "parent_id": "01MBASQ9G0B7DCBNE9N0FFKX8F",
+   "user_id": null
+  }
+ },
+ {
+  "last_step": "trigger/0",
+  "run_id": "2c0bbc2afe81d1aed5ba843bc5b3c331",
+  "state": "stopped",
+  "script_execution": "failed_single",
+  "timestamp": {
+   "start": "2027-01-02T08:54:42.353851+00:00",
+   "finish": "2027-01-02T08:54:42.354033+00:00"
+  },
+  "domain": "automation",
+  "item_id": "night_long",
+  "trigger": "event 'wa_night'",
+  "trace": {
+   "trigger/0": [
+    {
+     "path": "trigger/0",
+     "timestamp": "2027-01-02T08:54:42.353903+00:00",
+     "changed_variables": {
+      "trigger": {
+       "id": "0",
+       "idx": "0",
+       "alias": null,
+       "platform": "event",
+       "event": {
+        "event_type": "wa_night",
+        "data": {
+         "bad": true
+        },
+        "origin": "REMOTE",
+        "time_fired": "2027-01-02T08:54:42.329340+00:00",
+        "context": {
+         "id": "01MBASQECSHA8WAS7Q0ED81E0G",
+         "parent_id": null,
+         "user_id": "6546e838973f4558bd9d4d4cb2f6844b"
+        }
+       },
+       "description": "event 'wa_night'"
+      }
+     }
+    }
+   ]
+  },
+  "config": {
+   "id": "night_long",
+   "alias": "Takes an Hour",
+   "triggers": [
+    {
+     "trigger": "event",
+     "event_type": "wa_night"
+    }
+   ],
+   "actions": [
+    {
+     "action": "light.turn_on",
+     "target": {
+      "area_id": "living_room"
+     }
+    },
+    {
+     "delay": {
+      "hours": 1
+     }
+    },
+    {
+     "action": "light.turn_off",
+     "target": {
+      "entity_id": "light.bed_light"
+     }
+    }
+   ]
+  },
+  "blueprint_inputs": null,
+  "context": {
+   "id": "01MBASQEDHB8RB5H46T00CKG28",
+   "parent_id": "01MBASQECSHA8WAS7Q0ED81E0G",
+   "user_id": null
+  }
+ }
+]

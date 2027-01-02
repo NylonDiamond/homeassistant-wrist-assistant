@@ -74,6 +74,7 @@ from .const import (
     MUSIC_BRING_CAPABILITY,
     PUT_BACK_CAPABILITY,
     REWIND_CAPABILITY,
+    AUTOMATION_RUNS_CAPABILITY,
     HOME_CHECK_CAPABILITY,
     LIGHT_COLOR_CAPABILITY,
     LIVE_PAGES_CAPABILITY,
@@ -1605,6 +1606,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     entry.async_on_unload(habit_book.async_start())
     # Rewind (rewind.py): reads the recorder when a map asks.
     coordinator.register_capability(REWIND_CAPABILITY)
+    # Last Runs (automation_runs.py): reads Home Assistant's traces when asked.
+    coordinator.register_capability(AUTOMATION_RUNS_CAPABILITY)
     # Routines (routine.py): a run lives in memory from its first request on.
     coordinator.register_capability(ROUTINE_RUN_CAPABILITY)
     # Home Check (home_check.py): reads the registries, the recorder and the

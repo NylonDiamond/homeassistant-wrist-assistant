@@ -2637,6 +2637,19 @@ async def _op_rewind_get(ctx: _OpContext) -> Response:
     return ctx.signed_json({"ok": True, **reply})
 
 
+async def _op_automation_runs(ctx: _OpContext) -> Response:
+    """An automation's last runs in plain words: ``{entity_id}``. Reply
+    ``{"ok": true, "runs", "last_triggered"?}`` (automation_runs.py)."""
+    from .automation_runs import async_automation_runs
+    from .house import HouseError
+
+    try:
+        reply = await async_automation_runs(ctx.hass, ctx.payload.get("entity_id"), ctx.user_id)
+    except HouseError as err:
+        return _house_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
 async def _op_routine_run(ctx: _OpContext) -> Response:
     """Runs a routine tile's steps here: ``{run, type?, skip?, heat?, with?,
     wait?}``. Reply ``{"ok": true, "run", "type", "rev", "done", "undone",
@@ -9516,6 +9529,7 @@ _OP_HANDLERS: dict[str, Any] = {
     "vacuum_part_reset": _op_vacuum_part_reset,
     "vacuum_map": _op_vacuum_map,
     # Leaving and Hush (house.py).
+    "automation_runs": _op_automation_runs,
     "house_get": _op_house_get,
     "house_leave": _op_house_leave,
     "house_undo": _op_house_undo,
