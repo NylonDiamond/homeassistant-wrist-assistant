@@ -24,6 +24,7 @@ from .live_tiles import has_word, name_text
 MOST = 100
 MOTION_CLASSES = frozenset({"motion", "occupancy", "presence"})
 SMOKE_CLASSES = frozenset({"smoke", "gas", "carbon_monoxide"})
+LEAK_CLASSES = frozenset({"moisture"})
 MACHINES = {"washer": "Washer", "dryer": "Dryer", "dish": "Dishwasher", "oven": "Oven"}
 # What the appliance tile reads of a machine beside its own sensor.
 MACHINE_ROLES = ("state", "left", "done", "program", "power", "temperature", "door")
@@ -58,10 +59,10 @@ def wall_choices(home: Any) -> dict[str, Any]:
         "people": ids(home.people()),
         "openings": ids([*gates, *doors]),
         "locks": ids(home.locks()),
-        "leaks": ids(home.leaks()),
+        "leaks": ids(home.guards("binary_sensor", LEAK_CLASSES)),
         "motions": ids(home.of("binary_sensor", classes=MOTION_CLASSES)),
-        "smokes": ids(home.of("binary_sensor", classes=SMOKE_CLASSES)),
-        "alarms": ids(home.of("alarm_control_panel")),
+        "smokes": ids(home.guards("binary_sensor", SMOKE_CLASSES)),
+        "alarms": ids(home.guards("alarm_control_panel")),
         "machines": machines(home),
         # A timer that only serves an automation tells nobody anything.
         "timers": ids([row for row in home.timers() if not has_word(name_text(row), NOT_A_TIMER)]),
