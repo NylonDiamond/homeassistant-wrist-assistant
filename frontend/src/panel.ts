@@ -156,6 +156,7 @@ import { devicesHookStyles, renderDevicesView } from "./devices/hook.js";
 import { deviceModel } from "./devices/device-model.js";
 import type { FrontDevice, FrontPerson, FrontPlace } from "./devices/model.js";
 import { renderSettingsList, settingsListStyles } from "./devices/settings-list.js";
+import { maySetWho } from "./devices/who-model.js";
 import { homeChoiceArt, homeWatchArt } from "./home-art.js";
 import { gateVersion, nounFor, ownerIsAndroid, platformOf, generalCopy, androidHereNow } from "./device-platform.js";
 import { APP_STORE_URL, type GettingStarted, PLAY_STORE_URL, SETUP_GUIDE_URL, TROUBLESHOOTING_URL, devicesWithPages, gettingStarted } from "./getting-started.js";
@@ -21479,7 +21480,7 @@ export class WristAssistantPanel extends LitElement {
         this.pickWatch(ownerId);
         this.goTo(path);
       },
-      ...(open ? { openKey: rows.find((r) => r.on)?.key ?? "", body: html`${addresses}${screen}` } : { over: addresses }),
+      ...(open ? { openKey: rows.find((r) => r.on)?.key ?? "", body: html`${addresses}${screen}` } : { over: html`${addresses}${maySetWho(this.hass) ? html`<wa-who .hass=${this.hass} .ownerId=${ownerId}></wa-who>` : nothing}` }),
       end, notice: this.watchSettings.renderNotice(),
       closePath: devicePlacePath(this.frontPlace.owner === ownerId ? this.frontPlace : { owner: ownerId }),
       finding: this.settingsFind || searching, box: this.watchSettings.renderSearch(),
