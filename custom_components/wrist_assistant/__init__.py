@@ -65,6 +65,7 @@ from .const import (
     ANNOUNCE_CAPABILITY,
     REPORTED_CAPABILITY,
     HOUSE_LOCKUP_CAPABILITY,
+    REWIND_CAPABILITY,
     HOME_CHECK_CAPABILITY,
     LIGHT_COLOR_CAPABILITY,
     LIVE_PAGES_CAPABILITY,
@@ -1512,6 +1513,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # Lock Up (house.py): rides the house replies, and its check lists live
     # in the same Store.
     coordinator.register_capability(HOUSE_LOCKUP_CAPABILITY)
+    # Rewind (rewind.py): reads the recorder when a map asks.
+    coordinator.register_capability(REWIND_CAPABILITY)
     # Routines (routine.py): a run lives in memory from its first request on.
     coordinator.register_capability(ROUTINE_RUN_CAPABILITY)
     # Home Check (home_check.py): reads the registries, the recorder and the

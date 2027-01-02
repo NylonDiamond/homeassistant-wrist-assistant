@@ -2452,6 +2452,31 @@ async def _op_house_lock_up(ctx: _OpContext) -> Response:
     return ctx.signed_json({"ok": True, **reply})
 
 
+_REWIND_STATUS = {
+    "invalid": 400,
+    "no_history": 409,
+    "failed": 409,
+    "not_permitted": NOT_PERMITTED_STATUS,
+}
+
+
+async def _op_rewind_get(ctx: _OpContext) -> Response:
+    """How the things on the map were over one day: ``{entity_ids, day?}`` or
+    ``{entity_ids, start, end}``. Reply ``{"ok": true, "day", "time_zone",
+    "start", "end", "now", "oldest", "things", "marks", "people", "sun"}``
+    (rewind.py)."""
+    from .rewind import RewindError, async_rewind
+
+    try:
+        reply = await async_rewind(ctx.hass, ctx.payload, ctx.user_id)
+    except RewindError as err:
+        return ctx.signed_json(
+            {"ok": False, "error": err.code, "message": str(err)},
+            status=_REWIND_STATUS.get(err.code, 400),
+        )
+    return ctx.signed_json({"ok": True, **reply})
+
+
 async def _op_routine_run(ctx: _OpContext) -> Response:
     """Runs a routine tile's steps here: ``{run, type?, skip?, heat?, with?,
     wait?}``. Reply ``{"ok": true, "run", "type", "rev", "done", "undone",
@@ -9068,6 +9093,8 @@ _OP_HANDLERS: dict[str, Any] = {
     "house_rules_set": _op_house_rules_set,
     # Lock Up (house.py).
     "house_lock_up": _op_house_lock_up,
+    # Rewind (rewind.py).
+    "rewind_get": _op_rewind_get,
     "routine_run": _op_routine_run,
     "routine_get": _op_routine_get,
     "routine_undo": _op_routine_undo,
