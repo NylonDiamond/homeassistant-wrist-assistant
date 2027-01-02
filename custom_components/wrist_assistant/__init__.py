@@ -69,6 +69,8 @@ from .const import (
     ANNOUNCE_CAPABILITY,
     REPORTED_CAPABILITY,
     HOUSE_LOCKUP_CAPABILITY,
+    ROOM_FINDER_CAPABILITY,
+    MUSIC_BRING_CAPABILITY,
     PUT_BACK_CAPABILITY,
     REWIND_CAPABILITY,
     HOME_CHECK_CAPABILITY,
@@ -1550,6 +1552,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # Lock Up (house.py): rides the house replies, and its check lists live
     # in the same Store.
     coordinator.register_capability(HOUSE_LOCKUP_CAPABILITY)
+    # Which room (room_clues.py) and Bring It Here (music_bring.py): read the
+    # registries and the states when a device asks.
+    coordinator.register_capability(ROOM_FINDER_CAPABILITY)
+    coordinator.register_capability(MUSIC_BRING_CAPABILITY)
     # Put it back (put_back.py): every signed op's context is noted, and the
     # bus says each service call just before it runs, so how its things were is
     # noted in one place, whatever made the change.
