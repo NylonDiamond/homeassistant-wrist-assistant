@@ -1151,9 +1151,11 @@ class LiveActivities:
             raise LiveError("invalid", "entity_id is required")
         run = self._runs.get(entity_id)
         if token is None:
-            if run is not None and run["kind"] == KIND_ARRIVAL and payload.get("activity_id") == run.get("replaces"):
-                # The card before this one ended, not this one.
-                return
+            if run is not None and run["kind"] == KIND_ARRIVAL:
+                held = self._devices.get(device_id, {}).get("updates", {}).get(entity_id)
+                if held is None or payload.get("activity_id") != held["activity_id"]:
+                    # A card before this one ended, not this one.
+                    return
             if device_id in self._devices:
                 self._devices[device_id]["updates"].pop(entity_id, None)
             if run is not None and run["content"].get("state") != STATE_DONE:
@@ -1371,7 +1373,6 @@ class LiveActivities:
         card = arrival_id(device_id)
         now = self._hooks.now()
         device = self._devices.get(device_id)
-        held = device["updates"].get(card) if device is not None else None
         if card in self._runs:
             self._close_now(card)
         # A card left from before, with its token: this one starts anew.
@@ -1396,8 +1397,6 @@ class LiveActivities:
             "user_id": user_id,
             "device_id": device_id,
             "alert": False,
-            # The activity this one takes the place of: its end comes later.
-            "replaces": held["activity_id"] if held is not None else "",
             "attributes": {
                 "entity_id": card,
                 "kind": KIND_ARRIVAL,

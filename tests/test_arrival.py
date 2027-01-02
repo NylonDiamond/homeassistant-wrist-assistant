@@ -67,6 +67,7 @@ class Home(Env):
             states=States(self.hooks),
             auth=types.SimpleNamespace(async_get_user=get_user),
             config=types.SimpleNamespace(location_name="Maple Street"),
+            async_create_task=lambda work, name=None: asyncio.get_running_loop().create_task(work, name=name),
         )
         self.entries: dict[str, types.SimpleNamespace] = {}
         sys.modules["homeassistant.helpers.entity_registry"].async_get = lambda _hass: types.SimpleNamespace(
@@ -294,6 +295,62 @@ def test_the_end_of_the_card_before_does_not_end_the_new_one(home) -> None:
     home.hooks.sent.clear()
     home.hooks.set_state(PORCH, "off")
     assert home.hooks.sent == []
+
+
+def test_a_copy_that_ends_before_any_token_came_does_not_end_the_new_one(home) -> None:
+    home.put_start()
+    # Try It Now twice: the app ends the older of the two at once.
+    home.here(test=True)
+    home.here(test=True)
+    home.put(PHONE, kind="update", entity_id=home.card, activity_id="act-1", token=None)
+    home.put(PHONE, kind="update", entity_id=home.card, activity_id="act-2", token="dd" * 32)
+    # Also when its end comes after the new one's token.
+    home.put(PHONE, kind="update", entity_id=home.card, activity_id="act-1", token=None)
+    home.hooks.sent.clear()
+    home.hooks.set_state(PORCH, "on")
+    assert [(token, live["event"]) for _d, token, _e, _r, _p, live in home.hooks.sent] == [("dd" * 32, "update")]
+
+
+@pytest.mark.parametrize("first_hangs_up", [False, True])
+@pytest.mark.parametrize("works", [False, True])
+def test_an_ask_while_the_first_still_waits_gets_the_same_answer(home, first_hangs_up, works) -> None:
+    home.put_start()
+    home.set(on=True)
+    send = home.hooks.send
+    if not works:
+        home.hooks.results[START_TOKEN] = home.mod.SendResult(False, "Unregistered", None, True)
+
+    async def both():
+        sending, relay = asyncio.Event(), asyncio.Event()
+
+        async def slow(*args):
+            sending.set()
+            await relay.wait()
+            return await send(*args)
+
+        home.hooks.send = slow
+        first = asyncio.create_task(home.arrivals.async_here(PHONE, "u1", None, home.live))
+        await sending.wait()
+        second = asyncio.create_task(home.arrivals.async_here(PHONE, "u1", None, home.live))
+        await asyncio.sleep(0)
+        if first_hangs_up:
+            first.cancel()
+        relay.set()
+        return await asyncio.gather(first, second, return_exceptions=True)
+
+    first, second = asyncio.run(both())
+    home.hooks.drain()
+    assert second["shown"] == ("activity" if works else "alert")
+    assert ("things" in second) is not works
+    assert isinstance(first, asyncio.CancelledError) if first_hangs_up else first == second
+    assert [live["event"] for *_rest, live in home.hooks.sent] == ["start"]
+
+
+def test_a_notification_nobody_heard_of_is_told_again(home) -> None:
+    home.set(on=True)
+    first = home.here()
+    home.clock.run_due(home.clock.t + 300)
+    assert first["shown"] == "alert" and home.here() == first
 
 
 def test_a_notification_when_no_live_activity_can_start(home) -> None:
