@@ -136,6 +136,8 @@ class WristAssistantData:
     activity_contexts: Any = field(default=None)
     # Put it back (put_back.py): how things were before each signed change.
     put_back: Any = field(default=None)
+    # Habits (habits_book.py): the days kept once an admin turned it on.
+    habit_book: Any = field(default=None)
     # Doorbell (doorbell.py): who gets each doorbell's ring. None until setup
     # loads it.
     doorbells: Any = field(default=None)

@@ -161,6 +161,7 @@ from .const import (
 from .control_center_move import ControlCenterMover
 from .device_lookup import paired_device_name
 from .device_platform import general_words, is_ipad_entry
+from .habits_book import HabitBook, async_register_habits_commands
 from .home_map_store import HomeMapStore
 from .home_map_ws import async_register_home_map_commands
 from .http_actions_runner import HTTPActionRunner
@@ -1584,6 +1585,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
 
     entry.async_on_unload(hass.bus.async_listen("user_removed", _put_back_user_removed))
     coordinator.register_capability(PUT_BACK_CAPABILITY)
+    # Habits (habits_book.py): off until an admin turns it on, then one look at
+    # the recorder each night.
+    habit_book = HabitBook(hass)
+    await habit_book.async_load()
+    entry.async_on_unload(habit_book.async_start())
     # Rewind (rewind.py): reads the recorder when a map asks.
     coordinator.register_capability(REWIND_CAPABILITY)
     # Routines (routine.py): a run lives in memory from its first request on.
@@ -1802,6 +1808,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     runtime_data.tell_me_when = tell_me_when
     runtime_data.activity_contexts = activity_contexts
     runtime_data.put_back = put_back
+    runtime_data.habit_book = habit_book
     runtime_data.doorbells = doorbells
     runtime_data.live_activities = live_activities
     runtime_data.live_watts = live_watts
@@ -1866,6 +1873,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         # The family book and the photo frame, as the devices ask them (any
         # signed-in user; what only a parent changes is checked inside).
         async_register_subjects_commands(hass)
+        # What people here do by hand at about the same time (admin only).
+        async_register_habits_commands(hass)
         # A check of a camera's recordings, step by step (admin only).
         async_register_clip_check(hass)
         # The panel's client certificate import: status, put, delete, each
