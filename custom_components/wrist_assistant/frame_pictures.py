@@ -73,7 +73,7 @@ MAX_BYTES = 40 * 1024 * 1024
 # (progressive) is held whole while it is read, and so is every other kind. With
 # these limits none took over 300 MB when it was measured.
 MAX_JPEG_PIXELS = 110_000_000
-MAX_PROGRESSIVE_PIXELS = 50_000_000
+MAX_PROGRESSIVE_PIXELS = 36_000_000
 MAX_PRINT_PIXELS = 24_000_000
 MAX_PIXELS = 42_000_000
 MAX_OTHER_PIXELS = 25_000_000
