@@ -222,15 +222,12 @@ def test_a_room_counts_only_at_home() -> None:
 
 
 def test_the_sun_every_quarter_of_an_hour() -> None:
-    class Place:
-        def solar_azimuth(self, when, height):
-            return when.timestamp() / 1000
+    def place(when):
+        return 12.34, 12.34
 
-        solar_elevation = solar_azimuth
-
-    sun = rw._sun((Place(), 0), 0, DAY)
+    sun = rw._sun(place, 0, DAY)
     assert len(sun) == 97 and sun[0][0] == 0 and sun[-1][0] == DAY
-    assert len(rw._sun((Place(), 0), 0, 23 * 3600 + 60)) == 94
+    assert len(rw._sun(place, 0, 23 * 3600 + 60)) == 94
     assert rw._sun(None, 0, DAY) == []
 
 

@@ -414,17 +414,17 @@ def _states(hass: Any, start: datetime, end: datetime, entity_ids: list[str], at
     }
 
 
-def _sun(place: tuple[Any, Any] | None, start: float, end: float) -> list[list[float]]:
+def _sun(place: Callable[[datetime], tuple[float, float]] | None, start: float, end: float) -> list[list[float]]:
     """Where the sun was, every quarter of an hour: the recorder keeps none of
     it, so it is worked out."""
     if place is None:
         return []
-    location, height = place
     out: list[list[float]] = []
     at = start
     while True:
         when = datetime.fromtimestamp(at, UTC)
-        out.append([int(at), round(location.solar_azimuth(when, height), 1), round(location.solar_elevation(when, height), 1)])
+        azimuth, elevation = place(when)
+        out.append([int(at), round(azimuth, 1), round(elevation, 1)])
         if at >= end:
             return out
         at = min(at + SUN_STEP, end)
@@ -437,7 +437,7 @@ def _read(
     entity_ids: list[str],
     still: set[str],
     extra: list[str],
-    sun_place: tuple[Any, Any] | None,
+    sun_place: Callable[[datetime], tuple[float, float]] | None,
     day_end: datetime,
 ) -> tuple[dict[str, list[Row]], list[list[float]]]:
     """Everything that takes time, in the recorder's executor."""
@@ -493,11 +493,16 @@ def _areas(hass: Any) -> dict[str, tuple[str, str]]:
     return found
 
 
-def _sun_place(hass: Any) -> tuple[Any, Any] | None:
+def _sun_place(hass: Any) -> Callable[[datetime], tuple[float, float]] | None:
+    """Where the sun stands over the home at a time: azimuth and elevation."""
     try:
-        from homeassistant.helpers.sun import get_astral_location
+        from astral import Observer
+        from astral.sun import azimuth, elevation
 
-        return get_astral_location(hass)
+        # Not Home Assistant's own helper: the old one goes in 2027.7 and the
+        # new one is not in the oldest version this runs on.
+        observer = Observer(hass.config.latitude, hass.config.longitude, hass.config.elevation)
+        return lambda when: (azimuth(observer, when), elevation(observer, when))
     except Exception as err:  # noqa: BLE001 (the map then keeps the light it has)
         _LOGGER.debug("No place for the sun: %s", err)
         return None
