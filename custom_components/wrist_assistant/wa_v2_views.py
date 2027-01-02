@@ -89,7 +89,7 @@ except ImportError:
     # Earlier releases define it in the auth middleware module.
     from homeassistant.components.http.auth import async_user_not_allowed_do_auth
 
-from . import page_editor_ops, who_gate
+from . import page_editor_ops, photo_scene_ops, who_gate
 from .audio_upload import MAX_UPLOAD_SIZE, async_cleanup_clips, async_save_clip
 from .bundle_ops import (
     BundleRequestError,
@@ -9592,6 +9592,15 @@ _OP_HANDLERS: dict[str, Any] = {
     "room_forget": _op_room_forget,
     # Rewind (rewind.py).
     "rewind_get": _op_rewind_get,
+    # A photo you can control (photo_scene.py, photo_lamps.py).
+    "photo_scene_list": photo_scene_ops.op_list,
+    "photo_scene_get": photo_scene_ops.op_get,
+    "photo_scene_put": photo_scene_ops.op_put,
+    "photo_scene_picture": photo_scene_ops.op_picture,
+    "photo_scene_picture_put": photo_scene_ops.op_picture_put,
+    "photo_scene_remove": photo_scene_ops.op_remove,
+    "photo_scene_place": photo_scene_ops.op_place,
+    "photo_lamps": photo_scene_ops.op_lamps,
     "routine_run": _op_routine_run,
     "routine_get": _op_routine_get,
     "routine_undo": _op_routine_undo,

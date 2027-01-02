@@ -22,7 +22,7 @@ import { uiIcon } from "../ui-icons.js";
 import { NO_ICONS } from "../watch-pages/editor-host.js";
 import type { HomeMapDocument } from "../home-map/model.js";
 import type { WatchTemplateRender } from "../watch-pages/app-model.js";
-import { type WatchPage, isMapWatchPage, isSmartWatchPage, watchScreenPage } from "../watch-pages/model.js";
+import { type WatchPage, isMapWatchPage, isPhotoWatchPage, isSmartWatchPage, watchScreenPage } from "../watch-pages/model.js";
 import { resolvePageStyles } from "../watch-pages/page-styles.js";
 import type { OneLookPhotoLight } from "../watch-pages/one-look/glow.js";
 import {
@@ -30,6 +30,7 @@ import {
   phonePageShowsTitle,
   previewOneLook,
   renderMapPageArt,
+  renderPhotoPageArt,
   renderWatchTileFace,
   watchPreviewLayout,
   watchReflowPage,
@@ -184,6 +185,9 @@ function drawPage(input: PageRowPictureInput, width: number, iphone: boolean, lo
   };
   if (phone !== undefined && input.homeMap !== undefined && isMapWatchPage(page)) {
     return html`<span class="lr-pic ph" style=${box} aria-hidden="true">${renderMapPageArt({ ...preview, homeMap: input.homeMap }, screen.width, height / s, s)}</span>`;
+  }
+  if (isPhotoWatchPage(page)) {
+    return html`<span class="lr-pic ${iphone ? "ph" : ""}" style=${box} aria-hidden="true">${renderPhotoPageArt(preview, screen.width, height / s, s)}</span>`;
   }
   // A page from before may hold a place per kind of device (`screens`).
   const drawn = watchScreenPage(page, iphone ? "iphone" : "watch");

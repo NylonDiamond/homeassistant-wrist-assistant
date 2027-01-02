@@ -10,7 +10,7 @@
 import { deleteWatchTile, findWatchPage, sameWatchId, setWatchTilePlaces, withNewTileIds } from "./edit.js";
 import type { WatchPagesApplyOptions } from "./draft.js";
 import { fitsOnScreen } from "./fit-rows.js";
-import { type WatchPage, type WatchPageTile, type WatchPagesDocument, isMapWatchPage, isSmartWatchPage, tileEntityId, watchPageId, watchPageTiles, watchPagesOf } from "./model.js";
+import { type WatchPage, type WatchPageTile, type WatchPagesDocument, isPictureWatchPage, isSmartWatchPage, tileEntityId, watchPageId, watchPageTiles, watchPagesOf } from "./model.js";
 import { editPickedTiles } from "./multi-pick.js";
 import { type PageControl, type PageLook, pageControlChanges, pageControlOf, pageLookChanges, pageLookOf, withPageControl, withPageLook } from "./page-looks.js";
 import type { MoveDirection, MovePage, MovePlace, MoveResult, PageMove } from "./page-moves.js";
@@ -360,7 +360,7 @@ export class EditorMoves {
     const page = this.host.currentPage();
     const pageId = page === undefined ? "" : watchPageId(page);
     const nextPage = page === undefined ? undefined : findWatchPage(next, pageId);
-    if (page === undefined || nextPage === undefined || isMapWatchPage(nextPage) || isSmartWatchPage(nextPage)) return apply(next, options);
+    if (page === undefined || nextPage === undefined || isPictureWatchPage(nextPage) || isSmartWatchPage(nextPage)) return apply(next, options);
     const had = new Set(watchPageTiles(page).map((t) => moveIdOf(tileIdOf(t))));
     const added = watchPageTiles(nextPage).map(tileIdOf).filter((id) => id !== "" && !had.has(moveIdOf(id)));
     if (added.length === 0) return apply(next, options);

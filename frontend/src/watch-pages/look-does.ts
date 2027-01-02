@@ -16,7 +16,7 @@ import type { TileLook, TileLooks } from "./tile-looks.js";
  * other touch of a person's own. */
 const NO_DEVICE: ReadonlySet<string> = new Set([
   "divider", "spacer", "designer", "page", "show_page", "status_page", "point_control", "assist", "speak_message", "http_action", "macro",
-  "webhook_inbox", "house", "find", "home_map", "map", "chart", "template", "text_field", "web", "multicam",
+  "webhook_inbox", "house", "find", "home_map", "photo_scene", "map", "chart", "template", "text_field", "web", "multicam",
 ]);
 
 /** A tile whose tap, hold and slides a person can pick. */

@@ -42,6 +42,7 @@ describe("tile-devices.json", () => {
     expect(Object.keys(TABLE.kinds)).toHaveLength(72);
     expect(TABLE.kinds.house).toEqual(BOTH);
     expect(TABLE.kinds.home_map).toEqual(BOTH);
+    expect(TABLE.kinds.photo_scene).toEqual(BOTH);
     expect(TABLE.kinds.designer).toEqual(BOTH);
   });
 

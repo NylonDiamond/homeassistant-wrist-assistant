@@ -264,6 +264,7 @@ export function watchTileSettingsSections(tile: WatchPageTile, states?: WatchSpe
   // A Home map tile: its Map card first (floor, room and how the map is
   // drawn), as Target, then the look and when it shows. No Action: a tap
   // opens the full map.
+  if (kind === "photo_scene") return ["visibility"];
   if (kind === "home_map") return ["target", "icon", "text", "border", "visibility", "background"];
   // A Designer tile draws its own design, so its card (the design, its size
   // and budget) and when it shows are all it has. No Action: only its tap

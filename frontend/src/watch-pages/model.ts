@@ -165,6 +165,27 @@ export function isMapWatchPage(page: WatchPage): boolean {
   return page[WATCH_MAP_PAGE_KEY] === true && watchMapPageTile(page) !== undefined;
 }
 
+/** The page key that makes a photo page (`page-keys.json`), written only
+ * while true. */
+export const WATCH_PHOTO_PAGE_KEY = "photoPage";
+
+/** A page's first photo you can control (`photo_scene.<scene id>`). */
+export function watchPhotoPageTile(page: WatchPage): WatchPageTile | undefined {
+  return watchPageTiles(page).find((t) => tileKind(tileEntityId(t)) === "photo_scene");
+}
+
+/** A photo page: `photoPage` is true and the page has a photo you can
+ * control, which every device draws over the whole page. */
+export function isPhotoWatchPage(page: WatchPage): boolean {
+  return page[WATCH_PHOTO_PAGE_KEY] === true && watchPhotoPageTile(page) !== undefined;
+}
+
+/** A page that is one picture, a map or a photo: drawn, never edited as
+ * tiles. */
+export function isPictureWatchPage(page: WatchPage): boolean {
+  return isMapWatchPage(page) || isPhotoWatchPage(page);
+}
+
 // ── tile kinds ─────────────────────────────────────────────────────────────
 
 export function tileEntityId(tile: WatchPageTile): string {
@@ -210,6 +231,7 @@ export const VIRTUAL_TILE_KINDS: Readonly<Record<string, string>> = {
   text_field: "Text field",
   web: "Web card",
   home_map: "Home map",
+  photo_scene: "Photo you can control",
   live: "Live tile",
 };
 
