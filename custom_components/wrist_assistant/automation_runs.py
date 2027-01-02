@@ -1076,6 +1076,8 @@ def _names(hass: Any, may_read: Callable[[str], bool], runs_by_context: Mapping[
     from homeassistant.helpers import entity_registry as er
     from homeassistant.util import dt as dt_util
 
+    from .device_lookup import every_device
+
     areas, devices, entities = ar.async_get(hass), dr.async_get(hass), er.async_get(hass)
 
     def entity(entity_id: str) -> str | None:
@@ -1162,7 +1164,7 @@ def _names(hass: Any, may_read: Callable[[str], bool], runs_by_context: Mapping[
         things += [(one.name, partial(may_read_area, one.id)) for one in areas.async_list_areas()]
         things += [
             (_plain(one.name_by_user) or _plain(one.name), partial(may_read_device, one.id))
-            for one in devices.devices.values()
+            for one in every_device(devices)
         ]
         return Private(may_read, things)
 
