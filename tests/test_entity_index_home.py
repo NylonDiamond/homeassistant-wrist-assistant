@@ -72,12 +72,15 @@ def test_the_list_follows_the_home(tmp_path):
             rows = {row[0]: row for row in first["entities"]}
             assert rows["switch.heater"][1:3] == ["Heater", ""]
             assert rows["scene.evening"][1] == "Evening"
-            assert await ei.async_entity_index(hass, first["hash"], None) == {"unchanged": True}
+            assert await ei.async_entity_index(hass, first["hash"], None) == {"unchanged": True, "on": []}
+            assert first["on"] == []
 
             # A state is no change of the home.
             hass.states.async_set("input_boolean.a", "on", hass.states.get("input_boolean.a").attributes)
+            hass.states.async_set("switch.heater", "on", hass.states.get("switch.heater").attributes)
             await hass.async_block_till_done()
             assert hass.data[ei.DATA_KEY] is not None
+            assert await ei.async_entity_index(hass, first["hash"], None) == {"unchanged": True, "on": ["switch.heater"]}
 
             kitchen = ar.async_get(hass).async_create("Kitchen")
             er.async_get(hass).async_update_entity("switch.heater", name="Kettle", area_id=kitchen.id)
@@ -91,15 +94,18 @@ def test_the_list_follows_the_home(tmp_path):
             third = await ei.async_entity_index(hass, second["hash"], None)
             assert "input_boolean.a" not in [row[0] for row in third["entities"]]
 
-            # Somebody who may read one thing only. The first user is the owner.
+            # Somebody who may read one thing only, and no room but its own. The first user is the owner.
+            ar.async_get(hass).async_create("Attic")
+            await hass.async_block_till_done()
             await hass.auth.async_create_user("Ann")
             group = {"id": "one", "name": "One", "policy": {"entities": {"entity_ids": {"switch.heater": {"read": True}}}}}
             hass.auth._store._groups["one"] = Group(**group)
             user = await hass.auth.async_create_user("Kid", group_ids=["one"])
             mine = await ei.async_entity_index(hass, None, user.id)
             assert [row[0] for row in mine["entities"]] == ["switch.heater"]
+            assert mine["areas"] == [{"id": kitchen.id, "name": "Kitchen"}]
             assert mine["hash"] != third["hash"]
-            assert await ei.async_entity_index(hass, mine["hash"], user.id) == {"unchanged": True}
+            assert (await ei.async_entity_index(hass, mine["hash"], user.id)).get("unchanged") is True
 
             stop()
             assert ei.DATA_KEY not in hass.data
