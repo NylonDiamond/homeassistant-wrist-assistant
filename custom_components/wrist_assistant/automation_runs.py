@@ -68,6 +68,8 @@ class Names:
     clock: Callable[[float], str] = lambda _when: ""
     # The automation or script whose run has this context, by name.
     run_of: Callable[[str], str | None] = lambda _context_id: None
+    # A text without the things this user may not read.
+    without_private: Callable[[str], str] = lambda text: text
 
 
 # ── small helpers ─────────────────────────────────────────────────────
@@ -764,19 +766,32 @@ _SAID_NOTHING = "Home Assistant gave no reason"
 # The raw things a trace's variables hold, none of which is ever shown.
 _NOT_SECRET = frozenset({"this", "trigger", "context", "repeat", "wait"})
 _TOKEN = re.compile(r"(?<![\w.])(?=[\w\-.=+/]*\d)[\w\-.=+/]{20,}")
+_ID_IN_TEXT = re.compile(r"\b[a-z_]+\.[a-z0-9_]+\b")
 _ADDRESS = re.compile(r"[a-z][a-z0-9+.\-]*://\S+", re.IGNORECASE)
 
 
-def error_words(error: str | None, hidden: Iterable[str] = ()) -> str:
+def without_private(text: str, may_read: Callable[[str], bool], things: Iterable[tuple[str, str | None]]) -> str:
+    """``text`` with the ids and the names of things a person may not read
+    replaced. ``things``: every entity and its name."""
+    names = {name for entity_id, name in things if name and not may_read(entity_id)}
+    for name in sorted(names, key=len, reverse=True):
+        text = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", SOMETHING, text, flags=re.IGNORECASE)
+    return _ID_IN_TEXT.sub(lambda found: found[0] if may_read(found[0]) else SOMETHING, text)
+
+
+def error_words(
+    error: str | None, hidden: Iterable[str] = (), private: Callable[[str], str] = lambda text: text
+) -> str:
     """Home Assistant's own words, without what was sent: no template, no
-    address, no token and none of the ``hidden`` texts."""
+    address, no token and none of the ``hidden`` texts. ``private`` takes out
+    what this person may not read."""
     if not error or not error.strip():
         return _SAID_NOTHING
     if "template" in error.lower() or "{{" in error or "{%" in error:
         return "A template in it has an error"
     if error.strip() == "TimeoutError":
         return "It waited too long"
-    text = " ".join(error.split())
+    text = private(" ".join(error.split()))
     for secret in sorted(hidden, key=len, reverse=True):
         text = text.replace(secret, "…")
     text = _ADDRESS.sub("an address", text)
@@ -886,7 +901,7 @@ def _result_of(trace: Mapping[str, Any], names: Names) -> tuple[str, str | None]
         last = next((path for path in reversed(list(paths)) if path.startswith("action") and _error(trace, path)), None)
         error = _error(trace, last) if last is not None else None
     if error is not None or how == "error":
-        return FAILED, error_words(error, hidden_texts(trace))
+        return FAILED, error_words(error, hidden_texts(trace), names.without_private)
     if how == "failed_conditions" or (how is None and not any(path.startswith("action") for path in paths)):
         for index, config in enumerate(_list(_get(_map(trace.get("config")), "conditions", "condition"))):
             path = f"condition/{index}"
@@ -1053,6 +1068,11 @@ def _names(hass: Any, may_read: Callable[[str], bool], runs_by_context: Mapping[
             found = entities.async_get_entity_id(domain, domain, item_id) or key
         return entity(found) if found is not None else None
 
+    def private(text: str) -> str:
+        things = ((state.entity_id, _plain(state.attributes.get("friendly_name"))) for state in hass.states.async_all())
+        return without_private(text, may_read, things)
+
     return Names(
-        entity=entity, device_class=device_class, area_of=area_of, area=area, device=device, clock=clock, run_of=run_of
+        entity=entity, device_class=device_class, area_of=area_of, area=area, device=device, clock=clock,
+        run_of=run_of, without_private=private,
     )

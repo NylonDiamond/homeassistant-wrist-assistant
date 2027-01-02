@@ -316,6 +316,22 @@ def test_a_broken_trace_says_little_and_does_not_fail() -> None:
     assert ar.build_run({}, _names()) is None
 
 
+def test_an_error_does_not_name_a_thing_this_person_may_not_read() -> None:
+    private = "lock.safe"
+    things = [("lock.safe", "Wall Safe"), ("light.hall", "Hall"), ("sensor.x", None)]
+
+    def words(error: str) -> str:
+        names = _names(without_private=lambda text: ar.without_private(text, lambda item: item != private, things))
+        trace = _trace("night_noservice")
+        trace["error"] = error
+        return ar.build_run(trace, names)["detail"]
+
+    assert words("Entity lock.safe does not support this") == "Entity something does not support this"
+    assert words("Could not open 'Wall Safe' (lock.safe).") == "Could not open 'something' (something)."
+    assert words("No answer from light.hall, Hall, lock.safer") == "No answer from light.hall, Hall, lock.safer"
+    assert words("Action notify.not_there not found") == "Action notify.not_there not found"
+
+
 # ── on a Home Assistant ───────────────────────────────────────────────
 
 
