@@ -33,7 +33,7 @@ import {
   watchMediaPlayersFromHass,
 } from "./tile-new.js";
 import { liveEntityOf, liveFoundRoles } from "./live-home.js";
-import { LIVE_FACES, type LiveFace, liveFace, liveFaceFits, liveFacesWithoutEntity, liveIsLook, liveIsSubject } from "./live-tiles.js";
+import { LIVE_FACES, type LiveFace, PAD_FACES, liveFace, liveFaceFits, liveFacesWithoutEntity, liveIsLook, liveIsSubject } from "./live-tiles.js";
 import { VIRTUAL_TILE_KINDS, tileKindPlural } from "./model.js";
 import { generalCopy } from "../device-platform.js";
 
@@ -377,7 +377,7 @@ const LIVE_GROUPS: readonly { key: WatchLiveGroupKey; boards: readonly number[];
   { key: "safety", boards: [7, 18, 47] },
   { key: "energy", boards: [21, 48] },
   { key: "sky", boards: [49], faces: ["sunpath"] },
-  { key: "time", boards: [37, 50] },
+  { key: "time", boards: [37, 50], faces: ["weekboard"] },
   { key: "things", boards: [22, 33, 38, 51] },
   { key: "any", boards: [52], faces: ["count", "head"] },
 ];
@@ -388,7 +388,9 @@ export function watchLiveGroupOf(face: Pick<LiveFace, "id" | "board">): WatchLiv
 }
 
 function liveGroups(): { key: WatchAddGroupKey; cards: readonly WatchAddCardKey[] }[] {
-  const all = liveFacesWithoutEntity();
+  // Those of an iPad's page too that have a device: one looks for the week
+  // board by its name, not under a calendar.
+  const all = [...PAD_FACES.filter((face) => !face.fits.some((fit) => fit.none)), ...liveFacesWithoutEntity()];
   return LIVE_GROUPS.map(({ key }) => ({ key, cards: all.filter((face) => watchLiveGroupOf(face) === key).map((face): WatchLiveCardKey => `live:${face.id}`) }));
 }
 

@@ -19,6 +19,15 @@ from .widget_secret_store import (
 )
 
 
+@callback
+def _follow_pads(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
+    """Whether an iPad charges and is used (pad_show.py). Imported here, as the tests
+    load this module without the rest."""
+    from .pad_show_entities import BINARY_SENSORS, async_follow
+
+    async_follow(hass, entry, "binary_sensor", BINARY_SENSORS, async_add_entities)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: WristAssistantConfigEntry,
@@ -40,6 +49,8 @@ async def async_setup_entry(
     # sensors now cover the same ground more accurately. Sweep the stale registry
     # entries so they don't linger as unavailable for users on upgrade.
     _remove_stale_entities(hass, entry, suffix="_sync_status")
+
+    _follow_pads(hass, entry, async_add_entities)
 
     # Push-token presence, one sensor per device. Lives in the secret store
     # loop because the device entity is created the moment its secret registers

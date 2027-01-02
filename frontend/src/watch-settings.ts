@@ -91,7 +91,7 @@ export interface CatalogSetting {
    * `["ipad"]` rows are its own (wall mode, `PAD_BEHAVIOR_KEYS`).
    * Optional for a catalog built in a test. */
   devices?: readonly CatalogDevice[];
-  type: "bool" | "enum" | "color" | "entity" | "number" | "time" | "domains" | "motionGestures";
+  type: "bool" | "enum" | "color" | "entity" | "number" | "time" | "media" | "domains" | "motionGestures";
   label: string;
   help?: string;
   /** What the watch does when the key is absent. "" for an `entity` or
@@ -234,6 +234,7 @@ export function settingValue(setting: CatalogSetting, document: BehaviorDocument
       return typeof raw === "string" ? raw.trim() : setting.default;
     }
     case "entity":
+    case "media":
       return typeof raw === "string" ? raw.trim() : setting.default;
   }
 }
@@ -524,7 +525,7 @@ export function buildSaveDocument(
   for (const [key, value] of edits) {
     const setting = byKey.get(key);
     if (setting === undefined) continue;
-    if (setting.type === "entity" && typeof value === "string" && value.trim() === "") {
+    if ((setting.type === "entity" || setting.type === "media") && typeof value === "string" && value.trim() === "") {
       delete out[key];
     } else if (setting.type === "color" && typeof value === "string") {
       const color = normalizeColor(value);

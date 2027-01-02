@@ -163,7 +163,7 @@ export function watchTileKeyDefault(key: string): unknown {
 
 const HEX_COLOR = /^#?[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?$/;
 
-function colorAccepted(value: unknown, empty: boolean): boolean {
+export function colorAccepted(value: unknown, empty: boolean): boolean {
   if (typeof value !== "string") return false;
   if (value === "") return empty;
   if (value === "#RAINBOW" || HEX_COLOR.test(value)) return true;

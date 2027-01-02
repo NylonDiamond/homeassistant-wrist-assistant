@@ -147,7 +147,7 @@ _OPENS_AT_THE_END = re.compile(
 _STATE_WORDS = ("state", "status", "job", "operation")
 # What a timer for food is called.
 COOKS = ("dinner", "kitchen", "cooking", "cook", "oven", "pasta", "rice", "egg", "eggs", "pizza", "food", "stove", "tea")
-_NOT_A_TIMER = ("motion", "light", "lights", "delay", "irrigation", "sprinkler", "automation", "occupancy", "presence")
+NOT_A_TIMER = ("motion", "light", "lights", "delay", "irrigation", "sprinkler", "automation", "occupancy", "presence")
 # The keys of the Energy settings' battery that name a sensor of it: in total, or
 # per direction (Home Assistant 2026.12).
 _BATTERY_METERS = (
@@ -286,6 +286,21 @@ class Home:
         if len(domains) > 1:
             found.sort(key=lambda one: one[0])
         return [row for _, row in found]
+
+    def guards(self, domain: str, classes: Collection[str] | None = None) -> list[Row]:
+        """:meth:`of`, for what may cry for help: also those whose
+        integration is not loaded yet, as while Home Assistant starts. They
+        come last, and never a car's."""
+        cars = {car["device"] for car in self.cars}
+        asleep = [
+            row
+            for row in self.all
+            if row["attributes"].get("restored") is True
+            and _kind(row, (domain,))
+            and (classes is None or (row["device_class"] or "") in classes)
+            and row.get("device_id") not in cars
+        ]
+        return [*self.of(domain, classes=classes), *sorted(asleep, key=lambda row: (row["name"].casefold(), row["id"]))]
 
     def by_room(self, rows: Iterable[Row]) -> list[Row]:
         """The rows of the busiest room first, those in no room last."""
@@ -773,7 +788,7 @@ class Home:
         """The timers a cook sets; those that only serve an automation when
         there are no others. One that runs comes first, then a paused one."""
         rows = sorted(self.of("timer"), key=lambda row: {"active": 0, "paused": 1}.get(row["state"], 2))
-        return [row for row in rows if not has_word(name_text(row), _NOT_A_TIMER)] or rows
+        return [row for row in rows if not has_word(name_text(row), NOT_A_TIMER)] or rows
 
     def cook_timers(self) -> list[Row]:
         """The timers for a kitchen: the one for the pasta before the one that

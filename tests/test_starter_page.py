@@ -60,6 +60,8 @@ _NAMES = (
     "_held_page",
     "_starter_page_states",
     "_starter_page_made",
+    "_starter_pad_page",
+    "_starter_small_page",
     "_op_starter_page_make",
     "_starter_page_on_watch",
     "_own_items_only",
@@ -290,6 +292,10 @@ def _ops(loaded: Any, home: _Home, clock: _Clock) -> dict[str, Any]:
         "tile_count": sp.tile_count,
         "tile_entity_ids": sp.tile_entity_ids,
         "tile_state": sp.tile_state,
+        "PAD_TILE_ATTRIBUTES": sp.PAD_TILE_ATTRIBUTES,
+        "fills_pad": sp.fills_pad,
+        "named_entity_ids": sp.named_entity_ids,
+        "is_pad_page": loaded.library.is_pad_page,
         "device_may_take_item": _real_device_may_take_item(),
     }
     exec(code, namespace)  # noqa: S102
@@ -1031,6 +1037,85 @@ def test_setup_advertises_the_capability_last() -> None:
     assert lines.index("coordinator.register_capability(STARTER_PAGE_CAPABILITY)") == lines.index(
         "coordinator.register_capability(DEVICE_PLATFORMS_CAPABILITY)"
     ) + 1
+
+
+def _pad(env, page: Any) -> list[dict[str, Any]]:
+    """The signer is an iPad, and ``page`` is what Home Assistant lays out for
+    it. What was asked for comes back."""
+    asked: list[dict[str, Any]] = []
+
+    class ReadyPageError(Exception):
+        pass
+
+    def build(_hass: Any, kind: str, page_id: str, _new_id: Any, **more: Any) -> dict[str, Any]:
+        asked.append({"kind": kind, **more})
+        if page is None:
+            raise ReadyPageError("empty")
+        return {**copy.deepcopy(page), "id": page_id}
+
+    env.secrets.entries[IPHONE].form = "ipad"
+    env.pages._is_ipad = lambda owner: getattr(env.secrets.get(owner), "form", None) == "ipad"
+    env.ops.update(build_ready_page=build, ReadyPageError=ReadyPageError, device_draws_subjects=lambda *_: True)
+    return asked
+
+
+def _pad_home(count: int) -> dict[str, Any]:
+    tiles = [
+        {"id": f"AAAAAAAA-0000-4000-8000-0000000001{at:02d}", "entityId": "live.room", "gridCol": 12 * (at % 3), "gridRow": 7 * (at // 3),
+         "colSpan": 12, "rowSpan": 7, "room": {"lights": ["light.lamp"], "name": "Lamp"}}
+        for at in range(count)
+    ]
+    return {"name": "Home", "columns": 36, "items": tiles}
+
+
+def test_an_ipad_gets_the_home_page_that_fills_it(env) -> None:
+    asked = _pad(env, _pad_home(6))
+    reply = make(env, {"device_kind": "ipad"})
+    assert reply.status == 200 and reply.body["made"] is True
+    assert reply.body["page"]["columns"] == 36 and len(reply.body["page"]["items"]) == 6
+    assert asked[0]["kind"] == "home" and asked[0]["device_kind"] == "ipad"
+    # A live tile names its lights in a key of its own.
+    assert list(reply.body["states"]) == ["light.lamp"]
+    assert "effect_list" not in reply.body["states"]["light.lamp"]["attributes"]
+    again = make(env, {"device_kind": "ipad"})
+    assert again.body["page_id"] == reply.body["page_id"] and len(asked) == 1
+
+
+@pytest.mark.parametrize("tiles", [None, 0, 3])
+def test_an_ipad_in_a_home_with_too_little_gets_an_iphones_page(env, tiles) -> None:
+    _pad(env, None if tiles is None else _pad_home(tiles))
+    reply = make(env, {"device_kind": "ipad"})
+    assert reply.body["made"] is True
+    assert "columns" not in reply.body["page"] and _headers(reply.body["page"]) == ["Living Room", "Other"]
+
+
+def test_without_the_word_an_ipad_gets_what_it_knows(env) -> None:
+    asked = _pad(env, _pad_home(6))
+    assert "columns" not in make(env).body["page"] and asked == []
+
+
+def test_an_iphone_gets_no_ipads_page(env) -> None:
+    reply = make(env, {"device_kind": "ipad"})
+    assert (reply.status, reply.body["error"]) == (409, "wrong_kind")
+    assert record(env) is None
+
+
+def test_a_watch_set_up_with_an_ipad_gets_a_page_it_can_show(env) -> None:
+    _pad(env, _pad_home(6))
+    page_id = make(env, {"device_kind": "ipad"}).body["page_id"]
+    ask = {"watch_id": WATCH, "page_id": page_id}
+    assert make(env, ask).body["made"] is True
+    page = record(env, WATCH).document["pages"][0]
+    assert "columns" not in page and _headers(page) == ["Living Room", "Other"]
+    again = make(env, ask)
+    assert again.body["made"] is True and len(record(env, WATCH).document["pages"]) == 1
+
+
+def test_an_ipad_with_pages_is_left_alone(env) -> None:
+    asked = _pad(env, _pad_home(6))
+    put(env, IPHONE, _own_pages())
+    assert make(env, {"device_kind": "ipad"}).body == {"ok": True, "made": False, "reason": "has_pages"}
+    assert asked == []
 
 
 def test_the_runtime_data_keeps_the_pages_made() -> None:

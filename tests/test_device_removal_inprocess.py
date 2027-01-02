@@ -279,6 +279,7 @@ def _namespace_for(module: str, registry: _EntityRegistry) -> dict[str, Any]:
         for name in names
         if name.endswith(("Sensor", "Text"))
     }
+    namespace["_follow_pads"] = lambda *_: None
     namespace.update(
         DOMAIN=DOMAIN,
         DEVICE_KIND_IPHONE="iphone",

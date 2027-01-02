@@ -714,6 +714,15 @@
       "description": "Lock the doors, close the garage and arm the alarm, after a look at what is open"
     },
     {
+      "raw": "putBack",
+      "label": "Put Back",
+      "category": "quickAction",
+      "icon": "arrow.uturn.backward",
+      "color": "#FF9F0A",
+      "requiresPremium": false,
+      "description": "Name the last change you made, with a button that takes it back"
+    },
+    {
       "raw": "remoteTogglePower",
       "label": "Power Toggle",
       "category": "remote",
@@ -1045,7 +1054,7 @@
     },
     {
       "category": "quickAction",
-      "actions": ["assist", "ttsMenu", "speakMessage", "broadcast", "leaving", "hush", "lockUp", "triggerEntity", "runHTTPAction"]
+      "actions": ["assist", "ttsMenu", "speakMessage", "broadcast", "leaving", "hush", "lockUp", "putBack", "triggerEntity", "runHTTPAction"]
     },
     {
       "category": "information",

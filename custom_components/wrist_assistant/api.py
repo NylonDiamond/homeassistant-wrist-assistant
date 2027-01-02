@@ -758,6 +758,9 @@ class DeltaCoordinator:
         # timers are.
         self._family_book: Any | None = None
         self._family_book_sent: dict[str, int] = {}
+        # What the home shows on an iPad (pad_show.py) rides the replies to that
+        # iPad as `pad_show` until it answers. None until setup attaches it.
+        self._pad_show: Any | None = None
         # Live watts (live_watts.py): what each linked plug, light or fan
         # draws rides every reply with a body as `watts`, and a power
         # sensor's change wakes only the devices subscribed to its switch,
@@ -1209,6 +1212,7 @@ class DeltaCoordinator:
             or self._timers_behind(watch_id)
             or self._favorites_behind(watch_id)
             or self._family_book_behind(watch_id)
+            or self._pad_show_due(watch_id)
             or self._alerts_behind(watch_id)
             or (self._live_watts is not None and self._live_watts.wake_due(watch_id))
             or self._client_certificate_behind(watch_id, held)
@@ -1393,6 +1397,18 @@ class DeltaCoordinator:
         which answers at once with the new number."""
         for watch_id in list(self._waiters):
             self.wake_watch(watch_id, renotify=False)
+
+    # ── what the home shows on an iPad ────────────────────────────────
+
+    @callback
+    def attach_pad_show(self, pad_show: Any) -> None:
+        """Wire it in: what waits for an iPad rides the replies to it, and
+        wakes its poll and no other."""
+        self._pad_show = pad_show
+        pad_show.bind(is_polling=self.is_polling, wake=self.wake_watch)
+
+    def _pad_show_due(self, watch_id: str) -> bool:
+        return self._pad_show is not None and self._pad_show.is_due(watch_id)
 
     # ── live watts on the poll ────────────────────────────────────────
 
@@ -1875,6 +1891,8 @@ class DeltaCoordinator:
         self._addresses_sent.pop(watch_id, None)
         self._move_wait_sent.pop(watch_id, None)
         self._held_repeated.pop(watch_id, None)
+        if self._pad_show is not None:
+            self._pad_show.forget(watch_id)
         # A device paired again under the same id is a first sync again.
         self._first_sync_logged.discard(watch_id)
         self._whole_held.pop(watch_id, None)
@@ -2026,6 +2044,8 @@ class DeltaCoordinator:
         holds and ``epoch`` the epoch its cursor came from; both are read
         only on a lean poll.
         """
+        if self._pad_show is not None:
+            self._pad_show.poll_begins(watch_id)
         # A device removed while its request was in flight: no session, no
         # stamps, no body.
         if self._device_known is not None and not self._device_known(watch_id):
@@ -2131,6 +2151,9 @@ class DeltaCoordinator:
             # Lean replies too: the poll does not say which one it holds.
             body["family_book"] = int(book.rev)
             self._family_book_sent[watch_id] = int(book.rev)
+        if self._pad_show is not None:
+            # Lean replies too.
+            self._pad_show.stamp(watch_id, body)
         live_watts = self._live_watts
         session = self._sessions.get(watch_id)
         if live_watts is not None and session is not None:
@@ -2767,7 +2790,11 @@ class DeltaCoordinator:
 
                 # Let the rest of a burst land before collecting, inside the
                 # poll's own window. Wakes during the pause are collected now.
-                pause = min(WAKE_COALESCE_SECONDS, deadline - self.hass.loop.time())
+                # Not for what the home shows on an iPad: somebody waits for it.
+                pause = min(
+                    0 if self._pad_show_due(watch_id) else WAKE_COALESCE_SECONDS,
+                    deadline - self.hass.loop.time(),
+                )
                 if pause > 0:
                     await asyncio.sleep(pause)
                     if not owns():

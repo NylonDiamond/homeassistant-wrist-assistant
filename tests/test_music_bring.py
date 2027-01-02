@@ -119,6 +119,8 @@ class Home:
     def __init__(self, music, monkeypatch, players, act):
         self.all = {one["entity_id"]: one for one in players}
         self.calls = []
+        self.tasks = []
+        self.contexts = []
         self.act = act
         self.data = {}
         self.listeners = []
@@ -153,16 +155,18 @@ class Home:
 
     async def call(self, domain, service, data, blocking, context):
         self.calls.append((service, data["entity_id"].split(".")[1]))
+        self.tasks.append(asyncio.current_task())
+        self.contexts.append(context)
         self.last = data
         self.act(self, service, data["entity_id"].split(".")[1])
 
     def async_create_task(self, coro, name=None):
-        return asyncio.ensure_future(coro)
+        return asyncio.get_running_loop().create_task(coro, name=name)
 
 
 def bring(music, home, source="den", target="kitchen"):
     return asyncio.run(
-        music.async_music_bring(home, f"media_player.{source}", f"media_player.{target}", None, None)
+        music.async_music_bring(home, f"media_player.{source}", f"media_player.{target}", None, "the op's")
     )
 
 
@@ -202,6 +206,10 @@ def test_a_join_lets_the_old_one_go_and_keeps_the_others(music, monkeypatch):
     assert bring(music, home) == {"playing": True}
     assert home.group == ["media_player.hall", "media_player.kitchen"]
     assert home.calls == [("join", "den"), ("unjoin", "den")]
+    # Put It Back takes each call for this op's: one context, a named task for each.
+    assert home.contexts == ["the op's"] * 2
+    assert len(set(home.tasks)) == 2
+    assert all(task.get_name().startswith("wrist_assistant_") for task in home.tasks)
 
 
 def test_a_group_that_dies_without_its_leader_plays_on_there(music, monkeypatch):

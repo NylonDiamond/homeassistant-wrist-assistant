@@ -83,6 +83,7 @@ import { type UiIconName, uiIcon } from "./ui-icons.js";
 import { WATCH_SCREENS, deviceScreenPath, navigatePanel } from "./shell.js";
 import { type OtherScreen, oldNamesOf, otherScreensFor } from "./watch-settings-old-names.js";
 import { deviceKindOf } from "./version.js";
+import { PICKED_ON_IPAD, settingsOf, WallFolders } from "./wall-settings.js";
 import {
   type BehaviorDocument,
   type CatalogSection,
@@ -106,7 +107,6 @@ import {
   waitForIphoneText,
   buildSaveDocument,
   type DeviceForm,
-  catalogFor,
   catalogSettings,
   conflictRevision,
   deliveryState,
@@ -326,6 +326,9 @@ export class WatchSettings implements ReactiveController {
   ) {
     host.addController(this);
   }
+
+  /** The folders of pictures for an iPad on the wall. */
+  private readonly wallFolders = new WallFolders(() => this.host.requestUpdate());
 
   /** Whether the page is on screen. */
   get shown(): boolean {
@@ -1161,7 +1164,7 @@ export class WatchSettings implements ReactiveController {
     if (NOTIFICATION_STYLE_SECTIONS.some((s) => s.id === card)) return !this.styleUnsupported && this.styleStandIn() !== null;
     // A card with none of the device's settings (an iPhone keeps only some,
     // `catalogFor`) is left out.
-    if (WATCH_SETTINGS_CATALOG.sections.some((s) => s.id === card) && !catalogFor(this.device, undefined, this.platform, this.form).some((s) => s.id === card)) return false;
+    if (WATCH_SETTINGS_CATALOG.sections.some((s) => s.id === card) && !settingsOf(this.device, this.platform, this.form).some((s) => s.id === card)) return false;
     return this.behaviorStandIn() !== null;
   }
 
@@ -1224,7 +1227,7 @@ export class WatchSettings implements ReactiveController {
       if (g !== undefined && n > 0) counts.set(g.id, (counts.get(g.id) ?? 0) + n);
     };
     const dirty = new Set(dirtyKeys(this.behaviorDocument, this.edits));
-    for (const s of catalogFor(this.device, undefined, this.platform, this.form)) add(s.id as SettingsCardId, s.settings.filter((x) => dirty.has(x.key)).length);
+    for (const s of settingsOf(this.device, this.platform, this.form)) add(s.id as SettingsCardId, s.settings.filter((x) => dirty.has(x.key)).length);
     const styleDirty = new Set(styleDirtyKeys(this.styleDocument, this.styleEdits));
     for (const s of NOTIFICATION_STYLE_SECTIONS) add(s.id, s.groups.reduce((n, g) => n + g.rows.filter((r) => styleDirty.has(r.key)).length, 0));
     add("connection", this.addressChanges);
@@ -1249,12 +1252,12 @@ export class WatchSettings implements ReactiveController {
     const behavior = this.behaviorStandIn();
     if (behavior === undefined) {
       const values = formValues(this.behaviorDocument, this.edits);
-      for (const section of catalogFor(this.device, undefined, this.platform, this.form)) {
+      for (const section of settingsOf(this.device, this.platform, this.form)) {
         const card = this.renderSection(hass, section, values, terms);
         if (card !== undefined) cards.set(section.id as SettingsCardId, card);
       }
     } else if (behavior !== null && !searching) {
-      standIn(new Set(catalogFor(this.device, undefined, this.platform, this.form).map((s) => s.id)), behavior);
+      standIn(new Set(settingsOf(this.device, this.platform, this.form).map((s) => s.id)), behavior);
     }
     // Without the behavior cards the addresses keep a Connection card of
     // their own, over the note that stands in for the rest.
@@ -1499,6 +1502,8 @@ export class WatchSettings implements ReactiveController {
     const value = values.get(setting.key) ?? settingValue(setting, undefined);
     const set = (v: SettingValue) => this.edit(setting, v);
     const helpLine = setting.help ? html`<div class="hint">${setting.help}</div>` : nothing;
+    // The iPad keeps its own photos: nothing of them is here.
+    if (setting.key === "wallPhotos" && value === "iPad") return this.renderTiles({ ...setting, help: PICKED_ON_IPAD }, "iPad", set);
     if (usesTiles(setting)) return this.renderTiles(setting, String(value), set);
     // A hand movement the words cannot show plays beside the menu.
     const demo = WATCH_SETTING_LOOK[setting.key]?.demo;
@@ -1519,6 +1524,8 @@ export class WatchSettings implements ReactiveController {
           const time = normalizeTime(v);
           if (time !== undefined) set(time);
         }, String(setting.default)));
+      case "media":
+        return this.wallFolders.render(hass, setting, String(value), this.glyph("ws-ic", settingIcon(setting), 14), set);
       case "domains":
         return this.renderDomains(setting, domainList(value), set);
       case "motionGestures":
@@ -1956,7 +1963,7 @@ export function findSettings(owner: OwnerSummary | undefined, kind: "watch" | "i
     const group = groupOfCard(card as SettingsCardId)?.id;
     if (group !== undefined && !out.has(group) && matchesSearch(terms, [label, ...oldNamesOf(key)])) out.set(group, label);
   };
-  for (const card of catalogFor(kind, undefined, platformOf(owner ?? { device_kind: kind }), owner?.form ?? undefined)) for (const s of card.settings) add(card.id, s.key, formWords(s.label, owner?.form ?? undefined));
+  for (const card of settingsOf(kind, platformOf(owner ?? { device_kind: kind }), owner?.form ?? undefined)) for (const s of card.settings) add(card.id, s.key, formWords(s.label, owner?.form ?? undefined));
   if (kind === "watch") for (const card of NOTIFICATION_STYLE_SECTIONS) for (const g of card.groups) for (const r of g.rows) add(card.id, r.key, r.label);
   return [...out].map(([group, label]) => ({ group, label }));
 }

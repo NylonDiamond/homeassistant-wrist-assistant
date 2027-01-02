@@ -287,6 +287,18 @@ export const WATCH_SETTING_LOOK: Readonly<Record<string, SettingLook>> = {
   wallShowCalendar: { icon: "calendar" },
   wallShowPeople: { icon: "person.2.fill" },
   wallShowDoors: { icon: "door.left.hand.open" },
+  wallShowNeeds: { icon: "exclamationmark.bubble.fill" },
+  wallPhotos: {
+    icon: "photo.on.rectangle.angled",
+    options: {
+      "Off": { icon: "xmark.circle" },
+      "iPad": { icon: "ipad.landscape" },
+      "Home": { icon: "house.fill" },
+    },
+  },
+  wallPhotoFolder: { icon: "folder.fill" },
+  wallPhotoEvery: { icon: "timer", options: same("timer", ["30s", "1m", "5m", "15m", "1h"]) },
+  wallFromHome: { icon: "house.fill" },
   wallDoorbell: { icon: "bell.fill" },
   wallNight: {
     icon: "moon.fill",

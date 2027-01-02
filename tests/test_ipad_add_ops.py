@@ -97,4 +97,4 @@ def test_the_capability_and_the_wiring() -> None:
     assert "register_capability(IPAD_PAGES_CAPABILITY)" in init
     assert "is_ipad=lambda owner: is_ipad_entry(widget_secret_store.get(owner))" in init
     views = base._VIEWS.read_text()
-    assert views.count('"wrong_kind": 409,') == 2
+    assert views.count('"wrong_kind": 409,') == 3

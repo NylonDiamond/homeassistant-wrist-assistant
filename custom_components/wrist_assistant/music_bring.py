@@ -241,26 +241,32 @@ async def _bring(hass: Any, source: Mapping[str, Any], target: Mapping[str, Any]
             return False
         return True
 
+    def start(domain: str, service: str, entity_id: str, **data: Any) -> asyncio.Task[bool]:
+        # Each call in a task of its own: that is how Put It Back knows every one
+        # of them for this op's (put_back.py).
+        return hass.async_create_task(
+            call(domain, service, entity_id, **data), name=f"wrist_assistant_music_bring_{service}_{entity_id}"
+        )
+
     both = [source_id, target_id]
     if way == "queue":
-        first = call(MUSIC_ASSISTANT, "transfer_queue", target_id, source_player=source_id, auto_play=True)
+        running = start(MUSIC_ASSISTANT, "transfer_queue", target_id, source_player=source_id, auto_play=True)
     else:
         group = [one for one in _members(source) if one != source_id] + [target_id]
-        first = call("media_player", "join", source_id, group_members=group)
+        running = start("media_player", "join", source_id, group_members=group)
     # The call may answer late or not at all: whether it plays here decides.
-    running = hass.async_create_task(first, name=f"wrist_assistant_music_bring_{target_id}")
     here = await _until(hass, both, is_here, ARRIVE_S)
     if not running.done():
         await asyncio.wait({running}, timeout=LEAVE_S)
 
     if here and way == "join":
-        await call("media_player", "unjoin", source_id)
+        await start("media_player", "unjoin", source_id)
         # Without its leader a group of some makers goes quiet.
         await _until(hass, both, lambda: not plays(source_id), LEAVE_S)
         here = await _until(hass, both, lambda: plays(target_id), LEAVE_S)
     if here:
         if plays(source_id):
-            await call("media_player", "media_pause", source_id)
+            await start("media_player", "media_pause", source_id)
         return True
 
     # It did not play here: the old player goes on.
@@ -268,9 +274,9 @@ async def _bring(hass: Any, source: Mapping[str, Any], target: Mapping[str, Any]
         # Out of the group again, when it got in: its own group stays as it was.
         found = hass.states.get(target_id)
         if found is not None and source_id in (found.attributes.get("group_members") or ()):
-            await call("media_player", "unjoin", target_id)
+            await start("media_player", "unjoin", target_id)
     elif not plays(source_id):
-        await call(MUSIC_ASSISTANT, "transfer_queue", source_id, source_player=target_id, auto_play=True)
+        await start(MUSIC_ASSISTANT, "transfer_queue", source_id, source_player=target_id, auto_play=True)
     if not await _until(hass, both, lambda: plays(source_id), 2.0):
-        await call("media_player", "media_play", source_id)
+        await start("media_player", "media_play", source_id)
     return False
