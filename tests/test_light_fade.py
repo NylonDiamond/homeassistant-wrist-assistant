@@ -1112,7 +1112,7 @@ def test_a_lamp_that_says_its_level_later_goes_from_there(house):
 
 @pytest.mark.parametrize("fade", [10, None])
 @pytest.mark.parametrize("is_restarted", [False, True])
-@pytest.mark.parametrize("comes", [300, 1800])
+@pytest.mark.parametrize("comes", [300, 800])
 def test_a_lamp_of_a_group_that_was_away_at_the_end_goes_off_when_it_is_back(house, fade, is_restarted, comes):
     home = house(lamps=_lamps(200, 150))
     _groups(home)
@@ -1136,7 +1136,7 @@ def test_a_lamp_of_a_group_that_was_away_at_the_end_goes_off_when_it_is_back(hou
     assert home.lamps[B].level == 255
 
 
-def test_a_lamp_that_is_back_after_an_hour_or_wanted_on_stays(house):
+def test_a_lamp_that_is_back_after_ten_minutes_or_wanted_on_stays(house):
     for is_wanted in (False, True):
         home = house(lamps=_lamps(200, 150))
         _groups(home)
@@ -1144,7 +1144,7 @@ def test_a_lamp_that_is_back_after_an_hour_or_wanted_on_stays(house):
         home.run(300)
         home.lamps[B].away = True
         home.say(B)
-        home.run(400 if is_wanted else 4000)
+        home.run(400 if is_wanted else 1000)
         if is_wanted:
             home.timers.note_call("turn_on", {"entity_id": ALL})
         home.lamps[B].away = False
@@ -1178,7 +1178,7 @@ def test_a_lamp_of_a_group_that_missed_the_off_is_asked_again(house, fade):
 
 
 @pytest.mark.parametrize("back", [3, 60])
-@pytest.mark.parametrize("after", [20, 1200])
+@pytest.mark.parametrize("after", [20, 500])
 def test_a_lamp_that_is_away_at_the_end_keeps_its_level(house, back, after):
     home = house(200)
     home.start(10)

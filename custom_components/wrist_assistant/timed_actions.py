@@ -124,7 +124,7 @@ What it should be at and whose change a report is, is in ``light_fade.py``. Here
   gives it back at once, unless it was coming up or the lamp was turned off.
 
 A lamp that was away when its group or its fade went off is turned off when it is back,
-for an hour (``late``), unless somebody turned it on.
+for ten minutes (``late``), unless somebody turned it on.
 
 The apps leave out a timer of a domain or an end they do not know.
 
@@ -298,8 +298,9 @@ _LEVEL_KEYS = frozenset(
     {"brightness", "brightness_pct", "brightness_step", "brightness_step_pct", "profile", "white", "flash"}
 )
 _PLAIN_KEYS = frozenset({"entity_id", "transition"})
-# How long a lamp that was away when its group went off is turned off once it is back.
-LATE_OFF_S = 3600
+# How long a lamp that was away when its group went off is turned off once it is back. Short: later it
+# is somebody at the wall switch, who would stand in the dark.
+LATE_OFF_S = 10 * 60
 # How far back a light's last level is looked up.
 LAST_LIGHT_DAYS = 10
 
