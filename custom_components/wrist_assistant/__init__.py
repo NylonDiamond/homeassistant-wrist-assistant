@@ -1536,7 +1536,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
                 by_hand=is_by_hand(event.context, activity_contexts.source_of(event.context.id)),
                 attrs=None if new_state is None else dict(new_state.attributes),
                 attrs_before=None if old_state is None else dict(old_state.attributes),
-                context_id=event.context.id,
             )
         )
 
@@ -1544,8 +1543,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
 
     @callback
     def _light_called(event: Event) -> None:
-        if event.data.get("domain") == "light":
-            timed_actions.note_call(event.data.get("service"), event.data.get("service_data"), event.context.id)
+        if event.data.get("domain") in ("light", "homeassistant"):
+            timed_actions.note_call(
+                event.data.get("service"),
+                event.data.get("service_data"),
+                is_timers=activity_contexts.source_of(event.context.id) == ACTIVITY_SOURCE_TIMER,
+            )
 
     entry.async_on_unload(hass.bus.async_listen(EVENT_CALL_SERVICE, _light_called))
     coordinator.register_capability(TIMED_ACTIONS_CAPABILITY)
