@@ -28,7 +28,7 @@ import {
   type WatchPageTile,
   type WatchPagesDocument,
   WATCH_SCREENS_KEY,
-  isMapWatchPage,
+  isPictureWatchPage,
   isSmartWatchPage,
   isSystemWatchPage,
   watchPageId,
@@ -149,7 +149,7 @@ function designerDesign(): Record<string, unknown> {
 /** The page added to, with no tiles: its look, theme and id. Undefined for
  * a page that takes no tiles. */
 function emptied(page: WatchPage): { document: WatchPagesDocument; pageId: string } | undefined {
-  if (isSystemWatchPage(page) || isSmartWatchPage(page) || isMapWatchPage(page)) return undefined;
+  if (isSystemWatchPage(page) || isSmartWatchPage(page) || isPictureWatchPage(page)) return undefined;
   const look: Record<string, unknown> = { ...page };
   delete look.items;
   delete look[WATCH_SCREENS_KEY];

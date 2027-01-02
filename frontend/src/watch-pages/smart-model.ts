@@ -598,13 +598,13 @@ export const AUTO_PAGE_WORDS = {
 } as const;
 
 /** Makes a page smart: the eight keys with their defaults, `items: []` and
- * `groups: []`; every other page key stays but a map page's `mapPage`.
+ * `groups: []`; every other page key stays but `mapPage` and `photoPage`.
  * Refused for a smart page. */
 export function convertToSmartPage(document: WatchPagesDocument, pageId: string): WatchPagesDocument {
   const page = listedPage(document, pageId);
   if (page === undefined || isJsonObject(page.dynamicConfig)) return document;
   // A map page's key goes with its tile: a smart page is never a map page.
-  let next: JsonObject = without(without(page, "dynamicConfig"), "mapPage");
+  let next: JsonObject = without(without(without(page, "dynamicConfig"), "mapPage"), "photoPage");
   next = withField(next, "dynamicConfig", structuredClone(WATCH_SMART_PAGE_DEFAULTS));
   next = withValue(next, "items", []);
   next = withValue(next, "groups", []);

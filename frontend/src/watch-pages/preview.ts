@@ -54,12 +54,14 @@ import {
   dividerParts,
   hasWatchPageScreens,
   isMapWatchPage,
+  isPhotoWatchPage,
   isSmartWatchPage,
   parseTileColor,
   tileClass,
   tileEntityId,
   tileGeometry,
   watchMapPageTile,
+  watchPhotoPageTile,
   watchPageTiles,
   tileInkColor,
   tileKind,
@@ -87,6 +89,7 @@ import { liveTileFaceIn } from "./live-home.js";
 import { isLiveTile } from "./live-tiles.js";
 import { type LiveDressEntry, pageDress } from "./live/dress/list.js";
 import { liveGround } from "./live/ground.js";
+import "./photo-still.js";
 import { type LiveHomeView, type LiveStillInput, liveStillDress, liveStillFits } from "./live/still.js";
 import { WATCH_TILE_DEFAULTS, watchKindColor, watchThemeRoleColors } from "./tile-new.js";
 import { watchStateDomains, watchStylingTheme } from "./tile-styling.js";
@@ -3895,6 +3898,18 @@ function designerFace(tile: WatchPageTile, width: number, height: number, box: s
 /** A symbol provider that draws nothing, for a picture handed none. */
 const NO_DESIGNER_ICONS: IconProvider = { render: () => undefined, available: () => false, names: () => [] };
 
+/** A photo you can control, its room lit as the lamps are. */
+function photoStill(tile: WatchPageTile, input: WatchPagePreviewInput, width: number, height: number, s: number): TemplateResult {
+  return html`<wa-photo-still .connection=${input.home?.connection} .sceneId=${tileEntityId(tile).slice("photo_scene.".length)}
+    .crop=${(tile as Record<string, unknown>).photoCrop} .states=${input.stateMode === "all-on" ? undefined : input.states}
+    .width=${width * s} .height=${height * s} .scale=${s}></wa-photo-still>`;
+}
+
+/** A photo page, in a box `width` by `height` points at `s` pixels a point. */
+export function renderPhotoPageArt(input: WatchPagePreviewInput, width: number, height: number, s: number): TemplateResult {
+  return html`<div class="wp-photo-page" style=${`position:absolute;left:0;top:0;width:${width * s}px;height:${height * s}px`}>${photoStill(watchPhotoPageTile(input.page)!, input, width, height, s)}</div>`;
+}
+
 function homeMapFace(tile: WatchPageTile, width: number, height: number, box: string, input: WatchPagePreviewInput, s: number, hint: string | undefined, cell = { width, height }, unit?: number): TemplateResult {
   const radius = previewTileCornerRadius(input, cell.width, cell.height, undefined, unit) * s;
   const keyed = tile as WatchPageTile & Record<string, unknown>;
@@ -4027,6 +4042,10 @@ function tileFace(
   // A Home map tile keeps its own face, its floor's plan, on both devices
   // and in either look.
   if (kind === "home_map") return homeMapFace(tile, width, height, box, input, s, titled ? hint : undefined, cell, unit);
+  if (kind === "photo_scene") {
+    const corner = previewTileCornerRadius(input, cell.width, cell.height, undefined, unit) * s;
+    return html`<div class="wp-tile wp-photo-face" style=${`${box}overflow:hidden;border-radius:${corner}px`} title=${titled ? hint : nothing}>${photoStill(stored, input, width, height, s)}</div>`;
+  }
   // A Designer tile draws its own design, on both devices and in either look.
   if (kind === DESIGNER_KIND) return designerFace(stored, width, height, box, input, s, titled ? hint : undefined, cell, unit);
   // A kind only the iPhone draws: its outline on a watch, a simple face on
@@ -4344,6 +4363,7 @@ export function renderWatchPagePreview(input: WatchPagePreviewInput): TemplateRe
   // A map page is the whole page on the iPhone; the watch draws its grid
   // with the one tile, as below.
   if (input.phone !== undefined && isMapWatchPage(page)) return renderMapPagePreview(input);
+  if (isPhotoWatchPage(page)) return renderPhotoPagePreview(input);
   // Tiles hidden while off are gone and the rest packed up, as on the watch;
   // in the all-on picture every tile is on, so none is hidden. A tile the
   // device does not draw is gone in both.
@@ -4472,6 +4492,17 @@ function renderMapPagePreview(input: WatchPagePreviewInput): TemplateResult {
     style=${`width:${screen.width * s}px;height:${screen.height * s}px;background:${homeTileGround(MAP_PAGE_PREVIEW_LOOK, s)}`}>
     ${renderMapPageArt(input, screen.width, screen.height, s)}
     ${renderPreviewPageTitle(input, page, s, topInset)}
+  </div>`);
+}
+
+/** A photo page: the photo over all of it, on both devices. */
+function renderPhotoPagePreview(input: WatchPagePreviewInput): TemplateResult {
+  const s = input.scale ?? 1.5;
+  const { page, screen } = input;
+  return renderPreviewFrame(input, s, html`<div class="wp-screen" role="img" aria-label=${`Preview of ${watchPageName(page)}: a photo you can control`}
+    style=${`width:${screen.width * s}px;height:${screen.height * s}px;background:#101010`}>
+    ${renderPhotoPageArt(input, screen.width, screen.height, s)}
+    ${renderPreviewPageTitle(input, page, s, watchPreviewTopInset(input))}
   </div>`);
 }
 
@@ -4638,7 +4669,7 @@ export function phoneScreenFoldText(pad = false): string {
  * fold. A smart page never does, nor a map page on an iPhone. With
  * `phone`, an iPhone's pages area. */
 export function watchPagePreviewScrolls(page: WatchPage, screen: { width: number; height: number }, phone = false): boolean {
-  if (isSmartWatchPage(page) || (phone && isMapWatchPage(page))) return false;
+  if (isSmartWatchPage(page) || isPhotoWatchPage(page) || (phone && isMapWatchPage(page))) return false;
   const shown = watchScreenPage(page, phone ? "iphone" : "watch");
   if (!phone) {
     const layout = watchPreviewLayout(shown, screen);

@@ -67,7 +67,7 @@ export function joinedPadPage(pages: readonly WatchPage[], options: OtherKindOpt
     }
   });
   items.sort((a, b) => Number(a.gridRow) - Number(b.gridRow) || Number(a.gridCol) - Number(b.gridCol));
-  const { mapPage: _map, slideRightAway: _slide, watchFitToScreen: _fit, ...first } = resolvePageStyles({ ...pages[0]!, items: [] });
+  const { mapPage: _map, photoPage: _photo, slideRightAway: _slide, watchFitToScreen: _fit, ...first } = resolvePageStyles({ ...pages[0]!, items: [] });
   const name = options.name?.trim();
   return { page: withKindColumns({ ...first, ...(name ? { name } : {}), groups, items, ...PAD_LOOK } as WatchPage, "ipad"), leftOut };
 }
