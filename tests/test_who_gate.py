@@ -21,8 +21,24 @@ OPENS = {"lock.front", "alarm_control_panel.house", "valve.garden", "cover.garag
 TIMERS = {"lock.front": "lock", "cover.garage": "open", "valve.garden": "off", "switch.pool_valve": "off"}
 
 
+# What is in each room; a label nobody knows cannot be told.
+THINGS = {"kitchen": ["light.a", "switch.fan"], "hall": ["climate.hall", "input_select.film", "cover.blind"],
+          "garage": ["cover.garage", "cover.blind", "light.a"], "study": ["input_select.mode", "light.a"]}
+
+
+def _things(target):
+    if target.get("entity_id") == "all":
+        return [*OPENS, "light.a", "cover.blind"]
+    rooms = target.get("area_id", ["?"])
+    return None if any(one not in THINGS for one in rooms) else [thing for one in rooms for thing in THINGS[one]]
+
+
+def _sounds(text):
+    return any(word in text.lower() for word in ("garage", "door", "open", "disarm"))
+
+
 def _gate(asked=None):
-    return gate.Gate(OPENS.__contains__, lambda: asked or {}, TIMERS.get)
+    return gate.Gate(OPENS.__contains__, lambda: asked or {}, TIMERS.get, _things, _sounds)
 
 
 def _opens(op: str, body: dict, asked=None) -> bool:
@@ -51,6 +67,37 @@ def test_every_signed_op_is_in_one_list() -> None:
     assert {op: names for op, names in counts.items() if len(names) != 1} == {}
 
 
+# The ops people run that are never looked at, each with why it can open nothing.
+# One that calls a service on a thing the device names belongs in DOORS.
+DEEDS = {
+    "a light, a shade or heating put as the home's own list says": {"comfort_pause", "comfort_resume"},
+    "locks, closes, turns off, and back": {"house_hush", "house_leave", "house_undo", "routine_run", "routine_undo"},
+    "plays, speaks or rings": {
+        "announce", "audio_upload", "camera_say", "doorbell_say", "doorbell_test", "mass_play_queue_item", "media_pick_start", "music_bring", "phone_ring",
+    },
+    "presses the reset button of a vacuum's own part": {"vacuum_part_reset"},
+    "calls nothing": {
+        "alert_cancel", "alert_subscribe", "baby_add", "baby_change", "baby_remove", "chore_check", "chore_done", "medicine_take", "reward_take",
+        "reward_undo", "stream_close", "stream_open", "stream_update", "tile_mark_set", "webrtc_candidates", "webrtc_close", "webrtc_keepalive",
+        "webrtc_offer", "who_unlock",
+    },
+}
+
+
+def test_every_deed_says_why_it_opens_nothing() -> None:
+    assert sorted(gate._DEEDS) == sorted(op for ops in DEEDS.values() for op in ops)
+
+
+def test_what_no_list_names_is_refused() -> None:
+    """An op, a domain, a service of one that is listed, and a button of a card."""
+    light = {"entity_id": "light.a"}
+    assert _opens("an_op_of_next_year", light) and _opens("live_action", {"action": "new", **light}) and _opens("camera_act", {"action": "new"})
+    for call in ("made_up.turn_on", "homeassistant.new", "group.new", "scene.new", "automation.new", "calendar.new", "camera.new", "siren.new", "lock.new", "cover.new"):
+        assert _opens("service", _service(call, **({} if call[:3] in ("sir", "cov") else light))), call
+    # Every service of these reaches only what is theirs: it is looked at by what it names.
+    assert not _opens("service", _service("light.new", "light.a")) and _opens("service", _service("light.new", "script.welcome"))
+
+
 def test_no_op_is_in_two_lists() -> None:
     assert sum(len(listed) for listed in LISTS.values()) == len(frozenset().union(*LISTS.values()))
 
@@ -68,7 +115,7 @@ def test_the_app_shuts_what_home_assistant_shuts() -> None:
     of_old_apps = {"set_snapshot_crop", "set_stream_entity", "set_snapshot_concurrency"}
     assert (gate.CHANGES & ops) - listed("changes") - of_old_apps <= listed("changedElsewhere")
     assert listed("doors") - {"webhook_button"} == gate.DOORS
-    assert listed("plain") == gate._PLAIN
+    assert listed("plain") == gate.PLAIN
 
 
 @pytest.mark.parametrize("body", [
@@ -82,10 +129,24 @@ def test_the_app_shuts_what_home_assistant_shuts() -> None:
     _service("calendar.create_event", "calendar.family"), _service("input_select.select_option", "input_select.mode"),
     _service("cover.set_cover_position", "cover.garage", service_data={"position": 50}), _service("cover.set_cover_position", "cover.garage"),
     _service("light.turn_on", "lock.front"), _service("light.turn_on", ["light.a", "lock.front"]),
+    # What is in a room counts as named.
+    _service("homeassistant.toggle", target={"area_id": ["kitchen", "garage"]}), _service("cover.open_cover", "all"),
+    _service("homeassistant.turn_on", "all"), _service("input_select.select_next", target={"area_id": "study"}),
+    _service("light.turn_on", target={"area_id": "{{ room }}"}), _service("light.turn_on", target={"area_id": 4}),
     # Which helper it is, nobody can tell.
-    *(_service(call, target={"area_id": "hall"}) for call in ("input_select.select_option", "select.select_option", "input_number.set_value", "number.set_value", "input_text.set_value", "text.set_value", "timer.start")),
+    *(_service(call, target={"label_id": "x"}) for call in ("input_select.select_option", "select.select_option", "input_number.set_value", "number.set_value", "input_text.set_value", "text.set_value", "timer.start")),
     _service("input_select.select_next", target={"label_id": "mode"}), _service("input_select.select_option", service_data={"device_id": "x"}), _service("input_text.set_value"),
     _service("remote.send_command", "remote.gate"),
+    # A code for the garage, by its words; one without a name says nothing.
+    _service("remote.send_command", "remote.tv", service_data={"device": "garage door", "command": "press"}),
+    _service("remote.send_command", "remote.tv", service_data={"device": "hall", "command": ["up", "open"]}),
+    _service("remote.send_command", "remote.tv", service_data={"command": ["b64:JgBGAJKV"]}),
+    _service("remote.turn_on", "remote.tv", service_data={"activity": "Open garage"}),
+    _service("select.select_option", "select.mode", service_data={"option": "Disarmed"}),
+    _service("media_player.play_media", "media_player.echo", service_data={"media_content_type": "custom", "media_content_id": "open the garage"}),
+    # Of these only what moves things.
+    _service("homeassistant.reload_config_entry", "light.a"), _service("homeassistant.restart"), _service("group.set", "light.a"),
+    _service("scene.apply", "light.a", service_data={"entities": {"lock.front": "unlocked"}}), _service("scene.create", "scene.film"),
     # Odd input.
     {}, {"domain": "light"}, {"domain": None, "service": "turn_on"}, _service("switch.turn_on", "{{ states.lock }}"),
     _service("switch.turn_on", {"a": 1}), _service("LOCK.UNLOCK", "LOCK.FRONT"), _service("switch.turn_on", "switch.a, cover.garage"),
@@ -102,6 +163,11 @@ def test_a_service_that_waits_for_the_pin(body) -> None:
     _service("cover.open_cover", "cover.blind"), _service("script.turn_on", "script.night"), _service("scene.turn_on", "scene.film"),
     _service("media_player.play_media", "media_player.tv"), _service("climate.set_temperature", "climate.hall"), _service("calendar.get_events", "calendar.family"),
     _service("siren.turn_off", "siren.house"), _service("switch.turn_off", "switch.pool_valve"), _service("vacuum.return_to_base", "vacuum.robo"),
+    _service("light.turn_on", target={"area_id": "garage"}), _service("cover.open_cover", target={"area_id": "hall"}), _service("homeassistant.toggle", target={"area_id": "kitchen"}),
+    _service("light.turn_off", "all"), _service("homeassistant.turn_off", ["light.a", "switch.fan"]), _service("input_select.select_next", target={"area_id": "hall"}),
+    _service("remote.send_command", "remote.tv", service_data={"device": "TV", "command": ["KEY_UP", "ok"]}), _service("remote.turn_on", "remote.tv"),
+    _service("media_player.play_media", "media_player.tv", service_data={"media_content_type": "music", "media_content_id": "open road"}),
+    _service("media_player.media_pause", target={"area_id": "hall"}), _service("fan.set_percentage", "fan.hall"), _service("notify.notify", service_data={"message": "hello"}),
     _service("todo.add_item", "todo.shopping"), _service("input_select.select_option", "input_select.film"), _service("climate.set_temperature", target={"area_id": "hall"}),
 ])
 def test_a_service_that_goes(body) -> None:
@@ -164,6 +230,15 @@ def test_what_the_tiles_ask_about_is_read_from_its_pages() -> None:
     ("remote_command", {"entity_id": "remote.gate", "action": "hold_start", "command": "up"}, True),
     ("remote_command", {"entity_id": "REMOTE.GATE", "action": "hold_start", "command": "up"}, True),
     ("remote_command", {"entity_id": "remote.gate", "action": "hold_stop"}, False),
+    ("remote_command", {"entity_id": "remote.tv", "action": "hold_start", "command": "garage_open"}, True),
+    ("remote_command", {"entity_id": "remote.tv", "action": "hold_start", "command": "b64:JgBG"}, True),
+    ("live_action", {"action": "resume", "entity_id": "timer.tea"}, False),
+    ("live_action", {"action": "resume", "entity_id": "input_select.mode"}, True),
+    ("live_action", {"action": "resume"}, True),
+    ("light_favorite_apply", {"entity_id": "light.a", "id": "x"}, False),
+    ("light_favorite_apply", {"entity_id": "cover.blind", "id": "x"}, False),
+    ("light_favorite_apply", {"entity_id": "cover.garage", "id": "x"}, True),
+    ("light_favorite_apply", {"id": "x"}, True),
     ("fire_event", {"event_type": "x"}, True),
     ("room_put_back", {}, True),
     ("an_op_of_next_year", {}, True),

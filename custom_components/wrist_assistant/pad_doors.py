@@ -16,11 +16,11 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from typing import Any
 
-from .unattended import SWITCHES, Home, _is_guard, _says_so, _started, home_of, opens, sets_off
+from .unattended import SWITCHES, Home, _is_a_lights, _named, home_of, opens, sets_off
 
 # Garages, gates and doors, as the tiles ask before they open one
-# (``TileTouches.isDoor`` in the app).
-DOOR_CLASSES = frozenset({"garage", "gate", "door"})
+# (``TileTouches.isDoor`` in the app), and a window, for a child.
+DOOR_CLASSES = frozenset({"garage", "gate", "door", "window"})
 # What runs something else: only Home Assistant knows what.
 RUNS = frozenset({"script", "scene", "automation", "button", "input_button", "group", "switch", "input_boolean"})
 ALWAYS = frozenset({"lock", "alarm_control_panel", "valve"})
@@ -29,34 +29,44 @@ LOOKED_AT = RUNS | ALWAYS | {"cover"}
 # it: a list set to "Arrived" that opens the gate. Named only where one does.
 HEARD = frozenset({
     "input_select", "input_number", "input_text", "input_datetime", "timer", "counter", "select", "number", "text",
-    "light", "fan", "climate", "humidifier", "water_heater", "media_player", "remote",
+    "light", "fan", "climate", "humidifier", "water_heater", "media_player", "remote", "date", "time", "datetime", "todo", "vacuum",
+    "lawn_mower",
 })
+# What is a lock, an alarm or a garage itself when its name says so: "House Alarm Mode".
+_BY_NAME = SWITCHES | {"input_select", "input_number", "input_text", "select", "number", "text", "remote"}
+# And what belongs to the device of one.
+_BY_DEVICE = frozenset({"switch", "select", "number", "text"})
 
 
-def is_door(home: Home, entity_id: str) -> bool:
-    """Whether to start, press or open it may open a door or end the alarm."""
+def is_door(home: Home, entity_id: str, _seen: Iterable[str] = ()) -> bool:
+    """Whether to start, press or open it may open a door or end the alarm: by
+    what it is, what is in it, what it runs and what an automation does that
+    hears it."""
+    # One set for the whole look, so groups that hold each other end it.
+    seen = _seen if isinstance(_seen, set) else set(_seen)
+    if entity_id in seen:
+        return False
     domain = entity_id.split(".", 1)[0]
-    if domain in ALWAYS:
-        return True
-    if domain == "cover":
-        held = home.class_of(entity_id)
-        # A cover of no class is mostly a shade: only its name can say more.
-        return held in DOOR_CLASSES or not held and _says_so(f"{home.name_of(entity_id)} {entity_id}")
-    if domain in SWITCHES:
-        # By its name, what is in it, and the automations that hear it.
-        return _started(home, entity_id, frozenset())
-    if domain in HEARD:
-        return sets_off(home, entity_id)
-    if domain == "group":
-        return any(_opens_as_member(home, one) for one in home.members_of(entity_id))
-    return opens(home, entity_id)
+    if domain in ("script", "scene", "automation", "button", "input_button"):
+        return opens(home, entity_id, seen) or sets_off(home, entity_id, seen)
+    seen.add(entity_id)
+    return (
+        domain == "siren"
+        or _is_way_in(home, entity_id)
+        or domain in _BY_NAME and _named(home, entity_id)
+        or domain in _BY_DEVICE and not _is_a_lights(home, entity_id) and any(_is_way_in(home, one) for one in home.siblings_of(entity_id))
+        or any(is_door(home, one, seen) for one in home.members_of(entity_id))
+        or sets_off(home, entity_id, seen)
+    )
 
 
-def _opens_as_member(home: Home, entity_id: str) -> bool:
+def _is_way_in(home: Home, entity_id: str) -> bool:
     domain = entity_id.split(".", 1)[0]
-    if domain in ("group", "script", "automation", "scene", "button", "input_button"):
-        return opens(home, entity_id) or any(_is_guard(home, one) for one in home.members_of(entity_id))
-    return _is_guard(home, entity_id) or domain in SWITCHES and _started(home, entity_id, frozenset())
+    if domain != "cover":
+        return domain in ALWAYS
+    held = home.class_of(entity_id)
+    # A cover of no class is mostly a shade: only its name can say more.
+    return held in DOOR_CLASSES or not held and _named(home, entity_id)
 
 
 def doors(home: Home, entity_ids: Iterable[str]) -> dict[str, bool]:

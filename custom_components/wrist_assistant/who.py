@@ -405,7 +405,7 @@ class WhoBook:
 
     def _gate(self, device_id: str) -> who_gate.Gate:
         from .pad_doors import is_door
-        from .unattended import home_of
+        from .unattended import home_of, sounds_like_door
 
         home = home_of(self._hass, for_guests=True)
         data = self._hass.data[DOMAIN]
@@ -418,7 +418,14 @@ class WhoBook:
             timer = data.timed_actions.get(entity_id) if data.timed_actions is not None else None
             return None if timer is None else timer.end
 
-        return who_gate.Gate(lambda entity_id: is_door(home, entity_id), asked, timer_end)
+        return who_gate.Gate(lambda entity_id: is_door(home, entity_id), asked, timer_end, home.things_in, sounds_like_door)
+
+    def asks_first(self, device_id: str) -> Callable[[str], bool]:
+        """Whether a tile of this device asks before it runs a thing. None does on
+        a device that may do everything now."""
+        if self.way(device_id) == EVERYONE or self.is_open(device_id) or self._rules(device_id)[1]:
+            return lambda _: False
+        return self._gate(device_id).asks
 
 
 def book_of(hass: Any) -> WhoBook | None:

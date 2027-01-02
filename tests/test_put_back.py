@@ -925,6 +925,17 @@ def test_what_an_automation_waits_for_to_open_a_door_asks(heard, domain, service
     run(story)
 
 
+def test_what_a_tile_of_a_child_s_device_asks_about_is_not_moved() -> None:
+    async def story(home):
+        await home.tap("switch", "turn_on", "switch.fan")
+        last = await home.last()
+        reply = await home.do(last, asks=lambda one: one == "switch.fan")
+        assert home.calls == [] and [one["entity_id"] for one in reply["ask"]] == ["switch.fan"]
+        assert (await home.do(last))["changed"] == 1
+
+    run(story)
+
+
 # ── what somebody changed since ───────────────────────────────────────
 
 

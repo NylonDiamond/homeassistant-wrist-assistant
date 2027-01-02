@@ -624,6 +624,7 @@ class PutBack:
         device_id: str,
         context: Any,
         may_start: Callable[[str], bool] = lambda _: True,
+        asks: Callable[[str], bool] = lambda _: False,
     ) -> dict[str, Any]:
         """Runs ``put_back_do``."""
         yes = _confirmed(confirmed)
@@ -648,7 +649,7 @@ class PutBack:
                 if state == "touched":
                     left_alone.add(one)
                 del change.parts[one]
-            result = await self._restore(jobs, yes, may, may_start, context)
+            result = await self._restore(jobs, yes, may, may_start, context, asks)
             for one in result.finished:
                 change.parts.pop(one, None)
             things = list(change.things.values())
@@ -694,7 +695,7 @@ class PutBack:
             _LOGGER.debug("No registry entry for %s", entity_id, exc_info=True)
         return held
 
-    def _asks_as(self, entity_id: str, was: Values, now: Values, calls: list[Any], doors: _Doors) -> str | None:
+    def _asks_as(self, entity_id: str, was: Values, now: Values, calls: list[Any], doors: _Doors, asks: Callable[[str], bool]) -> str | None:
         """The kind of door these calls would open, or None."""
         domain = domain_of(entity_id)
         kind = door_kind(entity_id, self._class_of(entity_id)) if domain in ("lock", "cover") else None
@@ -702,7 +703,7 @@ class PutBack:
             # Back to locked or closed is at once.
             return kind if opens(calls, now) else None
         try:
-            return "door" if doors.moves_one(entity_id) else None
+            return "door" if asks(entity_id) or doors.moves_one(entity_id) else None
         except Exception:
             _LOGGER.debug("Could not tell whether %s opens", entity_id, exc_info=True)
             return "door"
@@ -726,6 +727,7 @@ class PutBack:
         may: Callable[[str], bool],
         may_start: Callable[[str], bool],
         context: Any,
+        asks: Callable[[str], bool] = lambda _: False,
     ) -> _Result:
         result = _Result()
         todo: dict[str, list[Any]] = {}
@@ -747,7 +749,7 @@ class PutBack:
                 result.code.append({"entity_id": one, "name": self._name(one)})
                 result.finished.add(one)
                 continue
-            kind = self._asks_as(one, was, now, calls, doors)
+            kind = self._asks_as(one, was, now, calls, doors, asks)
             if kind is not None and one not in confirmed:
                 result.ask.append({"entity_id": one, "name": self._name(one), "kind": kind})
                 continue
