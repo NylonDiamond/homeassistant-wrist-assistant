@@ -52,6 +52,12 @@ swipes away is ``live_token_put`` ``{"kind": "update", "entity_id",
 "token": null}``, as an iPhone's ended activity is. Capability
 ``live_activities_fcm``.
 
+Arriving home. The kind ``arrival`` (``arrival.py``, app repo
+``docs/magic_plan_2027-01.md``) is one device's card with up to three things on
+it, under an id of its own (:func:`arrival_id`). Opening and unlocking take two
+requests: ``ask`` and then ``open`` within a few seconds (``ASK_S``). One
+request alone never opens anything.
+
 The logic takes its Home Assistant calls from a ``hooks`` object
 (:class:`HassHooks` in production), which keeps it testable without Home
 Assistant.
@@ -59,6 +65,8 @@ Assistant.
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import logging
 import math
 import re
@@ -112,6 +120,8 @@ KIND_ALARM = "alarm"
 KIND_PAUSE = "pause"
 KIND_CHARGING = "charging"
 KIND_PRINTING = "printing"
+# The card of a person who just came home (arrival.py).
+KIND_ARRIVAL = "arrival"
 # The kinds timed_actions.py keeps: they show for whoever started them.
 TIMER_KINDS = frozenset({KIND_TIMER, KIND_BOOST, KIND_PAUSE})
 # The kinds a person turns on with the Lock Screen switch.
@@ -158,13 +168,40 @@ PAUSE_REASONS = {REASON_TIME_UP: LIVE_TIME_UP}
 ACTIONS: dict[str, frozenset[str]] = {
     "plus15": frozenset({KIND_TIMER, KIND_BOOST}),
     "end": frozenset({KIND_TIMER, KIND_BOOST, KIND_COUNTDOWN}),
-    "close": frozenset({KIND_GARAGE}),
+    "close": frozenset({KIND_GARAGE, KIND_ARRIVAL}),
     "dock": frozenset({KIND_VACUUM}),
     "stop": frozenset({KIND_HEAT, KIND_CHARGING}),
     "pause": frozenset({KIND_WASHER, KIND_COUNTDOWN, KIND_PRINTING}),
     "resume": frozenset({KIND_WASHER, KIND_COUNTDOWN, KIND_PRINTING, KIND_PAUSE}),
     "disarm": frozenset({KIND_ALARM}),
     "dismiss": TIMER_KINDS | SWITCH_KINDS,
+    # An arrival card's, each but ``done`` with the ``thing`` it is for.
+    "ask": frozenset({KIND_ARRIVAL}),
+    "open": frozenset({KIND_ARRIVAL}),
+    "turn_on": frozenset({KIND_ARRIVAL}),
+    "turn_off": frozenset({KIND_ARRIVAL}),
+    "done": frozenset({KIND_ARRIVAL}),
+}
+
+# An arrival card stays this long, or this long after the garage closed again.
+ARRIVAL_S = 600
+ARRIVAL_CLOSED_S = 60
+# How long after ``ask`` an ``open`` counts. The card shows "Open?" for 5
+# seconds; the rest is for the way here. A notification's second button is a
+# notification of its own, so it gets longer.
+ASK_S = 10
+ASK_ALERT_S = 60
+# How long the iPhone waits to hear whether its card could be started.
+ARRIVAL_SEND_S = 8
+# The iPhone draws what a tap will most likely bring. A thing that has not
+# moved this long after one has its state sent again, to put the card right.
+ARRIVAL_SETTLE_S = 20
+# Each button's service, by the thing's domain.
+ARRIVAL_CALLS: dict[str, dict[str, str]] = {
+    "open": {"cover": "open_cover", "lock": "unlock"},
+    "close": {"cover": "close_cover", "lock": "lock"},
+    "turn_on": {"light": "turn_on", "switch": "turn_on"},
+    "turn_off": {"light": "turn_off", "switch": "turn_off"},
 }
 
 # A garage door shows once it has been open this long.
@@ -189,7 +226,7 @@ READING_KEYS = frozenset({"current", "battery"})
 READING_KEYS_BY_KIND = {KIND_PRINTING: frozenset({"current", "phase"})}
 # Kinds whose every change goes at once: a timer helper only changes on a
 # person's tap, and an alarm's phase must never wait.
-UNTHROTTLED_KINDS = frozenset({KIND_COUNTDOWN, KIND_ALARM})
+UNTHROTTLED_KINDS = frozenset({KIND_COUNTDOWN, KIND_ALARM, KIND_ARRIVAL})
 # Kinds whose end time is read from a time left and drifts.
 DRIFTING_KINDS = frozenset({KIND_WASHER, KIND_CHARGING, KIND_PRINTING})
 # An alarm panel's states that run a card, and the arming modes.
@@ -396,7 +433,7 @@ class LiveError(Exception):
     """A refusal the op answers with: ``code`` and a short ``message``.
 
     ``invalid``, ``not_live``, ``not_found``, ``not_permitted``,
-    ``no_timer``, ``failed``, ``unavailable``.
+    ``no_timer``, ``ask_first``, ``failed``, ``unavailable``.
     """
 
     def __init__(self, code: str, message: str) -> None:
@@ -772,7 +809,19 @@ def start_body(
     if kind == KIND_PRINTING:
         percent = _percent(content.get("current"))
         return f"Printing · {percent}" if percent else "Printing"
+    if kind == KIND_ARRIVAL:
+        things = content.get("things") if isinstance(content.get("things"), list) else []
+        return " · ".join(f"{one['name']} {_STATE_WORDS.get(one['state'], one['state'])}" for one in things)
     return "Running"
+
+
+# A state in an arrival's alert, where the plain word reads wrong.
+_STATE_WORDS = {"on": "is on", "off": "is off"}
+
+
+def arrival_id(device_id: str) -> str:
+    """The id of a device's arrival card. It says nothing of the device."""
+    return f"{KIND_ARRIVAL}.{hashlib.sha256(device_id.encode()).hexdigest()[:12]}"
 
 
 def push_priority(
@@ -784,6 +833,8 @@ def push_priority(
     if event != "update" or old is None or old.get("state") != new.get("state"):
         return PRIORITY_HIGH
     if kind == KIND_ALARM and old.get("phase") != new.get("phase"):
+        return PRIORITY_HIGH
+    if kind == KIND_ARRIVAL and old.get("things") != new.get("things"):
         return PRIORITY_HIGH
     return PRIORITY_LOW
 
@@ -959,13 +1010,19 @@ class LiveActivities:
     def _load_run(entity_id: Any, raw: Any) -> dict[str, Any] | None:
         if not isinstance(entity_id, str) or "." not in entity_id or not isinstance(raw, dict):
             return None
-        if raw.get("kind") not in TIMER_KINDS | SWITCH_KINDS or not isinstance(raw.get("id"), str):
+        if raw.get("kind") not in TIMER_KINDS | SWITCH_KINDS | {KIND_ARRIVAL} or not isinstance(raw.get("id"), str):
             return None
         if not isinstance(raw.get("content"), dict) or not isinstance(raw.get("attributes"), dict):
             return None
         if not isinstance(raw["content"].get("state"), str):
             return None
         run = dict(raw)
+        if run["kind"] == KIND_ARRIVAL:
+            if not isinstance(run.get("device_id"), str) or not isinstance(run["content"].get("things"), list):
+                return None
+            # A question does not outlive a restart.
+            run["content"] = {key: value for key, value in run["content"].items() if key not in ("ask", "ask_until")}
+            run.pop("ask", None)
         if run.get("user_id") is not None and not isinstance(run.get("user_id"), str):
             run["user_id"] = None
         if _number(run.get("dismiss_at")) is None:
@@ -985,6 +1042,9 @@ class LiveActivities:
             self._unlisten.append(timers.async_add_listener(self._on_timers))
             self._unlisten.append(timers.async_add_end_listener(self._on_timer_ended))
         for entity_id, run in list(self._runs.items()):
+            if run["kind"] == KIND_ARRIVAL:
+                self._arrival_resume(entity_id, run)
+                continue
             if run["content"].get("state") == STATE_DONE:
                 if (run.get("dismiss_at") or 0) <= now:
                     self._drop_run(entity_id)
@@ -1207,6 +1267,10 @@ class LiveActivities:
             raise LiveError("invalid", "entity_id is required")
         if action not in ACTIONS:
             raise LiveError("invalid", "action must be " + ", ".join(ACTIONS))
+        arrival = self._runs.get(entity_id)
+        if arrival is not None and arrival["kind"] == KIND_ARRIVAL:
+            await self._arrival_action(owner, user_id, entity_id, arrival, action, payload.get("thing"), context)
+            return
         if action == "dismiss":
             if not await self._hooks.may_read(user_id, entity_id):
                 raise LiveError("not_permitted", "this user may not see that entity")
@@ -1291,6 +1355,211 @@ class LiveActivities:
             return None
         return ("select", "select_option", {"entity_id": part.entity_id, "option": option})
 
+    # ── arriving home ─────────────────────────────────────────────────
+
+    async def async_arrive(
+        self, device_id: str, user_id: str | None, things: Iterable[Mapping[str, Any]], home_name: Any
+    ) -> dict[str, Any]:
+        """Show a device its arrival card with these things (rows of
+        ``arrival.py``). Gives ``{"shown": "activity", "card"}``, or with
+        ``alert`` the things too: no Live Activity could start, so the iPhone
+        shows a notification with the same buttons."""
+        card = arrival_id(device_id)
+        now = self._hooks.now()
+        if card in self._runs:
+            self._close_now(card)
+        # A card left from before, with its token: this one starts anew.
+        device = self._devices.get(device_id)
+        if device is not None:
+            device["updates"].pop(card, None)
+        for by_entity in self._sent.values():
+            by_entity.pop(card, None)
+        rows = [
+            {
+                "entity_id": str(row["entity_id"]),
+                "name": str(row["name"]),
+                "kind": str(row["kind"]),
+                "domain": _domain(str(row["entity_id"])),
+                "device_class": row.get("device_class"),
+                "state": "unavailable",
+            }
+            for row in things
+        ]
+        run = {
+            "id": _secrets.token_hex(6),
+            "kind": KIND_ARRIVAL,
+            "user_id": user_id,
+            "device_id": device_id,
+            "alert": False,
+            "attributes": {
+                "entity_id": card,
+                "kind": KIND_ARRIVAL,
+                "name": home_name.strip() if isinstance(home_name, str) and home_name.strip() else "Home",
+                "domain": KIND_ARRIVAL,
+                "device_class": None,
+            },
+            "content": {
+                "state": STATE_RUNNING,
+                "started_at": _seconds(now),
+                "ends_at": _seconds(now + ARRIVAL_S),
+                "things": rows,
+            },
+            "dismiss_at": None,
+        }
+        self._runs[card] = run
+        self._read_arrival(run)
+        self._rebuild()
+        self._at(("end", card), now + ARRIVAL_S, lambda: self._close_now(card))
+        run["alert"] = not await self._start_arrival(device_id, card, run)
+        self._save_later()
+        reply: dict[str, Any] = {"shown": "alert" if run["alert"] else "activity", "card": card}
+        if run["alert"]:
+            reply["things"] = [dict(row) for row in run["content"]["things"]]
+        else:
+            self._arrival_changed(card)
+        return reply
+
+    async def _start_arrival(self, device_id: str, card: str, run: dict[str, Any]) -> bool:
+        """Whether the card's start went out to the iPhone. Waited for, unlike
+        any other start: the iPhone has something else to show when not."""
+        device = self._devices.get(device_id)
+        start = (device or {}).get("start")
+        if not start or self._is_fcm(device or {}) or not self._is_iphone(device_id):
+            return False
+        now = self._hooks.now()
+        live = self._live("start", run, device_id, now)
+        # Said before it is sent: the iPhone may answer with the card's token
+        # before the relay answers here.
+        rec = self._new_rec(device_id, card, run)
+        rec.update({"content": dict(run["content"]), "sent_at": now, "started": True})
+        sent_token = start["token"]
+        try:
+            async with asyncio.timeout(ARRIVAL_SEND_S):
+                result = await self._hooks.send(
+                    device_id,
+                    sent_token,
+                    start.get("environment") or "production",
+                    start.get("relay_token"),
+                    PRIORITY_HIGH,
+                    live,
+                )
+        except Exception:  # noqa: BLE001 (the iPhone shows a notification then)
+            _LOGGER.warning("The arrival card could not be sent", exc_info=True)
+            return False
+        self._after_send(device_id, card, "start", sent_token, result)
+        return bool(result.ok)
+
+    def _read_arrival(self, run: dict[str, Any]) -> None:
+        """The card's things as they are now."""
+        rows = []
+        for row in run["content"]["things"]:
+            view = self._hooks.state_of(row["entity_id"])
+            rows.append({**row, "state": view.state if view is not None else "unavailable"})
+        run["content"] = {**run["content"], "things": rows}
+
+    def _arrival_changed(self, card: str) -> None:
+        """A thing on the card changed, or may have: its facts go out, and the
+        card leaves a minute after the garage closed again."""
+        run = self._runs.get(card)
+        if run is None or run["kind"] != KIND_ARRIVAL:
+            return
+        self._read_arrival(run)
+        garages = [row["state"] for row in run["content"]["things"] if row["kind"] == KIND_GARAGE]
+        if any(state in ("open", "opening", "closing") for state in garages):
+            run["garage_was_open"] = True
+            self._cancel(("leave", card))
+        elif run.get("garage_was_open") and garages and all(state == "closed" for state in garages):
+            if ("leave", card) not in self._clocks:
+                self._at(("leave", card), self._hooks.now() + ARRIVAL_CLOSED_S, lambda: self._close_now(card))
+        self._save_later()
+        self._push(card)
+
+    def _arrival_resume(self, card: str, run: dict[str, Any]) -> None:
+        """A card found on disk at the start: on with it, or away."""
+        ends_at = _number(run["content"].get("ends_at")) or 0
+        if ends_at <= self._hooks.now():
+            self._close_now(card)
+            return
+        self._at(("end", card), ends_at, lambda: self._close_now(card))
+        self._arrival_changed(card)
+
+    def _ask_over(self, card: str) -> None:
+        """Nobody said yes, or somebody did: the question goes."""
+        self._cancel(("ask", card))
+        run = self._runs.get(card)
+        if run is None:
+            return
+        run.pop("ask", None)
+        if "ask" in run["content"]:
+            run["content"] = {key: value for key, value in run["content"].items() if key not in ("ask", "ask_until")}
+            self._push(card)
+
+    async def _arrival_action(
+        self,
+        owner: str,
+        user_id: str | None,
+        card: str,
+        run: dict[str, Any],
+        action: str,
+        thing: Any,
+        context: Any,
+    ) -> None:
+        """A button of an arrival card. Only the device that has the card
+        presses it, only for a thing on it, and what the person may control is
+        looked up again each time."""
+        if run["device_id"] != owner:
+            raise LiveError("not_permitted", "this card belongs to another device")
+        if action in ("done", "dismiss"):
+            self._close_now(card)
+            await self._commit()
+            return
+        if KIND_ARRIVAL not in ACTIONS[action]:
+            raise LiveError("invalid", f"{action} does not fit an {KIND_ARRIVAL} card")
+        row = next((one for one in run["content"]["things"] if one["entity_id"] == thing), None)
+        if row is None:
+            raise LiveError("not_found", "that thing is not on the card")
+        entity_id, domain = row["entity_id"], row["domain"]
+        service = ARRIVAL_CALLS["open" if action == "ask" else action].get(domain)
+        if service is None:
+            raise LiveError("invalid", f"{action} does not fit {entity_id}")
+        if not await self._hooks.may_control(user_id, entity_id):
+            raise LiveError("not_permitted", "this user may not control that entity")
+        now = self._hooks.now()
+        if action == "ask":
+            until = now + (ASK_ALERT_S if run.get("alert") else ASK_S)
+            run["ask"] = {"thing": entity_id, "until": until}
+            run["content"] = {**run["content"], "ask": entity_id, "ask_until": _seconds(until)}
+            # The iPhone turned its button before it sent this, so the card
+            # there has these facts.
+            rec = self._rec(owner, card, run)
+            if rec is not None:
+                rec["content"] = dict(run["content"])
+            self._at(("ask", card), until, lambda: self._ask_over(card))
+            return
+        if action == "open":
+            ask = run.get("ask")
+            # One yes for one question.
+            self._ask_over(card)
+            if not isinstance(ask, dict) or ask.get("thing") != entity_id or now > float(ask["until"]):
+                raise LiveError("ask_first", "opening needs a second tap")
+        run.setdefault("pressed", {})[entity_id] = row["state"]
+        self._at(("check", card), now + ARRIVAL_SETTLE_S, lambda: self._arrival_settle(card))
+        await self._hooks.call(domain, service, {"entity_id": entity_id}, context)
+
+    def _arrival_settle(self, card: str) -> None:
+        """Send the facts again when a pressed thing stayed as it was."""
+        run = self._runs.get(card)
+        if run is None:
+            return
+        pressed = run.pop("pressed", {})
+        self._read_arrival(run)
+        if any(pressed.get(row["entity_id"]) == row["state"] for row in run["content"]["things"]):
+            for device_id in self._devices:
+                rec = self._rec(device_id, card, run)
+                if rec is not None:
+                    rec["content"] = None
+            self._push(card)
+
     # ── devices and people going away ─────────────────────────────────
 
     def drop_device(self, device_id: str) -> None:
@@ -1298,6 +1567,9 @@ class LiveActivities:
         changed = self._devices.pop(device_id, None) is not None
         changed |= self._sent.pop(device_id, None) is not None
         changed |= self._switches.pop(f"device:{device_id}", None) is not None
+        if arrival_id(device_id) in self._runs:
+            self._drop_run(arrival_id(device_id))
+            changed = True
         if changed:
             self._rebuild()
             self._save_later()
@@ -1417,12 +1689,21 @@ class LiveActivities:
         self._switched = wanted
         if not self._started:
             return
-        tracked = wanted | set(self._part_owner)
+        tracked = wanted | set(self._part_owner) | self._arrival_things()
         if self._untrack is not None:
             self._untrack()
             self._untrack = None
         if tracked:
             self._untrack = self._hooks.track(tracked, self._on_state)
+
+    def _arrival_things(self) -> set[str]:
+        """The things on the arrival cards that show now."""
+        return {
+            row["entity_id"]
+            for run in self._runs.values()
+            if run["kind"] == KIND_ARRIVAL
+            for row in run["content"]["things"]
+        }
 
     def _parts_of(self, entity_id: str) -> list[Part]:
         if entity_id not in self._parts:
@@ -1467,6 +1748,9 @@ class LiveActivities:
     def _on_state(self, entity_id: str, old: StateView | None, new: StateView | None) -> None:
         if self._closed:
             return
+        for card, run in list(self._runs.items()):
+            if run["kind"] == KIND_ARRIVAL and any(row["entity_id"] == entity_id for row in run["content"]["things"]):
+                self._arrival_changed(card)
         if entity_id in self._switched and entity_id not in self._kinds and new is not None:
             # Its kind can be read now.
             self._rebuild()
@@ -1932,7 +2216,7 @@ class LiveActivities:
     def _drop_run(self, entity_id: str) -> None:
         self._runs.pop(entity_id, None)
         self._holds.pop(entity_id, None)
-        for key in ("check", "drop", "flush", "hold"):
+        for key in ("check", "drop", "flush", "hold", "end", "leave", "ask"):
             self._cancel((key, entity_id))
         for by_entity in self._sent.values():
             by_entity.pop(entity_id, None)
@@ -2028,6 +2312,9 @@ class LiveActivities:
 
     def _audience(self, entity_id: str, run: dict[str, Any]) -> set[str]:
         """The iPhones a run may start on."""
+        if run["kind"] == KIND_ARRIVAL:
+            # Its one start is sent by ``_start_arrival``.
+            return set()
         if run["kind"] in TIMER_KINDS:
             keys = {run["user_id"]} if run.get("user_id") else set()
         else:
@@ -2211,7 +2498,7 @@ class LiveActivities:
             live["attributes_type"] = ATTRIBUTES_TYPE
             live["attributes"] = {"home": start.get("home", ""), **run["attributes"]}
             live["alert"] = {
-                "title": run["attributes"]["name"],
+                "title": "Welcome home" if run["kind"] == KIND_ARRIVAL else run["attributes"]["name"],
                 "body": start_body(run["kind"], content, now, self._hooks.clock_words),
             }
         return live

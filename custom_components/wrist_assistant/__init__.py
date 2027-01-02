@@ -77,6 +77,7 @@ from .const import (
     CAMERA_CONTROLS_CAPABILITY,
     CAMERA_TALK_CAPABILITY,
     LIVE_ACTIVITIES_CAPABILITY,
+    ARRIVAL_CAPABILITY,
     LIVE_ACTIVITIES_FCM_CAPABILITY,
     CLIENT_CERTIFICATE_CAPABILITY,
     DEVICE_PLATFORMS_CAPABILITY,
@@ -1610,6 +1611,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     coordinator.register_capability(LIVE_ACTIVITIES_CAPABILITY)
     # An Android phone's cards go as FCM data pushes (live_activities.py).
     coordinator.register_capability(LIVE_ACTIVITIES_FCM_CAPABILITY)
+    # Arriving home (arrival.py): each iPhone's switch and things are read
+    # from disk when it asks; its card is a Live Activity.
+    coordinator.register_capability(ARRIVAL_CAPABILITY)
     # Favorites (light_favorites.py): each light's saved looks, made and
     # brought back with the signed light_favorite_* ops, ride every delta
     # reply with a body as `light_favorites`. The apps show the Favorites tab
@@ -2209,6 +2213,10 @@ async def async_remove_config_entry_device(
         live_activities = getattr(domain_data, "live_activities", None)
         if live_activities is not None:
             live_activities.drop_device(watch_id)
+        # And what it chose for arriving home.
+        from .arrival import arrivals
+
+        await arrivals(hass).drop_device(watch_id)
 
     return True
 

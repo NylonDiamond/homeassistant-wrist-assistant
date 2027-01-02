@@ -2812,6 +2812,7 @@ _LIVE_STATUS = {
     "not_found": 404,
     "no_timer": 404,
     "not_permitted": NOT_PERMITTED_STATUS,
+    "ask_first": 409,
     "failed": 502,
     "unavailable": 503,
 }
@@ -2885,13 +2886,65 @@ async def _op_live_list(ctx: _OpContext) -> Response:
 async def _op_live_action(ctx: _OpContext) -> Response:
     """A card's button: ``{entity_id, action}``, ``action`` one of
     ``plus15``, ``end``, ``close``, ``dock``, ``stop``, ``pause``,
-    ``resume``, ``dismiss``. Done as the bound user. Reply ``{"ok": true}``."""
+    ``resume``, ``disarm``, ``dismiss``, or an arrival card's with its
+    ``thing``: ``ask``, ``open`` (``ask_first`` without an ``ask`` just
+    before), ``close``, ``turn_on``, ``turn_off``, ``done``. Done as the bound user. Reply ``{"ok": true}``."""
 
     async def run(engine: Any) -> dict[str, Any]:
         await engine.async_action(ctx.watch_id, ctx.user_id, ctx.payload, ctx.new_context())
         return {}
 
     return await _live_op(ctx, run)
+
+
+# Arriving home (arrival.py). Each refusal is signed as the Live Activities'.
+_ARRIVAL_STATUS = {
+    "invalid": 400,
+    "not_iphone": 403,
+    "not_found": 404,
+    "nothing": 409,
+    "not_permitted": NOT_PERMITTED_STATUS,
+    "unavailable": 503,
+}
+
+
+async def _arrival_op(ctx: _OpContext, run: Any) -> Response:
+    """Run one arrival op: ``run(arrivals)`` gives the reply's fields beside
+    ``ok``. Only a phone has an arrival card."""
+    from .arrival import ArrivalError, arrivals
+
+    try:
+        if not _caller_is_iphone(ctx):
+            raise ArrivalError("not_iphone", "Only an iPhone has an arrival card")
+        reply = await run(arrivals(ctx.hass))
+    except ArrivalError as err:
+        return ctx.signed_json(
+            {"ok": False, "error": err.code, "message": str(err)}, status=_ARRIVAL_STATUS.get(err.code, 400)
+        )
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_arrival_get(ctx: _OpContext) -> Response:
+    """This iPhone's arrival card: ``{}``. Reply ``{"ok": true, "on",
+    "things", "home"}`` (arrival.py)."""
+    return await _arrival_op(ctx, lambda kept: kept.async_get(ctx.watch_id, ctx.user_id))
+
+
+async def _op_arrival_set(ctx: _OpContext) -> Response:
+    """Its switch and its things: ``{on?, things?}``. Reply as
+    ``arrival_get``."""
+    return await _arrival_op(
+        ctx, lambda kept: kept.async_set(ctx.watch_id, ctx.user_id, ctx.payload.get("on"), ctx.payload.get("things"))
+    )
+
+
+async def _op_arrival_here(ctx: _OpContext) -> Response:
+    """Its person is home: ``{test?}``. Reply ``{"ok": true, "shown":
+    "activity" | "alert" | "off" | "recent", "card"?, "things"?}``."""
+    live = getattr(ctx.domain_data, "live_activities", None)
+    return await _arrival_op(
+        ctx, lambda kept: kept.async_here(ctx.watch_id, ctx.user_id, ctx.payload.get("test"), live)
+    )
 
 
 def _op_failed(ctx: _OpContext, err: OpError) -> Response:
@@ -9096,6 +9149,10 @@ _OP_HANDLERS: dict[str, Any] = {
     "live_set": _op_live_set,
     "live_list": _op_live_list,
     "live_action": _op_live_action,
+    # Arriving home (arrival.py).
+    "arrival_get": _op_arrival_get,
+    "arrival_set": _op_arrival_set,
+    "arrival_here": _op_arrival_here,
     "alert_cancel": _op_alert_cancel,
     # Favorites (light_favorites.py).
     "light_favorite_save": _op_light_favorite_save,
