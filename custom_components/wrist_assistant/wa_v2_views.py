@@ -1811,6 +1811,9 @@ async def _op_timed_action_start(ctx: _OpContext) -> Response:
     A siren and a media player take ``off``, a button ``press`` and a script
     ``run``, those two only with ``until`` and never for a thing that opens or
     unlocks. ``softer`` turns a player down over its last two minutes.
+    With the capability ``light_fade`` a light that dims takes ``fade``, how many
+    minutes it takes to come up; with ``end`` ``off`` it goes out over the whole
+    time, whatever the number.
 
     The entity is set to the other state now if it is not there yet, as the
     bound user, and to ``end`` when the time is up. Reply
@@ -1832,6 +1835,7 @@ async def _op_timed_action_start(ctx: _OpContext) -> Response:
                 until=ctx.payload.get("until"),
                 values=ctx.payload.get("set"),
                 softer=ctx.payload.get("softer") is True,
+                fade=ctx.payload.get("fade"),
             )
     except TimedActionError as err:
         return _timed_action_refusal(ctx, err.code, err.message)

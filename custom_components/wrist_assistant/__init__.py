@@ -127,6 +127,7 @@ from .const import (
     TIMED_ACTIONS_CAPABILITY,
     TIMED_ACTIONS_KINDS_CAPABILITY,
     COVER_FAVORITES_CAPABILITY,
+    LIGHT_FADE_CAPABILITY,
     LIGHT_FAVORITES_CAPABILITY,
     MEDIA_FAVORITES_CAPABILITY,
     TELL_ME_WHEN_CAPABILITY,
@@ -1524,12 +1525,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
                 None if new_state is None else new_state.state,
                 None if old_state is None else old_state.state,
                 by_hand=is_by_hand(event.context, activity_contexts.source_of(event.context.id)),
+                attrs=None if new_state is None else dict(new_state.attributes),
+                attrs_before=None if old_state is None else dict(old_state.attributes),
+                context_id=event.context.id,
             )
         )
 
     entry.async_on_unload(hass.bus.async_listen(EVENT_STATE_CHANGED, _timer_entity_changed))
+
+    @callback
+    def _light_called(event: Event) -> None:
+        if event.data.get("domain") == "light":
+            timed_actions.note_call(event.data.get("service"), event.data.get("service_data"), event.context.id)
+
+    entry.async_on_unload(hass.bus.async_listen(EVENT_CALL_SERVICE, _light_called))
     coordinator.register_capability(TIMED_ACTIONS_CAPABILITY)
     coordinator.register_capability(TIMED_ACTIONS_KINDS_CAPABILITY)
+    # Slow fades (light_fade.py): a light's timer takes `fade`.
+    coordinator.register_capability(LIGHT_FADE_CAPABILITY)
     # Boosts (docs/boost_plan_2026-12.md in the app repo): a timer that
     # changes a climate, water heater, humidifier or fan now and puts it back.
     coordinator.register_capability(BOOSTS_CAPABILITY)

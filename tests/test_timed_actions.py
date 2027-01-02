@@ -81,6 +81,7 @@ def loaded_module():
         pkg.__path__ = []
         sys.modules[_PKG] = pkg
         _load_into_pkg("const")
+        _load_into_pkg("light_fade")
         yield _load_into_pkg("timed_actions")
     finally:
         for key in list(sys.modules):
@@ -130,6 +131,9 @@ class FakeHooks:
 
     def state_of(self, entity_id: str) -> str | None:
         return self.states.get(entity_id)
+
+    async def last_light(self, entity_id: str) -> dict[str, Any]:
+        return {}
 
     async def may_control(self, user_id: str | None, entity_id: str) -> bool:
         return user_id not in self.refused_users
@@ -1563,6 +1567,31 @@ def test_a_softer_end_goes_down_and_gives_the_volume_back(env):
     assert sent == sorted(sent, reverse=True) and 0.05 <= sent[-1] < 0.1 and len(sent) >= 10
     assert env.hooks.calls == [(PLAYER, "media_stop", "u1")]
     assert _walk_to(env, NOW + 604)[-1] == 0.5
+
+
+def _volumes_of(env, entity: str) -> list[float]:
+    return [call[2]["volume_level"] for call in env.hooks.data_calls if call[0] == entity]
+
+
+@pytest.mark.parametrize("is_restarted", [False, True])
+def test_the_speakers_that_play_along_go_softer_too(env, is_restarted):
+    _player(env, volume_level=0.5, group_members=[PLAYER, "media_player.hall", "media_player.bath", "media_player.gone"])
+    for one, volume in (("media_player.hall", 0.3), ("media_player.bath", 0.8)):
+        env.hooks.states[one] = "playing"
+        env.hooks.attrs[one] = {**env.hooks.attrs[PLAYER], "volume_level": volume}
+    env.start(PLAYER, 10, "off", softer=True)
+    env.hooks.t = NOW + 479
+    _walk_to(env, NOW + 540)
+    # Somebody turns one up: that one is left alone.
+    env.hooks.attrs["media_player.bath"]["volume_level"] = 1.0
+    if is_restarted:
+        env.hooks.scheduled.clear()
+        env.timers = env.new_timers()
+    _walk_to(env, NOW + 604)
+    hall = _volumes_of(env, "media_player.hall")
+    assert min(hall) < 0.06 and hall[-1] == 0.3 and _volumes_of(env, PLAYER)[-1] == 0.5
+    assert env.hooks.attrs["media_player.bath"]["volume_level"] == 1.0
+    assert "media_player.gone" not in {call[0] for call in env.hooks.data_calls}
 
 
 def test_a_volume_somebody_set_meanwhile_stays(env):
