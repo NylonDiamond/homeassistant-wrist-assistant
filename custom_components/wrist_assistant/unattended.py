@@ -9,7 +9,9 @@ whether one may, from:
 * its device: a button of a lock, a siren, an alarm, a valve or a door;
 * what the script does, step by step, with the scripts, automations, scenes
   and buttons it starts;
-* the automations that name a button, since a press may be what they wait for.
+* the automations that name a button, since a press may be what they wait for;
+* for a switch or a helper switch, its name (not when it is a light's), and what
+  the automations do that hear it change.
 
 A step that cannot be read (its action or its target is a template) counts as
 opening when it could be one. Better a refusal too many than an open door.
@@ -28,6 +30,15 @@ _MORE_WORDS = (
     "siren", "sirens", "sirene", "sirenes", "sirena", "sirenas", "sirenen", "sireen", "syrena", "panic", "sos", "valve",
     "unlatch", "strike", "buzzer", "keypress", "squawk", "warning device",
 )
+# A switch of these is a light, though it hangs at a door: "Garage light".
+_LIGHT_WORDS = (
+    "light", "lights", "lighting", "lamp", "lamps", "licht", "lichter", "lampe", "lampen", "leuchte", "beleuchtung",
+    "lumière", "lumiere", "éclairage", "eclairage", "luz", "luces", "luzes", "lámpara", "lampara", "lâmpada", "lampada",
+    "luce", "luci", "verlichting", "belysning", "ljus", "lys", "lampa", "światło", "swiatlo", "oświetlenie", "oswietlenie",
+)
+# What is on or off, and may be no more than a flag an automation waits for.
+SWITCHES = frozenset({"switch", "input_boolean"})
+_ENTITY = re.compile(r"\b[a-z_]+\.[a-z0-9_]+\b")
 # The covers that only shade a room. Every other one may be a way in.
 SHADE_CLASSES = frozenset({"shade", "blind", "curtain", "shutter", "awning"})
 _GUARDS = frozenset({"lock", "siren", "alarm_control_panel", "valve"})
@@ -77,7 +88,7 @@ class Home:
         self.steps_of = steps_of
         # The entity a registry id stands for, for device actions.
         self.entity_of = entity_of
-        # The automations that name a button.
+        # The automations that name a button, or that a change of it sets off.
         self.heard_by = heard_by
 
 
@@ -90,7 +101,8 @@ def _says_so(text: str) -> bool:
 
 
 def _named(home: Home, entity_id: str) -> bool:
-    return _says_so(f"{home.name_of(entity_id)} {entity_id}")
+    text = f"{home.name_of(entity_id)} {entity_id}"
+    return _says_so(text) and not (_domain(entity_id) in SWITCHES and has_word(text, _LIGHT_WORDS))
 
 
 def _is_guard(home: Home, entity_id: str) -> bool:
@@ -117,11 +129,28 @@ def opens(home: Home, entity_id: str, _seen: frozenset[str] = frozenset()) -> bo
     if domain == "scene":
         return any(_is_moved(home, one, seen) for one in home.members_of(entity_id))
     if domain in ("button", "input_button"):
-        return any(_is_guard(home, one) for one in home.siblings_of(entity_id)) or any(
-            opens(home, one, seen) for one in home.heard_by(entity_id)
+        return (
+            any(_is_guard(home, one) for one in home.siblings_of(entity_id))
+            or any(opens(home, one, seen) for one in home.heard_by(entity_id))
+            or _walk(home, home.steps_of(entity_id), seen)
         )
     if domain in ("script", "automation"):
         return _walk(home, home.steps_of(entity_id), seen)
+    return domain in SWITCHES and sets_off(home, entity_id, seen)
+
+
+def sets_off(home: Home, entity_id: str, _seen: frozenset[str] = frozenset()) -> bool:
+    """Whether a change of it opens something: by its own actions, as a switch
+    made from a template has them, or by an automation that hears it."""
+    seen = _seen | {entity_id}
+    if _walk(home, home.steps_of(entity_id), seen):
+        return True
+    for one in home.heard_by(entity_id):
+        steps = home.steps_of(one)
+        # By what it does: "Lights on when the door opens" opens nothing. One
+        # that cannot be read is told by its name.
+        if one not in seen and (_named(home, one) if steps is None else _walk(home, steps, seen | {one})):
+            return True
     return False
 
 
@@ -282,7 +311,11 @@ def home_of(hass: Any) -> Home:
         component = hass.data.get(_domain(entity_id))
         entity = component.get_entity(entity_id) if hasattr(component, "get_entity") else None
         script = getattr(entity, "script", None) or getattr(entity, "action_script", None)
-        return getattr(script, "sequence", None)
+        if script is not None:
+            return getattr(script, "sequence", None)
+        # Made from a template: a script for each thing it can do.
+        own = getattr(entity, "_action_scripts", None)
+        return [getattr(one, "sequence", None) for one in own.values()] if isinstance(own, Mapping) and own else None
 
     def entity_of(held: str) -> str | None:
         if "." in held:
@@ -290,7 +323,27 @@ def home_of(hass: Any) -> Home:
         entry = registry.async_get(held)
         return None if entry is None else entry.entity_id
 
+    waits: dict[str, list[str]] = {}
+    has_looked = False
+
+    def waiting() -> dict[str, list[str]]:
+        """The entities in the triggers of each automation, read once."""
+        nonlocal has_looked
+        if has_looked:
+            return waits
+        has_looked = True
+        for one in getattr(hass.data.get("automation"), "entities", ()):
+            held = getattr(one, "_trigger_config", None)
+            for text in {text for text in _texts(held) if text}:
+                # A device's trigger names the registry's id.
+                known = registry.async_get(text) if "." not in text and len(text) == 32 else None
+                for entity_id in [known.entity_id] if known is not None else _ENTITY.findall(text):
+                    waits.setdefault(entity_id, []).append(one.entity_id)
+        return waits
+
     def heard_by(entity_id: str) -> list[str]:
+        if _domain(entity_id) not in ("button", "input_button"):
+            return waiting().get(entity_id, [])
         try:
             from homeassistant.components.automation import automations_with_entity
 
