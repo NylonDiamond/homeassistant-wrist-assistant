@@ -27,12 +27,13 @@ next song) is kept as a blank, so an older change never shows as the last one.
 only while the thing still is as the change left it. What somebody or something
 else moved since is left alone and counted in ``skipped``. What the change left
 is learned from the states that follow in its context, or from the device itself
-for a moment after it (``_WINDOW_S``). Putting back is not a change of its own,
+for a moment after it (``_WINDOW_S``), until it is where the call wanted it. Putting back is not a change of its own,
 so the next Put Back takes the change before it.
 
 **Opening.** A call that unlocks or opens further runs only for an id in
-``confirmed``, for a change and for a room. Else it goes in ``ask``. A shade is
-no door. A lock that wants a code Home Assistant does not keep goes in ``code``:
+``confirmed``, for a change and for a room. Else it goes in ``ask``. So does any
+other thing that opens one by itself or through an automation (:class:`_Doors`).
+A shade is no door. A lock that wants a code Home Assistant does not keep goes in ``code``:
 its own control asks for it. An alarm is never touched.
 
 Ops, all signed, answering ``{"ok": true, ...}`` or a refusal:
@@ -62,6 +63,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any
 
 from .house import HouseError
@@ -74,11 +76,13 @@ from .put_back_values import (
     domain_of,
     door_kind,
     goal_of,
+    has_reached,
     kind_of,
     main_of,
     members_of,
     opens,
     values_of,
+    wanted_of,
     words_of,
 )
 
@@ -104,6 +108,11 @@ CALL_TIMEOUT_S = 6.0
 # How long after a call what the device says by itself is still that call.
 _WINDOW_S = {"cover": 90.0, "lock": 30.0, "climate": 30.0}
 _WINDOW_ELSE_S = 10.0
+# Once a thing moved, how long it may still come to rest by itself. A cover goes
+# on for longer, and a lock has only two ends.
+REST_S = 4.0
+# The value that says it all: when somebody moved it, the rest is theirs too.
+_MAIN = frozenset({"on", "open", "locked", "mode"})
 
 
 @dataclass
@@ -118,12 +127,45 @@ class Part:
     # Where the call takes its main value, and whether it got there.
     goal: Any = None
     reached: bool = False
+    # The other values the call asked for, and whether the thing said them.
+    wanted: Values = field(default_factory=dict)
+    settled: bool = False
+    # When it first moved, and how long the call lets it take.
+    moved_at: float | None = None
+    takes: float = 0.0
     # A call named it itself, not only a scene that holds it.
     called: bool = False
 
     @property
     def window(self) -> float:
-        return _WINDOW_S.get(domain_of(self.entity_id), _WINDOW_ELSE_S)
+        return _WINDOW_S.get(domain_of(self.entity_id), _WINDOW_ELSE_S) + self.takes
+
+    def ask(self, domain: str, service: str, data: Mapping[str, Any], now: Values, at: float) -> None:
+        """A call is about to change it, from ``now``."""
+        self.asked_at = at
+        self.called = True
+        self.goal = goal_of(domain, service, data, now)
+        self.wanted = wanted_of(domain, service, data)
+        self.reached = self.settled = False
+        self.moved_at = None
+        takes = data.get("transition")
+        self.takes = float(takes) if isinstance(takes, (int, float)) and 0 <= takes <= 600 else 0.0
+
+    def is_left(self, values: Values, at: float) -> bool:
+        """Whether a state that is not this change's own takes it elsewhere: off
+        what the call asked for once it was there, or, when the call named no
+        value, off where it came to rest."""
+        if self.after is None or not differs(self.after, values):
+            return False
+        if self.settled:
+            return not has_reached(self.wanted, values)
+        if domain_of(self.entity_id) in ("cover", "lock") or self.moved_at is None:
+            return False
+        return at - self.moved_at > REST_S + self.takes
+
+
+class _CannotTellError(Exception):
+    """A call names things by a room, a device or a label that cannot be read."""
 
 
 @dataclass
@@ -164,6 +206,21 @@ def _remember(held: OrderedDict[str, Any], key: str, value: Any) -> None:
     held[key] = value
     while len(held) > MAX_CONTEXTS:
         held.popitem(last=False)
+
+
+def _referenced(hass: Any, data: dict[str, Any]) -> Any:
+    """Home Assistant's own answer to what a call's targets are."""
+    try:
+        from homeassistant.helpers import target
+
+        selection = getattr(target, "TargetSelection", None) or target.TargetSelectorData
+        read = target.async_extract_referenced_entity_ids
+    except (ImportError, AttributeError):
+        # Before 2025.7. It reads a call's ``data`` and nothing else of it.
+        from homeassistant.helpers import service
+
+        return service.async_extract_referenced_entity_ids(hass, SimpleNamespace(data=data))
+    return read(hass, selection(data))
 
 
 def person_of(user_id: str | None, device_id: str) -> str:
@@ -278,7 +335,13 @@ class PutBack:
             # It got there and then left: a hand at the device.
             del self._follows[part.entity_id]
             return
+        if not is_ours and part.is_left(values, self._now()):
+            del self._follows[part.entity_id]
+            return
         part.reached = part.reached or main == part.goal
+        part.settled = part.settled or has_reached(part.wanted, values)
+        if part.moved_at is None and differs(part.before, values):
+            part.moved_at = self._now()
         part.after = values
 
     def _values(self, entity_id: str) -> Values | None:
@@ -335,7 +398,16 @@ class PutBack:
             if kind == "run":
                 self.keep_quiet(ids[1])
             return
-        targets = self._targets(domain, data)
+        try:
+            self._note_direct(who, ids, kind, domain, service, data)
+        except _CannotTellError:
+            # It changes something: an older change is not the last one.
+            self._change(who, ids, blank=True)
+
+    def _note_direct(
+        self, who: tuple[str, str], ids: tuple[str, str], kind: str, domain: str, service: str, data: Mapping[str, Any]
+    ) -> None:
+        targets = [] if kind == "any" else self._targets(domain, data)
         if kind == "stop":
             # It stands still where it is: that is how the change left it.
             for one in targets:
@@ -343,6 +415,8 @@ class PutBack:
                     if (part := self._follows.get(each)) is not None:
                         part.change.contexts.update(ids)
                         part.goal = None
+                        part.wanted = {}
+                        part.settled = False
             return
         if kind == "scene":
             held = data.get("entities")
@@ -376,13 +450,14 @@ class PutBack:
     def _note_inside(self, ids: tuple[str, str], domain: str, service: str, data: Mapping[str, Any]) -> None:
         """What a noted thing calls: a group its lamps, a scene its things. It
         says where those go; nothing new is noted."""
-        for one in self._targets(domain, data):
+        try:
+            targets = self._targets(domain, data)
+        except _CannotTellError:
+            return
+        for one in targets:
             part = self._follows.get(one)
             if part is not None and ids[0] in part.change.contexts:
-                part.asked_at = self._now()
-                part.called = True
-                part.reached = False
-                part.goal = goal_of(domain, service, data, self._values(one) or part.before)
+                part.ask(domain, service, data, self._values(one) or part.before, self._now())
 
     def _is_group(self, entity_id: str) -> bool:
         return members_of(entity_id, self._attributes) != [entity_id]
@@ -404,9 +479,7 @@ class PutBack:
             ids.append(one)
             part.asked_at = now
             if domain is not None:
-                part.called = True
-                part.reached = False
-                part.goal = goal_of(domain, service, data or {}, self._values(one) or part.before)
+                part.ask(domain, service, data or {}, self._values(one) or part.before, now)
                 if inside != [entity_id] and service == "toggle":
                     # A group turns all its members one way, off when any is on.
                     part.goal = None
@@ -450,14 +523,11 @@ class PutBack:
         if not any(data.get(key) for key in ("area_id", "device_id", "label_id", "floor_id")):
             return []
         try:
-            from homeassistant.helpers import target
-
-            selection = getattr(target, "TargetSelection", None) or target.TargetSelectorData
-            found = target.async_extract_referenced_entity_ids(self._hass, selection(dict(data)))
+            found = _referenced(self._hass, dict(data))
             return sorted(found.referenced | found.indirectly_referenced)
-        except Exception:
+        except Exception as err:
             _LOGGER.debug("Could not tell what a call is for", exc_info=True)
-            return []
+            raise _CannotTellError from err
 
     # ── the last change ───────────────────────────────────────────────
 
@@ -473,11 +543,16 @@ class PutBack:
             waits = part.called and self._now() - part.asked_at < PENDING_S and self._follows.get(part.entity_id) is part
             return ("pending" if waits else "same"), set()
         keys = differs(part.before, part.after)
-        if not differs(part.before, now) & keys:
+        if not differs(part.before, now):
             return "same", set()
         moved = differs(part.after, now)
-        # A light this change turned on and somebody dimmed since is theirs.
-        if moved & keys or moved and {"on", "open", "mode"} & keys:
+        # A heating somebody set to cool is theirs, and so is a light this
+        # change turned on and somebody dimmed since.
+        if moved & _MAIN:
+            return "touched", set()
+        if not differs(part.before, now) & keys:
+            return "same", set()
+        if moved & keys or moved and _MAIN & keys:
             return "touched", set()
         if not calls_back(part.entity_id, part.before, keys, now, self._attributes(part.entity_id) or {}):
             return "touched", set()
@@ -619,37 +694,18 @@ class PutBack:
             _LOGGER.debug("No registry entry for %s", entity_id, exc_info=True)
         return held
 
-    def _asks_as(self, entity_id: str, was: Values, now: Values, calls: list[Any]) -> str | None:
+    def _asks_as(self, entity_id: str, was: Values, now: Values, calls: list[Any], doors: _Doors) -> str | None:
         """The kind of door these calls would open, or None."""
         domain = domain_of(entity_id)
-        if domain in ("lock", "cover"):
-            return door_kind(entity_id, self._class_of(entity_id)) if opens(calls, now) else None
-        if domain in ("switch", "input_boolean") and was.get("on") != now.get("on"):
-            # A switch that a gate, a strike or a lock hangs on. Some open when
-            # they turn off, so either way asks.
-            try:
-                return "door" if self._moves_a_door(entity_id) else None
-            except Exception:
-                _LOGGER.debug("Could not tell whether %s opens", entity_id, exc_info=True)
-                return "door"
-        return None
-
-    def _moves_a_door(self, entity_id: str) -> bool:
-        """Whether a switch says so by its name, or its device has a lock or a door."""
-        from homeassistant.helpers import entity_registry as er
-
-        from .unattended import opens_in
-
-        if opens_in(self._hass, entity_id):
-            return True
-        registry = er.async_get(self._hass)
-        entry = registry.async_get(entity_id)
-        if entry is None or not entry.device_id:
-            return False
-        return any(
-            domain_of(one.entity_id) in ("lock", "cover") and door_kind(one.entity_id, self._class_of(one.entity_id))
-            for one in er.async_entries_for_device(registry, entry.device_id)
-        )
+        kind = door_kind(entity_id, self._class_of(entity_id)) if domain in ("lock", "cover") else None
+        if kind is not None:
+            # Back to locked or closed is at once.
+            return kind if opens(calls, now) else None
+        try:
+            return "door" if doors.moves_one(entity_id) else None
+        except Exception:
+            _LOGGER.debug("Could not tell whether %s opens", entity_id, exc_info=True)
+            return "door"
 
     def _wants_code(self, entity_id: str) -> bool:
         """Whether a lock takes a code that Home Assistant does not keep."""
@@ -673,6 +729,7 @@ class PutBack:
     ) -> _Result:
         result = _Result()
         todo: dict[str, list[Any]] = {}
+        doors = _Doors(self._hass)
         for one, (was, keys) in jobs.items():
             now = self._values(one)
             # A sauna starts with a slide on its own tile, never from here.
@@ -690,7 +747,7 @@ class PutBack:
                 result.code.append({"entity_id": one, "name": self._name(one)})
                 result.finished.add(one)
                 continue
-            kind = self._asks_as(one, was, now, calls)
+            kind = self._asks_as(one, was, now, calls, doors)
             if kind is not None and one not in confirmed:
                 result.ask.append({"entity_id": one, "name": self._name(one), "kind": kind})
                 continue
@@ -721,6 +778,27 @@ class PutBack:
             else:
                 result.failed.append(self._name(one))
         return result
+
+    # ── a device or a person goes ─────────────────────────────────────
+
+    async def drop_device(self, device_id: str) -> None:
+        """A device was removed: what it kept as a person of its own goes. A
+        user's rooms stay, for their other devices."""
+        await self._drop_person(person_of(None, device_id))
+
+    async def drop_user(self, user_id: str) -> None:
+        """A Home Assistant user was removed: their changes and rooms go."""
+        await self._drop_person(user_id)
+
+    async def _drop_person(self, person: str) -> None:
+        for change in list(self._changes.get(person, ())):
+            self._drop(person, change)
+        self._changes.pop(person, None)
+        for context_id in [key for key, who in self._contexts.items() if who[0] == person]:
+            del self._contexts[context_id]
+        async with self._lock:
+            if (await self._load()).pop(person, None) is not None:
+                await self._save()
 
     # ── remember this room ────────────────────────────────────────────
 
@@ -865,6 +943,57 @@ class PutBack:
         async with self._lock:
             result = await self._restore(self._room_differs(room["things"]), yes, may, may_start, context)
         return {**result.reply(), "changed": len(result.changed), "skipped": len(result.refused)}
+
+
+class _Doors:
+    """Whether a thing that is no door opens one: a switch made from a template,
+    an input boolean or a light an automation waits for. Read with the strict
+    rules of a locked iPad (``pad_doors.py``), once for all things put back."""
+
+    def __init__(self, hass: Any) -> None:
+        self._hass = hass
+        self._home: Any = None
+        self._groups: dict[str, list[str]] = {}
+
+    def moves_one(self, entity_id: str) -> bool:
+        from .pad_doors import is_door
+        from .unattended import SWITCHES, home_of, sets_off
+
+        if self._home is None:
+            home = home_of(self._hass, for_guests=True)
+            for state in self._hass.states.async_all():
+                for one in home.members_of(state.entity_id):
+                    self._groups.setdefault(one, []).append(state.entity_id)
+            self._home = home
+        domain = domain_of(entity_id)
+        if sets_off(self._home, entity_id) if domain == "cover" else is_door(self._home, entity_id):
+            return True
+        if domain in SWITCHES and self._is_beside_a_door(entity_id):
+            return True
+        # A lamp put back moves its group, which an automation may wait for.
+        todo, seen = [entity_id], {entity_id}
+        while todo:
+            for group in self._groups.get(todo.pop(), ()):
+                if group in seen or domain_of(group) not in DOMAINS | {"group"}:
+                    continue
+                seen.add(group)
+                todo.append(group)
+                if sets_off(self._home, group):
+                    return True
+        return False
+
+    def _is_beside_a_door(self, entity_id: str) -> bool:
+        """Whether the device of a switch has a lock or a door too."""
+        from homeassistant.helpers import entity_registry as er
+
+        registry = er.async_get(self._hass)
+        entry = registry.async_get(entity_id)
+        if entry is None or not entry.device_id:
+            return False
+        return any(
+            domain_of(one.entity_id) in ("lock", "cover") and door_kind(one.entity_id, self._home.class_of(one.entity_id))
+            for one in er.async_entries_for_device(registry, entry.device_id)
+        )
 
 
 @dataclass

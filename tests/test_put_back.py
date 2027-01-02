@@ -61,10 +61,12 @@ class Home:
         self.slow: set[str] = set()
         self.now = 1000.0
         self.states = types.SimpleNamespace(
-            get=self.table.get, async_all=lambda domain: [s for k, s in self.table.items() if k.startswith(domain + ".")]
+            get=self.table.get,
+            async_all=lambda domain=None: [s for k, s in self.table.items() if domain is None or k.startswith(domain + ".")],
         )
         self.services = types.SimpleNamespace(async_call=self._call)
         self.forbidden: set[str] = set()
+        self.data: dict[str, Any] = {}
         user = types.SimpleNamespace(
             is_active=True,
             permissions=types.SimpleNamespace(check_entity=lambda one, _policy: one not in self.forbidden),
@@ -146,6 +148,20 @@ class Home:
             self.set(one, state, context, is_volume_muted=data["is_volume_muted"])
         else:
             self.set(one, state, context, **extra)
+
+    def made_of(self, entity_id: str, **actions: Any) -> None:
+        """A switch or a light made from a template."""
+        held = types.SimpleNamespace(_action_scripts={k: types.SimpleNamespace(sequence=v) for k, v in actions.items()})
+        self.data[entity_id.split(".")[0]] = types.SimpleNamespace(get_entity=lambda one: held if one == entity_id else None)
+
+    def automation(self, trigger: str, *steps: Any) -> None:
+        held = types.SimpleNamespace(
+            entity_id="automation.a", _trigger_config=[{"trigger": "state", "entity_id": trigger}],
+            action_script=types.SimpleNamespace(sequence=list(steps)),
+        )
+        self.data["automation"] = types.SimpleNamespace(
+            entities=[held], get_entity=lambda one: held if one == "automation.a" else None
+        )
 
     # What a device of this home does.
     async def tap(self, domain, service, entity_id, user="ann", device="phone", context=None, **data):
@@ -852,5 +868,224 @@ def test_what_is_sent_is_checked() -> None:
         with pytest.raises(house.HouseError):
             await home.back.async_get("nobody", "phone")
         assert opened(home) == []
+
+    run(story)
+
+
+# ── what opens a door by itself ───────────────────────────────────────
+
+UNLOCK = {"action": "lock.unlock", "target": {"entity_id": "lock.front"}}
+
+
+def test_a_switch_whose_own_action_unlocks_asks() -> None:
+    """"Night Mode" turned on, which off unlocks the front door."""
+    async def story(home):
+        home.table["switch.fan"].attributes["friendly_name"] = "Night Mode"
+        home.made_of("switch.fan", turn_on=[{"action": "lock.lock"}], turn_off=[UNLOCK])
+        await home.tap("switch", "turn_on", "switch.fan")
+        last = await home.last()
+        reply = await home.do(last)
+        assert home.calls == [] and [one["entity_id"] for one in reply["ask"]] == ["switch.fan"]
+        assert (await home.do(last, ["switch.fan"]))["changed"] == 1
+
+        # A remembered room is no way round it.
+        await home.back.async_remember("kitchen", "ann", "phone")
+        home.set("switch.fan", "on")
+        context = Context("ann")
+        home.calls.clear()
+        reply = await home.back.async_room_put_back("kitchen", None, "ann", "phone", context)
+        assert home.calls == [] and [one["entity_id"] for one in reply["ask"]] == ["switch.fan"]
+
+    run(story)
+
+
+@pytest.mark.parametrize(
+    ("heard", "domain", "service", "entity_id", "data"),
+    [
+        ("switch.fan", "switch", "turn_on", "switch.fan", {}),
+        ("light.hall", "light", "turn_off", "light.hall", {}),
+        # The lamp moves its group.
+        ("light.kitchen", "light", "turn_off", "light.one", {}),
+        ("climate.home", "climate", "set_temperature", "climate.home", {"temperature": 60}),
+        ("media_player.tv", "media_player", "volume_set", "media_player.tv", {"volume_level": 0.9}),
+        ("cover.shade", "cover", "close_cover", "cover.shade", {}),
+    ],
+)
+def test_what_an_automation_waits_for_to_open_a_door_asks(heard, domain, service, entity_id, data) -> None:
+    async def story(home):
+        home.automation(heard, UNLOCK)
+        await home.tap(domain, service, entity_id, **data)
+        reply = await home.do(await home.last())
+        assert home.calls == [] and [one["entity_id"] for one in reply["ask"]] == [entity_id]
+        # One that only turns on a light asks nothing.
+        home.automation(heard, {"action": "light.turn_on", "target": {"entity_id": "light.porch"}})
+        reply = await home.do(await home.last())
+        assert reply["ask"] == [] and reply["changed"] == 1
+
+    run(story)
+
+
+# ── what somebody changed since ───────────────────────────────────────
+
+
+def test_a_heating_set_to_another_mode_since_is_theirs() -> None:
+    async def story(home):
+        await home.tap("climate", "set_temperature", "climate.home", temperature=72)
+        last = await home.last()
+        home.now += 60
+        home.set("climate.home", "cool", Context("bob"))
+        assert await home.last() is None
+        assert (await home.do(last))["skipped"] == 1 and home.calls == []
+
+    run(story)
+
+
+@pytest.mark.parametrize("before_it_is_off", [False, True])
+def test_a_light_or_heating_turned_off_since_shows_no_older_change(before_it_is_off) -> None:
+    async def story(home):
+        await home.tap("switch", "turn_on", "switch.fan")
+        home.now += 5
+        if before_it_is_off:
+            await home.tap("climate", "set_temperature", "climate.home", temperature=72)
+            home.now += 60
+            home.set("climate.home", "off", Context("bob"))
+        else:
+            await home.tap("light", "turn_on", "light.hall", brightness=51)
+            home.now += 60
+            home.set("light.hall", "off")
+        assert await home.last() is None
+
+    run(story)
+
+
+@pytest.mark.parametrize(
+    ("domain", "service", "entity_id", "data", "after", "theirs"),
+    [
+        ("climate", "set_temperature", "climate.home", {"temperature": 72}, 20, {"temperature": 75}),
+        ("light", "turn_on", "light.hall", {"brightness": 255}, 5, {"brightness": 20}),
+        ("light", "turn_on", "light.hall", {"brightness_pct": 100}, 2, {"brightness": 20}),
+        # The call named no value: it came on, and was at rest.
+        ("light", "turn_on", "light.porch", {}, 5, {"brightness": 20}),
+        ("media_player", "volume_set", "media_player.tv", {"volume_level": 0.6}, 3, {"volume_level": 0.1}),
+        ("cover", "set_cover_position", "cover.shade", {"position": 20}, 15, {"current_position": 90}),
+    ],
+)
+def test_the_dial_or_an_automation_soon_after_is_somebody_else(domain, service, entity_id, data, after, theirs) -> None:
+    async def story(home):
+        do = home._do
+
+        def as_percent(one, name, held, context):
+            held = dict(held)
+            if (percent := held.pop("brightness_pct", None)) is not None:
+                held["brightness"] = percent * 2.55
+            if one == "light.porch":
+                held.setdefault("brightness", 255)
+            do(one, name, held, context)
+
+        home._do = as_percent
+        await home.tap(domain, service, entity_id, **data)
+        last = await home.last()
+        assert last is not None
+        home.now += after
+        # No user and no parent: a dial, or an automation at a set time.
+        home.set(entity_id, home.table[entity_id].state, **theirs)
+        assert await home.last() is None
+        assert (await home.do(last))["skipped"] == 1 and home.calls == []
+
+    run(story)
+
+
+def test_a_slow_fade_is_still_this_change() -> None:
+    async def story(home):
+        home.slow.add("light.porch")
+        await home.tap("light", "turn_on", "light.porch", brightness=200, transition=8)
+        for level in (40, 90, 150, 200):
+            home.now += 2
+            home.set("light.porch", "on", brightness=level)
+        home.slow.clear()
+        last = await home.last()
+        assert last["things"][0]["to"] == "78%"
+        assert (await home.do(last))["changed"] == 1
+
+    run(story)
+
+
+# ── what cannot be read, and who goes ─────────────────────────────────
+
+
+@pytest.mark.parametrize("old", [False, True])
+def test_a_call_for_a_room_is_noted_on_every_home_assistant(old) -> None:
+    def read(hass, selection):
+        data = selection.data if old else selection
+        return types.SimpleNamespace(
+            referenced=set(), indirectly_referenced={"light.hall", "switch.fan"} if data["area_id"] == "hall" else set()
+        )
+
+    helpers = sys.modules["homeassistant.helpers"]
+    module = types.ModuleType("homeassistant.helpers.service" if old else "homeassistant.helpers.target")
+    module.async_extract_referenced_entity_ids = read
+    if not old:
+        module.TargetSelectorData = dict
+    sys.modules[module.__name__] = module
+    setattr(helpers, module.__name__.rsplit(".", 1)[1], module)
+
+    async def story(home):
+        context = Context("ann")
+        home.back.note_context(context.id, "ann", "phone")
+        home.back.async_call_service(types.SimpleNamespace(
+            data={"domain": "light", "service": "turn_off", "service_data": {"area_id": "hall"}}, context=context
+        ))
+        home.set("light.hall", "off", context)
+        assert [one["entity_id"] for one in (await home.last())["things"]] == ["light.hall"]
+
+    run(story)
+
+
+@pytest.mark.parametrize(
+    ("domain", "service", "data"),
+    [
+        ("light", "turn_off", {"area_id": "hall"}), ("homeassistant", "turn_off", {"label_id": "night"}),
+        ("music_assistant", "transfer_queue", {"entity_id": "media_player.tv"}), ("hue", "activate_scene", {"entity_id": "scene.x"}),
+    ],
+)
+def test_a_change_that_cannot_be_read_hides_the_older_one(domain, service, data) -> None:
+    """Here neither helper of Home Assistant is there to tell a room's things."""
+    async def story(home):
+        await home.tap("light", "turn_on", "light.hall", brightness=51)
+        home.now += 1
+        context = Context("ann")
+        home.back.note_context(context.id, "ann", "phone")
+        home.back.async_call_service(types.SimpleNamespace(
+            data={"domain": domain, "service": service, "service_data": data}, context=context
+        ))
+        assert await home.last() is None
+
+    run(story)
+
+
+def test_an_integration_s_question_hides_nothing() -> None:
+    for domain, service in (("music_assistant", "search"), ("music_assistant", "get_library"), ("tts", "speak"), ("calendar", "create_event")):
+        assert pv.kind_of(domain, service) is None
+
+
+def test_a_removed_device_or_user_leaves_nothing_behind() -> None:
+    async def story(home):
+        back = home.back
+        for user, device in (("ann", "phone"), ("bob", "phone"), (None, "old")):
+            await back.async_remember("kitchen", user, device)
+            await home.tap("switch", "toggle", "switch.fan", user=user, device=device)
+        kept = Store.saved[pb.STORE_KEY]["people"]
+        await back.drop_device("phone")
+        assert set(kept) == {"ann", "bob", "device:old"}
+        # Also when the rooms were not read since the start.
+        home.back = back = pb.PutBack(home, now=lambda: home.now)
+        await back.drop_device("old")
+        await back.drop_user("ann")
+        await back.drop_user("nobody")
+        assert set(Store.saved[pb.STORE_KEY]["people"]) == {"bob"}
+        await home.tap("switch", "toggle", "switch.fan", user="bob")
+        await back.drop_user("bob")
+        assert Store.saved[pb.STORE_KEY]["people"] == {}
+        assert not back._changes and not back._follows and not back._contexts
 
     run(story)

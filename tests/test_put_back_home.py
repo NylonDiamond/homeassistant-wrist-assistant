@@ -42,6 +42,8 @@ input_boolean:
     initial: false
   gate:
     initial: true
+  guest:
+    initial: false
 input_number:
   a:
     min: 0
@@ -74,6 +76,15 @@ template:
         turn_off:
           action: input_boolean.turn_off
           target: {{entity_id: input_boolean.b}}
+  - switch:
+      - name: Night Mode
+        unique_id: night
+        turn_on:
+          action: lock.lock
+          target: {{entity_id: lock.front}}
+        turn_off:
+          action: lock.unlock
+          target: {{entity_id: lock.front}}
   - lock:
       - name: Front
         unique_id: front
@@ -95,6 +106,15 @@ template:
         close_cover:
           action: input_boolean.turn_off
           target: {{entity_id: input_boolean.gate}}
+automation:
+  - alias: Welcome
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.guest
+    conditions: "{{{{ false }}}}"
+    actions:
+      - action: cover.open_cover
+        target: {{entity_id: cover.garage}}
 light:
   - platform: group
     name: Both
@@ -156,6 +176,15 @@ def home(tmp_path_factory):
 
         loop.run_until_complete(go())
 
+    def tap_room(area_id):
+        async def go():
+            context = Context(user_id=user_id)
+            back.note_context(context.id, user_id, "phone")
+            await hass.services.async_call("light", "turn_off", {"area_id": area_id}, blocking=True, context=context)
+            await hass.async_block_till_done()
+
+        loop.run_until_complete(go())
+
     def do(last, confirmed=None):
         async def go():
             context = Context(user_id=user_id)
@@ -167,7 +196,7 @@ def home(tmp_path_factory):
         return loop.run_until_complete(go())
 
     yield SimpleNamespace(
-        hass=hass, tap=tap, do=do, back=back, user_id=user_id, run=loop.run_until_complete,
+        hass=hass, tap=tap, tap_room=tap_room, do=do, back=back, user_id=user_id, run=loop.run_until_complete,
         last=lambda: loop.run_until_complete(back.async_get(user_id, "phone"))["last"],
         state=lambda one: hass.states.get(one),
     )
@@ -266,3 +295,30 @@ def test_an_op_that_calls_each_thing_in_a_task(home) -> None:
     assert home.state("light.a").state == "on"
     home.do(last, ["lock.front", "cover.garage"])
     assert (home.state("lock.front").state, home.state("cover.garage").state) == ("unlocked", "open")
+
+
+def test_a_switch_that_unlocks_and_one_an_automation_hears(home) -> None:
+    for domain, entity_id in (("switch", "switch.night_mode"), ("input_boolean", "input_boolean.guest")):
+        # One made from a template says nothing before its first turn.
+        home.tap(domain, "turn_off", entity_id)
+        home.tap(domain, "turn_on", entity_id)
+        last = home.last()
+        reply = home.do(last)
+        assert [one["entity_id"] for one in reply["ask"]] == [entity_id]
+        assert home.state(entity_id).state == "on"
+    assert home.state("lock.front").state == "locked"
+    home.tap("lock", "unlock", "lock.front")
+
+
+def test_a_call_for_a_room(home) -> None:
+    from homeassistant.helpers import area_registry as ar
+    from homeassistant.helpers import entity_registry as er
+
+    async def put():
+        area = ar.async_get(home.hass).async_create("Den")
+        er.async_get(home.hass).async_update_entity("light.a", area_id=area.id)
+        return area.id
+
+    home.tap_room(home.run(put()))
+    assert home.state("light.a").state == "off"
+    assert _from(home.last()) == {"light.a": "40%"}
