@@ -89,7 +89,7 @@ except ImportError:
     # Earlier releases define it in the auth middleware module.
     from homeassistant.components.http.auth import async_user_not_allowed_do_auth
 
-from . import page_editor_ops
+from . import page_editor_ops, who_gate
 from .audio_upload import MAX_UPLOAD_SIZE, async_cleanup_clips, async_save_clip
 from .bundle_ops import (
     BundleRequestError,
@@ -291,6 +291,14 @@ from .watch_config_store import (
 )
 from .watch_logs_store import WatchLogsError
 from .watch_voices_store import VOICES_HASH_RE, WatchVoicesValidationError
+from .who import (
+    LOCKED_WAY,
+    LOCKED_WORDS,
+    op_who_get,
+    op_who_pin_set,
+    op_who_set,
+    op_who_unlock,
+)
 from .widget_hmac import (
     WAHMACError,
     WANonceCache,
@@ -572,6 +580,15 @@ def _signed_refusal_response(
     )
 
 
+def _locked_way_response(ctx: _OpContext, knows: bool) -> Response:
+    """The signed refusal of a call that a Kids or Guest device may not make. It
+    says nothing of the key or the user. An app that does not know the word gets a
+    409 for a tap, as ``NOT_PERMITTED_STATUS`` says why; of a setting it owes, a 403
+    is what it keeps and sends again."""
+    is_tap = ctx.op in who_gate.DOORS
+    return _signed_refusal_response(ctx, ctx.secret_bytes, LOCKED_WAY, LOCKED_WORDS, status=409 if is_tap and not knows else 403)
+
+
 async def _async_bound_user_ok(
     hass: HomeAssistant, user_id: str | None, request: Request
 ) -> bool:
@@ -768,6 +785,11 @@ class WAActionView(HomeAssistantView):
         handler = _OP_HANDLERS.get(validated.op)
         if handler is None:
             return Response(status=400, text=f"Unknown op: {validated.op}")
+
+        # A Kids or Guest device (who.py), from whatever app, widget or button.
+        who = getattr(domain_data, "who", None)
+        if who is not None and who.stops(validated.watch_id, validated.op, payload):
+            return _locked_way_response(ctx, who.knows(validated.watch_id))
 
         try:
             return await handler(ctx)
@@ -1175,7 +1197,7 @@ class WADeltaView(HomeAssistantView):
 
         # The config numbers the device holds, under the keys a reply carries
         # them: `watch_config` ({kind: revision}), `http_actions`,
-        # `client_certificate` and `addresses` (a hash). The coordinator
+        # `client_certificate`, `addresses` and `who` (hashes). The coordinator
         # compares them with the current ones so a hint whose reply was lost
         # still reaches the device (see HeldConfig). Absent from older apps;
         # junk reads as absent, and a junk kind is left out.
@@ -1184,7 +1206,12 @@ class WADeltaView(HomeAssistantView):
             http_actions=_held_revision(payload.get("http_actions")),
             client_certificate=_held_revision(payload.get("client_certificate")),
             addresses=_held_hash(payload.get("addresses")),
+            who=_held_hash(payload.get("who")) or ("" if "who" in payload else None),
         )
+        # Its app hides the pages of a Kids or Guest device (who.py).
+        who = getattr(domain_data, "who", None)
+        if who is not None and held.who is not None:
+            await who.async_note_knows(watch_id)
 
         # A watch that sees `delta_lean` sends `lean: true`, with the hash of
         # the capability list it holds and the epoch its cursor came from, and
@@ -2580,6 +2607,19 @@ async def _op_room_clues(ctx: _OpContext) -> Response:
 
     try:
         reply = await async_room_clues(ctx.hass, ctx.user_id)
+    except HouseError as err:
+        return _house_refused(ctx, err)
+    return ctx.signed_json({"ok": True, **reply})
+
+
+async def _op_entity_index(ctx: _OpContext) -> Response:
+    """Every thing of the home for Find: ``{hash?}``. Reply ``{"ok": true, "hash",
+    "areas", "entities"}`` or ``{"ok": true, "unchanged": true}`` (entity_index.py)."""
+    from .entity_index import async_entity_index
+    from .house import HouseError
+
+    try:
+        reply = await async_entity_index(ctx.hass, ctx.payload.get("hash"), ctx.user_id)
     except HouseError as err:
         return _house_refused(ctx, err)
     return ctx.signed_json({"ok": True, **reply})
@@ -9537,6 +9577,8 @@ _OP_HANDLERS: dict[str, Any] = {
     "house_rules_set": _op_house_rules_set,
     # Lock Up (house.py).
     "house_lock_up": _op_house_lock_up,
+    # Find (entity_index.py).
+    "entity_index": _op_entity_index,
     # Which room (room_clues.py) and Bring It Here (music_bring.py).
     "room_clues": _op_room_clues,
     "music_here": _op_music_here,
@@ -9567,6 +9609,11 @@ _OP_HANDLERS: dict[str, Any] = {
     "frame_list": _op_frame_list,
     "frame_picture": _op_frame_picture,
     "pad_doors_get": _op_pad_doors_get,
+    # Kids and Guest (who.py).
+    "who_get": op_who_get,
+    "who_set": op_who_set,
+    "who_pin_set": op_who_pin_set,
+    "who_unlock": op_who_unlock,
     # Calendars by days (calendar_edit.py).
     "calendar_list": _op_calendar_list,
     "events_get": _op_events_get,

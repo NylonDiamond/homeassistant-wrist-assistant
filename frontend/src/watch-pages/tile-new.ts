@@ -188,7 +188,7 @@ interface TileAppTable {
 
 /** The whole-house tiles (app repo docs/leaving_hush_plan_2026-12.md,
  * docs/lock_up_plan_2026-12.md and docs/home_check_plan_2026-12.md). */
-export type WatchHouseTile = "leaving" | "hush" | "lockup" | "check";
+export type WatchHouseTile = "leaving" | "hush" | "lockup" | "check" | "find";
 
 /** A whole-house tile's add: its one fixed entity id, with a fixed icon,
  * color and label, never the theme's. */
@@ -709,11 +709,11 @@ export const WATCH_HOUSE_ENTITY_IDS: Readonly<Record<WatchHouseTile, string>> = 
   hush: APP.house.add.hush.entityId,
   lockup: APP.house.add.lockup.entityId,
   check: APP.house.add.check.entityId,
+  find: APP.house.add.find.entityId,
 };
 
 /** The add of a whole-house tile by its entity id, undefined for any other. */
 function houseSpec(entityId: string): HouseAddSpec | undefined {
-  if (tileKind(entityId) !== "house") return undefined;
   return Object.values(APP.house.add).find((a) => a.entityId === entityId);
 }
 
@@ -725,7 +725,7 @@ function houseSpec(entityId: string): HouseAddSpec | undefined {
  * `calendarSourceColors` for a calendar, `associatedMediaPlayerId` (the
  * first `media_player.` on the device) for a remote when there is one, and
  * `speakMessageOutputMode: "configuredSpeakers"` for a speak message tile. No
- * `singleTapAction`, no `capabilities`. Placed at row 0, column 0; the add
+ * `singleTapAction` (but on Find), no `capabilities`. Placed at row 0, column 0; the add
  * places it.
  */
 export function newWatchEntityTile(
@@ -755,6 +755,8 @@ export function newWatchEntityTile(
       if (player !== undefined) fields.associatedMediaPlayerId = player;
     }
   }
+  // An older app has no Find: with this tap it does nothing for the tile.
+  if (domain === "find") fields.singleTapAction = "openControl";
   const appExtras = own(APP_ENTITY_EXTRAS, domain);
   if (appExtras !== undefined) Object.assign(fields, structuredClone(appExtras));
   return freshTile({ ...fields, ...(add.control === undefined ? {} : { tileControl: add.control }), ...(add.dress === undefined ? {} : { dress: add.dress }), ...(add.slide === undefined ? {} : { slide: { ...add.slide } }), ...startKeys(add), ...(add.size === undefined ? {} : add.size) });
@@ -1204,7 +1206,7 @@ export type WatchAddRefusal = "noPage" | "systemPage" | "smartPage" | "mapPage" 
  * are about the whole house, so a second says and does the very same, and a
  * Home map tile is a whole floor. Every other tile may be on a page as often as
  * a person likes, the same device's too. */
-const ONCE_KINDS: ReadonlySet<string> = new Set(["house", "home_map"]);
+const ONCE_KINDS: ReadonlySet<string> = new Set(["house", "find", "home_map"]);
 
 /** The tile that keeps another with this entity id off the page: there, and
  * one a page holds once. A floor's id counts in any case. */

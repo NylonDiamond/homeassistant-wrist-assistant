@@ -1415,7 +1415,7 @@ export function watchTilePreviewActive(tile: WatchPageTile, states?: Readonly<Re
  * the state, so they always draw the lit glass. */
 const ALWAYS_LIT: ReadonlySet<string> = new Set([
   "lock", "cover", "valve", "climate", "button", "input_button", "scene", "script", "page", "show_page", "status_page",
-  "http_action", "template", "webhook_inbox", "assist", "speak_message", "house",
+  "http_action", "template", "webhook_inbox", "assist", "speak_message", "house", "find",
 ]);
 
 /** The kinds the watch draws with `SimpleSensorTile`. */
@@ -1471,7 +1471,7 @@ export interface WatchIconTreatment {
 const FILL_WHEN_ON: ReadonlySet<string> = new Set(["light", "switch", "input_boolean", "fan", "automation"]);
 /** The kinds with the fixed soft shadow under the symbol. */
 const SOFT_GLOW: ReadonlySet<string> = new Set([
-  "assist", "speak_message", "house", "http_action", "scene", "script", "page", "show_page", "status_page", "webhook_inbox", "music_hub",
+  "assist", "speak_message", "house", "find", "http_action", "scene", "script", "page", "show_page", "status_page", "webhook_inbox", "music_hub",
 ]);
 
 export function watchTileIconTreatment(tile: WatchPageTile, states?: Readonly<Record<string, HassEntityState>>): WatchIconTreatment {

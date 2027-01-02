@@ -58,6 +58,8 @@ import { devicesStyles } from "./devices-styles.js";
 import { DEVICE_LISTS, type DeviceListKind, type FrontDevice, type FrontPerson, type FrontPlace, allDevices, baseWidth, deviceById, frontFit, isQuiet, listWords, pagesWord, shortDeviceName, tinyNames, waitingDevices } from "./model.js";
 import { NewPageFlow, type NewPageHost, waitingLinks } from "./new-page.js";
 import { startRowDrag } from "./row-drag.js";
+// Drawn by the panel, over the settings it puts here.
+import "./who.js";
 
 /** Pictures are drawn again at most this often for a new `hass`. */
 const STATES_EVERY_MS = 2000;

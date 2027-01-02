@@ -598,6 +598,30 @@ def test_a_device_whose_user_may_not_sign_in_gets_a_signed_403(caplog) -> None:
     assert [r for r in caplog.records if r.name == "test_user_gone"] == []
 
 
+@pytest.mark.parametrize(
+    ("op", "knows", "status"),
+    [("service", True, 403), ("service", False, 409), ("page_edit", True, 403), ("page_edit", False, 403), ("watch_config_put", False, 403)],
+)
+def test_a_kids_device_gets_a_signed_locked_way(op, knows, status) -> None:
+    """Its own word, which an app never takes for a removal. An app before ways
+    gets a 409 for a tap, since it reads a 403 there as a failed sign-in."""
+    namespace = _user_gone_namespace([])
+    namespace.update(LOCKED_WAY="locked_way", LOCKED_WORDS="Ask for the PIN", who_gate=types.SimpleNamespace(DOORS={"service"}))
+    reply = _extract({"_locked_way_response"}, namespace)["_locked_way_response"](
+        types.SimpleNamespace(watch_id="w1", op=op, version=2, algo="hmac-sha256", nonce="n1", secret_bytes=b"k" * 32), knows
+    )
+    assert reply.status == status
+    assert json.loads(reply.body) == {"ok": False, "error": "locked_way", "message": "Ask for the PIN"}
+    assert reply.headers == {"X-WA-Ts": "1790000000", "X-WA-Sig": "sig"}
+
+
+def test_no_handler_runs_before_the_way_of_the_device_was_looked_at() -> None:
+    tree = ast.parse(_MODULE.read_text(), filename=str(_MODULE))
+    cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "WAActionView")
+    calls = {ast.unparse(node.func): node.lineno for node in ast.walk(cls) if isinstance(node, ast.Call)}
+    assert calls["who.stops"] < calls["handler"]
+
+
 @pytest.mark.parametrize("view", ["WAActionView", "WADeltaView"])
 def test_both_signed_views_pass_the_request_to_the_user_check(view) -> None:
     tree = ast.parse(_MODULE.read_text(), filename=str(_MODULE))
