@@ -35,6 +35,7 @@ import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from functools import cache, partial
 from typing import Any
 
 from .house import HouseError
@@ -100,6 +101,12 @@ def _plain(raw: Any) -> str | None:
     if not isinstance(raw, str) or not raw.strip() or "{{" in raw or "{%" in raw:
         return None
     return " ".join(raw.split())
+
+
+def _said(names: Names, raw: Any) -> str | None:
+    """Text somebody wrote in the automation, without what this user may not read."""
+    text = _plain(raw)
+    return None if text is None else names.without_private(text)
 
 
 def _ids(raw: Any) -> list[str]:
@@ -287,7 +294,7 @@ def _why(trace: Mapping[str, Any], names: Names) -> str:
         parent = _field(trace.get("context"), "parent_id")
         name = names.run_of(parent) if isinstance(parent, str) else None
         return f"Run by {name}" if name else "Run by hand"
-    alias = _plain(_get(config, "alias"))
+    alias = _said(names, _get(config, "alias"))
     if alias is not None:
         return alias
 
@@ -321,7 +328,7 @@ def _why(trace: Mapping[str, Any], names: Names) -> str:
     if platform == "homeassistant":
         return "Home Assistant stopped" if said.get("event") == "shutdown" else "Home Assistant started"
     if platform == "event":
-        event = _plain(_get(config, "event_type"))
+        event = _said(names, _get(config, "event_type"))
         return f"The event {event}" if event is not None else "An event"
     if platform == "zone" and entity_id is not None:
         name = names.entity(entity_id) or "Someone"
@@ -403,7 +410,7 @@ def check_words(config: Any, names: Names) -> str:
 
 
 def _check(config: Any, names: Names) -> str:
-    alias = _plain(_map(config).get("alias"))
+    alias = _said(names, _map(config).get("alias"))
     if alias is not None:
         return f"“{alias}”"
     kind = _condition_kind(config)
@@ -476,7 +483,7 @@ def stop_words(trace: Mapping[str, Any], config: Any, path: str, names: Names) -
 
 def _stop(trace: Mapping[str, Any], config: Any, path: str, names: Names, depth: int) -> str:
     generic = "a check did not pass"
-    alias = _plain(_map(config).get("alias"))
+    alias = _said(names, _map(config).get("alias"))
     if alias is not None:
         return f"“{alias}” was not so"
     kind = _condition_kind(config)
@@ -624,7 +631,7 @@ def _wait_result(trace: Mapping[str, Any], path: str) -> Mapping[str, Any]:
 def _leaf_words(trace: Mapping[str, Any], step: Any, path: str, names: Names) -> str:
     if not isinstance(step, Mapping) or _is_condition(step):
         return check_words(step, names)
-    alias = _plain(step.get("alias"))
+    alias = _said(names, step.get("alias"))
     if alias is not None:
         return alias
     result = _result(trace, path)
@@ -642,7 +649,7 @@ def _leaf_words(trace: Mapping[str, Any], step: Any, path: str, names: Names) ->
     if "scene" in step:
         return f"Turn on {_named(names, _ids(step['scene']))}"
     if "event" in step:
-        event = _plain(step["event"])
+        event = _said(names, step["event"])
         return f"Send the event {event}" if event is not None else "Send an event"
     if "stop" in step:
         return "Stop here"
@@ -713,14 +720,14 @@ class _Steps:
 
     def block(self, step: Mapping[str, Any], path: str, result: Mapping[str, Any], depth: int) -> bool:
         """Steps inside a step: only the way it took. False: it is no block."""
-        alias = _plain(step.get("alias"))
+        alias = _said(self.names, step.get("alias"))
         if "choose" in step:
             choice, options = result.get("choice"), _list(step["choose"])
             if choice == "default":
                 self.head(alias)
                 self.walk(_list(step.get("default")), f"{path}/default", depth + 1)
             elif isinstance(choice, int) and not isinstance(choice, bool) and choice < len(options):
-                self.head(alias or _plain(_map(options[choice]).get("alias")))
+                self.head(alias or _said(self.names, _map(options[choice]).get("alias")))
                 self.walk(_list(_map(options[choice]).get("sequence")), f"{path}/choose/{choice}/sequence", depth + 1)
             elif _error(self.trace, path) is not None:
                 return False
@@ -770,13 +777,66 @@ _ID_IN_TEXT = re.compile(r"\b[a-z_]+\.[a-z0-9_]+\b")
 _ADDRESS = re.compile(r"[a-z][a-z0-9+.\-]*://\S+", re.IGNORECASE)
 
 
-def without_private(text: str, may_read: Callable[[str], bool], things: Iterable[tuple[str, str | None]]) -> str:
-    """``text`` with the ids and the names of things a person may not read
-    replaced. ``things``: every entity and its name."""
-    names = {name for entity_id, name in things if name and not may_read(entity_id)}
-    for name in sorted(names, key=len, reverse=True):
-        text = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", SOMETHING, text, flags=re.IGNORECASE)
-    return _ID_IN_TEXT.sub(lambda found: found[0] if may_read(found[0]) else SOMETHING, text)
+def _low(text: str) -> str:
+    """In small letters, and as long as it was."""
+    low = text.lower()
+    return low if len(low) == len(text) else "".join(small if len(small := one.lower()) == 1 else one for one in text)
+
+
+class Private:
+    """Takes the ids and the names of things a person may not read out of texts.
+
+    ``things``: each thing's name and whether it may be read, which is asked only for
+    a name that stands in a text. Each text is gone over once, word by word, and only
+    the names with that word as their first are looked at, so thousands of names cost
+    no more than a few."""
+
+    def __init__(self, may_read: Callable[[str], bool], things: Iterable[tuple[str | None, Callable[[], bool]]]) -> None:
+        self._may_read = may_read
+        # By a name's first word, then by how far into the name that is and how long
+        # the name is: each name, and who may read each thing of that name.
+        self._names: dict[str, dict[tuple[int, int], dict[str, list[Callable[[], bool]]]]] = {}
+        for name, may in things:
+            low = _low(name or "")
+            word = _WORD.search(low)
+            if word is not None:
+                size = word.start(), len(low)
+                self._names.setdefault(word[0], {}).setdefault(size, {}).setdefault(low, []).append(may)
+
+    def __call__(self, text: str) -> str:
+        low, out, at = _low(text), [], 0
+        for word in _WORD.finditer(low):
+            if word.start() < at:
+                continue
+            start, end, is_private = self._found(low, word, at)
+            if end is not None and is_private:
+                out += [text[at:start], SOMETHING]
+                at = end
+            elif end is not None:
+                out.append(text[at:end])
+                at = end
+        return "".join(out) + text[at:]
+
+    def _found(self, low: str, word: re.Match[str], at: int) -> tuple[int, int | None, bool]:
+        """The longest id or name that this word begins: where it stands, and whether
+        it is private."""
+        if (found := _ID_IN_TEXT.match(low, word.start())) is not None:
+            return word.start(), found.end(), not self._may_read(found[0])
+        names = self._names.get(word[0], {})
+        for into, size in sorted(names, key=lambda one: one[1], reverse=True):
+            start, end = word.start() - into, word.start() - into + size
+            may = names[into, size].get(low[start:end]) if start >= at else None
+            # Not when the name ends in the middle of a word.
+            if may is not None and not (_is_word(low[end - 1]) and _is_word(low[end:end + 1])):
+                return start, end, not all(one() for one in may)
+        return word.start(), None, False
+
+
+_WORD = re.compile(r"\w+")
+
+
+def _is_word(one: str) -> bool:
+    return one == "_" or one.isalnum()  # Not for the end of a text, which is "".
 
 
 def error_words(
@@ -959,8 +1019,10 @@ async def async_automation_runs(hass: Any, entity_id: Any, user_id: str | None) 
         if user is None or not user.is_active:
             raise HouseError("not_permitted", "no such user")
 
+    is_all = user is None or getattr(user, "is_admin", False) is True
+
     def may_read(target: str) -> bool:
-        return user is None or bool(user.permissions.check_entity(target, POLICY_READ))
+        return is_all or bool(user.permissions.check_entity(target, POLICY_READ))
 
     state = hass.states.get(entity_id)
     if not may_read(entity_id):
@@ -976,7 +1038,7 @@ async def async_automation_runs(hass: Any, entity_id: Any, user_id: str | None) 
     item_id = state.attributes.get("id")
     if item_id:
         traces, runs_by_context = await _async_traces(hass, f"automation.{item_id}")
-        reply["runs"] = build_runs(traces, _names(hass, may_read, runs_by_context))
+        reply["runs"] = build_runs(traces, _names(hass, may_read, runs_by_context, is_all))
     return reply
 
 
@@ -1007,7 +1069,8 @@ async def _async_traces(hass: Any, key: str) -> tuple[list[Mapping[str, Any]], d
     return traces, contexts
 
 
-def _names(hass: Any, may_read: Callable[[str], bool], runs_by_context: Mapping[str, str]) -> Names:
+def _names(hass: Any, may_read: Callable[[str], bool], runs_by_context: Mapping[str, str], is_all: bool) -> Names:
+    """``is_all``: this person may read all there is."""
     from homeassistant.helpers import area_registry as ar
     from homeassistant.helpers import device_registry as dr
     from homeassistant.helpers import entity_registry as er
@@ -1026,9 +1089,33 @@ def _names(hass: Any, may_read: Callable[[str], bool], runs_by_context: Mapping[
         found = state.attributes.get("device_class") if state is not None else None
         return found if isinstance(found, str) else None
 
+    def may_read_all(held: Iterable[str]) -> bool:
+        """A room or a device is as private as what is in it."""
+        held = list(held)
+        return not held or any(map(may_read, held))
+
+    @cache
+    def in_areas() -> dict[str, list[str]]:
+        """What is in each area, by its own place or its device's."""
+        found: dict[str, list[str]] = {}
+        for entry in entities.entities.values():
+            place = entry.area_id
+            if place is None and entry.device_id is not None:
+                owner = devices.async_get(entry.device_id)
+                place = owner.area_id if owner is not None else None
+            if place is not None:
+                found.setdefault(place, []).append(entry.entity_id)
+        return found
+
+    def may_read_area(area_id: str) -> bool:
+        return is_all or may_read_all(in_areas().get(area_id, ()))
+
+    def may_read_device(device_id: str) -> bool:
+        return is_all or may_read_all(one.entity_id for one in er.async_entries_for_device(entities, device_id))
+
     def area(area_id: str) -> str | None:
         found = areas.async_get_area(area_id)
-        return found.name if found is not None else None
+        return found.name if found is not None and may_read_area(area_id) else None
 
     def area_of(entity_id: str) -> str | None:
         entry = entities.async_get(entity_id)
@@ -1044,9 +1131,7 @@ def _names(hass: Any, may_read: Callable[[str], bool], runs_by_context: Mapping[
         found = devices.async_get(device_id)
         if found is None:
             return None
-        # A device is as private as its entities.
-        held = er.async_entries_for_device(entities, device_id)
-        if held and not any(may_read(item.entity_id) for item in held):
+        if not may_read_device(device_id):
             return None
         return _plain(found.name_by_user) or _plain(found.name)
 
@@ -1068,11 +1153,20 @@ def _names(hass: Any, may_read: Callable[[str], bool], runs_by_context: Mapping[
             found = entities.async_get_entity_id(domain, domain, item_id) or key
         return entity(found) if found is not None else None
 
-    def private(text: str) -> str:
-        things = ((state.entity_id, _plain(state.attributes.get("friendly_name"))) for state in hass.states.async_all())
-        return without_private(text, may_read, things)
+    @cache
+    def private() -> Private:
+        things: list[tuple[str | None, Callable[[], bool]]] = [
+            (_plain(state.attributes.get("friendly_name")), partial(may_read, state.entity_id))
+            for state in hass.states.async_all()
+        ]
+        things += [(one.name, partial(may_read_area, one.id)) for one in areas.async_list_areas()]
+        things += [
+            (_plain(one.name_by_user) or _plain(one.name), partial(may_read_device, one.id))
+            for one in devices.devices.values()
+        ]
+        return Private(may_read, things)
 
     return Names(
         entity=entity, device_class=device_class, area_of=area_of, area=area, device=device, clock=clock,
-        run_of=run_of, without_private=private,
+        run_of=run_of, without_private=(lambda text: text) if is_all else (lambda text: private()(text)),
     )

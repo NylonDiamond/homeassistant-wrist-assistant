@@ -10,6 +10,7 @@ import copy
 import importlib
 import json
 import sys
+import time
 import types
 from datetime import UTC, datetime
 from pathlib import Path
@@ -316,20 +317,64 @@ def test_a_broken_trace_says_little_and_does_not_fail() -> None:
     assert ar.build_run({}, _names()) is None
 
 
-def test_an_error_does_not_name_a_thing_this_person_may_not_read() -> None:
-    private = "lock.safe"
-    things = [("lock.safe", "Wall Safe"), ("light.hall", "Hall"), ("sensor.x", None)]
+def _private(*hidden: str, things: dict[str, str | None] | None = None) -> ar.Private:
+    """Made of ids and names, as a home's entities, rooms and devices are."""
+    held = things or {"lock.safe": "Mom's Safe", "light.hall": "Hall", "light.hall_2": "Hall Light", "area.panic": "Panic Room"}
+    return ar.Private(lambda one: one not in hidden, [(name, lambda one=one: one not in hidden) for one, name in held.items()])
 
+
+def test_an_error_does_not_name_a_thing_this_person_may_not_read() -> None:
     def words(error: str) -> str:
-        names = _names(without_private=lambda text: ar.without_private(text, lambda item: item != private, things))
         trace = _trace("night_noservice")
         trace["error"] = error
-        return ar.build_run(trace, names)["detail"]
+        return ar.build_run(trace, _names(without_private=_private("lock.safe")))["detail"]
 
     assert words("Entity lock.safe does not support this") == "Entity something does not support this"
-    assert words("Could not open 'Wall Safe' (lock.safe).") == "Could not open 'something' (something)."
+    assert words("Could not open 'mom's SAFE' (lock.safe).") == "Could not open 'something' (something)."
     assert words("No answer from light.hall, Hall, lock.safer") == "No answer from light.hall, Hall, lock.safer"
     assert words("Action notify.not_there not found") == "Action notify.not_there not found"
+
+
+def test_the_longest_name_counts_and_a_word_inside_another_does_not() -> None:
+    clean = _private("light.hall")
+    assert clean("Hall, Hall Light, Hallway, the hall") == "something, Hall Light, Hallway, the something"
+    odd = _private("a", "b", "c", things={"a": "(Old) Lamp", "b": "İn", "c": "***", "d": None, "e": ""})
+    assert odd("the (old) lamp. İn ***") == "the something. something ***"
+    assert odd("") == ""
+
+
+@pytest.mark.parametrize("step", [
+    {"alias": "Open Mom's Safe", "action": "lock.unlock", "target": {"entity_id": "lock.safe"}},
+    {"alias": "Open Mom's Safe", "choose": [], "default": []},
+    {"alias": "Open Mom's Safe", "if": [], "then": []},
+    {"alias": "Open Mom's Safe", "condition": "state", "entity_id": "lock.safe", "state": "locked"},
+    {"event": "Mom's Safe"},
+])
+def test_what_somebody_wrote_in_an_automation_names_no_private_thing(step: dict) -> None:
+    trace = {
+        "run_id": "1", "state": "stopped", "script_execution": "finished", "trigger": "x",
+        "timestamp": {"start": "2027-01-02T03:00:00+00:00"},
+        "config": {"triggers": [{"trigger": "state", "alias": "Mom's Safe was unlocked"}], "actions": [step]},
+        "trace": {"trigger/0": [{"changed_variables": {"trigger": {"platform": "state", "idx": "0"}}}], "action/0": [{"result": {}}]},
+    }
+    run = ar.build_run(trace, _names(without_private=_private("lock.safe")))
+    assert "safe" not in json.dumps(run).lower() and "something" in json.dumps(run)
+    assert "Mom's Safe was unlocked" in json.dumps(ar.build_run(trace, _names()))
+
+
+def test_thousands_of_private_names_take_no_time() -> None:
+    hidden = {f"sensor.private_{at}": f"Private Thing {at}" for at in range(6000)}
+    started = time.perf_counter()
+    clean = _private(*hidden, things=hidden)
+    made = time.perf_counter() - started
+    text = "Set private thing 4711 and Private Thing 3 to on, said sensor.private_12 " * 3
+    started = time.perf_counter()
+    said = clean(text)
+    took = time.perf_counter() - started
+    assert "rivate" not in said and said.count("something") == 9
+    # A few ms for all of them, and much less for a text. With room for a busy Mac.
+    print(f"made in {made * 1000:.1f} ms, a text in {took * 1000:.2f} ms")
+    assert made < 0.25 and took < 0.1
 
 
 # ── on a Home Assistant ───────────────────────────────────────────────
@@ -382,6 +427,44 @@ def test_who_may_ask() -> None:
         with pytest.raises(ar.HouseError) as err:
             _ask(hass, entity_id, user_id)
         assert err.value.code == code
+
+
+def test_a_room_or_a_device_is_as_private_as_what_is_in_it(monkeypatch) -> None:
+    """With Home Assistant's own registries: a room by its things and its devices."""
+    def entry(entity_id, area_id=None, device_id=None):
+        return SimpleNamespace(entity_id=entity_id, area_id=area_id, device_id=device_id)
+
+    entries = [
+        entry("lock.safe", "panic"), entry("light.panic", device_id="lamp"), entry("light.hall", "hall"), entry("lock.hall", "hall"),
+    ]
+    areas = {one: SimpleNamespace(id=one, name=name) for one, name in (("panic", "Panic Room"), ("hall", "Hall"), ("attic", "Attic"))}
+    devices = {"lamp": SimpleNamespace(id="lamp", area_id="panic", name_by_user=None, name="Secret Lamp")}
+    registries = {
+        "area_registry": SimpleNamespace(async_get_area=areas.get, async_list_areas=areas.values),
+        "device_registry": SimpleNamespace(async_get=devices.get, devices=devices),
+        "entity_registry": SimpleNamespace(entities={one.entity_id: one for one in entries}),
+    }
+    for name in ("helpers", "util"):
+        monkeypatch.setitem(sys.modules, f"homeassistant.{name}", types.ModuleType(f"homeassistant.{name}"))
+    monkeypatch.setattr(sys.modules["homeassistant.util"], "dt", SimpleNamespace(), raising=False)
+    for name, registry in registries.items():
+        module = types.ModuleType(name)
+        module.async_get = lambda _hass, registry=registry: registry
+        module.async_entries_for_device = lambda _all, one: [item for item in entries if item.device_id == one]
+        monkeypatch.setattr(sys.modules["homeassistant.helpers"], name, module, raising=False)
+    states = [SimpleNamespace(entity_id=one.entity_id, attributes={"friendly_name": one.entity_id.split(".")[1]}) for one in entries]
+    hass = SimpleNamespace(states=SimpleNamespace(async_all=lambda: states, get=lambda _one: None))
+    hidden = {"lock.safe", "light.panic", "lock.hall"}
+
+    names = ar._names(hass, lambda one: one not in hidden, {}, False)
+    assert [names.area(one) for one in ("panic", "hall", "attic", "gone")] == [None, "Hall", "Attic", None]
+    assert names.device("lamp") is None
+    assert names.without_private("Panic Room, secret lamp, Attic") == "something, something, Attic"
+    step = {"action": "light.turn_on", "target": {"area_id": "panic"}}
+    assert ar._call_words(step, {}, names) == "Turn on something"
+    everything = ar._names(hass, lambda _one: True, {}, True)
+    assert ar._call_words(step, {}, everything) == "Turn on lights in Panic Room"
+    assert everything.without_private("Panic Room") == "Panic Room"
 
 
 def test_the_op_and_its_capability_are_there() -> None:
