@@ -72,6 +72,7 @@ from .const import (
     HOUSE_LOCKUP_CAPABILITY,
     ROOM_FINDER_CAPABILITY,
     MUSIC_BRING_CAPABILITY,
+    PHOTO_SCENE_CAPABILITY,
     PUT_BACK_CAPABILITY,
     REWIND_CAPABILITY,
     HOME_CHECK_CAPABILITY,
@@ -190,6 +191,9 @@ from .page_images_store import PageImagesStore
 from .page_images_ws import async_register_page_images_commands
 from .pairing_ws import async_register_pairing_commands
 from .parts_store import PartsStore
+from .photo_lamps import PhotoLamps
+from .photo_scene import PhotoScenes
+from .photo_scene_ops import async_register_photo_scene_commands
 from .put_back import PutBack
 from .room_clues import async_follow as async_follow_room_clues
 from .snapshot_aspect_store import SnapshotAspectStore
@@ -1585,6 +1589,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
 
     entry.async_on_unload(hass.bus.async_listen("user_removed", _put_back_user_removed))
     coordinator.register_capability(PUT_BACK_CAPABILITY)
+    # A photo you can control (photo_scene.py), and its lamps one at a time. Lamps
+    # a restart or a reload cut off are put back as soon as Home Assistant is up.
+    photo_scenes = PhotoScenes(hass)
+    await photo_scenes.async_load()
+    photo_lamps = PhotoLamps(hass)
+
+    async def _photo_lamps_back(_hass: HomeAssistant) -> None:
+        await photo_lamps.async_started()
+
+    @callback
+    def _photo_entity_renamed(event: Event) -> None:
+        old, new = event.data.get("old_entity_id"), event.data.get("entity_id")
+        if event.data.get("action") == "update" and isinstance(old, str) and isinstance(new, str) and old != new:
+            photo_lamps.renamed(old, new)
+            hass.async_create_task(photo_scenes.async_rename_entity(old, new))
+
+    entry.async_on_unload(async_at_started(hass, _photo_lamps_back))
+    entry.async_on_unload(hass.bus.async_listen("entity_registry_updated", _photo_entity_renamed))
+    coordinator.register_capability(PHOTO_SCENE_CAPABILITY)
     # Habits (habits_book.py): off until an admin turns it on, then one look at
     # the recorder each night.
     habit_book = HabitBook(hass)
@@ -1808,6 +1831,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     runtime_data.tell_me_when = tell_me_when
     runtime_data.activity_contexts = activity_contexts
     runtime_data.put_back = put_back
+    runtime_data.photo_scenes = photo_scenes
+    runtime_data.photo_lamps = photo_lamps
     runtime_data.habit_book = habit_book
     runtime_data.doorbells = doorbells
     runtime_data.live_activities = live_activities
@@ -1875,6 +1900,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         async_register_subjects_commands(hass)
         # What people here do by hand at about the same time (admin only).
         async_register_habits_commands(hass)
+        # The photos one can control, for the page editor (admin only).
+        async_register_photo_scene_commands(hass)
         # A check of a camera's recordings, step by step (admin only).
         async_register_clip_check(hass)
         # The panel's client certificate import: status, put, delete, each
@@ -2162,6 +2189,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: WristAssistantConfigEnt
             if data.complication_push is not None:
                 data.complication_push.shutdown()
             await data.http_action_runner.async_shutdown()
+            if data.photo_lamps is not None:
+                await data.photo_lamps.async_unload()
             await _async_shutdown_stores(data)
             # Let go of the old stores. The live subscriptions stay open and
             # follow the stores of the next setup.

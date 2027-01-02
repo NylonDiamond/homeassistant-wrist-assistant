@@ -209,6 +209,7 @@ export const VIRTUAL_TILE_KINDS: Readonly<Record<string, string>> = {
   text_field: "Text field",
   web: "Web card",
   home_map: "Home map",
+  photo_scene: "Photo you can control",
   live: "Live tile",
 };
 
