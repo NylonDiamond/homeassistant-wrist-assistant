@@ -38,6 +38,7 @@ from .activity import is_by_hand
 from .activity import ActivityContexts
 from .api import DeltaCoordinator
 from .apns_client import APNsClient
+from .arrival import arrivals
 from .audio_upload import CLEANUP_INTERVAL_SECONDS, async_cleanup_clips
 from .batch_snapshot_settings_store import BatchSnapshotSettingsStore
 from .calendar_edit import CalendarEdit
@@ -2322,8 +2323,6 @@ async def async_remove_config_entry_device(
         if put_back is not None:
             await put_back.drop_device(watch_id)
         # And what it chose for arriving home.
-        from .arrival import arrivals
-
         await arrivals(hass).drop_device(watch_id)
 
     return True

@@ -92,6 +92,16 @@ class _Recorder:
         return _call
 
 
+class _AwaitedRecorder(_Recorder):
+    """A store that is asked with ``await``."""
+
+    def __getattr__(self, method: str):
+        async def _call(watch_id: str) -> None:
+            self._journal.append((f"{self._label}.{method}", watch_id))
+
+        return _call
+
+
 class _Secrets(_Recorder):
     """Removing a device returns the watches it released: none here."""
 
@@ -111,6 +121,8 @@ def _domain_data(journal: list[tuple[str, str]]) -> types.SimpleNamespace:
         watch_voices_store=_Recorder(journal, "voices"),
         watch_logs_store=_Recorder(journal, "logs"),
         http_actions_store=_Recorder(journal, "http_actions"),
+        put_back=_AwaitedRecorder(journal, "put_back"),
+        arrivals=_AwaitedRecorder(journal, "arrivals"),
     )
 
 
@@ -126,6 +138,7 @@ def remove_device():
         "DOMAIN": DOMAIN,
         "LIBRARY_OWNER_ID": LIBRARY,
         "ConfigEntryState": _ConfigEntryState,
+        "arrivals": lambda hass: hass.data[DOMAIN].arrivals,
         "_LOGGER": logging.getLogger("wrist_assistant_device_removal_test"),
     }
     return _function("__init__.py", "async_remove_config_entry_device", namespace)
@@ -198,6 +211,8 @@ def test_removing_a_device_closes_its_session_before_its_secret_goes(remove_devi
         "voices.forget",
         "logs.forget",
         "http_actions.forget",
+        "put_back.drop_device",
+        "arrivals.drop_device",
     }
     assert {watch_id for _, watch_id in journal} == {"w1"}
 
