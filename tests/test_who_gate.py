@@ -188,6 +188,18 @@ def test_what_a_tile_asks_about_waits_too() -> None:
     assert _opens("service", _service("lock.unlock", "lock.front"), {"lock.front": False})
 
 
+def test_the_things_of_a_photo_go_as_those_of_any_tile_do() -> None:
+    """A page names only the photo. Home Assistant looks at what a call opens and
+    never at which page it is on, so a lamp in a photo goes and a door waits."""
+    page = {"pages": [{"items": [{"entityId": "photo_scene.1E5B2C0A-0000-4000-8000-000000000001"}]}]}
+    asked = gate.asked_of(page)
+    assert asked == {}
+    for body in (_service("light.turn_on", "light.left", service_data={"brightness_pct": 40}), _service("light.turn_off", "light.left"), _service("climate.set_temperature", "climate.hall")):
+        assert not _opens("service", body, asked)
+    assert _opens("service", _service("lock.unlock", "lock.front"), asked) and _opens("service", _service("cover.open_cover", "cover.garage"), asked)
+    assert "photo_scene_get" in gate.HARMLESS and "photo_scene_picture" in gate.HARMLESS
+
+
 def test_what_the_tiles_ask_about_is_read_from_its_pages() -> None:
     tile = {"entityId": "switch.a", "requiresConfirmation": True, "tapDoes": {"entityId": "script.x"}, "holdDoes": {"entityId": 4}, "slide": {"upOn": {"entityId": "light.b"}}}
     quiet = {"entityId": "vacuum.robo", "requiresConfirmation": False}

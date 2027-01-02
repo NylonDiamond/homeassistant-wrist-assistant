@@ -24,7 +24,10 @@ What a scene is, is in ``photo_scene.py``; the lamps one at a time in
 - ``photo_lamps``: see ``photo_lamps.py``.
 
 A device reads a scene that is its person's, or that is on one of its pages; of
-somebody else's it gets only the spots it may read. Only who made it changes it.
+somebody else's it gets only the spots it may read. Only who made it changes it,
+and a photo whose maker was removed nobody but an administrator, in the panel.
+While the home's list of photos is lost, one that is not in it is
+``unavailable`` and not ``not_found``: the device keeps what it has.
 
 The panel has ``wrist_assistant/photo_scenes/get`` (every scene) and ``wrist_assistant/photo_scenes/picture``, for administrators, and
 ``.../remove``.
@@ -123,6 +126,21 @@ def _is_on_my_pages(ctx: Any, scene_id: str) -> bool:
     pages = _part(ctx, "watch_config_store")
     want = tile_entity_id(scene_id)
     return any(pages.page_with_tile(ctx.watch_id, want, ipad=ipad) is not None for ipad in (False, True))
+
+
+def is_shown_to_others(hass: HomeAssistant, scene_id: str, user_id: str) -> bool:
+    """Whether a device of somebody else than this user has the scene on a page.
+    A device of no user, such as a wall iPad, is somebody else's. So is every one
+    while the pages cannot all be read."""
+    data = hass.data[DOMAIN]
+    documents, is_all = data.watch_config_store.documents("pages")
+    for device_id, document in documents.items():
+        entry = data.widget_secret_store.get(device_id)
+        if entry is None or entry.user_id == user_id:
+            continue
+        if any(isinstance(page, dict) and holds(page, scene_id) for page in document.get("pages") or []):
+            return True
+    return not is_all
 
 
 def _readable(ctx: Any, scene_id: Any) -> dict[str, Any]:

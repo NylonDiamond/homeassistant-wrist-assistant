@@ -175,6 +175,23 @@ def test_it_is_removed_and_its_tile_finds_nothing(photo) -> None:
     assert ok(photo, "photo_scene_list")["scenes"] == []
 
 
+def test_a_photo_on_somebody_elses_page_is_known_as_shown(photo) -> None:
+    saved(photo)
+    hass = types.SimpleNamespace(data={photo.ops.DOMAIN: types.SimpleNamespace(watch_config_store=photo.store, widget_secret_store=photo.secrets)})
+    mine = photo.secrets.entries[PHONE].user_id
+    ok(photo, "photo_scene_place", id=ROOM, page_id=MINE, **{"as": "tile"})
+    # Only their own devices have it.
+    assert photo.ops.is_shown_to_others(hass, ROOM, mine) is False
+    tile = _tile(ROOM, f"photo_scene.{ROOM}")
+    photo.store.panel_save(BOBS, "pages", _pages({"id": MINE, "name": "Bob", "items": [tile]}), base_revision=1)
+    assert photo.ops.is_shown_to_others(hass, ROOM, mine) is True
+    # A wall iPad of no user, and a device that is gone.
+    photo.secrets.entries[BOBS].user_id = None
+    assert photo.ops.is_shown_to_others(hass, ROOM, mine) is True
+    del photo.secrets.entries[BOBS]
+    assert photo.ops.is_shown_to_others(hass, ROOM, mine) is False
+
+
 def test_setup_reads_the_lamps_first_and_listens_to_who_goes() -> None:
     """Before an op can come: a phone that starts at once would take the dark
     room a restart left for how it was."""
