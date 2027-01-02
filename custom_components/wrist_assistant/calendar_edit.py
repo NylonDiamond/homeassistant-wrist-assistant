@@ -5,7 +5,7 @@ Five signed ops, each with what the person of the device may read or control in
 Home Assistant::
 
     calendar_list {}        calendars: [{id, name, can_add, can_change,
-                            can_remove}], time_zone
+                            can_remove, can_all_after}], time_zone
     events_get              {calendars: [id], from, to} -> events: [{calendar,
                             uid?, recurrence_id?, rrule?, title, start, end,
                             all_day, place?, note?, note_cut?}], failed: [id],
@@ -22,8 +22,9 @@ one, as Home Assistant has both. A day is a day of the home: it has 23 or 25
 hours twice a year, and a device that is in another time zone shows the home's.
 
 ``range`` is ``""`` for only this one of an event that repeats, and
-``"THISANDFUTURE"`` for it and all after it. A ``place`` or ``note`` that is not
-sent stays as it is, and ``""`` takes it away.
+``"THISANDFUTURE"`` for it and all after it, where ``can_all_after`` says so
+(calendar_series.py). A ``place`` or ``note`` that is not sent stays as it is,
+and ``""`` takes it away.
 
 The same ``request`` again within ten minutes adds nothing twice: a device that
 did not hear the answer asks again. One that failed may be tried again.
@@ -40,6 +41,8 @@ import time as clock
 from collections.abc import Mapping
 from datetime import date, datetime, time
 from typing import Any
+
+from .calendar_series import SeriesError, async_split, can_split, is_several
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -254,6 +257,7 @@ class CalendarEdit:
                 "can_add": bool(can & CAN_ADD),
                 "can_change": bool(can & CAN_CHANGE),
                 "can_remove": bool(can & CAN_REMOVE),
+                "can_all_after": bool(can & CAN_CHANGE and can & CAN_REMOVE) and can_split(entity),
             })
         rows.sort(key=lambda row: (row["name"].casefold(), row["id"]))
         return {"calendars": rows, "time_zone": self._hass.config.time_zone}
@@ -326,6 +330,8 @@ class CalendarEdit:
             raise CalendarEditError("failed", f"{name} does not answer. Look at it before you try again.") from err
         except asyncio.CancelledError:
             raise
+        except SeriesError as err:
+            raise CalendarEditError(err.code, err.message) from err
         except Exception as err:  # noqa: BLE001 (each calendar has its own)
             _LOGGER.warning("%s refused a change: %s", name, str(err) or type(err).__name__)
             raise CalendarEditError("failed", f"{name} did not take it") from err
@@ -373,15 +379,30 @@ class CalendarEdit:
             raise CalendarEditError("invalid", "Only an event that repeats has others after it")
         return uid, one or None, reach or None
 
+    def _later(self, name: str, entity: Any, which: tuple[str, str | None, str | None], event: dict[str, Any] | None) -> asyncio.Task[None] | None:
+        """This one and all after it, for a calendar where nothing is lost by
+        it. None when only one is meant."""
+        uid, one, reach = which
+        if reach != AND_AFTER:
+            return None
+        if not can_split(entity) or one is None:
+            raise CalendarEditError(
+                "not_supported", f"In {name} only one of them can be changed or removed at a time. Use the calendar's own app for all of them.")
+        return self._start(async_split(self._hass, entity, uid, one, event, self._zone()))
+
     async def async_change(self, payload: Mapping[str, Any], user_id: str | None, context: Any = None) -> dict[str, Any]:
         name, entity = await self._calendar(payload, user_id, CAN_CHANGE, context)
-        uid, one, reach = self._which(payload)
+        uid, one, _ = which = self._which(payload)
         event = event_of(payload, self._zone())
-        await self._finish(self._start(entity.async_update_event(uid, event, recurrence_id=one, recurrence_range=reach)), name)
+        if one is None and is_several(entity, uid):
+            raise CalendarEditError("invalid", "This event repeats: say which one")
+        later = self._later(name, entity, which, event)
+        await self._finish(later or self._start(entity.async_update_event(uid, event, recurrence_id=one, recurrence_range=None)), name)
         return {}
 
     async def async_remove(self, payload: Mapping[str, Any], user_id: str | None, context: Any = None) -> dict[str, Any]:
         name, entity = await self._calendar(payload, user_id, CAN_REMOVE, context)
-        uid, one, reach = self._which(payload)
-        await self._finish(self._start(entity.async_delete_event(uid, recurrence_id=one, recurrence_range=reach)), name)
+        uid, one, _ = which = self._which(payload)
+        later = self._later(name, entity, which, None)
+        await self._finish(later or self._start(entity.async_delete_event(uid, recurrence_id=one, recurrence_range=None)), name)
         return {}
