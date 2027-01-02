@@ -200,6 +200,10 @@ _TURNED = {
 }
 
 
+# A text somebody typed can be a code: it is never said.
+_TYPED = ("input_text.", "text.")
+
+
 def _state_words(names: Names, entity_id: str, state: str) -> str:
     kind = names.device_class(entity_id)
     if entity_id.startswith("binary_sensor.") and state in ("on", "off"):
@@ -215,7 +219,7 @@ def _went(names: Names, entity_id: str, state: str | None) -> str:
     name = names.entity(entity_id)
     if name is None:
         return "Something changed"
-    if state is None:
+    if state is None or entity_id.startswith(_TYPED):
         return f"{name} changed"
     kind = names.device_class(entity_id)
     if entity_id.startswith("binary_sensor.") and state in ("on", "off"):
@@ -408,6 +412,8 @@ def _check(config: Any, names: Names) -> str:
         name = _named(names, ids)
         if name == SOMETHING or not wanted:
             return "the state of something"
+        if ids[0].startswith(_TYPED):
+            return f"the text of {name}"
         verb = "is" if len(ids) == 1 else "are"
         return f"that {name} {verb} {' or '.join(_state_words(names, ids[0], word) for word in wanted[:3])}"
     if kind == "numeric_state" and ids:
@@ -517,7 +523,7 @@ def _stopped_by_state(
     if kind == "numeric_state":
         number = _number(state)
         return f"{name} was {number}" if number is not None else f"{name} had no value"
-    if not isinstance(state, str) or "attribute" in config:
+    if not isinstance(state, str) or "attribute" in config or entity_id.startswith(_TYPED):
         return f"{name} was not as it should be"
     if entity_id.startswith(("person.", "device_tracker.")) and state in ("home", "not_home"):
         return f"{name} was {'home' if state == 'home' else 'not home'}"

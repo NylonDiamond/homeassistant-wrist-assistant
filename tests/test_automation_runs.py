@@ -40,6 +40,7 @@ NAMES = {
     "person.alex": "Alex",
     "binary_sensor.back_door": "Back Door",
     "sensor.outside": "Outside",
+    "input_text.gate_code": "Gate Code",
 }
 
 
@@ -286,6 +287,14 @@ def test_why_a_condition_stopped_it() -> None:
     assert _stopped([{"condition": "light.is_on", "target": {"entity_id": "light.bed_light"}}]) == "Bed Light was not on"
     assert _stopped([{"condition": "cover.shade_is_open", "target": {"entity_id": "light.bed_light"}}]) == "Bed Light shade was not open"
     assert _stopped([{"condition": "battery.is_not_low", "target": {"entity_id": "sensor.outside"}}]) == "Outside was low"
+
+
+def test_a_text_somebody_typed_is_not_said() -> None:
+    check = {"condition": "state", "entity_id": "input_text.gate_code", "state": "4821"}
+    assert _stopped([check], {"state": "1234"}) == "Gate Code was not as it should be"
+    assert ar.check_words(check, _names()) == "Check the text of Gate Code"
+    said = {"platform": "state", "entity_id": "input_text.gate_code", "from_state": {"state": "1"}, "to_state": {"state": "4821"}}
+    assert _because(said) == "Gate Code changed"
 
 
 def test_only_the_newest_five_and_no_near_misses() -> None:
