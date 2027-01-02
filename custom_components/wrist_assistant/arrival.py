@@ -23,6 +23,7 @@ device may read and control is listed, shown or changed.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import time
@@ -186,6 +187,8 @@ class Arrivals:
         self._devices: dict[str, dict[str, Any]] = {}
         # device id → when its last card came, and the answer then.
         self._last: dict[str, tuple[float, dict[str, Any]]] = {}
+        # device id → its ask that is still on the way.
+        self._asks: dict[str, asyncio.Task[dict[str, Any]]] = {}
 
     async def _load(self) -> None:
         if self._loaded:
@@ -303,17 +306,41 @@ class Arrivals:
 
     async def async_here(self, device_id: str, user_id: str | None, test: Any, live: Any) -> dict[str, Any]:
         """The person is home: their card, unless it is off or one just came.
-        ``test`` is the app's Try It Now, which always shows one."""
+        ``test`` is the app's Try It Now, which always shows one.
+
+        An ask that comes while the one before still waits for the relay gets
+        that one's answer. Each waits for a task of its own, so the iPhone
+        that hung up does not stop it."""
         if test is not None and not isinstance(test, bool):
             raise ArrivalError("invalid", "test must be true or false")
+        if test:
+            return await self._here(device_id, user_id, True, live)
+        task = self._asks.get(device_id)
+        if task is None:
+            task = self._hass.async_create_task(
+                self._here(device_id, user_id, False, live), name="wrist_assistant_arrival_here"
+            )
+            self._asks[device_id] = task
+            task.add_done_callback(lambda done: self._asked(device_id, done))
+        return await asyncio.shield(task)
+
+    def _asked(self, device_id: str, task: asyncio.Task[dict[str, Any]]) -> None:
+        self._asks.pop(device_id, None)
+        # Nobody may be left to hear how it failed.
+        if not task.cancelled():
+            task.exception()
+
+    async def _here(self, device_id: str, user_id: str | None, test: bool, live: Any) -> dict[str, Any]:
         user = await self._user(user_id)
         await self._load()
         if not test:
             if not self._devices.get(device_id, {}).get("on", False):
                 return {"shown": "off"}
             last = self._last.get(device_id)
-            if last is not None and 0 <= self._now() - last[0] < RECENT_S:
-                return last[1] if self._now() - last[0] < SAME_ASK_S else {"shown": "recent"}
+            if last is not None and 0 <= (age := self._now() - last[0]) < RECENT_S:
+                # The iPhone asks again only when it heard no answer, and a
+                # notification is not shown before it hears one.
+                return last[1] if age < SAME_ASK_S or last[1]["shown"] == "alert" else {"shown": "recent"}
         things = [row for row in self._listed(user, device_id) if row["picked"]][:MAX_THINGS]
         if not things:
             if test:
@@ -321,9 +348,6 @@ class Arrivals:
             return {"shown": "off"}
         if live is None:
             raise ArrivalError("unavailable", "Live Activities are not ready")
-        if not test:
-            # Before the card is sent, so a second ask meanwhile brings no second card.
-            self._last[device_id] = (self._now(), {"shown": "recent"})
         reply = await live.async_arrive(device_id, user_id, things, getattr(self._hass.config, "location_name", None))
         if not test:
             self._last[device_id] = (self._now(), reply)
