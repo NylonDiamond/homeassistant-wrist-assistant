@@ -84,7 +84,7 @@ export function rowName(c: WatchAddCandidate): string {
  * be drawn: then a new tile says itself what it starts as. */
 function startLook(host: AddTileHost, entityId: string): TileLook | undefined {
   if (host.liveOff !== undefined) return undefined;
-  return recommended(host.hass, entityId, onePlain(host.hass, entityId, tileLooksFor(host.hass, entityId, host.looksOff === undefined, host.subjectsOff === undefined)));
+  return recommended(host.hass, entityId, onePlain(host.hass, entityId, tileLooksFor(host.hass, entityId, host.looksOff === undefined, host.subjectsOff === undefined, host.form === "ipad")));
 }
 
 /** A device as something to add, in the look asked for, else the one it starts

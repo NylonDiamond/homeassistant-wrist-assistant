@@ -136,21 +136,31 @@ def narrow(tiles: Sequence[Place]) -> list[dict[str, int]]:
     return out
 
 
-# The rows a room's own tile has on an iPhone (``live-tiles.json``).
+# The rows a room's own tile and a calendar's have on an iPhone
+# (``live-tiles.json``).
 _ROOM_ROWS = 5
+_CALENDAR_ROWS = 8
+# The options of the week board, which a calendar's tile does not have.
+_WEEK_KEYS = ("weekView", "weekFrom")
 
 
 def without_pad_parts(tiles: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     """Tiles of an iPad's page as another device can draw them: the live home
-    map is the still one, and the pane of the room picked on it is the tile of
-    the room it starts with. That one is lower; whoever places the tiles closes
-    the rows under it."""
+    map is the still one, the pane of the room picked on it is the tile of the
+    room it starts with, and the week board is the tile of its calendars. Those
+    are lower; whoever places the tiles closes the rows under them."""
     out = [{key: value for key, value in tile.items() if key != "homeMapLive"} for tile in tiles]
     for tile in out:
         live = tile.get("live")
-        if not isinstance(live, Mapping) or live.get("face") != "roompane":
+        if not isinstance(live, Mapping):
             continue
         options = live.get("set")
+        if live.get("face") == "weekboard":
+            kept = {key: value for key, value in options.items() if key not in _WEEK_KEYS} if isinstance(options, Mapping) else {}
+            tile["live"] = {**{key: value for key, value in live.items() if key != "set"}, "face": "calendar", **({"set": kept} if kept else {})}
+            tile["rowSpan"] = min(tile.get("rowSpan", _CALENDAR_ROWS), _CALENDAR_ROWS)
+        if live.get("face") != "roompane":
+            continue
         area = options.get("area") if isinstance(options, Mapping) else None
         tile["live"] = {"face": "room", **({"set": {"area": area}} if area else {})}
         tile["rowSpan"] = min(tile.get("rowSpan", _ROOM_ROWS), _ROOM_ROWS)

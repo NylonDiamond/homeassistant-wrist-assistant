@@ -7,6 +7,9 @@ by itself: ``wall_get`` tells it which entities to follow, picked the way the
 ready-made pages pick theirs (``live_home.Home``). Only what the person of the
 device may read is looked at, so a weather or a calendar they may not see is
 never the one picked.
+
+With ``wall_needs`` it also tells what may need somebody: smoke and gas, the
+alarm, the machines that wash, dry and bake, and the timers.
 """
 
 from __future__ import annotations
@@ -14,10 +17,22 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from .live_home import NOT_A_TIMER
+from .live_tiles import has_word, name_text
+
 # Of one kind, as many as a device can follow beside its own pages.
 MOST = 100
 MOTION_CLASSES = frozenset({"motion", "occupancy", "presence"})
-KEYS = ("weather", "calendars", "people", "openings", "locks", "leaks", "motions", "doorbells")
+SMOKE_CLASSES = frozenset({"smoke", "gas", "carbon_monoxide"})
+LEAK_CLASSES = frozenset({"moisture"})
+MACHINES = {"washer": "Washer", "dryer": "Dryer", "dish": "Dishwasher", "oven": "Oven"}
+# What the appliance tile reads of a machine beside its own sensor.
+MACHINE_ROLES = ("state", "left", "done", "program", "power", "temperature", "door")
+MOST_MACHINES = 12
+KEYS = (
+    "weather", "calendars", "people", "openings", "locks", "leaks", "motions", "doorbells",
+    "smokes", "alarms", "machines", "timers",
+)
 
 
 def wall_choices(home: Any) -> dict[str, Any]:
@@ -44,9 +59,40 @@ def wall_choices(home: Any) -> dict[str, Any]:
         "people": ids(home.people()),
         "openings": ids([*gates, *doors]),
         "locks": ids(home.locks()),
-        "leaks": ids(home.leaks()),
+        "leaks": ids(home.guards("binary_sensor", LEAK_CLASSES)),
         "motions": ids(home.of("binary_sensor", classes=MOTION_CLASSES)),
+        "smokes": ids(home.guards("binary_sensor", SMOKE_CLASSES)),
+        "alarms": ids(home.guards("alarm_control_panel")),
+        "machines": machines(home),
+        # A timer that only serves an automation tells nobody anything.
+        "timers": ids([row for row in home.timers() if not has_word(name_text(row), NOT_A_TIMER)]),
     }
+
+
+def machines(home: Any) -> list[dict[str, Any]]:
+    """The machines as the ready-made pages find them: ``id``, ``name`` and
+    ``live``, the document of the appliance tile with every sensor it reads
+    named, so the wall reads a machine just as the tile does."""
+    found = home.appliances(*MACHINES)[:MOST_MACHINES]
+    out = []
+    for one in found:
+        row, kind = one["row"], one["type"]
+        places = home.places(row)
+        beside = {
+            role: ids[0] for role in MACHINE_ROLES if (ids := home.fills("appliance", role, places, row))
+        }
+        # On a strip of plugs the meter is the one of this plug.
+        meter = home.meter(row) if row["id"].startswith("switch.") else None
+        if meter is not None:
+            beside["power"] = meter["id"]
+        # Two washers are told apart by their own names.
+        twins = sum(other["type"] == kind for other in found) > 1
+        out.append({
+            "id": row["id"],
+            "name": (one["device"] or row["name"]) if twins else MACHINES[kind],
+            "live": {"face": "appliance", "with": beside, "set": {"type": kind}},
+        })
+    return out
 
 
 async def async_wall(hass: Any, may: Callable[[str], bool]) -> dict[str, Any]:

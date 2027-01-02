@@ -46,7 +46,7 @@ _ADDED = [
     thing("climate.kitchen", "Kitchen", "kitchen", "heat", {"supported_features": 1}),
 ]
 _THINGS = {
-    **THINGS, "climate.kitchen": "climate.kitchen", "camera.door": "camera.front_door", "camera.drive": "camera.driveway",
+    **THINGS, "todo.home": "todo.home", "climate.kitchen": "climate.kitchen", "camera.door": "camera.front_door", "camera.drive": "camera.driveway",
     "camera.living": "camera.living_room", "lock.shed": "lock.shed", "cover.gate": "cover.gate", "house.map": f"home_map.{HOME_MAP['floors'][0]['id']}",
 }
 
@@ -69,7 +69,7 @@ def test_the_mocks_house_gives_the_mocks_page(lib, name: str) -> None:  # noqa: 
     assert max(row + rows for _, row, _, rows in map(_place, page["items"])) == 21
 
 
-def test_the_six_have_a_layout_and_the_three_new_ones_words(lib) -> None:  # noqa: F811
+def test_the_seven_have_a_layout_and_the_four_new_ones_words(lib) -> None:  # noqa: F811
     pad = lib.pad
     assert list(pad.PAD_LAYOUTS) == list(_MOCKS)
     # The iPhone's own Living Room came later, with another layout and other words.
@@ -149,6 +149,45 @@ def test_the_house_begins_on_the_floor_of_the_busiest_room(lib) -> None:  # noqa
     assert of(HOME_MAP, _of(lib, thing("light.a", "A"))) == (None, None), "a home with no rooms"
 
 
+def test_the_family_board_by_what_the_home_has(lib) -> None:  # noqa: F811
+    """The chores, who is home and the stars where there are some; with little
+    else the week is as high as the page."""
+    weather, todo = thing("weather.home", "Home", None, "sunny"), thing("todo.shopping", "Shopping")
+    people = [thing(f"person.{name}", name.title(), None, "home") for name in ("ann", "ben", "cleo", "dan", "eve")]
+    week = thing("calendar.family", "Family")
+
+    def of(*things, **more):
+        home = _of(lib, *things, **more)
+        page = _page(lib, home, "familyboard", "ipad")
+        assert _faults(lib, home, page, "ipad") == []
+        return {(_face(lib, home, tile), tile["entityId"].split(".")[1] if "live." not in tile["entityId"] else ""): _place(tile) for tile in page["items"]}
+
+    assert of() == {} and of(weather, todo, *people) == {}
+    assert of(week) == {("weekboard", "family"): (0, 0, 36, 21)}
+    beside = of(week, weather, todo)
+    assert beside[("weekboard", "family")] == (0, 0, 24, 21) and {place[0] for place in beside.values()} == {0, 24}
+    full = of(week, weather, todo, *people, book={"kids": ["a", "b"]})
+    assert full[("weekboard", "family")] == (0, 0, 24, 13) and full[("chores", "")] == (0, 13, 12, 8) and full[("starchart", "")][0] == 24
+    # A family of four is two rows of two.
+    assert [full[("person", name)][:3] for name in ("ann", "ben", "cleo", "dan")] == [(12, 13, 6), (18, 13, 6), (12, 17, 6), (18, 17, 6)]
+    # Nobody earns stars yet, and a book that is not there.
+    assert ("starchart", "") not in of(week, weather, todo, *people, book={"kids": []})
+    assert not {face for face, _ in of(week, weather, todo, *people)} & {"chores", "starchart"}
+
+
+def test_the_week_board_is_the_calendar_tile_on_another_device(lib) -> None:  # noqa: F811
+    """One that no calendar was picked for finds the home's itself, as the
+    calendar tile does. What was picked and its colors go along."""
+    change = lib.pad_pages.without_pad_parts
+    tile = {"id": "a", "entityId": "calendar.family", "tileControl": "live", "rowSpan": 13, "calendarSourceColors": {"calendar.family": "#112233"},
+            "live": {"face": "weekboard", "with": {"calendars": ["calendar.work"]}, "set": {"weekView": "month", "weekFrom": "first", "other": 1}}}
+    [made] = change([tile])
+    assert made == {**tile, "rowSpan": 8, "live": {"face": "calendar", "with": {"calendars": ["calendar.work"]}, "set": {"other": 1}}}
+    [bare] = change([{**tile, "rowSpan": 5, "live": {"face": "weekboard", "set": {"weekView": "month"}}}])
+    assert (bare["rowSpan"], bare["live"]) == (5, {"face": "calendar"})
+    assert tile["live"]["face"] == "weekboard", "the page itself stays"
+
+
 def test_a_living_room_with_no_tv_is_the_rooms_own_page(lib) -> None:  # noqa: F811
     home = _home(lib, without=("media_player.living_room_tv",))
     page = _page(lib, home, "living", "ipad")
@@ -180,13 +219,13 @@ def test_the_choices_of_an_ipad(lib) -> None:  # noqa: F811
     home = _home(lib)
     choices = lib.pad.pad_choices(home, home_map=HOME_MAP)
     kinds = [page["kind"] for page in choices]
-    assert kinds[:4] == ["home", "house", "cameras", "living"]
+    assert kinds[:5] == ["home", "house", "cameras", "familyboard", "living"]
     assert [page for page in choices if page["kind"] not in lib.pad.PAD_PAGES] == [page for page in lib.pages.page_choices(home) if page["kind"] != "living"]
-    assert all(page["ready"] for page in choices[:4])
+    assert all(page["ready"] for page in choices[:5])
     assert {page["kind"] for page in lib.pad.pad_choices(home, newer=False)}.isdisjoint(lib.pages.NEWER_PAGE_IDS)
     bare = {page["kind"]: page for page in lib.pad.pad_choices(_of(lib))}
     assert [(bare[kind]["ready"], bare[kind]["why"]) for kind in lib.pad.PAD_PAGES] == [
-        (False, "No home map yet"), (False, "No cameras yet"), (False, "No living room yet"),
+        (False, "No home map yet"), (False, "No cameras yet"), (False, "No calendar yet"), (False, "No living room yet"),
     ]
 
 
@@ -259,7 +298,7 @@ def test_the_page_is_built_and_chosen_for_an_ipad(lib) -> None:  # noqa: F811
 
     hass.async_add_executor_job = job
     ask = lambda *more: [page["kind"] for page in asyncio.run(lib.ready.async_ready_choices(hass, *more))["pages"]]
-    assert ask() == list(lib.tiles.PAGES) and ask(True, None, "ipad")[:4] == ["home", "house", "cameras", "living"]
+    assert ask() == list(lib.tiles.PAGES) and ask(True, None, "ipad")[:5] == ["home", "house", "cameras", "familyboard", "living"]
     # A map that could not be read, and none at all.
     maps.available = False
     assert refused("house") == "empty"

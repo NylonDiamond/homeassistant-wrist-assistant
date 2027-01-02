@@ -460,6 +460,37 @@ def test_wall_mode_is_wired() -> None:
     assert '"wall_get": _op_wall_get,' in (_PKG / "wa_v2_views.py").read_text()
 
 
+def test_a_locked_ipads_doors_are_wired() -> None:
+    """Lock this iPad (pad_doors.py): the capability is advertised and its op is routed."""
+    setup = _function_source("__init__.py", "async_setup_entry")
+    assert "register_capability(PAD_DOORS_CAPABILITY)" in setup
+    assert '"pad_doors_get": _op_pad_doors_get,' in (_PKG / "wa_v2_views.py").read_text()
+
+
+def test_calendar_edit_is_wired() -> None:
+    """Calendars by days (calendar_edit.py): the capability is advertised, the
+    one memory of what was asked is kept and the five ops are routed."""
+    setup = _function_source("__init__.py", "async_setup_entry")
+    assert "register_capability(CALENDAR_EDIT_CAPABILITY)" in setup
+    assert "runtime_data.calendar_edit = CalendarEdit(hass)" in setup
+    views = (_PKG / "wa_v2_views.py").read_text()
+    for op in ("calendar_list", "events_get", "event_add", "event_change", "event_remove"):
+        assert f'"{op}": _op_{op},' in views
+
+
+def test_pad_show_is_wired() -> None:
+    """The home shows things on an iPad (pad_show.py): the capability is
+    advertised, the poll carries it, the actions are there and go on unload."""
+    setup = _function_source("__init__.py", "async_setup_entry")
+    assert "register_capability(PAD_SHOW_CAPABILITY)" in setup
+    assert "coordinator.attach_pad_show(pad_show)" in setup
+    assert "runtime_data.pad_show = pad_show" in setup
+    assert "entry.async_on_unload(async_register_pad_services(hass, pad_show))" in setup
+    views = (_PKG / "wa_v2_views.py").read_text()
+    for op in ("pad_shown", "pad_report"):
+        assert f'"{op}": _op_{op},' in views
+
+
 def test_camera_controls_are_wired() -> None:
     """Camera full screen buttons (camera_controls.py): the capability is
     advertised, the three ops are routed, the clip view is registered and the

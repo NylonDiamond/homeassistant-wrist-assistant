@@ -453,6 +453,7 @@ import {
 } from "./parts.js";
 import { domainIcon } from "./domain-icons.js";
 import { WatchSettings, findSettings, watchSettingsStyles } from "./watch-settings-view.js";
+import { wallSettingsStyles } from "./wall-settings.js";
 import { PairWatchCard, renderPairNext } from "./watch-pair-view.js";
 import { OLD_APP_PAIR_NOTE, type PairChoice, WELCOME_EASY_TITLE, WELCOME_PICK_LINE, pairChoiceNote, pairNextStatus, pairedFactsLine, welcomeEasyText } from "./pair-flow.js";
 import { MOVE_WAIT_ENDED_EVENT, noRecordStart, phoneMovesOf, seedMayLand, settingsWatches, waitsForWatchSeed, watchName } from "./watch-settings.js";
@@ -6353,7 +6354,7 @@ export class WristAssistantPanel extends LitElement {
     .dz-row.bad b { color: var(--error-color, #db4437); }
     .dz-over { margin: 4px 0 0; color: var(--error-color, #db4437); font-size: 12px; }
     .dz-needs { margin-top: 2px; }
-  `, watchSettingsStyles, watchPagesHookStyles, shellStyles, libraryToolsStyles, syncPillStyles, watchFrameStyles, watchPagePreviewStyles, homeStyles, addressStyles, allPagesHookStyles, watchRowStyles, headBarStyles, listPageStyles, helpSheetStyles, teachStyles, boardStyles, boardStackStyles, compBoardStyles, deviceColumnStyles, stacksStyles, deviceBoardStyles, devicesHookStyles, settingsListStyles];
+  `, watchSettingsStyles, wallSettingsStyles, watchPagesHookStyles, shellStyles, libraryToolsStyles, syncPillStyles, watchFrameStyles, watchPagePreviewStyles, homeStyles, addressStyles, allPagesHookStyles, watchRowStyles, headBarStyles, listPageStyles, helpSheetStyles, teachStyles, boardStyles, boardStackStyles, compBoardStyles, deviceColumnStyles, stacksStyles, deviceBoardStyles, devicesHookStyles, settingsListStyles];
 
   // ── lifecycle ─────────────────────────────────────────────────────────
 

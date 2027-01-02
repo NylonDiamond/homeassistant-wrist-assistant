@@ -54,7 +54,8 @@ def lib():
                 "live_pages", "pad_fill", "live_pages_pad",
             )
         )
-        yield types.SimpleNamespace(tiles=tiles, home=home, pages=pages, more=more, looks=looks, subjects=subjects, fill=fill, pad=pad, ready=__import__("sys").modules[f"{base._PKG}.ready_page"])
+        pad_pages = base._load("pad_pages")
+        yield types.SimpleNamespace(pad_pages=pad_pages, tiles=tiles, home=home, pages=pages, more=more, looks=looks, subjects=subjects, fill=fill, pad=pad, ready=__import__("sys").modules[f"{base._PKG}.ready_page"])
 
 
 def _ids():

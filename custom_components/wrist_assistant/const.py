@@ -148,11 +148,16 @@ class WristAssistantData:
     # Comfort (comfort.py): the paused thermostats and the watched doors.
     # None until setup loads it.
     comfort: Any = field(default=None)
+    # Calendars by days (calendar_edit.py): what was asked to be added lately.
+    calendar_edit: Any = field(default=None)
     # Vacuum view (vacuum_view.py): the cleans started by room.
     vacuum_view: Any = field(default=None)
     # Camera full screen buttons (camera_controls.py): the sirens to turn off
     # and the downloaded clips. None until setup makes it.
     camera_controls: Any = field(default=None)
+    # What the home shows on an iPad and how each iPad is (pad_show.py).
+    # Memory only. None until setup makes it.
+    pad_show: Any = field(default=None)
 
 
 type WristAssistantConfigEntry = ConfigEntry[WristAssistantData]
@@ -404,6 +409,11 @@ PAD_BEHAVIOR_KEYS = frozenset(
         "wallShowCalendar",
         "wallShowPeople",
         "wallShowDoors",
+        "wallShowNeeds",
+        "wallPhotos",
+        "wallPhotoFolder",
+        "wallPhotoEvery",
+        "wallFromHome",
     }
 )
 # The keys an iPhone's `behavior` keeps beside its settings because the app
@@ -809,6 +819,10 @@ DEVICE_PLATFORMS_CAPABILITY = "device_platforms"
 # library, picks it onto the iPhone as its first pages record, and onto one
 # of its user's watches when asked. The iPhone asks only when it sees this.
 STARTER_PAGE_CAPABILITY = "starter_page"
+# The same for an iPad (app repo docs/ipad_hub_plan_2027-01.md, section 4):
+# `starter_page_make` takes `device_kind: "ipad"` and makes the Home page that
+# fills an iPad. An iPad that does not see this gets an iPhone's page.
+STARTER_PAGE_PAD_CAPABILITY = "starter_page_pad"
 # Timers (timed_actions.py, app repo docs/just_for_a_while_plan_2026-11.md):
 # the signed `timed_action_start` and `timed_action_change` ops and `timers`
 # on the delta reply. The apps show the Timer menu slot only when they see
@@ -949,6 +963,31 @@ CAMERA_CONTROLS_CAPABILITY = "camera_controls"
 # settings kept in `behavior`. An older integration drops those keys without a
 # word, so the app shows the settings only when it sees this.
 WALL_MODE_CAPABILITY = "wall_mode"
+# What needs the person on that wall (app repo docs/ipad_hub_plan_2027-01.md
+# section 5): `wall_get` has `smokes`, `alarms`, `machines` and `timers` too.
+WALL_NEEDS_CAPABILITY = "wall_needs"
+# Pictures of Home Assistant's media folders behind that clock
+# (frame_pictures.py): the signed `frame_folders`, `frame_list` and
+# `frame_picture` ops, and `frame_folders` for the panel.
+FRAME_PICTURES_CAPABILITY = "frame_pictures"
+
+# `pad_doors_get` (pad_doors.py): which scripts, scenes, buttons and covers may
+# open a door, for an iPad that is locked. An iPad asks for its PIN for all of
+# them without it.
+PAD_DOORS_CAPABILITY = "pad_doors"
+
+# Calendars by days (calendar_edit.py, app repo docs/ipad_hub_plan_2027-01.md
+# section 7): the signed `calendar_list`, `events_get`, `event_add`,
+# `event_change` and `event_remove` ops. The app shows the family board of an
+# iPad and "New event" in a calendar's sheet only when it sees this.
+CALENDAR_EDIT_CAPABILITY = "calendar_edit"
+
+# Home Assistant shows things on an iPad (pad_show.py, app repo
+# docs/ipad_hub_plan_2027-01.md section 6): `pad_show` and `pad_report_wanted`
+# in the poll, the signed `pad_shown` and `pad_report` ops, and the actions
+# show_page, show_camera, show_message and show_clock. The app reports how the
+# iPad is and shows the setting `wallFromHome` only when it sees this.
+PAD_SHOW_CAPABILITY = "pad_show"
 
 # Live Activities (live_activities.py, app repo
 # docs/live_activities_plan_2026-12.md): the signed `live_token_put`,

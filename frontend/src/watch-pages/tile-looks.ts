@@ -6,7 +6,7 @@
 import type { HassLike } from "../ha-api.js";
 import { FOLLOWS_LIGHT_KEY, becomesFollowing } from "./light-color.js";
 import { liveEntityOf, liveFoundRoles } from "./live-home.js";
-import { LIVE_CONTROL, LIVE_FEELS, type LiveDevice, type LiveEntity, type LiveFace, type LiveOff, isLiveEntityId, liveFacesFor, liveIsLook, liveIsSubject, liveModernFace, liveRole, liveSizeFits, liveTileFace, readLive, setLiveFace, setLiveRole } from "./live-tiles.js";
+import { LIVE_CONTROL, LIVE_FEELS, PAD_FACES, type LiveDevice, type LiveEntity, type LiveFace, type LiveOff, isLiveEntityId, liveFaceFits, liveFacesFor, liveIsLook, liveIsSubject, liveModernFace, liveRole, liveSizeFits, liveTileFace, readLive, setLiveFace, setLiveRole } from "./live-tiles.js";
 import { type WatchPageTile, type WatchPagesDocument, tileEntityId, tileKind, watchPageTiles, watchPagesOf } from "./model.js";
 import { sameWatchId } from "./edit.js";
 import { OWN_DESIGN } from "./look-does.js";
@@ -45,15 +45,18 @@ export function liveLook(face: LiveFace): TileLook {
  * lists are empty for one with a single way to be drawn: a tile that is for no
  * single entity, or a kind of its own. Without `later`, only what an app from
  * before the later looks draws, and without `subjects` what one from before the
- * tiles for new subjects does. */
-export function tileLooksFor(hass: HassLike, entityId: string, later = true, subjects = true): TileLooks {
+ * tiles for new subjects does. With `pad`, for an iPad's page, also those only
+ * such a page has, right behind the first. */
+export function tileLooksFor(hass: HassLike, entityId: string, later = true, subjects = true, pad = false): TileLooks {
   if (isLiveEntityId(entityId)) return { live: [], plain: [] };
   const entity = liveEntityOf(hass, entityId);
   const faces = liveFacesFor(entity, liveFoundRoles(hass, entityId))
     .filter((face) => (later || !liveIsLook(face)) && (subjects || !liveIsSubject(face)));
   // The one a new tile starts as is in front.
   const start = faces[0] && liveModernFace(faces[0], entity);
-  const live = byFeel((start !== undefined && faces.includes(start) ? [start, ...faces.filter((face) => face !== start)] : faces).map(liveLook));
+  const ofPad = pad ? PAD_FACES.filter((face) => liveFaceFits(face, entity)).map(liveLook) : [];
+  const [lead, ...rest] = byFeel((start !== undefined && faces.includes(start) ? [start, ...faces.filter((face) => face !== start)] : faces).map(liveLook));
+  const live = lead === undefined ? ofPad : [lead, ...ofPad, ...rest];
   const offers = watchTileControlOffers({ entityId } as WatchPageTile, hass.states).filter((one) => one.value !== LIVE_CONTROL);
   const own = offers.length > 0 ? offers : live.length > 0 ? [{ value: WATCH_TILE_CONTROL_ABSENT, label: "Button" }] : [];
   const plain = own.map((one): TileLook => ({ key: plainKey(one.value), name: one.label, hint: watchTileControlHelp(tileKind(entityId), one.value), control: one.value }));

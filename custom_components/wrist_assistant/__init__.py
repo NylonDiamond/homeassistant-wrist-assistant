@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from datetime import timedelta
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +40,7 @@ from .api import DeltaCoordinator
 from .apns_client import APNsClient
 from .audio_upload import CLEANUP_INTERVAL_SECONDS, async_cleanup_clips
 from .batch_snapshot_settings_store import BatchSnapshotSettingsStore
+from .calendar_edit import CalendarEdit
 from .camera_controls import CameraControls, async_register_clip_check
 from .camera_devices import resolve_stream_sibling
 from .camera_framing_ws import async_register_camera_framing_commands
@@ -62,6 +65,7 @@ from .const import (
     HOUSE_SWEEP_CAPABILITY,
     ENERGY_SETTINGS_CAPABILITY,
     FAMILY_BOOK_CAPABILITY,
+    FRAME_PICTURES_CAPABILITY,
     ANNOUNCE_CAPABILITY,
     REPORTED_CAPABILITY,
     HOUSE_LOCKUP_CAPABILITY,
@@ -73,6 +77,7 @@ from .const import (
     LIVE_WATTS_CAPABILITY,
     ROUTINE_RUN_CAPABILITY,
     WHOLE_ENTITIES_CAPABILITY,
+    CALENDAR_EDIT_CAPABILITY,
     COMFORT_CHART_CAPABILITY,
     VACUUM_VIEW_CAPABILITY,
     DOORBELL_CAPABILITY,
@@ -88,6 +93,7 @@ from .const import (
     HOME_MAP_PAGE_ADD_CAPABILITY,
     LIVE_TILES_CAPABILITY,
     READY_PAGES_CAPABILITY,
+    PAD_SHOW_CAPABILITY,
     PAGE_CREATE_READY_CAPABILITY,
     PAGE_EDIT_CAPABILITY,
     PAGE_VERSIONS_CAPABILITY,
@@ -97,6 +103,7 @@ from .const import (
     HTTP_ACTIONS_CAPABILITY,
     MOVE_FINISHED_CAPABILITY,
     LIBRARY_OWNER_ID,
+    PAD_DOORS_CAPABILITY,
     PAGE_IMAGES_CAPABILITY,
     PANEL_CONFIGURATION_URL,
     PHONE_COMPLICATIONS_WAKE_CAPABILITY,
@@ -112,6 +119,7 @@ from .const import (
     PUSH_PAIRED_BY_USER_CAPABILITY,
     SEALED_CODE_PAIRING_CAPABILITY,
     STARTER_PAGE_CAPABILITY,
+    STARTER_PAGE_PAD_CAPABILITY,
     TIMED_ACTIONS_CAPABILITY,
     TIMED_ACTIONS_KINDS_CAPABILITY,
     COVER_FAVORITES_CAPABILITY,
@@ -125,6 +133,7 @@ from .const import (
     TILE_TOUCH_CAPABILITY,
     WA_HMAC_NONCE_TTL_SECONDS,
     WALL_MODE_CAPABILITY,
+    WALL_NEEDS_CAPABILITY,
     WATCH_ADDRESSES_CAPABILITY,
     WATCH_CONFIG_CAPABILITY,
     WATCH_CONFIG_CATALOG_CAPABILITY,
@@ -194,7 +203,12 @@ from .live_watts import LiveWatts
 from .looks_store import LooksStore
 from .announce import announcer
 from .family_book import FamilyBook
+from .device_platform import is_ipad_entry
+from .pad_show import SETTING as PAD_SHOW_SETTING
+from .pad_show import PadShow
+from .pad_show_services import async_register as async_register_pad_services
 from .subjects_ws import async_register_subjects_commands
+from .frame_pictures_ws import async_register_frame_pictures_commands
 from .media_picks_ws import async_register_media_picks_commands
 from .tile_marks import TileMarks
 from .comfort import Comfort
@@ -216,7 +230,7 @@ from .wa_v2_views import (
     WAVersionView,
 )
 from .watch_addresses import addresses_hash_for
-from .watch_config_store import WatchConfigStore
+from .watch_config_store import WatchConfigChange, WatchConfigStore, WatchConfigStoreError
 from .watch_config_ws import async_register_watch_config_commands
 from .watch_logs_store import WatchLogsStore
 from .watch_voices_store import WatchVoicesStore
@@ -458,6 +472,24 @@ def _clear_complication_page(
                 owner,
                 err,
             )
+
+
+def _pad_listens(
+    secret_store: WidgetSecretStore, config_store: WatchConfigStore
+) -> Callable[[str], bool]:
+    """Whether the home may show things on this device (``pad_show.py``): an
+    iPad whose person did not turn it off. On until they do."""
+
+    def listens(device_id: str) -> bool:
+        if not is_ipad_entry(secret_store.get(device_id)):
+            return False
+        try:
+            record = config_store.get(device_id, "behavior")
+        except WatchConfigStoreError:
+            return True
+        return record is None or record.document.get(PAD_SHOW_SETTING) is not False
+
+    return listens
 
 
 def _device_label(
@@ -1451,6 +1483,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     # iPhone, and onto one of its user's watches when asked. The iPhone asks
     # only when it sees this.
     coordinator.register_capability(STARTER_PAGE_CAPABILITY)
+    # An iPad asks for the Home page that fills its screen.
+    coordinator.register_capability(STARTER_PAGE_PAD_CAPABILITY)
     # Timers (timed_actions.py): a device starts one with the signed
     # timed_action_start, Home Assistant turns the entity off or on when the
     # time is up, and the running timers ride every delta reply with a body
@@ -1604,6 +1638,31 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     coordinator.register_capability(CAMERA_TALK_CAPABILITY)
     # Wall mode (wall.py): the op reads the registries when an iPad asks.
     coordinator.register_capability(WALL_MODE_CAPABILITY)
+    coordinator.register_capability(WALL_NEEDS_CAPABILITY)
+    # The pictures behind its clock (frame_pictures.py), read from Home
+    # Assistant's media folders when an iPad asks.
+    coordinator.register_capability(FRAME_PICTURES_CAPABILITY)
+    # A locked iPad (pad_doors.py): the op reads the scripts when it asks.
+    coordinator.register_capability(PAD_DOORS_CAPABILITY)
+    # Calendars by days (calendar_edit.py): read, add, change and remove.
+    coordinator.register_capability(CALENDAR_EDIT_CAPABILITY)
+    # The home shows things on an iPad (pad_show.py), and hears how it is.
+    pad_show = PadShow(hass.loop, listens=_pad_listens(widget_secret_store, watch_config_store))
+    coordinator.attach_pad_show(pad_show)
+
+    @callback
+    def _pads_polling() -> None:
+        pad_show.keep_only(coordinator.real_sessions)
+
+    @callback
+    def _pad_config_changed(change: WatchConfigChange) -> None:
+        if change.kind in ("behavior", "pages"):
+            pad_show.settings_changed(change.owner_watch_id)
+
+    entry.async_on_unload(coordinator.async_add_session_listener(_pads_polling))
+    entry.async_on_unload(watch_config_store.async_add_listener(_pad_config_changed))
+    entry.async_on_unload(pad_show.async_shutdown)
+    coordinator.register_capability(PAD_SHOW_CAPABILITY)
     # Camera full screen buttons (camera_controls.py): the parts are read
     # from the registries when a device asks; what it keeps is a siren to
     # turn off and the clips it downloaded, dropped on unload.
@@ -1725,8 +1784,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     runtime_data.live_activities = live_activities
     runtime_data.live_watts = live_watts
     runtime_data.comfort = comfort
+    runtime_data.calendar_edit = CalendarEdit(hass)
     runtime_data.vacuum_view = vacuum_view
     runtime_data.camera_controls = camera_controls
+    runtime_data.pad_show = pad_show
     entry.runtime_data = runtime_data
     hass.data[DOMAIN] = runtime_data
 
@@ -1777,6 +1838,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
         # script asks for, prices, a usual day and marks (any signed-in user,
         # each for what that user may control or read).
         async_register_media_picks_commands(hass)
+        # The folders of pictures an iPad on the wall can show (any signed-in
+        # user, as Home Assistant's own media).
+        async_register_frame_pictures_commands(hass)
         # The family book and the photo frame, as the devices ask them (any
         # signed-in user; what only a parent changes is checked inside).
         async_register_subjects_commands(hass)
@@ -2020,6 +2084,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WristAssistantConfigEntr
     entry.async_on_unload(
         lambda: hass.services.async_remove(DOMAIN, SERVICE_SEND_NOTIFICATION)
     )
+    entry.async_on_unload(async_register_pad_services(hass, pad_show))
 
     if tell_me_when is not None:
         # Judged only now, with hass.data[DOMAIN] and the relay client in
@@ -2295,19 +2360,23 @@ async def _install_bundled_blueprints(hass: HomeAssistant) -> None:
     Runs the file copy in the executor to avoid blocking the event loop.
     Overwrites existing files so updates ship with new integration versions.
 
-    After writing, resets the script domain's blueprint cache so the new file
-    takes effect on this restart. Without it, a script that already uses the
-    blueprint caches the old version earlier in startup (before this config
+    After writing, resets the domain's blueprint cache so the new file takes
+    effect on this restart. Without it, a script or an automation that already
+    uses the blueprint caches the old version earlier in startup (before this config
     entry sets up and overwrites the file), so the update wouldn't surface
     until a *second* restart.
     """
-    src_dir = Path(__file__).parent / "blueprints" / "script"
-    dest_dir = Path(hass.config.path("blueprints")) / "script" / DOMAIN
+    for domain in ("script", "automation"):
+        await _install_blueprints_of(hass, domain)
 
-    if not src_dir.is_dir():
-        return
+
+async def _install_blueprints_of(hass: HomeAssistant, domain: str) -> None:
+    src_dir = Path(__file__).parent / "blueprints" / domain
+    dest_dir = Path(hass.config.path("blueprints")) / domain / DOMAIN
 
     def _copy() -> list[str]:
+        if not src_dir.is_dir():
+            return []
         dest_dir.mkdir(parents=True, exist_ok=True)
         installed: list[str] = []
         for src_file in src_dir.iterdir():
@@ -2321,18 +2390,13 @@ async def _install_bundled_blueprints(hass: HomeAssistant) -> None:
         installed = await hass.async_add_executor_job(_copy)
         if installed:
             _LOGGER.debug("Installed bundled blueprints: %s", installed)
-            # Drop the script domain's cached blueprints so the freshly written
-            # file is re-read this session rather than on the next restart.
-            # Mirrors what the script reload service does internally.
+            # Drop the domain's cached blueprints so the freshly written files
+            # are re-read this session rather than on the next restart.
+            # Mirrors what the domain's reload service does internally.
             try:
-                from homeassistant.components.script import (
-                    async_get_blueprints as _script_blueprints,
-                )
-
-                await _script_blueprints(hass).async_reset_cache()
+                module = import_module(f"homeassistant.components.{domain}")
+                await module.async_get_blueprints(hass).async_reset_cache()
             except Exception:  # noqa: BLE001 — cache reset is best-effort
-                _LOGGER.debug("Could not reset script blueprint cache", exc_info=True)
+                _LOGGER.debug("Could not reset the %s blueprint cache", domain, exc_info=True)
     except Exception:
         _LOGGER.warning("Failed to install bundled blueprints", exc_info=True)
-
-
