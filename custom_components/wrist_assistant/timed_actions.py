@@ -112,10 +112,19 @@ What it should be at and whose change a report is, is in ``light_fade.py``. Here
 - a group is its real lamps, also those of a group in it. Each that is on goes its own
   way, and none of those that are off is called. On the way up all of them are called,
   the end too, but not one that somebody turned off.
+- a lamp in the fades of two timers follows the one with the fewest lamps, which is
+  its own. What one timer does is not a person's hand to another: the other lamps of
+  the group go on, and the group's end leaves that lamp out while its own fade runs.
+- a lamp that says no level is only turned off at the end.
+- one that was to come up while Home Assistant was down does so late, and slowly, or
+  not at all after half an hour.
 - once a lamp went out by a fade its level from before is kept on disk (``lamps``).
   :meth:`TimedActions.note_call` sees the calls that turn it on, and only after one
-  that names no level it gets its level back. A cancelled fade gives it back at once,
-  unless it was coming up or the lamp was turned off.
+  that names no level, for a lamp that is off, it gets its level back. A cancelled fade
+  gives it back at once, unless it was coming up or the lamp was turned off.
+
+A lamp that was away when its group or its fade went off is turned off when it is back,
+for ten minutes (``late``), unless somebody turned it on.
 
 The apps leave out a timer of a domain or an end they do not know.
 
@@ -140,9 +149,11 @@ from homeassistant.helpers.storage import Store
 from .const import DOMAIN
 from .light_fade import (
     ASKED_S,
+    LEAST_UP_S,
     MAX_ON_MINUTES,
     SETTLES_S,
     STEP_S,
+    TOO_LATE_S,
     Fade,
     Kept,
     can_dim,
@@ -287,6 +298,9 @@ _LEVEL_KEYS = frozenset(
     {"brightness", "brightness_pct", "brightness_step", "brightness_step_pct", "profile", "white", "flash"}
 )
 _PLAIN_KEYS = frozenset({"entity_id", "transition"})
+# How long a lamp that was away when its group went off is turned off once it is back. Short: later it
+# is somebody at the wall switch, who would stand in the dark.
+LATE_OFF_S = 10 * 60
 # How far back a light's last level is looked up.
 LAST_LIGHT_DAYS = 10
 
@@ -439,6 +453,16 @@ class After:
     stops: bool = False
     tries: int = 0
     said: bool = False
+
+
+@dataclass
+class Late:
+    """A lamp that did not go off with its group or its fade."""
+
+    until: float
+    user_id: str | None
+    # How often it was turned off since. Not stored.
+    tries: int = 0
 
 
 def _domain(entity_id: str) -> str:
@@ -702,6 +726,11 @@ class TimedActions:
         self._looks: dict[str, Callable[[], None]] = {}
         # Lamps a fade left faint, until they have their level back or another.
         self._kept: dict[str, Kept] = {}
+        # Lamps that have to go off yet, and the next look at each.
+        self._late: dict[str, Late] = {}
+        self._late_looks: dict[str, Callable[[], None]] = {}
+        # Timers that are ended now: on disk until that worked.
+        self._trying: dict[str, Timer] = {}
         self._listeners: list[Callable[[], None]] = []
         # Called with the timer and its reason whenever one ends.
         self._end_listeners: list[Callable[[Timer, str], None]] = []
@@ -719,6 +748,7 @@ class TimedActions:
             data = None
         self._load_kept(data.get("lamps") if isinstance(data, dict) else None)
         self._load_after(data.get("players") if isinstance(data, dict) else None)
+        self._load_late(data.get("late") if isinstance(data, dict) else None)
         timers = data.get("timers") if isinstance(data, dict) else None
         if not isinstance(timers, dict):
             return
@@ -782,7 +812,7 @@ class TimedActions:
     def async_shutdown(self) -> None:
         """Cancel the scheduled endings; the timers stay on disk."""
         self._closed = True
-        for cancels in (self._cancels, self._retries, self._idles, self._fades, self._looks):
+        for cancels in (self._cancels, self._retries, self._idles, self._fades, self._looks, self._late_looks):
             for cancel in cancels.values():
                 cancel()
             cancels.clear()
@@ -820,7 +850,7 @@ class TimedActions:
         """Whether a change of the entity matters here: a timer runs on it,
         its end action runs, one that failed waits for its next try, or a fade
         or a softer end left it faint."""
-        held = (self._timers, self._kept, self._after)
+        held = (self._timers, self._kept, self._after, self._late)
         return (
             any(entity_id in one for one in held)
             or self._unfinished(entity_id) is not None
@@ -904,7 +934,11 @@ class TimedActions:
         old = self._timers.get(entity_id)
         faded = old or self._unfinished(entity_id)
         self._drop(entity_id)
+        if _domain(entity_id) == "light":
+            for one in self._lamps(entity_id) or [entity_id]:
+                self._forget_late(one)
         if act_now:
+            self._claim(entity_id, turns_on=other == "on")
             # Not faint for a moment first.
             lamps = (self._lamps(entity_id) or [entity_id]) if other == "on" else []
             kept = {one: self._kept.pop(one) for one in lamps if one in self._kept}
@@ -933,6 +967,8 @@ class TimedActions:
             self._keep_or_give_back(faded, timer)
             if new_fade is None or not new_fade.is_out:
                 self._fade_over(faded, REASON_CANCELLED, turned_off=act_now and other == "off")
+            if new_fade is None:
+                self._let_go(faded, REASON_CANCELLED)
         if new_fade is not None:
             timer.fade = new_fade
             if new_fade.is_out:
@@ -1116,14 +1152,7 @@ class TimedActions:
                 raise TimedActionError("failed", "the switch does not answer; it is turned on once it does")
             return None
         if end == "now":
-            self._drop(entity_id)
-            await self._changed()
-            if timer.end == END_RESTORE:
-                # Ended at once from the card: put back whatever changed.
-                await self._async_restore(timer, always=True)
-            elif not timer.is_done(self._hooks.state_of(entity_id)):
-                await self._async_stop(timer, user_id)
-            self._ended(timer, REASON_ENDED_NOW)
+            await self._end_now(timer, user_id)
             return None
         if end == "cancel":
             self._drop(entity_id)
@@ -1154,6 +1183,35 @@ class TimedActions:
         await self._changed()
         return int(timer.ends_at)
 
+    async def _end_now(self, timer: Timer, user_id: str | None) -> None:
+        """Somebody ends it before its time. It stays on disk until that worked, and
+        goes on when it did not."""
+        entity_id = timer.entity_id
+        self._drop(entity_id)
+        self._trying[entity_id] = timer
+        is_done = False
+        try:
+            await self._changed()
+            if timer.end == END_RESTORE:
+                # Ended at once from the card: put back whatever changed.
+                await self._async_restore(timer, always=True)
+            elif not timer.is_done(self._hooks.state_of(entity_id)):
+                if _domain(entity_id) == "light" and self._hooks.state_of(entity_id) in _AWAY:
+                    # The call would be passed over without an error.
+                    raise TimedActionError("failed", "the light is unavailable")
+                await self._async_stop(timer, user_id)
+            is_done = True
+        finally:
+            if self._trying.get(entity_id) is timer:
+                del self._trying[entity_id]
+            if not is_done and entity_id not in self._timers and not self._closed:
+                timer.along = None
+                self._timers[entity_id] = timer
+                self._schedule(entity_id)
+            # Written once more: without it, or with it as it goes on.
+            await self._changed()
+        self._ended(timer, REASON_ENDED_NOW)
+
     # ── states and endings ────────────────────────────────────────────
 
     async def async_note_state(
@@ -1172,7 +1230,9 @@ class TimedActions:
         back from being away. One that had left and was away for a moment in
         the timer's first minute may not have settled yet."""
         timer = self._timers.get(entity_id)
-        if entity_id in self._kept:
+        if entity_id in self._late:
+            await self._note_late(entity_id, state, before, attrs or {}, by_hand)
+        elif entity_id in self._kept:
             await self._note_kept(entity_id, state, attrs or {})
         if entity_id in self._after:
             await self._note_after(entity_id, state, before, attrs or {}, attrs_before or {}, by_hand)
@@ -1289,6 +1349,9 @@ class TimedActions:
         if timer.paused:
             await self._async_resume(timer)
             return
+        if timer.fade is not None and timer.fade.is_read and not timer.is_done(self._hooks.state_of(entity_id)):
+            await self._come_up_late(timer)
+            return
         for one, part in timer.fade.parts(entity_id).items() if timer.fade is not None else ():
             if part.is_fresh and (level := self._level(one)) is not None:
                 # The time was up during a restart, and it goes out from here.
@@ -1387,7 +1450,7 @@ class TimedActions:
             elif timer.fade is not None and self._hooks.state_of(entity_id) in _AWAY:
                 raise TimedActionError("failed", "the light is unavailable")
             else:
-                await self._async_stop(timer, timer.user_id, lambda: self._ending.get(entity_id) is not timer)
+                await self._async_stop(timer, timer.user_id, lambda: self._ending.get(entity_id) is not timer, spares=True)
         except TimedActionError as err:
             failure = err
         finally:
@@ -1406,10 +1469,13 @@ class TimedActions:
             return
         self._ended(timer, reason)
 
-    async def _async_stop(self, timer: Timer, user_id: str | None, is_over: Callable[[], bool] | None = None) -> None:
+    async def _async_stop(
+        self, timer: Timer, user_id: str | None, is_over: Callable[[], bool] | None = None, *, spares: bool = False
+    ) -> None:
         """The end action, and for a sound that went round the repeat back to
         off. What a player at rest says of its repeat may be nothing, so that
-        is read before the stop."""
+        is read before the stop. ``spares``: a group leaves out a lamp that goes
+        slowly by a timer of its own."""
         entity_id = timer.entity_id
         if timer.fade is not None and not timer.fade.is_out:
             looks = {one: part.end_look for one, part in timer.fade.parts(entity_id).items()}
@@ -1419,6 +1485,15 @@ class TimedActions:
             return
         if timer.along is None:
             timer.along = self._stops_along(timer)
+        if spares and timer.fade is not None:
+            lamps = self._lamps(entity_id)
+            free = [one for one in lamps if not self._is_anothers_lamp(timer, one)]
+            if len(free) < len(lamps):
+                for one in free:
+                    self._claim(one, turns_on=False)
+                await asyncio.gather(*(self._hooks.call(one, self._service(timer), user_id) for one in free))
+                return
+        self._claim(entity_id, turns_on=timer.end == "on")
         attrs = self._hooks.attributes_of(entity_id) or {}
         goes_round = timer.sound and attrs.get("repeat") == "one" and bool(_features(attrs) & _CAN_REPEAT)
         await self._hooks.call(entity_id, self._service(timer), user_id)
@@ -1518,7 +1593,7 @@ class TimedActions:
             if is_over():
                 return
             if self._is_out(timer, one):
-                self._wait_for_rest(timer, [one])
+                self._wait_for_rest(timer, [one], IDLE_S)
                 continue
             timer.others_play[one] = self._plays(one)
             if not self._is_own_volume(one, whole, timer.others_sent.get(one)):
@@ -1560,7 +1635,7 @@ class TimedActions:
             elif not self._is_ours(timer):
                 # Somebody set another: it stays.
                 timer.volume, timer.sent, timer.softer = None, None, False
-                self._wait_for_rest(timer, list(timer.others))
+                self._wait_for_rest(timer, list(timer.others), IDLE_S)
                 await self._save()
                 return
             share = max(SOFTER_LEFT, min(1.0, (left - SOFTER_STEP_S) / SOFTER_S))
@@ -1635,13 +1710,15 @@ class TimedActions:
         came to rest before its time, and every volume goes back at rest."""
         is_up = reason != REASON_ALREADY_THERE or self._hooks.now() >= timer.ends_at
         stops = (self._stops_along(timer) if timer.along is None else timer.along) if is_up else []
-        self._wait_for_rest(timer, list(self._softened(timer)))
+        for one in list(self._softened(timer)):
+            self._wait_for_rest(timer, [one], VOLUME_BACK_S if one == timer.entity_id or one in stops else IDLE_S)
         for one in stops:
             self._after.setdefault(one, After(timer.user_id)).stops = True
             self._look_at(one, VOLUME_BACK_S)
 
-    def _wait_for_rest(self, timer: Timer, players: list[str]) -> None:
-        """These get their volume back once they no longer play."""
+    def _wait_for_rest(self, timer: Timer, players: list[str], wait: float = VOLUME_BACK_S) -> None:
+        """These get their volume back once they no longer play. ``wait``: how long
+        one that nobody stopped has to be idle for that."""
         softened = self._softened(timer)
         for one in players:
             volume, sent = softened[one]
@@ -1654,7 +1731,7 @@ class TimedActions:
                 now = self._volume(one)
                 said = now is not None and sent is not None and abs(now - sent) <= _VOLUME_SLACK
                 self._after[one] = After(timer.user_id, volume, sent, said=said)
-                self._look_at(one, VOLUME_BACK_S)
+                self._look_at(one, wait)
 
     def _look_at(self, entity_id: str, wait: float) -> None:
         cancel = self._looks.pop(entity_id, None)
@@ -1677,7 +1754,9 @@ class TimedActions:
             return
         state = self._hooks.state_of(entity_id)
         is_away = state is None or state in _AWAY
-        if not is_away and _is_at(entity_id, "off", state):
+        # Idle it may be between two songs, as long as nobody has stopped it.
+        is_between = state == "idle" and after.stops and not after.tries
+        if not is_away and not is_between and _is_at(entity_id, "off", state):
             self._forget_after(entity_id)
             if after.volume is not None and self._is_own_volume(entity_id, after.volume, after.sent):
                 await self._send_volume(entity_id, after.volume, after.user_id)
@@ -1782,6 +1861,92 @@ class TimedActions:
                 if timer.fade is not None and entity_id in timer.fade.parts(timer.entity_id):
                     yield timer
 
+    def _comes_first(self, one: Timer, other: Timer) -> bool:
+        """Whether a lamp in both follows ``one``: the timer of the fewest lamps, else
+        the newest."""
+        assert one.fade is not None and other.fade is not None
+        sizes = len(one.fade.parts(one.entity_id)), len(other.fade.parts(other.entity_id))
+        if sizes[0] != sizes[1]:
+            return sizes[0] < sizes[1]
+        return (one.started_at, one.entity_id) > (other.started_at, other.entity_id)
+
+    def _others(self, lamp: str, timer: Timer) -> Iterator[tuple[Timer, Fade]]:
+        """The other timers under way that still have this lamp, each with its part."""
+        for other in list(self._fading(lamp)):
+            part = other.fade.parts(other.entity_id)[lamp] if other.fade is not None else None
+            if other is not timer and part is not None and part.is_under_way and not part.is_done_with:
+                yield other, part
+
+    def _is_anothers_lamp(self, timer: Timer, lamp: str) -> bool:
+        """Whether the lamp goes slowly by another timer now, and not by this one."""
+        return any(self._comes_first(other, timer) for other, _ in self._others(lamp, timer))
+
+    def _claim(self, entity_id: str, *, turns_on: bool) -> None:
+        """A timer is about to turn a light on or off. In a bigger fade that lamp is
+        not called any more; a smaller one goes on, whatever the lamp says now."""
+        if _domain(entity_id) != "light":
+            return
+        now, lamps = self._hooks.now(), self._lamps(entity_id) or [entity_id]
+        for lamp in lamps:
+            for other in self._fading(lamp):
+                if other.entity_id == entity_id or other.fade is None or not other.fade.is_under_way:
+                    continue
+                parts = other.fade.parts(other.entity_id)
+                if len(lamps) > len(parts):
+                    parts[lamp].after_another(now)
+                elif turns_on:
+                    parts[lamp].is_taken = True
+                else:
+                    parts[lamp].is_left = True
+
+    def _let_go(self, timer: Timer, reason: str) -> None:
+        """A fade is over. A lamp that is in a bigger one too goes on with that only
+        when this one was cancelled or failed, and only to go out."""
+        if timer.fade is None or not timer.fade.is_under_way:
+            return
+        now = self._hooks.now()
+        for lamp in timer.fade.parts(timer.entity_id):
+            for other, part in self._others(lamp, timer):
+                if not self._comes_first(timer, other):
+                    continue
+                if part.is_out and reason in (REASON_CANCELLED, REASON_FAILED):
+                    part.after_another(now)
+                    if self._timers.get(other.entity_id) is other:
+                        self._plan_fade(other, now)
+                else:
+                    part.is_taken = True
+
+    async def _come_up_late(self, timer: Timer) -> None:
+        """Its time to be up passed while Home Assistant was down. Long ago: nothing
+        comes on any more. Else it comes up now, from where it is or the faintest."""
+        entity_id, fade, now = timer.entity_id, timer.fade, self._hooks.now()
+        late = now - timer.ends_at
+        if fade is None or late > TOO_LATE_S:
+            self._drop(entity_id)
+            await self._changed()
+            self._ended(timer, REASON_FAILED)
+            return
+        self._begin_up(timer, now, max(LEAST_UP_S, fade.minutes * 60 - late))
+        self._schedule(entity_id)
+        self._plan_fade(timer, now)
+        await self._changed()
+
+    def _begin_up(self, timer: Timer, now: float, rest: float) -> None:
+        fade = timer.fade
+        if fade is None:
+            return
+        for one, part in fade.parts(timer.entity_id).items():
+            white = number((self._hooks.attributes_of(one) or {}).get("color_temp_kelvin"))
+            if part.kelvin is not None and white is not None and self._level(one) is not None:
+                part.kelvin = (round(min(white, part.kelvin[1])), part.kelvin[1])
+            part.begin(now, self._level(one) or 0)
+            part.last, part.is_fresh, part.is_read = None, False, False
+            self._kept.pop(one, None)
+        if fade.lamps:
+            fade.begin(now, 0)
+            fade.is_fresh = fade.is_read = False
+        timer.ends_at, timer.started_at = float(round(now + rest)), now
+
     async def _light(
         self, timer: Timer, looks: dict[str, dict[str, Any]], user_id: str | None, is_over: Callable[[], bool]
     ) -> TimedActionError | None:
@@ -1793,7 +1958,9 @@ class TimedActions:
 
         async def send(one: str, look: dict[str, Any]) -> TimedActionError | None:
             part = parts[one]
-            if is_over() or part.is_left or (part.is_out and self._hooks.state_of(one) != "on"):
+            if is_over() or part.is_done_with or self._is_anothers_lamp(timer, one):
+                return None
+            if part.is_out and self._hooks.state_of(one) != "on":
                 return None
             part.note(self._hooks.now(), look["brightness"], self._level(one))
             try:
@@ -1853,6 +2020,15 @@ class TimedActions:
 
         if fade is None or is_over() or now >= timer.ends_at:
             return
+        is_late = now - (timer.ends_at - fade.minutes * 60) > 2 * STEP_S
+        if fade.is_read and is_late and not fade.is_under_way and timer.ends_at - now < LEAST_UP_S:
+            # Home Assistant was down when it had to begin.
+            self._begin_up(timer, now, LEAST_UP_S)
+            self._schedule(entity_id)
+            self._plan_fade(timer, now)
+            await self._changed()
+            return
+        fade.is_read = False
         parts = fade.parts(entity_id)
         is_new = not fade.is_under_way
         if is_new:
@@ -1864,13 +2040,15 @@ class TimedActions:
         waits = []
         for one, part in parts.items():
             state, level = self._hooks.state_of(one), self._level(one)
-            if part.is_left or state is None or state in _AWAY or (state == "off" and fade.is_out):
+            if part.is_done_with or state is None or state in _AWAY or (state == "off" and fade.is_out):
                 # Away, or not on yet since the start turned it on.
                 continue
+            if self._is_anothers_lamp(timer, one) or (fade.is_out and not level):
+                # Of a lamp that says no level nobody knows what is darker: it only goes
+                # off at the end.
+                continue
             if part.level is None:
-                if level is None and now - (part.since or now) < 3 * STEP_S:
-                    continue
-                part.begin(now, level if level is not None else 255)
+                part.begin(now, level)
                 part.whole = part.whole or round(part.level or 255)
                 part.note(now, level)
                 is_new = True
@@ -1922,7 +2100,9 @@ class TimedActions:
             return False
         part = timer.fade.parts(timer.entity_id)[lamp]
         now = self._hooks.now()
-        if state in _AWAY:
+        if state == "on" and (said := number(attrs.get("brightness"))) is not None:
+            part.said = said
+        if state in _AWAY or part.is_taken or self._is_anothers_lamp(timer, lamp):
             return True
         if state == "off":
             if part.is_out or before != "on":
@@ -1930,7 +2110,7 @@ class TimedActions:
                 return not part.is_out
             if by_hand or part.is_left or part.sent_on_at is None or now - part.sent_on_at > SETTLES_S:
                 part.is_left = True
-                if all(one.is_left for one in timer.fade.parts(timer.entity_id).values()):
+                if all(one.is_done_with for one in timer.fade.parts(timer.entity_id).values()):
                     await self._end_changed(timer)
             return True
         if before is None or before in _AWAY:
@@ -1970,17 +2150,19 @@ class TimedActions:
         if fade is None:
             return
         for one, part in fade.parts(timer.entity_id).items():
-            if not part.is_under_way or not part.whole:
+            if not part.is_under_way or not part.whole or part.is_taken or self._is_anothers_lamp(timer, one):
                 continue
-            last = part.last or (part.level_at(now, timer.ends_at) if part.is_fresh else None)
+            # What it comes on with the next time: the last it was sent, or said when
+            # it came back from being away.
+            last = part.last or part.said or (part.level_at(now, timer.ends_at) if part.is_fresh or part.is_out else None)
             if last is None or last >= part.whole:
                 continue
             went_out = turned_off or part.is_left or (part.is_out and reason not in (REASON_CANCELLED, REASON_CHANGED))
-            kept = Kept(part.whole, last, part.own_white, timer.user_id, out_at=now)
+            kept = Kept(part.whole, round(last), part.own_white, timer.user_id, out_at=now)
             if went_out or self._hooks.state_of(one) != "on":
                 self._kept[one] = kept
                 self._hooks.schedule(now, self._save)
-            elif reason == REASON_CANCELLED and part.is_out:
+            elif reason == REASON_CANCELLED and part.is_out and next(self._others(one, timer), None) is None:
                 self._give_back(one, kept)
 
     def _give_back(self, lamp: str, kept: Kept) -> None:
@@ -2017,15 +2199,17 @@ class TimedActions:
             turns_on = service == "turn_on" or (service == "toggle" and self._hooks.state_of(entity_id) != "on")
             for lamp in self._lamps(entity_id) or [entity_id]:
                 kept = self._kept.get(lamp)
+                if turns_on:
+                    self._forget_late(lamp)
                 if not turns_on:
                     for timer in self._fading(lamp) if not is_timers else ():
                         if timer.fade is not None and timer.fade.is_under_way:
                             timer.fade.parts(timer.entity_id)[lamp].is_left = True
-                elif kept is not None and not _LEVEL_KEYS.isdisjoint(data):
-                    # Somebody asked for another.
+                elif kept is not None and (self._hooks.state_of(lamp) == "on" or not _LEVEL_KEYS.isdisjoint(data)):
+                    # It is on already and stays as it is, or somebody asked for another.
                     del self._kept[lamp]
                     self._hooks.schedule(self._hooks.now(), self._save)
-                elif kept is not None:
+                elif kept is not None and self._hooks.state_of(lamp) == "off":
                     kept.asked_at = self._hooks.now()
                     if not _PLAIN_KEYS.issuperset(data):
                         # With a color of its own.
@@ -2037,13 +2221,94 @@ class TimedActions:
         if state != "on" or level is None:
             return
         is_asked = kept.asked_at is not None and now - kept.asked_at <= ASKED_S
-        if kept.is_faint(level):
-            if is_asked:
-                await self._forget(lamp)
-                self._give_back(lamp, kept)
-        elif is_asked or kept.out_at is None or now > kept.out_at + LATE_WORD_S:
-            # It has another by now. Before that it may be a late word.
+        if is_asked:
             await self._forget(lamp)
+            if kept.is_faint(level):
+                self._give_back(lamp, kept)
+            return
+        if kept.out_at is None or now > kept.out_at + LATE_WORD_S:
+            # It came on some other way, and is as it is. Before that it may be a late word.
+            await self._forget(lamp)
+
+    # ── a lamp that did not go off with the rest ─────────────────────
+
+    def _watch_late(self, timer: Timer) -> None:
+        """A light's timer turned it off, or tried to. A lamp that was away may come
+        back as bright as can be, and one may have missed the call."""
+        entity_id = timer.entity_id
+        lamps = self._lamps(entity_id)
+        found = False
+        for one in lamps or ([entity_id] if timer.fade is not None else []):
+            state = self._hooks.state_of(one)
+            if state is None or state == "off" or (timer.fade is not None and self._is_anothers_lamp(timer, one)):
+                continue
+            if state in _AWAY or lamps:
+                found = True
+                self._late[one] = Late(self._hooks.now() + LATE_OFF_S, timer.user_id)
+                if state not in _AWAY:
+                    self._look_late(one, END_RETRY_DELAYS[0])
+        if found:
+            self._hooks.schedule(self._hooks.now(), self._save)
+
+    def _forget_late(self, lamp: str) -> None:
+        cancel = self._late_looks.pop(lamp, None)
+        if cancel is not None:
+            cancel()
+        if self._late.pop(lamp, None) is not None:
+            self._hooks.schedule(self._hooks.now(), self._save)
+
+    def _look_late(self, lamp: str, wait: float) -> None:
+        cancel = self._late_looks.pop(lamp, None)
+        if cancel is not None:
+            cancel()
+        if self._closed:
+            return
+
+        async def look() -> None:
+            self._late_looks.pop(lamp, None)
+            if lamp in self._late and self._hooks.state_of(lamp) == "on":
+                await self._off_late(lamp)
+
+        self._late_looks[lamp] = self._hooks.schedule(self._hooks.now() + wait, look)
+
+    async def _off_late(self, lamp: str) -> None:
+        late = self._late[lamp]
+        if self._hooks.now() > late.until or late.tries >= len(END_RETRY_DELAYS):
+            self._forget_late(lamp)
+            return
+        late.tries += 1
+        # It may not take it, as it has just come back.
+        self._look_late(lamp, END_RETRY_DELAYS[late.tries - 1])
+        kept, level = self._kept.get(lamp), self._level(lamp)
+        if kept is not None:
+            kept.out_at = self._hooks.now()
+            if level and level < kept.whole:
+                kept.last = round(level)
+        try:
+            await self._hooks.call(lamp, "turn_off", late.user_id)
+        except TimedActionError as err:
+            _LOGGER.info("%s could not go off with the rest: %s", lamp, err.message)
+
+    async def _note_late(
+        self, lamp: str, state: str | None, before: str | None, attrs: dict[str, Any], by_hand: bool
+    ) -> None:
+        """A lamp that has to go off yet says something."""
+        if state == "off" or (state == "on" and by_hand):
+            # It is off, or somebody wants it on.
+            self._forget_late(lamp)
+            if lamp in self._kept:
+                await self._note_kept(lamp, state, attrs)
+        elif state == "on" and (before is None or before in _AWAY):
+            await self._off_late(lamp)
+
+    def _load_late(self, lamps: Any) -> None:
+        now = self._hooks.now()
+        for lamp, raw in lamps.items() if isinstance(lamps, dict) else ():
+            until = _number(raw.get("until")) if isinstance(raw, dict) else None
+            if until is not None and now < until and _domain(lamp) == "light":
+                user_id = raw.get("user_id") if isinstance(raw.get("user_id"), str) else None
+                self._late[lamp] = Late(until, user_id)
+                self._look_late(lamp, 0)
 
     async def _forget(self, entity_id: str) -> None:
         self._kept.pop(entity_id, None)
@@ -2089,6 +2354,9 @@ class TimedActions:
             else:
                 self._wind_down(timer, reason)
         self._fade_over(timer, reason)
+        self._let_go(timer, reason)
+        if _domain(timer.entity_id) == "light" and timer.end == "off" and reason not in (REASON_CANCELLED, REASON_CHANGED):
+            self._watch_late(timer)
         self._hooks.fire_event({"entity_id": timer.entity_id, "end": timer.end, "reason": reason})
         for listener in list(self._end_listeners):
             try:
@@ -2098,8 +2366,12 @@ class TimedActions:
 
     async def _save(self) -> None:
         data: dict[str, Any] = {
-            "timers": {entity_id: timer.as_dict() for entity_id, timer in sorted(self._timers.items())}
+            "timers": {
+                entity_id: timer.as_dict() for entity_id, timer in sorted({**self._trying, **self._timers}.items())
+            }
         }
+        if self._late:
+            data["late"] = {one: {"until": late.until, "user_id": late.user_id} for one, late in sorted(self._late.items())}
         if self._kept:
             data["lamps"] = {entity_id: kept.as_dict() for entity_id, kept in sorted(self._kept.items())}
         soft = {one: after for one, after in sorted(self._after.items()) if after.volume is not None}
